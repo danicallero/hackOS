@@ -109,18 +109,15 @@ describe("Profile sections (H28, #1083)", () => {
   const tabs = () =>
     [...container.querySelectorAll("nav a")]
       .map((link) => link.textContent)
-      .filter((label) => label !== "dangerZone");
+      .filter(
+        (label) =>
+          label !== "dangerZone" && label !== "termsAndConditions" && label !== "privacyPolicy",
+      );
   const openPanel = () => [...container.querySelectorAll<HTMLElement>("[data-settings-content]")];
 
   it("gives the participant Public profile, Wallet and Account", async () => {
     await render();
-    expect(tabs()).toEqual([
-      "publicProfileTitle",
-      "profileRsvpTitle",
-      "wallet",
-      "preferences",
-      "accountTitle",
-    ]);
+    expect(tabs()).toEqual(["publicProfileTitle", "profileRsvpTitle", "wallet", "accountTitle"]);
     expect(openPanel()).toHaveLength(1);
     expect(openPanel()[0].textContent).toContain("public-body");
     expect(openPanel()[0].textContent).not.toContain("personal-body");
@@ -170,7 +167,7 @@ describe("Profile sections (H28, #1083)", () => {
     session.me = { ...participant, hasEventAccess: false, roles: [] };
     session.isPureApplicant = true;
     await render();
-    expect(tabs()).toEqual(["preferences", "accountTitle"]);
+    expect(tabs()).toEqual(["accountTitle"]);
     expect(container.textContent).not.toContain("public-body");
     expect(container.textContent).not.toContain("roles-body");
   });
@@ -197,7 +194,7 @@ describe("Profile sections (H28, #1083)", () => {
     helper.eligible = true;
     nav.search = "tab=mentoring";
     await render();
-    expect(tabs()).toEqual(["profileMentoringTitle", "preferences", "accountTitle"]);
+    expect(tabs()).toEqual(["profileMentoringTitle", "accountTitle"]);
     expect(openPanel()[0].textContent).toContain("mentor-body");
   });
 

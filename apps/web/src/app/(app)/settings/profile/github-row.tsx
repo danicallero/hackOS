@@ -15,7 +15,6 @@ interface Status {
   login: string | null;
 }
 
-/** Links the member's GitHub login so their commits and pull requests are ranked under their name. */
 export function GithubRow() {
   const { t } = useLocale();
   const status = useServerResource(["me-github"], (signal) =>
@@ -42,7 +41,7 @@ export function GithubRow() {
     <li className="flex items-center gap-3 py-3">
       <GithubLogoIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">GitHub</p>
+        <p className="type-label">GitHub</p>
         <p className="text-muted-foreground truncate text-sm">
           {login ? t("githubLinkedAs", { login }) : t("githubNotLinked")}
         </p>

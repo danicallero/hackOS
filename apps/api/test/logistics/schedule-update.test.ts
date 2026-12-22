@@ -3,11 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { truncateAll } from "../helpers.js";
 
-/**
- * H26, H59. Editing a schedule item merges a partial patch over the stored
- * row: an absent field keeps its value, `null` clears the nullable ones, and
- * the linked activity mirrors the result.
- */
+/** H26, H59 */
 
 const HOUR = 3_600_000;
 const starts = new Date(Date.UTC(2027, 2, 6, 10, 0, 0));

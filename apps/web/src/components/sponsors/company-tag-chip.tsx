@@ -1,13 +1,11 @@
 "use client";
 
-// One company tag (#935) in a dense list: kind icon, optional staff label,
-// the serial number (NFC) or shortened token (QR), and a copy button for the
-// full code.
+// #935.
 
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { displayCode, type StandTag } from "@/lib/stands";
@@ -21,7 +19,7 @@ export function CompanyTagChip({ tag, className }: { tag: StandTag; className?: 
   return (
     <span
       className={cn(
-        "bg-muted/60 inline-flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pr-0.5 pl-2 text-xs",
+        "bg-muted/60 inline-flex max-w-full items-center gap-(--space-related) rounded-control border py-0.5 pr-0.5 pl-2 text-xs",
         className,
       )}
       title={tag.code}

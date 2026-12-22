@@ -8,16 +8,17 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAnyCapability, requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
-import { currentEventKey } from "../event/context.js";
-import { syncFieldLibraries } from "../form-libraries/service.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import {
   lockRoleGraph,
   type RoleGraphClient,
   requireRoleAssignmentAuthorityMany,
-} from "../identity/role-authority.js";
+} from "../access/role-authority.js";
+import { syncFieldLibraries } from "../form-libraries/service.js";
 import { grantedRoleNameSql } from "./granted-role.js";
 import { activeLateGrant, lateGrantedFormIds } from "./late-grants.js";
 import type { TemplateField } from "./schemas.js";
@@ -34,7 +35,7 @@ import {
   normalizeTemplateForStorage,
 } from "./service.js";
 
-/** H8/H11: 404s if any of `roleIds` doesn't reference a real role. */
+/** H8/H11 */
 async function assertRolesExist(client: Queryable, roleIds: number[]): Promise<void> {
   if (roleIds.length === 0) return;
   const unique = [...new Set(roleIds)];
@@ -47,13 +48,8 @@ async function assertRolesExist(client: Queryable, roleIds: number[]): Promise<v
 }
 
 /**
- * H8/H11: configuring a form to grant role X on confirmation is functionally
- * equivalent to being able to hand X to anyone who gets confirmed through it
- * — so it's gated by the exact same multi-role hierarchy + capability-
- * content authority that direct role assignment uses (routes/roles.ts), not
- * merely applications:manage. Rejects the whole request (throws on the first
- * failing role) rather than applying any grants partially. Assumes
- * assertRolesExist already confirmed every id is real.
+ * H8/H11: granting a role on confirmation amounts to being able to hand it out, so it is gated like
+ * direct assignment, not merely by applications:manage.
  */
 async function assertActorCanGrantRoles(
   client: RoleGraphClient,
@@ -75,7 +71,7 @@ async function assertActorCanGrantRoles(
   );
 }
 
-/** H8/H11: replaces the full set of roles a form grants on confirmation. */
+/** H8/H11 */
 async function replaceGrantedRoles(
   client: Queryable,
   applicationId: number,
@@ -114,7 +110,7 @@ interface SchemaPlan {
 
 type ColumnPatch = readonly [column: string, value: unknown, cast?: string];
 
-/** Body keys that map one-to-one onto a column; `null` clears nullable ones. */
+/** `null` clears the nullable ones. */
 const PLAIN_COLUMNS = [
   "name",
   "description",
@@ -234,8 +230,7 @@ async function applyFieldRenames(
   applicationId: number,
   renames: { from: string; to: string }[],
 ): Promise<void> {
-  // Sources and targets are disjoint (assertRenamesCompatible), so every
-  // rename can be applied to a response in one statement.
+  // Sources and targets are disjoint (assertRenamesCompatible), so one statement cannot chain renames.
   await client.query(
     `WITH renames AS (
        SELECT * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])
@@ -290,9 +285,8 @@ async function recordFormVersion(
   );
   const formVersion = rows[0];
   if (!formVersion) throw new Error("Application form version could not be created");
-  // Submitted responses must retain the version they were evaluated
-  // against. Drafts, however, are still being edited and must track
-  // the new form so visible fields and upload validation agree.
+  // Submitted responses keep the version they were evaluated against; drafts are still being edited,
+  // so their visible fields and upload validation must track the new form.
   await client.query(
     `UPDATE application_responses
         SET application_form_version_id = $1
@@ -379,8 +373,7 @@ async function updateApplicationForm(
   const plan = await planSchemaChange(client, applicationId, b, current);
   const patches = columnPatches(b, plan);
 
-  // grants_role_ids replaces the form's full role-grant set (H8, H11).
-  // Omitted (undefined) leaves it unchanged; [] clears every grant.
+  // H8, H11: omitted leaves the grants unchanged; [] clears them.
   const nextRoleIds = b.grants_role_ids === undefined ? undefined : (b.grants_role_ids ?? []);
   await authorizeRoleGrants(client, actorId, nextRoleIds ?? []);
 
@@ -404,11 +397,28 @@ async function updateApplicationForm(
   return finalRows[0];
 }
 
-/**
- * H11 (APPLICATIONS_MANAGE): define application forms, open/close windows,
- * capacity. Plus the anonymous public read of open forms so a client can
- * render the template.
- */
+// H8/H11
+const GRANTS_ROLE_IDS_EXPR = `COALESCE(
+      (SELECT array_agg(agr.role_id ORDER BY agr.role_id)
+         FROM application_grants_roles agr WHERE agr.application_id = applications.id),
+      ARRAY[]::integer[]
+    ) AS grants_role_ids`;
+// H8: roles are granted once at confirmation, so editing grants_role_ids is not retroactive and the
+// builder UI warns about it.
+const HAS_CONFIRMED_RESPONSES_EXPR = `EXISTS (
+      SELECT 1 FROM application_responses ar
+       WHERE ar.application_id = applications.id AND ar.status = 'confirmed'
+    ) AS has_confirmed_responses`;
+// H8: derived from the granted roles so it cannot drift from what the form actually grants.
+const GRANTED_ROLE_NAME_EXPR = grantedRoleNameSql("applications", "granted_role_name");
+const COLUMNS = `id, name, template, sections, description, open_at, close_at,
+                 capacity, confirmation_window_hours, ask_shirt_size, ask_food_intolerances,
+                 waitlist_enabled,
+                 event_key, attendance_kind,
+                 review_hidden_fields, current_form_version, created_at, ${GRANTS_ROLE_IDS_EXPR},
+                 ${HAS_CONFIRMED_RESPONSES_EXPR}, ${GRANTED_ROLE_NAME_EXPR}`;
+
+/** H11 */
 export function registerAdminRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -428,38 +438,8 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     return rows.length > 0;
   };
 
-  // H8/H11: grants_role_ids is a correlated-subquery column, not a stored
-  // one — it aggregates application_grants_roles per form so callers get a
-  // plain array without a second round trip.
-  const GRANTS_ROLE_IDS_EXPR = `COALESCE(
-        (SELECT array_agg(agr.role_id ORDER BY agr.role_id)
-           FROM application_grants_roles agr WHERE agr.application_id = applications.id),
-        ARRAY[]::integer[]
-      ) AS grants_role_ids`;
-  // H8: cheap boolean so the builder UI can warn that editing grants_role_ids
-  // is not retroactive — roles are granted once at confirmation time, so a
-  // form with any confirmed response already has grants "locked in" for it.
-  const HAS_CONFIRMED_RESPONSES_EXPR = `EXISTS (
-        SELECT 1 FROM application_responses ar
-         WHERE ar.application_id = applications.id AND ar.status = 'confirmed'
-      ) AS has_confirmed_responses`;
-  // H8: replaces the retired static `type` column as the "is this a
-  // participant/mentor/... form" answer — the NAME (no separate stored
-  // category) of the form's highest-position granted role, or null if it
-  // grants none. Derived from grants_role_ids so it can never drift from
-  // what the form actually grants the way a separately-set `type` string
-  // could.
-  const GRANTED_ROLE_NAME_EXPR = grantedRoleNameSql("applications", "granted_role_name");
-  const COLUMNS = `id, name, template, sections, description, open_at, close_at,
-                   capacity, confirmation_window_hours, ask_shirt_size, ask_food_intolerances,
-                   waitlist_enabled,
-                   event_key, attendance_kind,
-                   review_hidden_fields, current_form_version, created_at, ${GRANTS_ROLE_IDS_EXPR},
-                   ${HAS_CONFIRMED_RESPONSES_EXPR}, ${GRANTED_ROLE_NAME_EXPR}`;
-
-  // ── public: open forms with their template ──────────────────────────────────
-  // A late invited participant (H10) can also discover/fetch a closed form —
-  // the same bypass service.ts already grants them for saveDraft/submitResponse.
+  // H10: a late invited participant can discover and fetch a closed form, matching what saveDraft and
+  // submitResponse allow.
   r.get(
     "/api/public/applications",
     {
@@ -475,7 +455,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
         `SELECT ${COLUMNS} FROM applications WHERE event_key = current_edition()`,
       );
       const invited = req.userId ? await isInvitedParticipant(pool, req.userId) : false;
-      // One lookup for every closed form instead of one per form.
+      // One query for every closed form, not one per form.
       const returnedDraftIds = new Set<number>();
       if (req.userId != null && !invited) {
         const closedIds = rows.filter((form) => !isWindowOpen(form)).map((form) => Number(form.id));
@@ -549,7 +529,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── manage (H11) ────────────────────────────────────────────────────────────
+  // H11
   r.get(
     "/api/applications",
     {
@@ -767,3 +747,30 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     },
   );
 }
+
+export const applicationTexts: LocalizedContentSource = {
+  type: "application",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT id, name, template, sections FROM applications
+        WHERE event_key = current_edition() ORDER BY name, id`,
+    );
+    return rows.map(({ id, name, template, sections }) => ({
+      id: String(id),
+      label: name,
+      content: { template, sections },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT template, sections FROM applications
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Application not found");
+      const next = change(rows[0]) as Pick<UpdateBody, "template" | "sections">;
+      await updateApplicationForm(client, Number(id), actorId, next, COLUMNS);
+    });
+  },
+};

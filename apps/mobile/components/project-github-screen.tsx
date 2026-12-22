@@ -6,6 +6,7 @@ import { InkContext } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
+import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton, ProjectBackdrop, WASH_INK } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -13,17 +14,12 @@ import { apiFetch } from "@/lib/api";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { nativeStackScreenOptions } from "@/lib/navigation";
 import { projectMutation } from "@/lib/projects";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * H18: pick the repository a project links, in a sheet like Select challenges.
- * Choosing one links it and closes; with none shared yet the sheet offers the
- * GitHub authorization instead.
- */
+/** H18 */
 export function ProjectGithubScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLocale();
@@ -58,7 +54,6 @@ export function ProjectGithubScreen() {
       title: t("githubChooseRepo"),
       headerLargeTitle: false,
       headerShadowVisible: false,
-      // iOS 26 draws the native toolbar button below as a glass circle.
       headerLeft: nativeStackScreenOptions.headerLeft,
       headerRight: glass
         ? undefined

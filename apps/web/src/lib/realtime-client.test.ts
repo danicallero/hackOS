@@ -42,3 +42,33 @@ describe("RealtimeClient lingering scopes (#1494)", () => {
     expect(fixture.connections[1].url).toBe(`${mux}?scopes=personal`);
   });
 });
+
+describe("RealtimeClient reconnect backoff (H55)", () => {
+  const attempts = async (openForMs: number) => {
+    vi.useFakeTimers();
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      const body = new ReadableStream({
+        start: (controller) => void setTimeout(() => controller.close(), openForMs),
+      });
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+    const client = new RealtimeClient();
+    client.setIdentity(1, "https://api.test");
+    client.subscribe({ scope: REALTIME_SCOPES.PERSONAL });
+    await vi.advanceTimersByTimeAsync(60_000);
+    client.setIdentity(null, "");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    return calls;
+  };
+
+  it("backs off when streams open and drop at once", async () => {
+    expect(await attempts(10)).toBeLessThanOrEqual(7);
+  });
+
+  it("reconnects after the normal delay once a stream was stable", async () => {
+    expect(await attempts(12_000)).toBeGreaterThanOrEqual(5);
+  });
+});

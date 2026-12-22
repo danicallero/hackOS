@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { captureError } from "../src/lib/logging.js";
-import { register } from "../src/lib/metrics.js";
+import { register } from "../src/runtime/metrics.js";
 
 async function capturedCount(source: string): Promise<number> {
   const line = (await register.metrics())

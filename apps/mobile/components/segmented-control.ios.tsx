@@ -5,7 +5,6 @@ import type { SegmentedControlProps } from "./segmented-control";
 
 const HEIGHT = 36;
 
-/** A real SwiftUI segmented Picker. @expo/ui is included in Expo Go. */
 export function SegmentedControl({
   values,
   selectedIndex,

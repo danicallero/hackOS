@@ -7,22 +7,23 @@ import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import { companyTalks, type SponsorTalk } from "@/lib/sponsor-talks";
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
-import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+import { SponsorTalks } from "./sponsor-talks";
 
-/** The one thing open over the page. */
 type Open =
   | { kind: "talk"; talk: SponsorTalk }
   | { kind: "cancel"; slot: SponsorSlot }
@@ -33,12 +34,7 @@ interface Company {
   name: string;
 }
 
-/**
- * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading. `company` is the one
- * being planned for; `siblings` are the other companies the same person
- * represents, whose hours `onCompany` switches to (H44).
- */
+/** H68, H69, H44: content only; the host supplies page and heading. */
 export function SponsorScheduleTab({
   company,
   siblings = [],
@@ -84,21 +80,19 @@ export function SponsorScheduleTab({
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  // A switch shows the chosen company's hours only once they have arrived.
-  if (!data || data.enterpriseId !== company.id) {
-    if (!error)
+  const arrived = Boolean(data) && data?.enterpriseId === company.id;
+  if (!arrived || !instructions.settled) {
+    if (!error || arrived)
       return (
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={4} meta />
+          </SkeletonSection>
+        </SkeletonRegion>
       );
-    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-        onRetry={transient ? () => refetch() : undefined}
-      />
+      <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
     );
   }
 
@@ -187,50 +181,48 @@ export function SponsorScheduleTab({
   const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
-    <div ref={top} className="space-y-10">
+    <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
       {talks.length > 0 && (
-        <div className="max-w-(--page-width-reading)">
-          <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
-            <SponsorTalks
-              talks={talks}
-              actions={(next) => {
-                const { slot, activity } = next;
-                return (
-                  <>
-                    <Button
-                      variant={slot && activity ? "outline" : "default"}
-                      disabled={busy}
-                      onClick={() => setOpen({ kind: "talk", talk: next })}
-                    >
-                      {t(
-                        !slot
-                          ? "sponsorChooseHour"
-                          : activity
-                            ? "sponsorTalkEdit"
-                            : "sponsorTalkWrite",
-                      )}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => {
-                        if (slot) setOpen({ kind: "cancel", slot });
-                        else if (activity) setOpen({ kind: "delete", activity });
-                      }}
-                    >
-                      {t(slot ? "sponsorCancelBooking" : "deleteAction")}
-                    </Button>
-                  </>
-                );
-              }}
-            />
-          </PageSection>
-        </div>
+        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
+          <SponsorTalks
+            talks={talks}
+            actions={(next) => {
+              const { slot, activity } = next;
+              return (
+                <>
+                  <Button
+                    variant={slot && activity ? "outline" : "default"}
+                    disabled={busy}
+                    onClick={() => setOpen({ kind: "talk", talk: next })}
+                  >
+                    {t(
+                      !slot
+                        ? "sponsorChooseHour"
+                        : activity
+                          ? "sponsorTalkEdit"
+                          : "sponsorTalkWrite",
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      if (slot) setOpen({ kind: "cancel", slot });
+                      else if (activity) setOpen({ kind: "delete", activity });
+                    }}
+                  >
+                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                  </Button>
+                </>
+              );
+            }}
+          />
+        </PageSection>
       )}
 
       {slots.length === 0 ? (
-        <EmptyState title={t("sponsorNoHours")} />
+        <EmptyState art="clock" title={t("sponsorNoHours")} />
       ) : (
         <PageSection
           prominent
@@ -243,7 +235,13 @@ export function SponsorScheduleTab({
             </span>
           }
         >
-          <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
+          <SponsorHours
+            companyKey={String(enterpriseId)}
+            slots={slots}
+            references={data.references}
+            busy={busy}
+            look={hourLook}
+          />
         </PageSection>
       )}
 
@@ -302,8 +300,10 @@ export function SponsorScheduleTab({
           key={deleteKey}
           open={deleteOpen}
           onOpenChange={(next) => !next && !busy && setOpen(null)}
-          title={t("sponsorDeleteTalkTitle")}
-          description={resolveScheduleText(deleting.activity, language).title}
+          title={t("sponsorDeleteTalkTitle", {
+            title: resolveScheduleText(deleting.activity, language).title,
+          })}
+          description={t("sponsorDeleteTalkDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive

@@ -19,14 +19,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * H46 step 3: the admin action that actually creates a shared judging queue.
- * Everything a merged group implies — group-scoped ordering, call-once,
- * expanded room sets — was built and tested by the room_queue_groups repoint;
- * what is under test here is the merge itself: who may run it, what it does to
- * positions, rooms and the judging form, and that it cannot be raced or
- * half-applied.
- */
+/** H46 */
 
 let app: App;
 let adminId: number;
@@ -102,8 +95,7 @@ describe("merging challenges into a shared queue", () => {
       [...challengeIds].sort(),
     );
 
-    // The unique on challenge_id means "one group per challenge, ever": the
-    // absorbed groups are gone, not left behind empty.
+    // `challenge_id` is unique, so absorbed groups must be gone, not left empty.
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM queue_groups WHERE enterprise_id = $1`,
@@ -120,7 +112,7 @@ describe("merging challenges into a shared queue", () => {
     const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2);
     const [first, second] = challengeIds as [number, number];
 
-    // Each challenge numbered its own queue from 1 — positions collide.
+    // Each challenge numbered its own queue from 1, so positions collide.
     const a = await createRepoWithTeam();
     const b = await createRepoWithTeam();
     const c = await createRepoWithTeam();
@@ -136,6 +128,51 @@ describe("merging challenges into a shared queue", () => {
       [challengeIds],
     );
     expect(rows.map((r: { position: number }) => r.position)).toEqual([1, 2, 3]);
+  });
+
+  it("configures a shared queue door buffer and preserves it when splitting", async () => {
+    const { enterpriseId, challengeIds } = await createEnterpriseChallenges(2);
+    const group = (await merge(enterpriseId, challengeIds, "Shared")).json();
+    const groupId = Number(group.id);
+
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/queue/groups/${groupId}`,
+      headers: asUser(adminId),
+      payload: { maxInWaitingArea: 3 },
+    });
+    expect(update.statusCode).toBe(200);
+    expect(update.json().maxInWaitingArea).toBe(3);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      "SELECT max_in_waiting_area FROM challenges WHERE id = ANY($1::int[])",
+      [challengeIds],
+    );
+    expect(rows.map((row) => row.max_in_waiting_area)).toEqual([3, 3]);
+
+    const split = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${enterpriseId}/queue-groups/${groupId}/split`,
+      headers: { ...asUser(adminId), "idempotency-key": crypto.randomUUID() },
+      payload: {},
+    });
+    expect(split.statusCode).toBe(200);
+    expect(
+      split.json().groups.map((item: { maxInWaitingArea: number | null }) => item.maxInWaitingArea),
+    ).toEqual([3, 3]);
+  });
+
+  it("only allows a door buffer override on a shared queue", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(1);
+    const groupId = await queueGroupOf(challengeIds[0]!);
+    const update = await app.inject({
+      method: "PATCH",
+      url: `/api/queue/groups/${groupId}`,
+      headers: asUser(adminId),
+      payload: { maxInWaitingArea: 3 },
+    });
+
+    expect(update.statusCode).toBe(400);
   });
 
   it("hands the absorbed queues' rooms to the merged one instead of unassigning them", async () => {
@@ -185,7 +222,6 @@ describe("merging challenges into a shared queue", () => {
     const b = await createEnterpriseChallenges(1);
     const res = await merge(a.enterpriseId, [a.challengeIds[0]!, b.challengeIds[0]!], "Nope");
     expect(res.statusCode).toBe(400);
-    // ...and the database would have refused it too.
     const { pool } = await import("../../src/db/pool.js");
     await expect(
       pool.query(`UPDATE queue_group_challenges SET queue_group_id = $1 WHERE challenge_id = $2`, [
@@ -221,7 +257,6 @@ describe("merging challenges into a shared queue", () => {
 
     const res = await merge(enterpriseId, challengeIds, "Too late");
     expect(res.statusCode).toBe(409);
-    // Nothing moved.
     expect(await queueGroupOf(challengeIds[0]!)).not.toBe(await queueGroupOf(challengeIds[1]!));
   });
 
@@ -248,7 +283,7 @@ describe("merging challenges into a shared queue", () => {
     });
     expect(criteria.statusCode).toBe(409);
 
-    // Renaming stays available — a name cannot invalidate an answer.
+    // A name cannot invalidate an answer.
     const rename = await app.inject({
       method: "PATCH",
       url: `/api/queue/groups/${groupId}`,
@@ -294,14 +329,12 @@ describe("the all-queues listing", () => {
       shared: boolean;
       rooms: unknown[];
     }>;
-    // The merge collapsed alpha's two queues into one; beta keeps its own.
     expect(groups).toHaveLength(2);
     expect(groups.find((g) => g.enterpriseId === alpha.enterpriseId)).toMatchObject({
       displayName: "ACME's Challenges",
       shared: true,
     });
     expect(groups.find((g) => g.enterpriseId === beta.enterpriseId)?.shared).toBe(false);
-    // A queue serving no room is still listed — it is only reachable here.
     expect(groups.every((g) => g.rooms.length === 0)).toBe(true);
   });
 
@@ -491,7 +524,6 @@ describe("judging-form merge", () => {
     expect(preview.json().renamedKeys).toEqual([{ from: "nota", to: "nota-2" }]);
     expect(preview.json().questions.map((q: { key: string }) => q.key)).toEqual(["nota", "nota-2"]);
 
-    // Previewing writes nothing.
     expect(await queueGroupOf(challengeIds[0]!)).not.toBe(await queueGroupOf(challengeIds[1]!));
   });
 
@@ -684,8 +716,7 @@ describe("concurrency and idempotency", () => {
         criteria: [scale("replacement", "Replacement")],
         actorId: adminId,
       });
-      // The concurrent update may reject as soon as the submission commits,
-      // before the assertion below gets a chance to await it.
+      // The update may reject before the assertion below awaits it.
       void editing.catch(() => {});
       await waitForBlockedQuery("SELECT id FROM queue_groups WHERE id");
       synchronizationComplete = true;
@@ -724,7 +755,6 @@ describe("concurrency and idempotency", () => {
       merge(enterpriseId, challengeIds, "First"),
       merge(enterpriseId, challengeIds, "Second"),
     ]);
-    // Whichever order they serialize in, both describe the same single group.
     expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
     expect(a.json().id).toBe(b.json().id);
 
@@ -750,7 +780,6 @@ describe("concurrency and idempotency", () => {
       merge(enterpriseId, [c3, c4], "Right"),
     ]);
 
-    // Two disjoint groups, every challenge still in exactly one of them.
     const { rows } = await pool.query(
       `SELECT queue_group_id, count(*)::int AS n
          FROM queue_group_challenges WHERE challenge_id = ANY($1::int[])
@@ -917,7 +946,6 @@ describe("concurrency and idempotency", () => {
     await assignQueueGroupToRoom(roomId, body.id);
 
     expect((await callNextForRoom(adminId, roomId))?.repo_id).toBe(shared.repoId);
-    // The team's other entry is not a second call.
     expect(await callNextForRoom(adminId, roomId)).toBeNull();
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM queue_entries WHERE repo_id = $1 AND status = 'called'`,

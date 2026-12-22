@@ -28,20 +28,15 @@ export interface TutorialStep {
   symbol: SymbolViewProps["name"];
   title: string;
   body: string;
-  /** The real component in the state the step teaches; it takes no touches. */
   example: ReactNode;
   /** A list row has no surface of its own, so it needs the page ground under it. */
   grounded?: boolean;
   /** The example has Liquid Glass, which never renders under a parent that fades in. */
   glass?: boolean;
-  /** Extra guidance under the example. */
   after?: ReactNode;
 }
 
-/**
- * A tutorial as paged steps in the onboarding's format (H38, #934, #935). Each step shows the real
- * component instead of a drawing of it, so the two cannot drift.
- */
+/** H38, #934, #935: steps show the real component, so tutorial and app cannot drift. */
 export function PagedTutorial({
   steps,
   visible,

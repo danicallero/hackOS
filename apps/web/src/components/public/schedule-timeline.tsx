@@ -1,6 +1,7 @@
 "use client";
 
-import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
+import { toActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -8,11 +9,12 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import {
   DayHeading,
+  GAP_SIZE,
   TimeGrid,
   timeAxis,
   timeBlockClass,
@@ -24,9 +26,8 @@ import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { IconButton } from "@/components/ui/icon-button";
 import { useNow } from "@/hooks/use-now";
-
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -43,7 +44,9 @@ interface PositionedItem {
   laneSpan: number;
 }
 /** An hour fits a block's title, time, place and speakers. */
-const HOUR_PX = 96;
+const HOUR_PX = 72;
+/** The sticky day-heading row above the hours (`DayHeading`, h-11) and its rule. */
+const HEADING_PX = 45;
 
 export function positionDayItems(
   items: PublicScheduleItem[],
@@ -72,9 +75,9 @@ export function positionDayItems(
     if (!group.length) return;
     const laneEnds: number[] = [];
     const placed = group.map((entry) => {
-      let lane = laneEnds.findIndex((end) => end <= entry.starts);
+      let lane = laneEnds.findIndex((end) => end <= entry.top);
       if (lane === -1) lane = laneEnds.length;
-      laneEnds[lane] = entry.ends;
+      laneEnds[lane] = entry.top + entry.height;
       return { ...entry, lane };
     });
     const laneCount = laneEnds.length;
@@ -85,7 +88,9 @@ export function positionDayItems(
           if (
             placed.some(
               (other) =>
-                other.lane === candidate && other.starts < entry.ends && other.ends > entry.starts,
+                other.lane === candidate &&
+                other.top < entry.top + entry.height &&
+                other.top + other.height > entry.top,
             )
           )
             break;
@@ -97,13 +102,13 @@ export function positionDayItems(
   };
 
   for (const entry of positioned) {
-    if (group.length && entry.starts >= groupBottom) {
+    if (group.length && entry.top >= groupBottom) {
       placeGroup();
       group = [];
       groupBottom = Number.NEGATIVE_INFINITY;
     }
     group.push(entry);
-    groupBottom = Math.max(groupBottom, entry.ends);
+    groupBottom = Math.max(groupBottom, entry.top + entry.height);
   }
   placeGroup();
   return result;
@@ -114,7 +119,7 @@ function NowBadge({ live }: { live: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full px-1.5 py-px text-[0.625rem] leading-4 font-semibold uppercase",
+        "shrink-0 rounded-full px-1.5 py-px text-xs leading-4 font-semibold uppercase",
         live ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary",
       )}
     >
@@ -138,7 +143,7 @@ export function openingDay(days: string[], today: string, eventDay: string | nul
   return eventDay && days.includes(eventDay) ? eventDay : days[0];
 }
 
-/** H47: a shared hour grid with bounded scrolling, day/week views and visible activity metadata. */
+/** H47 */
 export function ScheduleTimeline({
   items,
   rangeItems,
@@ -164,6 +169,22 @@ export function ScheduleTimeline({
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<PublicScheduleItem | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [fitHeight, setFitHeight] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const top = frame.current?.getBoundingClientRect().top ?? 0;
+      setFitHeight(Math.max(320, window.innerHeight - top - 16));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (frame.current?.parentElement) observer.observe(frame.current.parentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
   const today = instantToWallClock(new Date(now).toISOString(), timezone).slice(0, 10);
   const source = rangeItems ?? items;
   const visibleIds = new Set(items.map((item) => item.id));
@@ -220,19 +241,24 @@ export function ScheduleTimeline({
   // T7: hours with nothing on any shown day fold away.
   const minuteIn = (key: string, instant: string) =>
     instantToWallClock(instant, timezone).slice(0, 10) > key ? 24 * 60 : hour(instant) * 60;
-  const axis = timeAxis(
-    timeWindows(
-      visible.flatMap(([key, entries]) =>
-        entries
-          .filter((item) => visibleIds.has(item.id))
-          .map((item) => ({
-            start: hour(item.startsAt) * 60,
-            end: minuteIn(key, item.endsAt),
-          })),
-      ),
+  const windows = timeWindows(
+    visible.flatMap(([key, entries]) =>
+      entries
+        .filter((item) => visibleIds.has(item.id))
+        .map((item) => ({
+          start: hour(item.startsAt) * 60,
+          end: minuteIn(key, item.endsAt),
+        })),
     ),
-    HOUR_PX,
   );
+  // The hours stretch so the calendar always uses the window's full height.
+  const shownHours = windows.reduce((sum, window) => sum + (window.to - window.from) / 60, 0);
+  const gapPx = Math.max(0, windows.length - 1) * GAP_SIZE;
+  const hourPx = Math.max(
+    HOUR_PX,
+    Math.floor((fitHeight - HEADING_PX - gapPx) / Math.max(1, shownHours)),
+  );
+  const axis = timeAxis(windows, hourPx);
   const nowHour = hour(new Date(now).toISOString());
   const openItem = (item: PublicScheduleItem) =>
     setSelectedItem(items.find((original) => original.id === item.id) ?? item);
@@ -274,7 +300,10 @@ export function ScheduleTimeline({
     return (
       <div className="space-y-3">
         {renderToolbar?.(null)}
-        <EmptyState title={emptyTitle ?? t("schedulePending")} />
+        <EmptyState
+          art={emptyTitle ? "search" : "calendar"}
+          title={emptyTitle ?? t("schedulePending")}
+        />
       </div>
     );
   // In day view the grid's own header switches day: one control instead of a row of chips above it.
@@ -302,7 +331,7 @@ export function ScheduleTimeline({
       )}
       <span
         aria-live="polite"
-        className="flex min-w-0 items-center gap-1.5 ps-1 text-sm font-medium"
+        className="flex min-w-0 items-center gap-(--space-related) ps-1 type-label"
       >
         <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
@@ -320,21 +349,23 @@ export function ScheduleTimeline({
           {t("today")}
         </Button>
       )}
-      <SegmentedControl aria-label={t("schedule")}>
-        <TabsTrigger value="day">{t("calendarDay")}</TabsTrigger>
-        <TabsTrigger value="week">{t("calendarWeek")}</TabsTrigger>
-      </SegmentedControl>
+      <SegmentedControl
+        label={t("schedule")}
+        value={view}
+        onValueChange={setView}
+        items={[
+          { value: "day", label: t("calendarDay") },
+          { value: "week", label: t("calendarWeek") },
+        ]}
+      />
     </div>
   );
   return (
-    <Tabs
-      value={view}
-      onValueChange={(value) => setView(value as "day" | "week")}
-      className={cn("gap-0 space-y-3", className)}
-    >
+    <div className={cn("space-y-4", className)}>
       {renderToolbar ? renderToolbar(controls) : controls}
-      <TabsContent value={view}>
+      <div ref={frame}>
         <TimeGrid
+          fill
           resources={visible.map(([key]) => ({ key, label: key }))}
           axis={axis}
           now={{
@@ -348,7 +379,7 @@ export function ScheduleTimeline({
           above={
             view === "day" && (
               <div className="pb-2 sm:hidden">
-                <div className="sticky top-0 z-10 bg-background">{dayHeader}</div>
+                <div className="sticky top-0 z-raised bg-shell">{dayHeader}</div>
                 {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
                   activeDay[1]
                     .filter((item) => visibleIds.has(item.id))
@@ -372,7 +403,11 @@ export function ScheduleTimeline({
                       />
                     ))
                 ) : (
-                  <EmptyState title={emptyTitle ?? t("schedulePending")} className="py-10" />
+                  <EmptyState
+                    art={emptyTitle ? "search" : "calendar"}
+                    title={emptyTitle ?? t("schedulePending")}
+                    className="py-10"
+                  />
                 )}
               </div>
             )
@@ -400,7 +435,7 @@ export function ScheduleTimeline({
             );
             return positioned.map(
               ({ item, top, height: itemHeight, lane, laneCount, laneSpan }) => (
-                <button
+                <PlainButton
                   key={item.id}
                   type="button"
                   onClick={() => openItem(item)}
@@ -418,7 +453,7 @@ export function ScheduleTimeline({
                     left: `calc(${(lane * 100) / laneCount}% + 2px)`,
                   }}
                 >
-                  <span className="flex w-full min-w-0 shrink-0 items-center gap-1.5">
+                  <span className="flex w-full min-w-0 shrink-0 items-center gap-(--space-related)">
                     <span className={timeBlockTitleClass(itemHeight)}>{item.title}</span>
                     {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
                       <NowBadge live={liveIds.has(item.id)} />
@@ -428,7 +463,8 @@ export function ScheduleTimeline({
                     <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
                       {/* Side-by-side items are narrow: the time is the useful part. */}
                       {laneCount === 1 &&
-                        `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
+                        scheduleTypeMeta(item.type, t) &&
+                        `${scheduleTypeMeta(item.type, t)}, `}
                       {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
                       {itemHeight < 88 && item.location && `, ${item.location}`}
                     </span>
@@ -449,13 +485,8 @@ export function ScheduleTimeline({
                       <span className="truncate">{item.location}</span>
                     </span>
                   )}
-                  {itemHeight >= 42 && (
-                    <span
-                      className={cn(
-                        "absolute right-1.5 flex max-w-1/2 items-center gap-2",
-                        itemHeight >= 72 ? "bottom-1.5" : "top-1/2 -translate-y-1/2",
-                      )}
-                    >
+                  {itemHeight >= 96 && (
+                    <span className="absolute right-1.5 bottom-1.5 flex max-w-1/2 items-center gap-2">
                       {laneCount === 1 && <CompanyMarks enterprises={item.enterprises ?? []} />}
                       <SpeakerStack
                         speakers={item.speakers ?? []}
@@ -465,12 +496,12 @@ export function ScheduleTimeline({
                       />
                     </span>
                   )}
-                </button>
+                </PlainButton>
               ),
             );
           }}
         />
-      </TabsContent>
+      </div>
       <SidePanelEditor
         open={selectedItem !== null}
         onOpenChange={(open) => {
@@ -486,6 +517,6 @@ export function ScheduleTimeline({
       >
         {selectedItem && <ActivityDetail item={selectedItem} showResponsible={showResponsible} />}
       </SidePanelEditor>
-    </Tabs>
+    </div>
   );
 }

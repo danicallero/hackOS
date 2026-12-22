@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H43-H45: enterprise management, owner-limited edits, logo presign, reveal. */
+/** H43-H45 */
 
 const getApp = useTestApp();
 
@@ -33,7 +33,6 @@ describe("enterprise management (H43-H45)", () => {
     const owner = await createUser();
     await linkSponsor(owner, entId);
 
-    // Owner may edit description/website/logo…
     const ok = await a.inject({
       method: "PATCH",
       url: `/api/enterprises/${entId}`,
@@ -43,7 +42,6 @@ describe("enterprise management (H43-H45)", () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.json().description).toBe("We build things");
 
-    // …but not org-controlled reveal fields.
     const denied = await a.inject({
       method: "PATCH",
       url: `/api/enterprises/${entId}`,
@@ -191,7 +189,7 @@ describe("enterprise management (H43-H45)", () => {
 
     const pub = await a.inject({ method: "GET", url: "/api/public/sponsors" });
     expect(pub.statusCode).toBe(200);
-    // Visible rows are public immediately; reveal time is only a trigger.
+    // H45: reveal time is only a trigger.
     expect(pub.json().items.map((s: { name: string }) => s.name)).toEqual([
       "Zeta Primary",
       "Future",
@@ -217,7 +215,7 @@ describe("enterprise management (H43-H45)", () => {
 
     const names = async (url: string) =>
       (await a.inject({ method: "GET", url })).json().items.map((s: { name: string }) => s.name);
-    // Priority is the only tier key; ties keep creation order.
+    // H45
     expect(await names("/api/public/sponsors")).toEqual(["Main", "Entity B", "Minor", "Entity A"]);
     expect(await names("/api/public/sponsors?kind=sponsor")).toEqual(["Main", "Minor"]);
     expect(await names("/api/public/sponsors?kind=collaborator")).toEqual(["Entity B", "Entity A"]);
@@ -320,9 +318,7 @@ describe("enterprise management (H43-H45)", () => {
   });
 
   it("logo upload (multipart) requires enterprise edit access", async () => {
-    // The bytes go straight to the object store (putObject → MinIO), so the
-    // happy path is an integration concern. Here we assert the access guard,
-    // which runs before the file is read: an outsider is refused (403).
+    // The happy path needs the object store; the access guard runs before the file is read.
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const created = await a.inject({
@@ -381,7 +377,6 @@ describe("enterprise membership (M4)", () => {
     const entId = await makeEnterprise(admin);
     const member = await createUserWithCapabilities([]);
 
-    // add
     const add = await a.inject({
       method: "POST",
       url: `/api/enterprises/${entId}/members`,
@@ -391,7 +386,6 @@ describe("enterprise membership (M4)", () => {
     expect(add.statusCode).toBe(201);
     expect(add.json().userId).toBe(member);
 
-    // duplicate → 409
     expect(
       (
         await a.inject({
@@ -403,7 +397,6 @@ describe("enterprise membership (M4)", () => {
       ).statusCode,
     ).toBe(409);
 
-    // list
     const list = await a.inject({
       method: "GET",
       url: `/api/enterprises/${entId}/members`,
@@ -412,7 +405,6 @@ describe("enterprise membership (M4)", () => {
     expect(list.json().members).toHaveLength(1);
     expect(list.json().members[0].userId).toBe(member);
 
-    // the user's own enterprises reflect the link
     const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
     const mine = await a.inject({
       method: "GET",
@@ -421,7 +413,6 @@ describe("enterprise membership (M4)", () => {
     });
     expect(mine.json().enterprises).toHaveLength(1);
 
-    // remove
     const del = await a.inject({
       method: "DELETE",
       url: `/api/enterprises/${entId}/members/${member}`,
@@ -732,7 +723,7 @@ describe("per-language company description (H44)", () => {
     expect(created.json().description).toBe("We build");
     expect(created.json().description_i18n).toEqual({ en: "We build", es: "Construimos", gl: "" });
 
-    // A sponsor representative may edit the translations; English empty falls back to Spanish.
+    // H44: empty English falls back to Spanish.
     const owner = await createUser();
     await linkSponsor(owner, id);
     const patched = await a.inject({
@@ -756,7 +747,6 @@ describe("per-language company description (H44)", () => {
     });
     expect(page.json().descriptionTranslations).not.toHaveProperty("en");
 
-    // All languages empty clears both the translations and the fallback text.
     const cleared = await a.inject({
       method: "PATCH",
       url: `/api/enterprises/${id}`,

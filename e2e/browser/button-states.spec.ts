@@ -14,7 +14,7 @@ for (const theme of ["light", "dark"]) {
         { theme, language },
       );
       await page.route("**/api/me", (route) => route.fulfill({ status: 401, body: "{}" }));
-      await page.goto("/design-system?view=components");
+      await page.goto("/design-system?view=button");
       await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       for (const variant of variants) {
@@ -69,7 +69,7 @@ for (const theme of ["light", "dark"]) {
           expect(result.fits, `${variant}/${state} should fit its column`).toBe(true);
         }
       }
-      // A valid text contrast alone does not prove the primary hover is perceptible.
+      // Passing text contrast does not prove the hover is perceptible.
       const difference = await page.locator('[data-button-specimen="default"]').evaluate((row) => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 1;
@@ -99,7 +99,7 @@ test.describe("real button interaction", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
     await page.route("**/api/me", (route) => route.fulfill({ status: 401, body: "{}" }));
-    await page.goto("/design-system?view=components");
+    await page.goto("/design-system?view=button");
     await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
   });
 

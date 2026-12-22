@@ -59,8 +59,8 @@ A case's `kind` is `merge` or `remove`.
   - both accepted, only with the same DNI (answer or account): no
     `kept_response_id`; the applicant chooses the account to keep.
 
-  Anything else is `duplicate_removal_not_applicable`. The compare dialog
-  offers the matching action instead of the merge, and none for two accepted
+  Anything else is `duplicate_removal_not_applicable`. The compare side
+  panel offers the matching action instead of the merge, and none for two accepted
   responses without a shared DNI.
 - The proposal emails each owner (`application.duplicate`;
   `application.duplicate_removal` naming the address that stays and the one
@@ -108,7 +108,10 @@ A **merge** keeping account K:
    reviews included); marks the case merged.
 3. Deletes the other account with `runAccountRemoval` (`source:
    "duplicate_merge"`, `requestedAction: "delete"`), which retries its own
-   external cleanup on failure.
+   external cleanup on failure. If the removal cannot start, the answer still
+   succeeds and the `applications-expirer` sweep starts it again from the case's
+   `discarded_user_id`. A business refusal there (the account has since been
+   accredited) stops the retries and audits `removal_refused` on the case.
 
 K keeps its own profile (name, shirt size, dietary data) and its reviews.
 

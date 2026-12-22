@@ -38,7 +38,7 @@ test("project form reuses section builder and saves without application reserved
   await expect(
     page.getByRole("heading", { name: "Form fields", exact: true }).first(),
   ).toBeVisible();
-  // H16: application-only authoring controls stay out of the project builder.
+  // H16
   await page.getByRole("button", { name: "Edit: Summary" }).click();
   await page.getByText("Advanced", { exact: true }).click();
   await expect(page.locator("input[id^=field-key-]")).toBeVisible();

@@ -9,15 +9,8 @@ import { colors } from "@/theme/colors";
 export type SymbolViewProps = ExpoSymbolViewProps;
 
 /**
- * `expo-symbols` only resolves a bare SF Symbol string on iOS/macOS. On
- * Android (and web) `name` must be `{ android: <material-symbol-name> }` or
- * the symbol silently renders nothing — every icon in the app would be
- * blank on Android otherwise. This maps every SF Symbol name this app
- * passes as a plain string to its closest Google Material Symbols name.
- *
- * The `satisfies` intersection makes the schedule-kind symbols mandatory: add
- * a category to @hackos/shared/activity-kinds with a new SF Symbol and this
- * file fails to compile until the Android alias exists.
+ * On Android `expo-symbols` renders nothing for a bare SF Symbol string. The `satisfies`
+ * intersection makes a new activity-kind symbol fail to compile until it has an alias.
  */
 const ANDROID_SYMBOL_NAMES = {
   "wave.3.right": "nfc",
@@ -194,17 +187,10 @@ const ANDROID_SYMBOL_NAMES = {
   "photo.on.rectangle": "photo_library",
 } as const satisfies Record<string, string> & Record<ActivityKindSymbolName, string>;
 
-/** Return the Material Symbol alias used by Android/web, when one exists. */
 export function androidSymbolName(name: string): string | undefined {
   return (ANDROID_SYMBOL_NAMES as Record<string, string | undefined>)[name];
 }
 
-/**
- * Drop-in replacement for `expo-symbols`' `SymbolView` that also renders on
- * Android. Callers keep passing a plain SF Symbol string (`icon="chevron.left"`)
- * — this resolves the Android-side Material Symbol automatically instead of
- * requiring every call site to spell out `{ ios, android }`.
- */
 export function SymbolView(props: ExpoSymbolViewProps) {
   if (Platform.OS === "ios" || Platform.OS === "macos" || typeof props.name !== "string") {
     return <ExpoSymbolView type="hierarchical" {...props} />;
@@ -218,7 +204,7 @@ export function SymbolView(props: ExpoSymbolViewProps) {
     <ExpoSymbolView
       type="hierarchical"
       {...props}
-      name={{ android, ios: props.name, web: android } as ExpoSymbolViewProps["name"]}
+      name={{ android, ios: props.name } as ExpoSymbolViewProps["name"]}
     />
   );
   if (!isBadge) {

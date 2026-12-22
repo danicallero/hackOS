@@ -36,13 +36,7 @@ export function languageName(language: Language): string {
 export type { MessageKey };
 export type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 
-/**
- * UI copy lives in packages/shared/locales/{en,es,gl}/{web,common}.json —
- * web.json for strings unique to web, common.json for the subset shared
- * verbatim with mobile (apps/mobile/lib/i18n.tsx reads the same files).
- * i18next resolves web.json first, falling back to common.json, so callers
- * don't need to know which file a key lives in.
- */
+/** common.json holds the strings shared with mobile; it is the fallback namespace. */
 const i18nInstance = i18next.createInstance();
 i18nInstance.init({
   lng: "es",
@@ -57,18 +51,15 @@ i18nInstance.init({
   },
   interpolation: { escapeValue: false, prefix: "{", suffix: "}" },
   returnNull: false,
-  // Resources are bundled statically, so finish init synchronously instead
-  // of deferring a tick — avoids a flash of raw keys on first render.
+  // Synchronous init avoids a flash of raw keys on first render.
   initAsync: false,
-  // Dev-only: surface missing/unresolved keys (e.g. wrong namespace, typo)
-  // as a console warning instead of silently rendering the raw key.
   saveMissing: process.env.NODE_ENV !== "production",
   missingKeyHandler: (lngs: readonly string[], ns: string, key: string) => {
     console.warn(`[i18n] missing translation for "${ns}:${key}" (${lngs.join(", ")})`);
   },
 });
 
-/** Resolve one dictionary entry outside React, for navigation and copy checks. */
+/** For use outside React. */
 export function translateMessage(
   language: Language,
   key: MessageKey,
@@ -92,13 +83,10 @@ declare global {
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
   const me = useMe();
-  // The venue TV (H41) must render identically no matter whose session cookie
-  // happens to be in that browser — never follow a signed-in caller's own
-  // language preference there.
+  // The venue TV (H41) must not follow the language of whoever's session cookie it has.
   const isKiosk = usePathname() === "/tv";
-  // Keep the first client render identical to the Spanish SSR shell (H7). The
-  // bootstrap script's language is applied in a layout effect before paint,
-  // so a persisted non-Spanish preference never causes a hydration mismatch.
+  // First client render must match the Spanish SSR shell (H7); the stored language
+  // applies in a layout effect before paint.
   const bootLanguage = useRef<Language | null>(null);
 
   const [language, setLanguage] = useState<Language>("es");
@@ -121,14 +109,13 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isKiosk) return;
-    // Safe: syncing language state to async user preference loaded after mount.
     if (isLanguage(me?.language)) setLanguage(me.language);
   }, [me?.language, isKiosk]);
   useEffect(() => {
     try {
       window.localStorage.setItem(LANGUAGE_PREFERENCE_KEY, language);
     } catch {
-      // Storage can be unavailable in private mode; the cookie still persists the choice.
+      // Storage can be blocked in private mode; the cookie still persists the choice.
     }
     // biome-ignore lint/suspicious/noDocumentCookie: the server needs this preference for matching SSR.
     document.cookie = `${LANGUAGE_PREFERENCE_KEY}=${language}; Path=/; Max-Age=${LANGUAGE_COOKIE_MAX_AGE}; SameSite=Lax`;
@@ -150,7 +137,6 @@ export function useLocale(): LocaleContextValue {
   return context;
 }
 
-/** Pick the best available string for a language, falling back gracefully. */
 export function pickText(text: I18nText | null | undefined, lang: Language = "es"): string {
   if (!text) return "";
   return text[lang] || LANGS.map((l) => text[l]).find(Boolean) || "";

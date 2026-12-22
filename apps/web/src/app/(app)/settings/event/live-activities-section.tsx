@@ -1,9 +1,6 @@
 "use client";
 
-// Which Live Activity kinds exist, which roles see each one, whether it is on
-// and their priority (#966, H8): list position is priority, highest first, and
-// only the top `maxConcurrent` a person qualifies for are shown at once. The
-// PUT replaces the whole configuration.
+// #966, H8: the PUT replaces the whole configuration.
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -26,10 +23,12 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -78,14 +77,11 @@ type DraftKind = Pick<
 >;
 interface Draft {
   maxConcurrent: number;
-  /** Minutes before a schedule item starts; null while the field is empty or out of range. */
   leadMinutes: number | null;
-  /** Deadline and accreditation windows; null while a field is empty or out of range. */
   timings: Record<LiveActivityTimingKey, number | null>;
   kinds: DraftKind[];
 }
 
-/** The timing fields each kind's editor shows. */
 const KIND_TIMINGS: Partial<Record<LiveActivityConfigKind, LiveActivityTimingKey[]>> = {
   deadline: ["deadlineLead", "deadlineClosing"],
   accreditation: ["accreditationLead", "accreditationTail"],
@@ -120,7 +116,7 @@ function toDraft(settings: LiveActivitySettings): Draft {
   };
 }
 
-/** PUT body: array order is priority (0 = highest), every kind exactly once. */
+/** Array order is priority (0 = highest); every kind exactly once. */
 function toPayload(draft: Draft) {
   return {
     maxConcurrent: draft.maxConcurrent,
@@ -139,7 +135,7 @@ export function useLiveActivities(enabled: boolean) {
     (signal) => api.get<LiveActivitySettings>(PATH, { signal }),
     { enabled },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], resource.reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], resource.refresh);
 
   return useSettingsDraft<LiveActivitySettings, Draft>({
     resource,
@@ -167,7 +163,9 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
           error={state.error}
           errorKey="couldNotLoadLiveActivities"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={4} compact />
+        </SettingsLoadState>
       </AnnotatedSection>
     );
   }
@@ -274,7 +272,6 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
   );
 }
 
-/** Role names in the roles manager's order (highest position first). */
 function roleSummary(roleIds: number[], roles: LiveActivityRole[], t: Translate): string {
   const selected = new Set(roleIds);
   const names = roles.filter((r) => selected.has(r.id)).map((r) => r.name);
@@ -333,7 +330,7 @@ function KindRow({
             <span className="w-4 shrink-0 text-center text-muted-foreground text-xs tabular-nums">
               {index + 1}
             </span>
-            <button
+            <PlainButton
               type="button"
               onClick={onToggleOpen}
               aria-expanded={open}
@@ -343,7 +340,7 @@ function KindRow({
               <span className="min-w-0">
                 <span
                   className={cn(
-                    "block truncate font-medium text-sm",
+                    "block truncate type-label",
                     !setting.enabled && "text-muted-foreground",
                   )}
                 >
@@ -357,7 +354,7 @@ function KindRow({
                 aria-hidden="true"
                 className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
               />
-            </button>
+            </PlainButton>
             <Switch
               checked={setting.enabled}
               onCheckedChange={(enabled) => onChange({ enabled })}
@@ -394,9 +391,7 @@ function KindRow({
                   <p className="type-label text-muted-foreground">
                     {t("liveActivityRequiredPermission")}
                   </p>
-                  <p className="font-medium text-sm">
-                    {capabilityTitle(setting.requiredCapability, t)}
-                  </p>
+                  <p className="type-label">{capabilityTitle(setting.requiredCapability, t)}</p>
                 </div>
               )}
               <fieldset className="px-4">

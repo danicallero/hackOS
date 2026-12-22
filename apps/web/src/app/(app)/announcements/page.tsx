@@ -1,8 +1,6 @@
 "use client";
 
-// H50 announcement administration: create/edit/delete, recipients, publish/expiry
-// window and current/scheduled/expired status. Gated by announcements:manage;
-// consumes the CRUD API in apps/api/src/modules/notifications/routes/announcements.ts.
+// H50
 
 import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -17,7 +15,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
@@ -27,6 +24,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -42,7 +40,7 @@ import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
-import { TestEmailModal } from "./test-email-modal";
+import { SendEmailPanel } from "./send-email-panel";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -101,7 +99,7 @@ function Delivery({ announcement }: { announcement: Announcement }) {
   // docs/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-(--space-related)">
       {state === "delivered" ? (
         <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
       ) : (
@@ -116,7 +114,7 @@ export default function AnnouncementsPage() {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
@@ -126,8 +124,7 @@ export default function AnnouncementsPage() {
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
   const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
-  // Soft, in-place refresh when another admin publishes/edits/deletes an
-  // announcement elsewhere (H50). A failed background refetch keeps the list (#1012).
+  // H50. A failed background refetch keeps the list (#1012).
   const {
     data,
     error,
@@ -171,6 +168,13 @@ export default function AnnouncementsPage() {
       setBusy(false);
     }
   }
+
+  // H55: an edit that stops matching the search keeps its row.
+  const held = useHeldList(
+    items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query)),
+    (a) => a.id,
+    { scope: search.query, source: items },
+  );
 
   if (!canManage) {
     return <AccessDenied ask={t("announcementsDeniedDesc")} />;
@@ -236,27 +240,19 @@ export default function AnnouncementsPage() {
     },
   });
   const openCreate = () => setCreateOpen(true);
-  const visible = items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query));
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
         primaryAction={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newAnnouncement")}
-            </Button>
-          )
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("newAnnouncement")}
+          </Button>
         }
-        secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
-        mobileAction={
-          <IconButton label={t("newAnnouncement")} onClick={openCreate}>
-            <PlusIcon aria-hidden="true" />
-          </IconButton>
-        }
+        secondaryActions={canSendEmail ? <SendEmailPanel /> : undefined}
       />
 
       <div className="space-y-4">
@@ -270,10 +266,15 @@ export default function AnnouncementsPage() {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={visible}
+          data={held.items}
           getRowId={(a) => String(a.id)}
+          skeletonMeta
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+          error={
+            loadError
+              ? { title: t("couldNotLoadAnnouncements"), cause: error, onRetry: () => load() }
+              : undefined
+          }
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           pageSize={15}
           rowName={(a) => a.title}
@@ -327,7 +328,7 @@ export default function AnnouncementsPage() {
               </MobileRow>
             );
           }}
-          empty={{ title: t("noAnnouncementsYet") }}
+          empty={{ title: t("noAnnouncementsYet"), art: "megaphone" }}
         />
       </div>
 
@@ -341,8 +342,8 @@ export default function AnnouncementsPage() {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisAnnouncement")}
-          description={t("willStopAppearing", { title: deleted.title })}
+          title={t("deleteThisAnnouncement", { title: deleted.title })}
+          description={t("willStopAppearing")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive

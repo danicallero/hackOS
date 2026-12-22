@@ -453,6 +453,18 @@ it("removes the badge controls immediately after an acknowledged removal", async
   );
 });
 
+async function expectNextMovement(name: string, direction: "in" | "out") {
+  await waitFor(() => expect(screen.getByRole("button", { name })).not.toBeDisabled());
+  jest.mocked(enqueueLocalScan).mockClear();
+  await fireEvent.press(screen.getByRole("button", { name }));
+  await waitFor(() =>
+    expect(enqueueLocalScan).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "presence", direction }),
+      11,
+    ),
+  );
+}
+
 it("switches the primary movement using the fresh sync snapshot", async () => {
   mockPerson.badgeId = "BADGE";
   const freshPerson = {
@@ -469,17 +481,7 @@ it("switches the primary movement using the fresh sync snapshot", async () => {
   const entry = await screen.findByRole("button", { name: "personRegisterEntry" });
   expect(screen.getByRole("button", { name: "personRegisterExit" })).toBeTruthy();
   await fireEvent.press(entry);
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "personRegisterExit" })).not.toBeDisabled(),
-  );
-  jest.mocked(enqueueLocalScan).mockClear();
-  await fireEvent.press(screen.getByRole("button", { name: "personRegisterExit" }));
-  await waitFor(() =>
-    expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "presence", direction: "out" }),
-      11,
-    ),
-  );
+  await expectNextMovement("personRegisterExit", "out");
   expect(screen.getByRole("button", { name: "personRegisterEntry" })).toBeTruthy();
 });
 
@@ -496,17 +498,7 @@ it("switches exit to entry using the acknowledged snapshot", async () => {
     .mockResolvedValue([{ id: "presence-2", status: "acknowledged" }] as never);
   await renderMobile(<PersonOperationsScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "personRegisterExit" }));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "personRegisterEntry" })).not.toBeDisabled(),
-  );
-  jest.mocked(enqueueLocalScan).mockClear();
-  await fireEvent.press(screen.getByRole("button", { name: "personRegisterEntry" }));
-  await waitFor(() =>
-    expect(enqueueLocalScan).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "presence", direction: "in" }),
-      11,
-    ),
-  );
+  await expectNextMovement("personRegisterEntry", "in");
   expect(screen.getByRole("button", { name: "personRegisterExit" })).toBeTruthy();
 });
 

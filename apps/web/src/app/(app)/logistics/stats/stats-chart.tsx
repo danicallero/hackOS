@@ -27,6 +27,7 @@ import type { ComposeOption, ECElementEvent, EChartsType } from "echarts/core";
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CHART_PLOT_HEIGHT } from "@/components/common/chart-panel";
 
 /** `globe` is rendered by `CityGlobe`, never by `StatsChart`. */
 export type StatsChartType = "bar" | "pie" | "line" | "globe";
@@ -37,9 +38,8 @@ export interface StatsChartDatum {
   label: string;
   n: number;
   daily?: number;
-  /** Flow only: a stable palette slot, so a part keeps its colour as the ranking moves. */
+  /** Flow only: a part keeps its colour as the ranking moves. */
   colorIndex?: number;
-  /** Optional series name for a shared tooltip/data key. */
   series?: string;
 }
 
@@ -62,6 +62,7 @@ interface ChartPalette {
   muted: string;
   border: string;
   surface: string;
+  decal: string;
   fontFamily: string;
 }
 
@@ -81,7 +82,6 @@ echarts.use([
   TooltipComponent,
 ]);
 
-/** The chart's series, which are shown, and how to toggle one. */
 export interface ChartLegend {
   names: string[];
   selected: Record<string, boolean>;
@@ -94,15 +94,16 @@ export function StatsChart({
   title,
   height,
   note,
+  legend = true,
   onLegendChange,
 }: {
   data: StatsChartDatum[];
   type: PlotChartType;
   title: string;
   height?: number | string;
-  /** A line between the chart and its data, e.g. what the chart leaves out. */
   note?: React.ReactNode;
-  /** Receives the series the reader can show or hide, so a menu can offer them by keyboard. */
+  legend?: boolean;
+  /** Lets a menu offer the series by keyboard. */
   onLegendChange?: (legend: ChartLegend) => void;
 }) {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -119,7 +120,7 @@ export function StatsChart({
       ? Math.max(96, Math.min(512, data.length * 34 + 16))
       : type === "flow"
         ? Math.max(240, data.length * 48)
-        : 280);
+        : CHART_PLOT_HEIGHT);
 
   useEffect(() => {
     const element = chartElement.current;
@@ -150,7 +151,14 @@ export function StatsChart({
         legendNames.map((name) => [name, selectedRef.current[name] ?? true]),
       );
       chart.setOption(
-        createStatsChartOption(data, type, title, readChartPalette(element), selectedRef.current),
+        createStatsChartOption(
+          data,
+          type,
+          title,
+          readChartPalette(element),
+          selectedRef.current,
+          legend,
+        ),
         { notMerge: true, lazyUpdate: true },
       );
     };
@@ -196,7 +204,7 @@ export function StatsChart({
       chart.off("mouseout", clearLegend);
       chart.off("globalout", clearLegend);
     };
-  }, [data, legendNames, title, type]);
+  }, [data, legend, legendNames, title, type]);
 
   useEffect(() => {
     onLegendChange?.({
@@ -224,7 +232,6 @@ export function StatsChart({
         />
       </div>
       {note}
-      {/* The plotted values for assistive technology; the chart itself is an image. */}
       <ul aria-label={title} className="sr-only">
         {data.map((row) => (
           <li key={`${row.series ?? ""}:${row.label}`}>
@@ -251,6 +258,7 @@ function createStatsChartOption(
   title: string,
   palette: ChartPalette,
   selected: Record<string, boolean>,
+  showLegend = true,
 ): StatsChartOption {
   const cumulative = data.some((row) => row.daily !== undefined);
   const legendCounts = new Map<string, number>();
@@ -278,11 +286,12 @@ function createStatsChartOption(
           dashArrayX: [1, 0],
           dashArrayY: [4, 5],
           rotation: -Math.PI / 4,
-          color: "rgba(0, 0, 0, 0.22)",
+          color: palette.decal,
         },
       },
     },
     legend: {
+      show: showLegend,
       type: "scroll",
       selected,
       data: [...legendCounts].map(([name, count]) => ({
@@ -325,7 +334,7 @@ function createStatsChartOption(
       borderRadius: 7,
       padding: [8, 10],
       textStyle: { color: palette.foreground, fontFamily: palette.fontFamily, fontSize: 13 },
-      extraCssText: "box-shadow: 0 4px 14px rgb(15 23 42 / 18%);",
+      extraCssText: "box-shadow: var(--hackos-shadow-floating);",
       ...(cumulative && type === "line"
         ? {
             formatter: (params: unknown) => {
@@ -349,7 +358,7 @@ function createStatsChartOption(
         type: "line",
         axis: type === "bar" ? "y" : "x",
         snap: true,
-        // Bars and lines use z=2 and z=3; keep the cursor guide behind them.
+        // Behind bars and lines (z 2 and 3).
         z: 1,
         triggerEmphasis: false,
         animation: false,
@@ -386,7 +395,7 @@ function createStatsChartOption(
       title: {
         text: String(total),
         left: "center",
-        top: "39%",
+        top: showLegend ? "39%" : "middle",
         textStyle: {
           color: palette.foreground,
           fontFamily: palette.fontFamily,
@@ -398,8 +407,8 @@ function createStatsChartOption(
         {
           name: "",
           type: "pie",
-          radius: ["46%", "66%"],
-          center: ["50%", "44%"],
+          radius: showLegend ? ["46%", "66%"] : ["68%", "92%"],
+          center: ["50%", showLegend ? "44%" : "50%"],
           avoidLabelOverlap: true,
           label: { show: false },
           labelLine: { show: false },
@@ -470,7 +479,7 @@ function createStatsChartOption(
     const seriesOrder = [...new Set(data.map((row) => row.series ?? ""))];
     return {
       ...common,
-      // Each bar is named on its axis, so a legend would only repeat those names.
+      // The axis already names each bar.
       legend: { ...common.legend, show: false },
       aria: { enabled: true, description: title, decal: { show: seriesOrder.length > 1 } },
       grid: { left: 0, right: 40, top: 4, bottom: 4, containLabel: true },
@@ -479,7 +488,6 @@ function createStatsChartOption(
         min: 0,
         max: ({ max }) => Math.max(1, Math.ceil(max)),
         minInterval: 1,
-        // Every bar carries its value, so the value axis would only take room.
         axisLabel: { show: false },
         axisLine: { show: false },
         axisTick: { show: false },
@@ -532,7 +540,6 @@ function createStatsChartOption(
 
   return {
     ...common,
-    // One series: the panel title already names it.
     legend: {
       ...common.legend,
       show: seriesNames.length > 1,
@@ -599,6 +606,7 @@ function readChartPalette(element: HTMLDivElement): ChartPalette {
     muted: resolveThemeColor(element, "--muted-foreground", context),
     border: resolveThemeColor(element, "--border", context),
     surface: resolveThemeColor(element, "--popover", context),
+    decal: resolveThemeColor(element, "--foreground", context, 22),
     fontFamily: computed.fontFamily,
   };
 }
@@ -607,10 +615,14 @@ export function resolveThemeColor(
   element: HTMLDivElement,
   token: string,
   context: CanvasRenderingContext2D,
+  opacityPercent?: number,
 ): string {
   const probe = element.ownerDocument.createElement("span");
   probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
-  probe.style.color = `var(${token})`;
+  probe.style.color =
+    opacityPercent === undefined
+      ? `var(${token})`
+      : `color-mix(in srgb, var(${token}) ${opacityPercent}%, transparent)`;
   element.append(probe);
   const color = element.ownerDocument.defaultView?.getComputedStyle(probe).color;
   probe.remove();

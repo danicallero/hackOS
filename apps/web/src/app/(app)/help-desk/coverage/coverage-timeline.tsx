@@ -1,21 +1,16 @@
 "use client";
 import { useRef } from "react";
+import { PlainButton } from "@/components/common/plain-button";
+import { DAY_MINUTES } from "@/components/help-desk/schedule";
+import { HourAxis, useDayLabel } from "@/components/help-desk/schedule-view";
 import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { DAY_MINUTES } from "../schedule";
-import { HourAxis, useDayLabel } from "../schedule-view";
 import type { CoverageDay, PlacedSlot } from "./coverage-model";
 
 const BAR_AREA = "h-16";
 
-/**
- * H67: helpers scheduled per time slot, one 24-hour row per event day on a
- * shared vertical scale. Each bar is a button in one roving tab stop per day
- * (arrow keys move), so every count is reachable without hover; the selected
- * slot's details render beside the chart. Slots in the range with nobody
- * scheduled show a gap marker; hours outside the range stay empty.
- */
+/** H67: one roving tab stop per day, so every count is reachable without hover. */
 export function CoverageTimeline({
   days,
   stepMinutes,
@@ -35,16 +30,16 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-[2px]" />
+      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 text-xs">
+        <span className="inline-flex items-center gap-(--space-related)">
+          <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-warning inline-block h-0.5 w-3 rounded-full" />
           {t("helpDeskNoHelpersScheduled")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-foreground inline-block h-3 w-px" />
           {t("now")}
         </span>
@@ -68,7 +63,7 @@ export function CoverageTimeline({
                 language,
               )}: ${t("helpDeskHelpersCount", { count: slot.scheduled })}`
             }
-            summary={t("helpDeskDaySummary", { peak: day.peak, gaps: day.gaps })}
+            summary={t("helpDeskDaySummary", { peak: day.peak, count: day.gaps })}
           />
         ))}
       </div>
@@ -101,7 +96,6 @@ function DayRow({
 }) {
   const group = useRef<HTMLDivElement>(null);
   const width = (stepMinutes / DAY_MINUTES) * 100;
-  // Counts sit inside the bars while a slot is wide enough to hold one.
   const labelled = stepMinutes >= 60;
   const focusIndex = Math.max(
     0,
@@ -147,7 +141,7 @@ function DayRow({
           {day.slots.map((slot, index) => {
             const isSelected = slot.startsAt === selected;
             return (
-              <button
+              <PlainButton
                 key={slot.startsAt}
                 type="button"
                 tabIndex={index === focusIndex ? 0 : -1}
@@ -157,7 +151,7 @@ function DayRow({
                 onClick={() => onSelect(slot)}
                 onKeyDown={(event) => move(event, index)}
                 className={cn(
-                  "group absolute inset-y-0 flex items-end justify-center rounded-[2px] outline-none",
+                  "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
                   "hover:bg-muted/70 focus-visible:ring-ring focus-visible:ring-2",
                   isSelected && "bg-muted",
                 )}
@@ -166,7 +160,7 @@ function DayRow({
                 {slot.scheduled > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-[4px] pt-0.5 text-[10px] leading-none font-medium text-white tabular-nums group-hover:opacity-80 dark:text-black"
+                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums group-hover:opacity-80"
                     style={{ height: `${(slot.scheduled / max) * 100}%` }}
                   >
                     {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}
@@ -177,7 +171,7 @@ function DayRow({
                     className="bg-warning h-0.5 w-[calc(100%-2px)] max-w-6 rounded-full"
                   />
                 )}
-              </button>
+              </PlainButton>
             );
           })}
           {nowLeft !== null ? (

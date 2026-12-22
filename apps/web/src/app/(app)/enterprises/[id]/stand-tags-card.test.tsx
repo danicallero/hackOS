@@ -27,7 +27,7 @@ vi.mock("@/lib/api", () => {
     }
   }
   return {
-    api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+    api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
     apiDownload: vi.fn(),
     ApiError,
   };
@@ -182,6 +182,29 @@ describe("StandTagsCard (#935)", () => {
     await act(async () => user.click(confirm));
     expect(del).toHaveBeenCalledWith("/api/enterprises/5/stand-tags/2");
     expect(container.textContent).toContain("standTagsEmpty");
+  });
+
+  it("edits a label in its row and keeps the draft when saving fails", async () => {
+    tags = [
+      { id: 3, kind: "nfc", code: "04A1", label: null, createdAt: "2026-10-10T10:00:00.000Z" },
+    ] as StandTag[];
+    const patch = vi.mocked(api.patch);
+    patch.mockRejectedValueOnce(new Error("offline"));
+    await render();
+    const user = userEvent.setup();
+    await act(async () => user.click(button("standTagEditLabel")));
+    const field = () => container.querySelector<HTMLInputElement>("#stand-tag-label-3");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await act(async () => user.type(field()!, " Lanyard "));
+    await act(async () => user.click(button("save")));
+    expect(env.toastError).toHaveBeenCalled();
+    expect(field()?.value).toBe(" Lanyard ");
+
+    patch.mockResolvedValueOnce({ ...tags[0], label: "Lanyard" });
+    await act(async () => user.click(button("save")));
+    expect(patch).toHaveBeenLastCalledWith("/api/enterprises/5/stand-tags/3", { label: "Lanyard" });
+    expect(field()).toBeNull();
+    expect(container.textContent).toContain("Lanyard");
   });
 
   it("says when attendees cannot collect the stand, and lets staff turn scanning on", async () => {

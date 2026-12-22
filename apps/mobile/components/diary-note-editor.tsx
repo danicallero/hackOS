@@ -20,12 +20,7 @@ function noteTint(color: string | null): string {
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
 
-/**
- * The owner's private note on one person (#935), on the same glass sheet as the activity
- * creator's pickers (Audience and the rest): the person's colour over the glass, a header with
- * its symbol, and the text written straight on it, without a box or a keyboard until tapped.
- * It saves itself a moment after typing stops, and closing keeps anything left.
- */
+/** #935. Closing keeps anything not yet saved. */
 export function DiaryNoteEditor({
   visible,
   initialNote,
@@ -35,10 +30,8 @@ export function DiaryNoteEditor({
 }: {
   visible: boolean;
   initialNote: string | null;
-  /** Whose note it is: the sheet takes their photo's colour. */
   photoUrl?: string | null;
   onClose: () => void;
-  /** Saves without closing: called a moment after typing stops, and on close if anything is left. */
   onSave: (note: string) => void;
 }) {
   const { t } = useLocale();

@@ -38,6 +38,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   statistics: "Configurable event statistics and their access controls (H27).",
   sponsors: "Sponsor content, including the sponsor FAQ (H43–H45, H58).",
   notifications: "Announcements and the notification outbox (H47–H51).",
+  translations: "Suggested translations and their review for multilingual content (H50).",
   telemetry: "Low-cardinality browser observations for event-day realtime load (H38, #544).",
   audit: "Read access to the audit trail for sensitive mutations (H53).",
   api: "API routes that do not yet have a domain tag.",
@@ -127,6 +128,7 @@ const TAG_RULES: readonly TagRule[] = [
     ),
   ],
   ["notifications", underPrefix("/api/announcements", "/api/notifications")],
+  ["translations", underPrefix("/api/translations")],
   ["telemetry", underPrefix("/api/telemetry")],
   ["audit", underPrefix("/api/audit")],
   ["enterprises", underPrefix("/api/enterprises")],
@@ -149,7 +151,6 @@ const TAG_RULES: readonly TagRule[] = [
   ["live-activities", underPrefix("/api/live-activities")],
 ];
 
-/** OpenAPI tag for a route template; the first matching rule wins. */
 function docsTagFor(url: string): DocsTag {
   return TAG_RULES.find(([, matches]) => matches(url))?.[0] ?? "api";
 }
@@ -373,7 +374,6 @@ function withAuthDocs(openapiObject: Record<string, unknown>): Record<string, un
   return openapiObject;
 }
 
-/** Serve the generated OpenAPI document and Swagger UI at /documentation. */
 /** `version` is read by the caller: `package.json` is a different relative path from `src/` and from the bundled `dist/`. */
 export async function registerApiDocs(app: FastifyInstance, version: string): Promise<void> {
   await app.register(swagger, {

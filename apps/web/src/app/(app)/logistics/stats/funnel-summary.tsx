@@ -1,17 +1,12 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
 
-/**
- * H27 funnel summary. Open layout: total, the figures that matter, and a
- * places bar against capacity. Discards are listed by reason because "we
- * rejected them", "they declined their place" and "they left the waitlist"
- * mean different things (the last never had a place).
- */
+/** H27: discards are listed by reason because only some ever held a place. */
 export function FunnelSummary({
   funnel: f,
   className,
@@ -86,8 +81,7 @@ export function FunnelSummary({
     },
   ];
   const ungrouped = f.acceptedUnsent - acceptedWaves.reduce((sum, segment) => sum + segment.n, 0);
-  // H27: sent acceptances and confirmations are green. Internal decisions
-  // reserve capacity too, with amber segments for the pending waves.
+  // H27: internal decisions reserve capacity too.
   const places: Array<{
     key: string;
     label: string;
@@ -96,7 +90,7 @@ export function FunnelSummary({
     backgroundColor?: string;
   }> = [
     { key: "confirmed", label: t("funnelConfirmed"), n: f.confirmed, color: "bg-success" },
-    { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/55" },
+    { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/50" },
     ...acceptedWaves,
     { key: "unsent", label: t("funnelAcceptedUnsent"), n: ungrouped, color: "bg-warning" },
   ];
@@ -119,17 +113,17 @@ export function FunnelSummary({
   const [hover, setHover] = useState<{ x: number; y: number; key: string } | null>(null);
   const hovered = hover ? hoverable.find((segment) => segment.key === hover.key) : null;
   return (
-    <div className={cn("space-y-5", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+    <div className={cn("space-y-(--page-section-gap)", className)}>
+      <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
         <div>
-          <div className="text-3xl font-semibold tabular-nums">{f.total}</div>
+          <div className="text-2xl font-semibold tabular-nums">{f.total}</div>
           <div className="text-muted-foreground text-sm">
             {t("submittedApplications")}
-            {f.drafts > 0 && ` · ${t("nonDraftHint", { n: f.drafts })}`}
+            {f.drafts > 0 && `, ${t("nonDraftHint", { n: f.drafts })}`}
           </div>
         </div>
         <div className="sm:text-right">
-          <div className="text-3xl font-semibold tabular-nums">
+          <div className="text-2xl font-semibold tabular-nums">
             {f.placesTaken}
             {f.capacity !== null && (
               <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
@@ -168,10 +162,11 @@ export function FunnelSummary({
           />
         )}
       </div>
+      {/* ui/tooltip anchors to a trigger element, so it cannot follow the pointer over these unfocusable segments. */}
       {hover && hovered && (
         <div
           role="tooltip"
-          className="bg-popover text-popover-foreground pointer-events-none fixed z-50 flex items-center gap-2 rounded-[7px] border px-2.5 py-2 text-[13px] shadow-lg"
+          className="bg-popover text-popover-foreground pointer-events-none fixed z-overlay flex items-center gap-2 rounded-control border px-2.5 py-2 text-meta shadow-overlay"
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
           <span
@@ -182,10 +177,12 @@ export function FunnelSummary({
           <strong className="tabular-nums">{hovered.n}</strong>
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:gap-x-(--page-section-gap) lg:grid-cols-6">
         {items.map((item) => (
           <div key={item.key} className="min-w-0">
-            <dt className="text-muted-foreground text-sm">{item.label}</dt>
+            <dt className="text-muted-foreground truncate text-xs leading-5 sm:text-sm">
+              {item.label}
+            </dt>
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
@@ -197,7 +194,7 @@ export function FunnelSummary({
                 </span>
                 {item.waves && item.waves.length > 0 && (
                   <WaveCountTooltip
-                    label={`${item.label} · ${t("pendingDecisionsByWave")}`}
+                    label={`${item.label}, ${t("pendingDecisionsByWave")}`}
                     waves={item.waves}
                     waveColors={item.key === "accepted" ? waveColors : undefined}
                   />
@@ -244,7 +241,7 @@ function FunnelSwatches({
           key={backgroundColor ?? "default"}
           className={cn(
             "ring-background -ms-1 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
-            awaitingReply ? "bg-success/55" : "bg-warning",
+            awaitingReply ? "bg-success/50" : "bg-warning",
           )}
           style={{ backgroundColor }}
         />
@@ -283,7 +280,7 @@ function WaveCountTooltip({
       <TooltipContent sideOffset={4}>
         <ul className="space-y-0.5">
           {waves.map(({ wave, count }) => (
-            <li key={wave} className="flex items-center gap-1.5">
+            <li key={wave} className="flex items-center gap-(--space-related)">
               {waveColors && (
                 <span
                   aria-hidden="true"

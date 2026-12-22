@@ -17,7 +17,6 @@ const { setEventTimeZone, getEventTimeZone, subscribe } = createEventTimeZoneSto
 
 export { getEventTimeZone, setEventTimeZone };
 
-/** Re-renders the caller when the event zone changes. */
 export function useEventTimeZone(): string {
   return useSyncExternalStore(subscribe, getEventTimeZone, getEventTimeZone);
 }
@@ -55,7 +54,6 @@ export function fromPickerDate(picked: Date, timeZone: string = getEventTimeZone
   return iso ? new Date(iso) : picked;
 }
 
-/** `Date.prototype.toLocale*String` replacement that reads the event's clock. */
 export function formatEventTime(
   value: string | number | Date,
   locale: string | undefined,
@@ -65,7 +63,6 @@ export function formatEventTime(
   return formatClock(value, timeZone, locale, options);
 }
 
-/** Event-zone calendar day (`yyyy-MM-dd`) of an instant. */
 export function eventDayKey(
   value: string | number | Date,
   timeZone: string = getEventTimeZone(),

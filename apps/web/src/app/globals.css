@@ -8,19 +8,22 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-*: initial;
+  --shadow-*: initial;
 
   --radius-button: var(--hackos-radius-button);
   --radius-frame: var(--hackos-radius-frame);
+  --radius-mark: 3px;
   --radius-control: var(--hackos-radius-control);
   --radius-surface: var(--hackos-radius-surface);
   --radius-overlay: var(--hackos-radius-overlay);
 
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
+
+  --spacing-control-xs: var(--control-height-inline);
+  --spacing-control: var(--control-height-default);
+  --spacing-control-lg: var(--control-height-prominent);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -70,6 +73,16 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-shell: var(--hackos-shell);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-inset: var(--surface-inset);
+  --color-print: var(--print);
+  --color-print-dark: var(--print-dark);
+  --color-print-ink: var(--print-ink);
+  --color-scrim: var(--scrim);
+  --color-on-scrim: var(--on-scrim);
 
   --font-sans: var(--brand-sans);
   --font-display: var(--brand-display);
@@ -80,6 +93,15 @@
   --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
   --animate-sidebar-group-expand: sidebar-group-expand var(--motion-base) var(--ease-out);
   --animate-sidebar-group-collapse: sidebar-group-collapse var(--motion-fast) var(--ease-in);
+  --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-out) infinite;
+  @keyframes progress-indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
   @keyframes tab-panel-in {
     from {
       opacity: 0;
@@ -132,6 +154,44 @@
   }
 }
 
+/* Components ask for a layer, never a number. */
+@utility z-raised {
+  z-index: var(--z-raised);
+}
+@utility z-sticky {
+  z-index: var(--z-sticky);
+}
+@utility z-pinned {
+  z-index: var(--z-pinned);
+}
+@utility z-nav {
+  z-index: var(--z-nav);
+}
+@utility z-overlay {
+  z-index: var(--z-overlay);
+}
+@utility z-docked {
+  z-index: var(--z-docked);
+}
+
+@utility z-composer {
+  z-index: var(--z-composer);
+}
+@utility z-drag {
+  z-index: var(--z-drag);
+}
+@utility z-1 {
+  z-index: 1;
+}
+@utility z-2 {
+  z-index: 2;
+}
+
+@utility text-meta {
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -140,7 +200,7 @@
     background: var(--primary);
     color: var(--primary-foreground);
   }
-  /* WCAG 2.2 AA target size (2.5.8) for native checkboxes and radios; sized by class where a surface owns its geometry. */
+  /* WCAG 2.2 AA target size (2.5.8). */
   input[type="checkbox"],
   input[type="radio"] {
     min-width: var(--target-min);
@@ -158,9 +218,8 @@
 
 @layer components {
   /*
-   * Touch devices get a 44 px hit area without growing the painted control or
-   * the dense desktop layout: the control keeps its own geometry and a
-   * transparent pseudo-element extends the pointer target (WCAG 2.5.8 / HIG).
+   * A transparent pseudo-element gives a 44 px touch target without growing the control (WCAG 2.5.8
+   * / HIG).
    */
   .touch-target {
     position: relative;
@@ -191,12 +250,6 @@
     line-height: var(--line-height-section-title);
   }
 
-  .type-panel-title {
-    font-size: var(--font-size-panel-title);
-    font-weight: 600;
-    line-height: var(--line-height-panel-title);
-  }
-
   .type-subheading {
     font-size: var(--font-size-body);
     font-weight: 600;
@@ -215,7 +268,6 @@
     line-height: var(--line-height-meta);
   }
 
-  /* Align visible capitals across display titles, icons and sans-serif counts. */
   .heading-row {
     min-height: var(--line-height-section-title);
   }
@@ -235,7 +287,6 @@
     display: block;
   }
 
-  /* A title and the count or state beside it share one baseline; the pair is centred as a block. */
   .heading-pair {
     display: flex;
     min-width: 0;
@@ -244,18 +295,26 @@
     gap: var(--space-related);
   }
 
-  .heading-pair > h2 {
+  /*
+   * Aligns the digits' centre (0.3635 of 12 px Inter) with the title's lowercase band (0.506 / 2 of
+   * its size, Arvo).
+   */
+  .heading-pair-count {
+    translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
+  }
+
+  .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }
 
-  /* The state hangs off the baseline without making the pair taller than its title. */
+  /* Keeps the state from making the pair taller than its title. */
   .heading-pair > div {
     display: flex;
     align-items: baseline;
     margin-block: -0.375rem;
   }
 
-  /* A control has no text baseline of its own to share. */
+  /* A control has no text baseline to share. */
   .heading-pair > div:has(> button) {
     align-self: center;
   }
@@ -265,27 +324,17 @@
     text-box: trim-both cap alphabetic;
   }
 
-  /*
-   * docs/ui-standard.md §1 vertical rhythm: views → 16 → toolbar → 12 → content.
-   * `space-y-*` spaces siblings with a zero-specificity margin, so these win
-   * wherever a page stacks its header, toolbar and content.
-   */
+  /* docs/ui-standard.md §1: `space-y-*` has zero specificity, so these rules win. */
   [data-slot="page-header"][data-views]:not(:last-child),
   :has(> [data-slot="page-header"][data-views]:last-child):not(:last-child) {
     margin-block-end: 1rem;
   }
 
-  [data-slot="list-toolbar"]:not(:last-child) {
-    margin-block-end: 0.75rem;
-  }
-
-  /* Grouped app routes keep their horizontal geometry when content starts scrolling. */
+  /* Keeps the horizontal geometry when content starts scrolling. */
   html:has([data-slot="sidebar-wrapper"]) {
     scrollbar-gutter: stable;
   }
 
-  /* A restrained, themed scrollbar keeps long editor panels from introducing
-     platform-colored chrome into the workspace. */
   * {
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
     scrollbar-width: thin;
@@ -308,22 +357,14 @@
   }
 }
 
-/*
- * docs/ui-standard.md §2: every control in a toolbar shares the control radius
- * (search, filter, columns, segmented control); header and form actions keep
- * the brand pill. Unlayered so it beats the button's own radius utility.
- */
+/* docs/ui-standard.md §2. Unlayered so it beats the button's radius utility. */
 :is([data-slot="list-toolbar"], [data-slot="page-toolbar"]) :is(.button, [data-slot="tabs-list"]) {
   border-radius: var(--hackos-radius-control);
 }
 
 html[data-locale-ready="false"] body {
   visibility: hidden;
-  /*
-   * Normal hydration removes this gate before paint. Three seconds leaves
-   * room for a slow bundle while bounding inaccessible content if scripts
-   * are blocked or hydration fails before LocaleProvider mounts.
-   */
+  /* Three seconds allows a slow bundle but bounds hidden content if hydration never happens. */
   animation: locale-visibility-failsafe 0s 3s forwards;
 }
 
@@ -339,12 +380,7 @@ html[data-locale-ready="false"] body {
   }
 }
 
-/*
- * Sileo deliberately inverts its surface: a light app gets a dark toast and
- * a dark app gets a light toast. Keep each state color legible on that actual
- * surface instead of reusing the page tokens, which are tuned for the page
- * canvas and can look washed out on the inverse toast.
- */
+/* Sileo inverts its surface against the theme, so page tokens would look washed out. */
 [data-sileo-viewport][data-position][data-theme="dark"] {
   --sileo-state-success: oklch(0.48 0.14 155);
   --sileo-state-loading: oklch(0.43 0.01 286);
@@ -371,15 +407,32 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
+/* useCompactActions: the label stays the accessible name. */
+[data-size][data-icon-only] {
+  width: var(--control-height-default);
+  padding-inline: 0;
+  gap: 0;
+  font-size: 0;
+}
+[data-size][data-icon-only] > :not(svg) {
+  display: none;
+}
+
+/* Shares the toast's corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
-  align-self: flex-end;
-  min-height: var(--control-height-compact);
-  min-width: 4.5rem;
-  width: fit-content;
-  border-radius: var(--hackos-radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height-default);
+  border-radius: var(--hackos-toast-radius);
   font-family: inherit;
   font-size: var(--font-size-label);
   line-height: var(--line-height-label);
+  text-align: center;
 }
 
 [data-sileo-viewport][data-position] [data-sileo-description] {
@@ -392,8 +445,7 @@ html[data-locale-ready="false"] body {
   text-wrap: pretty;
 }
 
-/* Sileo's package defaults use 50% white/black for descriptions. That is too
- * faint on the inverse surface, especially for multi-line validation errors. */
+/* Sileo's 50% default is too faint on the inverse surface. */
 [data-sileo-viewport][data-position][data-theme="dark"] [data-sileo-description] {
   color: oklch(0.34 0 0);
 }
@@ -402,9 +454,6 @@ html[data-locale-ready="false"] body {
   color: oklch(0.86 0 0);
 }
 
-/* Keep Sileo's header at the same optical size and baseline while its body
- * expands. The close control is part of this header, so it must not shrink or
- * jump when the toast is hovered. */
 [data-hackos-toast-boundary] [data-sileo-header] {
   /* Sileo owns the inline transform; this is the intentional override that
    * keeps the header and its close control at a stable scale and baseline. */
@@ -413,7 +462,7 @@ html[data-locale-ready="false"] body {
 }
 
 [data-sileo-viewport][data-position] [data-sileo-header] {
-  padding-inline-end: calc(0.5rem + var(--control-height-compact));
+  padding-inline-end: calc(0.5rem + var(--control-height-default));
 }
 
 [data-sileo-viewport][data-position] [data-sileo-title] {
@@ -425,7 +474,7 @@ html[data-locale-ready="false"] body {
 [data-sileo-viewport][data-position] {
   --sileo-width: min(350px, calc(100vw - 2rem));
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  z-index: 100;
+  z-index: var(--z-toast);
 }
 
 [data-hackos-toast-close][data-theme="dark"] {
@@ -443,15 +492,13 @@ html[data-locale-ready="false"] body {
 [data-hackos-toast-close] {
   position: absolute;
   inset-block-start: 4px;
-  /* Match Sileo's 0.5rem header padding on the opposite side. The 32px
-   * hit area stays comfortably inside the pill instead of touching its edge. */
   inset-inline-end: 0.5rem;
-  z-index: 30;
+  z-index: var(--z-pinned);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
+  width: var(--control-height-default);
+  height: var(--control-height-default);
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -481,11 +528,7 @@ html[data-locale-ready="false"] body {
   background: var(--hackos-toast-close-background-active);
 }
 
-/*
- * docs/ui-standard.md §5: one timing for every overlay. Side panels and dialogs
- * decelerate in over 250 ms and accelerate out in 150 ms; menus, popovers and
- * tooltips are quicker. tw-animate-css reads `--tw-duration` and `--tw-ease`.
- */
+/* docs/ui-standard.md §5 */
 :is([data-slot="sheet-content"], [data-slot="dialog-content"])[data-state="open"] {
   --tw-duration: var(--motion-slow);
   --tw-ease: var(--ease-out);
@@ -496,6 +539,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -511,6 +555,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -520,10 +565,8 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * docs/ui-standard.md §5: content arriving after a load (cards, sections, empty
- * states) rises into place once, on mount. `backwards` leaves no transform
- * behind, so a fixed descendant keeps the viewport as its containing block.
- * Sorting and filtering reuse mounted elements, so they never replay it.
+ * docs/ui-standard.md §5. `backwards` leaves no transform, so a fixed descendant keeps the viewport
+ * as its containing block.
  */
 [data-enter] {
   animation: content-enter var(--motion-base) var(--ease-out) backwards;
@@ -549,7 +592,7 @@ html[data-locale-ready="false"] body {
   }
 }
 
-/* The judging demo's tour glides to the next control along with its ring (H39). */
+/* H39 */
 @media (prefers-reduced-motion: no-preference) {
   [data-radix-popper-content-wrapper]:has(> [data-judging-tour][data-gliding]) {
     transition: transform var(--motion-slow) var(--ease-out);
@@ -575,7 +618,7 @@ html[data-locale-ready="false"] body {
   [data-hackos-toast-boundary] [data-sileo-viewport][data-position] [data-sileo-header] {
     left: auto;
     right: 0;
-    padding-inline-end: calc((0.5rem + var(--control-height-compact)) * 350px / (100vw - 2rem));
+    padding-inline-end: calc((0.5rem + var(--control-height-default)) * 350px / (100vw - 2rem));
     transform-origin: top right;
     /* biome-ignore lint/complexity/noImportantStyles: match Sileo's fixed 350px SVG coordinates on narrow screens */
     transform: scaleX(calc((100vw - 2rem) / 350px)) !important;
@@ -595,11 +638,8 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * iOS Safari sizes date/time inputs from the intrinsic width of their value
- * text and refuses to shrink below it, so a picker inside a dialog or grid
- * column widens its container and leaves the whole modal horizontally
- * scrollable (H59). Let the control shrink and left-align the value instead
- * of centring it in the leftover space.
+ * iOS Safari will not shrink date/time inputs below their value's width, which makes modals scroll
+ * sideways (H59).
  */
 input[type="date"],
 input[type="datetime-local"],
@@ -615,11 +655,7 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--field-foreground);
 }
 
-/*
- * Native picker icons default to the far right edge, detached from the value
- * text. Lead the field with them instead, muted, so each input reads as one
- * unit; the Clear button keeps the trailing edge to itself.
- */
+/* Native picker icons default to the far edge, away from the value. */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator {
   order: -1;
@@ -637,11 +673,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /*
- * Reduced motion: overlay enter/exit animations (tw-animate-css `animate-in` /
- * `animate-out`, used by dialog, sheet, menus, popover, select and tooltip) and
- * decorative loops are dropped globally. Unlayered on purpose so it beats the
- * utility layer. Radix Presence unmounts immediately when no animation runs.
- * Spinners stay visible, just static, because the icon still signals loading.
+ * Unlayered so it beats utilities. Spinners stay visible because the icon still signals loading.
  */
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-in"],
@@ -651,54 +683,24 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 
-  /* Tab panel crossfade (docs/DESIGN.md §2). */
   [data-slot="tabs-content"] {
     animation: none;
   }
 }
 
-/*
- * Route transitions (view transitions, (app)/template.tsx): the content region
- * crossfades with a 4px settle on arrival; the document root is not animated,
- * so the shell and sidebar stay still. Only opacity/transform animate. Under
- * reduced motion the swap is instant (the browser default).
- */
-/* The transition overlay spans the viewport, including the live sidebar (H55). */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(.route-exit) {
-  animation: var(--motion-instant) var(--ease-in) both route-fade-out;
-}
-
-::view-transition-new(.route-enter) {
-  animation: var(--motion-base) var(--ease-out) both route-fade-in;
-}
-
-@keyframes route-fade-out {
-  to {
-    opacity: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer {
+    animation: skeleton-breathe 1.6s var(--ease-out) infinite;
   }
 }
 
-@keyframes route-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.5;
   }
 }
 
-/*
- * Route skeletons stay invisible for the first 400 ms: a fast navigation lands
- * its content before anything flashes; only a slow one shows the placeholder.
- */
+/* Hidden for 300 ms so a fast navigation never flashes a skeleton. */
 .loading-delayed {
   opacity: 0;
   animation: loading-delayed-in var(--motion-fast) var(--ease-out) 300ms forwards;
@@ -710,43 +712,541 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-}
-
-/*
- * Reduced transparency: blurred or translucent washes become opaque surfaces.
- * Unlayered so it beats the utility layer; the scrim behind modals is a dim,
- * not a surface, and stays.
- */
+/* Unlayered so it beats utilities. The modal scrim is a dim, not a surface, and stays. */
 @media (prefers-reduced-transparency: reduce) {
   [class*="backdrop-blur"] {
     backdrop-filter: none;
     background-color: var(--background);
   }
+}
 
-  [data-slot="sheet-content"] {
-    background-color: var(--popover);
+/* H49/H55 */
+#main-content,
+/* Clears the public top bar, whose height varies. */
+.landing-section {
+  scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
+}
+
+/* H15, H20: the mascot's party blower unrolls twice, then rests as drawn. */
+@keyframes blower-paper {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: translateX(32px);
+  }
+  32%,
+  60% {
+    transform: translateX(0);
+  }
+}
+@keyframes blower-coil {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: scale(1.1);
+  }
+  32%,
+  60% {
+    transform: scale(0.8);
+  }
+}
+@keyframes blower-spiral {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: rotate(400deg);
+  }
+  32%,
+  60% {
+    transform: rotate(0);
+  }
+}
+@keyframes blower-sound {
+  0%,
+  28%,
+  64%,
+  100% {
+    opacity: 0;
+  }
+  36%,
+  56% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blower-paper,
+  .blower-coil,
+  .blower-spiral,
+  .blower-sound {
+    animation: blower-paper 1.8s var(--ease-move) 2;
+  }
+  .blower-coil {
+    animation-name: blower-coil;
+  }
+  .blower-spiral {
+    animation-name: blower-spiral;
+  }
+  .blower-sound {
+    animation-name: blower-sound;
   }
 }
 
-/* H49/H55: anchors clear public sticky chrome and expose programmatic heading focus. */
-#main-content,
-.landing-section-heading {
-  scroll-margin-top: calc(var(--public-header-height, 0px) + 1rem);
+/* H12: two swells. The boat tilts on the slopes and levels at the crest and the trough. */
+@keyframes ship-heave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12.5%,
+  62.5% {
+    translate: 0 -5px;
+  }
+  37.5%,
+  87.5% {
+    translate: 0 4px;
+  }
+}
+@keyframes ship-pitch {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25%,
+  75% {
+    rotate: 6deg;
+  }
+  50% {
+    rotate: -6deg;
+  }
+}
+@keyframes ship-wave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25%,
+  75% {
+    translate: 7px 1px;
+  }
+  50% {
+    translate: -7px -1px;
+  }
+}
+@keyframes ship-flag {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: skewY(-9deg) scaleX(0.96);
+  }
+  75% {
+    transform: skewY(7deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ship {
+    transform-origin: 60px 80px;
+    animation:
+      ship-heave 4s ease-in-out,
+      ship-pitch 4s ease-in-out;
+  }
+  .ship-wave {
+    animation: ship-wave 4s ease-in-out;
+  }
+  .ship-wave-back {
+    animation: ship-wave 4s ease-in-out -0.7s;
+  }
+  .ship-flag {
+    transform-origin: 99px 0;
+    animation: ship-flag 0.8s ease-in-out 5;
+  }
+  .ship-flag-tail {
+    transform-origin: 141px 0;
+    animation: ship-flag 0.8s ease-in-out 0.16s 5;
+  }
 }
 
-.landing-section-heading:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
+/* H20: the roof goes on the tower, which gives under it, and comes off again. */
+@keyframes blocks-roof {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translate(0, -5px);
+  }
+  30% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+  40%,
+  70% {
+    transform: translate(14px, 20px) rotate(10deg);
+  }
+  82% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+}
+@keyframes blocks-wing {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+  40%,
+  70% {
+    transform: rotate(24deg);
+  }
+  55% {
+    transform: rotate(14deg);
+  }
+  82% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes blocks-tower {
+  0%,
+  39%,
+  54%,
+  100% {
+    transform: none;
+  }
+  43% {
+    transform: scale(1.03, 0.94);
+  }
+  48% {
+    transform: scale(0.99, 1.03);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blocks-roof,
+  .blocks-wing,
+  .blocks-tower {
+    animation: blocks-roof 3.2s ease-in-out;
+  }
+  .blocks-roof {
+    transform-origin: 82px 31px;
+  }
+  .blocks-wing {
+    transform-origin: 46px 58px;
+    animation-name: blocks-wing;
+  }
+  .blocks-tower {
+    transform-origin: 103px 84px;
+    animation-name: blocks-tower;
+  }
 }
 
-/* Onboarding completion burst; the component renders nothing under reduced motion. */
-@keyframes onboarding-confetti-fall {
+/* H38: one gesture per step of the queue. */
+@keyframes turn-snack {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  40%,
+  60% {
+    transform: rotate(-15deg);
+  }
+  30%,
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+@keyframes turn-wave {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes turn-hop {
+  0%,
+  55%,
+  72%,
+  100% {
+    transform: none;
+  }
+  10%,
+  62% {
+    transform: scale(1.06, 0.9);
+  }
+  34% {
+    transform: translate(0, -11px) scale(0.97, 1.04);
+  }
+}
+@keyframes turn-lids {
+  0%,
+  26%,
+  34%,
+  74%,
+  82%,
+  100% {
+    transform: none;
+  }
+  30%,
+  78% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes turn-blink {
+  0%,
+  50%,
+  100% {
+    opacity: 1;
+  }
+  25%,
+  75% {
+    opacity: 0;
+  }
+}
+@keyframes turn-hush {
+  0%,
+  30%,
+  70%,
+  100% {
+    transform: none;
+  }
+  40%,
+  60% {
+    transform: rotate(7deg);
+  }
+  50% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes turn-door {
+  0% {
+    transform: scaleX(0.05);
+  }
+  35% {
+    transform: scaleX(1.08);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-walk {
+  0%,
+  25% {
+    transform: translate(34px, 0);
+  }
+  35% {
+    transform: translate(28px, -4px) rotate(-3deg);
+  }
+  45% {
+    transform: translate(21px, 0);
+  }
+  55% {
+    transform: translate(14px, -4px) rotate(3deg);
+  }
+  65% {
+    transform: translate(8px, 0);
+  }
+  75% {
+    transform: translate(3px, -4px) rotate(-3deg);
+  }
+  85%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar {
+  0% {
+    transform: scaleY(0);
+  }
+  35% {
+    transform: scaleY(1.12);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar-second {
+  0%,
+  18% {
+    transform: scaleY(0);
+  }
+  48% {
+    transform: scaleY(1.12);
+  }
+  60%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar-third {
+  0%,
+  36% {
+    transform: scaleY(0);
+  }
+  66% {
+    transform: scaleY(1.12);
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-point {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes turn-shades {
+  0% {
+    transform: translate(0, -20px) rotate(-12deg);
+  }
+  25% {
+    transform: translate(0, 1.5px);
+  }
+  32% {
+    transform: translate(0, -1.5px);
+  }
+  40%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-cheers {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  60%,
+  80% {
+    transform: translate(0, -5px) rotate(-7deg);
+  }
+  70% {
+    transform: translate(0, -3px) rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-snack,
+  .turn-wave,
+  .turn-hush,
+  .turn-point,
+  .turn-cheers {
+    transform-origin: 59px 58px;
+  }
+  .turn-snack {
+    animation: turn-snack 3.2s ease-in-out;
+  }
+  .turn-wave {
+    animation: turn-wave 0.8s ease-in-out 4;
+  }
+  .turn-hop {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: turn-hop 0.9s ease-in-out 3;
+  }
+  .turn-hop-second {
+    animation-delay: 0.3s;
+  }
+  .turn-hop-third {
+    animation-delay: 0.6s;
+  }
+  .turn-blink {
+    animation: turn-blink 1.6s ease-in-out 2;
+  }
+  .turn-lids {
+    transform-origin: 55px 11px;
+    animation: turn-lids 3.2s ease-in-out;
+  }
+  .turn-hush {
+    animation: turn-hush 3.2s ease-in-out;
+  }
+  .turn-door {
+    transform-origin: 112px 40px;
+    animation: turn-door 3.2s ease-in-out;
+  }
+  .turn-walk {
+    transform-origin: 60px 85px;
+    animation: turn-walk 3.2s ease-in-out;
+  }
+  .turn-bar {
+    transform-origin: 120px 26px;
+    animation: turn-bar 3.2s ease-in-out;
+  }
+  .turn-bar:nth-child(2) {
+    animation-name: turn-bar-second;
+  }
+  .turn-bar:nth-child(3) {
+    animation-name: turn-bar-third;
+  }
+  .turn-point {
+    animation: turn-point 3.2s ease-in-out;
+  }
+  .turn-shades {
+    transform-origin: 55px 11px;
+    animation: turn-shades 3.2s ease-in-out;
+  }
+  .turn-cheers {
+    animation: turn-cheers 3.2s ease-in-out;
+  }
+}
+
+/* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
+@keyframes celebration {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  89% {
+    opacity: 1;
+  }
+}
+@keyframes celebration-pop {
+  from {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@keyframes celebration-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+.celebration {
+  animation: celebration 3.8s linear forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-art {
+    animation: celebration-pop 500ms var(--ease-out);
+  }
+  .celebration-title {
+    animation: celebration-rise var(--motion-slow) var(--ease-out) 250ms backwards;
+  }
+}
+
+@keyframes confetti-fall {
   from {
     translate: 0 -10vh;
     opacity: 1;
@@ -756,13 +1256,149 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     opacity: 0;
   }
 }
-.onboarding-confetti-piece {
-  animation-name: onboarding-confetti-fall;
+/* Shot out fast, then falls. */
+@keyframes confetti-burst {
+  0% {
+    translate: 0 0;
+    scale: 0.2;
+    opacity: 0;
+    animation-timing-function: var(--ease-out);
+  }
+  4% {
+    opacity: 1;
+  }
+  40% {
+    translate: var(--burst-x) var(--burst-y);
+    rotate: calc(var(--burst-turn) * 0.6);
+    scale: 1;
+    opacity: 1;
+    animation-timing-function: var(--ease-in);
+  }
+  100% {
+    translate: calc(var(--burst-x) * 1.1) calc(var(--burst-y) + 45vh);
+    rotate: var(--burst-turn);
+    opacity: 0;
+  }
+}
+.confetti-burst-piece {
+  animation: confetti-burst 3s both;
+}
+.confetti-piece {
+  animation-name: confetti-fall;
   animation-timing-function: var(--ease-in);
-  animation-fill-mode: forwards;
+  animation-fill-mode: both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-confetti-piece {
+  .confetti-piece {
     animation: none;
+  }
+}
+
+/* The list is rendered twice, so sliding by half its width loops seamlessly. */
+@keyframes tv-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tv-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes tv-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tv-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tv-view-out {
+  to {
+    opacity: 0;
+    transform: translateX(-8%) scale(0.98);
+    filter: blur(6px);
+  }
+}
+@keyframes tv-view-slide {
+  from {
+    opacity: 0;
+    transform: translateX(8%) scale(1.02);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+.tv-stagger [data-stagger] {
+  animation: tv-row-in var(--tv-motion-enter) var(--tv-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 250ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-stagger [data-stagger] {
+    animation: none;
+  }
+}
+
+@keyframes tv-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(2%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tv-wash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.4em);
+  }
+  100% {
+    transform: translateY(0);
   }
 }

@@ -1,10 +1,8 @@
 "use client";
 
-// Administrative decision actions for the response open in the review modal.
-
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   type DecisionChoice,
   DecisionChoiceItems,
@@ -25,17 +23,19 @@ import type { ResponseRow } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 
 export interface RunOptions {
-  /** A decision stays in the modal until the reviewer closes it. */
   refresh?: boolean;
   nextStatus?: ResponseRow["status"];
-  /** H14: whether the (rejected_internal) response is now a reject-and-return. */
+  /** H14 */
   nextReturnOnSend?: boolean;
   notify?: () => void;
 }
 
-type RunAction = (label: string, fn: () => Promise<unknown>, options?: RunOptions) => Promise<void>;
+type RunAction = (
+  label: string,
+  fn: () => Promise<unknown>,
+  options?: RunOptions,
+) => Promise<unknown>;
 
-/** Admin decisions stay available without competing with the review forum. */
 export function DecisionMenu({
   status,
   returnOnSend,
@@ -55,13 +55,14 @@ export function DecisionMenu({
   responseId: number;
   canOverride: boolean;
   onRequestRevoke: () => void;
-  /** Both send an email at once, so the caller confirms first. */
   onRequestReaccept: () => void;
   onAccepted: () => void;
   waves?: DecisionWaves;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  // Opened after the menu closes, so its focus return cannot steal focus from the confirmation.
+  const confirmationRequest = useRef<(() => void) | null>(null);
   const reviewActions =
     status === "review" || status === "waitlist" || status === "waitlist_internal";
   const canWaitlist =
@@ -260,12 +261,23 @@ export function DecisionMenu({
             </DropdownMenuItem>
           )}
           {(status === "rejected" || status === "declined" || status === "expired") && (
-            <DropdownMenuItem disabled={busy} onSelect={onRequestReaccept}>
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => {
+                confirmationRequest.current = onRequestReaccept;
+              }}
+            >
               {t("reaccept")}
             </DropdownMenuItem>
           )}
           {(status === "accepted" || status === "confirmed") && (
-            <DropdownMenuItem variant="destructive" disabled={busy} onSelect={onRequestRevoke}>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={busy}
+              onSelect={() => {
+                confirmationRequest.current = onRequestRevoke;
+              }}
+            >
               {t("revokeSpot")}
             </DropdownMenuItem>
           )}
@@ -303,8 +315,7 @@ export function DecisionMenu({
       )}
     </>
   );
-  // H12/H14: keep the submenu and its chevron on the same (trailing) side of
-  // the decision menu. Radix flips it automatically when the viewport is tight.
+  // H12/H14: submenu and chevron stay on the trailing side; Radix flips them when space is tight.
   return (
     <DropdownMenu dir="ltr" open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -313,7 +324,18 @@ export function DecisionMenu({
           {t("decide")}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52" style={{ direction: "ltr" }}>
+      <DropdownMenuContent
+        align="end"
+        className="min-w-52"
+        style={{ direction: "ltr" }}
+        onCloseAutoFocus={(event) => {
+          const request = confirmationRequest.current;
+          if (!request) return;
+          confirmationRequest.current = null;
+          event.preventDefault();
+          request();
+        }}
+      >
         {items}
       </DropdownMenuContent>
     </DropdownMenu>

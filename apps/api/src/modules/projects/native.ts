@@ -6,11 +6,16 @@ import type { QueryResultRow } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
-import { visibleWinnerRows } from "../challenges/winner-publication.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 import {
@@ -19,10 +24,11 @@ import {
   canViewProject,
   projectPhase,
 } from "./policy.js";
+import { visibleWinnerRows } from "./winner-publication.js";
 
 type Row = QueryResultRow;
 
-/** File answers are one key; photo-list answers (H16) are several. */
+/** H16: a photo list has several keys. */
 function responseFileKeys(value: unknown): string[] {
   if (typeof value === "string") return value ? [value] : [];
   return Array.isArray(value) ? value.filter((key) => typeof key === "string") : [];
@@ -43,14 +49,14 @@ export async function nativeEditable(
   const result = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
   const project = result.rows[0];
   if (!project) throw new NotFoundError("Project not found");
-  // Plan §3: a closed edition's project is read-only, whatever this request's edition.
+  // Plan §3: the project's edition decides, not the request's.
   await assertRepoEditionWritable(db, id);
   await nativeMember(db, userId, id);
   if (project.lock_reason === "organizer_lock")
     throw new ConflictError("Project is locked; request edits");
   if (!(project.submitted_at && project.submission_status === "draft"))
     await assertProjectWindow(db);
-  // H20/H21: a submitted project is the presented project; participants withdraw it to edit.
+  // H20/H21: a submitted project is the presented one.
   if (project.submission_status === "submitted" && !allowSubmitted)
     throw new ConflictError("Withdraw the submission to edit the project", {
       code: ERROR_REASONS.PROJECT_FROZEN,
@@ -63,7 +69,7 @@ export async function nativeForm(db: Queryable = pool) {
   );
   return rows[0];
 }
-/** H20/H21: corrections append a new authoritative version; historical submissions stay immutable. */
+/** H20/H21: historical submissions stay immutable. */
 export async function snapshotProjectSubmission(
   db: Queryable,
   actorId: number,
@@ -77,31 +83,39 @@ export async function snapshotProjectSubmission(
     [id, actorId, source, formVersion],
   );
 }
+/** Callers hold the project-form advisory lock. */
+async function writeNativeForm(
+  db: Queryable,
+  actorId: number,
+  form: Pick<ProjectForm, "template" | "sections"> & Partial<ProjectForm>,
+) {
+  const before = await nativeForm(db);
+  const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
+  const { rows } = await db.query(
+    `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
+    [JSON.stringify(template), JSON.stringify(form.sections), actorId],
+  );
+  // H16
+  const descriptionField = projectDescriptionField(template);
+  if (descriptionField)
+    await db.query(
+      `UPDATE repos SET description=btrim(responses->>$1) WHERE jsonb_typeof(responses->$1)='string' AND btrim(responses->>$1)<>'' AND description IS DISTINCT FROM btrim(responses->>$1)`,
+      [descriptionField.key],
+    );
+  await audit(db, {
+    actorId,
+    entityType: "project_form",
+    entityId: rows[0].version,
+    action: "update",
+    before,
+    after: rows[0],
+  });
+  return rows[0];
+}
 export async function saveNativeForm(actorId: number, form: ProjectForm) {
   return withTransaction(async (db) => {
     await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
-    const before = await nativeForm(db);
-    const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
-    const { rows } = await db.query(
-      `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
-      [JSON.stringify(template), JSON.stringify(form.sections), actorId],
-    );
-    // H16: a field newly chosen as the description takes over projects that already answered it.
-    const descriptionField = projectDescriptionField(template);
-    if (descriptionField)
-      await db.query(
-        `UPDATE repos SET description=btrim(responses->>$1) WHERE jsonb_typeof(responses->$1)='string' AND btrim(responses->>$1)<>'' AND description IS DISTINCT FROM btrim(responses->>$1)`,
-        [descriptionField.key],
-      );
-    await audit(db, {
-      actorId,
-      entityType: "project_form",
-      entityId: rows[0].version,
-      action: "update",
-      before,
-      after: rows[0],
-    });
-    return rows[0];
+    return writeNativeForm(db, actorId, form);
   });
 }
 async function lockDraftForSave(db: Queryable, userId: number, id: number, staff: boolean) {
@@ -133,7 +147,7 @@ export async function saveNativeDraft(
     const before = await lockDraftForSave(db, userId, id, staff);
     if (before.draft_revision !== revision)
       throw new ConflictError("A newer project draft exists", { revision: before.draft_revision });
-    // H16: the description field's answer is the project's description everywhere.
+    // H16
     const form = await nativeForm(db);
     const draftTemplate = form?.template ?? [];
     await validateLibraryAnswers(db, draftTemplate, responses, userId);
@@ -229,7 +243,7 @@ async function assertTeamSizeAllowed(db: Queryable, id: number, exception: boole
     throw new BadRequestError("Project exceeds maximum team size");
 }
 
-/** Every file a file or photo answer points at must have been uploaded to this project for that field. */
+/** Every referenced file must have been uploaded to this project for that field. */
 async function assertAnsweredFilesOwned(
   db: Queryable,
   id: number,
@@ -300,7 +314,7 @@ export async function submitNativeProject(userId: number, id: number) {
     return { id, submissionStatus: "submitted" };
   });
 }
-/** H20/H21: inside the submission window a team takes its project back to draft, edits it and resubmits. */
+/** H20/H21 */
 export async function withdrawNativeSubmission(userId: number, id: number) {
   return withTransaction(async (db) => {
     const project = await nativeEditable(db, userId, id, { allowSubmitted: true });
@@ -308,7 +322,7 @@ export async function withdrawNativeSubmission(userId: number, id: number) {
       throw new ConflictError("Project is not submitted");
     if (!(await projectPhase(db)).submitting)
       throw new ForbiddenError("Project submissions are closed");
-    // A plain draft again: clearing submitted_at keeps the deadline binding (no approved reopening).
+    // Clearing submitted_at keeps the deadline binding (no approved reopening).
     await db.query(
       `UPDATE repos SET submission_status='draft',submitted_at=NULL,locked_at=NULL,lock_reason=NULL WHERE id=$1`,
       [id],
@@ -332,14 +346,14 @@ export async function nativeProject(
   if (!(await canViewProject(pool, userId, id))) throw new NotFoundError("Project not found");
   return (await nativeProjects(userId, [id], options))[0];
 }
-/** Bounded batch projection: list size never multiplies SQL queries (#1009). */
+/** #1009: list size never multiplies SQL queries. */
 export async function nativeProjects(
   userId: number | null,
   ids: number[],
   {
     staff = false,
     gallery = false,
-    /** Gallery access was already verified for every viewer of this projection (shared cache, H18). */
+    /** H18: gallery access was already verified for every viewer of this shared projection. */
     galleryChecked = false,
   }: { staff?: boolean; gallery?: boolean; galleryChecked?: boolean } = {},
 ) {
@@ -366,7 +380,7 @@ export async function nativeProjects(
       [ids],
     ),
     pool.query(
-      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,qe.position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,qe.position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
       [ids],
     ),
     pool.query(
@@ -400,7 +414,7 @@ export async function nativeProjects(
     );
     return {
       ...project,
-      // The project's own edition: a shared link keeps pointing at it (plan §4).
+      // Plan §4: a shared link keeps pointing at the project's own edition.
       edition: { eventKey, name: editionName },
       isMember: ownMember,
       canInspect: inspectable.has(id),
@@ -419,7 +433,7 @@ export async function nativeProjects(
   });
 }
 
-/** The frozen snapshot is what gallery and outside viewers see once a project is submitted; the live draft otherwise. */
+/** Outsiders see the frozen snapshot of a submitted project, not the live draft. */
 function projectView(
   row: Row,
   currentForm: Awaited<ReturnType<typeof nativeForm>>,
@@ -458,7 +472,7 @@ function viewForm(row: Row, frozen: boolean, currentForm: Awaited<ReturnType<typ
   };
 }
 
-/** The repo link is verified metadata, so the live value wins over the snapshot's: a repository changed after submitting (or after judging) shows right away. */
+/** The repo link is verified metadata, so a later change wins over the snapshot. */
 function snapshotContent(frozen: Row, liveGithubUrl: string | null) {
   return {
     name: frozen.name,
@@ -470,9 +484,8 @@ function snapshotContent(frozen: Row, liveGithubUrl: string | null) {
 }
 
 /**
- * H16: projects described before the field existed (or imported) show their
- * description text in the description field instead of an empty answer, and
- * that field's answer is the description.
+ * H16: projects described before the field existed, or imported, show that text as the field's
+ * answer.
  */
 function resolveDescription(
   template: Parameters<typeof projectDescriptionField>[0],
@@ -528,7 +541,7 @@ function visibleMembers(rows: Row[], id: number, privateView: boolean) {
       // H18: the public profile's surname setting applies in the gallery too.
       surname: privateView || m.surnameShared ? m.surname : null,
       status: m.status,
-      // H18: a member's photo follows their public profile's photo setting.
+      // H18: so does its photo setting.
       photoUrl:
         m.photoShared && m.photo_key
           ? `/api/public/projects/${id}/members/${m.userId}/photo`
@@ -620,3 +633,21 @@ export async function projectEstimates(challengeIds: number[] | "all", fixtureMa
   );
   return rows;
 }
+
+export const projectFormTexts: LocalizedContentSource = {
+  type: "project_form",
+  async list(db) {
+    const form = await nativeForm(db);
+    if (!form) return [];
+    const { template, sections } = form;
+    return [{ id: "1", label: "", content: { template, sections } }];
+  },
+  async edit(actorId, _id, change) {
+    await withTransaction(async (db) => {
+      await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
+      const { template, sections } = (await nativeForm(db)) ?? {};
+      const next = change({ template, sections });
+      await writeNativeForm(db, actorId, next as Pick<ProjectForm, "template" | "sections">);
+    });
+  },
+};

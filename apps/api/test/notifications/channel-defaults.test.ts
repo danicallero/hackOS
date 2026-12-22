@@ -7,10 +7,8 @@ import { assignRole, asUser, buildTestApp, createRole, createUser } from "../hel
 import { resetNotificationsState } from "./notif-helpers.js";
 
 /**
- * Email is opt-in for queue, activity-reminder and challenge notices, and a
- * mobile device replaces it (H51, H52): the email default is "only people
- * without a registered push token", queue can never leave anyone unreachable,
- * and event-access users are asked once on first run.
+ * Email is opt-in for queue, activity-reminder and challenge notices and a mobile device replaces it
+ * (H51, H52).
  */
 
 let app: App;
@@ -165,7 +163,7 @@ describe("first-run onboarding", () => {
     expect(done.json().onboardingRequired).toBe(false);
     expect(done.json().overrides).toEqual([{ category: "queue", channel: "email", enabled: true }]);
 
-    // Idempotent: a second device completing it again keeps it done.
+    // A second device completing it keeps it done.
     const again = await app.inject({
       method: "POST",
       url: "/api/me/notification-preferences/onboarding",

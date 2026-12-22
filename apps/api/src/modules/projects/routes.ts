@@ -8,11 +8,12 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
+import { ForbiddenError } from "../../runtime/errors.js";
+import { optionalReviewScope } from "../queue/reviews.js";
 import {
   repositoryScopeFor,
   requireRepositoryAccess,
@@ -58,12 +59,7 @@ import {
   updateRepo,
 } from "./service.js";
 
-/**
- * Projects routes: native intake (H16-H17), the PROJECTS_READ views the
- * queue workstream consumes, hot edits (H21), and the native lifecycle —
- * org-side creation/metadata edits (H18) plus policy-gated participant
- * self-creation (H19) and the participant self-view (H20).
- */
+/** H16-H21 */
 const access = (routeAccessPolicy: RouteAccessPolicy) => ({ config: { routeAccessPolicy } });
 const repoParam = { source: "params", field: "id" } as const;
 
@@ -111,9 +107,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (q) => ({ items: await listPublicChallenges(q.userId) }),
   );
 
-  // Public sponsors live in the sponsors module now: GET /api/public/sponsors
-  // reveals enterprises by their OWN visibility window (H45), no longer derived
-  // from published challenges.
+  // H45: public sponsors are served by the sponsors module.
 
   r.delete(
     "/api/me/projects/:repoId/challenges/:challengeId",
@@ -131,10 +125,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       removeMyProjectChallenge(q.userId as number, q.params.repoId, q.params.challengeId),
   );
 
-  // ── PROJECTS_READ views ───────────────────────────────────────────────────
-
-  // H8/H44/H46: full-access sees all repos; judges/sponsors see only the
-  // projects of participants in THEIR challenges (empty list if they have none).
+  // H8/H44/H46: judges and sponsors only see projects in their challenges.
   r.get(
     "/api/repos",
     {
@@ -150,12 +141,13 @@ export function registerProjectRoutes(app: FastifyInstance): void {
           submission: z.enum(["draft", "submitted"]).optional(),
           challengeId: z.coerce.number().int().positive().optional(),
           memberIds: idListQuery,
-          sort: z.enum(["id", "name", "commits", "pullRequests"]).optional(),
+          sort: z.enum(["id", "name", "commits", "pullRequests", "evaluation", "score"]).optional(),
           dir: z.enum(["asc", "desc"]).optional(),
+          evaluation: z.enum(["evaluated", "in_progress", "none"]).optional(),
         }),
         summary: "List scoped projects",
         description:
-          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name; every word must appear, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `sort` orders by id (default), name, or GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), reversed by `dir=desc`; ties break by id. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
+          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name; every word must appear, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `evaluation` (evaluated = some review submitted, in_progress = only drafts, none = no review) filters by review state. `sort` orders by id (default), name, GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), or review `evaluation` state / `score` (the best submitted nota, projects without one last), reversed by `dir=desc`; ties break by id. The `evaluation` filter and the evaluation/score sorts need review access (queue admin or sponsor representative) and 403 without it. Callers with review access (the same scope as `/api/queue/reviews`: queue admins see every review, a sponsor representative only their own enterprise's challenges) also get an `evaluation` object per project: `reviews` (submitted + draft, one per queue group the project is judged in), `submitted`, `draft`, `nota` (the best submitted nota, null when none), `judges` (names of every judge who saved a version) and `entryId` (the queue entry of the best review, to open `/api/queue/reviews/:entryId`; null without reviews). Other callers get no `evaluation` key (H46, H55). Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
       },
     },
     async (req) => {
@@ -166,7 +158,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         );
         if (!allowed) throw new ForbiddenError("Sorting by GitHub activity needs project access");
       }
-      return listReposForScope(repositoryScopeFor(req), req.query);
+      const reviewScope = await optionalReviewScope(getRequestAuthorizationContext(req));
+      return listReposForScope(repositoryScopeFor(req), req.query, reviewScope);
     },
   );
 
@@ -220,7 +213,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     }),
   );
 
-  // ── H18: native creation + metadata edits ────────────────────────────────
+  // H18
 
   r.post(
     "/api/repos",
@@ -253,7 +246,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => updateRepo(req.userId as number, req.params.id, req.body),
   );
 
-  // H21: hot-edit team membership and queue membership for a repo.
+  // H21
   r.post(
     "/api/repos/:repoId/members",
     {
@@ -330,8 +323,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       removeRepoChallenge(req.userId as number, req.params.repoId, req.params.challengeId),
   );
 
-  // H21 "apuntar/dar de baja TODOS los proyectos": bulk enrollment, admin-only
-  // (an operational tool, distinct from a sponsor's per-challenge content edit).
+  // H21: admin-only operational tool, unlike a sponsor's per-challenge edit.
   r.post(
     "/api/challenges/:challengeId/repos/bulk-add",
     {
@@ -362,7 +354,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => bulkRemoveRepoChallenge(req.userId as number, req.params.challengeId),
   );
 
-  // ── H19-H20: participant self-view + policy-gated self-creation ──────────
+  // H19-H20
 
   r.get(
     "/api/me/projects",
@@ -396,12 +388,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => createMyProject(req.userId as number, req.body),
   );
 
-  // ── H19/H20: policy-gated participant self-service (edit, invites, leave,
-  // delete) — product decision superseding H20's literal read-only text
-  // while the event's H19 policy is on; recorded in docs/projects.md.
-  // Edits require active membership and the editing window (nativeEditable,
-  // skipped for reopened projects). "Admitted participant" eligibility
-  // (hasEventAccess) is checked only on create, invite and invite accept.
+  // H19/H20: supersedes H20's literal read-only text while the H19 policy is on (docs/projects.md).
+  // "Admitted participant" is checked only on create, invite and invite accept.
 
   r.patch(
     "/api/me/projects/:id",

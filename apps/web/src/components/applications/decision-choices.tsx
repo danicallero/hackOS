@@ -1,8 +1,6 @@
 "use client";
 
-// Accept / reject / reserve choices shared by the bulk "Decide" menu and the
-// response modal's decision menu (H14). Clicking a choice files it in the
-// active decision wave; hovering opens the earlier waves it could go to.
+// H14
 
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import {
@@ -37,7 +35,6 @@ export function DecisionChoiceItems({
   choices: DecisionChoice[];
   waves?: DecisionWaves;
   disabled?: boolean;
-  /** `wave` is undefined for the active wave. */
   onChoose: (choice: DecisionChoice, wave?: number) => void;
   onClose: () => void;
 }) {
@@ -91,7 +88,6 @@ const RETURN_VARIANTS = [
   ["returnToDraftAutoAccept", true, true],
 ] as const;
 
-/** Return to draft: click for the plain return, hover for the late-submission and auto-accept variants. */
 export function ReturnToDraftItems({
   disabled,
   onChoose,

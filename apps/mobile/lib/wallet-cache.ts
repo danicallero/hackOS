@@ -24,9 +24,8 @@ export function walletCacheKey(userId: number): string {
 }
 
 /**
- * Best-effort startup warmup so Wallet remains useful when connectivity drops
- * before the user visits its tab. Existing data is left for the Wallet screen
- * to refresh, avoiding an extra request on every app foreground.
+ * Startup warmup so Wallet works if connectivity drops before its tab is visited. Cached data is
+ * left for the Wallet screen to refresh, avoiding a request on every app foreground.
  */
 export async function warmWalletCache(userId: number): Promise<void> {
   const cacheKey = walletCacheKey(userId);
@@ -41,7 +40,7 @@ export async function warmWalletCache(userId: number): Promise<void> {
     // response obtained for a session that is no longer current.
     if (authClient.getCookie() !== sessionCookie) return;
     await writeCachedValue(cacheKey, payload);
-  } catch {
-    // Warmup is best-effort; the Wallet screen owns loading and retry feedback.
+  } catch (error) {
+    console.warn("Wallet cache warmup failed", error);
   }
 }

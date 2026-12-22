@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H12/H36: the application table shares the Users canvas, not a narrow form column.
+// H12/H36
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/**", async (route) => {
@@ -96,7 +96,7 @@ test("sent decisions expose every column and use the shared list controls", asyn
     }));
     expect(geometry.scrollWidth).toBe(geometry.available);
     expect(geometry.lastColumnRight).toBeLessThan(geometry.viewport);
-    expect(geometry.width).toBeLessThanOrEqual(1280);
+    expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
     // docs/ui-standard.md §2: a toolbar search is 320-400 px wide from 768 px up.
     expect(geometry.searchWidth).toBeGreaterThanOrEqual(320);
     expect(geometry.searchWidth).toBeLessThanOrEqual(400);
@@ -127,8 +127,13 @@ test("mobile responses use readable rows and one export menu opens a persistent 
       titleBounds!.y + titleBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
     ),
   ).toBeLessThan(3);
-  expect(arrowBounds!.y).toBeGreaterThan(sidebarBounds!.y + sidebarBounds!.height);
-  expect(Math.abs(arrowBounds!.x - sidebarBounds!.x)).toBeLessThan(2);
+  // docs/ui-standard.md §1: the way back starts the title row, after the sidebar control.
+  expect(arrowBounds!.x - (sidebarBounds!.x + sidebarBounds!.width)).toBeGreaterThanOrEqual(8);
+  expect(
+    Math.abs(
+      arrowBounds!.y + arrowBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
+    ),
+  ).toBeLessThan(3);
 
   const row = page.getByRole("button", { name: "Sofía Martínez sofia@example.test", exact: true });
   await expect(row).toBeVisible();
@@ -147,7 +152,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(search).not.toBeNull();
   expect(filter).not.toBeNull();
   expect(exportControl).not.toBeNull();
-  // H14: icon-only on narrow toolbars, a square at the touch-target size.
+  // H14
   expect(exportControl!.width).toBeGreaterThanOrEqual(44);
   expect(Math.abs(exportControl!.width - exportControl!.height)).toBeLessThan(1);
   const exportIcon = await page
@@ -158,9 +163,9 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(
     Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
   ).toBeLessThan(1);
-  expect(
-    Math.abs(filter!.x + filter!.width - exportControl!.x - exportControl!.width),
-  ).toBeLessThan(2);
+  // docs/ui-standard.md §2: Export follows Filter on the toolbar row.
+  expect(Math.abs(filter!.y - exportControl!.y)).toBeLessThan(2);
+  expect(exportControl!.x - filter!.x - filter!.width).toBeLessThan(12);
   expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
   await page.screenshot({
     path: `artifacts/surfaces/application-mobile-${info.project.name}.png`,

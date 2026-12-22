@@ -8,7 +8,7 @@ const {
   httpRequestDurationSeconds,
   httpRequestsInFlight,
   requestAdmissionQueueSize,
-} = await import("../src/lib/metrics.js");
+} = await import("../src/runtime/metrics.js");
 
 const getApp = useTestApp();
 let app: App;

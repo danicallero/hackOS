@@ -6,7 +6,7 @@ import { useLocale } from "@/lib/i18n";
 import { type ChallengeDetail, fetchChallengeCatalogue } from "@/lib/projects";
 import { MIN_TARGET, space } from "@/theme";
 
-/** H45: a challenge as a row, under the logo of the company that sets it. */
+/** H45. */
 export function ChallengeRow({
   name,
   company,
@@ -42,7 +42,7 @@ export function ChallengeRow({
   );
 }
 
-/** The company behind each of these challenges, from the public catalogue (H45). */
+/** H45. */
 export function useChallengeCompanies(ids: number[]) {
   const { language } = useLocale();
   const [companies, setCompanies] = useState<ReadonlyMap<number, ChallengeDetail["company"]>>(

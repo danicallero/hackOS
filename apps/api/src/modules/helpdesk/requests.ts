@@ -6,11 +6,16 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { type NotifyOptions, notifyMany } from "../notifications/service.js";
 import { challengeSponsorUserIds } from "../queue/reviews.js";
 import {
@@ -31,22 +36,9 @@ import type { ClaimInput, CreateRequestInput, EditRequestInput } from "./schemas
 import { assertTopicsExist } from "./topics.js";
 
 /**
- * H64-H66 help requests.
- *
- * A request always belongs to one person, the requester.
- *
- * Lifecycle: open → claimed → resolved, with two exits: the requester cancels
- * an open or claimed request, and the claiming helper releases a claim back
- * to open (to hand it over or change where to meet). Resolving is allowed
- * only once claimed, by the claimer or the requester. At most one request per
- * person is active at a time.
- *
- * Routing (H65) runs at creation and again on edit: the audience is every
- * listed helper present at the venue (H24); stated availability (H62) is
- * advisory. Helpers whose categories matches ANY requested topic are
- * notified; when Other is selected or nobody matches, the whole audience is
- * notified (fallback). Nobody available leaves the request open with routing
- * `none`; it stays visible in every helper's inbox.
+ * H64-H66, H24, H62: open -> claimed -> resolved; open or claimed can be canceled and a claim
+ * released. One active request per person. Stated availability is advisory: the audience is helpers
+ * present at the venue, and if none match the topics all of them are notified.
  */
 
 export type HelpRequestStatus = "open" | "claimed" | "resolved" | "cancelled";
@@ -82,9 +74,9 @@ export interface HelpRequestView {
     claimedAt: string;
   };
   createdAt: string;
-  /** Place in the first-come, first-served queue; moves to the end when the request is edited. */
+  /** Editing a request moves it to the end of the queue. */
   queuedAt: string;
-  /** 1-based among all open requests; null once claimed or closed. */
+  /** 1-based among open requests; null once claimed or closed. */
   queuePosition: number | null;
   resolvedAt: string | null;
   cancelledAt: string | null;
@@ -255,7 +247,7 @@ async function toViews(
   });
 }
 
-/** Eligible AND published: what claiming requires (the inbox needs eligibility only). */
+/** Claiming requires eligible AND published; the inbox needs eligibility only. */
 async function isActiveHelper(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     "SELECT 1 FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition() AND published",
@@ -282,8 +274,7 @@ async function viewOne(db: Queryable, viewerId: number, id: number): Promise<Hel
 
 async function assertHelperMayRead(viewerId: number, view: HelpRequestView): Promise<void> {
   if (!(await isEligibleHelper(pool, viewerId))) throw new NotFoundError("Help request not found");
-  // H65: a helper limited to some challenges only reads those requests
-  // (and any they claimed).
+  // H65: a limited helper also reads requests they claimed.
   const limit = await challengeLimit(pool, viewerId);
   const own = view.claim?.helper?.userId === viewerId;
   if (limit && !own && !(view.challenge && limit.includes(view.challenge.id))) {
@@ -305,14 +296,8 @@ async function requesterProfileFor(
 }
 
 /**
- * Read one request: the requesting side, eligible helpers and coverage
- * readers. Everyone else gets 404, so ids cannot be probed.
- *
- * `requesterProfile` (H64, H66): the requester's public profile in the
- * directory entry shape, only for a notified recipient, the request's
- * claimer or `helpdesk:manage`, and only while the requester shares their
- * public profile (`directory_visible`); otherwise null. No diary or contact
- * is created.
+ * H64, H66: everyone else gets 404, so ids cannot be probed. `requesterProfile` is only shown while
+ * shared, and creates no diary entry or contact.
  */
 export async function getRequest(
   viewerId: number,
@@ -381,7 +366,7 @@ export async function listInbox(
     },
   }[scope];
   const params: unknown[] = scope === "mine" ? [userId] : [userId, limit];
-  // A page replaces the unpaged cap so the whole queue stays reachable.
+  // Paging replaces the cap so the whole queue stays reachable.
   const paged = page.limit !== undefined;
   const { rows } = await pool.query<RequestRow>(
     requestSelect(filters.where, filters.order, paged ? pageClause(page, params) : filters.cap),
@@ -401,10 +386,7 @@ export async function listInbox(
   };
 }
 
-/**
- * Visible challenges a help request may target (H64). The challenges the
- * caller's own projects are queued for come first, flagged `mine`.
- */
+/** H64 */
 export async function listRequestChallenges(
   userId: number,
 ): Promise<{ id: number; name: string; mine: boolean }[]> {
@@ -433,7 +415,7 @@ async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   }
 }
 
-/** The user while still able to receive notices; empty once removed (H54). */
+/** Empty once the account is removed (H54). */
 async function requestingSide(db: Queryable, requesterId: number | null): Promise<number[]> {
   if (requesterId == null) return [];
   const { rows } = await db.query<{ id: number }>(
@@ -467,14 +449,8 @@ async function recipientIds(db: Queryable, requestId: number): Promise<number[]>
 }
 
 /**
- * H65 audience at this moment, among present
- * listed helpers:
- *  1. a helper who limited their alerts to some challenges is a candidate
- *     only for requests on one of those challenges, and a representative who
- *     takes only their company's, for requests on any of the company's;
- *  2. sponsors of the request's challenge match regardless of topic;
- *  3. with `preferSponsor` and a sponsor of the chosen challenge, only those sponsors
- *     are notified (`sponsor`); otherwise the usual matched/fallback/none.
+ * H65: a helper limited to challenges is only a candidate for those; sponsors of the challenge
+ * match regardless of topic; with `preferSponsor` only they are notified.
  */
 async function routeAudience(
   db: Queryable,
@@ -695,11 +671,8 @@ async function notifyNewRecipients(
 }
 
 /**
- * H64, H65: the requesting side edits an OPEN request. It takes the same
- * validation as creation, goes to the end of the queue (`queued_at = now()`)
- * and is routed again: only helpers who newly match are notified, nobody who
- * already received it is told twice. Claimed or closed requests answer 409;
- * the row lock serializes the edit against a simultaneous claim.
+ * H64, H65: an edit re-queues and re-routes, notifying only newly matching helpers. The row lock
+ * serializes it against a claim.
  */
 export async function editRequest(
   userId: number,
@@ -727,7 +700,7 @@ export async function editRequest(
       input.preferSponsor,
     );
     const fresh = audience.userIds.filter((helperId) => !existing.includes(helperId));
-    // Keep the original outcome when the edit finds nobody new but people were already told.
+    // Keep the original outcome when nobody new matches but people were already told.
     const routing =
       audience.routing === "none" && existing.length > 0 ? previousRouting : audience.routing;
     await client.query(
@@ -792,7 +765,7 @@ async function helperName(db: Queryable, userId: number): Promise<string> {
   return rows[0]?.name ?? "";
 }
 
-// H65: a helper limited to some challenges cannot see, so cannot claim, others.
+// H65: a limited helper cannot see, so cannot claim, other requests.
 async function assertClaimVisible(client: PoolClient, helperId: number, req: LockedRequest) {
   const limit = await challengeLimit(client, helperId);
   if (limit && !(req.challenge_id != null && limit.includes(Number(req.challenge_id)))) {
@@ -827,9 +800,8 @@ function assertClaimable(req: LockedRequest): void {
 }
 
 /**
- * H66: exactly one helper wins. The row lock serializes concurrent claims;
- * a retry by the winner (same mode and place) returns the existing claim
- * without another delivery.
+ * H66: the row lock gives exactly one winner; the winner's retry returns the claim without another
+ * delivery.
  */
 export async function claimRequest(
   helperId: number,
@@ -895,7 +867,6 @@ export async function claimRequest(
   return viewOne(pool, helperId, id);
 }
 
-/** The claimer hands the request back; the requesting side is told. */
 export async function releaseRequest(helperId: number, id: number): Promise<HelpRequestView> {
   const result = await withTransaction(async (client) => {
     await lockActiveUser(client, helperId);
@@ -943,7 +914,6 @@ export async function releaseRequest(helperId: number, id: number): Promise<Help
   return viewOne(pool, helperId, id);
 }
 
-/** Requesting side withdraws an open or claimed request; a claimer is told. */
 export async function cancelRequest(userId: number, id: number): Promise<HelpRequestView> {
   const result = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
@@ -973,7 +943,7 @@ export async function cancelRequest(userId: number, id: number): Promise<HelpReq
           },
         },
       ]).catch((err) => {
-        // A claimer removed meanwhile (H54) has nobody to notify.
+        // H54: a removed claimer has nobody to notify.
         if (err instanceof NotFoundError) return [];
         throw err;
       });
@@ -990,7 +960,6 @@ export async function cancelRequest(userId: number, id: number): Promise<HelpReq
   return viewOne(pool, userId, id);
 }
 
-/** Claimer or requesting side closes a claimed request as helped. */
 export async function resolveRequest(userId: number, id: number): Promise<HelpRequestView> {
   const result = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
@@ -1015,8 +984,7 @@ export async function resolveRequest(userId: number, id: number): Promise<HelpRe
       "UPDATE help_requests SET status = 'resolved', resolved_at = now() WHERE id = $1",
       [id],
     );
-    // H66: progress is delivered transactionally with the state change.
-    // A claimer being removed (H54) has nobody to notify.
+    // H66, H54
     const claimer = await requestingSide(client, Number(req.claimed_by));
     const targets = [...new Set([...side, ...claimer])].filter((target) => target !== userId);
     if (targets.length > 0) {

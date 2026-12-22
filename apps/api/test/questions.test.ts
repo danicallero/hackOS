@@ -1,7 +1,7 @@
 import { type Question, questionnaireSchema, validateAnswers } from "@hackos/shared/questions";
 import { describe, expect, it } from "vitest";
 
-/** Pure unit tests for the shared question catalog (H44). No DB. */
+/** H44 */
 
 const i18n = (t: string) => ({ en: t, es: t, gl: t });
 
@@ -112,7 +112,6 @@ describe("validateAnswers", () => {
   });
 
   it("enforces required only on submit", () => {
-    // Missing required `impact` + `track`: lenient off-submit, strict on submit.
     expect(validateAnswers(panel, { works: true })).toEqual([]);
     const onSubmit = validateAnswers(panel, { works: true }, { requireAll: true });
     expect(onSubmit.map((e) => e.key).sort()).toEqual(["impact", "track"]);

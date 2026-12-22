@@ -29,7 +29,10 @@ vi.mock("@/components/common/command-palette", () => ({ CommandPalette: () => nu
 vi.mock("@/components/common/quick-arrival", () => ({ QuickArrival: () => null }));
 vi.mock("@/components/layout/edition-notice", () => ({ EditionNotice: () => null }));
 vi.mock("@/components/layout/verification-banner", () => ({ VerificationBanner: () => null }));
-vi.mock("@/components/onboarding/onboarding-banner", () => ({ OnboardingBanner: () => null }));
+vi.mock("@/components/onboarding/onboarding-banner", () => ({
+  OnboardingBanner: () => null,
+  OnboardingSettled: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 import { AppShell } from "./app-shell";
 

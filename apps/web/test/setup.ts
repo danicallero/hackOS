@@ -16,3 +16,13 @@ configure({
     return result;
   },
 });
+
+// jsdom has no layout: no test is on a phone unless it says so.
+window.matchMedia ??= (query) =>
+  Object.assign(new EventTarget(), {
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+  }) as MediaQueryList;

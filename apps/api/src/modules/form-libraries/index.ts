@@ -5,9 +5,9 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { curateLibraryValues } from "./service.js";
 
 const params = z.object({ id: z.uuid() });

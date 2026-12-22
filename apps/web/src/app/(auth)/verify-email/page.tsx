@@ -32,13 +32,8 @@ function verifyEmailSchema(t: Translate) {
 type Values = z.infer<ReturnType<typeof verifyEmailSchema>>;
 
 /**
- * Maps Better Auth's verify-email error codes to distinct, actionable copy
- * (H2): an expired link and an outright invalid one are different situations
- * for the person reading the page, even though both fall back to the same
- * resend form below. An already-used link is NOT an error state here —
- * Better Auth's verify endpoint treats re-verifying an already-verified
- * account as success (H2 "si ya lo usé, se me dice que ya estoy verificado"),
- * so it never reaches this function at all.
+ * H2: reusing a link is not an error, because Better Auth reports an already-verified account as
+ * success.
  */
 function messageForError(
   error: string | null,
@@ -57,20 +52,16 @@ function VerifyEmailInner() {
   const { t } = useLocale();
   const { me, refresh } = useSessionContext();
   const schema = useMemo(() => verifyEmailSchema(t), [t]);
-  // On failure Better Auth appends `error` to the same callback URL (which
-  // already carries verified=1), so an error must take precedence.
+  // On failure Better Auth appends `error` to the callback URL that already carries verified=1, so
+  // the error wins.
   const errorInfo = messageForError(params.get("error"), t);
   const verified =
     !errorInfo && (params.get("verified") !== null || params.get("status") === "verified");
-  // Where to send the person after a successful verification or a resend
-  // (#188): the application or other same-origin destination they were
-  // originally interrupted from, falling back to the schedule.
+  // #188
   const rawNext = params.get("next");
   const next = safeReturnPath(rawNext, "/event");
-  // The emailed link lands here with the token in the fragment. Link scanners
-  // may GET the page, but only the explicit form POST verifies the address.
+  // Link scanners may GET the page; only the form POST verifies.
   const token = useEmailLinkToken(params.get("token"));
-  // Right after creating an account: a signed-in, unverified person lands here once.
   const pendingCard =
     params.get("pending") !== null && !errorInfo && !verified && !params.get("token");
 
@@ -80,18 +71,16 @@ function VerifyEmailInner() {
     resolver: zodResolver(schema),
     defaultValues: { email: params.get("email") ?? "" },
   });
-  // Keep the interrupted destination alive across a resend too (#188).
+  // #188
   const { cooldown, error, resend, resending } = useVerificationResend(
     form.watch("email"),
     rawNext ? `/verify-email?verified=1&next=${encodeURIComponent(next)}` : undefined,
   );
 
-  // Verification auto-signs-in (autoSignInAfterVerification): pick up the new
-  // session so the user is logged in without a second sign-in.
+  // autoSignInAfterVerification created a session that the app has not read yet.
   useEffect(() => {
     if (verified) void refresh();
   }, [verified, refresh]);
-  // Already verified (for example a trusted address): nothing to confirm here.
   const alreadyVerified = pendingCard && me?.emailVerified;
   useEffect(() => {
     if (alreadyVerified) router.replace(next);
@@ -183,11 +172,6 @@ function VerifyEmailInner() {
   );
 }
 
-/**
- * The verification step right after creating an account. The link is sent on
- * signup; "Do it later" continues into the app, where the banner keeps asking.
- * Verifying from the email lands on `next` (the onboarding journey).
- */
 function PendingVerification({ email, next }: { email: string; next: string }) {
   const router = useRouter();
   const { t } = useLocale();

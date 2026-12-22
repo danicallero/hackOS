@@ -28,13 +28,11 @@ export interface SponsorCollection {
   items: SponsorCollectionItem[];
 }
 
-/** 0..1 share of the album collected; an empty album reads as nothing collected. */
 export function collectionProgress(collection: Pick<SponsorCollection, "total" | "collected">) {
   if (collection.total <= 0) return 0;
   return Math.min(1, Math.max(0, collection.collected / collection.total));
 }
 
-/** Up to two letters for a company without a logo. */
 export function companyMonogram(name: string): string {
   const words = name.split(/\s+/).filter(Boolean);
   const letters =

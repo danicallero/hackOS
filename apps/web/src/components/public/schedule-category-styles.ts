@@ -1,6 +1,6 @@
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 
-/** H47: category identity is shared by grid, agenda and filter markers in both themes. */
+/** H47: shared by grid, agenda and filter markers. */
 export const SCHEDULE_CATEGORY_STYLES = {
   activity:
     "border-schedule-activity/40 border-l-schedule-activity bg-schedule-activity/10 text-foreground",

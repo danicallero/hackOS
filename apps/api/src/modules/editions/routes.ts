@@ -35,8 +35,8 @@ const patchBody = z
   .refine((body) => Object.keys(body).length > 0, { message: "Nothing to update" });
 
 const manage = { kind: "capability", capability: CAPABILITIES.EVENT_MANAGE } as const;
-// Lifecycle actions change the edition catalog itself, not one edition's data:
-// reopening must work while the edition is closed (docs/multi-edition-plan.md).
+// Global rather than edition-scoped: reopening must work while the edition is closed
+// (docs/multi-edition-plan.md).
 const manageLifecycle = { ...manage, edition: "global" } as const;
 
 export function registerEditionRoutes(app: FastifyInstance): void {

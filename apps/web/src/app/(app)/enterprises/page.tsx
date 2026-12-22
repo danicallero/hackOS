@@ -5,15 +5,15 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
+import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { DataTable } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageHeader } from "@/components/common/page-header";
@@ -21,12 +21,14 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { IconButton } from "@/components/ui/icon-button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { allowedViews, COMPANY_VIEWS, resolveView } from "@/lib/object-views";
@@ -45,7 +47,6 @@ import {
 } from "./enterprise-columns";
 import { GroupedEnterprises } from "./grouped-enterprises";
 import { MyEnterprises } from "./my-enterprises";
-import type { Enterprise } from "./shared";
 
 const ALL = "all";
 const NONE = "none";
@@ -65,7 +66,7 @@ export default function EnterprisesPage() {
   if (view?.id === "stands") return <StandsView nav={nav} />;
   if (view?.id === "merch") {
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <MerchSheet
           scope="all"
           companyId={linkedCompany}
@@ -84,7 +85,7 @@ export default function EnterprisesPage() {
   return <ManagedEnterprises canManage={canManage} nav={nav} />;
 }
 
-/** `?company=<enterpriseId>` opens a view on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(): number | undefined {
   const router = useRouter();
   const params = useSearchParams();
@@ -101,9 +102,8 @@ function useLinkedCompany(): number | undefined {
 function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
-  const isMobile = useIsMobile();
-  // Soft, in-place refresh when another admin creates/edits an enterprise
-  // elsewhere. A failed background refetch keeps the list and selection (#1012).
+  const _isMobile = useIsMobile();
+  // A failed background refetch keeps the list and selection (#1012).
   const {
     data,
     error,
@@ -132,7 +132,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
     [],
   );
   const [reordering, setReordering] = useState(false);
-  // Keep the admin's selection across live refreshes; drop deleted rows (#1012).
+  // Keep the selection across live refreshes (#1012).
   const [syncedData, setSyncedData] = useState(data);
   if (data !== syncedData) {
     setSyncedData(data);
@@ -165,6 +165,11 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
           priorityFilter.includes(e.priority == null ? NONE : String(e.priority))),
     );
   }, [enterprises, query, kindFilter, priorityFilter]);
+  // H55: moving or hiding a company keeps its row until the filters change.
+  const held = useHeldList(visible, (e) => e.id, {
+    scope: JSON.stringify([query, kindFilter, priorityFilter]),
+    source: enterprises,
+  });
   const hasFilters = Boolean(query.trim()) || kindFilter !== ALL || priorityFilter.length > 0;
   const clearFilters = () => {
     setQuery("");
@@ -229,35 +234,28 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
   const openCreate = () => setCreateOpen(true);
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
         count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
-          <IconButton asChild variant="outline" label={t("sponsorPortalSettings")}>
+          <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
             <Link href="/sponsor-faq">
-              <GearSixIcon aria-hidden="true" />
+              <QuestionIcon aria-hidden="true" />
             </Link>
           </IconButton>
         }
-        mobileAction={
-          <IconButton label={t("newEnterprise")} onClick={openCreate}>
-            <PlusIcon aria-hidden="true" />
-          </IconButton>
-        }
         primaryAction={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newEnterprise")}
-            </Button>
-          )
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("newEnterprise")}
+          </Button>
         }
       />
 
-      <Tabs value={view} onValueChange={setView} className="gap-4">
+      <div className="flex flex-col gap-4">
         {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
         {(loading || loadError || enterprises.length > 0) && (
           <ListToolbar
@@ -288,10 +286,15 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               ),
             }}
             scope={
-              <SegmentedControl aria-label={t("enterprises")}>
-                <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
-                <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
-              </SegmentedControl>
+              <SegmentedControl
+                label={t("enterprises")}
+                value={view}
+                onValueChange={setView}
+                items={[
+                  { value: "table", label: t("viewTable"), icon: TableIcon },
+                  { value: "priority", label: t("viewByPriority"), icon: ListNumbersIcon },
+                ]}
+              />
             }
             search={{
               label: t("searchEnterprisesPlaceholder"),
@@ -326,17 +329,17 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             ]}
             feedback={
               <p role="status" className="sr-only">
-                {!loading && !loadError && t("tableResultCount", { count: visible.length })}
+                {!loading && !loadError && t("tableResultCount", { count: held.items.length })}
               </p>
             }
           />
         )}
 
-        <TabsContent value={view}>
-          {view === "priority" && visible.length > 0 ? (
+        <div>
+          {view === "priority" && held.items.length > 0 ? (
             <GroupedEnterprises
               enterprises={enterprises}
-              visible={visible}
+              visible={held.items}
               columns={columns}
               busy={reordering}
               onMove={reorder}
@@ -346,7 +349,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             <DataTable
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
-              data={visible}
+              data={held.items}
               getRowId={(e) => String(e.id)}
               getRowHref={enterpriseHref}
               hideConstantColumns
@@ -357,19 +360,24 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
                 <EnterpriseMobileRow enterprise={e} onVisibility={rowVisibility} />
               )}
               loading={loading}
-              error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+              error={
+                loadError
+                  ? { title: t("couldNotLoadEnterprises"), cause: error, onRetry: () => load() }
+                  : undefined
+              }
               filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
               selectable
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
               empty={{
                 title: t("noEnterprisesYetTitle"),
+                art: "shop",
                 description: t("createFirstSponsorEnterprise"),
               }}
             />
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
 
       <CreateEnterpriseModal
         open={createOpen}

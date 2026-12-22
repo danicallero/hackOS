@@ -3,20 +3,18 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams, useRouter } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
-import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import { PageState } from "@/components/common/page-state";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { deletingRoleIsReversible } from "../helpers";
 import { RoleEditor } from "../role-editor";
 import { useRoles } from "../use-roles";
 
-/** H8: one role's record, opened from the roles list. */
+/** H8 */
 export default function RolePage() {
   const canManage = useCan(CAPABILITIES.PERMISSIONS_MANAGE);
   const { t } = useLocale();
@@ -31,16 +29,25 @@ function RoleRecord() {
   const data = useRoles();
   const role = data.roles.find((r) => r.id === roleId);
 
-  if (data.loading) return <Spinner className="size-5" />;
+  async function restore(id: number) {
+    try {
+      await rolesApi.restore(id);
+      toast.success(t("roleRestored"), { compactTitle: t("toastRestoreRole") });
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotRestoreRole")), t("toastRestoreRole"));
+    }
+  }
+
+  if (data.loading) return <SkeletonRecord />;
   if (data.loadError)
-    return <ContextualError message={data.loadError} onRetry={() => void data.load()} />;
-  if (!role)
     return (
-      <PageLayout>
-        <BackLink href="/permissions" label={t("rolesTitle")} />
-        <EmptyState title={t("roleNotFound")} />
-      </PageLayout>
+      <PageState
+        title={t("rolesTitle")}
+        description={data.loadError}
+        onRetry={() => void data.load()}
+      />
     );
+  if (!role) return <PageState art="lost" title={t("roleNotFound")} />;
 
   return (
     <RoleEditor
@@ -56,7 +63,13 @@ function RoleRecord() {
       onDelete={async () => {
         try {
           await data.remove(role.id);
-          toast.success(t("roleDeleted"), { compactTitle: t("deleteRole") });
+          toast.success(t("roleDeleted", { name: role.name }), {
+            compactTitle: t("deleteRole"),
+            ...(deletingRoleIsReversible(role) && {
+              duration: 6_000,
+              action: { label: t("undo"), onClick: () => void restore(role.id) },
+            }),
+          });
           router.push("/permissions");
         } catch (err) {
           toast.error(apiErrorText(err, t, t("couldNotDeleteRole")), t("deleteRole"));

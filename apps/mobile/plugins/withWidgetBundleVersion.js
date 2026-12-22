@@ -36,7 +36,6 @@ function unquote(value) {
   return typeof value === "string" ? value.replace(/^"(.*)"$/, "$1") : value;
 }
 
-// Returns the extension's display name, or null when the target is absent.
 function stopGeneratingInfoPlist(project) {
   const target = project.pbxTargetByName(TARGET_NAME);
   if (!target) return null;

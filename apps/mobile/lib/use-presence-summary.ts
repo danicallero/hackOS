@@ -1,12 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PresenceTimeline } from "@/components/presence-management";
 import { apiFetch } from "@/lib/api";
 import {
   detectPresenceDivergence,
   guaranteedMinutesTotal,
   type PresenceDivergence,
 } from "@/lib/presence-timeline";
+import type { PresenceTimeline } from "@/lib/presence-types";
 
 /**
  * Loads the presence timeline for the profile screen's register (H24): the
@@ -16,11 +16,14 @@ import {
  */
 export function usePresenceSummary({
   userId,
+  enabled,
   refreshKey,
   onDoorState,
   onDivergence,
 }: {
   userId: number;
+  /** The timeline needs `presence:scan` or `logistics:stats` (H8). */
+  enabled: boolean;
   refreshKey?: string;
   /** Reports the server's last door log so the register can derive its direction from ground truth. */
   onDoorState?: (state: { kind: "in" | "out"; at: string } | null) => void;
@@ -29,9 +32,12 @@ export function usePresenceSummary({
 }) {
   const [timeline, setTimeline] = useState<PresenceTimeline | null>(null);
 
+  const [error, setError] = useState<Error | null>(null);
   const requestRef = useRef(0);
   const load = useCallback(async () => {
     const request = ++requestRef.current;
+    setError(null);
+    if (!enabled) return;
     try {
       const next = await apiFetch<PresenceTimeline>(`/api/presence/timeline/${userId}`);
       if (request !== requestRef.current) return;
@@ -44,11 +50,11 @@ export function usePresenceSummary({
       onDivergence?.(
         detectPresenceDivergence(next.windows, doorState?.kind === "in" ? "out" : "in"),
       );
-    } catch {
-      // The dedicated presence subpage surfaces load errors with a retry;
-      // this summary just falls back to a dash rather than duplicating that UI.
+    } catch (cause) {
+      if (request !== requestRef.current) return;
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
     }
-  }, [onDoorState, onDivergence, userId]);
+  }, [enabled, onDoorState, onDivergence, userId]);
 
   useEffect(() => {
     void refreshKey;
@@ -65,6 +71,7 @@ export function usePresenceSummary({
   );
 
   return {
+    error,
     refresh: load,
     timeline,
     guaranteedMinutes: guaranteedMinutesTotal(timeline?.windows ?? []),

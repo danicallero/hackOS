@@ -22,18 +22,12 @@ const MIN_CELL = 100;
 const MAX_COLUMNS = 6;
 const GRID_GAP = 12;
 
-/**
- * Companies (#935): a sticker album of the sponsor stands an attendee can
- * collect by scanning them. Collected badges are in full color and zoom into the
- * company page; the rest stay as locked silhouettes with their names, so
- * attendees know who is left to find.
- */
+/** #935. */
 export function CompanyAlbum({
   collection,
   highlightId,
 }: {
   collection: SponsorCollection;
-  /** The company just collected by a scan; its badge celebrates once. */
   highlightId: number | null;
 }) {
   const { t } = useLocale();
@@ -172,10 +166,7 @@ export function Desaturate() {
   );
 }
 
-/**
- * A round sticker: the logo on white in full color once collected; until then
- * the same disc with the logo desaturated and faded, no lock or extra copy.
- */
+/** #935. */
 export function Medallion({
   item,
   size,
@@ -295,7 +286,6 @@ function CompanyBadge({
             height: size + 16,
             opacity: halo,
             position: "absolute",
-            // A ripple that grows outward while it fades.
             transform: [{ scale: Animated.add(1.35, Animated.multiply(halo, -0.35)) }],
             width: size + 16,
           }}

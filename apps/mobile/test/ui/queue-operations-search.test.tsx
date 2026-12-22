@@ -88,7 +88,6 @@ const ROOMS = [
   roomViewFor(4, "Aula 3.9"),
 ];
 
-/** Drives the native `headerSearchBarOptions` search bar the screen installs. */
 async function search(text: string) {
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
   await act(async () => {
@@ -120,7 +119,6 @@ describe("queue operations search (H29-H31)", () => {
     await search("daniel ca");
 
     await waitFor(() => expect(screen.getByText("1 result")).toBeTruthy());
-    // One card for the entry, not one per room.
     expect(screen.getAllByText("K2 Platform")).toHaveLength(1);
     expect(screen.getByText("Retos GPUL")).toBeTruthy();
     expect(screen.getByText("Possible rooms")).toBeTruthy();

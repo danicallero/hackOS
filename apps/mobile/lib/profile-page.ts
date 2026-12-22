@@ -25,8 +25,6 @@ const mix = (from: number, to: number, progress: number) => {
   return from + (to - from) * progress;
 };
 
-/* Layout at rest ------------------------------------------------------------------------------ */
-
 /** Offsets from the bar's button row centre, for the 100 pt avatar they were measured with. */
 const AVATAR_BELOW_ROW = 40;
 const REFERENCE_AVATAR = 100;
@@ -34,7 +32,6 @@ const NAME_BELOW_ROW = 116;
 const STATUS_BELOW_ROW = 143;
 /** The page's own content begins this far under the header's last line (status, else name). */
 const CONTENT_BELOW_HEADER = 20;
-/** Half the status line's height at rest. */
 const STATUS_HALF_LINE = 11;
 /** The name shrinks into the bar's title over the last 36 pt before it docks. */
 const TITLE_MORPH = 36;
@@ -48,7 +45,6 @@ const HEADER_BOTTOM = 26;
 export const PROFILE_NAME_SIZE = 28;
 export const PROFILE_STATUS_SIZE = 17;
 export const PROFILE_TITLE_NAME_SIZE = 17;
-/** The name's line height at rest. */
 export const PROFILE_NAME_LINE = 34;
 /** The bar's keys and its title keep this far from the band's edges. */
 const BAR_EDGE = 16;
@@ -134,8 +130,6 @@ export function profilePageContentHeight(
   return Math.max(viewport, contentBottom, viewport + layout.collapsedScroll);
 }
 
-/* The island ---------------------------------------------------------------------------------- */
-
 const SUCTION_RADIUS_EXPONENT = 0.85;
 
 /**
@@ -186,8 +180,6 @@ export function profileSuctionPose(
   };
 }
 
-/* The pull ----------------------------------------------------------------------------------- */
-
 export const PROFILE_PULL_EXPAND = 120;
 export const PROFILE_PULL_COLLAPSE = -50;
 export const PROFILE_PULL_GALLERY = 32;
@@ -198,8 +190,6 @@ export function profilePullResistance(distance: number) {
   const d = Math.max(0, distance);
   return (0.55 * d) / (1 + d / 600);
 }
-
-/* The header in motion ----------------------------------------------------------------------- */
 
 /** The photo's shape leads the expansion and undershoots a close. */
 export function profilePhotoGrowthAt(expand: number) {

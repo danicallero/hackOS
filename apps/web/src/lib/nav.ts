@@ -1,4 +1,5 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
+import { TRANSLATION_CAPABILITIES } from "@hackos/shared/translation";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { AddressBookIcon } from "@phosphor-icons/react/dist/ssr/AddressBook";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
@@ -13,9 +14,7 @@ import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
-import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
-import { LifebuoyIcon } from "@phosphor-icons/react/dist/ssr/Lifebuoy";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
@@ -26,58 +25,47 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
-import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
+import { TranslateIcon } from "@phosphor-icons/react/dist/ssr/Translate";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import {
-  anyViewCapability,
-  COMPANY_VIEWS,
-  type ObjectView,
-  PEOPLE_VIEWS,
-  PROGRAMME_VIEWS,
-} from "./object-views";
+import { anyViewCapability, type ObjectView, PEOPLE_VIEWS, PROGRAMME_VIEWS } from "./object-views";
 import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logistics";
 
 export interface NavItem {
   title: import("./i18n").MessageKey;
-  /** One or two words for the sidebar when `title` is longer; the page and quick search keep `title`. */
+  /** Sidebar only; the page and quick search keep `title`. */
   navTitle?: import("./i18n").MessageKey;
   href: string;
   icon: PhosphorIcon;
   activePaths?: readonly string[];
-  /** Required capability to see the item (H8/H55). Omit = visible to all. */
+  /** Omit = visible to all (H8/H55). */
   capability?: Capability;
-  /** Visible to any of these capabilities. */
   anyCapability?: Capability[];
-  /** Visible to linked sponsor representatives (association-based portal, H55). */
+  /** Association-based, not a capability (H55). */
   sponsorVisible?: boolean;
-  /** Visible to users assigned as judges to at least one room (association-based, H55). */
+  /** Association-based: judge of at least one room (H55). */
   judgeVisible?: boolean;
-  /** Hidden from accounts without current role-derived event access. */
   hideForPureApplicant?: boolean;
   /** H18: hidden from people without a place while the gallery will not open to them. */
   hideWithoutGallery?: boolean;
-  /** Hidden until the caller actually has a project of their own (issue #424). */
+  /** #424 */
   hideIfNoProject?: boolean;
   /**
    * Hidden from a sponsor representative unless they also have one of their
    * own: their company's projects and the gallery are in the Projects
-   * workspace, and they attend through their company, not an application (H55).
+   * workspace (H55).
    */
-  hideForSponsorRepWithout?: "project" | "application";
-  /** Hidden until the caller actually has a queue entry of their own (issue #424). */
+  hideForSponsorRepWithout?: "project";
+  /** #424 */
   hideIfNoQueueItems?: boolean;
-  /** Dynamic Statistics ACL may expose the workspace without a global capability. */
+  /** Statistics access is a dynamic ACL, not a global capability. */
   statisticsVisible?: boolean;
-  /**
-   * Views inside the page, opened with `?tab=` (quick search lists them too).
-   * Each carries its own gate and shows only when the parent item does.
-   */
+  /** `?tab=` views; each needs its own gate and its parent's. */
   subItems?: NavItem[];
-  /** For a section or action inside a view: the view it lives in, shown beside the result. */
+  /** The view that contains this section or action. */
   via?: import("./i18n").MessageKey;
 }
 
@@ -96,7 +84,7 @@ interface Workspace {
 
 const COLLAPSED_GROUPS_KEY = "hackos-sidebar-collapsed";
 
-/** Sidebar groups this person folded away, remembered per account on this device. */
+/** Per account, per device. */
 export function readCollapsedGroups(userId: number | null): string[] {
   if (typeof window === "undefined" || userId === null) return [];
   try {
@@ -121,35 +109,25 @@ export function writeCollapsedGroups(userId: number | null, ids: readonly string
 export interface NavVisibilityContext {
   can: (capability: Capability) => boolean;
   canAny: (...capabilities: Capability[]) => boolean;
-  /** Linked sponsor representative (association-based portal, H55). */
+  /** H55 */
   isSponsorRep: boolean;
-  /** Assigned as a judge to at least one room (association-based, H55). */
+  /** H55 */
   isEnterpriseJudge: boolean;
-  /** No current role-derived event access — see NavItem.hideForPureApplicant. */
   isPureApplicant: boolean;
-  /** Has a project of their own, or is currently eligible to self-create one — see NavItem.hideIfNoProject (issue #424). */
+  /** Includes being eligible to self-create one (#424). */
   hasProject: boolean;
-  /** Has a queue entry of their own — see NavItem.hideIfNoQueueItems (issue #424). */
   hasQueueItems: boolean;
-  /** Has an application of their own — see NavItem.hideForSponsorRepWithout. */
-  hasApplications?: boolean;
-  /** The project gallery is, or is scheduled to be, open to this account (H17/H18). */
+  /** Open or scheduled to open (H17/H18). */
   hasGallery: boolean;
   hasStatisticsPanels?: boolean;
 }
 
-/**
- * Pure capability/association predicate (H8/H55), extracted so multi-
- * capability combinations (participant+judge, sponsor+judge, admin
- * wildcard) can be unit tested without rendering the sidebar.
- */
+// Pure so capability combinations are testable without rendering the sidebar (H8/H55).
 export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): boolean {
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
   if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "project" && !ctx.hasProject)
-    return false;
-  if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "application" && !ctx.hasApplications)
     return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
@@ -160,50 +138,58 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   return true;
 }
 
-/**
- * A representative's companies: the one they represent, or `"several"`. Null for
- * everyone else, including company managers who keep the full list (H73).
- */
+/** `null` for everyone but representatives; company managers keep the full list (H73). */
 export type OwnCompanies = number | "several" | null;
 
-/** A representative opens their own company directly, or the list of theirs when there are several (H73). */
-export function ownCompanyNavItem(item: NavItem, own: OwnCompanies): NavItem {
-  if (item.href !== "/enterprises" || own === null) return item;
-  if (own === "several") return { ...item, title: "myEnterprises" };
-  return { ...item, title: "myEnterprise", href: `/enterprises/${own}` };
+// H73
+export function ownCompanyPortalNavItem(item: NavItem, own: OwnCompanies): NavItem {
+  if (item.href !== "/sponsor-logistics" || own === null) return item;
+  if (own === "several")
+    return {
+      ...item,
+      title: "myEnterprises",
+      navTitle: undefined,
+      href: "/sponsor-logistics?tab=company",
+      activePaths: ["/sponsor-logistics"],
+    };
+  return {
+    ...item,
+    title: "myEnterprise",
+    navTitle: undefined,
+    href: "/sponsor-logistics?tab=company",
+    activePaths: ["/sponsor-logistics"],
+  };
 }
 
-/**
- * H73: a representative's companies are their own place, so they sit right after
- * Home in the personal area instead of inside the Sponsors workspace, whether
- * they represent one company or several.
- */
+// H73: a representative's companies are their own place, so they leave the Sponsors workspace.
 export function withOwnCompany(personal: NavItem[], own: OwnCompanies): NavItem[] {
-  const enterprises = WORKSPACES.flatMap((workspace) => workspace.items).find(
-    (item) => item.href === "/enterprises",
+  const portal = WORKSPACES.flatMap((workspace) => workspace.items).find(
+    (item) => item.href === "/sponsor-logistics",
   );
-  if (own === null || !enterprises) return personal;
+  if (own === null || !portal) return personal;
   const [home, ...rest] = personal;
-  const company = ownCompanyNavItem(enterprises, own);
+  const company = ownCompanyPortalNavItem(portal, own);
   return home ? [home, company, ...rest] : [company];
 }
 
-/**
- * H55: who opens /projects through a company or a room reads those projects;
- * only project staff (projects:read or projects:edit) manage them.
- */
+/** Company and room access reads projects; only project staff manage them (H55). */
 export function projectsTitle(manages: boolean): "manageProjects" | "projects" {
   return manages ? "manageProjects" : "projects";
 }
 
-/** The sidebar and quick-search entry of /projects, named for who reads it. */
 export function projectsNavItem(item: NavItem, manages: boolean): NavItem {
   return item.href === "/projects" ? { ...item, title: projectsTitle(manages) } : item;
 }
 
-/** The workspace entry `withOwnCompany` moved to the personal area. */
+/** A pure applicant has no project, and /my-project would only bounce them (H17/H19). */
+export function personalProjectsNavItem(item: NavItem, isPureApplicant: boolean): NavItem {
+  return isPureApplicant && item.href === "/my-project"
+    ? { ...item, href: "/gallery", activePaths: ["/my-project"] }
+    : item;
+}
+
 export function isOwnCompanyMoved(item: NavItem, own: OwnCompanies): boolean {
-  return own !== null && item.href === "/enterprises";
+  return own !== null && item.href === "/sponsor-logistics";
 }
 
 interface NavGroup {
@@ -212,10 +198,7 @@ interface NavGroup {
   items: NavItem[];
 }
 
-/**
- * Every destination the caller can open, grouped like the sidebar: the
- * personal area, then each workspace with a visible item (quick search, #1182).
- */
+// #1182
 export function visibleNavGroups(isVisible: (item: NavItem) => boolean): NavGroup[] {
   const groups: NavGroup[] = [
     { id: "personal", label: "navigationPersonal", items: PERSONAL_NAV },
@@ -240,11 +223,11 @@ const sub = (
   > = {},
 ): NavItem => ({ title, href, icon, ...gate });
 
-/**
- * A section, field or action inside a view. `go` is the message key of its
- * visible label, which QuickArrival finds on the page; `click` also activates
- * it. It inherits the view's gate.
- */
+const SPONSOR_LOGISTICS_STAFF_CAPABILITIES = [
+  ...new Set(SPONSOR_LOGISTICS_VIEWS.flatMap((view) => view.staff)),
+];
+
+/** `go` is the label QuickArrival looks for on the page; the gate is the view's. */
 const deep = (
   view: NavItem | undefined,
   title: NavItem["title"],
@@ -276,9 +259,6 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
       CAPABILITIES.QUEUE_ADMIN,
     ],
   }),
-  sub("projectParticipationTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
-    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT],
-  }),
   sub("invitesSectionTitle", "/settings/event?tab=invites", EnvelopeSimpleIcon, {
     capability: CAPABILITIES.INVITES_MANAGE,
   }),
@@ -302,10 +282,7 @@ interface SubDestination {
   groupId: string;
 }
 
-/**
- * Views inside the visible destinations (`?tab=` sections), for quick search.
- * A view needs its destination and its own gate (#1182).
- */
+// #1182
 export function visibleSubDestinations(isVisible: (item: NavItem) => boolean): SubDestination[] {
   return visibleNavGroups(isVisible).flatMap((group) =>
     group.items.flatMap((parent) =>
@@ -318,7 +295,6 @@ export function visibleSubDestinations(isVisible: (item: NavItem) => boolean): S
 
 const inEventTab = (tab: string) => EVENT_SETTINGS_TABS.find((i) => i.href.endsWith(`tab=${tab}`));
 
-/** A field or block inside a section, shown only to whoever may change it. */
 const eventPart =
   (tab: string, capability: Capability) =>
   (title: NavItem["title"]): NavItem => ({
@@ -327,16 +303,34 @@ const eventPart =
     anyCapability: undefined,
   });
 const eventDate = (capability: Capability) => eventPart("dates", capability);
-const projectRule = eventPart("projects", CAPABILITIES.EVENT_MANAGE);
 
-/** Views inside a section that are also search destinations of their own. */
 const EVENT_SETTINGS_VIEWS: NavItem[] = [
-  sub("projectFormTitle", "/settings/event?tab=projects&view=form", FileTextIcon, {
-    capability: CAPABILITIES.PROJECTS_EDIT,
-  }),
   sub("presencePolicyTitle", "/settings/event?tab=certificates&view=presence", UserCheckIcon, {
     capability: CAPABILITIES.PRESENCE_MANAGE,
   }),
+];
+
+/** Reached only from the Projects gear (H19). */
+const PROJECT_RULES_VIEW = sub(
+  "projectParticipationTitle",
+  "/projects/settings?tab=rules",
+  FolderSimpleIcon,
+  { anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT] },
+);
+const projectRule = (title: NavItem["title"]): NavItem => ({
+  ...deep(PROJECT_RULES_VIEW, title),
+  capability: CAPABILITIES.EVENT_MANAGE,
+  anyCapability: undefined,
+});
+const PROJECT_SETTINGS_SUBITEMS: NavItem[] = [
+  PROJECT_RULES_VIEW,
+  sub("projectFormTitle", "/projects/settings?tab=form", FileTextIcon, {
+    capability: CAPABILITIES.PROJECTS_EDIT,
+  }),
+  projectRule("projectDraftVisibilityLabel"),
+  projectRule("projectGalleryAudienceLabel"),
+  projectRule("projectGithubRequired"),
+  projectRule("projectMaxTeamSize"),
 ];
 
 const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
@@ -367,11 +361,7 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("venue"), "venueLongitudeLabel"),
   deep(inEventTab("venue"), "venueWifiSectionTitle"),
   deep(inEventTab("venue"), "networkNameLabel"),
-  projectRule("projectDraftVisibilityLabel"),
-  projectRule("projectGalleryAudienceLabel"),
-  projectRule("projectGithubRequired"),
-  projectRule("projectMaxTeamSize"),
-  deep(EVENT_SETTINGS_VIEWS[1], "certaintyWindow"),
+  deep(EVENT_SETTINGS_VIEWS[0], "certaintyWindow"),
   deep(inEventTab("invites"), "invitesSponsorsGroup"),
   deep(inEventTab("invites"), "requireSponsorDietaryLabel"),
   deep(inEventTab("invites"), "requireStaffDietaryLabel"),
@@ -410,11 +400,7 @@ const PROFILE_SUBITEMS: NavItem[] = [
   deep(profileTab("wallet"), "certificates"),
 ];
 
-/**
- * Stable personal area (audit §3.1): always available to authenticated
- * accounts, independent of any work capability. Order: Home, Help desk,
- * Projects, Contacts, My applications, then Profile and account.
- */
+// Capability-independent: every authenticated account has these.
 export const PERSONAL_NAV: NavItem[] = [
   {
     title: "home",
@@ -433,7 +419,7 @@ export const PERSONAL_NAV: NavItem[] = [
       CAPABILITIES.HELPDESK_COVERAGE,
     ],
   },
-  // H19: admitted participants create and manage their own project drafts.
+  // H19
   {
     title: "projects",
     href: "/my-project",
@@ -442,17 +428,14 @@ export const PERSONAL_NAV: NavItem[] = [
     hideWithoutGallery: true,
     hideForSponsorRepWithout: "project",
   },
-  // Event diary (#935): people saved by scanning their badge and sponsor
-  // stands. Like the API, it needs current event access only.
+  // #935: like the API, the diary needs current event access only.
   { title: "diary", href: "/people", icon: AddressBookIcon, hideForPureApplicant: true },
-  // Participant-facing: everyone can apply (H12-H15). No capability gate;
-  // a sponsor representative attends through their company instead.
+  // H12-H15: everyone can apply; a sponsor representative attends through their company.
   {
     title: "myApplications",
     navTitle: "navMyApplications",
     href: "/my-applications",
     icon: FileTextIcon,
-    hideForSponsorRepWithout: "application",
   },
   {
     title: "myProfile",
@@ -463,19 +446,11 @@ export const PERSONAL_NAV: NavItem[] = [
   },
 ];
 
-/**
- * Additive work area (audit §3.2), ordered by when organisers need it: people
- * first, the live event next, configuration last. A workspace is visible
- * whenever at least one of its items is.
- */
+// A workspace shows whenever at least one of its items does.
 const viewItems = (views: readonly ObjectView[], icon: PhosphorIcon): NavItem[] =>
   views.map((view) => sub(view.title, view.href, icon, { anyCapability: view.anyCapability }));
 
-/**
- * The organisation's work, one destination per object (object-first IA):
- * the same tree for every role, trimmed by capability (H8). Overview first,
- * configuration last.
- */
+/** The same tree for every role, trimmed by capability (H8). */
 export const WORKSPACES: Workspace[] = [
   {
     id: "overview",
@@ -513,15 +488,16 @@ export const WORKSPACES: Workspace[] = [
         ],
       },
       {
-        // H8/H55: room judges + sponsor reps get a scoped projects view (backend
-        // scopes GET /api/repos by their challenges); full access via projects:*.
-        // judge:panel alone opens nothing here: the page admits room judges only.
+        // H8/H55: the API scopes GET /api/repos by challenge for room judges and sponsor reps.
+        // judge:panel alone opens nothing: the page admits room judges only.
         title: "manageProjects",
         href: "/projects",
         icon: FolderSimpleIcon,
         anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT],
         sponsorVisible: true,
         judgeVisible: true,
+        activePaths: ["/projects/settings"],
+        subItems: PROJECT_SETTINGS_SUBITEMS,
       },
     ],
   },
@@ -530,35 +506,16 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceCompanies",
     items: [
       {
-        title: "enterprises",
-        href: "/enterprises",
-        icon: HandshakeIcon,
-        activePaths: ["/company-tags", "/sponsor-faq"],
-        capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
-        subItems: viewItems(COMPANY_VIEWS, HandshakeIcon),
-      },
-      {
-        title: "challenges",
-        href: "/challenges",
-        icon: TrophyIcon,
-        anyCapability: [
-          CAPABILITIES.SPONSORS_MANAGE,
-          CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.CHALLENGES_MANAGE,
-        ],
-      },
-      {
-        // Owner decision 2: a representative keeps one portal scoped to their
-        // company (H55, H71, H72); staff reach each view from its object.
+        // The portal scopes staff views by capability and rep views by company.
         title: "sponsorLogistics",
+        navTitle: "navCompanyPortal",
         href: "/sponsor-logistics",
         icon: PackageIcon,
-        anyCapability: [],
+        anyCapability: SPONSOR_LOGISTICS_STAFF_CAPABILITIES,
         sponsorVisible: true,
         subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
           sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
-            anyCapability: [],
+            anyCapability: view.staff,
             sponsorVisible: true,
           }),
         ),
@@ -601,13 +558,6 @@ export const WORKSPACES: Workspace[] = [
         ],
         judgeVisible: true,
       },
-      {
-        title: "navReviews",
-        href: "/queue/reviews",
-        icon: ClipboardTextIcon,
-        anyCapability: [CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
-      },
     ],
   },
   {
@@ -634,13 +584,6 @@ export const WORKSPACES: Workspace[] = [
         icon: TelevisionSimpleIcon,
         capability: CAPABILITIES.TV_CONTROL,
       },
-      {
-        title: "navHelpCoverage",
-        href: "/help-desk/coverage",
-        icon: LifebuoyIcon,
-        activePaths: ["/help-desk/hours"],
-        capability: CAPABILITIES.HELPDESK_COVERAGE,
-      },
     ],
   },
   {
@@ -660,12 +603,6 @@ export const WORKSPACES: Workspace[] = [
         icon: LogIcon,
         capability: CAPABILITIES.AUDIT_READ,
       },
-    ],
-  },
-  {
-    id: "eventSetup",
-    label: "workspaceEventSetup",
-    items: [
       {
         title: "eventSettings",
         navTitle: "navEventSettings",
@@ -704,7 +641,12 @@ export const WORKSPACES: Workspace[] = [
           }),
         ],
       },
-
+      {
+        title: "translationsTitle",
+        href: "/translations",
+        icon: TranslateIcon,
+        anyCapability: TRANSLATION_CAPABILITIES,
+      },
       {
         title: "rolesTitle",
         href: "/permissions",

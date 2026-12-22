@@ -18,10 +18,7 @@ import type { ProjectFile } from "@/lib/projects";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
-/**
- * One photo of the viewer: a file the API serves, or a bundled picture on its colour (a person's
- * mascot, which opens like a photo: H7, H55).
- */
+/** H7, H55 */
 export type PhotoCarouselItem = Pick<ProjectFile, "objectKey" | "fileName"> &
   ({ url: string } | { asset: number; background: ColorValue });
 
@@ -71,11 +68,7 @@ function Page({
   );
 }
 
-/**
- * H16/H18: a photo-list answer full screen, as in Photos: swipe between
- * photos, pinch to zoom one, "2 of 5" above. Photos load from the
- * authenticated file route at full size.
- */
+/** H16/H18 */
 export function PhotoCarousel({
   photos,
   initialIndex,

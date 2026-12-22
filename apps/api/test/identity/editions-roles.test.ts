@@ -12,12 +12,6 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/**
- * Multi-edition identity (H8): roles are held per edition, the protected
- * superadmin role is global, the viewed edition (X-Edition) drives /api/me
- * and a closed edition is read-only.
- */
-
 const getApp = useTestApp();
 
 async function db() {
@@ -64,7 +58,7 @@ describe("roles per edition", () => {
     await createEdition("e2");
     const userId = await createUser();
     const roleId = await createRole([CAPABILITIES.USERS_READ]);
-    await assignRole(userId, roleId); // current edition ('default')
+    await assignRole(userId, roleId);
     await assignIn(userId, await createRole([]), "e2");
 
     const current = (await me(userId)).json();
@@ -80,7 +74,6 @@ describe("roles per edition", () => {
     expect(other.capabilities).not.toContain(CAPABILITIES.USERS_READ);
     expect(other.hasEventAccess).toBe(true);
     expect(other.edition).toMatchObject({ eventKey: "e2", name: "E2", isCurrent: false });
-    // Profile data is global: identical in both editions.
     expect(other.email).toBe(current.email);
   });
 
@@ -162,10 +155,8 @@ describe("roles per edition", () => {
     expect((await me(member, "Bad Key!")).statusCode).toBe(400);
     expect((await me(member, "nope")).statusCode).toBe(404);
     expect((await me(member, "e3")).statusCode).toBe(403);
-    // A published edition is readable without having taken part in it.
     expect((await me(member, "e4")).statusCode).toBe(200);
     expect((await me(member, "e2")).statusCode).toBe(200);
-    // The current edition is always allowed, with or without participation.
     expect((await me(outsider, "default")).statusCode).toBe(200);
     expect((await me(outsider)).statusCode).toBe(200);
   });
@@ -178,7 +169,7 @@ describe("role management is scoped to the viewed edition", () => {
     const admin = await superadmin();
     const roleId = await createRole([CAPABILITIES.USERS_READ]);
     const userId = await createUser();
-    await assignRole(userId, roleId); // e1 ('default')
+    await assignRole(userId, roleId);
 
     const headers = { ...asUser(admin), "x-edition": "e2" };
     const added = await a.inject({
@@ -202,7 +193,6 @@ describe("role management is scoped to the viewed edition", () => {
     expect(removed.statusCode).toBe(200);
     expect(await rowsOf()).toEqual(["default"]);
 
-    // Role assignment made without the header lands in e1 only.
     const other = await createUser();
     await a.inject({
       method: "POST",
@@ -254,7 +244,6 @@ describe("invite redemption", () => {
       payload: { email: "ed-invite@example.com", kind: "staff", roleIds: [roleId] },
     });
     expect(created.statusCode).toBe(201);
-    // The current edition moves on before the invite is redeemed.
     await pool.query(
       `INSERT INTO event_config (id, event_key) VALUES (1, 'e2')
        ON CONFLICT (id) DO UPDATE SET event_key = 'e2'`,

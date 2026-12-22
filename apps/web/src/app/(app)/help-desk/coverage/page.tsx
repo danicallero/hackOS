@@ -2,15 +2,24 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
-import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
+import { CountFacts } from "@/components/common/record-layout";
+import {
+  SkeletonProperties,
+  SkeletonRegion,
+  SkeletonRows,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
+import { useDayLabel } from "@/components/help-desk/schedule-view";
+import { HelpdeskError, useHelpdesk } from "@/components/help-desk/shared";
 import {
   Select,
   SelectContent,
@@ -21,11 +30,9 @@ import {
 import { ApiError } from "@/lib/api";
 import { formatDurationMinutes, formatEventClock } from "@/lib/datetime";
 import { useEventTimeZone, useEventZoneHint } from "@/lib/event-time";
+import type { CoverageReport } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import type { CoverageReport } from "../model";
-import { useDayLabel } from "../schedule-view";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../shared";
 import { coverageDays, type PlacedSlot, type TopicCoverage, topicCoverage } from "./coverage-model";
 import { CoverageTimeline } from "./coverage-timeline";
 
@@ -36,11 +43,7 @@ const KINDS = [
   ["staff", "helpDeskKindStaff"],
 ] as const;
 
-/**
- * H67: organizers read coverage in three parts: right now (scheduled versus
- * actually inside the venue, H24), the timeline of scheduled helpers across
- * the event days, and categories with its gaps.
- */
+/** H67, H24 */
 export default function CoveragePage() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_COVERAGE);
@@ -53,17 +56,19 @@ export default function CoveragePage() {
   if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const report = resource.data;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <HelpDeskSectionHeader
         meta={
-          report ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {[
-                t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
-                ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
-              ].join(", ")}
-            </span>
-          ) : undefined
+          <div className="min-h-5">
+            {report && (
+              <CountFacts
+                items={KINDS.map(([kind, label]) => ({
+                  label: t(label),
+                  count: report.totals.byKind[kind],
+                }))}
+              />
+            )}
+          </div>
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
@@ -72,7 +77,16 @@ export default function CoveragePage() {
       ) : resource.error ? (
         <HelpdeskError error={resource.error} retry={resource.refetch} />
       ) : null}
-      {resource.loading && !report ? <HelpdeskLoading /> : null}
+      {resource.loading && !report ? (
+        <SkeletonRegion>
+          <SkeletonSection prominent>
+            <SkeletonProperties rows={2} />
+          </SkeletonSection>
+          <SkeletonSection prominent>
+            <SkeletonRows rows={4} compact />
+          </SkeletonSection>
+        </SkeletonRegion>
+      ) : null}
       {report ? (
         <>
           <NowSection report={report} />
@@ -97,13 +111,13 @@ export function NowSection({ report }: { report: CoverageReport }) {
         </time>
       }
     >
-      <dl className="grid items-start gap-x-8 gap-y-5 sm:grid-cols-2">
+      <dl className="grid items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-2">
         <div className="space-y-1">
-          <dt className="text-sm font-medium">{t("helpDeskScheduledCount")}</dt>
+          <dt className="type-label">{t("helpDeskScheduledCount")}</dt>
           <dd className="text-2xl font-semibold tabular-nums">{scheduled}</dd>
         </div>
         <div className="space-y-1">
-          <dt className="text-sm font-medium">{t("helpDeskPresent")}</dt>
+          <dt className="type-label">{t("helpDeskPresent")}</dt>
           <dd className="text-2xl font-semibold tabular-nums">{present}</dd>
         </div>
       </dl>
@@ -161,7 +175,7 @@ function TimelineSection({
       }
     >
       {days.length ? (
-        <div className="grid min-w-0 items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="grid min-w-0 items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,1fr)_16rem]">
           <CoverageTimeline
             days={days}
             stepMinutes={report.stepMinutes}
@@ -172,7 +186,7 @@ function TimelineSection({
           {selected ? (
             <div aria-live="polite" className="min-w-0 space-y-3 lg:border-l lg:pl-6">
               <div>
-                <p className="text-sm font-medium">{dayLabel(selected.day)}</p>
+                <p className="type-label">{dayLabel(selected.day)}</p>
                 <p className="text-muted-foreground text-sm tabular-nums">
                   {[
                     `${formatEventClock(selected.startsAt, language)}–${formatEventClock(
@@ -193,11 +207,12 @@ function TimelineSection({
               </p>
               {selected.scheduled > 0 ? (
                 <>
-                  <p className="text-sm tabular-nums">
-                    {KINDS.map(([kind, label]) => `${t(label)} ${selected.byKind[kind]}`).join(
-                      " · ",
-                    )}
-                  </p>
+                  <CountFacts
+                    items={KINDS.map(([kind, label]) => ({
+                      label: t(label),
+                      count: selected.byKind[kind],
+                    }))}
+                  />
                   <ul className="divide-y divide-border/60 text-sm">
                     {selected.topics.map((topic) => (
                       <li key={topic.id} className="flex justify-between gap-3 py-1.5">
@@ -214,7 +229,7 @@ function TimelineSection({
           ) : null}
         </div>
       ) : (
-        <EmptyState inline title={t("helpDeskNoCoverage")} />
+        <EmptyState art="calendar" inline title={t("helpDeskNoCoverage")} />
       )}
     </PageSection>
   );
@@ -275,7 +290,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
         data={topics}
         columns={columns}
         getRowId={(topic) => String(topic.id)}
-        empty={{ title: t("helpDeskNoCoverage") }}
+        empty={{ title: t("helpDeskNoCoverage"), art: "calendar" }}
         renderMobileRow={(topic) => (
           <div className="space-y-1 px-2 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">

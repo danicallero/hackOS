@@ -1,18 +1,19 @@
 "use client";
 
-// Suggestions come from `lib/city-search` (bundled index, then Photon, then
-// Open-Meteo). Text typed here is never thrown away: leaving the field resolves
-// a pending search and, when nothing matches, keeps what was typed in the
-// manual city/province/country fields.
+// Text typed here is never thrown away: leaving the field resolves a pending search and, without a
+// match, keeps the text in the manual fields.
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { optionRow } from "@/components/ui/option-row";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { type CityValue, formatCityValue, searchCities } from "@/lib/city-search";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
+import { cn } from "@/lib/utils";
 
 type Props = {
   value: CityValue;
@@ -30,7 +31,6 @@ export type { CityValue };
 
 const formatLocation = formatCityValue;
 
-/** "Vigo, Galicia, España" typed by hand → its parts; one segment is a city. */
 function parseTyped(text: string): CityValue {
   const [city = "", province = "", ...country] = text.split(",").map((part) => part.trim());
   return { city, province, country: country.join(", ") };
@@ -45,13 +45,12 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
   const [status, setStatus] = useState<"idle" | "loading" | "empty" | "error">("idle");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [query, setQuery] = useState(() => formatLocation(value));
-  // Set when the field is left with unresolved text; cleared once settled.
   const [settling, setSettling] = useState(false);
   const label = formatLocation(value);
+  const closeTimer = useRef<number>(undefined);
 
-  // A draft may update outside this picker (for example after autosave
-  // completes). Follow it, but only when the stored value itself changes, so
-  // neither typing nor leaving the field replaces what the participant wrote.
+  // A draft can change outside this picker (autosave). Follow it only when the stored value
+  // changes, so typing is never overwritten.
   useEffect(() => {
     setQuery(label);
   }, [label]);
@@ -86,12 +85,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
     };
   }, [search, language, manual, dirty]);
 
-  // Leaving the field mid-search waits for the answer, then either picks the
-  // city typed (exact name match) or keeps the text in the manual fields.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: settles once per result, not on callback identity
-  useEffect(() => {
-    if (!settling || status === "loading") return;
-    setSettling(false);
+  const settle = useEffectEvent(() => {
     const typed = parseTyped(search);
     const exact = options.find(
       (city) =>
@@ -118,7 +112,13 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
     onChange(typed);
     setManual(true);
     onBlur?.();
-  }, [settling, status, options]);
+  });
+  useEffect(() => {
+    if (!settling || status === "loading") return;
+    setSettling(false);
+    settle();
+  }, [settling, status]);
+
   function selectCity(city: CityValue) {
     onChange(city);
     setQuery(formatLocation(city));
@@ -178,13 +178,15 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
               setOpen(true);
             }}
             onFocus={(event) => {
+              window.clearTimeout(closeTimer.current);
               event.currentTarget.select();
               setSettling(false);
               setOpen(true);
             }}
             onBlur={() => {
-              // Delay so a click on a suggestion lands before the list closes.
-              window.setTimeout(() => {
+              // Closing at once would remove the status line and move "Enter manually" from under
+              // the pointer before its click lands.
+              closeTimer.current = window.setTimeout(() => {
                 setOpen(false);
                 if (dirty && search.length > 0) setSettling(true);
                 else onBlur?.();
@@ -226,25 +228,24 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
           onOpenAutoFocus={(event) => event.preventDefault()}
           onEscapeKeyDown={() => setOpen(false)}
         >
-          <div
-            id={listId}
-            role="listbox"
-            className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
-          >
+          <div id={listId} role="listbox" className="max-h-64 overflow-y-auto p-1">
             {options.map((city, index) => (
-              <button
+              <PlainButton
                 key={`${city.city}-${city.province}-${city.country}`}
                 id={`${listId}-${index}`}
                 type="button"
                 role="option"
                 tabIndex={-1}
                 aria-selected={index === activeIndex}
-                className="button-interaction hover:bg-muted aria-selected:bg-muted w-full px-3 py-2 text-left text-sm"
+                className={cn(
+                  optionRow,
+                  "w-full text-left hover:bg-accent hover:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground",
+                )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectCity(city)}
               >
                 {[city.city, city.province, city.country].filter(Boolean).join(", ")}
-              </button>
+              </PlainButton>
             ))}
           </div>
         </PopoverContent>
@@ -263,6 +264,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
       <Button
         type="button"
         variant="link"
+        className="h-auto min-h-(--target-min) py-1 pointer-coarse:min-h-control"
         disabled={disabled}
         onClick={() => {
           setOpen(false);

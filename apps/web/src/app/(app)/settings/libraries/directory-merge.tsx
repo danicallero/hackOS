@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { DirectoryDefinition, DirectoryEntry } from "./directory-definitions";
 
-/** Folds one directory entry into another that is kept. */
-export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () => void) {
+export function useDirectoryMerge(
+  definition: DirectoryDefinition,
+  onMerged: (removedId: number) => void,
+) {
   const { t } = useLocale();
   const { copy, Picker, path, pickerId } = definition;
   const [source, setSource] = useState<DirectoryEntry | null>(null);
@@ -38,7 +41,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
       await api.post(`${path}/${source.id}/normalize`, { targetId: Number(targetId) });
       toast.success(t(copy.merged), { compactTitle: t(copy.mergedTitle) });
       setSource(null);
-      onMerged();
+      onMerged(source.id);
     } catch (cause) {
       setError(apiErrorText(cause, t, t(copy.couldNotMerge)));
     } finally {
@@ -63,7 +66,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
         onConfirm={merge}
       >
         <div className="space-y-2">
-          <label htmlFor={pickerId} className="text-sm font-medium">
+          <label htmlFor={pickerId} className="type-label">
             {t(copy.toKeep)}
           </label>
           <Picker
@@ -74,11 +77,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
               setError(null);
             }}
           />
-          {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
+          {error && <FieldError className="pb-0">{error}</FieldError>}
         </div>
       </AlertModal>
     ),

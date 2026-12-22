@@ -1,10 +1,10 @@
 import type { z } from "zod";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError } from "../../lib/errors.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import type { queueSettingsBody } from "./schemas.js";
 
-/** Writes the queue singleton and its audit row in the caller's transaction (H38, H39, H53). */
+/** H38, H39, H53 */
 export async function saveQueueSettings(
   client: Queryable,
   actorId: number,

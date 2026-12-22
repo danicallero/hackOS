@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H71/H73: the organisation's deadline for each sponsor planning page. */
+/** H71/H73 */
 
 const getApp = useTestApp();
 
@@ -41,7 +41,6 @@ describe("sponsor page deadlines (H71, H73)", () => {
     });
     expect(read.json()).toMatchObject({ dueDate: "2027-02-15" });
 
-    // Changing another field keeps the deadline.
     await app.inject({
       method: "PUT",
       url: "/api/sponsor-pages/merch",

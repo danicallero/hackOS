@@ -11,11 +11,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/**
- * Edition lifecycle (docs/multi-edition-plan.md §3-§4): create, activate,
- * close (read-only + closing effects, no notifications), reopen, audited
- * (H53), plus the caller's edition list and the X-Edition scope (H8).
- */
+/** docs/multi-edition-plan.md §3-§4, H53, H8 */
 const getApp = useTestApp();
 
 function idem(userId: number): Record<string, string> {
@@ -44,7 +40,6 @@ async function superadmin(): Promise<number> {
   return userId;
 }
 
-/** A project, a queue entry in each pending state, help requests and windows in `key`. */
 async function seedLiveEdition(key: string) {
   const owner = await createUser();
   const enterprise = await pool.query(
@@ -122,7 +117,6 @@ async function seedLiveEdition(key: string) {
   };
 }
 
-/** Every SSE envelope published (any topic) while `run` executes. */
 async function publishedEvents(
   run: () => Promise<unknown>,
 ): Promise<{ topic: string; type: string; data: Record<string, unknown> }[]> {
@@ -237,7 +231,6 @@ describe("edition lifecycle (H8, H53)", () => {
       payload: { eventKey: "e2031", name: "Nope" },
     });
     expect(write.statusCode).toBe(403);
-    // No capability leaks through the viewed edition.
     const me = await app.inject({
       method: "GET",
       url: "/api/editions",
@@ -408,7 +401,6 @@ describe("edition lifecycle (H8, H53)", () => {
     const outboxAfter = await pool.query("SELECT count(*)::int AS n FROM notification_outbox");
     expect(outboxAfter.rows[0].n).toBe(outboxBefore.rows[0].n);
 
-    // Idempotent: a second close changes nothing and reports no effects.
     const again = await app.inject({
       method: "POST",
       url: "/api/editions/e2026/close",
@@ -416,7 +408,6 @@ describe("edition lifecycle (H8, H53)", () => {
     });
     expect(again.json()).toMatchObject({ edition: { status: "closed" }, effects: null });
 
-    // Read-only: capabilities shrink to reads and edition writes are rejected.
     const me = await app.inject({ method: "GET", url: "/api/me", headers: asUser(manager) });
     const capabilities = me.json().capabilities as string[];
     expect(capabilities).toContain(CAPABILITIES.USERS_READ);
@@ -488,7 +479,7 @@ describe("edition lifecycle (H8, H53)", () => {
     await seedCurrentEdition();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_KICK_JOB, LIVE_ACTIVITIES_QUEUE } = await import(
-      "../../src/modules/live-activities/kick.js"
+      "../../src/lib/live-activities-kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     await queue.obliterate({ force: true });
@@ -611,8 +602,8 @@ describe("edition lifecycle (H8, H53)", () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
     await app.inject({ method: "POST", url: "/api/editions/e2026/close", headers: idem(manager) });
 
-    // Viewing the closed edition, event:manage is a read capability and the
-    // lifecycle routes are global, so the organizer can reopen it.
+    // event:manage counts as a read capability in a closed edition, and lifecycle routes are
+    // global.
     const reopened = await app.inject({
       method: "POST",
       url: "/api/editions/e2026/reopen",
@@ -678,7 +669,6 @@ describe("edition lifecycle (H8, H53)", () => {
       headers: { ...idem(admin), "x-edition": "e2025" },
       payload: {},
     });
-    // A global route is never blocked by the edition state.
     expect(res.statusCode).not.toBe(409);
     const scoped = await app.inject({
       method: "POST",
@@ -778,7 +768,6 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
       url,
       headers: { ...asUser(userId), "x-edition": "e2026" },
     });
-    // Published editions are readable by any signed-in user; only drafts are not.
     expect(foreign.statusCode).toBe(200);
     const draft = await app.inject({
       method: "GET",
@@ -786,7 +775,6 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
       headers: { ...asUser(userId), "x-edition": "e2028" },
     });
     expect(draft.statusCode).toBe(403);
-    // The current edition is always viewable, even without any role (applicant).
     const current = await app.inject({
       method: "GET",
       url,
@@ -799,7 +787,7 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
     const { createAuthorizationContext, getEffectiveCapabilities } = await import(
       "../../src/lib/capabilities.js"
     );
-    const { runWithRequestContext } = await import("../../src/lib/request-context.js");
+    const { runWithRequestContext } = await import("../../src/runtime/request-context.js");
     await seedCurrentEdition("e2027");
     await createEdition("e2026", "active");
     const userId = await createUser();

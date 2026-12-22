@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <integer name="hackos_lu_day_visibility">2</integer>
+  <integer name="hackos_lu_night_visibility">0</integer>
+</resources>

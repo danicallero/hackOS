@@ -6,7 +6,6 @@
  * remounting the reader.
  */
 
-/** The person shown in the right pane, plus the optional deep-link focus on one history record. */
 export interface ScanSelection {
   userId: number;
   focusLogId?: string;
@@ -19,7 +18,6 @@ function first(value: Param): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** A person id from a route param: a positive integer, or null for anything else. */
 export function parseScanUserId(raw: Param): number | null {
   const value = first(raw);
   if (!value || !/^\d+$/.test(value)) return null;
@@ -27,7 +25,6 @@ export function parseScanUserId(raw: Param): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** The selection a `personId` route param (and its optional focus params) asks for. */
 export function selectionFromParams(params: {
   personId?: Param;
   focusLogId?: Param;
@@ -44,7 +41,6 @@ export function selectionFromParams(params: {
   };
 }
 
-/** Where a successful scan goes: the right pane in two panes, the person route otherwise. */
 export function scanDestination(twoPane: boolean): "pane" | "route" {
   return twoPane ? "pane" : "route";
 }
@@ -59,7 +55,6 @@ export function nextSelection(current: ScanSelection | null, next: ScanSelection
     : next;
 }
 
-/** "View people" opens over the reader in two panes and pushes the directory route otherwise. */
 export function peopleDestination(twoPane: boolean): "overlay" | "route" {
   return twoPane ? "overlay" : "route";
 }
@@ -80,17 +75,13 @@ export function selectionKey(selection: ScanSelection): string {
   return `${selection.userId}:${selection.focusSource ?? ""}:${selection.focusLogId ?? ""}`;
 }
 
-/** Scroll distance over which the detail pane's top backing fades in. */
 export const DETAIL_BAND_FADE_DISTANCE = 16;
 
-/** Opacity of the detail pane's top backing for a scroll offset. */
 export function detailBandOpacity(offset: number): number {
   return Math.min(1, Math.max(0, offset / DETAIL_BAND_FADE_DISTANCE));
 }
 
-/** Scroll offset at which the finder's large title starts handing over to the inline one. */
 export const TITLE_COLLAPSE_START = 8;
-/** Scroll distance over which the large title hands over to the inline title and hairline. */
 export const TITLE_COLLAPSE_RANGE = 32;
 
 /**

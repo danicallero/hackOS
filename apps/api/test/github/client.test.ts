@@ -1,7 +1,7 @@
 import "./env.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BadRequestError } from "../../src/lib/errors.js";
 import { exchangeUserCode } from "../../src/modules/github/client.js";
+import { BadRequestError } from "../../src/runtime/errors.js";
 
 const tokenUrl = "https://github.com/login/oauth/access_token";
 const userUrl = "https://api.github.com/user";

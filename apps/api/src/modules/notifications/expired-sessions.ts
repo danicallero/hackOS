@@ -5,11 +5,8 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 const QUEUE_NAME = "expired-sessions-purger";
 
 /**
- * A phone keeps its push token until its session is deleted (H51): signing out
- * or revoking it does that at once, and so does opening the app with an expired
- * one. A session that expired with nobody opening the app is removed here after
- * a grace period, which takes its token with it (`push_tokens.session_id`
- * cascades), so an abandoned install stops counting as a device.
+ * A phone keeps its push token until its session is deleted (H51). This removes sessions that expired
+ * with nobody opening the app, taking their tokens with them (`push_tokens.session_id` cascades).
  */
 export const EXPIRED_SESSION_GRACE_DAYS = 7;
 
@@ -25,7 +22,7 @@ registerWorker(QUEUE_NAME, async () => {
   await purgeExpiredSessions();
 });
 
-/** Schedules the daily sweep. Skipped in tests, which call purgeExpiredSessions(). */
+/** Not scheduled in tests. */
 export async function scheduleExpiredSessionsPurger(): Promise<void> {
   if (config.isTest) return;
   await getQueue(QUEUE_NAME).add(

@@ -15,7 +15,6 @@ import { colors } from "@/theme/colors";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** A QR code whose modules spread from the center when it appears, around the app's mark. */
 export function RevealQr({ value, size }: { value: string; size: number }) {
   const reduceMotion = useReducedMotion();
   const shape = useMemo(() => qrShape(value), [value]);

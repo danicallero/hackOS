@@ -8,10 +8,8 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 const POLL_MS = 60_000;
 
 /**
- * H64: when the help desk accepts new requests. Every reader shares one key, so
- * the editor's saved replacement reaches the Request help action immediately; the
- * read repeats each minute and right after the next opening or closing instant.
- * Only an explicit `open: false` closes: an unread schedule never blocks.
+ * H64. One shared key so the editor's save reaches Request help at once. Only an
+ * explicit `open: false` closes: an unread schedule never blocks.
  */
 export function useHelpdeskSchedule(enabled = true) {
   const resource = useServerResource(

@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, shellUser, test } from "./fixtures";
 
-// H11/H12/H20: feedback must be available before pressing Submit.
+// H11/H12/H20
 test("project fields validate on blur, including phones and required consent", async ({
   page,
 }, info) => {

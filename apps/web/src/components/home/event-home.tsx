@@ -1,31 +1,32 @@
 "use client";
 
-import { PublicPage } from "@/app/(public)/public-page";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { HomeQueue } from "@/components/projects/my-queue";
+import { PublicPage } from "@/components/public/public-page";
 import { useNextSteps } from "@/hooks/use-next-steps";
-import { useLocale } from "@/lib/i18n";
 import { ForYouSection } from "./company-step";
 import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";
 
-/**
- * Home answers "what now?" first: this person's pending items, then the
- * program's current and next activities, then the event information.
- */
+/** Home answers "what now?" first. */
 export function EventHome() {
-  const { t } = useLocale();
   const next = useNextSteps();
   const schedule = useViewerSchedule();
   const settling = next.loading || (schedule.loading && !schedule.data && !schedule.error);
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {settling ? (
-        <div className="grid py-24" role="status" aria-busy="true">
-          <Spinner className="mx-auto size-7" />
-          <span className="sr-only">{t("loading")}</span>
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta />
+          </SkeletonSection>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta />
+          </SkeletonSection>
+        </SkeletonRegion>
       ) : (
         <>
           <ForYouSection next={next} />
+          <HomeQueue />
           <ScheduleNowSection schedule={schedule} />
         </>
       )}

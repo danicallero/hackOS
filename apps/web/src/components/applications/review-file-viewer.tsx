@@ -7,12 +7,11 @@ import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSim
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { dialogIconButtonClass } from "@/components/common/modal";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -54,9 +53,8 @@ export function ApplicationFileViewer({
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
 
-  // The viewer is mounted in each responsive layout and CSS hides all but one;
-  // a hidden iframe/img would still download the file, so only the laid-out
-  // instance loads it (#1227).
+  // A CSS-hidden iframe or img still downloads, so only the laid-out instance loads the file
+  // (#1227).
   const [laidOut, setLaidOut] = useState(false);
   useEffect(() => {
     const element = previewRef.current;
@@ -81,7 +79,7 @@ export function ApplicationFileViewer({
       if (document.fullscreenElement) await document.exitFullscreen();
       else await preview.requestFullscreen();
     } catch {
-      // Fullscreen can be denied by the browser or an embedding context.
+      // The browser or embedding page may deny fullscreen; the inline preview stays usable.
     }
   }
 
@@ -89,7 +87,7 @@ export function ApplicationFileViewer({
     <section
       aria-label={t("applicationFilesLabel")}
       className={cn(
-        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-lg border p-4 sm:p-5",
+        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-surface border p-4 sm:p-5",
         className,
       )}
     >
@@ -175,16 +173,18 @@ export function ApplicationFileViewer({
       <div
         ref={previewRef}
         className={cn(
-          "min-h-0 flex-1 overflow-auto rounded-control border bg-background",
+          "min-h-0 flex-1 overflow-auto rounded-control bg-muted/40",
           isFullscreen &&
             "flex h-screen w-screen items-center justify-center rounded-none border-0 p-6",
         )}
       >
         {file.preview === "empty" ? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <EmptyState inline title={t("noFileUploadedPeriod")} />
-          </div>
+          <EmptyState
+            art="document"
+            inline
+            className="min-h-64"
+            title={t("noFileUploadedPeriod")}
+          />
         ) : !laidOut ? (
           <div className="min-h-64" />
         ) : file.preview === "pdf" && file.href ? (
@@ -210,10 +210,12 @@ export function ApplicationFileViewer({
             />
           </div>
         ) : (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <p className="text-muted-foreground text-sm">{t("filePreviewUnavailable")}</p>
-          </div>
+          <EmptyState
+            art="document"
+            inline
+            className="min-h-64"
+            title={t("filePreviewUnavailable")}
+          />
         )}
       </div>
     </section>
@@ -255,7 +257,7 @@ export function ApplicationFileViewerPanel({
       data-file-viewer-side={side}
       data-file-viewer-dragging={isDragging || undefined}
       className={cn(
-        "pointer-events-auto fixed z-[60] hidden 2xl:grid 2xl:gap-4",
+        "pointer-events-auto fixed z-docked hidden 2xl:grid 2xl:gap-4",
         reviewContent ? "2xl:grid-rows-[minmax(0,1fr)_auto]" : "2xl:grid-rows-[minmax(0,1fr)]",
         isDragging && "pointer-events-none opacity-0",
       )}

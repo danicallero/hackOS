@@ -99,8 +99,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
     return route.fulfill({ json: {} });
   });
-  // Narrow lists have no column headers: the same sort is a field picker plus a
-  // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
+  // Narrow lists have no column headers, so sorting goes through a field picker.
   const firstRow = isMobile
     ? page.getByRole("list").filter({ hasText: "Grace" }).locator("li").first()
     : page.locator('table:not([aria-label="Pending decisions by wave"]) tbody tr').first();
@@ -150,7 +149,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
   ]) {
     const info = page.getByRole("button", {
-      name: `${outcome} · Pending decisions by wave`,
+      name: `${outcome}, Pending decisions by wave`,
       exact: true,
     });
     const subtotal = info.locator("..");
@@ -184,7 +183,6 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
-  // On narrow viewports the navigation is an off-canvas sheet behind the toggle.
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
   await page.getByRole("link", { name: "Directory", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
@@ -246,13 +244,26 @@ for (const isSponsorRep of [false, true]) {
       }
       if (path === "/api/public/food-intolerances")
         return route.fulfill({ json: { intolerances: [] } });
+      if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
+      if (path === "/api/users/20/ticket")
+        return route.fulfill({ json: { ticketToken: null, badgeId: null } });
       return route.fulfill({ json: {} });
     });
-    await page.goto("/users/20?tab=overview");
+    await page.goto("/users/20?tab=attendance");
     await expect(page.getByRole("heading", { name: "Ada Applicant", exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Profile details", exact: true })).toBeVisible();
-    // H13/#933: dev Strict Mode can replay the fetch effect. Eligibility is
-    // proved by rendered data for sponsors and no request for non-sponsors.
+    const details = page.getByRole("region", { name: "Profile details", exact: true });
+    await expect(details).toBeVisible();
+    await expect(details.locator("dt")).toHaveText([
+      "First name",
+      "Surname(s)",
+      "ID number",
+      "Shirt size",
+      "Language",
+      "Intolerances",
+      "Dietary notes",
+      "Staff notes",
+    ]);
+    // H13/#933: dev Strict Mode can replay the fetch effect, so request counts are not asserted for sponsors.
     if (isSponsorRep) {
       await expect(page.getByText("Sponsor lunch", { exact: false })).toBeVisible();
     } else {
@@ -262,7 +273,84 @@ for (const isSponsorRep of [false, true]) {
   });
 }
 
-// H8, #935: a slow profile read must not hold up switching between a person's views.
+test("staff profile shows event access without a confirmed-spot row", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/events/stream")
+      return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
+    if (path === "/api/me")
+      return route.fulfill({
+        json: {
+          ...shellUser,
+          capabilities: [CAPABILITIES.USERS_READ, CAPABILITIES.ACCREDIT_SCAN],
+        },
+      });
+    if (path === "/api/users/20")
+      return route.fulfill({
+        json: {
+          ...shellUser,
+          id: 20,
+          name: "Ada",
+          surname: "Applicant",
+          foodIntolerances: [],
+          foodIntoleranceNotes: null,
+          shirtSize: "M",
+          dni: "123",
+          badgeId: "B-1",
+          notes: "VIP",
+          image: null,
+          createdAt: "2026-11-01T12:00:00Z",
+        },
+      });
+    if (path === "/api/accreditation/lookup-user")
+      return route.fulfill({
+        json: {
+          userId: 20,
+          name: "Ada",
+          surname: "Applicant",
+          email: null,
+          dni: "123",
+          shirtSize: "M",
+          confirmed: false,
+          hasEventAccess: true,
+          hasTicket: true,
+          alreadyAccredited: true,
+          currentBadge: "B-1",
+          intolerances: [],
+          foodIntoleranceNotes: null,
+          notes: "VIP",
+        },
+      });
+    if (path === "/api/public/food-intolerances")
+      return route.fulfill({ json: { intolerances: [] } });
+    if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
+    if (path === "/api/users/20/ticket")
+      return route.fulfill({ json: { ticketToken: null, badgeId: null } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/users/20?tab=attendance");
+  const details = page.getByRole("region", { name: "Profile details", exact: true });
+  await expect(details).toBeVisible();
+  await expect(details.locator("dt")).toHaveText([
+    "First name",
+    "Surname(s)",
+    "ID number",
+    "Shirt size",
+    "Language",
+    "Event access",
+    "Badge",
+    "Intolerances",
+    "Dietary notes",
+    "Staff notes",
+  ]);
+  await expect(details.getByText("Confirmed spot", { exact: true })).toHaveCount(0);
+  const showAll = details.getByRole("button", { name: "Show all", exact: true });
+  if (await showAll.isVisible()) await showAll.click();
+  await expect(details.getByText("Yes", { exact: true }).first()).toBeVisible();
+});
+
+// H8, #935
 test("staff views stay responsive when the public profile stalls", async ({ page }, info) => {
   await page.clock.install();
   const viewRouteRequests: string[] = [];
@@ -296,6 +384,9 @@ test("staff views stay responsive when the public profile stalls", async ({ page
       });
     if (path === "/api/public/food-intolerances")
       return route.fulfill({ json: { intolerances: [] } });
+    if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
+    if (path === "/api/users/20/ticket")
+      return route.fulfill({ json: { ticketToken: null, badgeId: null } });
     if (path === "/api/realtime/stream") {
       await pendingProfile;
       return route.abort();
@@ -307,7 +398,7 @@ test("staff views stay responsive when the public profile stalls", async ({ page
     return route.fulfill({ json: {} });
   });
   try {
-    await page.goto("/users/20?tab=overview#profile");
+    await page.goto("/users/20?tab=attendance#profile");
     const views = page.getByRole("navigation", { name: "Profile sections" });
     const profileRequest = page.waitForRequest("**/api/users/20/public-profile");
     const profile = views.getByRole("link", { name: "Public profile" });
@@ -323,9 +414,9 @@ test("staff views stay responsive when the public profile stalls", async ({ page
     const retry = page.waitForRequest("**/api/users/20/public-profile");
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await retry;
-    await views.getByRole("link", { name: "Overview" }).click();
-    await expect(page.getByRole("heading", { name: "Staff notes", exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/tab=overview#profile$/);
+    await views.getByRole("link", { name: "Attendance" }).click();
+    await expect(page.getByRole("region", { name: "Profile details", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/tab=attendance#profile$/);
     expect(viewRouteRequests).toEqual([]);
   } finally {
     releaseProfile();

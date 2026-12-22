@@ -12,10 +12,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
 
-/**
- * #1083/H8: staff revoke and staff PDF read reach a certificate through the
- * viewed edition only; owner and public verification stay cross-edition.
- */
+/** #1083/H8: owner and public verification stay cross-edition. */
 
 let app: App;
 let staff: number;
@@ -40,7 +37,6 @@ beforeEach(async () => {
   );
   await pool.query(`INSERT INTO editions (event_key, name, status) VALUES ('e2', 'E2', 'active')`);
   staff = await createUserWithCapabilities([CAPABILITIES.PRESENCE_MANAGE]);
-  // The staff member also holds the same role in the second edition.
   await pool.query(
     `INSERT INTO user_roles (user_id, role_id, event_key)
      SELECT user_id, role_id, 'e2' FROM user_roles WHERE user_id = $1`,
@@ -65,7 +61,6 @@ beforeEach(async () => {
   expect(issued.statusCode).toBe(200);
   certId = issued.json().id;
   certCode = issued.json().code;
-  // The certificate belongs to the second edition from here on.
   await pool.query(`UPDATE attendance_certificates SET event_key = 'e2' WHERE id = $1`, [certId]);
 });
 

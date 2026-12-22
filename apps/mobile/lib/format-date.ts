@@ -3,19 +3,13 @@ import { formatClock } from "@/lib/clock-options";
 import { getEventTimeZone } from "./event-time";
 import type { Lang } from "./i18n";
 
-/** Whole calendar days between two `yyyy-MM-dd` keys. */
 function daysBetween(fromKey: string, toKey: string): number {
   const [fy, fm, fd] = fromKey.split("-").map(Number);
   const [ty, tm, td] = toKey.split("-").map(Number);
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
 }
 
-/**
- * Formats a "last successful update" timestamp the way a person reads it:
- * just the time for today, "Yesterday, <time>" for yesterday, a weekday name
- * for the rest of the current week, and a short date beyond that. Days and
- * clock readings are the event's (H45/H47), the same clock the schedule shows.
- */
+/** H45/H47: days and clock readings are the event's, as on the schedule. */
 export function formatLastUpdate(
   iso: string,
   language: Lang,

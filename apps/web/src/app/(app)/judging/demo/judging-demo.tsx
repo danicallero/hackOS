@@ -1,15 +1,14 @@
 "use client";
 
-// The judging workspace over the in-memory simulation (H29-H39,
-// docs/judging-demo.md). Reloading or resetting starts a new one.
+// H29-H39, docs/judging-demo.md
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { PageState } from "@/components/common/page-state";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -34,15 +33,12 @@ const TICK_MS = 5_000;
 
 interface JudgingDemoValue {
   engine: JudgingDemoEngine;
-  /** Starts the simulation over. */
   reset: () => void;
-  /** Opens the guided tour from its first step. */
   startTour: () => void;
 }
 
 const JudgingDemoContext = createContext<JudgingDemoValue | null>(null);
 
-/** The running simulation, for anything rendered inside the demo. */
 export function useJudgingDemo(): JudgingDemoValue {
   const value = useContext(JudgingDemoContext);
   if (!value) throw new Error("useJudgingDemo needs to be inside JudgingDemo");
@@ -65,25 +61,27 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   if (!canUse) return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   if (form.error)
     return (
-      <ContextualError
-        message={apiErrorText(form.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(form.error) ? form.reload : undefined}
       />
     );
   if (!form.data)
     return (
-      <div className="flex min-h-90 items-center justify-center">
-        <Spinner />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={5} meta />
+      </SkeletonRegion>
     );
   if (judgingForm === null)
     return (
-      <EmptyState
+      <PageState
+        art="lost"
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={
           <Button variant="outline" asChild>
-            {/* A plain link: the page reads its form once. */}
+            {/* A full load: the page reads its form once. */}
             <a href="/judging/demo">{t("judgingDemoOpen")}</a>
           </Button>
         }
@@ -91,13 +89,13 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
     );
   return (
     <JudgingDemoRun
-      // The invented teams are written in the language on screen.
+      // Remount per language: the invented teams are written in it.
       key={`${language}-${run}`}
       definition={form.data}
       judgingForm={judgingForm}
       fromBuilder={fromBuilder}
       onReset={() => {
-        // View project collapses the sidebar; the new run starts without it.
+        // View project collapses the sidebar; a new run starts without it.
         setSidebarOpen(initialSidebar.current);
         setRun((current) => current + 1);
       }}
@@ -142,7 +140,6 @@ function JudgingDemoRun({
   useEffect(() => {
     onResetRef.current = onReset;
   }, [onReset]);
-  // The tour opens by itself until this person finishes or skips it in this browser.
   const [tourSeen, setTourSeen] = usePersistedState(`judging-demo-tour:${me?.id ?? 0}`, false, {
     storage: "local",
   });
@@ -176,7 +173,6 @@ function JudgingDemoRun({
   );
 }
 
-/** The demo stated in the progress line's end, with its three controls, instead of a banner row. */
 function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
   const { t } = useLocale();
   const canUseJudging = useCanUseJudging();
@@ -186,19 +182,17 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
     >
-      <span
-        role="note"
-        title={t("judgingDemoNotice")}
-        className="bg-info/10 text-info rounded-full px-2 py-0.5 text-xs font-medium"
-      >
-        {t("judgingDemoBadge")}
-        <span className="sr-only">: {t("judgingDemoNotice")}</span>
+      <span role="note" title={t("judgingDemoNotice")}>
+        <StatusBadge tone="info">
+          {t("judgingDemoBadge")}
+          <span className="sr-only">: {t("judgingDemoNotice")}</span>
+        </StatusBadge>
       </span>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
         type="button"
-        variant="link"
-        className="h-auto p-0"
+        variant="outline"
+        size="xs"
         onClick={startTour}
       >
         {t("judgingTourOpen")}
@@ -206,22 +200,17 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
         type="button"
-        variant="link"
-        className="h-auto p-0"
+        variant="ghost"
+        size="xs"
         onClick={reset}
       >
         {t("judgingDemoReset")}
       </Button>
-      <Button
-        {...judgingAnchor(JUDGING_ANCHORS.demoExit)}
-        variant="link"
-        className="h-auto p-0"
-        asChild
-      >
+      <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} variant="ghost" size="xs" asChild>
         <Link
           href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
           onClick={(event) => {
-            // Back to the builder, still open in the tab this one came from.
+            // The builder is still open in the tab this one came from.
             if (!fromBuilder || !window.opener) return;
             event.preventDefault();
             window.close();

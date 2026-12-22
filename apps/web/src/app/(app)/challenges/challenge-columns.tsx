@@ -12,7 +12,7 @@ export type ChallengeRow = SheetRow &
     Challenge,
     "title" | "title_i18n" | "description" | "description_i18n" | "prizes" | "observations"
   > & {
-    /** Absent on another company's challenge (H71). */
+    /** H71 */
     visibility?: Challenge["visibility"];
     available_from: string | null;
   };
@@ -87,7 +87,7 @@ export function challengeColumns({
                     href={prize.link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="row-link inline-flex items-center gap-1.5"
+                    className="row-link inline-flex items-center gap-(--space-related)"
                   >
                     {prize.name}
                     <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />

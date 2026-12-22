@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { shellUser } from "./fixtures";
 
-/** Opens the staff talks page over a stubbed API (H68). */
+// H68
 export async function openSponsorTalks(page: Page, responses: Record<string, unknown>) {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");

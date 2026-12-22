@@ -50,12 +50,12 @@ screen cannot grant judging access.
 
 | Mode | Shows |
 | --- | --- |
-| `live` | The everyday screen: countdown + upcoming schedule + sponsor grid + Wi-Fi, each block individually toggleable |
-| `rooms` | Per-room judging grid: presenting now, waiting room, next in queue (H41) |
-| `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
+| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (one-colour logos on ink, see § Sponsor logos) and the Wi-Fi name, password and QR |
+| `rooms` | Tells teams when to come up (H41). One block per queue. The teams that must be at each door lead, all of them named (up to four); then the one team called next, at the bottom of its queue. Who is presenting is small beside the room name, because that team is already inside. Up to 15 rooms per page, 10 in portrait or while a notice is on, paged every 15 s without splitting a shared queue |
+| `schedule` | What is on now in one block, with how far along it is (up to three at once; with nothing running, what starts next), and the rest of the programme in the other (`agendaAt()`). Finished activities leave the screen; only another day is named |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
-| `wifi` | Full-screen network name + password |
-| `github` | Top committers and pull-request authors, per person and per project team, from `GET /api/tv/github` (polled every 15 s); see [GitHub activity](./github-activity.md) |
+| `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
+| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404
@@ -68,21 +68,18 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, and
-only the people the view can name carry one; every other person has a null label. There is no stats row, legend or caption: the header and the graph
-are all there is. Display rules:
+only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. Above 60 people the overview draws only the best connected fifth; a section brings back the quieter people linked to its group. A name is only drawn next to a visible dot: the overview names the people it draws, a section only its own. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
-  org-roam-ui: flat dark canvas (always dark, whatever the theme), thin translucent
+  org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
   straight links (lower opacity on hubs), every person the same single flat color (no glow), radius from
   `personRadius(degree)` (power law `2.9*d^0.568` through a tanh soft cap at 34 px at 1000 px
   height: leaf ~5.8 px diameter, 4 → 12.6, 10 → 20.8, 50 → 44.6, 120 → 58.4; fixed scale, never
   normalized to the snapshot; no controls). Communities steer only the camera and dimming, never color.
-- Companies are drawn *as* their logo (SVG `<image>`, no frame), always bigger
-  than any person, with no name label (their logo is the node). The negative logo is used on dark
-  canvases, the plain one on light; each URL is probed off-DOM, a failed variant
-  falls back to the other, and a company with no loadable logo is a neutral
-  disc with a ring and its initial, the same footprint as a logo. We never clip or
-  frame a logo: a rounded tile in the demo is part of the seeded SVG itself. The logos are the already-public sponsor URLs (`logoUrl`,
+- Companies are drawn as their logo inside a cream square plate (SVG `<image>`, the plain logo variant since the plate is light), always bigger
+  than any person, with no name label (their logo is the node). Each URL is probed off-DOM, a failed variant
+  falls back to the other, and a company with no loadable logo is a cream
+  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies 34 to 52 px by a log scale of the people connected to them (full size at 400); named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.
 - Sections: `detectSections` (shared with the API, which uses it to decide whose name
@@ -164,33 +161,49 @@ are all there is. Display rules:
 - `truncated` shows a short note; an empty snapshot shows a friendly "no
   connections yet" state.
 
-### Winners
+### Sponsor logos
 
-`GET /api/tv/winners` (public) returns `{}` until a challenge's winners are
-published (H46/#1010), then `{winners:[{challengeId,challengeTitle,rank,repoId,repoName}]}`.
-Publication is scheduled or manual (`/api/challenges/:id/winners/publication`,
-`/publish`) and the reveal arrives over `/api/tv/stream` as a payload-free
-invalidation; screens refetch.
+`SponsorInkMark` shows a logo in one colour on ink (`lib/ink-logo.ts`). It
+converts the pixels in the browser instead of using a CSS filter, which turns
+any logo with a background into a solid white box:
+
+- a flat background, whatever its colour, is dropped and the artwork cropped to
+  its bounds;
+- on a transparent logo, white inside the artwork stays open, and white on its
+  outline counts as artwork;
+- parts of different lightness keep different opacities, so they stay apart.
+
+A photo, a gradient or a logo whose host sends no CORS headers cannot be
+converted: it goes in greys on a cream plate. The sponsor wall and the graph
+keep the original colours on cream plates; a white logo gets an ink plate.
 
 ### Announcements on screens
 
 An announcement independently chooses whether it sends user notifications and
 how it appears on TVs: `none`, `embedded`, or `fullscreen`. Its
 `publish_at`/`expires_at` window controls both public visibility and screen
-presence; no expiry means it remains until deletion. If several eligible
-announcements overlap, the newest visible announcement for each placement is
-the deterministic winner.
+presence; no expiry means it remains until deletion. Screens refetch the notices
+every 15 s, so a scheduled one appears without any event, and drop an expired one
+on their own clock. Notices sharing a placement take turns every 30 s by wall
+clock.
 
 - `fullscreen` occupies the TV frame above the current base mode, while the
   underlying manual selection continues unchanged.
-- `embedded` reserves layout space: below the reduced sponsor grid on `live`,
-  as an announcement card in the room grid, and as a compact non-covering band
-  on schedule, sponsors, and Wi-Fi views. On the `connections` graph, which
-  fills the whole screen, it is a popup card over the bottom-right corner of
-  the graph (same `EmbeddedAnnouncement` component, opaque plate).
+- `embedded` is a full-width red band right under the top bar, the same in every
+  mode, and the view below gets the remaining height. Pass the notice to
+  `TvScreen`; `TvHeader` draws it. It is for something important, so its title
+  is never below 48 px and its body 30 px on a 1080p screen.
 
 Deleting an announcement broadcasts a public-content invalidation so an
 indefinite message disappears from already-open screens immediately.
+
+### Public data only
+
+Every read the wall makes (`/api/tv/*`, the public schedule, sponsors, event and announcements) omits session cookies, so a signed-in organiser opening `/tv` sees exactly what an anonymous visitor does: no staff-only schedule items, no audience-targeted announcements (H59).
+
+### The live screen's stage
+
+The header, the four KPIs, the side column (top three projects and the programme, whose next row is ink, not yellow) and the sponsor and Wi-Fi footer never move. The middle block rotates every 14 s by wall clock between the connections graph and the activity pulse; with no connections yet the pulse stays up alone, each arriving with the shared fade and rise and a progress strip (H18, H41).
 
 ### The live screen's payload
 
@@ -209,10 +222,11 @@ default rather than disappearing, so a malformed payload never blanks a wall:
 }
 ```
 
-`target: "auto"` defers to the shared hacking/judging phase logic in
+`label` replaces the phase's own label for any target. `target: "auto"` defers to the shared hacking/judging phase logic in
 `components/public/timer.tsx` (the same countdown the public site runs). A
-target whose date isn't configured falls back to that phase logic too, rather
-than freezing on `--:--:--`.
+target whose date isn't configured falls back to that phase logic too. When no
+phase is left to count, the countdown block leaves the top bar on every screen
+instead of freezing on `--:--:--`.
 
 The schedule block parks itself on the first activity that hasn't finished —
 whatever is running stays visible, past entries dim and scroll away — and stops
@@ -274,48 +288,33 @@ Nobody can scroll, zoom, or squint at a TV, and the same page has to work on a
 1080p panel, a 4K wall and a portrait totem. Two mechanisms, deliberately:
 
 - **`TvScreen`** (`tv-screen.tsx`) — the frame for every mode, with one shared
-  `TvHeader`. The rooms grid selects the compact header and keeps its specialized
-  fitting strategy below that universal chrome.
-  It is exactly one screen tall (`h-dvh`, never scrolls) and sets a root font
+  `TvHeader`; below 100 em of width (portrait, 4:3) the countdown takes a second
+  row of the bar. It is exactly one screen tall (`h-dvh`, never scrolls) and sets a root font
   size from `useTvScale()` (see the short-side rule below). Views
   size themselves in **`em`** (`text-[2em]`, `p-[1.5em]`), never in Tailwind's
   rem steps, which would stay pinned to the browser root and ignore the screen.
   It also reports `portrait` so views can stack instead of squeezing.
-- **`useFitToViewport`** — kept by the `rooms` grid only. It scales with a
-  transform and pre-widens to avoid horizontal letterboxing, which is safe
-  there because the card labels are single-line `MarqueeText` or titles clamped
-  to two lines; on freely wrapping text a transform feeds back into layout
-  width. It also needs the measured width to choose a column count, capped at
-  the tracks the groups can fill (`roomGridColumns`), so three rooms on a wide
-  wall get three equal columns. Rows are equal in height, and a grid shorter
-  than the screen scales up (to 2x) until it fills it. Challenge titles always reserve
-  two lines and the status sits on the enterprise line, so blocks level
-  across columns. The outer grid packs complete rows
-  and distributes spare tracks between the groups already on that row, so a
-  sparse final row still fills the wall. A large shared queue may split into
-  connected visual segments to use the end of the preceding row: its summary
-  and first room sit beside the smaller groups already there, while the
-  remaining room tiles continue across the row below. A measured inline SVG
-  fills the gap and draws one rounded outline around both segments, so the
-  result is a real connected L-shaped body rather than two nearby cards or the
-  group's rectangular bounding box. The shared-queue heading remains above its
-  first room, preserving the same hierarchy used by smaller shared queues. That
-  room card stretches to the bottom of the shared outer row, aligned with its
-  neighbors; the L's inner shoulder starts after the lower segment's padding
-  gutter, so the connecting fill never visually touches the room card edge.
+- **The rooms grid** pages instead of shrinking. `roomColumns()` picks the most
+  columns the page may use and never goes below the largest shared queue, up to
+  five; `balancedRows()` splits the queues into the fewest, most even rows, and
+  each row fills the width. One font size, from container units, serves the
+  whole page, so blocks level side by side.
 
 Scaling is off the **short side** (`min(width, height) / 1080`): a portrait
 totem then matches a 1080p panel instead of rendering at 0.56x, which is what
 `min(w/1920, h/1080)` would give it.
 
-Titles (challenge, room, event name) wrap to two lines before they end in an
-ellipsis. Other text that overflows uses `MarqueeText` (`marquee-text.tsx`) —
-on a kiosk nobody can reveal the rest. Every marquee on the page moves on one
-shared clock.
+Text that overflows uses `MarqueeText`, titles included; only the large current activity on `schedule` wraps to two lines (`marquee-text.tsx`) —
+on a kiosk nobody can reveal the rest. Overflowing text rests flush left, then
+takes one eased lap leftward (2.5 em/s, 75% of each cycle) and lands back on the
+same pose; fades at the edges replace hard clipping. Each text keeps its own
+phase, so marquees never move in lockstep. Reduced motion wraps the full text
+instead. Static labels stay outside the component and only the value scrolls.
 
 Blocks that can't be sized by text alone measure their own box and decide:
-the agenda splits its height into rows (bounded, so a tall screen doesn't turn
-six activities into six islands), and the sponsor grid takes the fewest columns
+the agenda splits its height into whole rows (`scheduleRows()`; bounded, so a
+tall screen doesn't turn six activities into six islands, and never cut: `live`
+shows the operator's row count or as many as fit, the other views fill the block), and the sponsor grid takes the fewest columns
 whose logo-shaped tiles still fit — fewest columns meaning biggest logos, never
 fewer than two (`bestSponsorColumns`).
 
@@ -335,12 +334,13 @@ fewer than two (`bestSponsorColumns`).
 
 - Events: `TV_MODE_CHANGED` and `TV_CONFIG_CHANGED` in
   `packages/shared/src/events.ts`, both on the `tv` SSE topic.
-- [Design rulebook](./DESIGN.md) — TV surface rules.
+- [TV design rules](./design-tv.md) — TV surface rules.
 - [Event config & Wallet pass](./event-config-wallet.md) — the `event_config`
   singleton the Wi-Fi fields join.
 
 ## Multiplexed realtime transport (#892)
 
+A screen refetches when the stream resyncs and retries a failed load every 10 s.
 TV keeps one public payload-free stream for every rendered domain. Details are
 in [realtime transport](./realtime-transport.md).
 
@@ -400,3 +400,19 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   describe the full eligible graph.
 - **Never in the body:** names the wall does not draw, user ids, emails, notes, stars, timestamps.
 <!-- END connections-graph-api -->
+
+## Brand blocks, clock and motion
+
+All TV sizing is in `em` (1em = 16px at 1080p). Surfaces are flat brand
+blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
+yellow marks the countdown (the door block on `rooms` stays cream on purpose), red is
+the single live accent. The clock is always 24 h. Arvo has no tabular figures,
+so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
+`--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in
+`styles/theme.css` are slower than the app's, because a wall is read from far
+away. `TvMark` (the little TV with antennas) sits next to the event lockup in
+the header.
+
+### Motion on the boards (H18, H41)
+
+Figures on the boards ease from the old value to the new one (`CountUp`), ranked rows slide to their new place when the order changes (`useFlipList`), and every rotating screen shows a strip that fills over its turn (`RotationProgress`: GitHub views, room pages). All of it is off under `prefers-reduced-motion`.

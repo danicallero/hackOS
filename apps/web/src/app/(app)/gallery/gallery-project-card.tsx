@@ -5,46 +5,52 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useId } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
+import { textForDisplay } from "@/lib/challenges";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 
-/** H18/H60: catalog cards keep real content compact and disclosures out of the grid flow. */
+export const GALLERY_GRID =
+  "grid items-start gap-(--page-section-gap) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+
+/** H18, H60 */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {
   const { language, t } = useLocale();
   const titleId = useId();
   const cover = project.files?.find((file) => file.mimeType.startsWith("image/"));
   const challenges = project.challenges.map((challenge) => ({
     id: challenge.id,
-    title:
-      typeof challenge.title === "string"
-        ? challenge.title
-        : (challenge.title[language] ?? challenge.title.en),
+    title: textForDisplay(challenge.title, language),
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (
-    <Section padding="none" aria-labelledby={titleId} className="flex h-full min-w-0 flex-col">
+    <Surface
+      as="section"
+      padding="none"
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col"
+    >
       <h2
         id={titleId}
         className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
         >
           {project.name}
         </Link>
       </h2>
       <div className="flex-1 space-y-3 p-4 sm:p-5">
         {cover && (
-          <div className="aspect-video overflow-hidden rounded-md bg-muted">
+          <div className="aspect-video overflow-hidden rounded-control bg-muted">
             {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
             <img
               src={apiAssetUrl(cover.thumbnailUrl ?? cover.url)}
@@ -143,6 +149,6 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           </Link>
         </Button>
       </div>
-    </Section>
+    </Surface>
   );
 }

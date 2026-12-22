@@ -132,6 +132,7 @@ jest.mock("./scanner-roster-backup", () => ({
   saveRosterBackup: jest.fn(async () => undefined),
 }));
 
+import type { DatabaseSync } from "node:sqlite";
 import * as SQLite from "expo-sqlite";
 import { encryptJson } from "./scanner-crypto";
 import { applyScannerSnapshot, enqueueLocalScan, wipeAttendanceRoster } from "./scanner-db.native";
@@ -309,4 +310,126 @@ it.each([
   expect(mockLegacyRosterExists).toBe(false);
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM scanner_people"))).toBe(true);
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM pending_scans"))).toBe(true);
+});
+
+async function withSqliteQueue(
+  run: (scanner: typeof import("./scanner-db.native"), sqlite: DatabaseSync) => Promise<void>,
+): Promise<void> {
+  const { DatabaseSync: Database } =
+    jest.requireActual<typeof import("node:sqlite")>("node:sqlite");
+  const sqlite = new Database(":memory:");
+  const args = (values: unknown[]) => values as string[];
+  const real = {
+    execAsync: async (sql: string) => sqlite.exec(sql),
+    runAsync: async (sql: string, ...values: unknown[]) => sqlite.prepare(sql).run(...args(values)),
+    getAllAsync: async (sql: string, ...values: unknown[]) =>
+      sqlite.prepare(sql).all(...args(values)),
+    withTransactionAsync: async (work: () => Promise<void>) => work(),
+    withExclusiveTransactionAsync: async (work: (db: unknown) => Promise<void>) => work(real),
+    closeAsync: async () => undefined,
+  };
+  await jest.isolateModulesAsync(async () => {
+    const isolated = jest.requireMock<typeof SQLite>("expo-sqlite");
+    jest.mocked(isolated.openDatabaseAsync).mockResolvedValue(real as never);
+    const crypto = jest.requireMock<typeof import("./scanner-crypto")>("./scanner-crypto");
+    jest.mocked(crypto.encryptJson).mockImplementation(async (value) => JSON.stringify(value));
+    jest.mocked(crypto.decryptJson).mockImplementation(async (value) => JSON.parse(value));
+    await run(
+      jest.requireActual<typeof import("./scanner-db.native")>("./scanner-db.native"),
+      sqlite,
+    );
+  });
+}
+
+const OWNER = 7;
+const OTHER_OWNER = 8;
+const scan = { kind: "accreditation", ticketToken: "T", badgeId: "B", method: "qr" } as const;
+
+it("leaves the queue readable by older builds, which require its exact columns (H25)", () =>
+  withSqliteQueue(async (scanner, sqlite) => {
+    await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+    await scanner.failScan("scan-1", "http_409", OWNER);
+    await scanner.amendRejectedScan("scan-1", OWNER, { payload: scan, clockCorrected: true });
+    expect(await scanner.pendingScans(OWNER)).toEqual([
+      expect.objectContaining({ id: "scan-1", clockCorrected: true, rejections: 2 }),
+    ]);
+    const columns = sqlite.prepare("PRAGMA table_info(pending_scans)").all();
+    expect(columns.map((column) => column.name)).not.toContain("rejections");
+    sqlite.exec("DELETE FROM pending_scans");
+    expect(sqlite.prepare("SELECT * FROM scan_rejections").all()).toEqual([]);
+  }));
+
+describe("scan queue ownership (H25)", () => {
+  it("does not let another owner change or delete a pending scan", () =>
+    withSqliteQueue(async (scanner) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+
+      await scanner.markScanAttempt(id, OTHER_OWNER);
+      await scanner.acknowledgeScan(id, scan, OTHER_OWNER);
+      await scanner.failScan(id, "wrong owner", OTHER_OWNER);
+      await scanner.noteRetryableError(id, "wrong owner", OTHER_OWNER);
+      await scanner.amendRejectedScan(id, OTHER_OWNER, {
+        payload: { ...scan, badgeId: "wrong owner" },
+        clockCorrected: true,
+      });
+      await scanner.deleteScan(id, OTHER_OWNER);
+
+      expect(await scanner.pendingScans(OWNER)).toEqual([
+        expect.objectContaining({
+          id,
+          payload: scan,
+          status: "pending",
+          attempts: 0,
+          lastError: null,
+          clockCorrected: false,
+          rejections: 0,
+        }),
+      ]);
+      expect(await scanner.pendingScans(OTHER_OWNER)).toEqual([]);
+    }));
+
+  it("retries a failed scan only for its owner", () =>
+    withSqliteQueue(async (scanner) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+      await scanner.failScan(id, "http_409", OWNER);
+
+      await scanner.retryScan(id, OTHER_OWNER);
+      expect(await scanner.pendingScans(OWNER)).toEqual([
+        expect.objectContaining({ id, status: "failed", lastError: "http_409" }),
+      ]);
+
+      await scanner.retryScan(id, OWNER);
+      expect(await scanner.pendingScans(OWNER, true)).toEqual([
+        expect.objectContaining({ id, status: "pending", lastError: null, rejections: 1 }),
+      ]);
+    }));
+
+  it("keeps a deduplicated error history until the operator wipes the queue", () =>
+    withSqliteQueue(async (scanner) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+      await scanner.noteRetryableError(id, "network", OWNER);
+      await scanner.noteRetryableError(id, "network", OWNER);
+      await scanner.failScan(id, "http_409", OWNER);
+      await scanner.failScan(id, "http_409", OWNER);
+      await scanner.deleteScan(id, OWNER);
+
+      expect(await scanner.syncErrorHistory(OWNER)).toEqual([
+        expect.objectContaining({ scanId: id, type: "rejected", message: "http_409" }),
+        expect.objectContaining({ scanId: id, type: "retryable", message: "network" }),
+      ]);
+
+      await scanner.wipeOfflineScanQueue(OWNER);
+      expect(await scanner.syncErrorHistory(OWNER)).toEqual([]);
+    }));
+
+  it("purges every owner's queue at an API environment boundary", () =>
+    withSqliteQueue(async (scanner) => {
+      await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+      await scanner.enqueueLocalScan(scan, OTHER_OWNER, "scan-2");
+
+      await scanner.wipeAllOfflineScanQueues();
+
+      expect(await scanner.pendingScans(OWNER)).toEqual([]);
+      expect(await scanner.pendingScans(OTHER_OWNER)).toEqual([]);
+    }));
 });

@@ -49,19 +49,10 @@ import {
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-// Roughly the full ticket/badge card's own height (QR + labels + padding).
-// The empty state shown before a badge is assigned is much shorter than
-// that on its own; this keeps the swipeable area the same size regardless,
-// so swiping back from an unassigned badge isn't confined to a sliver of
-// the space the real card would occupy.
+// Keeps the shorter empty state's swipe area as tall as a full card.
 const WALLET_CARD_MIN_HEIGHT = 400;
 
-/**
- * H28: ticket and badge read model shared with web, with native Wallet handoff.
- * Account and Contacts open it from their wallet button (`WalletReveal`), which passes
- * `contentTopInset` to clear its close button; the title-less `others/wallet` route
- * serves deep links.
- */
+/** H28: the title-less `others/wallet` route serves deep links. */
 export default function WalletScreen({
   contentTopInset = 0,
   initialPurpose = "ticket",
@@ -71,12 +62,9 @@ export default function WalletScreen({
   contentTopInset?: number;
   /** "never" when the caller's inset already holds the safe area. */
   insetAdjustment?: "automatic" | "never";
-  /**
-   * Given by `WalletReveal`: the pass takes the whole screen as a dark stage, reported
-   * here so the buttons over it can match. A spot waiting for an answer keeps the page.
-   */
+  /** Makes the pass a full-screen dark stage, reported here so the buttons over it match. */
   onStage?: (dark: boolean) => void;
-  /** Which card shows first; Contacts opens on the badge others scan (#935). */
+  /** #935 */
   initialPurpose?: "ticket" | "badge";
 }) {
   useColorScheme();
@@ -176,12 +164,7 @@ export default function WalletScreen({
     }
   }
 
-  /**
-   * The `.pkpass` file is a portable, signed archive. This mirrors the web
-   * download on macOS, where PKAddPassButton is unavailable, and also lets
-   * Android users route it to a compatible wallet app. The authenticated
-   * download happens inside the app before the system share sheet opens.
-   */
+  /** Fallback for macOS, where PKAddPassButton is unavailable, and for other Android wallet apps. */
   async function downloadPkpass(purpose: "ticket" | "badge") {
     const passUrl = `${API_URL}/api/me/wallet/apple/${purpose}.pkpass`;
     const cookie = authClient.getCookie();
@@ -277,16 +260,8 @@ export default function WalletScreen({
       </View>
     );
 
-  // Swipe left/right over the ticket/badge card to switch tabs, instead of
-  // only the SegmentedControl above it. activeOffsetX requires a clearly
-  // horizontal drag before this claims the gesture at all, and failOffsetY
-  // yields immediately to the page's vertical ScrollView otherwise.
-  //
-  // This gesture sits on a single card nested *inside* the ScrollView. Without an
-  // explicit simultaneous relationship the ancestor ScrollView's own native
-  // gesture wins outright and this pan gesture never gets to see the touch,
-  // so it's declared simultaneous with a `Gesture.Native()` stand-in for the
-  // ScrollView (the same technique `ScheduleSwipeRow` uses for its list).
+  // `simultaneousWithExternalGesture` with a `Gesture.Native()` stand-in is required, or the
+  // ancestor ScrollView's gesture wins and this pan never sees the touch.
   const scrollNativeGesture = Gesture.Native();
   const walletSwipeGesture = Gesture.Pan()
     .activeOffsetX([-20, 20])
@@ -582,18 +557,10 @@ export default function WalletScreen({
             </View>
 
             <GestureDetector gesture={walletSwipeGesture}>
-              {/* A single host View child, not the raw ternary — GestureDetector
-            needs to attach to one component that forwards a native ref, and
-            `EmptyState` (the other branch) doesn't. `minHeight` keeps that
-            host the same size regardless of which branch is showing, so a
-            badge that isn't assigned yet (the much shorter `EmptyState`)
-            doesn't shrink the swipeable area down to a sliver of the space
-            the full ticket/badge card occupies. */}
+              {/* GestureDetector needs one child that forwards a native ref, which `EmptyState` doesn't;
+                  `minHeight` keeps the swipe area the same size in both branches. */}
               <View style={{ justifyContent: "center", minHeight: WALLET_CARD_MIN_HEIGHT }}>
-                {/* Keyed on the index so switching sides remounts this node —
-                that's what lets `entering`/`exiting` run: the outgoing card
-                plays `exiting` while the incoming one plays `entering`,
-                simultaneously, in the direction the card just moved. */}
+                {/* Keyed on the index so switching sides remounts and runs `entering`/`exiting`. */}
                 <LayoutAnimationConfig skipEntering>
                   <Animated.View
                     key={selectedIndex}
@@ -685,11 +652,6 @@ export default function WalletScreen({
             </GestureDetector>
           </View>
           <View style={{ flex: wide ? 1 : undefined, gap: 20, paddingTop: wide ? 52 : 0 }}>
-            {/*
-        Readable identity info alongside the QR — useful for anyone who isn't
-        adding this to Apple/Google Wallet and just wants to confirm it's
-        their own pass at a glance.
-      */}
             {value && me ? (
               <Section title={t("walletHolder")}>
                 <InfoRow

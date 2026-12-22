@@ -1,5 +1,6 @@
-import type { SortKey } from "@/components/common/data-table";
+import type { I18nText } from "@hackos/shared/questions";
 import { api } from "@/lib/api";
+import type { SortKey } from "@/lib/data-table";
 import { API_URL } from "@/lib/env";
 
 export interface ReviewRow {
@@ -11,6 +12,7 @@ export interface ReviewRow {
   repoName: string;
   roomId: number | null;
   roomName: string | null;
+  roomNameI18n?: I18nText | null;
   status: "draft" | "submitted" | null;
   nota: number | null;
   judges: string[];
@@ -21,13 +23,6 @@ export interface ReviewStatusCounts {
   submitted: number;
   draft: number;
   none: number;
-}
-
-export interface ReviewFacets {
-  queues: Array<{ id: number; title: string }>;
-  challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
-  judges: Array<{ id: number; name: string }>;
 }
 
 export interface ReviewFilters {
@@ -42,7 +37,7 @@ export interface ReviewFilters {
 
 export const REVIEWS_PAGE_SIZE = 25;
 
-/** Query params shared by the list and the CSV export; empty filters are left out. */
+/** Shared by the list and the CSV export so both filter alike. */
 export function reviewFilterParams(filters: ReviewFilters): Record<string, string> {
   const params: Record<string, string> = {};
   for (const key of ["queueGroupId", "challengeId", "roomId", "judgeId", "status", "q"] as const) {
@@ -61,7 +56,6 @@ export const queueReviewsApi = {
       "/api/queue/reviews",
       { query: { ...reviewFilterParams(filters), ...page }, signal },
     ),
-  facets: (signal?: AbortSignal) => api.get<ReviewFacets>("/api/queue/reviews/facets", { signal }),
   exportHref: (filters: ReviewFilters) => {
     const qs = new URLSearchParams(reviewFilterParams(filters)).toString();
     return `${API_URL}/api/queue/reviews/export.csv${qs ? `?${qs}` : ""}`;

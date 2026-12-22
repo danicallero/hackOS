@@ -1,6 +1,11 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockSetOptions = jest.fn();
+let mockFilter: {
+  active: boolean;
+  items: Array<{ id: string }>;
+  onSelect: (id: string) => void;
+};
 const mockPush = jest.fn();
 const mockListActivities = jest.fn();
 const mockSync = jest.fn().mockResolvedValue(undefined);
@@ -21,6 +26,12 @@ jest.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children: unknown }) => {
     const ReactLib = require("react");
     return ReactLib.createElement(ReactLib.Fragment, null, children);
+  },
+}));
+jest.mock("@/components/filter-menu", () => ({
+  FilterMenu: (props: typeof mockFilter) => {
+    mockFilter = props;
+    return null;
   },
 }));
 jest.mock("@/components/glass-view", () => ({
@@ -59,8 +70,6 @@ jest.mock("@/lib/i18n", () => ({
         scannerActivitiesNext: "Next",
         scannerActivitiesNoMatches: "No matching activities",
         scannerActivitiesNoMatchesBody: "Try another search term.",
-        scannerSyncRejected:
-          "The server rejected the sync. Auto-retry is paused — check the conflict and retry manually.",
         scheduleNow: "Now",
         typeMeal: "Meal",
         typeTalk: "Talk",
@@ -87,10 +96,6 @@ import { renderMobile } from "./render";
 
 const NOW = Date.parse("2026-08-22T12:00:00.000Z");
 const hours = (offset: number) => new Date(NOW + offset * 3600_000).toISOString();
-
-/** Must stay byte-identical to `scannerSyncRejected` in packages/shared/locales/en/mobile.json. */
-const SCANNER_SYNC_REJECTED =
-  "The server rejected the sync. Auto-retry is paused — check the conflict and retry manually.";
 
 const I18N_DEFAULTS = { primaryLanguage: "es", nameI18n: {}, descriptionI18n: {} } as const;
 
@@ -121,20 +126,19 @@ const ACTIVITIES: ScannerActivity[] = [
   },
 ];
 
-/** Drives the native `headerSearchBarOptions` search bar the screen installs. */
 async function search(text: string) {
-  const options = mockSetOptions.mock.calls.at(-1)?.[0];
-  await act(async () => {
-    options.headerSearchBarOptions.onChangeText({ nativeEvent: { text } });
-  });
+  if (!screen.queryByPlaceholderText("scannerActivitiesSearchPlaceholder")) {
+    await fireEvent.press(screen.getByLabelText("scheduleSearch"));
+  }
+  await fireEvent.changeText(
+    screen.getByPlaceholderText("scannerActivitiesSearchPlaceholder"),
+    text,
+  );
 }
 
-/** Picks an entry from the `headerRight` kind menu. */
 async function chooseKind(id: string) {
-  const options = mockSetOptions.mock.calls.at(-1)?.[0];
-  const menu = options.headerRight();
   await act(async () => {
-    menu.props.onSelect(id);
+    mockFilter.onSelect(id);
   });
 }
 
@@ -168,12 +172,7 @@ describe("activities list search, filter and now marker (H25, H26)", () => {
     await renderMobile(<ActivitiesScreen />);
     await waitFor(() => expect(screen.getByText("Charla Grafana")).toBeTruthy());
 
-    expect(
-      mockSetOptions.mock.calls
-        .at(-1)?.[0]
-        .headerRight()
-        .props.items.map((a: { id: string }) => a.id),
-    ).toEqual(["all", "meal", "talk"]);
+    expect(mockFilter.items.map((item) => item.id)).toEqual(["all", "meal", "talk"]);
 
     await chooseKind("talk");
 
@@ -192,7 +191,7 @@ describe("activities list search, filter and now marker (H25, H26)", () => {
     expect(screen.queryByText("Charla Grafana")).toBeNull();
     await chooseKind("all");
     expect(screen.getByText("Charla Grafana")).toBeTruthy();
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.active).toBe(false);
+    expect(mockFilter.active).toBe(false);
   });
 
   it("falls back to a search-specific empty state", async () => {
@@ -245,7 +244,7 @@ describe("activities list search, filter and now marker (H25, H26)", () => {
 
     expect(screen.getByText("Cena Sábado")).toBeTruthy();
     expect(screen.getByText("offline-data-banner")).toBeTruthy();
-    expect(screen.queryByText(SCANNER_SYNC_REJECTED)).toBeNull();
+    expect(screen.queryByText("scannerSyncRejected")).toBeNull();
   });
 
   it("keeps the rejected-sync banner unchanged on a genuine 409 conflict", async () => {
@@ -255,7 +254,7 @@ describe("activities list search, filter and now marker (H25, H26)", () => {
     await renderMobile(<ActivitiesScreen />);
     await waitFor(() => expect(screen.getByText("Charla Grafana")).toBeTruthy());
 
-    expect(screen.getByText(SCANNER_SYNC_REJECTED)).toBeTruthy();
+    expect(screen.getByText("scannerSyncRejected")).toBeTruthy();
     expect(screen.queryByText("offline-data-banner")).toBeNull();
   });
 

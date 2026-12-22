@@ -1,5 +1,5 @@
+import "./scanner-pane-mocks";
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
 
 const mockPush = jest.fn();
 const mockSetParams = jest.fn();
@@ -20,9 +20,6 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => false,
 }));
-jest.mock("@/components/system-blur", () => ({ SystemBlur: () => null }));
-jest.mock("@/components/filter-menu", () => ({ FilterMenu: () => null }));
-jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
 
 let mockMounts = 0;
@@ -67,45 +64,19 @@ jest.mock("@/components/person-operations-screen", () => ({
     return <RNText>{`profile-${props.userId}-${props.embedded ? "pane" : "route"}`}</RNText>;
   },
 }));
-jest.mock("@/lib/api", () => ({ apiFetch: async () => ({ byRole: [] }) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/scanner-db", () => ({
   listScannerPeople: async () => mockPeople,
   findPersonByTicket: async () => null,
   findPersonByBadge: async () => null,
 }));
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: async () => null,
-  setItemAsync: async () => undefined,
-}));
-jest.mock("@/lib/server-events", () => ({
-  startLogisticsEventStream: () => () => {},
-  subscribeToServerEvent: () => () => {},
-}));
 jest.mock("@/lib/use-scanner", () => ({
   useScannerSync: () => ({ lastSync: null, serverSnapshot: { people: mockPeople }, queue: [] }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
 }));
 
 import { GeneralScannerScreen } from "@/components/general-scanner-screen";
 import { emitTabReselect } from "@/lib/tab-reselect";
 import { renderMobile } from "./render";
-
-const initialWindow = Dimensions.get("window");
-const initialScreen = Dimensions.get("screen");
-
-async function setWindow(width: number, height: number) {
-  await act(async () => {
-    Dimensions.set({
-      window: { ...initialWindow, width, height },
-      screen: { ...initialScreen, width, height },
-    });
-  });
-}
+import { setWindow } from "./scanner-pane-mocks";
 
 beforeEach(() => {
   mockPush.mockClear();
@@ -113,11 +84,6 @@ beforeEach(() => {
   mockParams = {};
   mockMounts = 0;
   mockUnmounts = 0;
-});
-afterEach(async () => {
-  await act(async () => {
-    Dimensions.set({ window: initialWindow, screen: initialScreen });
-  });
 });
 
 describe("scanner two panes (H22, H55)", () => {
@@ -240,7 +206,6 @@ describe("scanner two panes (H22, H55)", () => {
     for (let round = 0; round < 2; round += 1) {
       await fireEvent.press(screen.getByText("view-people"));
       await fireEvent.press(await screen.findByText("close-finder"));
-      // The reader, its actions and the selected profile are all still on screen.
       expect(screen.getByText("scan-seven")).toBeTruthy();
       expect(screen.getByText("view-people")).toBeTruthy();
       expect(screen.getByText("profile-7-pane")).toBeTruthy();

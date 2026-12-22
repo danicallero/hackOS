@@ -22,19 +22,16 @@ import { colors, MIN_TARGET, space, type } from "@/theme";
 const KINDS = ["linkedin", "x", "instagram", "website", "other"] as const;
 type Kind = (typeof KINDS)[number];
 type Link = NetworkingDraft["socials"][number];
-/** Fixed type column, so every row's value starts on the same line. */
 const KIND_WIDTH = 104;
-/** Separators start under the type label, past the tile. */
 const ROW_TEXT_INSET = space.lg + SOCIAL_TILE_SIZE + space.md;
 const REMOVE = "remove";
 
-/** The first kind not used yet, so a new row rarely needs a type change (matches web). */
+/** Matches web. */
 function nextKind(links: Link[]): Kind {
   const used = new Set(links.map((link) => link.kind));
   return KINDS.find((kind) => !used.has(kind)) ?? "other";
 }
 
-/** Changing type keeps a typed handle under the new network's address. */
 function retype(link: Link, kind: Kind): Link {
   const from = SOCIAL_HANDLE_PREFIX[link.kind];
   const to = SOCIAL_HANDLE_PREFIX[kind];
@@ -42,15 +39,11 @@ function retype(link: Link, kind: Kind): Link {
   return { ...link, kind, url: to ? urlForHandle(handle, to) : from ? "" : link.url };
 }
 
-/** A typed "@ada" is the handle "ada"; a pasted address is reduced by urlForHandle. */
 function typedHandle(text: string): string {
   return text.trimStart().replace(/^@+/, "");
 }
 
-/**
- * The network picker: the system menu (Liquid Glass on iOS 26), like every
- * other menu in the app, with each network's mark as an app image (#934, #935).
- */
+/** #934, #935 */
 function KindMenu({
   link,
   index,
@@ -65,7 +58,7 @@ function KindMenu({
   disabled: boolean;
   label: (kind: SocialKind) => string;
   onKind: (kind: Kind) => void;
-  /** Present while GitHub can be linked: it is an account link, not a typed address. */
+  /** GitHub is an account link, not a typed address. */
   onLinkGithub?: () => void;
   onRemove: () => void;
 }) {
@@ -133,7 +126,6 @@ function KindMenu({
   );
 }
 
-/** A network name with the up/down chevron that marks a menu trigger. */
 function KindLabel({ text }: { text: string }) {
   const ink = useInk();
   return (
@@ -157,22 +149,18 @@ const RELINK = "relink";
 const VISIBILITY = "visibility";
 const LINK_GITHUB = "github";
 
-/** The linked GitHub account: managed by the account link, not typed here. */
 export interface GithubProps {
   configured: boolean;
   login: string | null;
-  /** Whether scanners see it (`showGithub`, part of the pending change). */
+  /** `showGithub`, part of the pending change. */
   shown: boolean;
   onShown: (shown: boolean) => void;
-  /** Starts GitHub's authorization; `selectAccount` lets them pick another account. */
+  /** `selectAccount` lets them pick another account. */
   onLink: (selectAccount: boolean) => void;
   linking: boolean;
 }
 
-/**
- * #934, #935: the linked account, with the eye that keeps it off the card and
- * a menu to open it or link another account. Without one, a row to link it.
- */
+/** #934, #935 */
 function GithubRow({
   github,
   disabled,
@@ -266,7 +254,7 @@ function GithubRow({
   );
 }
 
-/** #934, #935: editable stored links; the linked GitHub account is kept separately. */
+/** #934, #935 */
 export function SocialLinksEditor({
   links,
   disabled,

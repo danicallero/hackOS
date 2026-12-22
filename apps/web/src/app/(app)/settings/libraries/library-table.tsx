@@ -12,7 +12,6 @@ import { toast } from "@/lib/toast";
 
 const GRID = "library";
 
-/** The name of a catalog entry, renamed in place. */
 export function libraryNameColumn<T extends { id: number; name: string }>(
   t: Translate,
   {
@@ -56,7 +55,6 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
   };
 }
 
-/** Every catalog's list: names edited in place or an edit action, then merge and delete. */
 export function LibraryTable<T extends { id: number }>({
   columns,
   entries,
@@ -65,11 +63,13 @@ export function LibraryTable<T extends { id: number }>({
   search,
   onClearSearch,
   error,
+  errorTitle,
   onRetry,
   emptyTitle,
   onEdit,
   rowActions,
   renderMobileRow,
+  appendRow,
 }: {
   columns: Column<T>[];
   entries: T[];
@@ -78,24 +78,26 @@ export function LibraryTable<T extends { id: number }>({
   search: string;
   onClearSearch: () => void;
   error: string | null;
+  errorTitle: string;
   onRetry: () => void;
   emptyTitle: string;
-  /** For entries with more to edit than the name. */
   onEdit?: (row: T) => void;
   rowActions: (row: T) => RowAction[];
   renderMobileRow?: (row: T) => React.ReactNode;
+  appendRow?: React.ReactNode;
 }) {
   return (
     <DataTable
       grid={GRID}
+      appendRow={appendRow}
       tableClassName="min-w-[20rem]"
       columns={columns}
       data={entries}
       getRowId={(row) => String(row.id)}
       loading={loading}
       filteredEmpty={{ active: search.trim().length > 0, onClear: onClearSearch }}
-      error={error ? { message: error, onRetry } : undefined}
-      empty={{ title: emptyTitle }}
+      error={error ? { title: errorTitle, cause: error, onRetry } : undefined}
+      empty={{ title: emptyTitle, art: "folder" }}
       rowControl={{
         width: EDITABLE_ROW_ACTIONS_WIDTH,
         cell: (row) => (

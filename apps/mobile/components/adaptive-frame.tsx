@@ -2,31 +2,19 @@ import type { ComponentType, ReactNode } from "react";
 import { type ColorValue, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { isIPadAppOnMac } from "@/lib/apple-platform";
-import { bookCrease, useDivisionRegion } from "@/lib/fold-region";
 import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { isTabletLandscapeWindow } from "@/lib/window-size";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { colors } from "@/theme/colors";
+import { bookCrease, useDivisionRegion } from "@/theme/fold-region";
 import { readableContentWidth } from "@/theme/layout";
+import { isTabletLandscapeWindow } from "@/theme/window-size";
 
 /**
- * Lays the navigator out in the space the app really has:
- *
- * - With `padSides` (sheets and modals) horizontal safe-area insets are applied
- *   here, on each edge independently. On a foldable iPhone the system status
- *   indicators and the Dynamic Island run down one side (the insets are
- *   asymmetric and follow the pose), and a plain `ScrollView` never insets for
- *   them, so content would slide under them. The background still fills the
- *   whole display. Children then get their own `SafeAreaProvider`, so what they
- *   read is only the inset that is left.
- * - The root navigator passes `padSides={false}`: its screens pad themselves
- *   (`contentStyle`), and the tab layout keeps the side column free for its bar.
- * - Large landscape windows give the root navigator the full window. Reading
- *   limits belong to its panes; sheets keep their own content cap.
- *
- * The tree is the same at every width and every pose (only styles change), so
- * folding, unfolding or resizing never remounts the navigator or loses a draft.
+ * Side insets are applied per edge because a foldable's system column is asymmetric and a plain
+ * ScrollView never insets for it. The root passes `padSides={false}`: its screens pad themselves.
+ * The tree is the same at every width and pose (only styles change), so folding or resizing never
+ * remounts the navigator or loses a draft.
  */
 export function AdaptiveFrame({
   children,
@@ -118,7 +106,6 @@ export function SheetFrame({ children, fill }: { children: ReactNode; fill?: boo
   );
 }
 
-/** Route wrapper for screens presented as native modal sheets. */
 export function withSheetFrame<Props extends object>(
   Screen: ComponentType<Props>,
   { fill = false }: { fill?: boolean } = {},
@@ -135,9 +122,8 @@ export function withSheetFrame<Props extends object>(
 }
 
 /**
- * Route wrapper for a sheet with a native header (H55): on Liquid Glass iOS the
- * scroll view stays the screen's direct child, so the header's automatic inset
- * and scroll edge track it; elsewhere the sheet is framed as `withSheetFrame`.
+ * H55: on Liquid Glass iOS the scroll view stays the screen's direct child, so the header's
+ * automatic inset and scroll edge track it.
  */
 export function withNativeHeaderSheet<Props extends object>(Screen: ComponentType<Props>) {
   const Framed = withSheetFrame(Screen);

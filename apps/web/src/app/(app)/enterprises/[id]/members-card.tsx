@@ -1,22 +1,21 @@
 "use client";
 
-// Everyone tied to a company (H43, H46). People linked from outside the company
-// are listed so they can be removed; the UI does not create those links.
+// H43, H46: the UI removes outside links but never creates them.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -29,8 +28,8 @@ interface Person {
   name: string | null;
   surname: string | null;
   email: string;
-  /** Linked to the company without belonging to it. */
   external: boolean;
+  photoUrl: string | null;
 }
 
 function fullName(person: Person): string {
@@ -43,7 +42,6 @@ export function MembersCard({
   representativeLimit,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: without it, only outside people can be removed. */
   canManage: boolean;
   /** H43: null is unlimited. */
   representativeLimit: number | null;
@@ -52,6 +50,9 @@ export function MembersCard({
   const [selectedUserId, setSelectedUserId] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [invitesOpen, setInvitesOpen] = useState(false);
+  const invitesId = useId();
+  const addingId = useId();
   const base = `/api/enterprises/${enterpriseId}`;
   const addLabel = t("addMemberLabel");
 
@@ -81,7 +82,6 @@ export function MembersCard({
       refresh: refetch,
       afterRequest: () => {
         setSelectedUserId("");
-        setAdding(false);
       },
       setBusy,
       t,
@@ -117,24 +117,52 @@ export function MembersCard({
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button type="button" variant="link" className="px-0" onClick={() => setAdding(true)}>
+            <DisclosureButton open={adding} controls={addingId} onOpenChange={setAdding}>
               {addLabel}
-            </Button>
+            </DisclosureButton>
           </>
         ) : (
-          <RepresentativeInvites enterpriseId={enterpriseId} atLimit={atLimit} />
+          <DisclosureButton open={invitesOpen} controls={invitesId} onOpenChange={setInvitesOpen}>
+            {t("inviteLink")}
+          </DisclosureButton>
         )
       }
     >
-      {data && representativeLimit !== null && (
-        <p className="type-meta text-muted-foreground tabular-nums">
-          {t("representativeCount", { count: representatives, limit: representativeLimit })}
+      {!canManage && invitesOpen && (
+        <RepresentativeInvites id={invitesId} enterpriseId={enterpriseId} atLimit={atLimit} />
+      )}
+      {canManage && adding && (
+        <form
+          id={addingId}
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (selectedUserId && !busy) void add(Number(selectedUserId));
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <UserPicker
+              id={`enterprise-member-${enterpriseId}`}
+              value={selectedUserId}
+              onChange={setSelectedUserId}
+              search={searchCandidates}
+              disabled={busy}
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={busy || !selectedUserId} loading={busy}>
+            {t("addAction")}
+          </Button>
+        </form>
+      )}
+      {representativeLimit !== null && (
+        <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
+          {data && t("representativeCount", { count: representatives, limit: representativeLimit })}
         </p>
       )}
       <SectionRecords
         query={{ data, error, refetch }}
         failure={t("couldNotLoadMembers")}
-        empty={<EmptyState inline className="py-3" title={t("noMembersAdded")} />}
+        empty={<EmptyState art="people" inline title={t("noMembersAdded")} />}
       >
         {(people) => (
           <RowList>
@@ -144,11 +172,11 @@ export function MembersCard({
                   decorative
                   userId={person.userId}
                   name={fullName(person) || person.email}
-                  image={null}
+                  image={person.photoUrl}
                   className="size-9"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
+                  <p className="truncate type-label">{fullName(person) || person.email}</p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
                 {(canManage || person.external) && (
@@ -169,28 +197,6 @@ export function MembersCard({
           </RowList>
         )}
       </SectionRecords>
-      <Modal
-        open={adding}
-        onOpenChange={(open) => !open && !busy && setAdding(false)}
-        title={addLabel}
-        size="sm"
-        footer={
-          <Button
-            disabled={busy || !selectedUserId}
-            onClick={() => add(Number(selectedUserId))}
-            loading={busy}
-          >
-            {t("addAction")}
-          </Button>
-        }
-      >
-        <UserPicker
-          id={`enterprise-member-${enterpriseId}`}
-          value={selectedUserId}
-          onChange={setSelectedUserId}
-          search={searchCandidates}
-        />
-      </Modal>
     </PageSection>
   );
 }

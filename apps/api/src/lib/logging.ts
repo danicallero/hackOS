@@ -1,15 +1,15 @@
 /**
- * Error capture without a vendor (#539): structured logs carry the release and
- * environment, personal data and tokens are stripped before they are written,
- * and every captured error is counted so Prometheus can alert on it.
+ * Error capture without a vendor (#539): personal data and tokens are stripped
+ * before logs are written.
  */
 import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
 import { pino } from "pino";
 import { config } from "../config.js";
-import { register } from "./metrics.js";
+import { register } from "../runtime/metrics.js";
 
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+/** The lookbehind starts a match only at the beginning of a word, which keeps it linear. */
+const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/g;
 /** Path segments after these prefixes are credentials. */
 const TOKEN_PATH = /(\/(?:reset-password|verify-email|unsubscribe)\/)[^/?]+/g;
 
@@ -83,7 +83,6 @@ export function loggerOptions(service: "api" | "worker") {
 
 let processLogger: ReturnType<typeof pino> | undefined;
 
-/** For errors with no request: workers and process-level failures. */
 export function captureError(
   source: "worker" | "process",
   error: unknown,
@@ -95,7 +94,6 @@ export function captureError(
   processLogger.error({ ...context, err: error, source }, "unexpected error");
 }
 
-/** Records a crash before Node's default handling; behavior is unchanged. */
 export function captureProcessCrashes(): void {
   process.on("uncaughtExceptionMonitor", (error, origin) => {
     captureError("process", error, { origin });

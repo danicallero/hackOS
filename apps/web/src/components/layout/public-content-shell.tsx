@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Spinner } from "@/components/common/spinner";
 import { AppShell } from "@/components/layout/app-shell";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { Spinner } from "@/components/ui/spinner";
 import { useSessionContext } from "@/lib/session";
 
 /** H18/H45: public records retain the app shell for signed-in viewers. */

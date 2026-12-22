@@ -1,7 +1,5 @@
 "use client";
 
-// Response-validation rule editor (H11).
-
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,8 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Language } from "@/lib/types";
 
-/** Response-validation rule editor (H11) — length/pattern for text, min/max
- *  for number, selection count for multiselect, plus a custom error message. */
+/** H11 */
 type TextValidationCategory = "text" | "length" | "regex";
 type SelectCountCondition = "at_least" | "at_most" | "exactly";
 
@@ -40,7 +37,7 @@ export function ValidationEditor({
     key: "min_length" | "max_length" | "min" | "max" | "min_age",
     extra?: Partial<FieldValidation>,
   ) => (
-    <div className="space-y-1.5">
+    <div className="space-y-(--space-related)">
       <Label htmlFor={`validation-${uid}-${key}`} className="text-xs">
         {label}
       </Label>
@@ -56,7 +53,7 @@ export function ValidationEditor({
   );
 
   const errorMessageField = (
-    <div className="space-y-1.5">
+    <div className="space-y-(--space-related)">
       <Label htmlFor={`validation-${uid}-error`} className="text-xs">
         {t("customErrorMessageLabel")}
       </Label>
@@ -102,8 +99,8 @@ export function ValidationEditor({
     const needsTextValue = v.text_condition === "contains" || v.text_condition === "not_contains";
 
     return (
-      <div className="space-y-3 border-t pt-4">
-        <div className="space-y-1.5">
+      <div className="space-y-3">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`validation-${uid}-category`} className="text-xs">
             {t("validationCategoryLabel")}
           </Label>
@@ -124,7 +121,7 @@ export function ValidationEditor({
 
         {category === "text" && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="space-y-(--space-related)">
               <Label htmlFor={`validation-${uid}-condition`} className="text-xs">
                 {t("conditionLabel")}
               </Label>
@@ -152,7 +149,7 @@ export function ValidationEditor({
               </Select>
             </div>
             {needsTextValue && (
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <Label htmlFor={`validation-${uid}-text-value`} className="text-xs">
                   {t("valueLabel")}
                 </Label>
@@ -174,7 +171,7 @@ export function ValidationEditor({
         )}
 
         {category === "regex" && (
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`validation-${uid}-pattern`} className="text-xs">
               {t("patternLabel")}
             </Label>
@@ -206,9 +203,9 @@ export function ValidationEditor({
     };
 
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`validation-${uid}-select-condition`} className="text-xs">
               {t("selectConditionLabel")}
             </Label>
@@ -226,7 +223,7 @@ export function ValidationEditor({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`validation-${uid}-count`} className="text-xs">
               {t("countLabel")}
             </Label>
@@ -247,7 +244,7 @@ export function ValidationEditor({
 
   if (field.kind === "birth_year") {
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         {numberField(t("minAgeLabel"), "min_age")}
         {errorMessageField}
       </div>
@@ -255,7 +252,7 @@ export function ValidationEditor({
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         {numberField(t("minValueLabel"), "min")}
         {numberField(t("maxValueLabel"), "max")}

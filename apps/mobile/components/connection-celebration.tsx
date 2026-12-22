@@ -25,16 +25,14 @@ import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
-/** Who was just met (#935): the scanned person's name and photo route. */
+/** #935. */
 export interface ConnectionCelebrationTarget {
   userId?: number;
-  /** Changes on every celebration, so a repeat plays again. */
   key: number;
   name: string;
   photoUrl: string | null;
 }
 
-/** The viewer, shown on the other side of the meeting. */
 export interface ConnectionCelebrationSelf {
   userId?: number;
   name: string;
@@ -44,7 +42,6 @@ export interface ConnectionCelebrationSelf {
 const AVATAR = 92;
 const OVERLAP = AVATAR * 0.3;
 const PARTICLES = 10;
-/** Lets the overlay paint before the photos move. */
 const FADE_IN_MS = 140;
 const ENTER_DELAY_MS = 220;
 const ENTER_MS = 850;
@@ -52,13 +49,7 @@ const MERGE_MS = ENTER_DELAY_MS + ENTER_MS;
 const MOTION_MS = 3200;
 const REDUCED_MS = 1600;
 
-/**
- * #935: the moment two people connect. A full-screen overlay where both photos
- * fly in, meet with an elastic pop and burst into a ring and particles (about
- * 3.2 s). Everything is driven by shared values, so the frames run on the UI
- * thread. Under reduced motion it is a short crossfade with no travel, ring or
- * particles. Tapping anywhere skips it.
- */
+/** #935. Runs on shared values so frames stay on the UI thread. */
 export function ConnectionCelebration({
   target,
   self,
@@ -69,10 +60,6 @@ export function ConnectionCelebration({
   target: ConnectionCelebrationTarget | null;
   self: ConnectionCelebrationSelf;
   onDone: () => void;
-  /**
-   * Once the overlay hides the screen (or on an earlier skip): the caller
-   * changes what is underneath, so it is already in place when this fades.
-   */
   onCovered?: () => void;
   /**
    * Render as an overlay inside the caller (the QR scanner's own modal), so it
@@ -261,7 +248,7 @@ function Celebration({
   );
 }
 
-/** A background-colored rim, so overlapping photos stay distinct. */
+/** Keeps overlapping photos distinct. */
 function Ringed({ children }: { children: ReactNode }) {
   return (
     <View style={{ backgroundColor: colors.background, borderRadius: AVATAR, padding: 4 }}>
@@ -300,7 +287,6 @@ function Particle({ index, burst }: { index: number; burst: SharedValue<number> 
 
 type AnimatedStyle = ReturnType<typeof useAnimatedStyle<ViewStyle>>;
 
-/** The photos, ring and particles as Reanimated transforms. */
 function SpringStage({
   reduceMotion,
   self,

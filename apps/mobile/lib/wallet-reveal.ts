@@ -2,7 +2,6 @@ import { ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE } from "@/lib/router-tabs-inset";
 
 /** Gap between the safe-area top and the floating wallet button (H28). */
 export const ACCOUNT_WALLET_BUTTON_GAP = 8;
-/** Trailing margin of the floating wallet button. */
 export const ACCOUNT_WALLET_BUTTON_INSET = 16;
 /** Height of the floating wallet button, the same as a native back button. */
 export const ACCOUNT_WALLET_BUTTON_SIZE = 44;
@@ -127,7 +126,6 @@ export function walletCardFrame(
   };
 }
 
-/** How small the wallet gets as it is pulled down by `distance`. */
 export function walletDragScale(distance: number, screenHeight: number) {
   "worklet";
   return 1 - 0.25 * Math.min(1, Math.max(0, (2 * distance) / screenHeight));

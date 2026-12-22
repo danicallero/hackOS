@@ -1,56 +1,84 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
+import { RangePager } from "@/components/common/range-pager";
+import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CreateProjectPanel } from "@/components/projects/create-project-panel";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
+import type { SortKey } from "@/lib/data-table";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
   loadProjectActivity,
   loadStaffProjectPage,
   type NativeProject,
+  type ProjectEvaluation,
 } from "@/lib/native-projects";
+import { queueReviewsApi } from "@/lib/queue-reviews";
 import { useSessionContext } from "@/lib/session";
 import {
   STAFF_PROJECT_PAGE_SIZE,
   staffProjectKey,
   staffProjectQuery,
 } from "@/lib/staff-project-list";
+import { toast } from "@/lib/toast";
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+const evaluationStatus = (evaluation: ProjectEvaluation | undefined) =>
+  evaluation && evaluation.submitted > 0
+    ? "submitted"
+    : evaluation && evaluation.draft > 0
+      ? "draft"
+      : null;
 
 export default function ProjectsPage() {
   const { t, language } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const canEdit = can(CAPABILITIES.PROJECTS_EDIT);
+  // Same audience as the reviews API (H46).
+  const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const allowed =
     canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
     Boolean(me?.isEnterpriseJudge || me?.isSponsorRep);
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [submission, setSubmission] = useState("");
-  const [challengeId, setChallengeId] = useState("");
+  // H40
+  const linkedChallenge = useSearchParams()?.get("challenge");
+  const [challengeId, setChallengeId] = useState(linkedChallenge ?? "");
+  const [evaluationFilter, setEvaluationFilter] = useState("");
   const [sort, setSort] = useState<SortKey[]>([]);
   const [offset, setOffset] = useState(0);
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
-  const filterSignature = `${debouncedSearch}|${submission}|${challengeId}|${JSON.stringify(sort)}`;
+  const filterSignature = `${debouncedSearch}|${submission}|${challengeId}|${evaluationFilter}|${JSON.stringify(sort)}`;
   const [trackedSignature, setTrackedSignature] = useState(filterSignature);
   if (trackedSignature !== filterSignature) {
     setTrackedSignature(filterSignature);
@@ -60,6 +88,7 @@ export default function ProjectsPage() {
     search: debouncedSearch,
     submission,
     challengeId,
+    evaluation: canReviews ? evaluationFilter : "",
     sort,
     offset,
   });
@@ -90,9 +119,11 @@ export default function ProjectsPage() {
     { enabled: can(CAPABILITIES.PROJECTS_READ) && resource.data !== null },
   );
   const activityOf = activity.data ?? new Map();
-  const hasFilters = Boolean(debouncedSearch || submission || challengeId);
-  const rangeStart = total === 0 ? 0 : query.offset + 1;
-  const rangeEnd = Math.min(query.offset + STAFF_PROJECT_PAGE_SIZE, total);
+  const hasFilters = Boolean(debouncedSearch || submission || challengeId || evaluationFilter);
+  const exportHref = queueReviewsApi.exportHref({
+    challengeId: challengeId || undefined,
+    q: debouncedSearch,
+  });
   const columns: Column<NativeProject>[] = [
     {
       id: "name",
@@ -114,10 +145,37 @@ export default function ProjectsPage() {
       header: t("inviteStatus"),
       cell: (project) => (
         <StatusBadge tone={project.submissionStatus === "submitted" ? "success" : "neutral"}>
-          {t(project.submissionStatus === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
+          {t(project.submissionStatus === "submitted" ? "projectShipped" : "dataStatusDraft")}
         </StatusBadge>
       ),
     },
+    ...(canReviews
+      ? [
+          {
+            id: "evaluation",
+            header: t("evaluationColumn"),
+            sortable: true,
+            cell: (project: NativeProject) => {
+              return (
+                <div className="min-w-0">
+                  <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
+                  {project.evaluation && project.evaluation.judges.length > 0 && (
+                    <p {...ROW_META}>{project.evaluation.judges.join(", ")}</p>
+                  )}
+                </div>
+              );
+            },
+          },
+          {
+            id: "score",
+            header: t("scoreColumn"),
+            align: "right" as const,
+            className: "tabular-nums",
+            sortable: true,
+            cell: (project: NativeProject) => project.evaluation?.nota,
+          },
+        ]
+      : []),
     ...(can(CAPABILITIES.PROJECTS_READ)
       ? [
           {
@@ -139,15 +197,41 @@ export default function ProjectsPage() {
   ];
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <ProjectsSectionHeader
         management
         secondaryActions={
           <>
-            {can(CAPABILITIES.EXPORTS_RUN) && (
-              <Button asChild variant="outline">
-                <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportCsv")}</a>
-              </Button>
+            {(canReviews || can(CAPABILITIES.EXPORTS_RUN)) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">
+                    <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+                    {t("export")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {can(CAPABILITIES.EXPORTS_RUN) && (
+                    <DropdownMenuItem asChild>
+                      <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportMenuProjects")}</a>
+                    </DropdownMenuItem>
+                  )}
+                  {canReviews && (
+                    <DropdownMenuItem asChild>
+                      <a
+                        href={exportHref}
+                        onClick={() =>
+                          toast.success(t("exportStarted"), {
+                            compactTitle: t("toastExportReviews"),
+                          })
+                        }
+                      >
+                        {t("exportMenuEvaluations")}
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {(canEdit || can(CAPABILITIES.EVENT_MANAGE)) && (
               <IconButton asChild label={t("projectSettingsTitle")} variant="outline">
@@ -159,7 +243,12 @@ export default function ProjectsPage() {
           </>
         }
         primaryAction={
-          canEdit && <Button onClick={() => setCreateOpen(true)}>{t("staffCreateProject")}</Button>
+          canEdit && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("staffCreateProject")}
+            </Button>
+          )
         }
       />
       <ListToolbar
@@ -181,7 +270,7 @@ export default function ProjectsPage() {
             options: [
               {
                 value: "submitted",
-                label: t("dataStatusSubmitted"),
+                label: t("projectShipped"),
                 tone: "success",
                 count: counts?.submitted,
               },
@@ -194,6 +283,25 @@ export default function ProjectsPage() {
               { value: "all", label: t("allStatuses") },
             ],
           },
+          ...(canReviews
+            ? [
+                {
+                  id: "evaluation",
+                  label: t("evaluationColumn"),
+                  icon: SealCheckIcon,
+                  type: "single" as const,
+                  value: evaluationFilter || "all",
+                  resetValue: "all",
+                  onChange: (value: string) => setEvaluationFilter(value === "all" ? "" : value),
+                  options: [
+                    { value: "evaluated", label: t("evaluationFilterEvaluated") },
+                    { value: "in_progress", label: t("evaluationFilterInProgress") },
+                    { value: "none", label: t("challengeReviewNotStarted") },
+                    { value: "all", label: t("allStatuses") },
+                  ],
+                },
+              ]
+            : []),
           ...((challenges.data?.length ?? 0) > 0
             ? [
                 {
@@ -207,10 +315,7 @@ export default function ProjectsPage() {
                   options: [
                     ...(challenges.data ?? []).map((challenge) => ({
                       value: String(challenge.challengeId),
-                      label:
-                        typeof challenge.title === "string"
-                          ? challenge.title
-                          : challenge.title[language] || challenge.title.en || "",
+                      label: textForDisplay(challenge.title, language),
                     })),
                     { value: "all", label: t("allChallenges") },
                   ],
@@ -225,68 +330,73 @@ export default function ProjectsPage() {
         sort={sort}
         onSortChange={(next) => setSort(next.slice(0, 1))}
         getRowId={(project) => String(project.id)}
+        skeletonMeta
         loading={resource.loading && resource.data === null}
         error={
           resource.error
             ? {
-                message: apiErrorText(resource.error, t, t("couldNotLoadProjects")),
+                title: t("couldNotLoadProjects"),
+                cause: resource.error,
                 onRetry: resource.reload,
               }
             : undefined
         }
-        empty={{ title: t("noProjectsYet") }}
+        empty={{ title: t("noProjectsYet"), art: "folder" }}
         filteredEmpty={{
           active: hasFilters,
           onClear: () => {
             setSearch("");
             setSubmission("");
             setChallengeId("");
+            setEvaluationFilter("");
           },
         }}
         renderMobileRow={(project) => (
           <>
             <ProjectListRow project={project} href={`/projects/${project.id}`} variant="plain" />
+            {canReviews && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 text-sm">
+                <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
+                {project.evaluation?.nota != null && (
+                  <span className="tabular-nums">
+                    {t("scoreColumn")}: {project.evaluation.nota}
+                  </span>
+                )}
+                {project.evaluation && project.evaluation.judges.length > 0 && (
+                  <span className="text-muted-foreground">
+                    {project.evaluation.judges.join(", ")}
+                  </span>
+                )}
+              </div>
+            )}
             {can(CAPABILITIES.PROJECTS_READ) && (
               <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubCommits")}</dt>
-                  <dd className="tabular-nums">{activityOf.get(project.id)?.commits ?? "–"}</dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubPullRequests")}</dt>
-                  <dd className="tabular-nums">
-                    {activityOf.get(project.id)?.pullRequests ?? "–"}
-                  </dd>
-                </div>
+                {(
+                  [
+                    ["githubCommits", activityOf.get(project.id)?.commits],
+                    ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
+                  ] as const
+                ).map(
+                  ([label, value]) =>
+                    value != null && (
+                      <div key={label} className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">{t(label)}</dt>
+                        <dd className="tabular-nums">{value}</dd>
+                      </div>
+                    ),
+                )}
               </dl>
             )}
           </>
         )}
         getRowHref={(project) => `/projects/${project.id}`}
       />
-      {total > STAFF_PROJECT_PAGE_SIZE && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - STAFF_PROJECT_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((current) => current + STAFF_PROJECT_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={offset}
+        pageSize={STAFF_PROJECT_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
       <CreateProjectPanel open={createOpen} onOpenChange={setCreateOpen} />
     </PageLayout>
   );

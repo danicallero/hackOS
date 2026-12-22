@@ -14,12 +14,12 @@ import {
 
 let sourceCount = 0;
 
-/** Runs engine work as a request would: later, and failing as a rejection. */
+/** Async, with failures as rejections, like a real request. */
 function respond<T>(work: () => T): Promise<T> {
   return Promise.resolve().then(work);
 }
 
-/** The judging workspace's data and actions, answered by the simulation (H29-H39). */
+/** H29-H39 */
 export function createDemoSource(
   engine: JudgingDemoEngine,
   content: JudgingDemoContent,
@@ -53,6 +53,7 @@ export function createDemoSource(
         respond(() => engine.entryAction(entryId, action, body)),
       moveQueueEntryToPosition: (entryId, position) =>
         respond(() => engine.moveTo(entryId, position)),
+      setRoomWaitingQuota: (_roomId, quota) => respond(() => engine.setWaitingQuota(quota)),
       pauseRoom: () => respond(() => engine.setPaused(true)),
       resumeRoom: () => respond(() => engine.setPaused(false)),
       getReview: (entryId) => respond(() => engine.review(entryId)),

@@ -1,16 +1,16 @@
 "use client";
 
+import { type LocalizedPlace, resolveLocation } from "@hackos/shared/localized-text";
 import { LimitedSection, PageRow } from "@/components/common/page-section";
 import { useNow } from "@/hooks/use-now";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-export interface ActivityRowItem {
+export interface ActivityRowItem extends LocalizedPlace {
   id: number;
   title: string;
   startsAt: string;
   endsAt: string;
-  location: string | null;
 }
 
 /** H48: what a person or company takes part in: on or coming first, then what is over. */
@@ -49,7 +49,7 @@ export function ActivitySection({
               live ? t("live") : null,
               day.format(starts),
               clock.format(starts),
-              item.location,
+              resolveLocation(item, language),
             ]
               .filter(Boolean)
               .join(", ")}

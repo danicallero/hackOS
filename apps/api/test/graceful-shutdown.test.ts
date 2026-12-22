@@ -4,11 +4,7 @@ import type { App } from "../src/app.js";
 import { pool } from "../src/db/pool.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "./helpers.js";
 
-/**
- * #1327: a replica leaving a rolling deployment drains instead of dropping
- * users. It stops being ready, finishes requests already on it, ends SSE so
- * clients reconnect to the remaining replica, and closes its listener.
- */
+/** #1327 */
 
 afterAll(async () => {
   const { stopQueues } = await import("../src/lib/queues.js");
@@ -52,7 +48,7 @@ describe("rolling-deploy drain (#1327)", () => {
     const app: App = await buildTestApp();
     const address = await app.listen({ port: 0, host: "127.0.0.1" });
     const { drainAndClose, isDraining } = await import("../src/lib/shutdown.js");
-    const { register } = await import("../src/lib/metrics.js");
+    const { register } = await import("../src/runtime/metrics.js");
 
     const user = await createUser();
     const stream = await openStream(address, user);
@@ -60,12 +56,10 @@ describe("rolling-deploy drain (#1327)", () => {
     const ended = new Promise<void>((resolve) => stream.on("end", resolve));
     stream.resume();
 
-    // A pooled keep-alive connection, like the relay's, before the drain.
     const { Agent } = await import("node:http");
     const agent = new Agent({ keepAlive: true, maxSockets: 1 });
     expect((await getOnSocket(address, "/readyz", agent)).status).toBe(200);
 
-    // A request still uploading its body when the drain starts.
     const body = JSON.stringify({ email: "drain@example.com", password: "not-the-password" });
     const inFlight = new Promise<{ status: number; connection: string | undefined }>(
       (resolve, reject) => {
@@ -103,7 +97,6 @@ describe("rolling-deploy drain (#1327)", () => {
     await ended;
     await draining;
     agent.destroy();
-    // Everything finished on its own, well before the force-close deadline.
     expect(Date.now() - started).toBeLessThan(2_000);
 
     expect(await register.getSingleMetricAsString("hackos_sse_disconnects_total")).toMatch(
@@ -118,7 +111,7 @@ describe("rolling-deploy drain (#1327)", () => {
     const app: App = await buildTestApp();
     const { closeAllSseStreams } = await import("../src/lib/sse.js");
     const shutdown = await import("../src/lib/shutdown.js");
-    // The previous test already flipped this module's drain flag.
+    await shutdown.drainAndClose(await buildTestApp(), { drainTimeoutMs: 1_000, sseSpreadMs: 0 });
     expect(shutdown.isDraining()).toBe(true);
     await closeAllSseStreams(0);
 

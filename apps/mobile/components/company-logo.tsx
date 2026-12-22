@@ -9,7 +9,6 @@ import { colors, radius } from "@/theme";
 
 const LOGO = 96;
 
-/** The company's logo on its own tile (also the stand-scan celebration's centrepiece). */
 export function Logo({
   profile,
   dark,
@@ -21,7 +20,7 @@ export function Logo({
   dark: boolean;
   muted: boolean;
   size?: number;
-  /** A list thumbnail: no shadow (a clipping parent would cut it) and the small-tile radius and margin. */
+  /** No shadow: a clipping parent would cut it. */
   flat?: boolean;
 }) {
   // The negative artwork is drawn for dark grounds.

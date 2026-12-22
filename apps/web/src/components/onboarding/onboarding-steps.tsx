@@ -20,15 +20,14 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
-import { ContextualError } from "@/components/common/contextual-error";
+import { Confetti } from "@/components/common/confetti";
+import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
-import { Spinner } from "@/components/common/spinner";
 import { WalletButtons } from "@/components/common/wallet-buttons";
-import { Confetti } from "@/components/onboarding/confetti";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyCard, usePartHeading } from "@/components/onboarding/journey/journey-stage";
+import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyCard, usePartHeading } from "@/components/journey/journey-stage";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -41,6 +40,7 @@ import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -52,21 +52,17 @@ import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** What every step receives: the decision callback and which decisions the server allows. */
 export interface StepProps {
   allowed: readonly OnboardingAction[];
   /** The stored answer: a finished step reopens as an edit, not as the first-time question. */
   status: ResolvedOnboardingStep["status"];
   pending: boolean;
-  /** Persist a decision for this step and move on: to `leaveFor` when given, else to the next step. */
   decide: (action: OnboardingAction, leaveFor?: string) => void;
 }
 
 /**
- * What leaving a step through the progress markers needs from it: whether it holds
- * unsaved edits, and how to save them. `draft` saves without answering the step
- * (networking, where only the explicit Create is consent); otherwise `submit`
- * runs the step's own form, so validation and the save are the form's.
+ * `draft` saves without answering the step, for networking where only the explicit Create is
+ * consent.
  */
 export interface LeaveHandle {
   dirty: boolean;
@@ -75,7 +71,6 @@ export interface LeaveHandle {
 }
 export const LeaveContext = createContext<MutableRefObject<LeaveHandle | null> | null>(null);
 
-/** Registers the step's unsaved-edit handle with the journey while it is shown. */
 export function useLeaveHandle(handle: LeaveHandle) {
   const ref = useContext(LeaveContext);
   const { dirty, submit, draft } = handle;
@@ -100,7 +95,6 @@ export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
   completion: "onboardingStepCompletion",
 };
 
-/** One line on what each step is for, shown on the intro page. */
 export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
   profile: "onboardingDescProfile",
   dietary: "onboardingDescDietary",
@@ -121,7 +115,6 @@ export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
   share: "onboardingShareLead",
 };
 
-/** Steps whose answers live in My profile: say where to change them afterwards. */
 export function ChangeLaterNote({
   tab,
   label = "onboardingEditLater",
@@ -164,7 +157,6 @@ export function ProfileStep(props: StepProps) {
   );
 }
 
-/** Create and decline are distinct persisted answers; consent is only the explicit create. */
 export function NetworkingStep({ decide, status }: StepProps) {
   // Leaving with edits keeps them as a draft; only the explicit Create is consent.
   const [dirty, setDirty] = useState(false);
@@ -217,7 +209,7 @@ export function MentorStep(props: StepProps) {
     else props.decide("complete");
   }
   return (
-    <div ref={root} className="space-y-6">
+    <div ref={root} className="space-y-(--page-section-gap)">
       {phase === "ask" && (
         <section aria-labelledby="onboarding-mentor-question" className="space-y-3">
           <h2
@@ -286,7 +278,7 @@ export function MentorStep(props: StepProps) {
           onSaved={finish}
           guidedPhase={phase === "when" ? "when" : "what"}
           publishOnSave={publishing || published}
-          // When the mentor plans to be at the venue; each change saves on its own (H62).
+          // H62: each change saves on its own.
           extra={
             own.data?.eligible ? (
               <AvailabilityEditor profile={own.data} onSaved={own.mutate} />
@@ -370,7 +362,11 @@ export function NotificationsStep(props: StepProps) {
           />
         </JourneyCard>
       ) : error ? (
-        <ContextualError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+        <LoadFailure
+          title={t("couldNotLoadPreferencesToast")}
+          error={error}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       ) : (
         <Spinner className="size-5" />
       )}
@@ -387,7 +383,6 @@ export function NotificationsStep(props: StepProps) {
   );
 }
 
-/** The share card for the signed-in person; `onContinue` only inside the journey. */
 export function ShareCard({
   onContinue,
   hideTitle = false,
@@ -423,11 +418,7 @@ export function ShareCard({
   );
 }
 
-/**
- * The card's role line in the reader's language: the company a sponsor representative
- * comes with, otherwise how the person attends. The stored role name is an
- * organizer's label and stays the fallback for unknown attendance.
- */
+/** The stored role name is an organizer's label, so it is only the fallback for unknown attendance. */
 function useShareRoleLabel(): string | null {
   const { t } = useLocale();
   const { me } = useSessionContext();
@@ -449,7 +440,6 @@ export function ShareStep({ decide }: StepProps) {
   return <ShareCard hideTitle guided onContinue={() => decide("complete")} />;
 }
 
-/** Store listings of the HackUDC OS mobile app. */
 export const APP_STORE_LINKS = {
   android: "https://play.google.com/store/apps/details?id=com.hackudc.os",
   ios: "https://apps.apple.com/es/app/hackudc-os/id6790912214",
@@ -472,7 +462,7 @@ export function StoreLinks({ className }: { className?: string }) {
           href={store.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="button-interaction inline-flex rounded-md"
+          className="button-interaction inline-flex rounded-control"
         >
           {/* biome-ignore lint/performance/noImgElement: official store badge, must not be re-processed by next/image */}
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
@@ -488,7 +478,6 @@ export function StoreLinks({ className }: { className?: string }) {
   );
 }
 
-/** Suggests the mobile app: schedule, live queue and notifications. */
 export function GetTheApp() {
   const { t } = useLocale();
   return (
@@ -504,7 +493,6 @@ export function GetTheApp() {
   );
 }
 
-/** Where a still-open step can be finished later, so nothing needs to be remembered. */
 export function CompletionStep({
   state,
   onOpenStep,
@@ -513,14 +501,13 @@ export function CompletionStep({
 }: StepProps & { state: OnboardingState; onOpenStep: (step: OnboardingStep) => void }) {
   const { t } = useLocale();
   const { me, isPureApplicant } = useSessionContext();
-  // The ticket appears only when there is one to add.
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
   const showPass = me?.hasEventAccess && !isPureApplicant && Boolean(ticket.data?.ticketToken);
   // A representative's own work (challenge, talk, merch) is on their company's page (H73).
   const company = companyHome(me, state.companies);
   const open = stillOpen(state);
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {open.length === 0 && <Confetti />}
       <div
         className={cn(

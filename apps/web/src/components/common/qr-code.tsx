@@ -1,11 +1,19 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { QRCodeSVG } from "qrcode.react";
+import type { EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** QR code card with the encoded value shown as text and a copy button. */
+export const QR_SIZE = 220;
+
+export function SkeletonQrCode() {
+  return <Skeleton style={{ width: QR_SIZE }} className="aspect-square max-w-full" />;
+}
+
 export function QrCode({
   value,
   label,
@@ -13,52 +21,57 @@ export function QrCode({
   variant = "card",
   showValue = true,
   showLabel = true,
+  emptyArt = "ticket",
 }: {
-  /** Encoded content; renders a "not available" placeholder card when null/undefined. */
   value: string | null | undefined;
-  /** Caption under the code and title on the SVG, e.g. the ticket/badge id. */
   label: string;
   className?: string;
   variant?: "card" | "plain";
   showValue?: boolean;
-  /** Hide the caption when a heading next to the code already names it. */
   showLabel?: boolean;
+  emptyArt?: EmptyArtKind;
 }) {
   const { t } = useLocale();
   const copyToClipboard = useCopyToClipboard();
   if (!value) {
     return (
-      <div className={cn(variant === "card" && "rounded-lg border p-4 text-center", className)}>
-        <p className="text-muted-foreground text-sm">{t("qrNotAvailable", { item: label })}</p>
+      <div
+        className={cn(
+          "flex min-w-0 items-center justify-center",
+          variant === "card" && "rounded-surface border",
+          className,
+        )}
+      >
+        <EmptyState inline art={emptyArt} title={t("qrNotAvailable", { item: label })} />
       </div>
     );
   }
 
   return (
-    <div className={cn(variant === "card" && "rounded-lg border p-4", className)}>
+    <div className={cn(variant === "card" && "rounded-surface border p-4", className)}>
       <div className="flex flex-col items-center gap-3">
         <QRCodeSVG
           value={value}
           title={`${label} QR`}
           level="Q"
           marginSize={2}
-          bgColor="#ffffff"
-          fgColor="#000000"
-          size={220}
-          className="h-auto max-w-full rounded-md border bg-white p-2"
+          bgColor="var(--print)"
+          fgColor="var(--print-ink)"
+          size={QR_SIZE}
+          className="h-auto max-w-full rounded-control border bg-print p-2"
         />
         {(showLabel || showValue) && (
           <div className="w-full space-y-2">
             {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
             {showValue && (
               <>
-                <code className="bg-muted block rounded-md px-2 py-1 font-mono text-xs break-all">
+                <code className="bg-muted block rounded-control px-2 py-1 font-mono text-xs break-all">
                   {value}
                 </code>
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full"
+                  className="w-fit min-w-32"
                   onClick={() => {
                     void copyToClipboard(value);
                   }}

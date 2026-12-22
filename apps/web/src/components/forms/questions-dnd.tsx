@@ -1,22 +1,14 @@
 "use client";
 
-// Drag-and-drop primitives for the question builder (H11): thin wrappers
-// around dnd-kit's useSortable/useDroppable so questions-card.tsx can stay
-// focused on the domain logic (which field/section moved where) instead of
-// dnd-kit's API. The generic drag handle and single-item sortable wrapper
-// live in components/common/drag-handle.tsx, shared with the challenge
-// judging panel builder (issue #423).
+// H11. The drag handle is shared with the judging panel builder (issue #423).
 
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { useLocale } from "@/lib/i18n";
+import { DragHandle, SortableItem, sortableRowStyle } from "@/components/common/drag-handle";
 import { cn } from "@/lib/utils";
 
 export { DragHandle };
 
-/** Sortable wrapper for one field card within its section/ungrouped block. */
 export function SortableField({
   id,
   children,
@@ -34,7 +26,6 @@ export function SortableField({
   );
 }
 
-/** Sortable wrapper for one section block (drag handle lives on its header). */
 export function SortableSection({
   id,
   children,
@@ -59,10 +50,10 @@ export function SortableSection({
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={sortableRowStyle({ transform, transition })}
       className={cn(
         "relative motion-reduce:transition-none!",
-        isDragging && "rounded-lg outline-2 outline-dashed outline-primary bg-primary/5",
+        isDragging && "rounded-surface outline-2 outline-dashed outline-primary",
       )}
     >
       <div className={cn(isDragging && "opacity-0")}>
@@ -72,34 +63,25 @@ export function SortableSection({
   );
 }
 
-/** Makes a block's field list a valid drop target even when it has zero
- *  fields (a plain SortableContext provides no drop surface when empty). */
+/** A plain SortableContext provides no drop surface when empty or past its last item. */
 export function DroppableBlock({
   id,
+  empty,
   className,
+  overClassName = "outline-2 outline-primary",
   children,
 }: {
   id: string;
+  /** Without questions of its own to land on, the block itself is the destination. */
+  empty: boolean;
   className?: string;
+  overClassName?: string;
   children?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { type: "block", empty } });
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(className, isOver && "ring-primary/40 rounded-lg ring-2 ring-offset-2")}
-    >
+    <div ref={setNodeRef} className={cn("rounded-surface", className, isOver && overClassName)}>
       {children}
     </div>
-  );
-}
-
-/** Empty-block placeholder shown inside a section/ungrouped block with no fields. */
-export function EmptyBlockHint() {
-  const { t } = useLocale();
-  return (
-    <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
-      {t("dropQuestionsHereDesc")}
-    </p>
   );
 }

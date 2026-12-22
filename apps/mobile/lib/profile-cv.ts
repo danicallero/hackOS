@@ -15,7 +15,6 @@ export const CV_FIELD_NAME = "file";
 export const CV_MAX_BYTES = 5 * 1024 * 1024;
 const CV_PATH = "/api/me/public-profile/cv";
 
-/** A picked file the API would reject, caught before uploading. */
 export class CvRejectedError extends Error {
   constructor(readonly reason: "tooLarge" | "notPdf") {
     super(reason);
@@ -68,7 +67,6 @@ export function deleteCv(
   });
 }
 
-/** The localized reason a CV change failed. */
 export function cvErrorKey(cause: unknown, action: "upload" | "remove"): MessageKey {
   if (cause instanceof CvRejectedError) {
     return cause.reason === "tooLarge" ? "networkingCvTooLarge" : "networkingCvNotPdf";

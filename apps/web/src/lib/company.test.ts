@@ -13,9 +13,9 @@ describe("company description (H44)", () => {
     expect(companyDescription({ description: null }, "es")).toBeNull();
   });
 
-  it("sends translations defaulting to English, or clears both when all are empty", () => {
+  it("leaves unwritten languages blank, or clears both when all are empty", () => {
     expect(descriptionPayload({ en: " Hi ", es: "", gl: "Ola" })).toEqual({
-      descriptionI18n: { en: "Hi", es: "Hi", gl: "Ola" },
+      descriptionI18n: { en: "Hi", es: "", gl: "Ola" },
     });
     expect(descriptionPayload({ en: "", es: " ", gl: "" })).toEqual({
       description: null,

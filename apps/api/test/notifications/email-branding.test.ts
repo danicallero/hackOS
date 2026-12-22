@@ -10,7 +10,7 @@ import { asUser, buildTestApp, createUserWithCapabilities } from "../helpers.js"
 import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Email layout and senders (H52): brand-correct logo, account vs notification sender, notice endpoint. */
+/** H52 */
 
 let app: App;
 

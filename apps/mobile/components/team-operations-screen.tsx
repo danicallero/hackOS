@@ -1,4 +1,10 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import {
+  type LocalizedRoom,
+  resolveMirroredText,
+  resolveRoom,
+} from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -26,15 +32,17 @@ import {
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
+import { ScreenState } from "@/components/screen-state";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { nativeStackScreenOptions } from "@/lib/navigation";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -71,7 +79,7 @@ interface MemberCandidate {
 }
 
 interface RoomView {
-  room: { id: number; name: string; location: string | null };
+  room: LocalizedRoom & { id: number };
   challenge: { id: number; title: string; enterprise_name: string } | null;
   active: TeamEntry | null;
   called: TeamEntry[];
@@ -79,7 +87,6 @@ interface RoomView {
 }
 
 interface RepoChallenge {
-  /** The team's queue entry for this challenge. */
   entry_id: number;
   id: number;
   title: string;
@@ -90,7 +97,8 @@ interface RepoChallenge {
   queue_group_id: number | null;
   room_id: number | null;
   room_name: string | null;
-  judging_rooms: Array<{ id: number; name: string }>;
+  room_name_i18n?: I18nText | null;
+  judging_rooms: Array<LocalizedRoom & { id: number }>;
 }
 
 interface HistoryRow {
@@ -112,10 +120,7 @@ const QUEUE_STAGE_RANK: Record<string, number> = {
   completed: 4,
 };
 
-/**
- * Challenges that share one queue are one place in line: every one of them
- * shows the team's furthest-along entry (status, rank, wait, room, calls).
- */
+/** Challenges sharing a queue are one place in line: each shows the furthest-along entry. */
 function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
   const canonical = new Map<number, RepoChallenge>();
   for (const challenge of challenges) {
@@ -143,13 +148,14 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
       call_count: lead.call_count,
       room_id: lead.room_id,
       room_name: lead.room_name,
+      room_name_i18n: lead.room_name_i18n,
     };
   });
 }
 
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
-/** H21: search existing accounts before adding a team member. */
+/** H21 */
 function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled = true) {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
@@ -210,7 +216,7 @@ function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled 
   };
 }
 
-/** H29/H31 operator team detail: the participant's own queue card, with the extra context an operator needs. */
+/** H29/H31 */
 export function TeamOperationsScreen() {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const listColumn = useOperatorListColumn();
@@ -513,7 +519,7 @@ export function TeamOperationsScreen() {
           justifyContent: "center",
         }}
       >
-        <EmptyState
+        <ScreenState
           icon="person.2"
           title={t("screenNotFoundTitle")}
           description={t("requestUnavailable")}
@@ -521,6 +527,7 @@ export function TeamOperationsScreen() {
       </View>
     );
   }
+  const place = resolveRoom(room, language);
 
   const members = entry.repo_members ?? [];
   const links = [
@@ -561,12 +568,12 @@ export function TeamOperationsScreen() {
               <Text
                 style={{ ...type.body, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
               >
-                {t("teamDetailAtDoor", { room: room.name })}
+                {t("teamDetailAtDoor", { room: place.name })}
               </Text>
             </View>
-            {room.location ? (
+            {place.location ? (
               <Text style={{ ...type.compact, color: colors.onSuccessSurface, paddingLeft: 30 }}>
-                {room.location}
+                {place.location}
               </Text>
             ) : null}
           </View>
@@ -1029,6 +1036,7 @@ function SwipeableMemberRow({
   if (!enabled) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled
       rightThreshold={40}
       renderRightActions={(progress) => (
@@ -1097,6 +1105,7 @@ function QueueTabBar({
   t: ReturnType<typeof useLocale>["t"];
   scrollRef: React.RefObject<ScrollView | null>;
 }) {
+  const { language } = useLocale();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ borderBottomWidth: 0.5, borderBottomColor: colors.separator }}>
@@ -1138,7 +1147,7 @@ function QueueTabBar({
               </Text>
               {qc.room_name ? (
                 <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
-                  {qc.room_name}
+                  {resolveMirroredText(qc.room_name, qc.room_name_i18n, language)}
                 </Text>
               ) : null}
             </PressableFeedback>
@@ -1167,6 +1176,24 @@ function QueueTabBar({
   );
 }
 
+function QueueFactRow({
+  symbol,
+  label,
+  value,
+}: {
+  symbol: SymbolViewProps["name"];
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <SymbolView name={symbol} tintColor={colors.tertiaryLabel} size={16} accessible={false} />
+      <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>{label}</Text>
+      <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+    </View>
+  );
+}
+
 function QueueDetailView({
   queue,
   history,
@@ -1182,6 +1209,7 @@ function QueueDetailView({
   removing: number | null;
   t: ReturnType<typeof useLocale>["t"];
 }) {
+  const { language } = useLocale();
   return (
     <>
       <Section>
@@ -1226,7 +1254,7 @@ function QueueDetailView({
                 accessible={false}
               />
               <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
-                {queue.room_name}
+                {resolveMirroredText(queue.room_name, queue.room_name_i18n, language)}
               </Text>
             </View>
           </>
@@ -1237,52 +1265,25 @@ function QueueDetailView({
             <Separator inset={16} />
             <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
               {queue.position != null ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="number.circle"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("queuePositionLabel")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {queue.position}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="number.circle"
+                  label={t("queuePositionLabel")}
+                  value={queue.position}
+                />
               ) : null}
               {queue.eta_minutes != null ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="hourglass"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("queueWaitLabel")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {formatEta(queue.eta_minutes, t("queueAnyMoment"))}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="hourglass"
+                  label={t("queueWaitLabel")}
+                  value={formatEta(queue.eta_minutes, t("queueAnyMoment"))}
+                />
               ) : null}
               {queue.call_count > 0 ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="bell.badge"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("teamDetailCallCount")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {queue.call_count}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="bell.badge"
+                  label={t("teamDetailCallCount")}
+                  value={queue.call_count}
+                />
               ) : null}
             </View>
           </>
@@ -1339,8 +1340,12 @@ function QueueDetailView({
                     {historyActionLabel(row, t)}
                   </Text>
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                    {[row.actor_name, row.actor_surname].filter(Boolean).join(" ") || "—"} ·{" "}
-                    {formatDeviceClock(row.created_at, undefined)}
+                    {[
+                      [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
+                      formatDeviceClock(row.created_at, undefined),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </Text>
                   {row.reason ? (
                     <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>

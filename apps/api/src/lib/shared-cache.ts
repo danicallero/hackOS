@@ -46,7 +46,8 @@ export async function sharedCache<T>(
     fullKey = `cache:${config.SSE_NAMESPACE}:${namespace}:${version}:${key}`;
     const hit = await readEntry<T>(fullKey);
     if (hit) return hit.value;
-  } catch {
+  } catch (err) {
+    console.error(`[cache] read(${namespace}) failed`, err);
     return compute();
   }
   const pending = inFlight.get(fullKey);
@@ -64,19 +65,23 @@ export async function sharedCache<T>(
           if (hit) return hit.value;
         }
       }
-    } catch {
-      // Fall through to computing it ourselves.
+    } catch (err) {
+      console.error(`[cache] wait(${namespace}) failed`, err);
     }
     try {
       const value = await compute();
       try {
         await valkey.set(fullKey, JSON.stringify(value), "EX", ttlSeconds);
-      } catch {
-        // A failed write only loses the cache entry.
+      } catch (err) {
+        console.error(`[cache] write(${namespace}) failed`, err);
       }
       return value;
     } finally {
-      if (owner) await valkey.del(lockKey).catch(() => undefined);
+      if (owner) {
+        await valkey.del(lockKey).catch((err) => {
+          console.error(`[cache] unlock(${namespace}) failed`, err);
+        });
+      }
     }
   })().finally(() => inFlight.delete(fullKey));
   inFlight.set(fullKey, run);

@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
-import { MobileLinkRow } from "@/components/common/mobile-row";
+import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
-import { ActivityStatisticsDetail } from "./activity-statistics-detail";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
 import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
-import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
+import { FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
 import { StatsChart, type StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
@@ -28,7 +28,7 @@ export function DuringPanel({
   mealPlans = [],
 }: {
   stats: LiveStatsState;
-  /** #933: planned sponsor headcounts, keyed into the meal rows by activity. */
+  /** #933 */
   mealPlans?: MealPlanSummary[];
 }) {
   const { language, t } = useLocale();
@@ -36,9 +36,6 @@ export function DuringPanel({
   const planByMeal = new Map(mealPlans.map((plan) => [plan.activityId, plan]));
   const charts = useEventChartRows(data);
   const [hourlyChart, setHourlyChart] = useState<StatsChartType>("line");
-  const [selectedActivity, setSelectedActivity] = useState<{ id: number; meal: boolean } | null>(
-    null,
-  );
   const freshness: FreshnessKind = stats.error
     ? "incomplete"
     : stats.connected
@@ -52,7 +49,7 @@ export function DuringPanel({
     const value = percent(part, whole);
     return value === null ? "" : `${value}%`;
   };
-  // The API groups people without a role under its own key, not a role name.
+  // The API groups people without a role under this key.
   const roleName = (role: string) => (role === "Unassigned" ? t("roleUnassigned") : role);
   const roleColumns: Column<RoleAttendance>[] = [
     {
@@ -154,7 +151,7 @@ export function DuringPanel({
   ];
 
   const error = stats.error
-    ? { message: errorMessage(stats.error, t, t("couldNotLoadStatistics")) }
+    ? { title: t("couldNotLoadStatistics"), cause: stats.error }
     : undefined;
   const challengeRows = data?.projects?.challenges ?? [];
   const challengeIds = challengeRows.map((row) => row.challengeId).sort((a, b) => a - b);
@@ -167,7 +164,7 @@ export function DuringPanel({
   const served = data?.meals.reduce((sum, meal) => sum + meal.served, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <KpiStrip
         label={t("phaseDuring")}
         items={[
@@ -212,20 +209,21 @@ export function DuringPanel({
                 getRowId={(row) => row.role}
                 loading={stats.loading}
                 error={error}
-                empty={{ title: t("noAttendanceData") }}
+                empty={{ title: t("noAttendanceData"), art: "chart" }}
                 renderMobileRow={(row) => (
-                  <div className="space-y-1">
-                    <p className="font-medium">{roleName(row.role)}</p>
-                    <p className="text-muted-foreground text-sm">
+                  <MobileRow title={roleName(row.role)} name={roleName(row.role)}>
+                    <span>
                       {t("columnExpected")}: {row.eligible}
-                    </p>
-                    <p className="text-muted-foreground text-sm">
-                      {t("accredited")}: {row.accredited} ({share(row.accredited, row.eligible)})
-                    </p>
-                    <p className="text-muted-foreground text-sm">
-                      {t("columnInside")}: {row.inside} ({share(row.inside, row.accredited)})
-                    </p>
-                  </div>
+                    </span>
+                    <span>
+                      {t("accredited")}:{" "}
+                      <Count value={row.accredited} of={share(row.accredited, row.eligible)} />
+                    </span>
+                    <span>
+                      {t("columnInside")}:{" "}
+                      <Count value={row.inside} of={share(row.inside, row.accredited)} />
+                    </span>
+                  </MobileRow>
                 )}
               />
               {hasData({ rows: charts.hourly, chartType: hourlyChart }) ? (
@@ -237,7 +235,7 @@ export function DuringPanel({
                   state={<Freshness kind={freshness} />}
                 />
               ) : (
-                <NoDataYet titles={[t("hourlyFlow")]} />
+                <NoDataYet />
               )}
             </div>
           ),
@@ -246,15 +244,12 @@ export function DuringPanel({
               columns={mealColumns}
               data={data?.meals ?? []}
               getRowId={(row) => String(row.activityId)}
-              onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: true })}
+              getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet") }}
+              empty={{ title: t("noMealScansYet"), art: "scanQr" }}
               renderMobileRow={(row) => (
-                <MobileLinkRow
-                  title={row.name}
-                  onOpen={() => setSelectedActivity({ id: row.activityId, meal: true })}
-                >
+                <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
                     {t("columnAte")}: {row.distinctPeople}
                   </span>
@@ -267,19 +262,20 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <p className="text-muted-foreground text-sm">{t("noActivityScansYet")}</p>
+              <EmptyState inline art="scanQr" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
                 columns={activityColumns}
+                empty={{ title: t("noActivityScansYet"), art: "scanQr" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}
                 error={error}
-                onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
+                getRowHref={(row) => `/logistics/stats/activities/${row.activityId}`}
                 renderMobileRow={(row) => (
                   <MobileLinkRow
                     title={row.name}
-                    onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
+                    href={`/logistics/stats/activities/${row.activityId}`}
                   >
                     <span>
                       {t("columnPeople")}: {row.attendees}
@@ -301,23 +297,14 @@ export function DuringPanel({
                 />
               </ChartPanel>
             ) : (
-              <NoDataYet titles={[t("projectsByChallenge")]} />
+              <NoDataYet />
             ),
         }}
-      />
-      <ActivityStatisticsDetail
-        selected={selectedActivity}
-        stats={data}
-        mealPlan={selectedActivity?.meal ? planByMeal.get(selectedActivity.id) : undefined}
-        connected={stats.connected}
-        error={stats.error}
-        onClose={() => setSelectedActivity(null)}
       />
     </div>
   );
 }
 
-/** A count with its share muted beside it; a zero or a share of nothing shows the count alone. */
 function Count({ value, of }: { value: number; of: string }) {
   return (
     <span className="tabular-nums">

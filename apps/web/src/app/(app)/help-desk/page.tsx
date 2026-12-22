@@ -2,25 +2,26 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { usePathname } from "next/navigation";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageLayout } from "@/components/common/page-layout";
-import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { HelpdeskError, useHelpdesk } from "@/components/help-desk/shared";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
-import type { HelpRequest } from "./model";
 import { PublishProfileNotice } from "./publish-profile-notice";
 import { RequestTable } from "./request-list";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "./shared";
 
 type RequestView = "help" | "mine";
 const MINE_PATH = "/api/helpdesk/requests/mine";
 const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
 const TEAM_PATH = "/api/helpdesk/inbox?scope=team";
 
-/** H64-H66: one personal workflow, also served at the published requests/inbox URLs. */
+/** H64-H66: also served at the published requests/inbox URLs. */
 export default function HelpdeskPage() {
   const { can, canAny, me } = useSessionContext();
   const { t } = useLocale();
@@ -60,7 +61,7 @@ export default function HelpdeskPage() {
     TEAM_PATH,
     allowed && helper,
   );
-  // Claimed first, then the waiting queue, then what was closed: the order of the mobile view.
+  // Same order as the mobile view.
   const resource =
     view === "help"
       ? {
@@ -88,9 +89,8 @@ export default function HelpdeskPage() {
     <div className="space-y-4">
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
-      {view === "help" ? <PublishProfileNotice /> : null}
       {resource.loading ? (
-        <HelpdeskLoading />
+        <RequestListLoading />
       ) : resource.data && view ? (
         <RequestTable
           key={view}
@@ -105,10 +105,18 @@ export default function HelpdeskPage() {
     </div>
   );
   return (
-    <PageLayout>
-      <HelpDeskSectionHeader />
+    <PageLayout width="workspace">
+      <HelpDeskSectionHeader actions={view === "help" ? <PublishProfileNotice compact /> : null} />
       {profile.error ? <HelpdeskError error={profile.error} retry={profile.reload} /> : null}
-      {view ? content : profile.loading ? <HelpdeskLoading /> : null}
+      {view ? content : profile.loading ? <RequestListLoading /> : null}
     </PageLayout>
+  );
+}
+
+function RequestListLoading() {
+  return (
+    <SkeletonRegion>
+      <SkeletonRows rows={5} meta />
+    </SkeletonRegion>
   );
 }

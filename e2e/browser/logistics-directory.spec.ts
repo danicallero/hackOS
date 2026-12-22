@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H22/H24: the narrow directory must expose each person's operational state before drill-down.
+// H22/H24
 test("logistics directory keeps each state visible on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -95,7 +95,7 @@ test("logistics directory keeps each state visible on narrow screens", async ({ 
   await page.goto("/users?view=accreditation");
   const person = page.getByRole("link", { name: /Alex Rivera/ });
   await expect(person).toBeVisible();
-  // One state per row: missing event access outranks being inside.
+  // Missing event access outranks being inside.
   for (const [name, label] of [
     [/Alex Rivera/, "No event access"],
     [/Sam Okafor/, "Inside"],

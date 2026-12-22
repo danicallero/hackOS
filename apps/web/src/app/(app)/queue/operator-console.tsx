@@ -1,14 +1,14 @@
 "use client";
 
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
@@ -31,15 +32,11 @@ type OperatorAction =
   | "absent"
   | "top";
 
-/**
- * The operator's default view is room-first. Normal communication stays
- * visible on the team row; exceptional queue changes stay in the overflow
- * menu so the room board remains easy to scan.
- */
 export function QueueOperatorConsole({
   rooms,
   canOperate,
   connected,
+  hasConnected = true,
   toolbar,
   above,
   onChanged,
@@ -47,9 +44,8 @@ export function QueueOperatorConsole({
   rooms: RoomView[];
   canOperate: boolean;
   connected: boolean;
-  /** The console's own controls at the live bar's end: search, arrival hints. */
+  hasConnected?: boolean;
   toolbar?: React.ReactNode;
-  /** Rendered between the live bar and the lanes, such as an open search. */
   above?: React.ReactNode;
   onChanged: () => void;
 }) {
@@ -135,22 +131,14 @@ export function QueueOperatorConsole({
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-(--page-section-gap)">
       <LiveBar
         className="flex-wrap"
         connected={connected}
-        action={
-          <>
-            {toolbar}
-            {pausedRooms.length > 0 && (
-              <Button variant="outline" asChild>
-                <Link href="/judging">{t("queueGoToRooms")}</Link>
-              </Button>
-            )}
-          </>
-        }
+        hasConnected={hasConnected}
+        action={toolbar}
       >
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
               <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
@@ -160,7 +148,7 @@ export function QueueOperatorConsole({
               <span
                 key={figure.id}
                 data-figure={figure.id}
-                className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+                className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
               >
                 <span className="text-muted-foreground">{figure.label}</span>
                 <span className="font-semibold tabular-nums">{figure.value}</span>
@@ -170,27 +158,54 @@ export function QueueOperatorConsole({
         </div>
       </LiveBar>
       {above}
-      <div className="grid gap-x-8 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
-        {[...activeRooms, ...pausedRooms].map((room) => (
-          <RoomLane
-            key={room.room.id}
-            room={room}
-            matchingEntryIds={matchingEntryIds}
-            canOperate={canOperate}
-            busy={busy}
-            onAction={runAction}
-            t={t}
-          />
-        ))}
-      </div>
+      {activeRooms.length > 0 && (
+        <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {activeRooms.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+        </LaneSection>
+      )}
+      {pausedRooms.length > 0 && (
+        <LaneSection
+          title={t("roomStatePaused")}
+          count={pausedRooms.length}
+          headingLevel={2}
+          action={
+            <Button variant="outline" size="xs" asChild>
+              <Link href="/judging">{t("queueOpenJudgingDesk")}</Link>
+            </Button>
+          }
+        >
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {pausedRooms.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+        </LaneSection>
+      )}
     </div>
   );
 }
 
-/**
- * One room as a T6 lane: its door, then its queue. Rooms start paused, so a
- * room never opened stays on the board beside the active ones (H35, #1675).
- */
+/** Rooms start paused, so a never-opened room stays on the board (H35, #1675). */
 function RoomLane({
   room,
   matchingEntryIds,
@@ -207,31 +222,26 @@ function RoomLane({
   t: Translate;
 }) {
   const { language } = useLocale();
+  const { name } = resolveRoom(room.room, language);
   const paused = Boolean(room.state?.is_paused);
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
   const queued = room.next.filter((entry) => matchingEntryIds.has(entry.id));
   const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
-    <section data-room={room.room.id} aria-label={room.room.name} className="min-w-0">
-      <div className="flex h-12 items-start justify-between gap-3">
+    <section data-room={room.room.id} aria-label={name} className="min-w-0">
+      <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
-            {room.room.name}
-          </h2>
-          <p
-            className="text-muted-foreground truncate text-[0.8125rem] leading-5"
-            title={queueName}
-          >
+          <h3 className="truncate text-base leading-6 font-semibold" title={name}>
+            {name}
+          </h3>
+          <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
             {queueName}
           </p>
         </div>
-        <StatusBadge tone={paused ? "warning" : "success"} className="shrink-0 text-sm leading-6">
-          {t(paused ? "roomStatePaused" : "roomStateActive")}
-        </StatusBadge>
       </div>
       <Lane className="mt-2">
-        <LaneSection title={t("judgingAtDoor")} count={called.length}>
+        <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
           <LaneRows
             entries={called}
             render={(entry) => (
@@ -246,7 +256,7 @@ function RoomLane({
             )}
           />
         </LaneSection>
-        <LaneSection title={t("judgingQueue")} count={queued.length}>
+        <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
           <LaneRows
             numbered
             entries={queued}
@@ -269,7 +279,6 @@ function RoomLane({
   );
 }
 
-/** The rows of a lane section, as on the judging desk: one line per team, actions at the end. */
 function LaneRows({
   entries,
   numbered = false,
@@ -281,7 +290,7 @@ function LaneRows({
 }) {
   const { t } = useLocale();
   if (entries.length === 0) {
-    return <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>;
+    return <EmptyLine>{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
     <ul className="divide-y divide-border/60">
@@ -290,7 +299,7 @@ function LaneRows({
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-sm font-medium" title={name}>
+              <p className="min-w-0 truncate type-label" title={name}>
                 {numbered && (
                   <span className="text-muted-foreground mr-2 tabular-nums">
                     {entry.position ?? index + 1}

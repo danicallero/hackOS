@@ -1,4 +1,4 @@
-<!-- Scan action (#966, H22/H25): radio waves for the NFC badge, like SF Symbol wave.3.right. -->
+<!-- #966, H22/H25: matches SF Symbol wave.3.right. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="18dp"
   android:height="18dp"

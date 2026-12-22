@@ -25,7 +25,7 @@ function setWindow(width: number, height: number) {
 
 type Box = { x: number; width: number };
 
-/** Horizontal layout of the host Views from the screen down to `testID` (column flow, stretch). */
+/** Assumes column flow with stretch. */
 function formBox(testID: string, contentWidth: number): Box {
   const chain = [];
   for (let node = screen.getByTestId(testID).parent; node; node = node.parent) {

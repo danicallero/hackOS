@@ -4,7 +4,6 @@ import es from "@hackos/shared/locales/es/web.json";
 import { describe, expect, it } from "vitest";
 import { decodeDestination, destinationOf, encodeDestination } from "./share-destination";
 
-/** Every route of the app, as a URL with sample dynamic segments. */
 const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
   recursive: true,
   encoding: "utf8",
@@ -17,8 +16,7 @@ const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
       .replace(/\[[^\]]+\]/g, "7"),
   );
 
-/** Screens whose link previews as the event itself. */
-const EVENT_SCREENS = ["", "/event", "/onboarding", "/tv", "/design-system"];
+const EVENT_SCREENS = ["", "/event", "/onboarding", "/tv"];
 
 describe("share destinations (H11)", () => {
   it("gives every route its own context", () => {
@@ -32,6 +30,15 @@ describe("share destinations (H11)", () => {
       if (destination.kind === "page") expect(es).toHaveProperty(destination.page);
       expect(decodeDestination(encodeDestination(destination))).toEqual(destination);
     }
+  });
+
+  it("keeps the design-system section, and drops one that does not exist", () => {
+    const section = destinationOf("/design-system", null, "button");
+    expect(encodeDestination(section)).toBe("design-system-button");
+    expect(decodeDestination("design-system-button")).toEqual(section);
+    expect(encodeDestination(destinationOf("/design-system", null, "Free text"))).toBe(
+      "design-system",
+    );
   });
 
   it.each([

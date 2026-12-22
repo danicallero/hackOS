@@ -112,7 +112,24 @@ reading.
 per person (GitHub login) and per team (project name) for commits, and for pull
 requests opened with how many were merged. Only activity inside the hacking
 window counts (`hacking_starts_at`/`hacking_ends_at`, else the event window).
+Each project row also carries `series` (commits per hour for the last 12 hours,
+oldest first) and `delta` (commits in the last hour minus the hour before),
+which the stock-board view draws as a trend line and a change arrow. `challenges`
+(up to 8, from `project_challenges`) carry their project count, commits and the
+same `series` and `delta`; a project in several challenges counts in each, and mandatory challenges (the
+ones for everyone) are left out of the ranking.
+Every project and person row carries an `id`, because names are not unique.
 Fixture projects are excluded. Select it on `/tv/control` as **GitHub activity**.
+
+`GET /api/tv/pulse` (same access and cache) feeds the pulse view: `totals`
+(commits, pull requests, merged, active teams), 24 equal `buckets` across the
+window (the last 24 hours in hourly buckets when the window is open) and
+`current`, the bucket containing now (null outside the window). Each bucket has
+its commits, pull requests, merged pull requests (by `merged_at`) and distinct
+active projects, which draw the mini charts under the live screen's figures.
+When the window is open, totals cover everything in it and buckets only the last
+24 hours. Totals and buckets include commits without a GitHub author, which the
+per-person ranking cannot. The response carries counts and timestamps only.
 
 Not covered: line counts, squashed-merge author attribution beyond GitHub's own
 login, and anti-gaming checks for empty or bulk commits.

@@ -3,22 +3,11 @@ import { EVENTS, REALTIME_LIMITS, SSE_TOPICS, type SseEnvelope } from "@hackos/s
 import client from "@prometheus-io/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
-import { ServiceUnavailableError, TooManyRequestsError } from "./errors.js";
-import { register } from "./metrics.js";
-import { laneForSseTopic, metricTopicForSse, type RequestLane } from "./request-lanes.js";
+import { ServiceUnavailableError, TooManyRequestsError } from "../runtime/errors.js";
+import { register } from "../runtime/metrics.js";
+import { laneForSseTopic, metricTopicForSse, type RequestLane } from "../runtime/request-lanes.js";
 import { invalidateSharedCache } from "./shared-cache.js";
 import { valkey, valkeySub } from "./valkey.js";
-
-/**
- * SSE hub (plan/03 Fase 0 contract, H41-H42). Publishers call `broadcast`;
- * every API instance relays via Valkey pub/sub (`sse:<namespace>:<topic>`) to its local
- * connections, so TVs and panels can hit any instance behind a balancer.
- *
- * Envelope ids are per-topic monotonic counters (Valkey INCR) so clients can
- * detect gaps after reconnect; SSE auto-reconnect + full-state refetch on the
- * consumer side is the recovery contract — this is why a backpressured
- * client is disconnected (below) rather than buffered indefinitely.
- */
 
 const CHANNEL_PREFIX = `sse:${config.SSE_NAMESPACE}:`;
 const SEQUENCE_RETENTION_SECONDS = 7 * 24 * 60 * 60;
@@ -434,7 +423,6 @@ function assertConnectionBudget(topics: readonly string[], clientCount: number):
   }
 }
 
-/** Clears the slow-client drain timer a closing reply no longer needs. */
 function consumeDisconnectReason(reply: FastifyReply, state: Multiplexed | undefined): string {
   const timer = draining.get(reply);
   if (timer) {
@@ -540,7 +528,6 @@ function localReplies(): Set<FastifyReply> {
   return replies;
 }
 
-/** End each stream cleanly at a random moment within `spreadMs`. */
 async function endStreams(
   spreadMs: number,
   onEnd: (reply: FastifyReply) => void = () => undefined,

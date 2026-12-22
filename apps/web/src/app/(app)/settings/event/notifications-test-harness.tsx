@@ -14,7 +14,6 @@ class StubResizeObserver {
   disconnect() {}
 }
 
-/** One mounted section per test: call `mount` before each and `unmount` after. */
 export function sectionHarness(element: (onDirtyChange: (dirty: boolean) => void) => ReactNode) {
   Object.assign(globalThis, {
     IS_REACT_ACT_ENVIRONMENT: true,

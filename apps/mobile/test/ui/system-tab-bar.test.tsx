@@ -1,7 +1,6 @@
 /**
- * H55 (#1360): with Liquid Glass the direct group is the system tab bar; a system
- * selection runs the same press as the hidden TabTrigger cell. The foldable column is the
- * system's too, and the overflow stands beside the glass wherever the bar centered it.
+ * H55 (#1360): a system tab selection must run the same press as the hidden
+ * TabTrigger cell.
  */
 
 jest.mock("@/modules/system-tab-bar", () => {

@@ -1,40 +1,27 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
-import { assignBadge, createActivity, createMeal, issueTicket } from "./fixtures.js";
+  assignBadge,
+  createActivity,
+  createMeal,
+  issueTicket,
+  replaceLostBadge,
+} from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let scanner: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   scanner = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("offline accreditation replay (H22, H25, H54)", () => {
   async function accredit(userId: number, badgeId: string, assignedAt?: Date) {
-    await issueTicket(userId).catch(() => undefined); // gives event access; a second call is a no-op for the test
     const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     return app.inject({
       method: "POST",
@@ -47,6 +34,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
   it("accepts a scan taken after an offline accreditation but before it synced", async () => {
     const meal = await createMeal();
     const uid = await createUser();
+    await issueTicket(uid);
     const assignedAt = new Date(Date.now() - 60 * 60_000);
     expect((await accredit(uid, "OFF-ACC-1", assignedAt)).statusCode).toBe(200);
 
@@ -75,6 +63,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
   it("still rejects a scan that predates the recorded assignment", async () => {
     const meal = await createMeal();
     const uid = await createUser();
+    await issueTicket(uid);
     expect((await accredit(uid, "OFF-ACC-2", new Date(Date.now() - 10 * 60_000))).statusCode).toBe(
       200,
     );
@@ -93,6 +82,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
 
   it("rejects an implausible assignment time", async () => {
     const uid = await createUser();
+    await issueTicket(uid);
     const future = await accredit(uid, "OFF-ACC-3", new Date(Date.now() + 60 * 60_000));
     expect(future.statusCode).toBe(400);
     const ancient = await accredit(uid, "OFF-ACC-3", new Date(Date.now() - 5 * 24 * 60 * 60_000));
@@ -109,8 +99,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
     const intended = await createUser({ name: "Intended" });
     const owner = await createUser({ name: "Real owner" });
     await assignBadge(owner, "OFF-ACC-4");
-    // The offline accreditation of the intended person was refused (409), so the
-    // scan taken against it must not credit the real owner.
+    await issueTicket(intended);
     expect((await accredit(intended, "OFF-ACC-4")).statusCode).toBe(409);
     const scan = await app.inject({
       method: "POST",
@@ -149,9 +138,7 @@ describe("H25 meals", () => {
     const uid = await createUser();
     const ticketToken = await issueTicket(uid);
     const { pool } = await import("../../src/db/pool.js");
-    const { scannerCredentialDigest } = await import(
-      "../../src/modules/logistics/credential-tombstones.js"
-    );
+    const { scannerCredentialDigest } = await import("../../src/lib/credential-tombstones.js");
     await pool.query(`INSERT INTO scanner_revoked_tickets (credential_digest) VALUES ($1)`, [
       scannerCredentialDigest("ticket", ticketToken),
     ]);
@@ -208,17 +195,8 @@ describe("H25 meals", () => {
     const meal = await createMeal();
     const uid = await createUser();
     await assignBadge(uid, "MB-REPLACED-OLD");
-    const { rotateBadge } = await import("../../src/modules/logistics/accreditation.js");
-    await rotateBadge(scanner, { userId: uid, newBadgeId: "MB-REPLACED-NEW", reason: "lost" });
-
+    const assignment = await replaceLostBadge(scanner, uid, "MB-REPLACED-NEW");
     const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query<{ badge_assigned_at: Date }>(
-      `SELECT badge_assigned_at FROM users WHERE id = $1`,
-      [uid],
-    );
-    const assignment = rows[0]?.badge_assigned_at;
-    expect(assignment).toBeInstanceOf(Date);
-    if (!assignment) throw new Error("Expected a badge assignment timestamp");
 
     const stale = await app.inject({
       method: "POST",
@@ -326,6 +304,111 @@ describe("H25 meals", () => {
     const { pool } = await import("../../src/db/pool.js");
     const logs = await pool.query(`SELECT * FROM activity_logs WHERE user_id = $1`, [uid]);
     expect(logs.rows).toHaveLength(1);
+  });
+});
+
+describe("scans taken offline on several devices (H25, H26, #1399)", () => {
+  async function post(actor: number, activityId: number, key: string, payload: object) {
+    return app.inject({
+      method: "POST",
+      url: `/api/activities/${activityId}/scan`,
+      headers: { ...asUser(actor), "idempotency-key": key },
+      payload,
+    });
+  }
+
+  async function logCount(userId: number): Promise<number> {
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM activity_logs WHERE user_id = $1`,
+      [userId],
+    );
+    return rows[0].n;
+  }
+
+  async function repeatAudits(userId: number) {
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `SELECT after FROM audit_log WHERE action = 'repeat_override' AND entity_id = $1`,
+      [String(userId)],
+    );
+    return rows.map((row) => row.after);
+  }
+
+  it("repeats the stored refusal for the same key and records the serving under a new one", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OFF-TWO");
+    const other = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    const scan = { badgeId: "OFF-TWO", deviceId: "phone-b", clientScanId: "b-1" };
+    expect((await post(other, meal, "a-1", { badgeId: "OFF-TWO" })).statusCode).toBe(200);
+
+    const refused = await post(scanner, meal, "b-1", scan);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.code).toBe("scan_repeat_unconfirmed");
+    const again = await post(scanner, meal, "b-1", scan);
+    expect(again.statusCode).toBe(409);
+    expect(again.headers["idempotency-replayed"]).toBe("true");
+    expect(await logCount(uid)).toBe(1);
+
+    const recorded = await post(scanner, meal, "b-1:1", {
+      ...scan,
+      allowRepeat: true,
+      takenOffline: true,
+    });
+    expect(recorded.statusCode).toBe(200);
+    expect(recorded.json()).toMatchObject({ registered: true, repeat: true, timesEaten: 2 });
+    expect(await repeatAudits(uid)).toEqual([
+      { activityId: meal, timesEaten: 2, takenOffline: true },
+    ]);
+  });
+
+  it("audits a repeat the operator confirmed without the offline mark", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OFF-CONFIRMED");
+    await post(scanner, meal, "c-1", { badgeId: "OFF-CONFIRMED" });
+    await post(scanner, meal, "c-2", { badgeId: "OFF-CONFIRMED", allowRepeat: true });
+    expect(await repeatAudits(uid)).toEqual([{ activityId: meal, timesEaten: 2 }]);
+  });
+
+  it("records one device scan once when two operators send it at the same time", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OFF-RELAY");
+    const other = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
+    const scan = {
+      badgeId: "OFF-RELAY",
+      allowRepeat: true,
+      deviceId: "phone-a",
+      clientScanId: "relay-1",
+    };
+    const sent = await Promise.all([
+      post(scanner, meal, "relay-1", scan),
+      post(other, meal, "relay-1", scan),
+    ]);
+    expect(sent.map((res) => res.statusCode)).toEqual([200, 200]);
+    expect(await logCount(uid)).toBe(1);
+    expect(await repeatAudits(uid)).toEqual([]);
+  });
+
+  it("refuses a device scan already recorded for someone else", async () => {
+    const meal = await createMeal();
+    const [first, second] = [await createUser(), await createUser()];
+    await assignBadge(first, "OFF-SRC-1");
+    await assignBadge(second, "OFF-SRC-2");
+    const source = { deviceId: "phone-a", clientScanId: "src-1" };
+    await post(scanner, meal, "src-1", { badgeId: "OFF-SRC-1", ...source });
+    const reused = await post(scanner, meal, "src-2", { badgeId: "OFF-SRC-2", ...source });
+    expect(reused.statusCode).toBe(409);
+    expect(reused.json().error.details.code).toBe("idempotency_payload_mismatch");
+    expect(await logCount(second)).toBe(0);
+  });
+
+  it("refuses half of a device scan identity", async () => {
+    const meal = await createMeal();
+    const half = await post(scanner, meal, "half", { badgeId: "X", deviceId: "phone-a" });
+    expect(half.statusCode).toBe(400);
   });
 });
 

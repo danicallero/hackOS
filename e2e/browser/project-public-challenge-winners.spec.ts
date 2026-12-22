@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "./fixtures";
 
-// H60: the public challenge page shows winners only once the published read returns them.
+// H60
 test("public challenge page shows published winners only after reveal", async ({ page }, info) => {
   let revealed = false;
   await page.addInitScript(() => {

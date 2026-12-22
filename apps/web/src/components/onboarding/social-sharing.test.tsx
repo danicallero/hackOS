@@ -24,6 +24,7 @@ import {
   eventTitle,
   fetchImage,
   linkedInShareUrl,
+  loadFonts,
   publicEventUrl,
   renderShareImage,
   SHARE_SIZES,
@@ -201,6 +202,18 @@ describe("caption and share links", () => {
   });
 });
 
+describe("loadFonts", () => {
+  it("still resolves a font stack and reports a failed load", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const load = vi.fn().mockRejectedValue(new Error("offline"));
+    Object.defineProperty(document, "fonts", { configurable: true, value: { load } });
+    await expect(loadFonts()).resolves.toBeTruthy();
+    expect(warn).toHaveBeenCalledWith("[share-card] fonts not loaded", expect.any(Error));
+    Reflect.deleteProperty(document, "fonts");
+    warn.mockRestore();
+  });
+});
+
 describe("drawShareCard", () => {
   it("draws the pass fields; role and date/place only when supplied", () => {
     const withAll = recordingContext();
@@ -282,7 +295,6 @@ describe("drawShareCard", () => {
     const without = recordingContext();
     drawShareCard(without.ctx, options());
     expect(texts(without.calls)).not.toContain("hackudc.com");
-    // Name appears on the poster and on the pass.
     expect(texts(without.calls).filter((t) => t === "Ada Lovelace").length).toBeGreaterThanOrEqual(
       2,
     );
@@ -435,10 +447,8 @@ describe("<SocialSharing />", () => {
   const button = (name: RegExp) =>
     [...container.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""));
   const chooseFormat = async (format: string) => {
-    const tab = [...container.querySelectorAll('[role="tab"]')].find((item) =>
-      item.getAttribute("id")?.endsWith(`-trigger-${format}`),
-    ) as HTMLElement;
-    await act(async () => userEvent.setup().click(tab));
+    const radio = container.querySelector(`input[type="radio"][value="${format}"]`) as HTMLElement;
+    await act(async () => userEvent.setup().click(radio));
   };
 
   it("hides the redundant visible title when the surrounding Wallet section names it", async () => {

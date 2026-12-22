@@ -7,23 +7,22 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { recordsToCsv, toCsv } from "../../lib/csv.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
+import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
+import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
+import { userUniversityIdSql } from "../../lib/user-university.js";
 import {
   AppError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from "../../lib/errors.js";
-import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
-import { likeTokens, matchesAllTokens } from "../../lib/like.js";
-import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
-import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
-import { userUniversityIdSql } from "../../lib/user-university.js";
-import { hasEventAccess } from "../identity/role.js";
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { allHours, userHours } from "../logistics/presence.js";
-import { ADMISSION_LETTER } from "./admission-letter.js";
+import { ADMISSION_LETTER, type CertificateLocale } from "./admission-letter.js";
 import {
-  type CertificateLocale,
   type CertificateSnapshot,
   type CertificateVariant,
   renderCertificatePdf,
@@ -40,10 +39,8 @@ import {
 } from "./types.js";
 
 /**
- * Event facts (name, dates, venue) of the edition this request acts on.
- * event_config holds the current edition's live settings; another edition
- * contributes its own name and dates (editions), keeping the venue and
- * timezone of the organisation's configuration (#1083, H8).
+ * #1083, H8: event_config holds only the current edition's settings; other editions supply their
+ * own name and dates but keep the organisation's venue and timezone.
  */
 const EVENT_INFO_SQL = `
   SELECT CASE WHEN e.event_key IS NULL OR e.event_key = COALESCE(ec.event_key, 'default')
@@ -57,9 +54,9 @@ const EVENT_INFO_SQL = `
     LEFT JOIN editions e ON e.event_key = current_edition()
    WHERE ec.id = 1`;
 
-/** #1083: the organization-wide certificate policy (one row). */
+/** #1083 */
 export interface CertificateSettings {
-  /** Verified venue hours needed for automatic issue; null switches it off. */
+  /** null switches automatic issue off. */
   minHours: number | null;
   minReviewHours: number | null;
   awardHours: number | null;
@@ -134,7 +131,6 @@ export async function updateSettings(
 
 export type EligibilityReason = "not_available" | "hours_not_met" | "review_required";
 
-/** Why a type cannot be issued to this person now, beyond the shared hours policy. */
 export type GateReason =
   | EligibilityReason
   | "event_not_ended"
@@ -147,7 +143,6 @@ export interface Eligibility {
   reviewRequired: boolean;
   approval: CertificateApproval | null;
   eligible: boolean;
-  /** Why not, when not eligible. */
   reason: EligibilityReason | null;
 }
 
@@ -204,7 +199,7 @@ function evaluate(
   };
 }
 
-/** #1083: serialize review decisions, issue and account removal on the subject. */
+/** #1083: serializes review decisions, issue and account removal on the subject. */
 async function lockPerson(client: pg.PoolClient, userId: number) {
   const { rows } = await client.query(
     `SELECT id FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL FOR UPDATE`,
@@ -267,14 +262,12 @@ export async function approveCertificateHours(
   return eligibilityFor(userId);
 }
 
-/** What the person's team has presented: any jury, a mandatory challenge, or these challenges. */
 interface Presentations {
   any: boolean;
   mandatory: boolean;
   challengeIds: Set<number>;
 }
 
-/** Teams that presented: their queue entry started or finished a presentation, per person. */
 async function presentationsFor(
   userIds: number[],
   db: pg.Pool | pg.PoolClient = pool,
@@ -315,7 +308,6 @@ async function presentationsOf(
   return (await presentationsFor([userId], db)).get(userId) ?? NO_PRESENTATIONS();
 }
 
-/** Facts typeGate would otherwise query, preloaded for a whole batch. */
 interface GateFacts {
   eventEndsAt: Date | null;
   presented: Presentations;
@@ -331,9 +323,8 @@ async function eventEndsAt(
 }
 
 /**
- * Requirements a type adds to the shared hours policy, for someone who is not
- * exempt: wait for the event to end, then presenting to the required jury. A
- * manual award (staff decided) stands in for the presentation, not for the wait.
+ * A manual award (staff decided) stands in for the presentation, not for the wait until the event
+ * ends.
  */
 async function typeGate(
   definition: CertificateType,
@@ -479,11 +470,9 @@ export interface CertificateRow {
   issuedAt: string;
   revokedAt: string | null;
   revokedReason: string | null;
-  /** Replaced by a newer certificate; still valid as issued. */
   supersededAt: string | null;
-  /** Attendance changed since this one was issued (only computed when listing a person's documents). */
+  /** Only computed when listing a person's documents. */
   outdated: boolean;
-  /** Edition the certificate was issued in. */
   edition: { eventKey: string; name: string };
 }
 
@@ -532,13 +521,11 @@ interface IssueOptions {
   documentKind?: "dni_nie" | "passport";
   documentNumber?: string;
   includeIdentification?: boolean;
-  /** Replace the current certificate when what it states has changed. */
   refresh?: boolean;
-  /** Batch reads shared by a bulk run; the locked rows are still re-read per person. */
+  /** The locked rows are still re-read per person. */
   preloaded?: BulkRecipient;
 }
 
-/** Everything a bulk run reads once for one recipient instead of inside each transaction. */
 interface BulkRecipient {
   definition: CertificateType;
   hours: number;
@@ -550,7 +537,6 @@ interface BulkRecipient {
   gate: GateFacts;
 }
 
-/** What a legacy attendance variant states: hours for `hours`, the list for `activities`. */
 function sameStatedFacts(
   before: Partial<CertificateSnapshot>,
   after: CertificateSnapshot,
@@ -565,7 +551,6 @@ function sameStatedFacts(
   return true;
 }
 
-/** Non-meal activities the person has a scan for, named in the document's language. */
 async function attendedActivities(
   db: pg.Pool | pg.PoolClient,
   userId: number | null,
@@ -575,7 +560,6 @@ async function attendedActivities(
   return (await attendedActivitiesFor(db, [userId], locale)).get(userId) ?? [];
 }
 
-/** The same lists for many people in one query. */
 async function attendedActivitiesFor(
   db: pg.Pool | pg.PoolClient,
   userIds: number[],
@@ -600,7 +584,7 @@ async function attendedActivitiesFor(
   return result;
 }
 
-/** Locks the type row and drops a bulk preload when the type was edited since it was read. */
+/** A bulk preload is stale once the type has been edited since it was read. */
 async function lockedDefinition(
   client: pg.PoolClient,
   opts: IssueOptions,
@@ -683,7 +667,6 @@ async function storedDniFor(
   return rows[0]?.dni;
 }
 
-/** Hours the document states, after the attendance policy and exemption are applied. */
 async function attendanceHours(
   settings: CertificateSettings,
   definition: CertificateType,
@@ -755,7 +738,6 @@ function stampPolicyFlags(
   snapshot.attendancePolicy = definition.attendancePolicy;
 }
 
-/** Freezes the type's wording and policy flags onto the snapshot the document is drawn from. */
 export function stampWording(
   snapshot: CertificateSnapshot,
   definition: CertificateType,
@@ -789,7 +771,6 @@ export function stampWording(
   if (!definition.attendancePolicy && opts.hours > 0) snapshot.certifiedAward = true;
 }
 
-/** An unchanged live document is returned as is; a changed one is superseded and audited. */
 async function reuseOrSupersedeLive(
   client: pg.PoolClient,
   opts: IssueOptions,
@@ -863,7 +844,6 @@ async function assertTypeGateMet(
 ): Promise<void> {
   if (opts.userId == null) return;
   const gate = await typeGate(definition, opts.userId, client, hasApproval, pre?.gate);
-  // Staff may skip these requirements for one person by giving a reason.
   const staffOverride = opts.source === "staff" && opts.overrideReason;
   if (gate && !staffOverride) throw reasonError(gate);
 }
@@ -910,7 +890,6 @@ async function readLiveCertificate(
   return toRow(rows[0]);
 }
 
-/** The partial unique index makes concurrent requests converge on one live row. */
 async function insertOrReadLive(
   client: pg.PoolClient,
   opts: IssueOptions,
@@ -963,10 +942,7 @@ async function insertOrReadLive(
   return { ...toRow(rows[0]), created: true };
 }
 
-/**
- * Inserts the certificate, or returns the live one for the same person and
- * variant and language (the partial unique index makes concurrent requests converge).
- */
+/** The partial unique index makes concurrent requests converge on one live row. */
 async function insertCertificate(
   opts: IssueOptions,
 ): Promise<CertificateRow & { created: boolean }> {
@@ -1001,7 +977,7 @@ async function insertCertificate(
   });
 }
 
-/** A participant requests their own certificate (#1083). */
+/** #1083 */
 export async function issueForSelf(
   userId: number,
   variant: CertificateVariant,
@@ -1014,7 +990,6 @@ export async function issueForSelf(
   if (definition.audienceRoleIds == null && !(await hasEventAccess(pool, userId))) {
     throw new ForbiddenError("Certificates are only available to event attendees");
   }
-  // The type's requirements are enforced inside the issuing transaction.
   return insertCertificate({
     userId,
     variant: definition.legacyVariant === "accepted_spot" ? "participation" : variant,
@@ -1041,10 +1016,6 @@ function assertStaffAwardJustified(
   }
 }
 
-/**
- * Staff issue one certificate. Below the policy an override reason is
- * required, and the override is audited with it.
- */
 export async function issueForStaff(
   actorId: number,
   input: {
@@ -1073,7 +1044,6 @@ export async function issueForStaff(
   });
 }
 
-/** Reasons that leave one person out of a bulk run without stopping it. */
 const SKIPPED_IN_BULK = new Set<string>([
   ERROR_REASONS.CERTIFICATE_NO_ACTIVITIES,
   ERROR_REASONS.CERTIFICATE_EVENT_NOT_ENDED,
@@ -1081,7 +1051,6 @@ const SKIPPED_IN_BULK = new Set<string>([
   ERROR_REASONS.CERTIFICATE_DEMO_JURY_REQUIRED,
 ]);
 
-/** Reads for the whole batch in set-based queries; each issuance then only re-reads what it locks. */
 async function preloadBulk(
   userIds: number[],
   hoursByUser: Map<number, number>,
@@ -1134,7 +1103,6 @@ function gateFactsFor(
   };
 }
 
-/** Which of these people hold any of the given roles. */
 async function roleHolders(userIds: number[], roleIds: number[] | null): Promise<Set<number>> {
   if (!roleIds?.length) return new Set();
   const { rows } = await pool.query<{ user_id: number }>(
@@ -1146,7 +1114,6 @@ async function roleHolders(userIds: number[], roleIds: number[] | null): Promise
   return new Set(rows.map((row) => row.user_id));
 }
 
-/** Issues the variant to everyone who meets the policy; already issued ones are skipped. */
 export async function issueInBulk(
   actorId: number,
   variant: CertificateVariant,
@@ -1171,7 +1138,7 @@ export async function issueInBulk(
       continue;
     }
     try {
-      // Each person is still issued in their own transaction, so one skip never undoes another.
+      // One transaction per person, so one skip never undoes another.
       const result = await insertCertificate({
         userId: person.userId,
         variant,
@@ -1184,7 +1151,6 @@ export async function issueInBulk(
       if (result.created) issued++;
       else existing++;
     } catch (err) {
-      // Not available to this person yet; the rest of the batch still goes out.
       if (err instanceof ConflictError && SKIPPED_IN_BULK.has(err.details?.code as string)) {
         skipped++;
         continue;
@@ -1227,7 +1193,7 @@ export async function revokeCertificate(
   });
 }
 
-/** H8: staff reach a certificate through the viewed edition only; others answer 404. */
+/** H8: other editions' certificates answer 404. */
 export async function assertCertificateInViewedEdition(id: number): Promise<void> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM attendance_certificates WHERE id = $1 AND event_key = current_edition()`,
@@ -1242,7 +1208,6 @@ export async function listForUser(userId: number): Promise<CertificateRow[]> {
     [userId],
   );
   const certificates = rows.map(toRow);
-  // Flag current attendance documents whose stated hours or activities no longer match.
   const scoped = (await pool.query<{ event_key: string }>(`SELECT current_edition() AS event_key`))
     .rows[0]?.event_key;
   const candidates = rows.filter(
@@ -1277,7 +1242,7 @@ export async function listForUser(userId: number): Promise<CertificateRow[]> {
   return certificates;
 }
 
-/** The id behind a verification code (any edition, closed ones included). */
+/** Not scoped by edition: closed editions included. */
 export async function certificateIdByCode(code: string): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
     `SELECT id FROM attendance_certificates WHERE code = $1`,
@@ -1287,7 +1252,6 @@ export async function certificateIdByCode(code: string): Promise<number> {
   return rows[0].id;
 }
 
-/** The certificate's owner, for access checks. */
 export async function certificateOwner(id: number): Promise<number | null> {
   const { rows } = await pool.query<{ user_id: number | null }>(
     `SELECT user_id FROM attendance_certificates WHERE id = $1`,
@@ -1300,10 +1264,8 @@ export async function certificateOwner(id: number): Promise<number | null> {
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /**
- * The certificate's single PDF copy (#1083). The first request renders it,
- * stamps the verification footer and stores it with its SHA-256; every later
- * request, owner, staff or public viewer, receives the same bytes. A copy that
- * no longer matches its hash is never served. Revocation drops the copy (trigger).
+ * #1083: every requester receives the same stored bytes; a copy that no longer matches its hash is
+ * never served. Revocation drops the copy (database trigger).
  */
 export async function renderCertificate(
   id: number,
@@ -1330,10 +1292,9 @@ export async function renderCertificate(
   if (first[0].pdf) return stored(first[0]);
 
   return withTransaction(async (client) => {
-    // The stored copy of a closed edition's certificate is still generated on
-    // first use: closing never invalidates a certificate (H8).
+    // H8: closing an edition never invalidates a certificate, so the first copy may still be
+    // generated.
     await withClosedEditionWrites(client, async () => undefined);
-    // Concurrent first downloads converge on one generated copy.
     const { rows } = await client.query(
       `SELECT ${columns}, COALESCE(c.recipient_document_number,u.dni) AS dni
          FROM attendance_certificates c LEFT JOIN users u ON u.id = c.user_id
@@ -1384,20 +1345,18 @@ export interface Verification {
   eventName: string | null;
   eventStartsAt: string | null;
   eventEndsAt: string | null;
-  /** Only documents that state certified hours (see `statesHours`) expose them. */
   hours: number | null;
-  /** SHA-256 and generation time of the stored copy; null until it is first downloaded or once revoked. */
+  /** Null until first downloaded, or once revoked. */
   sha256: string | null;
   generatedAt: string | null;
-  /** A newer certificate replaced this one; it remains valid as issued. */
+  /** A superseded certificate remains valid as issued. */
   supersededAt: string | null;
-  /** Edition the certificate was issued in. */
   edition: { eventKey: string; name: string };
 }
 
-/** Public verification by code: never the DNI, and no personal data once revoked. Generates the stored copy when none exists yet. */
+/** Public: never the DNI, and no personal data once revoked. */
 export async function verifyCode(code: string): Promise<Verification> {
-  // A valid certificate always has its copy: the fingerprint is part of what is verified.
+  // The fingerprint is part of what is verified, so a valid certificate needs its copy.
   const { rows: pending } = await pool.query(
     `SELECT id FROM attendance_certificates WHERE code = $1 AND revoked_at IS NULL AND pdf IS NULL`,
     [code],
@@ -1446,7 +1405,6 @@ function verificationFromRow(row: Record<string, unknown>): Verification {
   };
 }
 
-/** Which stored copy has this fingerprint, answered like a verification by its code. */
 export async function verifyByHash(sha256: string): Promise<Verification & { code: string }> {
   const { rows } = await pool.query(
     `SELECT code FROM attendance_certificates WHERE pdf_sha256 = $1 AND revoked_at IS NULL LIMIT 1`,
@@ -1491,7 +1449,7 @@ const participantStatusMatches: Record<
   all: () => true,
 };
 
-/** #1083: real event attendees, including people whose attendance needs review. */
+/** #1083: includes people whose attendance needs review. */
 export async function certificateParticipants(
   actorId: number,
   universityId?: number,
@@ -1500,9 +1458,8 @@ export async function certificateParticipants(
 }
 
 /**
- * #1083: one page of the roster. Eligibility derives from secured presence hours, so status,
- * sort and counts are resolved over the whole university-scoped roster before slicing;
- * `total` counts the set after search and status, `counts` the roster by status after search.
+ * #1083: eligibility derives from presence hours, so status filter, sort and counts must be
+ * resolved over the whole roster before slicing.
  */
 export async function certificateParticipantsPage(
   actorId: number,
@@ -1696,7 +1653,7 @@ export async function exportCertificateParticipants(
   return csv;
 }
 
-/** Wraps a pool so identical read queries made through it run once (callers must only read). */
+/** Callers must only read through this. */
 function memoizedReads(db: pg.Pool): pg.Pool {
   const cache = new Map<string, Promise<unknown>>();
   return {
@@ -1713,11 +1670,9 @@ function memoizedReads(db: pg.Pool): pg.Pool {
   } as unknown as pg.Pool;
 }
 
-/** The types this person can be issued, each with why not yet (null when available now). */
 export async function availableCertificateTypes(userId: number, self: boolean) {
   const types = await listCertificateTypes();
-  // The per-type checks repeat the same user-wide reads (event access, event
-  // end, presentations); share one result per distinct query within this call.
+  // The per-type checks repeat the same user-wide reads.
   const reads = memoizedReads(pool);
   const roleIds = await activeRoleIds(userId, reads);
   const matches = await Promise.all(
@@ -1767,7 +1722,6 @@ function assertConfiguredRequest(definition: CertificateType, input: ConfiguredI
     );
 }
 
-/** The hours a staff-issued document states, and the manual approval backing them. */
 async function configuredAttendance(
   actorId: number,
   definition: CertificateType,

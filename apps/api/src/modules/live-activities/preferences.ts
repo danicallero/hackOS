@@ -4,27 +4,15 @@ import type {
   MyLiveActivityPreferences,
 } from "@hackos/shared/live-activities";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { LIVE_ACTIVITY_REQUIRED_CAPABILITY } from "./settings.js";
 
 /**
- * A user's own per-kind Live Activity choice (#966; H38, H25, H59, H19, H22).
- * Organizers decide which kinds exist and for whom; the user may then turn
- * off any kind they receive. Stored per user as opt-outs
- * (`live_activity_kind_opt_outs`), which `candidates.ts` drops, so the worker
- * ends running sessions of a turned-off kind and never starts them again.
- *
- * The user may also reorder their kinds (`live_activity_kind_orders`): their
- * order, not the organizer priority, decides which kinds win a device's
- * `maxConcurrent` slots for them. Only a customized order is stored (R018);
- * no row means the organizer order, which keeps following organizer changes.
+ * #966: stored as opt-outs, plus the user's kind order only when customized (R018), so no order
+ * keeps following organizer changes.
  */
 
-/**
- * Sort key of `kind` for one user: the kinds in their own `order` first, in
- * that order, then every other kind by its organizer rank (`organizerRank`,
- * 0 = highest). Without an order, the organizer rank alone.
- */
+/** 0 = highest. */
 export function userKindRank(
   kind: LiveActivityConfigKind,
   organizerRank: number,
@@ -34,7 +22,6 @@ export function userKindRank(
   return position >= 0 ? position : 100 + organizerRank;
 }
 
-/** `kinds` (in organizer order) sorted by the user's `order`. */
 function inUserOrder(
   kinds: LiveActivityConfigKind[],
   order: readonly LiveActivityConfigKind[] | null,
@@ -54,13 +41,7 @@ async function readKindOrder(
   return rows[0]?.kinds ?? null;
 }
 
-/**
- * The kinds `userId` may receive, in priority order: enabled, allowed for one
- * of the user's (non-deleted) roles, and with the kind's capability gate
- * (plus event access for the deadline) — the same static gates as
- * `candidatesFor`. Data gates (a queue entry, a schedule audience, an open
- * window) are not applied: the choice holds before the moment arrives.
- */
+/** Data gates are not applied: the choice holds before the moment arrives. */
 async function availableKinds(userId: number, db: Queryable): Promise<LiveActivityConfigKind[]> {
   const { rows } = await db.query<{
     kind: LiveActivityConfigKind;
@@ -110,19 +91,13 @@ export async function readLiveActivityPreferences(
 
 export interface LiveActivityPreferenceChanges {
   kinds?: { kind: LiveActivityConfigKind; enabled: boolean }[];
-  /** The user's order, highest first; `null` resets to the organizer order. */
+  /** `null` resets to the organizer order. */
   order?: LiveActivityConfigKind[] | null;
 }
 
 /**
- * Sets the listed kinds on or off; unlisted kinds keep their choice. A kind
- * the user is not entitled to may be stored too: it is invisible until the
- * entitlement returns, and then it keeps the user's choice.
- *
- * `order` replaces the user's order. Kinds they do not receive are dropped,
- * and an order that ranks their kinds exactly as organizers do is stored as
- * no order, so it keeps following the organizer default. The user row lock
- * serializes concurrent saves; the last one wins whole.
+ * A kind the user is not entitled to is stored too and applies if the entitlement returns. An
+ * order matching the organizer's is stored as none. The user row lock serializes saves.
  */
 export async function saveLiveActivityPreferences(
   userId: number,

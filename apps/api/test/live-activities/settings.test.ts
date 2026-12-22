@@ -11,7 +11,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/** #966 organizer configuration of Live Activity kinds (H8, H53). */
+/** #966, H8, H53 */
 
 let app: App;
 
@@ -103,7 +103,7 @@ describe("Live Activity settings routes", () => {
       requiredCapability: CAPABILITIES.ACTIVITY_SCAN,
     });
 
-    // A full permutation in one save (the unique priority is deferred).
+    // The unique priority constraint is deferred.
     const reversed = [...order].reverse();
     const second = await put(admin, body(reversed, [attendees]));
     expect(second.statusCode).toBe(200);
@@ -145,7 +145,6 @@ describe("Live Activity settings routes", () => {
       leadMinutesCustom: false,
     });
 
-    // Omitting it keeps the default and stores nothing.
     expect((await put(admin, body(LIVE_ACTIVITY_CONFIG_KINDS))).statusCode).toBe(200);
     expect(await storedLead()).toBeNull();
 
@@ -153,7 +152,6 @@ describe("Live Activity settings routes", () => {
     expect(saved.statusCode).toBe(200);
     expect(saved.json()).toMatchObject({ leadMinutes: 45, leadMinutesCustom: true });
     expect(await storedLead()).toBe(45);
-    // A later save without the field leaves the override alone.
     await put(admin, body(LIVE_ACTIVITY_CONFIG_KINDS));
     expect(await storedLead()).toBe(45);
 
@@ -164,7 +162,6 @@ describe("Live Activity settings routes", () => {
     expect(rows[1].before.leadMinutes).toBe(config.LIVE_ACTIVITY_LEAD_MINUTES);
     expect(rows[1].after.leadMinutes).toBe(45);
 
-    // Back to the deployment default: by null, or by typing the default itself.
     const reset = await put(admin, { ...body(LIVE_ACTIVITY_CONFIG_KINDS), leadMinutes: null });
     expect(reset.json()).toMatchObject({
       leadMinutes: config.LIVE_ACTIVITY_LEAD_MINUTES,
@@ -231,11 +228,10 @@ describe("Live Activity settings routes", () => {
       },
     });
 
-    // Omitting `timings` stores nothing.
     expect((await put(admin, body(LIVE_ACTIVITY_CONFIG_KINDS))).statusCode).toBe(200);
     expect(await storedRow()).toEqual({ dl: null, dc: null, al: null, at: null });
 
-    // Two fields saved leave the other columns null (R018).
+    // R018
     const saved = await put(admin, {
       ...body(LIVE_ACTIVITY_CONFIG_KINDS),
       timings: { deadlineClosing: 30, accreditationLead: 90 },
@@ -249,7 +245,6 @@ describe("Live Activity settings routes", () => {
     });
     expect(await storedRow()).toEqual({ dl: null, dc: 30, al: 90, at: null });
 
-    // A later save without a key keeps it; the default itself or null clears it.
     await put(admin, { ...body(LIVE_ACTIVITY_CONFIG_KINDS), timings: { deadlineLead: 200 } });
     expect(await storedRow()).toEqual({ dl: 200, dc: 30, al: 90, at: null });
     await put(admin, {

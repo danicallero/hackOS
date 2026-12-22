@@ -44,3 +44,20 @@ it("allows keyboard users to clear a date and associates both date and time with
     host.remove();
   }
 });
+
+it("bounds the time on a suggested boundary day before anything is stored", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() =>
+    root.render(
+      <DateTimeInput
+        value=""
+        suggestedDate="2026-11-01"
+        min="2026-11-01T09:00"
+        onChange={vi.fn()}
+      />,
+    ),
+  );
+  expect(host.querySelector<HTMLInputElement>('input[type="time"]')?.min).toBe("09:00");
+  act(() => root.unmount());
+});

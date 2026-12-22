@@ -2,24 +2,11 @@ import { pool, type Queryable } from "../../db/pool.js";
 import { GROUP_SIBLING_CHALLENGE_IDS_SQL } from "./groups.js";
 
 /**
- * "Has anyone actually been judged yet?" — the single question behind every
- * lock on this surface (H46).
- *
- * The judging form and the shared-vs-per-challenge choice both stay editable
- * for as long as changing them cannot invalidate an answer somebody already
- * gave. That moment is the **first submitted evaluation**, not the scheduled
- * start of judging and not the generation of a queue: an event whose queues
- * are built and whose teams are lining up has nothing to lose from a
- * corrected question or a merge, and organizers routinely fix both in the
- * last minutes before the first team walks in.
- *
- * Scope is the **queue group**, because that is what a judging form belongs
- * to: once one challenge of a shared queue has an evaluation, the merged form
- * behind it is frozen for all of them.
- *
- * "Evaluated" is a submitted `attempt_review`, or a `completed` queue entry —
- * the second covers a presentation an operator closed by hand without the
- * panel writing a review.
+ * H46: the judging form and the shared-vs-per-challenge choice stay editable until the
+ * first submitted evaluation, not the scheduled start: organizers routinely fix both just
+ * before the first team walks in. The scope is the queue group, which a judging form
+ * belongs to. A `completed` entry also counts, for presentations closed by hand without a
+ * review.
  */
 export async function evaluationStarted(client: Queryable, challengeId: number): Promise<boolean> {
   const { rows } = await client.query(
@@ -34,7 +21,6 @@ export async function evaluationStarted(client: Queryable, challengeId: number):
   return rows.length > 0;
 }
 
-/** {@link evaluationStarted} for a whole set of challenges at once. */
 export async function anyEvaluationStarted(
   client: Queryable,
   challengeIds: number[],
@@ -53,12 +39,9 @@ export async function anyEvaluationStarted(
 }
 
 /**
- * Lock every queue entry whose evaluation could freeze the named challenges.
- * Queue-group configuration takes its group locks first and these entry locks
- * second; evaluation submission follows the same order via
- * {@link lockQueueGroupForEntry}. Once this returns, the following
- * `anyEvaluationStarted` check cannot become stale before the transaction
- * commits (H46, plan/07 §2).
+ * H46, plan/07 §2: queue-group configuration takes group locks then these entry locks,
+ * the same order as evaluation submission (`lockQueueGroupForEntry`), so the following
+ * `anyEvaluationStarted` check cannot go stale before commit.
  */
 export async function lockEvaluationEntriesForChallenges(
   client: Queryable,
@@ -75,7 +58,6 @@ export async function lockEvaluationEntriesForChallenges(
   );
 }
 
-/** Lock every entry currently belonging to one queue group, in id order. */
 export async function lockEvaluationEntriesForGroup(
   client: Queryable,
   queueGroupId: number,
@@ -92,12 +74,8 @@ export async function lockEvaluationEntriesForGroup(
 }
 
 /**
- * Lock the queue group that owns an entry before the entry itself is locked.
- *
- * A concurrent merge may move the challenge and delete its former group while
- * this statement waits. PostgreSQL can then return no row from the original
- * snapshot, so retry once with a fresh statement snapshot to lock the new
- * group. A missing entry is left for the caller's normal not-found check.
+ * A concurrent merge may delete the former group while this waits, returning no row from
+ * the old snapshot, hence the single retry. A missing entry is the caller's not-found check.
  */
 export async function lockQueueGroupForEntry(client: Queryable, entryId: number): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -114,11 +92,6 @@ export async function lockQueueGroupForEntry(client: Queryable, entryId: number)
   }
 }
 
-/**
- * Whether a challenge's judging panel may still be edited. Replaces the old
- * schedule-time lock: a panel freezes when its queue has produced its first
- * evaluation, whenever that happens to be.
- */
 export function challengePanelLocked(challengeId: number): Promise<boolean> {
   return evaluationStarted(pool, challengeId);
 }

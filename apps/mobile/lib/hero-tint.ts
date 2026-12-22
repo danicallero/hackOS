@@ -39,7 +39,6 @@ export function heroTint(
   // roughly half strength: judge contrast there, not at the top edge.
   const strength = alpha * 0.5;
   const shown = tint.map((v) => Math.round(v * strength + ground * (1 - strength))) as RGB;
-  // Contrast against white vs black text: pick the better one.
   const foreground = luminance(shown) > 0.179 ? "black" : "white";
   const [r, g, b] = tint;
   return {

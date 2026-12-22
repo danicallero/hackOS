@@ -41,10 +41,8 @@ function useRowHeight() {
 }
 
 /**
- * #966 (H38, H25, H59, H19, H22): Notifications → Live Activities. The kinds
- * this account receives, each with its switch, in the person's own priority
- * order: drag a row's handle (or use the VoiceOver move actions) to decide
- * which kinds take the device's few slots first.
+ * #966 (H38, H25, H59, H19, H22): the person's priority order decides which kinds take the device's
+ * few slots first.
  */
 export function LiveActivityKindsScreen() {
   const { t } = useLocale();

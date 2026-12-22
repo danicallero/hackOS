@@ -5,13 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 
-/**
- * Schedule categories come from one registry (@hackos/shared/activity-kinds)
- * so the API, web and mobile can't drift apart. These tests pin the API half
- * of that contract: only registry ids are writable, meal-ness is decided by
- * the registry's `scan` field (not a hardcoded 'meal'), and the mirrored
- * scanner activity carries the same category (H25, H26, H48).
- */
+/** H25, H26, H48 */
 
 let app: App;
 let manager: number;
@@ -46,8 +40,7 @@ function create(type: string | null) {
       type,
       startsAt: start.toISOString(),
       endsAt: new Date(start.getTime() + 60 * 60_000).toISOString(),
-      // Meals are forced scannable, and a scannable item must be
-      // participant-visible (H59) — tag every item so the kinds are comparable.
+      // H59: meals are forced scannable, and scannable items must be participant-visible.
       audiences: [],
     },
   });
@@ -61,7 +54,6 @@ describe("schedule categories (shared activity-kind registry)", () => {
       expect(res.statusCode, `kind ${kind}`).toBe(201);
       const item = res.json() as { id: number; type: string; requiresScan: boolean };
       expect(item.type).toBe(kind);
-      // Meal-ness is the registry's `scan` field, never a hardcoded 'meal'.
       expect(item.requiresScan).toBe(MEAL_ACTIVITY_KINDS.includes(kind));
 
       const { rows } = await pool.query(
