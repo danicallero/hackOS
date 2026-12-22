@@ -794,14 +794,90 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 85%. */
+/* H12: two swells. The boat tilts on the slopes and levels at the crest and the trough. */
+@keyframes ship-heave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12.5%,
+  62.5% {
+    translate: 0 -5px;
+  }
+  37.5%,
+  87.5% {
+    translate: 0 4px;
+  }
+}
+@keyframes ship-pitch {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25%,
+  75% {
+    rotate: 6deg;
+  }
+  50% {
+    rotate: -6deg;
+  }
+}
+@keyframes ship-wave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25%,
+  75% {
+    translate: 7px 1px;
+  }
+  50% {
+    translate: -7px -1px;
+  }
+}
+@keyframes ship-flag {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: skewY(-9deg) scaleX(0.96);
+  }
+  75% {
+    transform: skewY(7deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ship {
+    transform-origin: 60px 80px;
+    animation:
+      ship-heave 4s ease-in-out,
+      ship-pitch 4s ease-in-out;
+  }
+  .ship-wave {
+    animation: ship-wave 4s ease-in-out;
+  }
+  .ship-wave-back {
+    animation: ship-wave 4s ease-in-out -0.7s;
+  }
+  .ship-flag {
+    transform-origin: 99px 0;
+    animation: ship-flag 0.8s ease-in-out 5;
+  }
+  .ship-flag-tail {
+    transform-origin: 141px 0;
+    animation: ship-flag 0.8s ease-in-out 0.16s 5;
+  }
+}
+
+/* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
 @keyframes celebration {
   0%,
   100% {
     opacity: 0;
   }
-  8%,
-  85% {
+  6%,
+  89% {
     opacity: 1;
   }
 }
@@ -820,7 +896,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 .celebration {
-  animation: celebration 2.8s linear forwards;
+  animation: celebration 3.8s linear forwards;
 }
 @media (prefers-reduced-motion: no-preference) {
   .celebration-art {
@@ -866,7 +942,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 .confetti-burst-piece {
-  animation: confetti-burst 2.2s both;
+  animation: confetti-burst 3s both;
 }
 .confetti-piece {
   animation-name: confetti-fall;

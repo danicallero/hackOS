@@ -732,7 +732,7 @@ The `EmptyState` and `PageState` contract is in
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `queue` and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `ship`, `queue` and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
   nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
@@ -748,8 +748,8 @@ The `EmptyState` and `PageState` contract is in
   for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they gave up, `inbox` for a
   draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party
   blower unrolls twice and rests; with reduced motion it is still.
-- `Celebration` (`components/common/celebration.tsx`) covers the screen for under three seconds
-  right after a milestone, then fades out: a project just submitted (H20). A click or key skips it,
+- `Celebration` (`components/common/celebration.tsx`) covers the screen for under four seconds
+  right after a milestone, then fades out: `ship` for an application just submitted (H12) and `party` for a project (H20). A click or key skips it,
   and reloading never brings it back. With reduced motion it only fades.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 // H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
@@ -70,6 +71,7 @@ export default function MyApplicationDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [acting, setActing] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
   const [submissionNotice, setSubmissionNotice] = useState(false);
   const [waitlistAck, setWaitlistAck] = useState(false);
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
@@ -300,6 +302,7 @@ export default function MyApplicationDetailPage() {
       setDecisionSender(res.decision_sender);
       setJoinedWaitlist(res.response.status === "waitlist");
       setSubmissionNotice(true);
+      setJustSubmitted(true);
     } catch (err) {
       setSaveState("error");
       // H11: the form became a waitlist mid-fill; reload so nobody joins one without being warned.
@@ -585,6 +588,14 @@ export default function MyApplicationDetailPage() {
         onOpenChange={setWithdrawOpen}
         onConfirm={withdraw}
       />
+      {justSubmitted && (
+        <Celebration
+          art="ship"
+          title={t("applicationSubmittedTitle")}
+          description={t("applicationSubmittedShore")}
+          onDone={() => setJustSubmitted(false)}
+        />
+      )}
     </PageLayout>
   );
 }

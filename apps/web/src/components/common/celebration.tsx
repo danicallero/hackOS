@@ -6,10 +6,20 @@ import { ConfettiBurst } from "@/components/common/confetti";
 import { EmptyArt } from "@/components/common/empty-art";
 
 /** Where `celebration` in globals.css starts to fade out. */
-const FADE_OUT_AT = 0.85;
+const FADE_OUT_AT = 0.89;
 
-/** H20: takes over the screen for a moment and leaves by itself; any click or key skips it. */
-export function Celebration({ title, onDone }: { title: string; onDone: () => void }) {
+/** H12, H20: takes over the screen for a moment and leaves by itself; any click or key skips it. */
+export function Celebration({
+  art = "party",
+  title,
+  description,
+  onDone,
+}: {
+  art?: "party" | "ship";
+  title: string;
+  description?: string;
+  onDone: () => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,9 +51,12 @@ export function Celebration({ title, onDone }: { title: string; onDone: () => vo
     >
       <div className="relative">
         <ConfettiBurst />
-        <EmptyArt kind="party" className="celebration-art relative h-56 w-80" />
+        <EmptyArt kind={art} className="celebration-art relative h-56 w-80" />
       </div>
-      <p className="celebration-title relative type-page-title text-balance">{title}</p>
+      <div className="celebration-title relative space-y-1">
+        <p className="type-page-title text-balance">{title}</p>
+        {description && <p className="text-muted-foreground text-balance">{description}</p>}
+      </div>
     </div>,
     document.body,
   );

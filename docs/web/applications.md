@@ -8,7 +8,7 @@ Part of the [web conventions](../../apps/web/README.md).
 beside it (from `lg`) that counts answered required questions and flags sections
 with errors. Questions run in one column (`--page-width-form`). Save draft and
 Submit stay in view at the bottom, under a line that fills as required questions
-are answered. After submitting, the same sections and index show the answers as
+are answered. Submitting plays `Celebration` once. After submitting, the same sections and index show the answers as
 text. Every state except under review (draft, offered, confirmed, waitlisted,
 rejected, given up, expired) opens with `OutcomePanel`.
 

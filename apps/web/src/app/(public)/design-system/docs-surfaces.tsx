@@ -270,12 +270,25 @@ export const OUTCOME_PANEL_DOC: ComponentDoc = {
 
 function CelebrationPreview() {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"party" | "ship" | null>(null);
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>{t("projectSubmitCta")}</Button>
-      {open && <Celebration title={t("projectSubmittedTitle")} onDone={() => setOpen(false)} />}
-    </>
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => setOpen("party")}>{t("projectSubmitCta")}</Button>
+      <Button variant="outline" onClick={() => setOpen("ship")}>
+        {t("submitApplication")}
+      </Button>
+      {open === "party" && (
+        <Celebration title={t("projectSubmittedTitle")} onDone={() => setOpen(null)} />
+      )}
+      {open === "ship" && (
+        <Celebration
+          art="ship"
+          title={t("applicationSubmittedTitle")}
+          description={t("applicationSubmittedShore")}
+          onDone={() => setOpen(null)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -291,6 +304,13 @@ export const CELEBRATION_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string (required)", "dsPropTitle"),
+    {
+      name: "art",
+      type: '"party" | "ship"',
+      default: '"party"',
+      description: "dsPropEmptyStateArt",
+    },
+    { name: "description", type: "string", description: "dsPropCelebrationDescription" },
     requiredProp("onDone", "() => void (required)", "dsPropCelebrationOnDone"),
   ],
   guidelines: [textGuideline("dsDocCelebrationDo1", "dsDocCelebrationDont1")],

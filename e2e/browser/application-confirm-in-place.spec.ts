@@ -215,6 +215,9 @@ test("submitting an application shows the decision sender inline", async ({ page
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/my-applications/3");
   await page.getByRole("button", { name: "Submit application" }).click();
+  const celebration = page.getByRole("status").filter({ hasText: "Application submitted!" });
+  await expect(celebration).toBeVisible();
+  await expect(celebration).toHaveCount(0);
 
   const notice = page.getByRole("status").filter({ hasText: "applications@example.test" });
   await expect(notice).toBeVisible();
