@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { GithubView, HourlyBoard } from "./github-view";
 import { CountdownHeader, LiveStage, WifiBlock } from "./live-screen";
-import { inkLogo } from "./sponsor-mark";
 import { ProjectRanking } from "./tv-blocks";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 import { ViewTransition } from "./view-transition";
@@ -301,24 +300,6 @@ describe("embedded notices", () => {
       return { items: [] };
     });
     await render(<TvDisplay />);
-    expect(container.textContent).toContain("Dinner");
-  });
-});
-
-describe("sponsor logos on ink", () => {
-  const both = { logoUrl: "plain", logoNegativeUrl: "negative" };
-  const plain = { logoUrl: "plain", logoNegativeUrl: null };
-
-  it("turns only artwork without its own background into a silhouette", () => {
-    expect(inkLogo(plain, { logo: "clear" })).toEqual({ url: "plain", silhouette: true });
-    expect(inkLogo(plain, { logo: "filled" })).toEqual({ url: "plain", silhouette: false });
-    expect(inkLogo(plain, { logo: "unknown" })).toEqual({ url: "plain", silhouette: false });
-  });
-
-  it("prefers a clear negative variant and waits until the logo is read", () => {
-    expect(inkLogo(both, { logo: "filled", negative: "clear" })?.url).toBe("negative");
-    expect(inkLogo(both, { logo: "clear", negative: "filled" })?.url).toBe("plain");
-    expect(inkLogo(both, { logo: "clear" })).toBeNull();
-    expect(inkLogo(plain, {})).toBeNull();
+    expect(container.querySelector("header + [role=status]")?.textContent).toContain("Dinner");
   });
 });

@@ -21,7 +21,6 @@ import {
 } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { ConnectionsCanvas, useTvConnections } from "./connections-view";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import { SponsorInkMark } from "./sponsor-mark";
@@ -39,8 +38,6 @@ import {
 import { TvHeader, TvHeaderCountdown, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
-
-export { EmbeddedAnnouncement };
 
 /** H42 */
 
@@ -265,11 +262,13 @@ export function CountdownHeader({
     (resolved.kind === "fixed" || phase.kind === "none" || phase.kind === "hacking-remaining"
       ? t("timeRemaining")
       : phase.label);
-  const digits = "block font-display text-[3em] leading-[1.1] font-bold";
+  const digits = "block shrink-0 font-display text-[3em] leading-[1.1] font-bold";
   return (
     <TvHeaderCountdown>
       <div className="flex flex-1 items-end justify-between gap-[1.5em] px-[2em] pt-[0.6em] pb-0">
-        <p className="font-display text-[1.5em] font-bold whitespace-nowrap">{label}</p>
+        <p className="font-display min-w-0 flex-1 text-[1.5em] font-bold">
+          <MarqueeText text={label} />
+        </p>
         {resolved.kind === "fixed" ? (
           <EventTimer endsAt={resolved.endsAt} className={digits} fixedCells />
         ) : (
@@ -459,7 +458,7 @@ export function LiveScreen({
   const rule = "border-(--brand-ink)";
   const cell = "border-r-[0.14em] border-(--brand-ink)";
   return (
-    <TvScreen fill={fill}>
+    <TvScreen fill={fill} announcement={announcement}>
       {({ portrait }) => (
         <>
           <TvHeader eventName={event.name}>
@@ -548,7 +547,6 @@ export function LiveScreen({
                   stagger={6}
                 />
               )}
-              {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
             </aside>
           </div>
           {(config.sponsors.show || showWifi) && (

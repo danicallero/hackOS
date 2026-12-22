@@ -33,11 +33,10 @@ import {
 import { cn } from "@/lib/utils";
 import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { GithubView } from "./github-view";
 import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
 import { RoomsView } from "./rooms-view";
-import { SponsorMark } from "./sponsor-mark";
+import { SponsorPlate } from "./sponsor-mark";
 import { TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
@@ -94,12 +93,11 @@ function ScheduleView({
 }) {
   const { t } = useLocale();
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
         <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
       </TvHeader>
-      <TvBody className="gap-[1em] p-0">
-        {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
+      <TvBody className="p-0">
         <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
           <ScheduleBlock
             schedule={schedule}
@@ -135,11 +133,11 @@ function SponsorsView({
     maxColumns: 6,
   });
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       <TvHeader eventName={event.name}>
         <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
       </TvHeader>
-      <TvBody className="gap-[1em]">
+      <TvBody>
         {sponsors.length ? (
           <ul
             ref={ref}
@@ -152,16 +150,15 @@ function SponsorsView({
                   flexBasis: `calc((100% - ${(columns - 1) * 1.25}em) / ${columns})`,
                   maxWidth: "34em",
                 }}
-                className="bg-(--brand-cream) border-(--brand-ink) flex aspect-3/2 items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
+                className="aspect-3/2"
               >
-                <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
+                <SponsorPlate sponsor={sponsor} />
               </li>
             ))}
           </ul>
         ) : (
           <TvEmpty text={t("sponsorsEmptyDesc")} />
         )}
-        {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
       </TvBody>
     </TvScreen>
   );
@@ -181,7 +178,7 @@ function WifiView({
   const ssid = venue?.wifi?.ssid ?? t("wifiDetailsFallback");
   const password = venue?.wifi?.password;
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       {({ portrait }) => (
         <>
           <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
@@ -212,11 +209,6 @@ function WifiView({
                 {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
               </div>
             </div>
-            {announcement && (
-              <div className="shrink-0">
-                <EmbeddedAnnouncement announcement={announcement} compact />
-              </div>
-            )}
           </TvBody>
         </>
       )}

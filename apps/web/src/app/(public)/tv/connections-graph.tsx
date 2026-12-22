@@ -8,6 +8,7 @@ import {
 } from "@hackos/shared/tv-connections";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useElementSize } from "@/hooks/use-element-size";
+import { useInkLogo } from "@/lib/ink-logo";
 import {
   apparentRadius,
   buildSequence,
@@ -52,6 +53,32 @@ type Palette = typeof PALETTE;
 export function logoCandidates(node: TvConnectionNode, dark: boolean): string[] {
   const urls = dark ? [node.logoNegativeUrl, node.logoUrl] : [node.logoUrl];
   return urls.filter((u, i, all): u is string => Boolean(u) && all.indexOf(u) === i);
+}
+
+function LogoPlate({ logo, r }: { logo: string; r: number }) {
+  // A white logo would vanish on the pale plate.
+  const light = useInkLogo([logo])?.light;
+  return (
+    <>
+      <rect
+        x={-r}
+        y={-r}
+        width={r * 2}
+        height={r * 2}
+        fill={light ? PALETTE.canvas : PALETTE.neutral}
+        stroke={PALETTE.neutralRing}
+        strokeWidth={r * 0.08}
+      />
+      <image
+        href={logo}
+        x={-r * 0.78}
+        y={-r * 0.78}
+        width={r * 1.56}
+        height={r * 1.56}
+        preserveAspectRatio="xMidYMid meet"
+      />
+    </>
+  );
 }
 
 /** Probed off-DOM so a dead URL falls back instead of drawing a broken image. */
@@ -670,25 +697,7 @@ export function ConnectionsGraph({
             transform={`translate(${st.x} ${st.y}) scale(${nodeScale(st, true, zoom)})`}
           >
             {logo ? (
-              <>
-                <rect
-                  x={-r}
-                  y={-r}
-                  width={r * 2}
-                  height={r * 2}
-                  fill={palette.neutral}
-                  stroke={palette.neutralRing}
-                  strokeWidth={r * 0.08}
-                />
-                <image
-                  href={logo}
-                  x={-r * 0.78}
-                  y={-r * 0.78}
-                  width={r * 1.56}
-                  height={r * 1.56}
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              </>
+              <LogoPlate logo={logo} r={r} />
             ) : (
               <>
                 <rect

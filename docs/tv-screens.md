@@ -50,7 +50,7 @@ screen cannot grant judging access.
 
 | Mode | Shows |
 | --- | --- |
-| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink; artwork with its own background keeps its colours on a cream plate) and the Wi-Fi name, password and QR |
+| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (one-colour logos on ink, see § Sponsor logos) and the Wi-Fi name, password and QR |
 | `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and who must be at the door; the top bar carries no mode title here. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
@@ -161,6 +161,22 @@ only the people the view can name carry one; every other person has a null label
 - `truncated` shows a short note; an empty snapshot shows a friendly "no
   connections yet" state.
 
+### Sponsor logos
+
+`SponsorInkMark` shows a logo in one colour on ink (`lib/ink-logo.ts`). It
+converts the pixels in the browser instead of using a CSS filter, which turns
+any logo with a background into a solid white box:
+
+- a flat background, whatever its colour, is dropped and the artwork cropped to
+  its bounds;
+- on a transparent logo, white inside the artwork stays open, and white on its
+  outline counts as artwork;
+- parts of different lightness keep different opacities, so they stay apart.
+
+A photo, a gradient or a logo whose host sends no CORS headers cannot be
+converted: it goes in greys on a cream plate. The sponsor wall and the graph
+keep the original colours on cream plates; a white logo gets an ink plate.
+
 ### Announcements on screens
 
 An announcement independently chooses whether it sends user notifications and
@@ -173,11 +189,10 @@ clock.
 
 - `fullscreen` occupies the TV frame above the current base mode, while the
   underlying manual selection continues unchanged.
-- `embedded` reserves layout space: below the reduced sponsor grid on `live`,
-  as an announcement card in the room grid, and as a compact non-covering band
-  on schedule, sponsors, Wi-Fi and GitHub views. On the `connections` graph, which
-  fills the whole screen, it is a popup card over the bottom-right corner of
-  the graph (same `EmbeddedAnnouncement` component, opaque plate).
+- `embedded` is a full-width red band right under the top bar, the same in every
+  mode, and the view below gets the remaining height. Pass the notice to
+  `TvScreen`; `TvHeader` draws it. It is for something important, so its title
+  is never below 48 px and its body 30 px on a 1080p screen.
 
 Deleting an announcement broadcasts a public-content invalidation so an
 indefinite message disappears from already-open screens immediately.

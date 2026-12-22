@@ -16,7 +16,6 @@ import type { PublicScheduleItem } from "@/lib/logistics";
 import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { useFlipList } from "./flip-list";
 import { CountdownHeader, ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
@@ -601,7 +600,7 @@ export function GithubView({
     .sort((a, b) => a.delta - b.delta)
     .slice(0, MOVERS);
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       {({ portrait }) => (
         <>
           <TvHeader eventName={event.name}>
@@ -648,11 +647,6 @@ export function GithubView({
               <TvEmpty text={t("githubNoActivity")} />
             )}
           </TvBody>
-          {announcement && (
-            <div className="shrink-0">
-              <EmbeddedAnnouncement announcement={announcement} compact />
-            </div>
-          )}
           {(sponsors.length > 0 || venue?.wifi) && (
             <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", RULE)}>
               <SponsorStrip sponsors={sponsors} compact />

@@ -9,7 +9,16 @@ const MODES = ["live", "rooms", "schedule", "sponsors", "wifi", "github", "conne
 
 async function openWall(page: Page, mode: (typeof MODES)[number], announcement = false) {
   const responses: Record<string, unknown> = {
-    "/api/tv/mode": { mode, payload: null, source: "manual", broadcastAt: null },
+    "/api/tv/mode": {
+      mode,
+      // The longest label an operator may type.
+      payload:
+        mode === "live"
+          ? { timer: { show: true, target: "auto", label: "Entrega ".repeat(15).trim() } }
+          : null,
+      source: "manual",
+      broadcastAt: null,
+    },
     "/api/public/event": {
       name: "HackUDC",
       timezone: "Europe/Madrid",
@@ -76,37 +85,51 @@ async function openWall(page: Page, mode: (typeof MODES)[number], announcement =
   await page.evaluate(() => document.fonts.ready);
 }
 
-for (const [name, viewport] of [
-  ["portrait", { width: 1080, height: 1920 }],
-  ["4:3", { width: 1024, height: 768 }],
-  ["1080p", { width: 1920, height: 1080 }],
-] as const)
-  test(`every mode keeps its top bar apart and on screen, ${name}`, async ({ page }) => {
-    test.slow();
-    await page.setViewportSize(viewport);
-    for (const mode of MODES) {
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      await openWall(page, mode);
-      const problems = await page.locator("header").evaluate((header) => {
-        const boxes = [
-          ...[...header.children].slice(1),
-          ...(header.firstElementChild?.querySelectorAll('[role="img"], svg') ?? []),
-        ].map((element) => element.getBoundingClientRect());
-        const found: string[] = [];
-        const bar = header.querySelector('[role="progressbar"]')?.getBoundingClientRect();
-        if (!bar || bar.bottom > header.getBoundingClientRect().bottom + 1)
-          found.push("the progress bar is cut");
-        boxes.forEach((a, i) => {
-          if (a.left < -1 || a.right > innerWidth + 1) found.push(`block ${i} leaves the screen`);
-          boxes.slice(i + 1).forEach((b, j) => {
-            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            if (x > 1 && y > 1) found.push(`blocks ${i} and ${i + j + 1} overlap`);
+const SCREENS = [
+  [1080, 1920],
+  [720, 1280],
+  [768, 1024],
+  [600, 1920],
+  [1024, 768],
+  [1280, 1024],
+  [1280, 800],
+  [1366, 768],
+  [1600, 1080],
+  [1920, 1080],
+  [3840, 2160],
+] as const;
+
+for (const mode of MODES)
+  test(`the top bar keeps its logo and blocks apart on every screen, ${mode}`, async ({ page }) => {
+    await openWall(page, mode);
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() =>
+          page.evaluate(() => Math.round(document.querySelector("header")?.offsetWidth ?? 0)),
+        )
+        .toBe(width);
+      const problems = () =>
+        page.locator("header").evaluate((header) => {
+          const boxes = [
+            ...[...header.children].slice(1),
+            ...(header.firstElementChild?.querySelectorAll('[role="img"], svg') ?? []),
+          ].map((element) => element.getBoundingClientRect());
+          const found: string[] = [];
+          const bar = header.querySelector('[role="progressbar"]')?.getBoundingClientRect();
+          if (!bar || bar.bottom > header.getBoundingClientRect().bottom + 1)
+            found.push("the progress bar is cut");
+          boxes.forEach((a, i) => {
+            if (a.left < -1 || a.right > innerWidth + 1) found.push(`block ${i} leaves the screen`);
+            boxes.slice(i + 1).forEach((b, j) => {
+              const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+              const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              if (x > 1 && y > 1) found.push(`blocks ${i} and ${i + j + 1} overlap`);
+            });
           });
+          return found;
         });
-        return found;
-      });
-      expect(problems, mode).toEqual([]);
+      await expect.poll(problems, { message: `${width}x${height}` }).toEqual([]);
     }
   });
 
@@ -116,28 +139,43 @@ test("the programme keeps times clear of titles and shows whole rows", async ({ 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await openWall(page, mode, true);
     await expect(page.locator("ol li time").first()).toBeVisible();
-    const problems = await page.locator("ol:has(time)").evaluate((list) => {
-      const clip = (list.parentElement as HTMLElement).getBoundingClientRect();
-      const outer = (list.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-      const found: string[] = [];
-      if (clip.bottom > outer.bottom + 1) found.push("rows overflow the block");
-      for (const row of list.querySelectorAll("li")) {
-        const box = row.getBoundingClientRect();
-        if (box.top < clip.bottom - 1 && box.bottom > clip.bottom + 1) found.push("a row is cut");
-        const time = row.querySelector("time > span")?.getBoundingClientRect();
-        const title = row.querySelector("time + div")?.getBoundingClientRect();
-        if (time && title && time.right > title.left) found.push("a time covers its title");
-      }
-      return found;
-    });
-    expect(problems, mode).toEqual([]);
+    const problems = () =>
+      page.locator("ol:has(time)").evaluate((list) => {
+        const clip = (list.parentElement as HTMLElement).getBoundingClientRect();
+        const outer = (list.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+        const found: string[] = [];
+        if (clip.bottom > outer.bottom + 1) found.push("rows overflow the block");
+        for (const row of list.querySelectorAll("li")) {
+          const box = row.getBoundingClientRect();
+          if (box.top < clip.bottom - 1 && box.bottom > clip.bottom + 1) found.push("a row is cut");
+          const time = row.querySelector("time > span")?.getBoundingClientRect();
+          const title = row.querySelector("time + div")?.getBoundingClientRect();
+          if (time && title && time.right > title.left) found.push("a time covers its title");
+        }
+        return found;
+      });
+    await expect.poll(problems, { message: mode }).toEqual([]);
   }
 });
 
-test("a notice on the Wi-Fi screen stays clear of the password", async ({ page }) => {
+test("a notice reads from across the room in every mode", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await openWall(page, "wifi", true);
-  const password = await page.getByText("secret-2027", { exact: true }).boundingBox();
-  const notice = await page.locator("article").boundingBox();
-  expect((notice?.y ?? 0) - ((password?.y ?? 0) + (password?.height ?? 0))).toBeGreaterThan(20);
+  for (const mode of MODES) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await openWall(page, mode, true);
+    const notice = page.locator("header + [role=status]");
+    await expect(notice, mode).toBeVisible();
+    const { title, body, share } = await notice.evaluate((element) => {
+      const sizeOf = (selector: string) =>
+        Number.parseFloat(getComputedStyle(element.querySelector(selector) as Element).fontSize);
+      return {
+        title: sizeOf("h2"),
+        body: sizeOf("p"),
+        share: element.getBoundingClientRect().height / innerHeight,
+      };
+    });
+    expect(title, mode).toBeGreaterThanOrEqual(48);
+    expect(body, mode).toBeGreaterThanOrEqual(30);
+    expect(share, mode).toBeLessThan(0.2);
+  }
 });

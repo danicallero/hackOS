@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logoBorderFilled, logoTouchesEdge, pickDominantColor } from "./image-color";
+import { logoTouchesEdge, pickDominantColor } from "./image-color";
 
 const px = (r: number, g: number, b: number, a = 255) => [r, g, b, a];
 const repeat = (pixel: number[], n: number) => Array.from({ length: n }, () => pixel).flat();
@@ -85,46 +85,5 @@ describe("logoTouchesEdge", () => {
 
   it("flags a mixed gray border", () => {
     expect(logoTouchesEdge(framed(16, 1, px(128, 128, 128), brand), 16, 16)).toBe(true);
-  });
-});
-
-describe("logoBorderFilled", () => {
-  const size = 32;
-  const image = (alphaAt: (x: number, y: number) => number) =>
-    Array.from({ length: size * size }, (_, i) => [
-      255,
-      255,
-      255,
-      alphaAt(i % size, Math.floor(i / size)),
-    ]).flat();
-  const edge = (n: number) => Math.min(n, size - 1 - n);
-
-  it("sees a background box, rounded corners included", () => {
-    expect(
-      logoBorderFilled(
-        image(() => 255),
-        size,
-        size,
-      ),
-    ).toBe(true);
-    const rounded = image((x, y) => (edge(x) + edge(y) < 3 ? 0 : 255));
-    expect(logoBorderFilled(rounded, size, size)).toBe(true);
-  });
-
-  it("ignores artwork that only touches the edges", () => {
-    expect(
-      logoBorderFilled(
-        image((_, y) => (y > 10 && y < 20 ? 255 : 0)),
-        size,
-        size,
-      ),
-    ).toBe(false);
-    expect(
-      logoBorderFilled(
-        image(() => 0),
-        size,
-        size,
-      ),
-    ).toBe(false);
   });
 });

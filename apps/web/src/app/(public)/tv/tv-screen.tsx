@@ -3,9 +3,11 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { createContext, useContext } from "react";
 import { EventLockup } from "@/components/common/brand";
+import type { PublicAnnouncement } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { useTvScale } from "@/hooks/use-tv-scale";
 import { cn } from "@/lib/utils";
+import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
 
 /**
@@ -17,14 +19,17 @@ import { TvMark } from "./tv-mark";
 const ONE_ROW_HEADER_EM = 100;
 
 const TvStackedHeader = createContext(false);
+const TvAnnouncement = createContext<PublicAnnouncement | undefined>(undefined);
 
 export function TvScreen({
   children,
   className,
+  announcement,
   fill = false,
 }: {
   children: React.ReactNode | ((layout: { portrait: boolean }) => React.ReactNode);
   className?: string;
+  announcement?: PublicAnnouncement;
   /** For the TV control page's draft preview. */
   fill?: boolean;
 }) {
@@ -43,7 +48,9 @@ export function TvScreen({
         className={cn("flex h-full w-full flex-col overflow-hidden leading-[1.35]", className)}
       >
         <TvStackedHeader value={width / (scale * 16) < ONE_ROW_HEADER_EM}>
-          {typeof children === "function" ? children({ portrait }) : children}
+          <TvAnnouncement value={announcement}>
+            {typeof children === "function" ? children({ portrait }) : children}
+          </TvAnnouncement>
         </TvStackedHeader>
       </div>
     </div>
@@ -89,43 +96,47 @@ export function TvHeader({
   eventName?: string | null;
   children?: React.ReactNode;
 }) {
+  const announcement = useContext(TvAnnouncement);
   return (
-    <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)">
-      {/* Fixed height so the bar never jumps between modes. */}
-      <div
-        className={cn(
-          TV_TONE.ink,
-          "flex h-[6em] min-w-0 flex-1 items-center gap-[1em]",
-          "px-[1.5em]",
-        )}
-      >
-        <EventLockup className="h-[3.4em] shrink-0" />
-        <TvMark />
-        <span className="sr-only">{eventName}</span>
-      </div>
-      {title && (
+    <>
+      <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)">
+        {/* The same height in every mode; only a label wrapped for reduced motion grows it. */}
         <div
           className={cn(
-            TV_TONE.cream,
-            "flex shrink-0 items-center gap-[0.5em] border-l-[0.14em] border-(--brand-ink)",
-            "px-[2em]",
+            TV_TONE.ink,
+            "flex min-h-[6em] min-w-0 flex-1 items-center gap-[1em]",
+            "px-[1.5em]",
           )}
         >
-          {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
-          <h1 className="font-display text-[1.6em] font-bold text-balance">{title}</h1>
+          <EventLockup className="h-[3.4em] shrink-0" />
+          <TvMark />
+          <span className="sr-only">{eventName}</span>
         </div>
-      )}
-      {children}
-      <div
-        className={cn(
-          TV_TONE.red,
-          "flex shrink-0 items-center border-l-[0.14em] border-(--brand-ink)",
-          "px-[1.5em]",
+        {title && (
+          <div
+            className={cn(
+              TV_TONE.cream,
+              "flex shrink-0 items-center gap-[0.5em] border-l-[0.14em] border-(--brand-ink)",
+              "px-[2em]",
+            )}
+          >
+            {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
+            <h1 className="font-display text-[1.6em] font-bold text-balance">{title}</h1>
+          </div>
         )}
-      >
-        <TvClock className="text-[2.6em] font-bold" />
-      </div>
-    </header>
+        {children}
+        <div
+          className={cn(
+            TV_TONE.red,
+            "flex shrink-0 items-center border-l-[0.14em] border-(--brand-ink)",
+            "px-[1.5em]",
+          )}
+        >
+          <TvClock className="text-[2.6em] font-bold" />
+        </div>
+      </header>
+      {announcement && <EmbeddedAnnouncement announcement={announcement} />}
+    </>
   );
 }
 
@@ -139,7 +150,7 @@ export function TvHeaderCountdown({ children }: { children: React.ReactNode }) {
         "flex shrink-0 flex-col border-(--brand-ink)",
         stacked
           ? "order-last min-h-[6em] w-full border-t-[0.14em]"
-          : "h-[6em] min-w-[34em] border-l-[0.14em]",
+          : "min-h-[6em] max-w-[44em] min-w-[34em] border-l-[0.14em]",
       )}
     >
       {children}

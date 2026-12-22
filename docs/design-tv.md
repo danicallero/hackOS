@@ -32,10 +32,11 @@ Screens are read-only, unattended and viewed from across a room.
 - **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
   its compact variant instead of rebuilding brand, event name, and clock. When
   brand, title, countdown and clock do not fit one row, the countdown moves to a
-  second one; nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`).
+  second one; a long countdown
+  label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`).
 - **Announcements are content, not a TV mode.** An active announcement may
-  temporarily replace the base view at full screen or occupy reserved space
-  inside it. Embedded announcements never cover schedule, room, sponsor, or
+  temporarily replace the base view at full screen or take a band under the top
+  bar, in the same place and size in every mode. Embedded announcements never cover schedule, room, sponsor, or
   Wi-Fi content, and a null end keeps them present until deletion.
 - **Assume portrait exists.** `TvScreen` reports `portrait`; stack rather than
   squeeze.
