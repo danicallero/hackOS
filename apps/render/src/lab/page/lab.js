@@ -56,8 +56,8 @@ const catalog = await ask("/api/catalog");
 const drafts = new Map();
 /** @type {{ template: LabTemplate, draft: Draft } | null} */
 let current = null;
-/** @type {ReturnType<typeof drawForm>} */
-let showProblem = () => [];
+/** @type {ReturnType<typeof drawForm> | null} */
+let showProblem = null;
 let timer = 0;
 let asking = new AbortController();
 
@@ -121,7 +121,7 @@ async function sampleDraft({ fields, images }) {
 /** @param {unknown} error */
 function explain(error) {
   if (error instanceof Refusal) {
-    const marked = showProblem(error.message, error.parts);
+    const marked = showProblem?.(error.message, error.parts) ?? [];
     problem.textContent = marked.length > 0 ? `Check ${marked.join(", ")}` : error.message;
   } else {
     problem.textContent = "The lab does not answer. Is the command still running?";
@@ -148,11 +148,11 @@ async function preview() {
     images: Object.fromEntries(Object.entries(draft.images).map(([name, { id }]) => [name, id])),
   });
   try {
-    const { url } = await ask("/api/preview", { method: "POST", body, signal });
+    const { id } = await ask("/api/preview", { method: "POST", body, signal });
     if (signal.aborted) return;
-    showProblem("", {});
+    showProblem?.("", {});
     problem.textContent = "";
-    await stage.show(url, formatNow(), template.stillAtSeconds);
+    await stage.show(id, formatNow(), template.stillAtSeconds);
   } catch (error) {
     if (!signal.aborted) explain(error);
   }

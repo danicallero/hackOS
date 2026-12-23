@@ -79,8 +79,7 @@ export async function startLab({ port, ...brand }: LabOptions): Promise<Lab> {
       return { id: await images.add(await readBody(request, MAX_IMAGE_BYTES)) };
     }
     if (path !== "/api/preview") throw new HttpError(404, "Not found");
-    const id = await previews.add((await readBody(request, MEGABYTE)).toString());
-    return { url: `/preview/${id}/` };
+    return { id: await previews.add((await readBody(request, MEGABYTE)).toString()) };
   }
 
   async function get(path: string, response: ServerResponse) {

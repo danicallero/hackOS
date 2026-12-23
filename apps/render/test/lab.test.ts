@@ -41,7 +41,7 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-type Answer = LabProblem & { id: string; url: string };
+type Answer = LabProblem & { id: string };
 
 const at = (path: string) => new URL(path, lab.url).href;
 
@@ -55,6 +55,8 @@ const preview = (request: object, images: Record<string, string> = {}) =>
     "/api/preview",
     JSON.stringify({ request: { format: "story", locale: "gl", ...request }, images }),
   );
+
+const folderOf = ({ id }: Answer) => `/preview/${id}/`;
 
 const upload = async () => (await post("/api/images", PNG)).body.id;
 
@@ -118,7 +120,7 @@ describe("what the lab knows of a template", () => {
       ),
     );
     const { status, body } = await preview(samplesOf(template), images);
-    expect(body).toEqual({ url: expect.stringMatching(/^\/preview\/[\da-f-]{36}\/$/) });
+    expect(body).toEqual({ id: expect.stringMatching(/^[\da-f-]{36}$/) });
     expect(status).toBe(200);
   });
 });
@@ -145,7 +147,7 @@ describe("the preview", () => {
       { ...options, engine, outPath: join(dir, "out", "x.png"), timeoutMs: 1000 },
     );
     const { body } = await preview(request);
-    const response = await fetch(at(body.url));
+    const response = await fetch(at(folderOf(body)));
     expect(await response.text()).toBe(played);
     expect(played).toContain("Cea &lt;servida&gt;");
   });
@@ -154,13 +156,14 @@ describe("the preview", () => {
     const logo = await upload();
     const sponsor = TEMPLATES.get("sponsor") as CampaignTemplate;
     const { body } = await preview(samplesOf(sponsor), { logo });
-    const page = await fetch(at(body.url));
+    const page = await fetch(at(folderOf(body)));
     const html = await page.text();
     const links = [...new Set([...html.matchAll(/assets\/[\w.-]+/g)].map(([name]) => name))];
     expect(links.length).toBeGreaterThan(5);
-    for (const link of links) expect((await fetch(at(body.url + link))).status, link).toBe(200);
+    for (const link of links)
+      expect((await fetch(at(folderOf(body) + link))).status, link).toBe(200);
     const picked = links.find((link) => link.endsWith("logo.png")) as string;
-    const image = await fetch(at(body.url + picked));
+    const image = await fetch(at(folderOf(body) + picked));
     expect(image.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await image.arrayBuffer())).toEqual(PNG);
 
@@ -244,11 +247,11 @@ describe("who can use the lab", () => {
       "/../server.ts",
       "/%2e%2e/server.ts",
       "/constructor",
-      `${body.url}index.html`,
-      `${body.url}assets`,
-      `${body.url}assets/../../../package.json`,
-      `${body.url}..%2f..%2fpackage.json`,
-      `${body.url}%2fetc%2fpasswd`,
+      `${folderOf(body)}index.html`,
+      `${folderOf(body)}assets`,
+      `${folderOf(body)}assets/../../../package.json`,
+      `${folderOf(body)}..%2f..%2fpackage.json`,
+      `${folderOf(body)}%2fetc%2fpasswd`,
       "/preview/unknown/",
     ];
     for (const path of paths) expect(await raw(path), path).toBe(404);

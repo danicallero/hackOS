@@ -49,11 +49,11 @@ export function createStage(stage, onScale) {
     /**
      * Loads a composition out of sight and swaps it in once its fonts and images are ready,
      * so typing never flashes. Only the last one asked for is ever shown.
-     * @param {string} url
+     * @param {string} id
      * @param {CampaignFormat} format
      * @param {number} seconds
      */
-    async show(url, format, seconds) {
+    async show(id, format, seconds) {
       latest += 1;
       const mine = latest;
       const frame = document.createElement("iframe");
@@ -62,7 +62,7 @@ export function createStage(stage, onScale) {
       frame.setAttribute("sandbox", "allow-same-origin");
       frame.width = String(format.width);
       frame.height = String(format.height);
-      frame.src = url;
+      frame.src = `/preview/${encodeURIComponent(id)}/`;
       const safe = document.createElement("div");
       safe.className = "safe";
       const box = document.createElement("div");
