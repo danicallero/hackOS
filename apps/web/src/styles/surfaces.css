@@ -80,6 +80,12 @@ html {
   scroll-padding-block-end: calc(6rem + var(--cookie-notice-inset, 0px));
 }
 
+/* H49/H55: anything scrolled to clears the public top bar. Its height varies and is published by
+   script, after the browser has already jumped to the section in the address. */
+html:has([data-public-top-bar]) {
+  scroll-padding-block-start: var(--public-header-height, calc(4rem + 1px));
+}
+
 /* The cookie notice floats over the viewport; it publishes --cookie-notice-inset
    so the page can scroll its last content and actions clear of it (#1179). */
 body {

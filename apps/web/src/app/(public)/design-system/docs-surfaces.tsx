@@ -6,6 +6,7 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useId } from "react";
 import { RowGroup, SummaryRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -232,6 +233,30 @@ function PanelFooter({ cancel }: { cancel?: boolean }) {
   );
 }
 
+function RoomPanel({ ownButton, status }: { ownButton?: boolean; status?: "title" | "box" }) {
+  const { t } = useLocale();
+  const id = useId();
+  const paused = <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>;
+  const fields = [
+    ["name", "Aula 1.1"],
+    ...(status ? [] : [["designSystemSampleCompany", "Open Campus"] as const]),
+  ] as const satisfies readonly (readonly [MessageKey, string])[];
+  return (
+    <DrawnPanel title="Aula 1.1" state={status === "title" && paused} confirm={t("saveChanges")}>
+      {status === "box" && (
+        <div className="rounded-control bg-muted/40 px-(--inset-compact) py-2">{paused}</div>
+      )}
+      {fields.map(([label, value]) => (
+        <div key={label} className="space-y-2">
+          <Label htmlFor={`${id}-${label}`}>{t(label)}</Label>
+          <Input id={`${id}-${label}`} readOnly value={value} />
+        </div>
+      ))}
+      {ownButton && <Button variant="outline">{t("designSystemSampleAssignCompany")}</Button>}
+    </DrawnPanel>
+  );
+}
+
 export const SIDE_PANEL_DOC: ComponentDoc = {
   purpose: "dsDocSidePanelEditorPurpose",
   usage: "dsDocSidePanelEditorUsage",
@@ -261,6 +286,7 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropSidePanelDescription"),
     prop("icon", "Icon", "dsPropSidePanelIcon"),
+    prop("state", "ReactNode", "dsPropSidePanelState"),
     prop("back", "{ onClick; label }", "dsPropSidePanelBack"),
     booleanProp("fitContent", "dsPropSidePanelFitContent"),
     prop("bodyRef", "Ref<HTMLDivElement>", "dsPropSidePanelBodyRef"),
@@ -289,6 +315,18 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
       why: "dsRulePanelCancelWhy",
       do: { text: "dsRulePanelCancelDo", demo: <PanelFooter /> },
       dont: { text: "dsRulePanelCancelDont", demo: <PanelFooter cancel={false} /> },
+    },
+    {
+      rule: "dsRulePanelSave",
+      why: "dsRulePanelSaveWhy",
+      do: { text: "dsRulePanelSaveDo", demo: <RoomPanel /> },
+      dont: { text: "dsRulePanelSaveDont", demo: <RoomPanel ownButton /> },
+    },
+    {
+      rule: "dsRulePanelState",
+      why: "dsRulePanelStateWhy",
+      do: { text: "dsRulePanelStateDo", demo: <RoomPanel status="title" /> },
+      dont: { text: "dsRulePanelStateDont", demo: <RoomPanel status="box" /> },
     },
     {
       rule: "dsRulePanelForm",

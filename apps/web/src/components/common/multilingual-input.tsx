@@ -62,6 +62,7 @@ export function MultilingualInput({
   const menu = (
     <WritingLanguageMenu
       size={hideLabel ? "xs" : undefined}
+      flush={hideLabel ? undefined : "end"}
       writing={writingLanguage}
       onWriting={setWritingLanguage}
       filled={new Set(LOCALES.filter((locale) => Boolean(value[locale].trim())))}
@@ -100,8 +101,8 @@ export function MultilingualInput({
     );
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1">
           <Label htmlFor={id} required={required}>
             {label}
           </Label>

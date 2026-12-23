@@ -97,6 +97,8 @@ export interface RoomView {
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
+  /** The first number after the called teams of the queue. The public TV projection omits it. */
+  firstWaitingPosition?: number;
   crossRoomSkips: CrossRoomSkip[];
 }
 
@@ -157,66 +159,6 @@ export interface RoomPace {
   calledTooLongThresholdMinutes: number;
 }
 
-interface RoomChallengeAssignment {
-  challenge_id: number;
-  title: string;
-  visibility: string;
-  queue_group_id: number;
-  queue_group_name: string;
-  assigned_at: string;
-  assigned_by: number | null;
-  assigned_by_name: string | null;
-  assigned_by_surname: string | null;
-  assigned_by_email: string | null;
-}
-
-/** Judges are rostered on the enterprise that owns the room's challenge, not on the room. */
-interface RoomJudgeAssignment {
-  queue_group_id: number;
-  enterprise_id: number;
-  user_id: number;
-  name: string | null;
-  surname: string | null;
-  email: string;
-  assigned_at: string;
-  assigned_by: number | null;
-  assigned_by_name: string | null;
-  assigned_by_surname: string | null;
-  assigned_by_email: string | null;
-}
-
-interface RoomQueueGroupAssignment {
-  id: number;
-  display_name: string;
-  enterprise_id: number;
-  enterprise_name: string;
-  assigned_at: string;
-  assigned_by: number | null;
-  assigned_by_name: string | null;
-  assigned_by_surname: string | null;
-  assigned_by_email: string | null;
-}
-
-interface RoomEnterpriseAssignment {
-  enterprise_id: number;
-  enterprise_name: string;
-  assigned_at: string;
-  assigned_by: number | null;
-  assigned_by_name: string | null;
-  assigned_by_surname: string | null;
-  assigned_by_email: string | null;
-}
-
-export interface RoomAssignments {
-  roomId: number;
-  room: Room;
-  /** H46 */
-  enterprise: RoomEnterpriseAssignment | null;
-  queueGroup: RoomQueueGroupAssignment | null;
-  challenges: RoomChallengeAssignment[];
-  judges: RoomJudgeAssignment[];
-}
-
 // H46: a queue with several challenges is shared: one line, one call per team, one judging form.
 export interface QueueGroup {
   id: number;
@@ -250,6 +192,8 @@ export interface QueueGroupQueue {
     enterprise_name: string;
   };
   challenges: Array<{ id: number; title: string }>;
+  /** The first number after the called teams, which enter first. */
+  firstWaitingPosition: number;
   entries: Array<{
     id: number;
     repo_id: number;
@@ -307,6 +251,10 @@ export const getAssignableRooms = (enterpriseId: number) =>
 export const setQueueGroupRooms = (queueGroupId: number, roomIds: number[]) =>
   api.put<QueueGroup>(`/api/queue/groups/${queueGroupId}/rooms`, { roomIds });
 
+/** H30: a called team that goes back to the queue leaves one number free behind it. */
+export const minMovePosition = (entry: { status: string }, firstWaitingPosition = 1) =>
+  Math.max(1, firstWaitingPosition - (entry.status === "called" ? 1 : 0));
+
 export const moveQueueEntry = (entryId: number, position: number) =>
   api.post(`/api/queue/entries/${entryId}/move-to`, { position });
 
@@ -320,8 +268,6 @@ export const getRoomPace = (roomId: number, signal?: AbortSignal, challengeId?: 
     `/api/queue/rooms/${roomId}/pace${challengeId ? `?challengeId=${challengeId}` : ""}`,
     { signal },
   );
-export const getRoomAssignments = (roomId: number) =>
-  api.get<RoomAssignments>(`/api/queue/rooms/${roomId}/assignments`);
 // H40
 export interface RepoChallenge {
   entry_id: number;
@@ -433,10 +379,12 @@ export interface RoomTexts {
   nameI18n: I18nText;
   locationI18n: I18nText;
 }
+/** H46: saved together with the texts; left out, the company stays. */
+type RoomBody = RoomTexts & { enterpriseId?: number | null };
 
-export const createRoom = (body: RoomTexts, idempotencyKey?: string) =>
+export const createRoom = (body: RoomBody, idempotencyKey?: string) =>
   api.post<Room>("/api/queue/rooms", { ...body }, idem(idempotencyKey));
-export const updateRoom = (roomId: number, body: Partial<RoomTexts & Pick<Room, "status">>) =>
+export const updateRoom = (roomId: number, body: Partial<RoomBody & Pick<Room, "status">>) =>
   api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
 export const deleteRoom = (roomId: number) => api.delete(`/api/queue/rooms/${roomId}`);
 export const updateQueueSettings = (body: {
@@ -452,18 +400,6 @@ export const listQueueGroups = () =>
 /** H46 */
 export const listEnterprises = () =>
   api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises").then((r) => r.enterprises);
-export const assignRoomEnterprise = (
-  roomId: number,
-  enterpriseId: number,
-  idempotencyKey?: string,
-) =>
-  api.post<{ roomId: number; enterpriseId: number; queueGroupId: number | null }>(
-    `/api/queue/rooms/${roomId}/enterprise`,
-    { enterpriseId },
-    idem(idempotencyKey),
-  );
-export const removeRoomEnterprise = (roomId: number) =>
-  api.delete(`/api/queue/rooms/${roomId}/enterprise`);
 export const enqueueAllChallengeQueues = (idempotencyKey?: string) =>
   api.post<{
     challenges: Array<{ challengeId: number; inserted: number; alreadyQueued: number }>;

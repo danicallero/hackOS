@@ -37,8 +37,8 @@ export function RoleList({
   }
 
   return (
-    <div className="divide-border divide-y border-b">
-      <div className="text-muted-foreground flex h-8 items-center gap-1 type-label">
+    <div className="divide-border divide-y">
+      <div className="list-row text-muted-foreground flex h-8 items-center gap-1 type-label">
         <span className="w-8 shrink-0" />
         <span className="w-80 min-w-0 shrink">{t("name")}</span>
         <span className="w-20 shrink-0 text-right">{t("membersTitle")}</span>
@@ -84,11 +84,11 @@ function RoleRow({
 }) {
   const { t } = useLocale();
   return (
-    <div className="hover:bg-row-hover group flex min-h-10 items-center gap-1">
+    <div className="list-row group flex min-h-10 items-center gap-1">
       <span className="flex w-8 shrink-0 justify-center">{dragHandle}</span>
       <Link
         href={`/permissions/${role.id}`}
-        className="row-link flex min-h-10 min-w-0 flex-1 items-center gap-1 pr-2 outline-none"
+        className="row-target flex min-h-10 min-w-0 flex-1 items-center gap-1"
       >
         <span className="flex w-80 min-w-0 shrink items-center gap-2">
           <span className="type-label wrap-anywhere">{role.name}</span>

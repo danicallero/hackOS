@@ -40,6 +40,7 @@ import {
 } from "@/components/common/time-grid";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
@@ -65,6 +66,7 @@ import {
 import { PersonStatus, useCopyAndDelete, usePersonColumns } from "./people-demo";
 import { RecordSpecimen } from "./record-specimens";
 import { RequestHeader, RequestItem, RequestsDemo } from "./requests-demo";
+import { ROW_HOVER_RULE } from "./row-hover-rule";
 import {
   designSystemHref,
   SAMPLE_DOOR,
@@ -678,7 +680,7 @@ function PageRowVariants() {
   return (
     <div className="space-y-4">
       <MatrixRow label="href, status">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow
             href={designSystemHref("record")}
             title="Open Campus"
@@ -688,12 +690,12 @@ function PageRowVariants() {
         </div>
       </MatrixRow>
       <MatrixRow label="href={null}">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} title="LocalLens" trailing="12" />
         </div>
       </MatrixRow>
       <MatrixRow label="actions">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow
             href={null}
             title={t("designSystemSampleRoom")}
@@ -708,12 +710,12 @@ function PageRowVariants() {
         </div>
       </MatrixRow>
       <MatrixRow label="live">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} live title="GreenRoutes" subtitle={t("presentingNow")} />
         </div>
       </MatrixRow>
       <MatrixRow label="compact">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} compact title="AquaSense" />
         </div>
       </MatrixRow>
@@ -725,7 +727,7 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
   const { t } = useLocale();
   const href = designSystemHref("record");
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 border-y">
       <PageRow
         href={linked ? href : null}
         title="Open Campus"
@@ -784,6 +786,7 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     requiredProp("RowList children", "ReactNode", "dsPropPageRowList"),
   ],
   guidelines: [
+    ROW_HOVER_RULE,
     {
       do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
       dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },
@@ -1130,6 +1133,31 @@ function LiveBarSample({
   );
 }
 
+/** H29 */
+function QueueNumbersSample({ firstWaiting }: { firstWaiting: number }) {
+  const { t } = useLocale();
+  const lane = (title: string, entries: readonly SampleQueueEntry[], first: number) => (
+    <LaneSection headingLevel={4} title={title} count={entries.length}>
+      <RowList>
+        {entries.map((entry, index) => (
+          <PageRow
+            key={entry.id}
+            href={null}
+            leading={<span className="tabular-nums text-muted-foreground">{first + index}</span>}
+            title={entry.project}
+          />
+        ))}
+      </RowList>
+    </LaneSection>
+  );
+  return (
+    <Lane className="w-full">
+      {lane(t("designSystemSampleAtDoor"), SAMPLE_DOOR, 1)}
+      {lane(t("judgingQueue"), SAMPLE_QUEUE, firstWaiting)}
+    </Lane>
+  );
+}
+
 export const LIVE_BAR_DOC: ComponentDoc = {
   purpose: "dsDocLiveBarPurpose",
   usage: "dsDocLiveBarUsage",
@@ -1161,6 +1189,13 @@ export const LIVE_BAR_DOC: ComponentDoc = {
     {
       do: { text: "dsDocLiveBarDo1", demo: <LiveBarSample connected /> },
       dont: { text: "dsDocLiveBarDont1", demo: <LiveBarSample connected={false} /> },
+    },
+    {
+      do: {
+        text: "dsDocLiveBarDo2",
+        demo: <QueueNumbersSample firstWaiting={SAMPLE_DOOR.length + 1} />,
+      },
+      dont: { text: "dsDocLiveBarDont2", demo: <QueueNumbersSample firstWaiting={1} /> },
     },
   ],
   related: ["connection-indicator", "page-header", "page-row", "stale-data-notice"],
@@ -1960,14 +1995,14 @@ function DisclosureSample({
   const [open, setOpen] = useState(initial);
   const region = useId();
   return (
-    <div className="space-y-2">
+    <Collapsible open={open} className="w-full max-w-60 space-y-2">
       <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
         {t(text)}
       </DisclosureButton>
-      <div id={region} hidden={!open}>
+      <CollapsibleContent id={region}>
         <Input aria-label={t("name")} />
-      </div>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

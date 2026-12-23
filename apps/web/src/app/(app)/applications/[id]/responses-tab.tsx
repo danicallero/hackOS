@@ -1104,7 +1104,7 @@ export function ResponsesTab({
       <DataTable
         label={t("responsesLabel")}
         renderMobileRow={(row) => (
-          <div className="flex min-w-0 items-start gap-3 px-2 py-3">
+          <div className="list-row flex min-w-0 items-start gap-3 py-3">
             {canDecide && (
               <Checkbox
                 className="mt-1"
@@ -1124,7 +1124,7 @@ export function ResponsesTab({
               <PlainButton
                 type="button"
                 onClick={() => setSelectedId(row.id)}
-                className="button-interaction block w-full min-w-0 rounded-control text-left"
+                className="row-target block w-full min-w-0 text-left"
               >
                 <span className="block font-semibold wrap-anywhere">{row.name ?? row.email}</span>
                 {row.name && <span className="block type-meta wrap-anywhere">{row.email}</span>}

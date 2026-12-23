@@ -972,7 +972,7 @@ export function DataTable<T>({
             {error ? (
               <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
             ) : loading ? (
-              <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
+              <SkeletonRows rows={SKELETON_ROWS} meta />
             ) : rows.length === 0 ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (

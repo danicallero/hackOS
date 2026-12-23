@@ -235,7 +235,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       ) : items.length === 0 ? (
         <EmptyState art="inbox" title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
-        <ul className="-mx-3 divide-y divide-border">
+        <ul className="divide-y divide-border">
           {items.map((item) => {
             const unread = !item.read_at;
             const subject = messageSubject(item, t);
@@ -254,49 +254,54 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             const isOpen = expanded.has(item.id);
             return (
               <li key={item.id}>
-                <PlainButton
-                  type="button"
-                  onClick={() => toggleExpanded(item)}
-                  aria-expanded={isOpen}
-                  aria-controls={`message-${item.id}`}
-                  className="button-interaction flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-row-hover focus-inset"
-                >
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                      <h2
-                        className={cn(
-                          "min-w-0 wrap-break-word",
-                          unread ? "type-subheading" : "type-row-title",
-                        )}
-                      >
-                        {subject}
-                        {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
-                      </h2>
-                      <time dateTime={item.created_at} className="shrink-0 type-meta tabular-nums">
-                        {formatEventDate(item.created_at, language, "dateTime")}
-                      </time>
+                <div className="list-row">
+                  <PlainButton
+                    type="button"
+                    onClick={() => toggleExpanded(item)}
+                    aria-expanded={isOpen}
+                    aria-controls={`message-${item.id}`}
+                    className="row-target flex w-full items-start gap-3 py-3 text-left"
+                  >
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                        <h2
+                          className={cn(
+                            "min-w-0 wrap-break-word",
+                            unread ? "type-subheading" : "type-row-title",
+                          )}
+                        >
+                          {subject}
+                          {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
+                        </h2>
+                        <time
+                          dateTime={item.created_at}
+                          className="shrink-0 type-meta tabular-nums"
+                        >
+                          {formatEventDate(item.created_at, language, "dateTime")}
+                        </time>
+                      </div>
+                      {body && !isOpen && (
+                        <p className="line-clamp-2 text-muted-foreground text-sm">{body}</p>
+                      )}
                     </div>
-                    {body && !isOpen && (
-                      <p className="line-clamp-2 text-muted-foreground text-sm">{body}</p>
+                    {isOpen ? (
+                      <CaretUpIcon
+                        className="mt-1 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                    ) : (
+                      <CaretDownIcon
+                        className="mt-1 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
                     )}
-                  </div>
-                  {isOpen ? (
-                    <CaretUpIcon
-                      className="mt-1 size-4 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                  ) : (
-                    <CaretDownIcon
-                      className="mt-1 size-4 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                  )}
-                </PlainButton>
+                  </PlainButton>
+                </div>
 
                 {isOpen && (
                   <div
                     id={`message-${item.id}`}
-                    className="mx-3 space-y-(--space-within-section) pb-4"
+                    className="space-y-(--space-within-section) px-(--row-inset) pb-4"
                   >
                     {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
                     {details.length > 0 && (
