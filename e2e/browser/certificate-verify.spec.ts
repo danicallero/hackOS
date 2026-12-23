@@ -41,12 +41,12 @@ test("shows the fingerprint without crushing the document and checks a PDF", asy
   });
   await page.goto(`/verify/${code}`);
   await page.getByRole("button", { name: /dismiss cookie notice/i }).click();
-  const toggle = page.getByRole("button", { name: "SHA-256" });
+  const toggle = page.getByRole("button", { name: webEn.certificateShowHash });
   await expect(toggle).toBeVisible();
   await expect(page.getByText(fingerprint, { exact: true })).toHaveCount(0);
   const frame = await page.locator("iframe").boundingBox();
   expect(frame?.height).toBeGreaterThan(500);
-  await expect(page.getByRole("link", { name: webEn.certificateDownload })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: webEn.certificateDownloadThis })).toHaveAttribute(
     "href",
     /\/pdf\?download=1$/,
   );

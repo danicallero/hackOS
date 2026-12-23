@@ -66,7 +66,7 @@ export const SOCIAL_LABEL: Record<SocialKind, MessageKey> = {
 
 /** The API checks access on every request for these private files. */
 export function apiAssetUrl(path: string): string {
-  return /^https?:\/\//i.test(path) ? path : `${API_URL}${path}`;
+  return /^(https?:\/\/|data:)/i.test(path) ? path : `${API_URL}${path}`;
 }
 
 export function socialLinkText(url: string): string {

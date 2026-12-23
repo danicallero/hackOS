@@ -37,14 +37,14 @@ export const DATA_MS = 1_000;
 
 /** Brand rule: flat colors only, no glow or gradient. */
 const PALETTE = {
-  person: "#a3d5ff",
-  edge: "#a3d5ff",
-  foreground: "#fafafa",
-  neutral: "#fafafa",
-  neutralRing: "#a3d5ff",
-  neutralText: "#030846",
-  halo: "#030846",
-  canvas: "#030846",
+  person: "var(--brand-blue)",
+  edge: "var(--brand-blue)",
+  foreground: "var(--brand-cream)",
+  neutral: "var(--brand-cream)",
+  neutralRing: "var(--brand-blue)",
+  neutralText: "var(--brand-ink)",
+  halo: "var(--brand-ink)",
+  canvas: "var(--brand-ink)",
   dark: true,
 } as const;
 type Palette = typeof PALETTE;
@@ -828,7 +828,7 @@ export function ConnectionsGraph({
             fontFamily="inherit"
             fontSize={placed.fontSize}
             fontWeight={700}
-            fill="#f5dc8f"
+            fill="var(--brand-yellow)"
           >
             {placed.labels.map((l) => (
               <text

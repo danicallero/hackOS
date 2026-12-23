@@ -89,7 +89,7 @@ describe("SharedQueueEditor", () => {
     expect(builder()?.textContent).toBe("q1,q2,q3");
     await toggle(3);
     expect(builder()?.textContent).toBe("q1,q2");
-    await act(async () => button("createSharedQueue")?.click());
+    await act(async () => button("addSharedQueue")?.click());
     expect(queue.mergeQueueGroups).toHaveBeenCalledWith(9, {
       challengeIds: [1, 2],
       displayName: "sharedQueueDefaultName",
@@ -104,10 +104,12 @@ describe("SharedQueueEditor", () => {
     expect(queue.previewQueueGroupMerge).toHaveBeenCalledTimes(1);
     expect(builder()?.textContent).toBe("q1,q2,q3");
     expect(document.body.textContent).toContain("sharedQueueFormOutdated");
-    expect(button("createSharedQueue")?.disabled).toBe(true);
+    await act(async () => button("addSharedQueue")?.click());
+    expect(queue.mergeQueueGroups).not.toHaveBeenCalled();
     await act(async () => button("sharedQueueRebuildForm")?.click());
     expect(builder()?.textContent).toBe("q1,q2");
-    expect(button("createSharedQueue")?.disabled).toBe(false);
+    await act(async () => button("addSharedQueue")?.click());
+    expect(queue.mergeQueueGroups).toHaveBeenCalled();
   });
 
   it("drops a failed preview's error when the original selection is restored (H46)", async () => {

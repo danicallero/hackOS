@@ -140,6 +140,12 @@ test("a question and a section are moved with a finger (H11)", async ({ page }, 
   await expect(page.getByRole("button", { name: "Collapse question" })).toBeVisible();
   const question = page.getByRole("button", { name: "Drag to reorder", exact: true });
   await expect(question).toHaveCount(3);
+  // A click may or may not scroll the page. Unscrolled, the drop is near the bottom of the window,
+  // where the page scrolls by itself and moves the rows under the finger.
+  await page
+    .locator("[data-field-id]")
+    .first()
+    .evaluate((node) => window.scrollBy({ top: node.getBoundingClientRect().top - 100 }));
   const from = centre(await question.first().boundingBox());
   // Where Gamma is once Alpha has closed.
   const editor = (await page.locator("[data-field-id]").first().boundingBox())!;

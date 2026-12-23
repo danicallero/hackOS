@@ -13,8 +13,9 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -101,7 +102,7 @@ export default function MyApplicationsPage() {
           <ContextualError
             message={apiErrorText(deleteError, t, t("couldNotDeleteApplicationDraft"))}
             error={deleteError}
-            onRetry={deleting ? undefined : () => void deleteDraft()}
+            onRetry={deleting ? undefined : () => deleteDraft()}
           />
         )}
       </AlertModal>
@@ -118,10 +119,10 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {responses.map((r) => (
-              <div key={r.id} className="flex min-w-0 items-center gap-3">
+              <div key={r.id} className="list-row flex min-w-0 items-center gap-3">
                 <Link
                   href={`/my-applications/${r.application_id}`}
-                  className="row-link flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
+                  className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
                 >
                   <RowText
                     title={r.application_name}
@@ -135,20 +136,23 @@ export default function MyApplicationsPage() {
                     muted={r.closed}
                   />
                   {r.closed ? (
-                    <StatusBadge className="shrink-0" tone="neutral">
-                      {t("applicationClosed")}
-                    </StatusBadge>
+                    <RowStatus>
+                      <StatusBadge>{t("applicationClosed")}</StatusBadge>
+                    </RowStatus>
                   ) : (
                     !r.can_delete_draft && (
-                      <StatusBadge className="shrink-0" tone={applicationStatusTone(r.status)}>
-                        {statusLabel(r.status, t)}
-                      </StatusBadge>
+                      <RowStatus>
+                        <StatusBadge tone={applicationStatusTone(r.status)}>
+                          {statusLabel(r.status, t)}
+                        </StatusBadge>
+                      </RowStatus>
                     )
                   )}
                 </Link>
                 {r.can_delete_draft && (
                   <Button
                     variant="outline"
+                    size="xs"
                     className="shrink-0"
                     onClick={() => {
                       setDeleteError(null);
@@ -156,6 +160,7 @@ export default function MyApplicationsPage() {
                     }}
                   >
                     {t("deleteApplicationDraft")}
+                    <span className="sr-only">: {r.application_name}</span>
                   </Button>
                 )}
               </div>
@@ -176,7 +181,7 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {openToApply.map((f) => (
-              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
                 <RowText
                   title={f.name}
                   meta={[
@@ -191,19 +196,22 @@ export default function MyApplicationsPage() {
                     .filter(Boolean)
                     .join(", ")}
                 />
-                <Button asChild className="shrink-0">
-                  <Link href={`/my-applications/${f.id}`}>
-                    {f.waitlist_enabled ? t("joinWaitlist") : t("apply")}
-                  </Link>
-                </Button>
+                <LinkButton
+                  variant="outline"
+                  className="shrink-0"
+                  href={`/my-applications/${f.id}`}
+                >
+                  {f.waitlist_enabled ? t("joinWaitlist") : t("applyNow")}
+                  <span className="sr-only">: {f.name}</span>
+                </LinkButton>
               </div>
             ))}
             {closedForms.map((f) => (
-              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
                 <RowText title={f.name} meta={f.granted_role_name} muted />
-                <StatusBadge className="shrink-0" tone="neutral">
-                  {t("applicationClosed")}
-                </StatusBadge>
+                <RowStatus>
+                  <StatusBadge>{t("applicationClosed")}</StatusBadge>
+                </RowStatus>
               </div>
             ))}
           </RowList>
@@ -224,10 +232,10 @@ function RowText({
 }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
+      <span className={cn("block type-row-title text-pretty", muted && "text-muted-foreground")}>
         {title}
       </span>
-      {meta && <span className="block text-meta leading-5 text-muted-foreground">{meta}</span>}
+      {meta && <span className="block type-meta">{meta}</span>}
     </span>
   );
 }

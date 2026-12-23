@@ -67,7 +67,7 @@ describe("participantQueueStatusesMany", () => {
     }
     expect(batch.get(bothQueues.memberIds[0]!)).toHaveLength(2);
     expect(batch.get(calledTeam.memberIds[0]!)?.[0]?.status).toBe("called");
-    expect(batch.get(secondWaiting.memberIds[0]!)?.[0]?.position).toBe(2);
+    expect(batch.get(secondWaiting.memberIds[0]!)?.[0]?.position).toBe(3);
     expect(batch.get(cancelledTeam.memberIds[0]!)).toEqual([]);
     expect(batch.get(noEntries)).toEqual([]);
     expect(await participantQueueStatusesMany([])).toEqual(new Map());

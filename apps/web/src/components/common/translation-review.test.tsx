@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetServerStateForTests } from "@/lib/server-state";
 import type { ReviewText } from "@/lib/translations";
-import { LocalizedField } from "./localized-field";
+import { MultilingualInput } from "./multilingual-input";
 import { TranslateButton, TranslationReview } from "./translation-review";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -95,11 +95,11 @@ describe("translation review (H50)", () => {
       .mockResolvedValueOnce({ recorded: 1 });
     function Form() {
       const [text, setText] = useState({ es: "Hol", gl: "", en: "" });
-      return <LocalizedField label="Title" value={text} onChange={setText} />;
+      return <MultilingualInput label="Title" value={text} onChange={setText} />;
     }
     await act(async () => root.render(<Form />));
     await act(async () => userEvent.type(getByRole(container, "textbox"), "a"));
-    await click("toastTranslate");
+    await click("translateText");
     const english = { name: "Title (englishTag)" };
     await act(async () => userEvent.type(getByRole(document.body, "textbox", english), " all"));
     await click("approveTranslation Title (galicianTag)");
@@ -107,7 +107,7 @@ describe("translation review (H50)", () => {
     await click("cancel");
     expect(queryByRole(document.body, "dialog")).toBeNull();
 
-    await click("toastTranslate");
+    await click("translateText");
     const reopened = getByRole(document.body, "textbox", english) as HTMLTextAreaElement;
     expect(reopened.value).toBe("Hello all");
     expect(api.post).toHaveBeenCalledTimes(2);
@@ -131,12 +131,14 @@ describe("translation review (H50)", () => {
     function Form() {
       const [text, setText] = useState(value);
       value = text;
-      return <LocalizedField label="Title" value={text} onChange={setText} initialLanguage="en" />;
+      return (
+        <MultilingualInput label="Title" value={text} onChange={setText} initialLanguage="en" />
+      );
     }
     await act(async () => root.render(<Form />));
-    expect(queryByRole(container, "button", { name: "toastTranslate" })).toBeNull();
+    expect(queryByRole(container, "button", { name: "translateText" })).toBeNull();
     await act(async () => userEvent.type(getByRole(container, "textbox"), " all"));
-    await click("toastTranslate");
+    await click("translateText");
     expect(api.post).toHaveBeenCalledWith("/api/translations/suggest", {
       texts: [
         {
@@ -158,7 +160,7 @@ describe("translation review (H50)", () => {
     );
     await click("approveAllTranslations 1");
     expect(value).toEqual({ es: "Hola a todos", gl: "Ola", en: "Hello all" });
-    expect(queryByRole(container, "button", { name: "toastTranslate" })).toBeNull();
+    expect(queryByRole(container, "button", { name: "translateText" })).toBeNull();
   });
 
   it("keeps the draft when an approval fails", async () => {

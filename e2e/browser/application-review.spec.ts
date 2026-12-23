@@ -147,7 +147,7 @@ for (const entry of ["application", "user"] as const) {
       await page.screenshot({ path: testInfo.outputPath("application-response-list.png") });
       await page.getByRole("button", { name: "Avery Applicant" }).click();
     } else {
-      await page.getByRole("button", { name: "Open", exact: true }).click();
+      await page.getByRole("button", { name: "Open Participant form", exact: true }).click();
     }
     await page
       .getByRole("dialog", { name: "Avery Applicant" })

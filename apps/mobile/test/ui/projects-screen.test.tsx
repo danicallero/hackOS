@@ -489,6 +489,20 @@ it("shows where to enter an empty project answer (H16)", async () => {
   expect(screen.getByLabelText("Project demo").props.placeholder).toBe("formAnswerPlaceholder");
 });
 
+it("explains a blank project name at the field and saves nothing (H20)", async () => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: true }} />,
+  );
+  const name = await screen.findByLabelText("projectName");
+  await fireEvent.changeText(name, "  ");
+  await fireEvent(name, "endEditing");
+  expect(screen.getByText("projectRequired")).toBeTruthy();
+  expect(mockApi.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+  await fireEvent.changeText(name, "Rover");
+  expect(screen.queryByText("projectRequired")).toBeNull();
+});
+
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
   mockApi.mockResolvedValue([]);
   await renderMobile(

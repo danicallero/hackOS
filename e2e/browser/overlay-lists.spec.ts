@@ -57,9 +57,9 @@ test("a long value in a select ends in an ellipsis and a short one starts at the
   page,
 }) => {
   await page.goto("/design-system?view=select");
-  const value = (text: string) =>
+  const value = (text: string | RegExp) =>
     page.getByRole("combobox").filter({ hasText: text }).locator("[data-slot=select-value]");
-  const long = value("A value long enough").first();
+  const long = value(/^(Elige una fecha|Pick a date|Escolle unha data)/).first();
   await expect(long).toBeVisible();
   expect(
     await long.evaluate((node) => {
@@ -74,3 +74,80 @@ test("a long value in a select ends in an ellipsis and a short one starts at the
   ).toEqual({ cut: true, overflow: "ellipsis", flex: false });
   await expect(value("Mentor").first()).toHaveCSS("text-align", "left");
 });
+
+test("menus and lists keep a margin from the edges of a phone", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [view, popup, content] of [
+    ["more-menu", "menu", "dropdown-menu-content"],
+    ["split-button", "menu", "dropdown-menu-content"],
+    ["select", "listbox", "select-content"],
+  ]) {
+    await page.goto(`/design-system?view=${view}`);
+    const triggers = page
+      .getByRole("main")
+      .locator(`[aria-haspopup=${popup}]:enabled, [role=combobox][aria-autocomplete=none]:enabled`);
+    await expect(triggers.first()).toBeVisible();
+    for (const trigger of await triggers.all()) {
+      if (!(await trigger.isVisible())) continue;
+      await trigger.click();
+      const list = page.locator(`[data-slot=${content}]`);
+      await expect(list).toBeVisible();
+      const box = await list.evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        // Popper places a list on whole pixels, so one of fractional width is off by up to a half.
+        return {
+          left: Math.round(left),
+          right: Math.round(document.documentElement.clientWidth - right),
+        };
+      });
+      expect(box.left, view).toBeGreaterThanOrEqual(8);
+      expect(box.right, view).toBeGreaterThanOrEqual(8);
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+    }
+  }
+});
+
+// H72, H55: ComboboxShell is the reference. The multiple choice is measured with values chosen.
+for (const width of [390, 1280]) {
+  test(`every field that opens a list matches the combobox at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    const measured: Record<string, unknown> = {};
+    for (const [view, content] of [
+      ["entity-combobox", "combobox-content"],
+      ["select", "select-content"],
+      ["multi-select", "combobox-content"],
+    ] as const) {
+      await page.goto(`/design-system?view=${view}`);
+      const field = page.getByRole("main").getByRole("combobox").first();
+      // An open select hides the page from roles.
+      const trigger = await field.elementHandle();
+      // By keyboard: the pointer would draw the border of a hovered field.
+      await field.press("ArrowDown");
+      const list = page.locator(`[data-slot=${content}]`);
+      await expect(list).toBeVisible();
+      measured[view] = await list.evaluate(async (node, control) => {
+        await Promise.all(control!.getAnimations().map((animation) => animation.finished));
+        const box = node.getBoundingClientRect();
+        const anchor = control!.getBoundingClientRect();
+        const caret = control!.querySelector("svg")!.getBoundingClientRect();
+        const row = node.querySelector("[role=option]")!;
+        const style = getComputedStyle(control!);
+        return {
+          height: anchor.height,
+          caret: Math.round(anchor.right - caret.right),
+          border: style.borderColor,
+          cursor: style.cursor,
+          left: Math.round(box.left - anchor.left),
+          right: Math.round(box.right - anchor.right),
+          row: getComputedStyle(row).minHeight,
+          inset: Math.round(row.getBoundingClientRect().left - box.left),
+        };
+      }, trigger);
+    }
+    expect(measured.select).toEqual(measured["entity-combobox"]);
+    expect(measured["multi-select"]).toEqual(measured["entity-combobox"]);
+  });
+}

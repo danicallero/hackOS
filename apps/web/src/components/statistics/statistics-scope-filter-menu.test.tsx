@@ -69,7 +69,7 @@ describe("StatisticsScopeFilterMenu", () => {
   it("selects multiple participant statuses within an application submenu", async () => {
     expect(STATISTICS_PARTICIPANT_STATUSES).toEqual(["accepted_internal", "accepted", "confirmed"]);
     act(() => dom.root.render(<FilterHarness />));
-    const trigger = getByRole(document.body, "button", { name: "Filters 1" });
+    const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}{ArrowLeft}"));
     const selectAllApplications = await findByRole(document.body, "menuitemcheckbox", {
@@ -108,7 +108,7 @@ describe("StatisticsScopeFilterMenu", () => {
 
   it("selects all roles as a group and removes only that group", async () => {
     act(() => dom.root.render(<FilterHarness />));
-    const trigger = getByRole(document.body, "button", { name: "Filters 1" });
+    const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}"));
     const rolesItem = getByRole(document.body, "menuitem", { name: "Roles 0/2" });
@@ -119,7 +119,7 @@ describe("StatisticsScopeFilterMenu", () => {
     );
     await act(async () => user.keyboard("{Escape}{Escape}"));
 
-    expect(getByRole(document.body, "button", { name: "Filters 3" })).toBeDefined();
+    expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}"));
     const rolesItemAfterSelect = getByRole(document.body, "menuitem", { name: "Roles 2/2" });
@@ -129,13 +129,13 @@ describe("StatisticsScopeFilterMenu", () => {
       user.click(getByRole(document.body, "menuitemcheckbox", { name: "Select all" })),
     );
     await act(async () => user.keyboard("{Escape}{Escape}"));
-    expect(getByRole(document.body, "button", { name: "Filters 1" })).toBeDefined();
+    expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
   });
 
   it("uses a mobile back stack to select all response statuses", async () => {
     viewport.mobile = true;
     act(() => dom.root.render(<FilterHarness />));
-    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters 1" })));
+    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: /Applications\s*1/ })),
     );
