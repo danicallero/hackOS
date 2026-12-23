@@ -4,9 +4,10 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import {
+  CELL_FIELD,
   CELL_TRIGGER,
   type CellSaveResult,
-  FLOATING_FIELD,
+  cellListOffset,
   InlineCellEditor,
   InlineSelectCell,
   InlineTextCell,
@@ -38,6 +39,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { GRID, handleScheduleGridKeyDown } from "./schedule-grid";
@@ -126,7 +128,7 @@ export function EditableStatusCell({
           <ScheduleStatusBadge item={item} status={status} />
         </PlainButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" sideOffset={cellListOffset(trigger.current)}>
         <DropdownMenuRadioGroup
           value={item.visibility ?? "hidden"}
           onValueChange={(next) => void change(next)}
@@ -175,7 +177,6 @@ export function EditableTimeCell(props: {
       invalidMessage={t("timeOfDayInvalid")}
       inputMode="numeric"
       inputPlaceholder="HH:MM"
-      minWidth="6rem"
       errorMessage={t("couldNotSaveScheduleItem")}
       errorTitle={t("toastActivityTime")}
     />
@@ -260,15 +261,20 @@ export function EditableAudienceCell({
           ref={trigger}
           type="button"
           disabled={saving}
-          title={audienceSummary(audiences, t, audienceRoles.names)}
-          className={cn(CELL_TRIGGER, "w-full truncate")}
+          {...titleWhenCut(audienceSummary(audiences, t, audienceRoles.names))}
+          className={cn(CELL_TRIGGER, "truncate")}
           {...editableTablePopupProps(GRID, { open, onOpen: () => setPopoverOpen(true) })}
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
           {audienceSummary(audiences, t, audienceRoles.names)}
         </PlainButton>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={fieldLabel} className="w-64 space-y-3">
+      <PopoverContent
+        align="start"
+        sideOffset={cellListOffset(trigger.current)}
+        aria-label={fieldLabel}
+        className="w-64 space-y-3"
+      >
         <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
@@ -332,10 +338,7 @@ export function EditableScannableCell({
   }
 
   return (
-    <div
-      className="flex min-h-control items-center gap-2 rounded-control px-1 py-0.5 text-sm"
-      title={disabledHint}
-    >
+    <div className="flex min-h-control items-center gap-2 text-sm" title={disabledHint}>
       <Checkbox
         ref={control}
         id={inputId}
@@ -402,7 +405,7 @@ export function EditablePublishDateCell({
         type="button"
         onClick={editor.open}
         {...editableTablePopupProps(GRID, { open: false, onOpen: editor.open })}
-        className={cn(CELL_TRIGGER, "w-full truncate")}
+        className={cn(CELL_TRIGGER, "truncate")}
       >
         <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
         {value ? formatEventDate(value, language, "dateTime") : t("notSet")}
@@ -415,6 +418,7 @@ export function EditablePublishDateCell({
       ref={fields}
       error={editor.error}
       errorId={editor.errorId}
+      line
       minWidth="20rem"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) void commit();
@@ -434,7 +438,7 @@ export function EditablePublishDateCell({
         value={editor.draft}
         onChange={change}
         data-schedule-focusable="true"
-        className={FLOATING_FIELD}
+        className={CELL_FIELD}
       />
     </InlineCellEditor>
   );
@@ -455,6 +459,7 @@ export function EditableOwnersCell({
   const [pending, setPending] = useState<"person" | "name" | number | null>(null);
   const [missing, setMissing] = useState<"person" | "name" | null>(null);
   const busy = pending !== null;
+  const trigger = useRef<HTMLButtonElement>(null);
   const errorId = useId();
   const owners = item.owners ?? [];
 
@@ -508,9 +513,10 @@ export function EditableOwnersCell({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <PlainButton
+          ref={trigger}
           type="button"
-          title={ownerNames(item) || undefined}
-          className={cn(CELL_TRIGGER, "w-full truncate")}
+          {...titleWhenCut(ownerNames(item))}
+          className={cn(CELL_TRIGGER, "truncate")}
           {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
         >
           <span className="sr-only">
@@ -519,7 +525,12 @@ export function EditableOwnersCell({
           {ownerNames(item) || <span className="text-muted-foreground">{t("noOwnersYet")}</span>}
         </PlainButton>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={t("ownersLabel")} className="w-80 space-y-3">
+      <PopoverContent
+        align="start"
+        sideOffset={cellListOffset(trigger.current)}
+        aria-label={t("ownersLabel")}
+        className="w-80 space-y-3"
+      >
         <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <UserPicker
             value={selectedUserId}

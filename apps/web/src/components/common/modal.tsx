@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { DismissGuard } from "@/components/ui/overlay-guard";
+import { titleWhenCut } from "@/lib/title-when-cut";
 
 import { cn } from "@/lib/utils";
 
@@ -97,7 +98,7 @@ export function Modal({
                   "heading-label min-w-0 break-words",
                   headerNavigation && "max-sm:truncate max-sm:[text-box:normal]",
                 )}
-                title={title}
+                {...titleWhenCut(title)}
               >
                 {title}
               </span>

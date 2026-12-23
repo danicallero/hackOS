@@ -60,7 +60,6 @@ export function merchColumns(
           <InlineSelectCell
             {...editor(grid, row)}
             framed={inPanel}
-            className={inPanel ? undefined : "-mx-1 w-fit"}
             fieldLabel={t("merchLocation")}
             value={row.location}
             options={[...LOCATIONS]}
