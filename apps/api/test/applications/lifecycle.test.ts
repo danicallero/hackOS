@@ -1321,6 +1321,14 @@ describe("cancel after confirming", () => {
     });
     expect((await getResponse(responseId)).status).toBe("confirmed");
 
+    const forbidden = await a.inject({
+      method: "POST",
+      url: `/api/responses/${responseId}/decline`,
+      headers: asUser(decider),
+    });
+    expect(forbidden.statusCode).toBe(403);
+    expect((await getResponse(responseId)).status).toBe("confirmed");
+
     const adminCancel = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/decline`,

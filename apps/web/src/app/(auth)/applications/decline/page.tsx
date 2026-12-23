@@ -2,12 +2,12 @@
 
 // H15: a link scanner's GET must not release a place, so declining needs a button press.
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useLocale } from "@/lib/i18n";
 import { isDeclineExpiredError, useTokenAction } from "../lib";
@@ -43,27 +43,22 @@ function DeclineInner() {
         description={state === "used" ? t("confirmationLinkUsedDesc") : t("releaseEmailPlaceDesc")}
         contentClassName="flex flex-col gap-3"
       >
-        {state === "ready" && (
+        {state === "ready" && token && (
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button asChild variant="outline">
-              <Link href="/my-applications">{t("keepMyPlace")}</Link>
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!token}
-              onClick={() => void submit()}
-            >
-              {t("yesReleaseMyPlace")}
+            <LinkButton variant="outline" href="/my-applications">
+              {t("keepMyPlace")}
+            </LinkButton>
+            <Button type="button" variant="destructive" onClick={() => void submit()}>
+              {t("toastReleasePlace")}
             </Button>
           </div>
         )}
         {!token && (
           <>
             <ContextualError message={t("confirmationLinkInvalidDesc")} />
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/my-applications">{t("goToApplications")}</Link>
-            </Button>
+            <LinkButton variant="outline" className="w-full" href="/my-applications">
+              {t("myApplications")}
+            </LinkButton>
           </>
         )}
       </AuthCard>
@@ -82,7 +77,7 @@ function DeclineInner() {
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("declineFailed")}
         message={errorMsg}
         error={error}
-        onRetry={linkInvalid ? undefined : () => void submit()}
+        onRetry={linkInvalid ? undefined : () => submit()}
         actionVariant="outline"
       />
     );
@@ -95,9 +90,9 @@ function DeclineInner() {
       description={t("placeReleasedDesc")}
       contentClassName="flex flex-col gap-2"
     >
-      <Button asChild variant="outline" className="w-full">
-        <Link href="/my-applications">{t("viewApplications")}</Link>
-      </Button>
+      <LinkButton variant="outline" className="w-full" href="/my-applications">
+        {t("myApplications")}
+      </LinkButton>
     </AuthCard>
   );
 }

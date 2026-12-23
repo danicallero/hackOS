@@ -60,7 +60,9 @@ room for them.
 The search icon beside the Rooms / Judging queues tabs opens a shared team
 lookup. It searches the teams currently visible to the operator, then loads
 every active queue membership for the selected team, including its position,
-plain-text queue status, and approximate call time when available. Position
+plain-text queue status, and approximate call time when available. Teams at the
+door are numbered too, with the same position the team sees
+([queue groups](./queue-groups.md#ordering)). Position
 changes and other exceptional queue actions remain visible inline: move the
 team to the top, send it to the end, or (for queue administrators) disqualify
 it. Adding a waiting team to a judging room uses one compact dropdown

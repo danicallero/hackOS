@@ -646,7 +646,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const { rows } = await pool.query(`SELECT id FROM enterprises WHERE id = $1`, [
           enterpriseId,
         ]);
-        if (rows.length === 0) throw new NotFoundError("Enterprise not found", { enterpriseId });
+        if (rows.length === 0) throw new NotFoundError("Company not found", { enterpriseId });
       }
 
       const token = randomBytes(32).toString("base64url");

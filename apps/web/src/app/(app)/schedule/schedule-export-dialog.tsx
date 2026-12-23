@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { downloadCsv } from "@/lib/csv";
 import { useLocale } from "@/lib/i18n";
@@ -34,7 +35,12 @@ export function ScheduleExportDialog({
   // Roster column order, whatever the click order.
   const columns = config.order.filter((id) => selected.has(id));
 
+  const [checked, setChecked] = useState(false);
+  const missing = checked && columns.length === 0;
+
   function exportCsv() {
+    setChecked(true);
+    if (columns.length === 0) return;
     downloadCsv(
       scheduleCsvFilename(),
       buildScheduleCsv(items, columns, { t, language, roleNames: audienceRoles.names }),
@@ -56,7 +62,7 @@ export function ScheduleExportDialog({
           <Button variant="outline" onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button onClick={exportCsv} disabled={columns.length === 0}>
+          <Button onClick={exportCsv}>
             <DownloadSimpleIcon aria-hidden="true" />
             {t("export")}
           </Button>
@@ -64,12 +70,12 @@ export function ScheduleExportDialog({
       }
     >
       <fieldset className="grid gap-1">
-        <legend className="sr-only">{t("columnsAction")}</legend>
+        <legend className="sr-only">{t("columnsLabel")}</legend>
         {config.order.map((id) => (
           <label
             key={id}
             htmlFor={`export-col-${id}`}
-            className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-muted/50"
+            className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-row-hover"
           >
             <Checkbox
               id={`export-col-${id}`}
@@ -87,6 +93,7 @@ export function ScheduleExportDialog({
           </label>
         ))}
       </fieldset>
+      {missing && <FieldError>{t("exportColumnRequired")}</FieldError>}
     </Modal>
   );
 }

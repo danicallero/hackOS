@@ -18,7 +18,7 @@ interface EventConfigContextValue {
   config: EventConfig | null;
   status: "loading" | "ready" | "error";
   error: unknown;
-  retry: () => void;
+  retry: () => Promise<unknown>;
   /** So other tabs' previews stay current. */
   applyConfig: (next: EventConfig) => void;
 }

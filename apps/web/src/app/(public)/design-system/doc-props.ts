@@ -20,9 +20,9 @@ type ButtonProps = ComponentProps<typeof Button>;
 
 export const BUTTON_VARIANTS = [
   "default",
-  "secondary",
   "outline",
   "ghost",
+  "warning",
   "destructive",
   "link",
 ] as const satisfies readonly NonNullable<ButtonProps["variant"]>[];

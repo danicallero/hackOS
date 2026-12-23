@@ -16,19 +16,25 @@ export interface SheetCompany {
   name: string;
 }
 
-export interface SheetCellContext {
+interface SheetCellContext {
   writable: boolean;
   grid: string;
   /** The side panel keeps a choice's field frame; a table cell does not. */
   inPanel: boolean;
 }
 
-export interface SheetDraftContext<D> {
+interface SheetDraftContext<D> {
   draft: D;
   patch: (patch: Partial<D>) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   /** "add" focuses the draft's first field again. */
   autoFocusId: string;
+  /** Spread on the control of the `name` column, the one the row needs. */
+  nameProps: {
+    "aria-required": true;
+    "aria-invalid"?: true;
+    "aria-describedby"?: string;
+  };
 }
 
 export interface SheetColumn<R, D> {

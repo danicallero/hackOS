@@ -111,7 +111,7 @@ describe("Active devices (H28)", () => {
       )
       .mockResolvedValueOnce({ status: true });
     await render();
-    await click(document.body.querySelector('button[aria-label="signOutDevice"]'));
+    await click(document.body.querySelector('button[aria-label^="signOutDevice"]'));
     expect(calls.post).toHaveBeenLastCalledWith("/api/auth/revoke-session", { token: "phone" });
 
     const input = document.body.querySelector<HTMLInputElement>("#revoke-session-password");

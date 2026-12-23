@@ -168,7 +168,7 @@ means always open. Only creating requests is gated.
 | `GET /api/helpdesk/topics` | browse or eligible helper | `?q=<text>&limit=1..50&available=1` (default 20; `q` matches anywhere, case/accent-insensitive; `available=1` limits results to categories offered by published helpers currently at the venue) | `{ topics: HelpTopic[] }` |
 | `POST /api/helpdesk/topics` | eligible helper or `helpdesk:manage` (else 403 `helper_not_eligible`) | `{ name: string }` (1-60 chars, trimmed, inner spaces collapsed) | `201 { topic, created: true }` or `200 { topic, created: false }` when an equivalent name exists. Rate-limited (20/hour/user). |
 | `PATCH /api/helpdesk/topics/:id` | `helpdesk:manage` | `{ name }` | `HelpTopic`; 409 `topic_name_taken` |
-| `POST /api/helpdesk/topics/:id/merge` | `helpdesk:manage` | `{ targetId }` | `HelpTopic` (target); moves profiles and requests, deletes source |
+| `POST /api/helpdesk/topics/:id/merge` | `helpdesk:manage` | `{ sourceIds: number[] }` (1-500) | `HelpTopic` (`:id`, the one that stays); moves the profiles and requests of the sources and deletes them. 400 `library_merge_target_selected`, 404 `library_value_not_found`. Idempotent |
 
 "Other" is not a category: requests carry `other: boolean`.
 

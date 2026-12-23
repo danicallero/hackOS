@@ -117,27 +117,23 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(firstRow).toContainText("Grace");
   const waveOne = page.locator('[data-segment="wave-1"]');
   const waveTwo = page.locator('[data-segment="wave-2"]');
-  await expect(waveOne).toBeVisible();
-  await expect(waveTwo).toBeVisible();
+  await expect(waveOne).toBeVisible({ visible: !isMobile });
+  await expect(waveTwo).toBeVisible({ visible: !isMobile });
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
-  const acceptedTotal = page
-    .locator("dl > div")
-    .filter({ has: page.getByText("Accepted", { exact: true }) });
-  const unsentLine = acceptedTotal.getByText("24 unsent", { exact: true });
-  const awaitingLine = acceptedTotal.getByText("14 awaiting reply", { exact: true });
-  const pendingSwatches = unsentLine.locator('[data-slot="funnel-swatches"] > span');
-  await expect(pendingSwatches).toHaveCount(2);
-  await expect(awaitingLine.locator('[data-slot="funnel-swatches"] > span')).toHaveCount(1);
-  const unsentBox = await unsentLine.boundingBox();
-  const awaitingBox = await awaitingLine.boundingBox();
-  const swatchBox = await pendingSwatches.last().boundingBox();
-  expect(unsentBox!.x).toBeCloseTo(awaitingBox!.x, 0);
-  expect(swatchBox!.x + swatchBox!.width).toBeLessThan(unsentBox!.x);
+  for (const figure of ["Submitted", "In review", "Accepted", "Confirmed", "Places"])
+    await expect(page.locator("dt").getByText(figure, { exact: true })).toBeVisible();
+  const swatchesOf = (text: string) =>
+    page
+      .locator("span", { hasText: text })
+      .filter({ has: page.locator('[data-slot="funnel-swatches"]') })
+      .last()
+      .locator('[data-slot="funnel-swatches"] > span');
+  await expect(swatchesOf("Accepted, 24 unsent")).toHaveCount(2);
+  await expect(swatchesOf("14 unanswered")).toHaveCount(1);
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
     await page.screenshot({ path: "/tmp/hackos-wave-swatch-stats.png", animations: "disabled" });
-  const tooltip = page.getByRole("tooltip");
   for (const { outcome, unsent, counts, excluded } of [
     {
       outcome: "Accepted",
@@ -149,7 +145,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
   ]) {
     const info = page.getByRole("button", {
-      name: `${outcome}, Pending decisions by wave`,
+      name: `Help with ${outcome}, Pending decisions by wave`,
       exact: true,
     });
     const subtotal = info.locator("..");
@@ -157,11 +153,15 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (outcome !== "Accepted")
       await expect(subtotal.locator('[data-slot="funnel-swatches"]')).toHaveCount(0);
     if (isMobile) await info.tap();
-    else await info.hover();
+    else await info.click();
+    const help = page.getByRole("dialog", {
+      name: `${outcome}, Pending decisions by wave`,
+      exact: true,
+    });
     for (const count of counts)
-      await expect(tooltip).toContainText(new RegExp(count.split(" ").join("\\s*")));
+      await expect(help).toContainText(new RegExp(count.split(" ").join("\\s*")));
     for (const value of excluded)
-      await expect(tooltip).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
+      await expect(help).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
     if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile) {
       await page.screenshot({
         path: `/tmp/hackos-wave-stats-${outcome.toLowerCase().replaceAll(" ", "-")}.png`,
@@ -169,7 +169,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
       });
     }
     await page.keyboard.press("Escape");
-    await expect(tooltip).toBeHidden();
+    await expect(help).toBeHidden();
   }
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
@@ -184,7 +184,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
-  await page.getByRole("link", { name: "Directory", exact: true }).click();
+  await page.getByRole("link", { name: "People", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
   await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   expect(queryCount).toBeGreaterThan(0);
@@ -192,11 +192,14 @@ test("sorted review tables can navigate and use the shared statistics query", as
   expect(errors).toEqual([]);
 });
 
-for (const isSponsorRep of [false, true]) {
-  test(`staff profile meal-plan requests respect sponsor membership: ${isSponsorRep}`, async ({
-    page,
-  }) => {
-    let planReads = 0;
+const PERSON_JSON: Record<string, unknown> = {
+  "/api/public/food-intolerances": { intolerances: [] },
+  "/api/users/20/activity": { passes: [] },
+  "/api/users/20/ticket": { ticketToken: null, badgeId: null },
+};
+
+for (const asked of [false, true]) {
+  test(`staff profile shows RSVP only to somebody who is asked: ${asked}`, async ({ page }) => {
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/me/public-profile") return route.fallback();
@@ -211,7 +214,7 @@ for (const isSponsorRep of [false, true]) {
             id: 20,
             name: "Ada",
             surname: "Applicant",
-            isSponsorRep,
+            isSponsorRep: asked,
             foodIntolerances: [],
             foodIntoleranceNotes: null,
             shirtSize: null,
@@ -221,33 +224,39 @@ for (const isSponsorRep of [false, true]) {
             createdAt: "2026-11-01T12:00:00Z",
           },
         });
-      if (path === "/api/users/20/meal-plan") {
-        planReads += 1;
-        return route.fulfill({
-          json: {
-            meals: [
-              {
-                activityId: 1,
-                name: "Sponsor lunch",
-                nameI18n: null,
-                startsAt: "2026-11-10T12:00:00Z",
-                endsAt: "2026-11-10T13:00:00Z",
-                location: null,
-                attending: true,
-                locked: false,
+      if (path === "/api/users/20/meal-plan")
+        return asked
+          ? route.fulfill({
+              json: {
+                meals: [],
+                cutoffHours: 24,
+                confirmedAt: null,
+                rsvps: [
+                  {
+                    activityId: 1,
+                    name: "Sponsor lunch",
+                    description: null,
+                    date: "2026-11-10T12:00:00Z",
+                    closesAt: "2026-11-09T12:00:00Z",
+                    location: null,
+                    answer: "yes",
+                    locked: false,
+                    isMeal: true,
+                  },
+                ],
               },
-            ],
-            cutoffHours: 24,
-            confirmedAt: null,
-          },
-        });
-      }
-      if (path === "/api/public/food-intolerances")
-        return route.fulfill({ json: { intolerances: [] } });
-      if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
-      if (path === "/api/users/20/ticket")
-        return route.fulfill({ json: { ticketToken: null, badgeId: null } });
-      return route.fulfill({ json: {} });
+            })
+          : route.fulfill({
+              status: 403,
+              json: {
+                error: {
+                  code: "forbidden",
+                  message: "Meal plans are not offered to this person",
+                  details: { code: "meal_plan_not_eligible" },
+                },
+              },
+            });
+      return route.fulfill({ json: PERSON_JSON[path] ?? {} });
     });
     await page.goto("/users/20?tab=attendance");
     await expect(page.getByRole("heading", { name: "Ada Applicant", exact: true })).toBeVisible();
@@ -256,6 +265,7 @@ for (const isSponsorRep of [false, true]) {
     await expect(details.locator("dt")).toHaveText([
       "First name",
       "Surname(s)",
+      "Email",
       "ID number",
       "Shirt size",
       "Language",
@@ -263,13 +273,12 @@ for (const isSponsorRep of [false, true]) {
       "Dietary notes",
       "Staff notes",
     ]);
-    // H13/#933: dev Strict Mode can replay the fetch effect, so request counts are not asserted for sponsors.
-    if (isSponsorRep) {
-      await expect(page.getByText("Sponsor lunch", { exact: false })).toBeVisible();
-    } else {
-      expect(planReads).toBe(0);
-      await expect(page.getByText("Sponsor lunch", { exact: false })).toHaveCount(0);
-    }
+    await expect(page.getByRole("heading", { name: "Activity passes", exact: true })).toBeVisible();
+    // H13/#933
+    await expect(page.getByRole("region", { name: "RSVP", exact: true })).toHaveCount(
+      asked ? 1 : 0,
+    );
+    await expect(page.getByText("Sponsor lunch", { exact: true })).toHaveCount(asked ? 1 : 0);
   });
 }
 
@@ -322,12 +331,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
           notes: "VIP",
         },
       });
-    if (path === "/api/public/food-intolerances")
-      return route.fulfill({ json: { intolerances: [] } });
-    if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
-    if (path === "/api/users/20/ticket")
-      return route.fulfill({ json: { ticketToken: null, badgeId: null } });
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: PERSON_JSON[path] ?? {} });
   });
   await page.goto("/users/20?tab=attendance");
   const details = page.getByRole("region", { name: "Profile details", exact: true });
@@ -335,6 +339,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
   await expect(details.locator("dt")).toHaveText([
     "First name",
     "Surname(s)",
+    "Email",
     "ID number",
     "Shirt size",
     "Language",

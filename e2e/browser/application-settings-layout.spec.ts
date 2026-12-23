@@ -36,17 +36,17 @@ test("application settings protect a draft when switching sections", async ({ pa
     await route.fulfill({ json: data });
   });
   await page.goto("/applications/1?tab=settings");
-  const name = page.getByRole("textbox", { name: "Name", exact: true });
-  await expect(name).toHaveValue("Participant form");
+  await expect(page.getByRole("button", { name: "Name: Participant form" })).toBeVisible();
+  const description = page.getByRole("textbox", { name: "Description", exact: true });
   await page.screenshot({ path: ".screenshots/application-settings-full.png", fullPage: true });
-  await name.fill("Draft name");
+  await description.fill("Draft text");
   await page
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: "Late submissions" })
     .click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.getByRole("button", { name: "Keep editing" }).click();
-  await expect(name).toHaveValue("Draft name");
+  await expect(description).toHaveValue("Draft text");
   await page.screenshot({ path: ".screenshots/application-settings.png" });
   await page
     .getByRole("navigation", { name: "Settings" })
@@ -58,7 +58,15 @@ test("application settings protect a draft when switching sections", async ({ pa
       .getByRole("navigation", { name: "Settings" })
       .getByRole("link", { name: "Late submissions" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Participant form" }).locator("..")).toContainText(
-    "Open",
-  );
+  // docs/ui-standard.md §3: the status sits on the title's line, 16 px after its last word.
+  const status = page.locator("[data-slot=page-header] [data-slot=status-badge]");
+  await expect(status).toHaveText("Open");
+  const title = page.getByRole("heading", { level: 1 });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [name, mark] = [await title.boundingBox(), await status.boundingBox()];
+    if (!name || !mark) throw new Error("The header has no title or status");
+    expect(mark.x - (name.x + name.width)).toBeCloseTo(16, 0);
+    expect(Math.abs(mark.y + mark.height / 2 - (name.y + name.height / 2))).toBeLessThan(4);
+  }
 });

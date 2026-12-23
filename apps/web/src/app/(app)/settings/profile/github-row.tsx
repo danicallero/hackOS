@@ -53,7 +53,7 @@ export function GithubRow() {
             disabled={busy}
             onClick={() => run(() => api.delete("/api/me/github"), t("githubRepoUnlinked"))}
           >
-            {t("githubUnlinkRepo")}
+            {t("githubUnlinkAccount")}
           </Button>
         )}
         <Button

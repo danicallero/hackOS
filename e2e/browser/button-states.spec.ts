@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-const variants = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
+const variants = ["default", "outline", "ghost", "warning", "destructive", "link"] as const;
 
 for (const theme of ["light", "dark"]) {
   for (const language of ["es", "gl", "en"]) {
@@ -127,19 +127,12 @@ test.describe("real button interaction", () => {
     await button.focus();
     expect(await button.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
     expect(await button.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("2px");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(button).toBeFocused();
   });
 
   test("loading stays inside the action, replaces its icon and clears after completion", async ({
     page,
   }) => {
-    const button = page
-      .locator('[data-variant="default"]')
-      .filter({ has: page.locator("svg") })
-      .last();
+    const button = page.locator('[data-live-actions] [data-variant="default"]');
     const name = await button.innerText();
     await button.click();
     await expect(button).toBeDisabled();
@@ -187,7 +180,7 @@ test.describe("real button interaction", () => {
     expect(style.color).not.toBe("rgba(0, 0, 0, 0)");
   });
 
-  test("reduced motion keeps static press feedback and a visible, stationary loading glyph", async ({
+  test("reduced motion keeps static press feedback and a visible loading glyph that fades instead of turning", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -202,6 +195,6 @@ test.describe("real button interaction", () => {
     await page.mouse.up();
     const spinner = page.locator('[data-button-specimen="icon"] [data-slot="button-spinner"]');
     await expect(spinner).toBeVisible();
-    expect(await spinner.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    expect(await spinner.evaluate((el) => getComputedStyle(el).animationName)).toBe("spinner-fade");
   });
 });

@@ -71,8 +71,8 @@ test("response status filters combine selections and reset independently of sear
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const status = page.getByRole("menuitem", { name: "Status", exact: true });
   await status.click();
-  await page.getByRole("menuitemcheckbox", { name: "Confirmed", exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Acceptance sent", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^Confirmed/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^Acceptance sent/ }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(
@@ -88,7 +88,9 @@ test("response status filters combine selections and reset independently of sear
   ).toBeVisible();
   await expect(page.getByText("Ada Confirmed", { exact: true })).toHaveCount(0);
   await page.getByRole("searchbox").fill("");
-  await page.getByRole("button", { name: "Remove Status: Confirmed", exact: true }).click();
+  await page.getByRole("button", { name: /^Edit Status: / }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^Confirmed/ }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Ada Confirmed", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove Status: Acceptance sent", exact: true }).click();
   await expect(

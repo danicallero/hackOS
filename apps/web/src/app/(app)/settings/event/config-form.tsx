@@ -8,7 +8,7 @@ export function ConfigForm({
   dirty,
   onDiscard,
   disabled,
-  noValidate,
+  error,
   children,
 }: {
   onSubmit: React.FormEventHandler<HTMLFormElement>;
@@ -16,16 +16,18 @@ export function ConfigForm({
   dirty: boolean;
   onDiscard: () => void;
   disabled?: boolean;
-  noValidate?: boolean;
+  /** Why the last save failed. */
+  error?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <form onSubmit={onSubmit} noValidate={noValidate} className="min-w-0">
-      <div className="space-y-(--page-section-gap)">{children}</div>
+    <form onSubmit={onSubmit} noValidate className="min-w-0">
+      <div className="space-y-(--space-within-section)">{children}</div>
       <ContextualSaveBar
         dirty={dirty}
         pending={pending}
         disabled={disabled}
+        error={error}
         onDiscard={onDiscard}
       />
     </form>

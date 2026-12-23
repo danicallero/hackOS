@@ -13,6 +13,7 @@ import { GROUP_SIBLING_CHALLENGE_IDS_SQL } from "./groups.js";
 import { writeQueueHistory } from "./history.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { notifyChallengeQueueChanged } from "./notify.js";
+import { queuePositionsSql } from "./positions.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import {
   assertTextFieldLeases,
@@ -399,6 +400,7 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
   // H46: search every challenge of the shared queue.
   const { rows } = await pool.query(
     `SELECT qe.*, r.name AS repo_name,
+            CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position,
             (ar.attempt_id IS NOT NULL) AS has_review, ar.status AS review_status,
             busy.room_id AS blocked_by_room_id,
             busy.room_name AS blocked_by_room_name,
@@ -409,6 +411,9 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $4
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $4
        LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+       LEFT JOIN (${queuePositionsSql(
+         "SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1",
+       )}) p ON p.repo_id = qe.repo_id
        LEFT JOIN LATERAL (
          SELECT br.id AS room_id, br.name AS room_name, br.name_i18n AS room_name_i18n, brepo.name AS team_name, bqe.status
            FROM (${REPO_MEMBER_RELATION_SQL}) s1
@@ -429,7 +434,7 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
        ) busy ON true
       WHERE qe.challenge_id IN (${GROUP_SIBLING_CHALLENGE_IDS_SQL})
         AND (unaccent(r.name) ILIKE unaccent($2) OR CAST(r.id AS text) = $3 OR CAST(qe.id AS text) = $3)
-      ORDER BY qe.position ASC NULLS LAST, qe.id ASC
+      ORDER BY p.position ASC NULLS LAST, qe.id ASC
       LIMIT 500`,
     [challengeId, like, q, fixtureMarker],
   );

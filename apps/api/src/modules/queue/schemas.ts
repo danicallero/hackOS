@@ -30,9 +30,15 @@ const roomTexts = {
     .describe("Location per language, with precedence over `location` (H29, H50)."),
 };
 
+const roomEnterprise = positiveInt
+  .nullable()
+  .optional()
+  .describe("The enterprise the room belongs to, or null for none. Left out, it stays (H46).");
+
 export const createRoomBody = z
   .object({
     ...roomTexts,
+    enterpriseId: roomEnterprise,
   })
   .refine((room) => room.name !== undefined || room.nameI18n !== undefined, {
     message: "A room needs a name",
@@ -42,6 +48,7 @@ export const createRoomBody = z
 export const updateRoomBody = z.object({
   ...roomTexts,
   status: z.enum(["active", "paused"]).optional(),
+  enterpriseId: roomEnterprise,
 });
 
 export const assignRoomEnterpriseBody = z.object({

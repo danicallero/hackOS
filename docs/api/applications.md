@@ -177,7 +177,7 @@ Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
 return 409 with `details.reason` and `details.code` set to
 `university_in_use` or `degree_in_use`. Clients show localized guidance
-to consolidate into another catalog value first. Creation and rename
+to merge into another catalog value first. Creation and rename
 trim surrounding whitespace and collapse internal whitespace. Account
 removal detaches degree/university proposal authorship while preserving
 catalog entries used by other applicants.

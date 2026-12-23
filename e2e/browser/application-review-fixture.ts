@@ -176,7 +176,9 @@ export async function openApplicationReview(page: Page, width: number) {
   await page.getByRole("button", { name: /^Avery Applicant/ }).click();
   const dialog = page.getByRole("dialog", { name: "Avery Applicant" });
   await expect(dialog).toBeVisible();
-  const clear = page.getByRole("button", { name: "Clear", exact: true }).filter({ visible: true });
+  const clear = page
+    .getByRole("button", { name: "Clear score", exact: true })
+    .filter({ visible: true });
   await expect(clear).toHaveCount(1);
   const composer = clear.locator("..");
   await expect(composer.getByRole("button", { name: "4", exact: true })).toHaveAttribute(

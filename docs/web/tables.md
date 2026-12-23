@@ -20,22 +20,22 @@ not build a per-screen table or row layout.
 | Open a record | `getRowHref` (the first cell becomes a link) and/or `onRowClick` (a button) for rows without a page |
 | Row actions | `rowActions`: one `inline` or `showLabel` main task, the rest in a `⋯` shown on row hover or focus |
 | Bulk selection | `selectable`, with `ListToolbar` `selection` replacing the toolbar |
-| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
+| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row`; labelled values are `MobileFacts`. A person in a cell is `PersonCell` |
 
 Change the look in those shared files, not in screens; spacing after a right-aligned
 column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
 layout at a time, because sortable rows register their id on mount. Manage schedule and
 settings libraries are grids edited in place (`grid`, `editable`, `editable-cells`).
 
-DataTable reports `onVisibleRowsChange` only when the row objects or their order
-change. Parent components may store that sequence and recreate column definitions
-without causing a sorted-table render loop that starves route transitions (H13).
-
 ## Server-paginated tables
 
 Tables that show one server page pass `sort`/`onSortChange` to DataTable so header clicks
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
+`RangePager` goes right after its list, as a sibling: `useSteadyPager` reads the list before it to
+keep the buttons still between pages (`e2e/browser/pager-steady.spec.ts`).
+Its page field needs a total and an API that opens any offset; never show it over a list that
+can only read forward.
 
 ## Filters
 
@@ -59,7 +59,8 @@ column selection as the table (including presence when authorized).
 Users and permission-role membership resolve the full active user directory through
 `lib/user-directory.ts`, following `/api/users` offsets in batches of 200.
 The Users table paginates the complete filtered/sorted result with a persisted
-page-size selector (25, 50, 100 or 200 rows; default 50). Changing size returns
+page-size selector (25, 50, 100 or 200 rows; default 50; hidden below 640 px, where the page
+field takes its room). Changing size returns
 to the first page;
 200 is the API batch size, not a roster limit. Joined displays date and time
 in the event zone and sorts by the full creation instant. Directory failures remain
@@ -72,5 +73,6 @@ row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merg
 delete are in the row menu; only dietary restrictions, with three languages, open an editor.
 `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
-with the owning manager: universities/degrees query the API, dietary restrictions
-filter the loaded trilingual catalog.
+with the owning manager over the loaded catalog. Catalogs whose values merge
+(universities, degrees, categories) pass `selection` from `useLibraryMerge` and open the
+shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)).
