@@ -134,6 +134,8 @@ export function PageRow({
 }) {
   const className = cn(
     "group flex min-w-0 flex-1 items-center gap-3",
+    // A long button goes under the name before it breaks its words.
+    actions && "basis-40",
     compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
@@ -166,16 +168,19 @@ export function PageRow({
         )}
       </span>
       {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
-      {href && (
+      {href ? (
         <CaretRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
         />
+      ) : (
+        // The status column stays level with the rows that open something.
+        status && <span aria-hidden="true" className="size-4 shrink-0" />
       )}
     </>
   );
   return (
-    <div className="list-row flex min-w-0 items-center gap-3">
+    <div className="list-row flex min-w-0 flex-wrap items-center gap-x-3">
       {href ? (
         <Link href={href} className={cn("row-target", className)}>
           {content}
@@ -183,7 +188,11 @@ export function PageRow({
       ) : (
         <div className={className}>{content}</div>
       )}
-      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+      {actions && (
+        <div className={cn("ms-auto flex shrink-0 items-center gap-1", !compact && "py-1.5")}>
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
