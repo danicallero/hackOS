@@ -1,5 +1,4 @@
 import { StatusBadge } from "@/components/common/status-badge";
-import { StatusDot } from "@/components/common/status-dot";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { QueueStatus } from "@/lib/queue";
 import type { Tone } from "@/lib/tones";
@@ -16,11 +15,6 @@ function buildConfig(t: Translate): Record<QueueStatus, { label: string; tone: T
   };
 }
 
-export function useQueueStage(status: QueueStatus | string): { label: string; tone: Tone } {
-  const { t } = useLocale();
-  return buildConfig(t)[status as QueueStatus] ?? { label: status, tone: "neutral" };
-}
-
 export function QueueStatusBadge({
   status,
   className,
@@ -29,29 +23,11 @@ export function QueueStatusBadge({
   status: QueueStatus | string;
   className?: string;
 }) {
-  const stage = useQueueStage(status);
+  const { t } = useLocale();
+  const stage = buildConfig(t)[status as QueueStatus] ?? { label: status, tone: "neutral" };
   return (
     <StatusBadge tone={stage.tone} className={className}>
       {stage.label}
     </StatusBadge>
-  );
-}
-
-export function QueueStatusDot({
-  status,
-  label,
-  tone,
-  className,
-}: {
-  status?: QueueStatus | string;
-  label?: string;
-  tone?: Tone;
-  className?: string;
-}) {
-  const stage = useQueueStage(status ?? "");
-  return (
-    <StatusDot tone={tone ?? stage.tone} className={className}>
-      {label ?? stage.label}
-    </StatusDot>
   );
 }

@@ -22,10 +22,10 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
+import { resolveThemeColor, type StatsChartDatum } from "@/components/common/stats-chart";
 import { IconButton } from "@/components/ui/icon-button";
 import { type CityPlace, loadCityIndex, type PlacedCities, placeCities } from "@/lib/city-geocode";
 import { useLocale } from "@/lib/i18n";
-import { resolveThemeColor, type StatsChartDatum } from "./stats-chart";
 
 // H27
 
@@ -175,6 +175,7 @@ export function CityGlobe({
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
   const view = useRef<{ center: Center; zoom: number }>({ center: [0, 20], zoom: MIN_ZOOM });
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const render = useRef<() => void>(() => undefined);
@@ -183,6 +184,7 @@ export function CityGlobe({
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     setLoadError(null);
     Promise.all([loadCityIndex(), registerWorld()]).then(
       ([index]) => {
@@ -192,8 +194,13 @@ export function CityGlobe({
         setZoom(view.current.zoom);
         setPlaced(next);
         setReady(true);
+        setLoading(false);
       },
-      (cause) => !cancelled && setLoadError(cause),
+      (cause) => {
+        if (cancelled) return;
+        setLoading(false);
+        setLoadError(cause);
+      },
     );
     return () => {
       cancelled = true;
@@ -288,6 +295,7 @@ export function CityGlobe({
           title={t("couldNotLoadStatistics")}
           error={loadError}
           onRetry={() => setAttempt((n) => n + 1)}
+          retrying={loading}
         />
       )}
       <div className={loadError !== null ? "hidden" : "relative min-w-0"}>
@@ -490,7 +498,7 @@ function readGlobePalette(host: HTMLDivElement): GlobePalette {
     ocean: color(dark ? "--background" : "--muted"),
     land: color(dark ? "--muted" : "--background"),
     border: color("--border"),
-    heat: [color("--chart-4"), color("--chart-3")],
+    heat: [color("--highlight"), color("--chart-3")],
     dot: color("--foreground"),
     surface: color("--popover"),
     foreground: color("--foreground"),

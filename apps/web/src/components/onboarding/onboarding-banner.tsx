@@ -1,10 +1,10 @@
 "use client";
 
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShellBanner } from "@/components/common/shell-banner";
-import { Button } from "@/components/ui/button";
+import { ALERT_ACTION } from "@/components/ui/alert";
+import { LinkButton } from "@/components/ui/link-button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { forPerson, ONBOARDING_PATH, openSteps, readOnboarding } from "@/lib/onboarding";
@@ -46,11 +46,11 @@ export function OnboardingBanner() {
   return (
     <ShellBanner
       tone="info"
-      icon={<ListChecksIcon aria-hidden="true" className="text-primary size-4 shrink-0" />}
+      icon={<ListChecksIcon />}
       action={
-        <Button asChild variant="outline">
-          <Link href={withReturnPath(ONBOARDING_PATH, pathname)}>{t("onboardingContinue")}</Link>
-        </Button>
+        <LinkButton {...ALERT_ACTION} href={withReturnPath(ONBOARDING_PATH, pathname)}>
+          {t("onboardingContinue")}
+        </LinkButton>
       }
     >
       {t("onboardingBanner")}

@@ -1,9 +1,9 @@
 "use client";
 
 import type { WalletSettings } from "@hackos/shared/wallet-settings";
+import { SwitchRow } from "@/components/common/form-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/lib/i18n";
 
 function text(value: unknown): string {
@@ -45,14 +45,13 @@ export function ApplePassOptions({
           />
         </div>
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="wallet-apple-sharing">{t("walletAppleSharing")}</Label>
-        <Switch
-          id="wallet-apple-sharing"
-          checked={options.sharingProhibited !== false}
-          onCheckedChange={(checked) => set("sharingProhibited", checked)}
-        />
-      </div>
+      <SwitchRow
+        plain
+        label={t("walletAppleSharing")}
+        labelClassName="font-medium"
+        checked={options.sharingProhibited !== false}
+        onCheckedChange={(checked) => set("sharingProhibited", checked)}
+      />
     </div>
   );
 }

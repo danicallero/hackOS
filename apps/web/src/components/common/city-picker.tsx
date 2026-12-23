@@ -133,7 +133,11 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
           const fieldId = field === "city" ? (id ?? `${listId}-city`) : `${listId}-${field}`;
           return (
             <div key={field} className="space-y-1">
-              <Label id={`${listId}-${field}-label`} htmlFor={fieldId}>
+              <Label
+                id={`${listId}-${field}-label`}
+                htmlFor={fieldId}
+                required={Boolean(aria["aria-required"])}
+              >
                 {t(
                   field === "city"
                     ? "cityLabel"
@@ -149,6 +153,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
                 onChange={(event) => onChange({ ...value, [field]: event.target.value })}
                 onBlur={onBlur}
                 {...aria}
+                aria-required={aria["aria-required"]}
                 aria-labelledby={`${listId}-${field}-label`}
               />
             </div>
@@ -239,7 +244,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
                 aria-selected={index === activeIndex}
                 className={cn(
                   optionRow,
-                  "w-full text-left hover:bg-accent hover:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground",
+                  "w-full text-left hover:bg-accent hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectCity(city)}

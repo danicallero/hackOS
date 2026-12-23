@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -45,11 +45,7 @@ export function GrantRulesOverview() {
 
   if (error)
     return (
-      <LoadFailure
-        title={t("couldNotLoadGrantRules")}
-        error={error}
-        onRetry={() => void reload()}
-      />
+      <LoadFailure title={t("couldNotLoadGrantRules")} error={error} onRetry={() => reload()} />
     );
 
   return (
@@ -68,22 +64,24 @@ export function GrantRulesOverview() {
       ) : filtered.length === 0 ? (
         <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y">
+        <ul className="divide-border divide-y border-y">
           {filtered.map((rule) => (
-            <li key={rule.id}>
+            <li key={rule.id} className="list-row">
               <Link
                 href={`/permissions/${rule.roleId}?tab=grantRules`}
-                className="row-link hover:bg-muted/50 flex min-h-14 items-center justify-between gap-3 py-2 pl-1 pr-2 outline-none"
+                className="row-target flex min-h-14 items-center justify-between gap-3 py-2"
               >
                 <span className="min-w-0">
                   <span className="block type-label text-pretty">{ruleTriggerLabel(rule, t)}</span>
-                  <span className="text-muted-foreground block text-xs text-pretty">
+                  <span className="block type-meta text-pretty">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}{" "}
                     {[rule.roleName, rule.enterpriseName].filter(Boolean).join(", ")}
                   </span>
                 </span>
                 {!rule.enabled && (
-                  <StatusBadge tone="neutral">{t("grantRuleDisabledLabel")}</StatusBadge>
+                  <RowStatus>
+                    <StatusBadge>{t("grantRuleDisabledLabel")}</StatusBadge>
+                  </RowStatus>
                 )}
               </Link>
             </li>

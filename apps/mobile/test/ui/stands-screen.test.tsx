@@ -157,7 +157,7 @@ describe("StandsScreen (#935)", () => {
   });
 
   it("shows localized copy, not the server message, for an unexpected link failure", async () => {
-    linkResult = () => Promise.reject(new ApiError("Enterprise not found", 404, "not_found"));
+    linkResult = () => Promise.reject(new ApiError("Company not found", 404, "not_found"));
     await renderMobile(<StandsScreen />);
     await tapLink("Acme");
     await waitFor(() =>

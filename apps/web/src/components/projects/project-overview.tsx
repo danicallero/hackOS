@@ -65,6 +65,7 @@ export function ProjectRecord({
   project,
   header,
   status,
+  properties,
   review,
   showQueue = false,
   asideExtra,
@@ -74,6 +75,8 @@ export function ProjectRecord({
   header: React.ReactNode;
   /** Opens the side column, and the page on a phone. */
   status?: React.ReactNode;
+  /** What the viewer can change without opening the editor. */
+  properties?: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
   asideExtra?: React.ReactNode;
@@ -96,12 +99,13 @@ export function ProjectRecord({
       header={header}
       aside={
         // Levels the panel with the main column: RecordLayout pulls property rows up.
-        <div className="space-y-(--page-section-gap) lg:ps-6 lg:pt-1.5">
+        <div className="space-y-(--page-section-gap) lg:pt-1.5">
           {showQueue && project.isMember ? (
             <MyQueue projectId={project.id}>{status}</MyQueue>
           ) : (
             status
           )}
+          {properties}
           <ProjectFacts
             project={project}
             links={links}
@@ -171,10 +175,10 @@ function ProjectFacts({
         >
           <RowList>
             {project.challenges.map((challenge) => (
-              <div key={challenge.id} className="space-y-2 py-3 text-sm">
+              <div key={challenge.id} className="list-row space-y-2 py-3 text-sm">
                 <Link
                   href={`/challenge/${challenge.id}`}
-                  className="block font-medium wrap-anywhere hover:underline"
+                  className="type-row-title block wrap-anywhere hover:underline"
                 >
                   {textForDisplay(challenge.title, language)}
                 </Link>

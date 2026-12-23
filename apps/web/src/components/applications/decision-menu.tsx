@@ -1,6 +1,5 @@
 "use client";
 
-import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useRef, useState } from "react";
 import {
@@ -45,6 +44,7 @@ export function DecisionMenu({
   canOverride,
   onRequestRevoke,
   onRequestReaccept,
+  onRequestDecline,
   onAccepted,
   waves,
 }: {
@@ -56,6 +56,7 @@ export function DecisionMenu({
   canOverride: boolean;
   onRequestRevoke: () => void;
   onRequestReaccept: () => void;
+  onRequestDecline: () => void;
   onAccepted: () => void;
   waves?: DecisionWaves;
 }) {
@@ -240,7 +241,7 @@ export function DecisionMenu({
                 )
               }
             >
-              {t("resend")}
+              {t("resendDecision")}
             </DropdownMenuItem>
           )}
           {(status === "accepted" || status === "rejected") && (
@@ -299,13 +300,9 @@ export function DecisionMenu({
               <DropdownMenuItem
                 variant="destructive"
                 disabled={busy}
-                onSelect={() =>
-                  void run(
-                    t("spotDeclined"),
-                    () => api.post(`/api/responses/${responseId}/decline`),
-                    { refresh: false, nextStatus: "declined" },
-                  )
-                }
+                onSelect={() => {
+                  confirmationRequest.current = onRequestDecline;
+                }}
               >
                 {t("declineOverride")}
               </DropdownMenuItem>
@@ -320,7 +317,6 @@ export function DecisionMenu({
     <DropdownMenu dir="ltr" open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button type="button" disabled={busy}>
-          <GavelIcon aria-hidden="true" />
           {t("decide")}
         </Button>
       </DropdownMenuTrigger>

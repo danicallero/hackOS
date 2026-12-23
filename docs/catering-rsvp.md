@@ -66,6 +66,19 @@ someone who could not have answered.
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
 
+## On the person record
+
+Attendance on `/users/:id` has an RSVP section with every item offered to that
+person, meals or not, in time order. It is hidden when nothing is offered.
+
+- With `meal-plans:manage` it reads and corrects through
+  `/api/users/:id/rsvps`, one answer per request. Closed items only read.
+- With `users:read` alone it is read-only and comes from the `rsvps` field of
+  `GET /api/users/:id/meal-plan`. That route refuses participants
+  (`meal_plan_not_eligible`), so these readers do not see a participant's
+  answers.
+- Names are in the reader's language.
+
 ## Company members
 
 Sponsor logistics › RSVP (`/sponsor-logistics?tab=rsvp`, H43, H55).
@@ -105,7 +118,8 @@ intolerances and dietary notes.
 
 `GET`/`PUT /api/me/meal-plan` and `/api/users/:id/meal-plan` keep their yes/no
 shape over the meal RSVPs. `not_sponsor` became `meal_plan_not_eligible` (403:
-participants and unclassified accounts). "Unsure" reads as unanswered.
+participants and unclassified accounts). "Unsure" reads as unanswered in `meals`; the staff `GET` adds `rsvps`, which
+keeps it apart.
 `meal_plan_incomplete`, `meal_plan_locked` and `meal_not_offered` are unchanged.
 The facade still requires every open meal in a self submission.
 

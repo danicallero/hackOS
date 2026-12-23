@@ -2,6 +2,7 @@
 
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useState } from "react";
+import { SplitButton } from "@/components/common/split-button";
 import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,42 +25,38 @@ export function StatsExportMenu({
   const { t } = useLocale();
   const [panelOpen, setPanelOpen] = useState(false);
   if (!statistics && !attendance) return null;
-  const open = attendance ? undefined : () => setPanelOpen(true);
-  const trigger = (
-    <Button variant="outline" onClick={open}>
+  const label = (
+    <>
       <DownloadSimpleIcon aria-hidden="true" />
       {t("export")}
-    </Button>
+    </>
   );
-  const panel = statistics && (
-    <StatisticsExportPanel trigger={null} open={panelOpen} onOpenChange={setPanelOpen} />
+  const files = attendance && (
+    <>
+      <DropdownMenuItem asChild>
+        <a href={`${API_URL}/api/exports/attendance.csv`}>{t("exportAttendance")}</a>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <a href={`${API_URL}/api/exports/staff-scan-stats.csv`}>{t("exportStaffScanStats")}</a>
+      </DropdownMenuItem>
+    </>
   );
-  if (!attendance)
+  // Neither file is the usual one, so without the panel nothing leads.
+  if (!statistics)
     return (
-      <>
-        {trigger}
-        {panel}
-      </>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">{label}</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">{files}</DropdownMenuContent>
+      </DropdownMenu>
     );
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {statistics && (
-            <DropdownMenuItem onSelect={() => setPanelOpen(true)}>
-              {t("statisticsExportTitle")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild>
-            <a href={`${API_URL}/api/exports/attendance.csv`}>{t("exportAttendance")}</a>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href={`${API_URL}/api/exports/staff-scan-stats.csv`}>{t("exportStaffScanStats")}</a>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {panel}
+      <SplitButton onClick={() => setPanelOpen(true)} menuLabel={t("otherExports")} menu={files}>
+        {label}
+      </SplitButton>
+      <StatisticsExportPanel trigger={null} open={panelOpen} onOpenChange={setPanelOpen} />
     </>
   );
 }

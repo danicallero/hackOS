@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 
 export const metadata: Metadata = {
-  title: "Horario",
+  title: "Programa",
   alternates: { canonical: "/timetable" },
   robots: INDEXABLE_ROBOTS,
 };

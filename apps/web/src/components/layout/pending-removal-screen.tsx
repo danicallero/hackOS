@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
+import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api } from "@/lib/api";
 import { canRetry, errorText } from "@/lib/api-error-text";
@@ -115,12 +116,14 @@ export function PendingRemovalScreen({
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <section
+      <Surface
+        as="section"
+        padding="spacious"
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-(--space-within-section) shadow-floating"
       >
         <div className="space-y-2">
-          <p className="text-primary text-sm font-semibold">hackOS</p>
+          <p className="text-primary type-subheading">hackOS</p>
           <h1 id="pending-removal-title" className="type-page-title text-balance">
             {t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
           </h1>
@@ -133,22 +136,20 @@ export function PendingRemovalScreen({
           </p>
         </div>
 
-        <Alert variant="destructive">
-          <AlertDescription className="text-foreground">
-            {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
-          </AlertDescription>
+        <Alert variant="destructive" role="status">
+          {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
         </Alert>
 
         {!processing && (
-          <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
+          <div>
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{countdown}</p>
+            <p className="mt-1 font-mono type-figure">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>
           </div>
         )}
 
         {Boolean(error || refreshCause) && (
-          <FieldError className="pb-0">{error ?? t("accountRemovalRefreshError")}</FieldError>
+          <ContextualError message={error ?? t("accountRemovalRefreshError")} />
         )}
 
         {Boolean(refreshCause) && canRetry(refreshCause) && (
@@ -190,7 +191,7 @@ export function PendingRemovalScreen({
             {t("signOut")}
           </Button>
         </div>
-      </section>
+      </Surface>
 
       <AlertModal
         open={cancelOpen}

@@ -64,7 +64,9 @@ attendees and the complete event-access roster. Filter by university, open a
 person, and inspect the existing presence timeline: all door signals and all
 scanned activities, including meals, late-night activities and invalid or
 provisional windows. A missed meal is evidence to assess, not an automatic
-rejection. The same award controls are available in the person's Attendance tab.
+rejection. The award controls and the
+evidence timeline are both in the person's **Certificates** view
+(`/users/:id?tab=certificates`), which only `presence:manage` sees.
 
 `POST /api/users/:id/certificate-approval` requires explicit positive
 `certifiedHours` and a review `reason`. It records the award, reviewer and time
@@ -255,7 +257,7 @@ document the first time and always returns the same stored copy. Staff with
 `presence:manage` get the same rows for a person, plus a row menu (verify, revoke),
 their other documents (other languages, talks, revoked) and the certified-hours
 review. The attendance review roster opens on pending reviews, or on attendees
-when none are waiting; each row opens the person's record on its Attendance view,
+when none are waiting; each row opens the person's record on its Certificates view,
 where the evidence timeline sits above this panel (`presence:manage` alone reads
 the timeline through `GET /api/users/:id/certificate-evidence`). The roster keeps
 its search, filters, sort and page for the session, so returning continues the

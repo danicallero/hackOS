@@ -49,7 +49,7 @@ for (const width of [390, 1280]) {
       return route.fulfill({ json: { ...entry, note: "Met at lunch" } });
     });
     await page.goto("/people");
-    const menu = page.getByRole("button", { name: /menu: Ada Applicant/i });
+    const menu = page.getByRole("button", { name: "Actions for Ada Applicant" });
     await menu.click();
     await page.getByRole("menuitem", { name: "Add note" }).click();
     const field = page.getByRole("textbox", { name: "Note", exact: true });
@@ -60,7 +60,7 @@ for (const width of [390, 1280]) {
     await expect(field).toHaveValue("Met at lunch");
     await expect(page).toHaveURL(/\/people$/);
     await page.screenshot({ path: info.outputPath(`contact-note-${width}.png`) });
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(field).toBeHidden();
     await expect(page.getByText("Met at lunch").filter({ visible: true })).toBeVisible();
     await expect(menu).toBeFocused();
