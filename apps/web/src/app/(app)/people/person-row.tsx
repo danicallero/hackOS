@@ -9,7 +9,6 @@ import { PersonCell } from "@/components/common/person-cell";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
-import { cn } from "@/lib/utils";
 
 /** #934 */
 export interface DirectoryEntry {
