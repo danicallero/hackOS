@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/table";
 import type { Visibility } from "@/lib/challenges";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useDemoRows } from "./demo-rows";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { PersonEditor } from "./list-specimens";
@@ -861,6 +862,30 @@ function CompactPropertyListDemo() {
   );
 }
 
+function LevelRecords({ level = true }: { level?: boolean }) {
+  const { t } = useLocale();
+  const list = level && "col-span-2 grid grid-cols-subgrid";
+  return (
+    <ul className="grid w-full grid-cols-[max-content_minmax(0,1fr)] gap-4">
+      {[true, false].map((withEmail) => (
+        <li key={String(withEmail)} className={cn("col-span-2", list)}>
+          <PropertyList
+            compact
+            fold={false}
+            title={t("designSystemSampleProperties")}
+            className={cn("text-sm", list, level && "[&>dl]:col-span-2 [&>dl]:grid-cols-subgrid")}
+          >
+            <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
+            {withEmail && (
+              <Property label={t("staffNotesLabel")}>{t("designSystemSampleSentence")}</Property>
+            )}
+          </PropertyList>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Without `glyphs`, the same values with nothing that says which ones can be changed. */
 function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
   const { t } = useLocale();
@@ -1018,6 +1043,11 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       rule: "dsRulePropertyAlone",
       do: { text: "dsRulePropertyAloneDo" },
       dont: { text: "dsRulePropertyAloneDont" },
+    },
+    {
+      rule: "dsRulePropertyLevel",
+      do: { text: "dsRulePropertyLevelDo", demo: <LevelRecords /> },
+      dont: { text: "dsRulePropertyLevelDont", demo: <LevelRecords level={false} /> },
     },
     {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },

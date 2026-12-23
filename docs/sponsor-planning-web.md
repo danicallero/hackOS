@@ -21,7 +21,8 @@ answers come from their own onboarding and profile, not this page.
   publishing; H45), or its state once nothing is missing; for a representative
   a finished unpublished challenge reads "Ready". Omitted without challenges.
 - **Talks**: no hour booked, a talk with no hour, or no content; omitted when
-  there is nothing to show or book.
+  there is nothing to show or book. A draft asks for an hour only while the
+  company can give it one; otherwise the row is done and reads "No time yet".
 - **Merchandising**: no items, or how many there are.
 - **Technical help** (representatives who may offer help, H61): whether their
   helper profile is published, which is what makes the help desk send them the
