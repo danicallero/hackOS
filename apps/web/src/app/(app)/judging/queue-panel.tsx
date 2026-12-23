@@ -10,6 +10,7 @@ import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -353,6 +354,7 @@ export function CalledEntryActions({
         </DropdownMenuItem>
         {canAdmin && (
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming("disqualify")}>
+            <ProhibitIcon aria-hidden="true" className="size-4" />
             {t("disqualify")}
           </DropdownMenuItem>
         )}
