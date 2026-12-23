@@ -161,8 +161,8 @@ An SMTP `sent` row means the relay accepted the message; it is not proof that
 the recipient mailbox accepted it. A later bounce is provider state. For the
 current infrastructure, inspect the Mailcow Prometheus metrics and Loki logs
 for `bounce`, `reject`, `defer` and `deliver`. If production points directly
-at Amazon SES instead, SES bounce/complaint events still need an SES event
-destination or webhook before they can be counted as application metrics.
+at Amazon SES instead, hackOS can receive its events, but only counts those of
+[campaign email](./campaigns.md#what-the-mail-service-reports).
 
 ## Grafana and alert interpretation
 

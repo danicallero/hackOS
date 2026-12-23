@@ -498,7 +498,6 @@ that are missing fit in the same way:
 |---|---|
 | Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, an email starts with `startSend`; another revision or a refusal of `lockDeliveryToSend` means that it does not go out. `changeDelivery` is the place to refuse edits meanwhile |
 | Social channel and text | A row per delivery with its channel and text, changed and checked like the [email content](#email-content): through `changeDelivery` and `writeDelivery`, with its checks in `deliveryProblems` |
-| Bounces, complaints and opens | They are about one row of `campaign_send_recipients`: see [what the numbers mean](#what-the-numbers-mean) |
 
 ## Email audience
 
@@ -552,6 +551,7 @@ who get no email are counted under the first reason that applies:
 | `review_account` | Review accounts, in an organizer's campaign. A review account's campaign reaches only review accounts and never reports real people |
 | `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
 | `no_verified_address` | The address was never verified |
+| `address_bounced` | A campaign email to that address [bounced for good](#what-the-mail-service-reports) |
 | `no_consent` | They have not agreed to promotional email, or took it back (H51) |
 | `duplicate_address` | Another account in the audience has the same address |
 
@@ -668,13 +668,49 @@ is asked again for each person, and the groups are not.
 | Count | Meaning |
 |---|---|
 | `waiting` | Their message has not left |
-| `accepted` | The mail service took it. It does not say that it arrived: hackOS does not know |
-| `unconfirmed` | The mail service may have it. It is not sent again |
+| `accepted` | The mail service took it. It does not say that it arrived: that is in [`results`](#what-the-mail-service-reports) |
+| `unconfirmed` | The mail service may have it. It is not sent again. A report about it proves that it had it and moves the person to `accepted` |
 | `failed` | It was refused, or every attempt failed |
 | `leftOut` | People of the audience who receive nothing, by reason: from the start (only the number is kept) and on the way |
 
 `status` is `sending`, `stopped` or `finished`, which means that nobody waits. The delivery shows only
 the status and the date to whoever has `campaigns:read`.
+
+### What the mail service reports
+
+Migration `1020_campaign_delivery_results.sql`. With Amazon SES and
+[its events turned on](./email-ses.md#9-resultados-de-las-campañas), `results` in `GET …/send` says what
+happened to the accepted messages:
+
+| Count | Meaning |
+|---|---|
+| `delivered` | The recipient's mail server took it. It can still be in the spam folder |
+| `bouncedTemporary` | SES stopped trying: a full mailbox, a server that does not answer |
+| `bouncedPermanent` | The address does not work, or SES has it in its suppression list |
+| `rejected` | SES took it and then refused to deliver it, because it found a virus |
+| `complained` | The person marked it as spam |
+| `unreported` | SES will report on it and has not said anything yet |
+
+- **`null` is not zero.** It means that there is no evidence: another mail service, or events that were off
+  when the message left. Turning them on later does not change it.
+- **Each person counts once**, with the most serious thing, in the order of the table. Whoever got the email and then
+  complained is only in `complained`. A result never goes back, however the reports are repeated or
+  ordered.
+- **A complaint** takes back the person's [consent](./notifications.md#promotional-email-needs-consent-h51-1420).
+  **A permanent bounce** stops campaign email to that address, in any account, until the person changes it. If
+  they changed it before the bounce arrived, nothing happens to the new one.
+- **Only counts.** Who bounced or complained is not shown: the send does not need it, and it is theirs to know.
+- **No opens or clicks.** Knowing them means following what each person does with an email.
+
+`POST /api/campaigns/email-events` receives the events, with no session: `sns-message.ts` checks the topic and the
+signature, and only downloads a certificate from the address of SNS in the region of the topic. `mail-report.ts`
+reads the event and `delivery-results.ts` applies it. A message is recognized by the id SES gave it
+(`provider_message_id`), or by a random key that travels with it (`message_key`) while that id is not saved. So
+an event that arrives first, or one about somebody `unconfirmed`, is not lost. SES sends the events of every
+email there; the ones that are not of a campaign are ignored.
+
+The events can arrive days later. They count in a closed edition too, because they change no content, and in
+the campaigns of review accounts, which only reach review accounts.
 
 ### For a schedule
 
@@ -685,10 +721,10 @@ throwing it undoes everything.
 
 ### What is kept about each person
 
-Only the account id and what happened with their message; never the name, the address or what they
-read. The rows live as long as the campaign, because without them nobody can answer "did you write to
-me?". When the account is removed the id is cleared, in closed editions too, and the row stays only
-as a number. The outbox rows of that person are deleted.
+Only the account id, what happened with their message and its id in the mail service; never the name, the
+address, the event or what they read. The rows live as long as the campaign, because without them nobody can answer "did you write to
+me?". When the account is removed the ids are cleared, in closed editions too, and the row stays only
+as a number: a report that arrives later is ignored. The outbox rows of that person are deleted.
 
 ## Routes
 
@@ -734,6 +770,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/send` | `campaigns:send` | 202 with the send |
 | `GET /api/campaigns/:id/deliveries/:deliveryId/send` | `campaigns:send` | The send with its counts |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/send/stop` | `campaigns:send` | The stopped send |
+| `POST /api/campaigns/email-events` | None, the signature of Amazon SNS | 202, whether or not the event was of a campaign |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 | `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name |
 | `POST /api/campaigns/:id/audience/count` | `campaigns:read` | Ranges of recipients and of people left out, by reason. Writes nothing |
@@ -840,7 +877,8 @@ shared guard and the table trigger refuse every write with `edition_closed`.
 Reopening makes them editable again. Renders that were pending are canceled with
 `edition_closed`, and not even a superadmin can ask for one there.
 Counting an audience is refused too, because nothing can be sent for a closed
-edition. A send in course stops by itself: see [stopping](#stopping).
+edition. A send in course stops by itself: see [stopping](#stopping). What the mail service reports
+about the messages that left is still counted.
 
 ## Account removal and review accounts (H54)
 

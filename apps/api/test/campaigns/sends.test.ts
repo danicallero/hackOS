@@ -100,7 +100,7 @@ describe("who would receive it (H51, H53, #1420)", () => {
       items: people.map((_id, n) => ({ name: `Person ${n}`, surname: null, language: "en" })),
       total: 3,
       leftOut: {
-        ...{ review_account: 0, account_closed: 0, no_verified_address: 0 },
+        ...{ review_account: 0, account_closed: 0, no_verified_address: 0, address_bounced: 0 },
         ...{ no_consent: 1, duplicate_address: 0 },
       },
     });
@@ -133,11 +133,11 @@ describe("starting a send (H52, H53, #1420)", () => {
     const res = await send(senderHeaders, path, 3);
     expect(res.statusCode, res.body).toBe(202);
     const leftOut = {
-      ...{ review_account: 0, account_closed: 0, no_verified_address: 0 },
+      ...{ review_account: 0, account_closed: 0, no_verified_address: 0, address_bounced: 0 },
       ...{ no_consent: 1, duplicate_address: 0 },
     };
     expect(res.json()).toEqual({
-      ...{ revision: 3, status: "sending", stopReason: null, stoppedAt: null },
+      ...{ revision: 3, status: "sending", stopReason: null, stoppedAt: null, results: null },
       startedBy: { name: "Test User", surname: null },
       startedAt: expect.any(String),
       ...{ waiting: 3, accepted: 0, unconfirmed: 0, failed: 0, leftOut },

@@ -54,7 +54,7 @@ export function registerCampaignSendRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Read how a send is going",
         description:
-          "Exact counts of people. `accepted` means that the mail service took the message, not that it reached the inbox; `unconfirmed`, that it never answered, so it may have it and hackOS does not try again; `failed`, that it refused it or every attempt failed. `leftOut` covers the whole audience, with those left out at the start and on the way. `status` is `finished` when nobody is waiting. 404 `campaign_send_not_found` when the delivery was never sent (H52, #1420).",
+          "Exact counts of people. `accepted` means that the mail service took the message, not that it reached the inbox; `unconfirmed`, that it never answered, so it may have it and hackOS does not try again, until a report proves that it had it and moves them to `accepted`; `failed`, that it refused it or every attempt failed. `leftOut` covers the whole audience, with those left out at the start and on the way. `results` is what the mail service reported about the accepted ones, each person once with the most serious thing, and `unreported` those it has not said anything about yet; it is null when it reports nothing about this send, which is no evidence and not zero. Nobody is named. `status` is `finished` when nobody is waiting. 404 `campaign_send_not_found` when the delivery was never sent (H52, #1420).",
       },
     },
     async (req) => getSend(actorOf(req), req.params),

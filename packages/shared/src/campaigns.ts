@@ -316,6 +316,24 @@ export type CampaignSendStopReason = (typeof CAMPAIGN_SEND_STOP_REASONS)[number]
 /** `stopped` is for whoever was still waiting when the send was stopped. */
 export type CampaignSendLeftOutReason = CampaignAudienceLeftOutReason | "stopped";
 
+/**
+ * What the mail service reported about messages it took. Each person counts once, with the most
+ * serious thing: somebody who got it and then complained is only in `complained`.
+ */
+export interface CampaignSendResults {
+  delivered: number;
+  /** It stopped trying: a full mailbox, for example. */
+  bouncedTemporary: number;
+  /** No promotional email goes to that address again. */
+  bouncedPermanent: number;
+  /** It took the message and then refused to deliver it. */
+  rejected: number;
+  /** They no longer get promotional email. */
+  complained: number;
+  /** It will report on them and has not said anything yet. */
+  unreported: number;
+}
+
 /** H52, #1420: where a send is. The people it started with are the sum of the four counts. */
 export interface CampaignSend {
   /** The approved one that goes out. */
@@ -327,11 +345,16 @@ export interface CampaignSend {
   startedAt: string;
   stoppedAt: string | null;
   waiting: number;
-  /** The mail service took the message. Nothing here says that it reached the inbox. */
+  /** The mail service took the message. Only `results` says whether it arrived. */
   accepted: number;
   /** The mail service never answered, so it may have it. It is not sent again. */
   unconfirmed: number;
   failed: number;
+  /**
+   * About people in `accepted`. Null, no evidence at all: the mail service does not report, or
+   * did not when this was sent. It never means zero.
+   */
+  results: CampaignSendResults | null;
   /** The whole audience: people left out from the start and people left out on the way. */
   leftOut: Partial<Record<CampaignSendLeftOutReason, number>>;
 }
