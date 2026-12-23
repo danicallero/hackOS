@@ -449,6 +449,11 @@ export function DocSection({
   children: ReactNode;
 }) {
   const { t } = useLocale();
+  // H72: the section can come after the browser has looked for the one in the address, and WebKit
+  // does not look again.
+  useEffect(() => {
+    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
+  }, [id]);
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6 space-y-3">
       <h2 id={`${id}-heading`} className={named ? "sr-only" : "type-section-title border-b pb-2"}>

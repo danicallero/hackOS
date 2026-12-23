@@ -232,10 +232,6 @@ export function ColourPage() {
   const { t } = useLocale();
   const [groups, setGroups] = useState<ReturnType<typeof colourGroups>>([]);
   useEffect(() => setGroups(colourGroups(readTheme(document.styleSheets))), []);
-  // The sections come after the first paint, too late for the browser to find the one in the address.
-  useEffect(() => {
-    if (groups.length > 0) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-  }, [groups]);
   return (
     <div className="space-y-8">
       {groups.map((group) => (

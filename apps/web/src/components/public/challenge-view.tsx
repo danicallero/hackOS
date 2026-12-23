@@ -115,11 +115,13 @@ export function PrizeList({
   prizes: ChallengePrize[];
   compact?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border"}>
-      {prizes.map((prize) => (
+      {prizes.map((prize, index) => (
         <li
-          key={prize.name}
+          // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
+          key={index}
           className={compact ? "min-w-0" : "flex min-h-10 items-center py-2 text-sm"}
         >
           {prize.link ? (
@@ -131,6 +133,7 @@ export function PrizeList({
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="sr-only"> {t("opensInNewTab")}</span>
             </a>
           ) : (
             <span className="wrap-anywhere">{prize.name}</span>

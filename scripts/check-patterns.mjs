@@ -59,8 +59,6 @@ const cellControl =
 const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
 // The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
 const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
-// Its links sit inside a table cell, not in a row.
-const rowLinkAllowlist = ["apps/web/src/app/(app)/challenges/challenge-columns.tsx"];
 const tokenRules = [
   // docs/design-web.md: the row paints its hover over exactly its own box.
   [/^row-link$/, "hover that bleeds past the row's hairline (list-row and row-target)"],
@@ -1123,11 +1121,7 @@ function scan(file) {
           .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
           .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
         const rule = tokenRules.find(([pattern]) => pattern.test(utility));
-        if (
-          rule &&
-          !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)) &&
-          !(rule[1].startsWith("hover that bleeds") && rowLinkAllowlist.includes(file))
-        )
+        if (rule && !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)))
           report(node, rule[1]);
       }
     }
