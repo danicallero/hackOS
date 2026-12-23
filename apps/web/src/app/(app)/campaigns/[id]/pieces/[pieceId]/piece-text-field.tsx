@@ -100,7 +100,7 @@ export function PieceTextField({
         <Textarea
           {...text}
           rows={2}
-          onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
+          onChange={(event) => onChange(event.target.value.replace(/\n\s*/g, " "))}
         />
       )}
       <div id={`${id}-note`} className="grid gap-1 text-xs text-muted-foreground">
