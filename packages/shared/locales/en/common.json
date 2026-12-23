@@ -179,6 +179,7 @@
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
   "apiError_campaign_not_found": "This campaign no longer exists.",
   "apiError_campaign_archived": "This campaign is archived. Restore it to make changes.",
+  "apiError_campaign_audience_group_unavailable": "The audience uses a form or role that is no longer available. Choose another one.",
   "helpDeskOwnChallengesOnly": "Only requests about {company}'s challenges",
   "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions.",
   "apiError_translation_unavailable": "Automatic translation is not set up on this server.",

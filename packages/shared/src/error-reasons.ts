@@ -161,6 +161,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
   CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
