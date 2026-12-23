@@ -67,7 +67,7 @@ describe("BrandStage", () => {
     brandDir = await mkdtemp(join(tmpdir(), "hackos-brand-"));
     projectDir = await mkdtemp(join(tmpdir(), "hackos-project-"));
     await mkdir(join(brandDir, "characters"));
-    await writeFile(join(brandDir, "characters", "emilia.png"), pngHeader(1600, 1359));
+    await writeFile(join(brandDir, "characters", "emilia.png"), pngHeader(559, 1331));
   });
   afterEach(async () => {
     await rm(brandDir, { recursive: true, force: true });
@@ -78,7 +78,7 @@ describe("BrandStage", () => {
     const stage = new BrandStage(HACKUDC_2027, { repo, brandDir });
     const first = stage.use(HACKUDC_2027.characters.emilia!);
     const again = stage.use(HACKUDC_2027.characters.emilia!);
-    expect(first).toEqual({ src: "assets/0-emilia.png", width: 1600, height: 1359 });
+    expect(first).toEqual({ src: "assets/0-emilia.png", width: 559, height: 1331 });
     expect(again.src).toBe(first.src);
 
     const used = await stage.copyTo(projectDir);
@@ -90,8 +90,8 @@ describe("BrandStage", () => {
       },
     ]);
     expect(await intrinsicSize(join(projectDir, first.src))).toEqual({
-      width: 1600,
-      height: 1359,
+      width: 559,
+      height: 1331,
     });
   });
 
@@ -125,6 +125,7 @@ describe("brandSheetTemplate", () => {
       format: CAMPAIGN_FORMATS.screen,
       locale: "en",
       fields: {},
+      images: {},
       brand: stage,
     });
     const images = html.match(/<img src="assets\/[^"]+"/g) ?? [];

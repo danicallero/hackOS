@@ -1,12 +1,18 @@
-import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
+import type {
+  CampaignFormat,
+  CampaignFormatId,
+  CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
-import type { BrandStage } from "../brand/library.js";
+import type { BrandAsset, BrandStage } from "../brand/library.js";
 
 export interface TemplateInput {
   formatId: CampaignFormatId;
   format: CampaignFormat;
   locale: Language;
   fields: Record<string, string>;
+  /** The request's images by name; draw them through `brand.use`, like brand art. */
+  images: Readonly<Record<string, BrandAsset>>;
   /** Brand files go through it, so the composition only links copies inside its folder. */
   brand: BrandStage;
 }
@@ -25,6 +31,20 @@ export interface CampaignTemplate {
   stillAtSeconds: number;
   requiredFields: readonly string[];
   optionalFields: readonly string[];
+  /** Images the request must or can bring (`--image name=path`); none when left out. */
+  requiredImages?: readonly string[];
+  optionalImages?: readonly string[];
+  /** Tighter than the request's 500 characters where the layout only fits so much text. */
+  fieldMaxLength?: Readonly<Record<string, number>>;
+  /** Fields that choose between set values instead of showing words. */
+  fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the piece tells the public just by existing (H60). The request has to say it is
+   * already public (`confirmedPublic`), or there is no render.
+   */
+  reveals?: readonly CampaignPublicFact[];
+  /** The same, only when the request fills the field. */
+  fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
   compose(input: TemplateInput): string;
 }
 

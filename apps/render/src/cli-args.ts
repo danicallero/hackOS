@@ -4,7 +4,8 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
 
 export const USAGE = `Usage: pnpm --filter @hackos/render render \\
   --template sample --format story --locale es --output mp4 \\
-  --field title="HackUDC 2027" [--field subtitle="..."] \\
+  --field title="HackUDC 2027" [--field subtitle="..."] [--image name=photo.jpg] \\
+  [--confirm-public winners] \\
   --out renders/story.mp4 [--timeout 300]`;
 
 export interface CliCommand {
@@ -14,7 +15,10 @@ export interface CliCommand {
     locale: string | undefined;
     output: string | undefined;
     fields: Record<string, string>;
+    confirmedPublic?: string[];
   };
+  /** Paths as typed, by image name. */
+  images: Record<string, string>;
   outPath: string;
   timeoutMs: number;
 }
@@ -29,6 +33,8 @@ export function parseCliArgs(argv: string[]): CliCommand {
       locale: { type: "string" },
       output: { type: "string" },
       field: { type: "string", multiple: true },
+      image: { type: "string", multiple: true },
+      "confirm-public": { type: "string", multiple: true },
       out: { type: "string" },
       timeout: { type: "string" },
     },
@@ -45,15 +51,17 @@ export function parseCliArgs(argv: string[]): CliCommand {
       format: values.format,
       locale: values.locale,
       output: values.output,
-      fields: Object.fromEntries((values.field ?? []).map(splitField)),
+      fields: Object.fromEntries((values.field ?? []).map((entry) => splitPair("field", entry))),
+      ...(values["confirm-public"] && { confirmedPublic: values["confirm-public"] }),
     },
+    images: Object.fromEntries((values.image ?? []).map((entry) => splitPair("image", entry))),
     outPath: values.out,
     timeoutMs: timeoutSeconds * 1000,
   };
 }
 
-function splitField(entry: string): [string, string] {
+function splitPair(option: string, entry: string): [string, string] {
   const separator = entry.indexOf("=");
-  if (separator <= 0) throw new Error(`--field takes name=value, got "${entry}"`);
+  if (separator <= 0) throw new Error(`--${option} takes name=value, got "${entry}"`);
   return [entry.slice(0, separator), entry.slice(separator + 1)];
 }

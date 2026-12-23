@@ -56,6 +56,14 @@ export const CAMPAIGN_RENDER_OUTPUTS = ["png", "mp4"] as const;
 
 export type CampaignRenderOutput = (typeof CAMPAIGN_RENDER_OUTPUTS)[number];
 
+/**
+ * What a piece can tell the public before its time: a result (H60) or who is in a team
+ * (H18, each member chooses whether their name shows).
+ */
+export const CAMPAIGN_PUBLIC_FACTS = ["winners", "member-names"] as const;
+
+export type CampaignPublicFact = (typeof CAMPAIGN_PUBLIC_FACTS)[number];
+
 export const CAMPAIGN_FIELD_MAX_LENGTH = 500;
 
 export const campaignRenderRequestSchema = z.object({
@@ -66,6 +74,11 @@ export const campaignRenderRequestSchema = z.object({
   fields: z
     .record(z.string().regex(/^[a-z][A-Za-z0-9]{0,63}$/), z.string().max(CAMPAIGN_FIELD_MAX_LENGTH))
     .default({}),
+  /**
+   * The caller's statement that these facts are already public. The renderer cannot check
+   * it: whoever has the database does, before asking for the render.
+   */
+  confirmedPublic: z.array(z.enum(CAMPAIGN_PUBLIC_FACTS)).optional(),
 });
 
 export type CampaignRenderRequest = z.infer<typeof campaignRenderRequestSchema>;
