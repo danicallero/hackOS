@@ -667,7 +667,6 @@ function AddRowDemo({
             label={label ?? t("addAction")}
             colSpan={2}
             disabled={disabled}
-            empty={rows.length === 0 || label !== undefined}
             onClick={() => setDraft("")}
           />
         ) : (
@@ -749,10 +748,6 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
   states: (
     <Preview className="block space-y-8">
       <div className="space-y-2">
-        <p className="type-meta">empty</p>
-        <AddRowDemo people={[]} />
-      </div>
-      <div className="space-y-2">
         <p className="type-meta">{"ready={false}"}</p>
         <AddRowDemo written="" />
       </div>
@@ -766,7 +761,6 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
     { ...requiredProp("label", "string", "dsPropTableAddRowLabel"), sample: "addAction" },
     requiredProp("colSpan", "number", "dsPropTableAddRowSpan"),
     requiredProp("onClick", "() => void", "dsPropTableAddRowClick"),
-    { ...prop("empty", "boolean", "dsPropTableAddRowEmpty"), fixed: true },
     prop("disabled", "boolean", "dsPropDisabled"),
     requiredProp("TableDraftRow onSave", "() => void", "dsPropTableAddRowSave"),
     requiredProp("TableDraftRow onCancel", "() => void", "dsPropTableAddRowCancel"),

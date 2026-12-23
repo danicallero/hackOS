@@ -99,7 +99,7 @@ test("arrows open texts, but only focus menus, dialogs and dates", async ({ page
     await expect(focused).toBeVisible();
     await expect(page.getByRole("menu").or(page.getByRole("listbox"))).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(row.locator('input[type="date"]')).toHaveCount(0);
+    await expect(row.locator("input[data-part=date]")).toHaveCount(0);
     if (await focused.evaluate((node) => node.matches("input"))) await focused.press("Escape");
   }
 });
@@ -111,19 +111,19 @@ test("a publish date keeps its time and is not lost while half typed", async ({ 
   const server = await openCells(page, { ...programme, rows: [row] });
   const cell = page.locator('[data-schedule-column="publishAt"]');
   await cell.getByRole("button").click();
-  const date = cell.locator('input[type="date"]');
+  const date = cell.locator("input[data-part=date]");
   await expect(date).toBeFocused();
-  await expect(cell.locator('input[type="time"]')).toBeInViewport({ ratio: 1 });
-  const time = await cell.locator('input[type="time"]').inputValue();
+  await expect(cell.locator("input[data-part=time]")).toBeInViewport({ ratio: 1 });
+  const time = await cell.locator("input[data-part=time]").inputValue();
   await date.fill("2026-10-02");
-  await cell.locator('input[type="time"]').click();
+  await cell.locator("input[data-part=time]").click();
   expect(server.patches).toEqual([]);
   await page.keyboard.press("Enter");
   await expect(cell.getByRole("button")).toBeFocused();
   expect(server.patches).toHaveLength(1);
   await cell.getByRole("button").click();
-  await expect(cell.locator('input[type="time"]')).toHaveValue(time);
-  await cell.locator('input[type="time"]').press("Backspace");
+  await expect(cell.locator("input[data-part=time]")).toHaveValue(time);
+  await cell.locator("input[data-part=time]").press("Backspace");
   await page.keyboard.press("Enter");
   await expectErrorAt(page, date, "Complete the date and the time");
   expect(server.patches).toHaveLength(1);

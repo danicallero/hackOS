@@ -7,6 +7,7 @@ import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/d
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
+import { InfoHint } from "@/components/common/info-hint";
 import { Modal } from "@/components/common/modal";
 import {
   DateProperty,
@@ -840,6 +841,38 @@ function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
   );
 }
 
+/** Without `aligned`, each info button right after its label, wherever that ends. */
+function HintColumn({ aligned }: { aligned: boolean }) {
+  const { t } = useLocale();
+  const rows = [
+    { label: t("colQuota"), value: "120" },
+    { label: t("staffNotesLabel"), value: t("notSet") },
+  ];
+  if (aligned)
+    return (
+      <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+        {rows.map(({ label, value }) => (
+          <Property key={label} label={label} hint={t("designSystemSampleInfoBody")}>
+            {value}
+          </Property>
+        ))}
+      </PropertyList>
+    );
+  return (
+    <dl className="w-full space-y-3 text-sm">
+      {rows.map(({ label, value }) => (
+        <div key={label} className="flex items-center gap-4">
+          <dt className="flex items-center gap-1 type-meta">
+            {label}
+            <InfoHint label={label}>{t("designSystemSampleInfoBody")}</InfoHint>
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
@@ -943,6 +976,12 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     },
   ],
   guidelines: [
+    {
+      rule: "dsRulePropertyHints",
+      why: "dsRulePropertyHintsWhy",
+      do: { text: "dsRulePropertyHintsDo", demo: <HintColumn aligned /> },
+      dont: { text: "dsRulePropertyHintsDont", demo: <HintColumn aligned={false} /> },
+    },
     {
       rule: "dsRulePropertyHome",
       why: "dsRulePropertyHomeWhy",

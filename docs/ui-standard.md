@@ -185,7 +185,7 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   A `selectionMenu` sits beside Select all: in the header on a table, in a row
   above the list on phones, never in the toolbar.
 - Creating in an editable table (merchandising, catalogues) happens in the
-  table: a "+" under it, shown on hover, and the header's create action append
+  table: a "+" under it, always in view and with a box only on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
 - Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.

@@ -850,6 +850,7 @@ export function ResponsesTab({
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" disabled={batchBusy}>
                     {t("decide")}
+                    <CaretDownIcon aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" style={{ direction: "ltr" }}>

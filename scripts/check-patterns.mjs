@@ -43,6 +43,7 @@ const retryExempt = new Set([
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
 const tableGrids = [
+  "apps/web/src/components/common/calendar.tsx",
   docSite,
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
@@ -732,6 +733,18 @@ function scan(file) {
         )
           report(node, "inline error text (FieldError)");
       }
+      if (
+        /^(?:input|Input)$/.test(tag) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "type" &&
+            /^["'{]*(?:date|time|datetime-local|month|week)["'}]*$/.test(
+              a.initializer?.getText(source) ?? "",
+            ),
+        )
+      )
+        report(node, "browser date or time field (DateTimeInput)");
       if (/Button$|MenuItem$/.test(tag) && !file.startsWith(docSite)) {
         const children = ts.isJsxOpeningElement(node) ? node.parent.children : [];
         for (const child of children) if (answersOnly(child)) report(child, vagueLabel);
