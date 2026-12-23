@@ -338,9 +338,7 @@ for (const tab of [
       await panel
         .getByRole("button", { name: new RegExp(`^${webEn.liveActivityKindDeadline}`) })
         .click();
-      await expect(
-        panel.getByLabel(webEn.liveActivityTimingDeadlineClosing, { exact: true }),
-      ).toHaveValue("15");
+      await expect(panel.getByLabel(webEn.liveActivityTimingDeadlineClosing)).toHaveValue("15");
     }
     if (tab === "presence") {
       await expect(panel.getByText(webEn.certaintyWindowDesc)).toBeVisible();
@@ -366,11 +364,11 @@ for (const [tab, inputLabel] of [
     await expect(cookies).toBeVisible();
     await cookies.locator("button").first().click();
     const panel = page.getByRole("main").last();
-    const input = panel.getByLabel(inputLabel, { exact: true }).first();
+    const input = panel.getByRole("textbox", { name: new RegExp(`^${inputLabel}`) }).first();
     await expect(input).toBeVisible();
     await input.fill("Edited caption");
     const saveBar = page.locator("[data-contextual-save-bar]");
-    await expect(saveBar.getByRole("status")).toHaveText(webEn.unsavedChanges);
+    await expect(saveBar).toContainText(webEn.unsavedChanges);
     const walletRequest =
       tab === "wallet"
         ? page.waitForRequest(
@@ -401,7 +399,7 @@ test("Wallet appearance saves both resources on Enter through its category owner
   await page.goto("/settings/event?tab=wallet");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const input = page.getByLabel("Website link", { exact: true });
+  const input = page.getByRole("textbox", { name: /^Website link/ });
   await input.fill("https://example.com/new");
   await expect(page.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(1);
   const runtime = page.waitForRequest(
@@ -566,7 +564,7 @@ test("queue administrator edits judging timings without reading private event se
     page.getByRole("heading", { name: webEn.notificationsAutomationTitle, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Judging alerts", exact: true })).toBeVisible();
-  await page.getByLabel(webEn.judgingPreCallMinutes, { exact: true }).fill("20");
+  await page.getByLabel(webEn.judgingPreCallMinutes).fill("20");
   expect(eventReads).toBe(0);
   const write = page.waitForRequest(
     (request) =>

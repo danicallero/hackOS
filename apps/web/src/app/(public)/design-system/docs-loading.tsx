@@ -242,7 +242,7 @@ function SearchWait() {
         value={query}
         onValueChange={(value) => {
           setQuery(value);
-          search();
+          void search();
         }}
       />
       <div role="status" className="min-h-6 text-sm">

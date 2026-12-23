@@ -140,7 +140,7 @@ function SubmitDemo() {
         className="w-full max-w-sm space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          send(() => toast.success(t("surfacePreviewSaved")));
+          void send(() => toast.success(t("surfacePreviewSaved")));
         }}
       >
         <div className="space-y-2">

@@ -128,7 +128,7 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
 function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
   const drawing = useDrawingMotion<HTMLLIElement>();
   return (
-    <li {...drawing} className="flex flex-col items-center gap-1 text-xs">
+    <li {...drawing} data-art={kind} className="flex flex-col items-center gap-1 text-xs">
       <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
       <Code>{kind}</Code>
     </li>

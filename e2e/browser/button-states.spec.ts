@@ -180,7 +180,7 @@ test.describe("real button interaction", () => {
     expect(style.color).not.toBe("rgba(0, 0, 0, 0)");
   });
 
-  test("reduced motion keeps static press feedback and a visible, stationary loading glyph", async ({
+  test("reduced motion keeps static press feedback and a visible loading glyph that fades instead of turning", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -195,6 +195,6 @@ test.describe("real button interaction", () => {
     await page.mouse.up();
     const spinner = page.locator('[data-button-specimen="icon"] [data-slot="button-spinner"]');
     await expect(spinner).toBeVisible();
-    expect(await spinner.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    expect(await spinner.evaluate((el) => getComputedStyle(el).animationName)).toBe("spinner-fade");
   });
 });

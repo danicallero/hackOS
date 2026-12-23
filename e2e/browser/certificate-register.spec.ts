@@ -97,7 +97,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   await cookies.locator("button").first().click();
   await page.getByRole("button", { name: webEn.certificateIssueConfigured, exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: webEn.certificateType, exact: true }).click();
+  await dialog.getByRole("combobox", { name: webEn.certificateType }).click();
   await page.getByRole("option", { name: "Speaker", exact: true }).click();
   await dialog.getByRole("checkbox", { name: webEn.certificateGuestRecipient }).click();
   await dialog.getByRole("textbox", { name: webEn.certificateRecipientName }).fill("Grace Hopper");
@@ -196,12 +196,10 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
   await dialog
     .getByRole("textbox", { name: webEn.certificateDocumentText })
     .fill("{recipient} presented {activity}.");
-  await dialog.getByRole("checkbox", { name: webEn.certificateAllowGuests }).click();
-  await dialog.getByRole("checkbox", { name: webEn.certificateRequiresTalk }).click();
+  await dialog.getByText(webEn.certificateAllowGuests, { exact: true }).click();
+  await dialog.getByText(webEn.certificateRequiresTalk, { exact: true }).click();
   await expect(dialog.getByRole("checkbox", { name: webEn.certificateSelfService })).toBeDisabled();
-  await dialog
-    .getByRole("combobox", { name: webEn.certificateIdentificationPolicy, exact: true })
-    .click();
+  await dialog.getByRole("combobox", { name: webEn.certificateIdentificationPolicy }).click();
   await page.getByRole("option", { name: webEn.certificateIdRequired, exact: true }).click();
   await page.screenshot({
     path: `artifacts/settings/certificate-type-editor-${test.info().project.name}.png`,

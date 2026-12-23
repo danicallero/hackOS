@@ -411,7 +411,7 @@ function SectionsGuideline({ cards = false }: { cards?: boolean }) {
 
 export function SectionCountGuideline({ repeated = false }: { repeated?: boolean }) {
   const { t } = useLocale();
-  const title = t("projects");
+  const title = t(repeated ? "myProjects" : "projects");
   const projects = ["Open Campus", "LocalLens"];
   return (
     <div className="w-full space-y-3">

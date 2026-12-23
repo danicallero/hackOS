@@ -99,7 +99,7 @@ export function PageHeader({
       "max-md:min-h-control max-md:pt-[calc((var(--control-height-default)-var(--line-height-page-title))/2)]",
   );
   const heading = (
-    <Heading className={state ? "inline" : titleBlock}>
+    <Heading data-view-title={tabTitle} className={state ? "inline" : titleBlock}>
       {narrowTitle ? (
         <>
           <span className="lg:hidden">{narrowTitle}</span>

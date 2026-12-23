@@ -464,7 +464,7 @@ function SavingForm() {
         className="w-full max-w-md space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          save(() => setState(fails ? "error" : "saved"));
+          void save(() => setState(fails ? "error" : "saved"));
         }}
       >
         <div className="space-y-2">

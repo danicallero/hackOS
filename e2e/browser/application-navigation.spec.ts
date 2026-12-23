@@ -256,6 +256,7 @@ for (const isSponsorRep of [false, true]) {
     await expect(details.locator("dt")).toHaveText([
       "First name",
       "Surname(s)",
+      "Email",
       "ID number",
       "Shirt size",
       "Language",
@@ -335,6 +336,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
   await expect(details.locator("dt")).toHaveText([
     "First name",
     "Surname(s)",
+    "Email",
     "ID number",
     "Shirt size",
     "Language",

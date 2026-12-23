@@ -184,27 +184,24 @@
   z-index: 1;
 }
 /* A mask fades the content itself, so it suits any surface. `useEdgeFade` sets the attributes. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-mask {
+  syntax: "*";
+  inherits: false;
+}
 @utility edge-fade {
   --edge-fade: 1.5rem;
-  --fade-start: 0px;
-  --fade-end: 0px;
   scroll-padding-inline: var(--edge-fade);
-  &[data-fade-start] {
-    --fade-start: var(--edge-fade);
-  }
-  &[data-fade-end] {
-    --fade-end: var(--edge-fade);
-  }
-  &[data-fade-start],
-  &[data-fade-end] {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      black var(--fade-start),
-      black calc(100% - var(--fade-end)),
-      transparent
-    );
-  }
+  mask-image: var(--fade-mask, none);
 }
 @utility z-2 {
   z-index: 2;
@@ -214,14 +211,33 @@
    inside, where a scrolling list cannot cut it, and wins over the outer one of PlainButton. */
 @utility focus-outline {
   outline-style: none;
-  &:is(:focus-visible, :has(> input:focus-visible)) {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
 }
 @utility focus-inset {
   outline-style: none;
-  &&:is(:focus-visible, :has(> input:focus-visible)) {
+}
+
+@layer utilities {
+  [data-fade-start] {
+    --fade-start: var(--edge-fade);
+  }
+  [data-fade-end] {
+    --fade-end: var(--edge-fade);
+  }
+  :is([data-fade-start], [data-fade-end]) {
+    --fade-mask: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+  .focus-outline:is(:focus-visible, :has(> input:focus-visible)) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .focus-outline.focus-inset:is(:focus-visible, :has(> input:focus-visible)),
+  .focus-inset:is(:focus-visible, :has(> input:focus-visible)) {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }

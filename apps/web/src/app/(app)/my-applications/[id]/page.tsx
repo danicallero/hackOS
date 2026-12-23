@@ -33,7 +33,7 @@ import {
   type PublicForm,
   seedApplicationValues,
 } from "@/lib/my-applications";
-import { onboardingAfterConfirm } from "@/lib/onboarding";
+import { markOnboardingOffered, onboardingAfterConfirm } from "@/lib/onboarding";
 import { requiredProgress } from "@/lib/required-answers";
 import type { SaveState } from "@/lib/save-state";
 import { useSessionContext } from "@/lib/session";
@@ -396,7 +396,8 @@ export default function MyApplicationDetailPage() {
       await api.post(`/api/me/responses/${response.id}/confirm`, undefined, {
         headers: { "Idempotency-Key": confirmKeyRef.current.key },
       });
-      // H15
+      // H15: the celebration leads there; the automatic offer would cut it short.
+      if (me) markOnboardingOffered(me.id);
       await refresh();
       const journey = me ? await onboardingAfterConfirm(me, `/my-applications/${id}`) : null;
       await load();

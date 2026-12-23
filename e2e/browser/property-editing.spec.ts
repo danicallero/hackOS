@@ -238,7 +238,7 @@ test("the keyboard focus is drawn on a view tab and on an editable value", async
   await page.goto("/design-system?view=record");
   for (const control of [
     page.getByRole("tab").last(),
-    page.getByRole("button", { name: /^Team: / }),
+    page.getByRole("button", { name: /^Equipo: / }),
   ]) {
     await control.focus();
     await page.keyboard.press("Shift+Tab");
