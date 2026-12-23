@@ -553,8 +553,8 @@ publishes yet.
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
 campaigns a page, newest first, in two views: Active and Archived
 (`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
-Overview has the name and dates in the side panel, and the objective and the pieces in
-the main column. Files (`?view=files`) is the campaign's library.
+Overview has the name and dates in the side panel, and the objective, the pieces and the
+deliveries in the main column. Files (`?view=files`) is the campaign's library.
 
 `campaigns:write` adds New campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
@@ -605,6 +605,29 @@ no page. It needs its names in the three languages (`campaignTemplate_`, `campai
 - **Files** follow `campaign.render.changed` and are read again after a reconnection. They
   are made from the saved version, so unsaved changes have to be saved first. Asking and
   canceling need `campaigns:render`; downloading only needs `campaigns:read`.
+
+### Editor of an email
+
+`/campaigns/:id/deliveries/:deliveryId` has a form per language, the images that all of them
+share and the preview. A social delivery only shows its files there. Saves send only the
+languages the person changed, so saving over someone else's edit keeps the languages that only
+the other person wrote.
+
+- **What was written is never lost**, as in a piece. A `campaign_delivery_changed` where only the
+  approval or the name changed just asks to save again. A canceled email cannot be saved, so
+  its text goes to a new one.
+- **An approved email is locked** until Edit, which first says that saving removes the approval.
+  Approve sends the `revision` on screen and waits until everything is saved.
+- **Images** are the campaign's active PNG and JPEG, uploaded or generated. Inserting one asks for
+  its description, writes the `asset:<id>` and attaches the file. One that a language shows cannot be
+  removed.
+- **Problems** appear in their language, beside their field, until that field is written again.
+- **The preview is the API's own HTML**, in a frame with an empty `sandbox`: no scripts, no
+  session and links that go nowhere. It follows the text after a 2.5 second pause, under the
+  API's 30 a minute. The frame cannot read the images of a draft, so the web reads them from
+  their own route and writes them in the page.
+- **Dark** shows the email's own dark colors, by replacing its two `color-scheme` rules
+  (`campaign-email-page.ts`). It does not imitate mail apps that change the colors by themselves.
 
 ## Concurrency and retries
 
