@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { shirtSizeResults, stubStatistics } from "./statistics-stub";
+import { setTheme } from "./theme";
 
 // H27
 test("statistics legends show counts and follow the active theme", async ({ page }, testInfo) => {
@@ -66,10 +67,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await clickLegendUntil(true);
   await page.screenshot({ path: testInfo.outputPath("statistics-keyboard-data.png") });
   for (const theme of ["light", "dark", "light"] as const) {
-    await page.evaluate(
-      (value) => document.documentElement.classList.toggle("dark", value === "dark"),
-      theme,
-    );
+    await setTheme(page, theme);
     await expect(legend).toHaveAttribute(
       "fill",
       theme === "dark" ? "rgb(250,250,250)" : "rgb(3,8,70)",
@@ -146,7 +144,7 @@ test("application time series show accumulated totals and daily increments", asy
   ).toBeVisible();
   await expect(chart.locator("small", { hasText: "+45" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("cumulative-desktop.png") });
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await setTheme(page, "dark");
   await page.screenshot({ path: testInfo.outputPath("cumulative-dark.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);

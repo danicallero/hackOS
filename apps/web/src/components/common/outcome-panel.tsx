@@ -17,11 +17,15 @@ export function OutcomePanel({
 }) {
   return (
     <Surface
+      padding="spacious"
       role="status"
       data-enter=""
-      className="flex max-w-(--page-width-form) items-center gap-4 bg-background pt-8 pb-6 sm:pt-8 sm:pb-6 max-sm:flex-col max-sm:text-center"
+      className="flex max-w-(--page-width-form) items-center gap-4 bg-background max-sm:flex-col max-sm:text-center"
     >
-      <EmptyArt kind={art} />
+      {/* The drawing rises over its own box. */}
+      <div className="shrink-0 pt-4 sm:pt-2">
+        <EmptyArt kind={art} />
+      </div>
       <div className="min-w-0 flex-1 space-y-3 max-sm:w-full">
         <div className="space-y-1">
           <h2 className="type-section-title text-balance">{title}</h2>

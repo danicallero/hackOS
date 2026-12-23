@@ -17,6 +17,9 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
 - `plan/` — normative docs. Read-only.
+- `/design-system` (web app) — the documentation of the interface: components, foundations and
+  patterns, with when to use them, position, copy and do/don't. Read it with
+  `pnpm design-system [entry…]`.
 - `docs/` — living implementation docs. Keep in sync with code.
 - `deploy/` — canonical Docker Compose runtime for the ARM64 staging host and
   the production `hackos` LXC; `deploy/README.md` is normative.
@@ -74,6 +77,14 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     back: a test or lint check, or a rule in the owning doc when neither can
     express it. Report what you searched and what you found. Only the user
     narrows a fix to one place.
+
+13. **The interface is documented in `/design-system`, and only there.** Before
+    designing or changing any interface, read the entries for what you touch
+    (`pnpm design-system` lists them, `pnpm design-system button modal` prints
+    them, with the web app running). A new or changed rule, variant or use goes
+    in its entry, in the three languages and with a do/don't example, in the same
+    change. `docs/` keeps only what a page cannot show: how it is built, tokens
+    wiring and tests. If the two disagree, `/design-system` wins; fix the doc.
 
 ## Brand assets are not open-licensed
 
@@ -204,8 +215,9 @@ Concrete triggers — if your change does X, update Y:
 | `packages/shared/src/capabilities.ts` or `events.ts` | Any doc that enumerates capabilities/events by name (grep before assuming there are none) |
 | A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
 | Root-level dev workflow (`pnpm` scripts, ports, infra services) | `README.md` |
-| `apps/web` conventions or component library | The topic file in `docs/web/`; a shared component also its `/design-system` page |
-| Design tokens, accessibility or copy rules | `docs/DESIGN.md` (all surfaces), `docs/design-web.md`, `docs/design-mobile.md` or `docs/design-tv.md`; web components: `docs/ui-standard.md` |
+| A shared component, or how and when to use one | Its `/design-system` entry: examples, do/don't, props |
+| `apps/web` code conventions | The topic file in `docs/web/` |
+| Design tokens, accessibility or copy rules | Its `/design-system` entry; what is specific to mobile or TV: `docs/design-mobile.md`, `docs/design-tv.md` |
 | `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile-release.md`) |
 | Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/navigation.md`'s workspace/tab mapping |
 | Worker registration or tick cadence (`registerWorker`) | `docs/background-workers.md`'s queue table |

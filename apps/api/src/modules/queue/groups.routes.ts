@@ -152,7 +152,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: queueGroupIdParam,
         summary: "Read a judging queue in order",
         description:
-          "Every team in the queue, in the order it will be called, with the position and status each currently holds and the room it was called into. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in — the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
+          "Every team in the queue, with its status, the room it was called into and its position: 1 is the next team to enter, the `called` teams come before the waiting ones, and a team already in a room or judged has none. `firstWaitingPosition` is the first number behind the called teams. A team queued for several challenges of a shared queue is one line, at its best position, naming every challenge it is in — the same dedupe the callable queue applies. Unlike a room's view this is keyed by the queue itself, so it also covers a queue no room serves yet and shows a queue served by two rooms once.",
       },
     },
     async (req) => {

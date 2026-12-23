@@ -85,9 +85,10 @@ it("restores the parent dialog after a nested dialog closes", async () => {
 });
 
 it("respects a caller's explicit focus destination", async () => {
+  const { Dialog, DialogContent, DialogTitle } = await import("./dialog");
   function Example() {
     const [open, setOpen] = useState(false);
-    return <><button type="button" onClick={() => setOpen(true)}>Opener</button><button type="button" id="destination">Destination</button><Modal title="Editor" description="Form" open={open} onOpenChange={setOpen} onCloseAutoFocus={(event) => { event.preventDefault(); document.getElementById("destination")?.focus(); }}><input aria-label="Field" /></Modal></>;
+    return <><button type="button" onClick={() => setOpen(true)}>Opener</button><button type="button" id="destination">Destination</button><Dialog open={open} onOpenChange={setOpen}><DialogContent aria-describedby={undefined} onCloseAutoFocus={(event) => { event.preventDefault(); document.getElementById("destination")?.focus(); }}><DialogTitle>Editor</DialogTitle><input aria-label="Field" /></DialogContent></Dialog></>;
   }
   await act(async () => root.render(<Example />));
   const user = userEvent.setup();

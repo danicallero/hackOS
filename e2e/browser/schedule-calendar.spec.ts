@@ -172,13 +172,13 @@ test("dragging a free range prefills the creation form and clicking opens an act
     animations: "disabled",
   });
   await page.locator("#schedule-title").fill("New workshop");
-  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add item", exact: true }).click();
   await expect(page.getByRole("button", { name: /^New workshop,/ })).toBeVisible();
   await page.getByRole("button", { name: /^Opening workshop,/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("#schedule-title")).toHaveValue("Opening workshop");
   await page.getByRole("dialog").locator('input[type="time"]').first().fill("09:30");
-  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();

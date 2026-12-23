@@ -16,9 +16,9 @@ organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **People → Certificates**
 (`/users?view=certificates`, `presence:manage`) provides the review
-queue and university filters; each person opens on their record's Attendance
-view (`/users/{id}?tab=attendance`) with the full evidence timeline and the
-explicit certified-hour award. `presence:manage` alone admits that reduced
+queue and university filters; each person opens on their record's Certificates
+view (`/users/{id}?tab=certificates`) with the explicit certified-hour award and
+the full evidence timeline. `presence:manage` alone admits that reduced
 record. CSV exports require `logistics:stats`.
 
 ## Contents
@@ -146,26 +146,27 @@ return to the public landing.
 
 ### Work workspaces (`WORKSPACES`)
 
-Six capability-gated groups, object first: Overview, People, Companies,
-Judging, Programme and, last, Control (reports, audit and configuration). Every role
+Six capability-gated groups, object first: Overview, Participation, Companies,
+Judging, Event and, last, Control (reports, audit and configuration). Every role
 gets the same tree, trimmed by capability (H8). Each nav item and its page `h1`
-share one name; the first item of a group names what it lists, never the
-group again. A workspace renders only when at least one of its items is
+share one name, and so does every back arrow that leads to it
+(`apps/web/src/lib/back-names.test.ts`). A group never takes the name of one of
+its items. A workspace renders only when at least one of its items is
 visible; each visible item still checks its own capability so a workspace
 never over-grants access.
 
 | Workspace | Items | Visible when |
 | --- | --- | --- |
-| Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
+| Overview | Stats (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
+| Participation | People (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
-| Programme | Activities (`/schedule`, with its views), Announcements, Campaigns (`/campaigns`), Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Campaigns: `campaigns:read`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Event | Schedule (`/schedule`, with its views), Announcements, Campaigns (`/campaigns`), Screens (`/tv/control`) | Schedule: any capability of one of its views (below); Announcements: `announcements:manage`; Campaigns: `campaigns:read`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
-People and Activities are objects with views, declared once in
+People and Schedule are objects with views, declared once in
 `apps/web/src/lib/object-views.ts` and rendered with `ObjectViewsNav` beside the
 title. A view the caller may not open, or none named, opens their first one;
 with no view at all the page denies access.
@@ -178,8 +179,8 @@ with no view at all the page denies access.
 | | Certificates (`certificates`) | `presence:manage` |
 | | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
 | | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
-| Activities `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
-| | Attendance (`attendance`) | `activity:scan`, `logistics:stats` or `exports:run` |
+| Schedule `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
+| | Attendance (`attendance`) | `activity:scan` or `logistics:stats` for the figures and the table; `exports:run` for the export |
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |
@@ -195,7 +196,7 @@ Old addresses redirect to their view: `/logistics/presence?tab=` overview to
 `tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;
 `/logistics/presence/:userId` to the person's record, `/users/:id?tab=attendance`.
 `/logistics` itself opens the live dashboard (`/logistics/stats?tab=during`) for
-`logistics:stats`, otherwise the first People or Programme view the caller can open.
+`logistics:stats`, otherwise the first People or Schedule view the caller can open.
 The helpers directory also stays in the help desk at `/help-desk/helpers`.
 
 The company portal's settings (`/sponsor-faq`) open from the gear in the
@@ -322,11 +323,9 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 - Sidebar labels are one or two words in every language. A destination whose
   page title is longer sets `navTitle` (a shorter message key) on its
   `NavItem`; `nav.test.ts` enforces the length for es/gl/en.
-- Single-destination workspaces draw no group header, so their label names
-  the leaf.
 - One name per destination: `nav.ts` and the page `h1` reference the same
-  message key. `/timetable` is **Schedule** (the read-only program every
-  participant uses) and `/schedule` is **Manage schedule** (the editor); no
+  message key. `/timetable` (the read-only one every participant uses) and
+  `/schedule` (the editor) are both **Schedule** (es and gl "Programa"); no
   multi-destination workspace is labeled with one of its own items.
 - `/timetable` (one route for signed-in and signed-out viewers, rendered by
   `PublicScheduleView`; `/horario` redirects to it) get a client-side audience filter (H59 follow-up,

@@ -24,9 +24,7 @@ export function PresentationStatus({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
       <QueueStatusBadge status={status} />
-      {status === "waiting" && position != null && (
-        <span className="tabular-nums">{t("queuePosition", { position })}</span>
-      )}
+      {position != null && <span className="tabular-nums">{t("queuePosition", { position })}</span>}
       {room && status !== "completed" && (
         <span className="inline-flex min-w-0 items-center gap-1">
           <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />

@@ -121,7 +121,7 @@ state, and scroll the list to check the header collapse.
 
 Status: promoted
 Date: 2026-10-03
-Promoted-To: `docs/DESIGN.md` §10 Copy and localization (rule 7)
+Promoted-To: `docs/DESIGN.md` §10 Copy and localization (cookie notice)
 
 ## [R010] Align multi-column fields independently of helper text
 

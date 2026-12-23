@@ -79,6 +79,7 @@ export function CampaignList({
   return (
     <>
       <DataTable
+        label={t("campaigns")}
         columns={columns}
         data={page.data?.items ?? []}
         getRowId={(campaign) => String(campaign.id)}
@@ -86,7 +87,6 @@ export function CampaignList({
         rowName={(campaign) => campaign.name}
         rowActions={canWrite ? rowActions : undefined}
         stateKey={stateKey}
-        skeletonMeta
         loading={page.initialLoading}
         error={
           page.error

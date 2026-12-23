@@ -1,9 +1,8 @@
 "use client";
 
 import { formatDateRangeInZone } from "@hackos/shared/event-time";
-import Link from "next/link";
 import { SkeletonRegion } from "@/components/common/skeletons";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -20,9 +19,9 @@ export interface HeroAction {
 export const LANDING_WRAP = "mx-auto w-full max-w-7xl px-4 sm:px-6";
 const HERO_INTRO = "py-16 sm:py-24";
 const HERO_TITLE = "font-display text-5xl font-normal sm:text-7xl";
-const HERO_TAGLINE = "text-muted-foreground mt-4 max-w-2xl text-xl text-pretty sm:text-2xl";
+const HERO_TAGLINE = "text-muted-foreground mt-4 max-w-2xl text-base text-pretty sm:text-2xl";
 const HERO_FACTS = "grid grid-cols-1 gap-(--space-within-section) border-t py-6 sm:grid-cols-2";
-const FACT_VALUE = "mt-1 text-xl font-medium";
+const FACT_VALUE = "mt-1 type-section-title";
 
 /** H49: what the event is, when and where, and the one thing to do next. */
 export function LandingHero({
@@ -45,15 +44,15 @@ export function LandingHero({
         {actions.length > 0 && (
           <div className="mt-8 flex flex-wrap gap-3">
             {actions.map(({ href, label }, index) => (
-              <Button
+              <LinkButton
                 key={href}
                 size="lg"
                 variant={index === 0 ? "default" : "ghost"}
                 className="h-auto min-h-control-lg max-w-full whitespace-normal"
-                asChild
+                href={href}
               >
-                <Link href={href}>{label}</Link>
-              </Button>
+                {label}
+              </LinkButton>
             ))}
           </div>
         )}

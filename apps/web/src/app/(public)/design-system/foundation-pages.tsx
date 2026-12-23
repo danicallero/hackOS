@@ -1,101 +1,117 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-import { CountChip } from "@/components/common/count-chip";
-import {
-  EMPTY_ART_KINDS,
-  EmptyArt,
-  type EmptyArtKind,
-  emptyArtVariants,
-} from "@/components/common/empty-art";
+import { EmptyArt, type EmptyArtKind, emptyArtVariants } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
-import { Button } from "@/components/ui/button";
-import { TableCell, TableRow } from "@/components/ui/table";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { Code, DocSection, NameCells, Sample, TokenTable } from "./doc-kit";
+import { Code, DocSection, DoDont } from "./doc-kit";
+import { ICON_SECTIONS } from "./icons-page";
+import { SAMPLE_PEOPLE } from "./samples";
+import { COLOUR_GROUPS } from "./theme-colours";
+import { WRITING_SECTIONS } from "./writing-page";
 
-const SAMPLE_BOX = "size-8 shrink-0 rounded-control border";
+export { DURATIONS, EASINGS, MotionPage, VENUE_MOTION } from "./motion-page";
+export {
+  LAYERS,
+  OpacityPage,
+  RADII,
+  RadiusPage,
+  SHADOWS,
+  ShadowPage,
+  ZIndexPage,
+} from "./shape-pages";
+export { CONTROLS, INSETS, RHYTHM, SpacingPage, WIDTHS } from "./spacing-page";
+export { POSTERS, SIZES, TYPES, TypographyPage } from "./typography-page";
 
-interface ColorRow {
-  token: string;
-  bg: string;
+interface ArtGroup {
+  id: string;
+  title: MessageKey;
+  use: MessageKey;
+  kinds: readonly EmptyArtKind[];
 }
 
-function swatches(classes: string, tokens: Record<string, string> = {}): ColorRow[] {
-  return classes
-    .split(" ")
-    .map((bg) => ({ bg, token: tokens[bg] ?? `--${bg.replace(/^bg-(\(--)?|\)$/g, "")}` }));
-}
-
-export const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly ColorRow[] }[] =
-  [
-    {
-      id: "surfaces",
-      title: "designSystemColorSurfaces",
-      rows: swatches(
-        "bg-surface-canvas bg-surface-1 bg-surface-2 bg-surface-overlay bg-surface-inset bg-background bg-foreground bg-card bg-popover bg-muted bg-secondary bg-accent bg-shell bg-sidebar bg-card-foreground bg-popover-foreground bg-secondary-foreground bg-muted-foreground bg-accent-foreground bg-(--field-foreground) bg-(--hero-default)",
-        { "bg-shell": "--hackos-shell" },
-      ),
-    },
-    {
-      id: "actions",
-      title: "designSystemColorActions",
-      rows: swatches(
-        "bg-primary bg-primary-foreground bg-destructive bg-destructive-foreground bg-border bg-input bg-ring",
-      ),
-    },
-    {
-      id: "status",
-      title: "designSystemColorStatus",
-      rows: swatches(
-        "bg-success bg-warning bg-info bg-success-foreground bg-warning-foreground bg-destructive",
-      ),
-    },
-    {
-      id: "charts",
-      title: "designSystemColorCharts",
-      rows: swatches("bg-chart-1 bg-chart-2 bg-chart-3 bg-chart-4 bg-chart-5"),
-    },
-    {
-      id: "schedule",
-      title: "designSystemColorSchedule",
-      rows: swatches(
-        "bg-schedule-activity bg-schedule-meal bg-schedule-games bg-schedule-workshop bg-schedule-talk bg-schedule-ceremony bg-schedule-deadline bg-schedule-other",
-      ),
-    },
-    {
-      id: "sidebar",
-      title: "designSystemColorSidebar",
-      rows: swatches(
-        "bg-sidebar-foreground bg-sidebar-primary bg-sidebar-primary-foreground bg-sidebar-accent bg-sidebar-accent-foreground bg-sidebar-border bg-sidebar-ring",
-      ),
-    },
-    {
-      id: "print",
-      title: "designSystemColorPrint",
-      rows: swatches("bg-print bg-print-dark bg-print-ink"),
-    },
-    {
-      id: "scrim",
-      title: "designSystemColorScrim",
-      rows: [...swatches("bg-scrim"), { token: "--on-scrim", bg: "bg-scrim text-on-scrim" }],
-    },
-  ];
+export const ART_GROUPS: readonly ArtGroup[] = [
+  { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
+  { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["stop"] },
+  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["warning"] },
+  { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
+  {
+    id: "nothing-yet",
+    title: "dsArtThingsTitle",
+    use: "dsArtThings",
+    kinds: [
+      "list",
+      "people",
+      "document",
+      "folder",
+      "calendar",
+      "clock",
+      "shield",
+      "inbox",
+      "envelope",
+      "megaphone",
+      "bell",
+      "shop",
+      "challenges",
+      "diploma",
+      "ticket",
+      "link",
+      "star",
+      "history",
+      "chart",
+      "hand",
+      "none",
+    ],
+  },
+  {
+    id: "outcome",
+    title: "dsArtOutcomeTitle",
+    use: "dsArtOutcome",
+    kinds: ["party", "gift", "sad", "goodbye", "done", "trophy", "ship", "blocks"],
+  },
+  {
+    id: "queue",
+    title: "dsArtQueueTitle",
+    use: "dsArtQueue",
+    kinds: [
+      "queue",
+      "queueWaiting",
+      "queueGetReady",
+      "queueGoToDoor",
+      "queueEnterNow",
+      "queuePresenting",
+      "queueDone",
+    ],
+  },
+  { id: "scan", title: "dsArtScanTitle", use: "dsArtScan", kinds: ["scanQr", "scanNfc"] },
+];
 
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
-  colour: COLOR_GROUPS.map(({ id, title }) => ({ id, title })),
+  writing: WRITING_SECTIONS,
+  icons: ICON_SECTIONS,
+  // "Other" only appears when a new token fits no group, so the index does not link to it.
+  colour: [
+    ...COLOUR_GROUPS.filter(({ id }) => id !== "other").map(({ id, title }) => ({ id, title })),
+    { id: "pairs", title: "dsColourPairsTitle" },
+  ],
   spacing: [
     { id: "rhythm", title: "designSystemSpaceRhythm" },
+    { id: "scale", title: "designSystemSpaceScale" },
     { id: "controls", title: "designSystemSpaceControls" },
-    { id: "widths", title: "designSystemSpaceWidths" },
+    { id: "page-widths", title: "designSystemWidthsPage" },
+    { id: "editor-widths", title: "designSystemWidthsEditor" },
+    { id: "modal-widths", title: "designSystemWidthsModal" },
   ],
   radius: [{ id: "radius", title: "designSystemRadiusTitle" }],
   shadow: [{ id: "shadow", title: "designSystemShadowTitle" }],
   "z-index": [{ id: "z-index", title: "designSystemZTitle" }],
   typography: [
-    { id: "typography", title: "designSystemTypeTitle" },
-    { id: "pill-baseline", title: "designSystemPillBaselineTitle" },
+    { id: "together", title: "designSystemTypeTogether" },
+    { id: "styles", title: "designSystemTypeTitle" },
+    { id: "sizes", title: "designSystemTypeSizes" },
+    { id: "families", title: "designSystemTypeFamilies" },
+    { id: "guidelines", title: "designSystemSecGuidelines" },
+    { id: "title-count", title: "designSystemTitleCount" },
   ],
   opacity: [{ id: "opacity", title: "designSystemOpacityTitle" }],
   motion: [
@@ -103,452 +119,67 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
     { id: "easing", title: "designSystemMotionEasing" },
     { id: "venue-screens", title: "designSystemMotionVenue" },
   ],
-  illustrations: [{ id: "illustrations", title: "designSystemArtTitle" }],
+  illustrations: [
+    ...ART_GROUPS.map(({ id, title }) => ({ id, title })),
+    { id: "guidelines", title: "designSystemSecGuidelines" },
+  ],
 };
-
-function ColorTable({ rows }: { rows: readonly ColorRow[] }) {
-  return (
-    <TokenTable
-      columns={[
-        "designSystemColLight",
-        "designSystemColDark",
-        "designSystemColToken",
-        "designSystemColUtility",
-      ]}
-    >
-      {rows.map((row) => {
-        const prop = row.bg.includes("text-") ? ["backgroundColor", "color"] : "backgroundColor";
-        return (
-          <TableRow key={`${row.token}-${row.bg}`}>
-            {[false, true].map((dark) => (
-              <TableCell key={String(dark)}>
-                <Sample className={`${SAMPLE_BOX} ${row.bg}`} prop={prop} dark={dark} />
-              </TableCell>
-            ))}
-            <NameCells token={row.token} utility={row.bg.split(" ").at(-1) ?? row.bg} />
-          </TableRow>
-        );
-      })}
-    </TokenTable>
-  );
-}
-
-export function ColourPage() {
-  return (
-    <div className="space-y-8">
-      {COLOR_GROUPS.map((group) => (
-        <DocSection key={group.id} id={group.id} title={group.title}>
-          <ColorTable rows={group.rows} />
-        </DocSection>
-      ))}
-    </div>
-  );
-}
-
-interface SizeRow {
-  token: string;
-  utility: string;
-  axis: "width" | "height";
-}
-
-export const RHYTHM: readonly SizeRow[] = [
-  { token: "--space-related", utility: "gap-(--space-related)", axis: "width" },
-  { token: "--space-within-section", utility: "gap-(--space-within-section)", axis: "width" },
-  { token: "--page-section-gap", utility: "gap-(--page-section-gap)", axis: "width" },
-];
-
-export const CONTROLS: readonly SizeRow[] = [
-  { token: "--control-height-inline", utility: "h-control-xs", axis: "height" },
-  { token: "--control-height-default", utility: "h-control", axis: "height" },
-  { token: "--control-height-prominent", utility: "h-control-lg", axis: "height" },
-  { token: "--target-min", utility: "size-(--target-min)", axis: "height" },
-  { token: "--target-touch", utility: "size-(--target-touch)", axis: "height" },
-  {
-    token: "--control-height-textarea",
-    utility: "min-h-(--control-height-textarea)",
-    axis: "height",
-  },
-  { token: "--shell-trigger-room", utility: "pl-(--shell-trigger-room)", axis: "width" },
-];
-
-export const WIDTHS: readonly SizeRow[] = [
-  { token: "--page-width-content", utility: "max-w-(--page-width-content)", axis: "width" },
-  { token: "--page-width-reading", utility: "max-w-(--page-width-reading)", axis: "width" },
-  { token: "--page-width-record", utility: "max-w-(--page-width-record)", axis: "width" },
-  { token: "--page-width-form", utility: "max-w-(--page-width-form)", axis: "width" },
-  { token: "--editor-width", utility: "w-(--editor-width)", axis: "width" },
-  { token: "--editor-width-wide", utility: "w-(--editor-width-wide)", axis: "width" },
-  { token: "--editor-width-expanded", utility: "w-(--editor-width-expanded)", axis: "width" },
-  { token: "--modal-width-sm", utility: "sm:max-w-(--modal-width-sm)", axis: "width" },
-  { token: "--modal-width-md", utility: "sm:max-w-(--modal-width-md)", axis: "width" },
-  { token: "--modal-width-lg", utility: "sm:max-w-(--modal-width-lg)", axis: "width" },
-  { token: "--modal-width-xl", utility: "sm:max-w-(--modal-width-xl)", axis: "width" },
-];
-
-function SizeTable({ rows }: { rows: readonly SizeRow[] }) {
-  return (
-    <TokenTable
-      columns={["designSystemColSample", "designSystemColToken", "designSystemColUtility"]}
-    >
-      {rows.map((row) => (
-        <TableRow key={row.token}>
-          <TableCell className="w-1/2">
-            <Sample
-              prop={row.token}
-              className={
-                row.axis === "width"
-                  ? "h-3 max-w-full rounded-control bg-primary"
-                  : "w-12 rounded-control border bg-secondary"
-              }
-              style={
-                row.axis === "width"
-                  ? { width: `calc(var(${row.token}) / 4)` }
-                  : { height: `var(${row.token})` }
-              }
-            />
-          </TableCell>
-          <NameCells token={row.token} utility={row.utility} />
-        </TableRow>
-      ))}
-    </TokenTable>
-  );
-}
-
-export function SpacingPage() {
-  return (
-    <div className="space-y-8">
-      <DocSection id="rhythm" title="designSystemSpaceRhythm">
-        <SizeTable rows={RHYTHM} />
-      </DocSection>
-      <DocSection id="controls" title="designSystemSpaceControls">
-        <SizeTable rows={CONTROLS} />
-      </DocSection>
-      <DocSection id="widths" title="designSystemSpaceWidths">
-        <SizeTable rows={WIDTHS} />
-      </DocSection>
-    </div>
-  );
-}
-
-export const RADII = [
-  ["--radius-control", "rounded-control"],
-  ["--radius-surface", "rounded-surface"],
-  ["--radius-overlay", "rounded-overlay"],
-  ["--radius-frame", "rounded-frame"],
-  ["--radius-button", "rounded-button"],
-  ["--radius-mark", "rounded-mark"],
-] as const;
-
-export function RadiusPage() {
-  return (
-    <DocSection id="radius" title="designSystemRadiusTitle">
-      <TokenTable
-        columns={["designSystemColSample", "designSystemColToken", "designSystemColUtility"]}
-      >
-        {RADII.map(([token, utility]) => (
-          <TableRow key={token}>
-            <TableCell>
-              <Sample prop="borderTopLeftRadius" className={`size-12 border bg-card ${utility}`} />
-            </TableCell>
-            <NameCells token={token} utility={utility} />
-          </TableRow>
-        ))}
-      </TokenTable>
-    </DocSection>
-  );
-}
-
-export const SHADOWS = [
-  ["--shadow-floating", "shadow-floating", "shadow-floating"],
-  ["--shadow-overlay", "shadow-overlay", "shadow-overlay"],
-] as const;
-
-export function ShadowPage() {
-  return (
-    <DocSection id="shadow" title="designSystemShadowTitle">
-      <TokenTable
-        columns={["designSystemColSample", "designSystemColToken", "designSystemColUtility"]}
-      >
-        {SHADOWS.map(([token, utility, sample]) => (
-          <TableRow key={token}>
-            <TableCell>
-              <Sample
-                prop="boxShadow"
-                className={`size-16 rounded-surface border bg-card ${sample}`}
-              />
-            </TableCell>
-            <NameCells token={token} utility={utility} />
-          </TableRow>
-        ))}
-      </TokenTable>
-    </DocSection>
-  );
-}
-
-export const LAYERS = [
-  ["z-raised", "relative z-raised"],
-  ["z-sticky", "relative z-sticky"],
-  ["z-pinned", "relative z-pinned"],
-  ["z-nav", "relative z-nav"],
-  ["z-overlay", "relative z-overlay"],
-  ["z-docked", "relative z-docked"],
-  ["z-composer", "relative z-composer"],
-  ["z-drag", "relative z-drag"],
-  ["z-toast", "relative z-(--z-toast)"],
-] as const;
-
-export function ZIndexPage() {
-  return (
-    <DocSection id="z-index" title="designSystemZTitle">
-      <TokenTable
-        columns={["designSystemColSample", "designSystemColToken", "designSystemColUtility"]}
-      >
-        {LAYERS.map(([utility, sample]) => (
-          <TableRow key={utility}>
-            <TableCell>
-              <Sample
-                prop="zIndex"
-                className={`${sample} inline-flex h-8 min-w-12 items-center justify-center rounded-control border bg-card text-xs`}
-              />
-            </TableCell>
-            <NameCells
-              token={`--${utility}`}
-              utility={utility === "z-toast" ? "z-(--z-toast)" : utility}
-            />
-          </TableRow>
-        ))}
-      </TokenTable>
-    </DocSection>
-  );
-}
-
-export const TYPES = [
-  "type-page-title",
-  "type-section-title",
-  "type-subheading",
-  "type-label",
-  "type-meta",
-  "text-meta",
-] as const;
-
-export function TypographyPage() {
-  return (
-    <>
-      <DocSection id="typography" title="designSystemTypeTitle">
-        <TokenTable columns={["designSystemColSample", "designSystemColUtility"]}>
-          {TYPES.map((name) => (
-            <TableRow key={name}>
-              <TableCell>
-                <Sample
-                  prop={["fontSize", "lineHeight", "fontWeight"]}
-                  className={`${name} min-w-40`}
-                >
-                  {name}
-                </Sample>
-              </TableCell>
-              <TableCell>
-                <Code>{name}</Code>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TokenTable>
-      </DocSection>
-      <PillBaselines />
-    </>
-  );
-}
-
-const PILL_TEXT = ["type-page-title", "type-section-title", "text-sm", "type-meta"] as const;
-
-function PillBaselines() {
-  return (
-    <DocSection id="pill-baseline" title="designSystemPillBaselineTitle">
-      <div className="space-y-4">
-        {PILL_TEXT.map((name) => (
-          <div key={name} className="relative flex items-center gap-4">
-            <div className="heading-pair relative">
-              <span className={`${name} text-foreground`}>People</span>
-              <CountChip className="heading-pair-count -mb-1.5">18</CountChip>
-              {/* The guide marks the title's baseline; the digits centre on its lowercase band, above it. */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-destructive"
-              />
-            </div>
-            <Code>{name}</Code>
-          </div>
-        ))}
-      </div>
-    </DocSection>
-  );
-}
-
-const OPACITIES = [
-  ["5", "bg-foreground/5"],
-  ["10", "bg-foreground/10"],
-  ["20", "bg-foreground/20"],
-  ["30", "bg-foreground/30"],
-  ["40", "bg-foreground/40"],
-  ["50", "bg-foreground/50"],
-  ["60", "bg-foreground/60"],
-  ["70", "bg-foreground/70"],
-  ["80", "bg-foreground/80"],
-  ["90", "bg-foreground/90"],
-] as const;
-
-export function OpacityPage() {
-  return (
-    <DocSection id="opacity" title="designSystemOpacityTitle">
-      <TokenTable
-        columns={["designSystemColSample", "designSystemColToken", "designSystemColUtility"]}
-      >
-        {OPACITIES.map(([step, utility]) => (
-          <TableRow key={step}>
-            <TableCell>
-              <Sample prop="backgroundColor" className={`h-8 w-16 rounded-control ${utility}`} />
-            </TableCell>
-            <NameCells token={`/${step}`} utility={utility} />
-          </TableRow>
-        ))}
-        <TableRow>
-          <TableCell>
-            <Sample
-              prop="opacity"
-              className="h-8 w-16 rounded-control bg-foreground opacity-(--button-disabled-opacity)"
-            />
-          </TableCell>
-          <NameCells
-            token="--button-disabled-opacity"
-            utility="opacity-(--button-disabled-opacity)"
-          />
-        </TableRow>
-      </TokenTable>
-    </DocSection>
-  );
-}
-
-export const DURATIONS = [
-  "--motion-instant",
-  "--motion-fast",
-  "--motion-base",
-  "--motion-slow",
-] as const;
-export const EASINGS = ["--ease-out", "--ease-in", "--ease-move"] as const;
-export const VENUE_MOTION = [
-  "--tv-motion-enter",
-  "--tv-motion-update",
-  "--tv-motion-move",
-  "--tv-motion-scene",
-  "--tv-motion-attention",
-  "--tv-ease-out",
-  "--tv-ease-in-out",
-] as const;
-
-function RawRow({
-  token,
-  utility,
-  children,
-}: {
-  token: string;
-  utility: string;
-  children?: ReactNode;
-}) {
-  return (
-    <TableRow>
-      <TableCell>
-        <Sample prop={token} className="inline-block">
-          {children}
-        </Sample>
-      </TableCell>
-      <NameCells token={token} utility={utility} />
-    </TableRow>
-  );
-}
-
-function EasingTrack({ easing }: { easing: (typeof EASINGS)[number] }) {
-  const { t } = useLocale();
-  const [moved, setMoved] = useState(false);
-  return (
-    <div className="flex items-center gap-3">
-      <Button type="button" variant="outline" size="xs" onClick={() => setMoved((value) => !value)}>
-        {t("designSystemPlay")}
-      </Button>
-      <div className="relative h-3 w-40 rounded-full bg-muted" aria-hidden="true">
-        <span
-          className="absolute top-0 left-0 size-3 rounded-full bg-primary transition-transform motion-reduce:transition-none"
-          style={{
-            transform: moved ? "translateX(calc(10rem - 0.75rem))" : "translateX(0)",
-            transitionDuration: "var(--motion-slow)",
-            transitionTimingFunction: `var(${easing})`,
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-export function MotionPage() {
-  return (
-    <div className="space-y-8">
-      <DocSection id="duration" title="designSystemMotionDuration">
-        <TokenTable
-          columns={["designSystemColValue", "designSystemColToken", "designSystemColUtility"]}
-        >
-          {DURATIONS.map((token) => (
-            <RawRow key={token} token={token} utility={`duration-(${token})`} />
-          ))}
-        </TokenTable>
-      </DocSection>
-      <DocSection id="easing" title="designSystemMotionEasing">
-        <TokenTable
-          columns={["designSystemColValue", "designSystemColToken", "designSystemColUtility"]}
-        >
-          {EASINGS.map((token) => (
-            <RawRow key={token} token={token} utility={`ease-(${token})`}>
-              <EasingTrack easing={token} />
-            </RawRow>
-          ))}
-        </TokenTable>
-      </DocSection>
-      <DocSection id="venue-screens" title="designSystemMotionVenue">
-        <TokenTable
-          columns={["designSystemColValue", "designSystemColToken", "designSystemColUtility"]}
-        >
-          {VENUE_MOTION.map((token) => (
-            <RawRow key={token} token={token} utility={`var(${token})`} />
-          ))}
-        </TokenTable>
-      </DocSection>
-    </div>
-  );
-}
 
 function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
   const drawing = useDrawingMotion<HTMLLIElement>();
   return (
-    <li {...drawing} className="flex flex-col items-center gap-1 text-xs">
+    <li {...drawing} data-art={kind} className="flex flex-col items-center gap-1 text-xs">
       <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
       <Code>{kind}</Code>
     </li>
   );
 }
 
+function RowsWithArt() {
+  return (
+    <ul className="w-full divide-y">
+      {SAMPLE_PEOPLE.slice(0, 2).map((person) => (
+        <li key={person.id} className="flex items-center gap-3 py-2 text-sm">
+          <EmptyArt kind="people" variant={0} className="h-10 w-14" />
+          {person.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function IllustrationsPage() {
   const { t } = useLocale();
   return (
-    <DocSection id="illustrations" title="designSystemArtTitle">
-      <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
-        {EMPTY_ART_KINDS.flatMap((kind) =>
-          Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
-            <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
-          )),
-        )}
-      </ul>
-      <div className="grid gap-6 md:grid-cols-2">
-        <EmptyState art="list" inline title={t("designSystemSampleEmpty")} />
-        <EmptyState art="search" inline title={t("noResultsLabel")} />
-      </div>
-    </DocSection>
+    <div className="space-y-8">
+      {ART_GROUPS.map((group) => (
+        <DocSection key={group.id} id={group.id} title={group.title}>
+          <p className="max-w-prose text-pretty">{t(group.use)}</p>
+          <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+            {group.kinds.flatMap((kind) =>
+              Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
+                <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
+              )),
+            )}
+          </ul>
+        </DocSection>
+      ))}
+      <DocSection id="guidelines" title="designSystemSecGuidelines">
+        <DoDont
+          items={[
+            {
+              rule: "dsArtOne",
+              why: "dsArtOneWhy",
+              do: {
+                text: "dsArtOneDo",
+                demo: <EmptyState art="people" inline title={t("designSystemSampleEmpty")} />,
+              },
+              dont: { text: "dsArtOneDont", demo: <RowsWithArt /> },
+            },
+          ]}
+        />
+      </DocSection>
+    </div>
   );
 }

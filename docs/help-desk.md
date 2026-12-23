@@ -84,7 +84,8 @@ the university picker: eligible helpers and catalog managers can add a category,
 equivalent names (case, accents, spacing; `name_key`) resolve to the existing
 row instead of a duplicate. "Other" is not a row — requests carry `other`, shown as Unspecified —
 and its translations are reserved. `helpdesk:manage` renames categories and
-merges duplicates (profiles and requests move to the target).
+merges duplicates (profiles and requests move to the one that stays, see
+[Merging values](./form-libraries.md#merging-values)).
 
 ## Opening hours (H64)
 

@@ -6,7 +6,7 @@
 export const FRAME_MS = 200;
 
 /** Turbulence seed of the grain and displacement of the pen wobble, per frame. */
-export const FRAMES = [
+const FRAMES = [
   { seed: "3", scale: "2.4" },
   { seed: "11", scale: "2.8" },
   { seed: "19", scale: "2.1" },

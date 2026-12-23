@@ -43,7 +43,9 @@ describe("MarkdownField (H48)", () => {
     expect(textarea().value).toBe("**hello**");
     expect(textarea().selectionStart).toBe(2);
 
-    await act(async () => user.click(button("preview")));
+    await act(async () =>
+      user.click(container.querySelector<HTMLElement>('input[value="preview"]') as HTMLElement),
+    );
     expect(container.querySelector("textarea")).toBeNull();
     expect(container.querySelector("strong")?.textContent).toBe("hello");
     expect(button("markdownBold").disabled).toBe(true);

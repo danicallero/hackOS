@@ -1,5 +1,5 @@
+import type { StatsChartDatum } from "@/components/common/stats-chart";
 import type { HourlyBucket, LogisticsStats, PresenceHours } from "@/lib/logistics";
-import type { StatsChartDatum } from "./stats-chart";
 
 /** H27: zero-filled so every series spans the same time axis. */
 export function hourlyFlowRows(

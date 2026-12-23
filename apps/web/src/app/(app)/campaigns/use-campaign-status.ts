@@ -8,8 +8,6 @@ import { campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-const UNDO_MS = 6_000;
-
 /** docs/ui-standard.md §4: reversible, so it runs at once and offers Undo. */
 function useArchiving<T extends { id: number; status: CampaignStatus }>({
   request,
@@ -30,11 +28,7 @@ function useArchiving<T extends { id: number; status: CampaignStatus }>({
       toast.success(t(archiving ? copy.archived : copy.restored), {
         compactTitle: action,
         ...(undoable && {
-          duration: UNDO_MS,
-          action: {
-            label: t("undo"),
-            onClick: () => void change(changed, archiving ? "active" : "archived", false),
-          },
+          undo: () => void change(changed, archiving ? "active" : "archived", false),
         }),
       });
     } catch (err) {
