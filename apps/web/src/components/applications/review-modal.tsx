@@ -151,7 +151,7 @@ function ReviewStatusRow({
           type="button"
           size="xs"
           variant="ghost"
-          className="ms-auto sm:ms-0"
+          className="-me-3 ms-auto sm:mx-0"
           onClick={onShowReviews}
         >
           {t("viewReviews", { count: response.review_count })}
