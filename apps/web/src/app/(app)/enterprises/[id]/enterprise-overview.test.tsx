@@ -88,7 +88,7 @@ const render = (canManage = false) =>
         enterprise={enterprise}
         canManage={canManage}
         members={null}
-        onEdit={vi.fn()}
+        onAddDescription={vi.fn()}
       />,
     ),
   );

@@ -1,7 +1,7 @@
 import type { Campaign, CampaignAsset } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
-import { getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
+import { getAllByText, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -356,7 +356,7 @@ describe("downloading campaign files (#1420)", () => {
     serve([image(3)], "active", 25);
     await click("button", "next");
     await click("button", "campaignFileSelectPage");
-    expect(getByText(dom.container, "selectedCount 2")).toBeTruthy();
+    expect(getAllByText(dom.container, "selectedCount 2").length).toBeGreaterThan(0);
     await click("button", "campaignFileDownload");
     expect(download.mock.calls[1][0]).toBe("/api/campaigns/7/assets/files.zip?ids=1,3");
   });

@@ -1,0 +1,69 @@
+/* The parts two auth cards share are one element to the browser, so they travel instead of fading. */
+[data-auth-card] {
+  view-transition-name: auth-card;
+}
+[data-auth-card] :is(h1, h2) {
+  view-transition-name: auth-title;
+}
+[data-auth-card] [role="progressbar"] {
+  view-transition-name: auth-progress;
+}
+[data-auth-card] [data-slot="form-item"]:has(input[name="email"]) {
+  view-transition-name: auth-email;
+}
+[data-auth-card] [data-slot="form-item"]:has(input[name="password"]) {
+  view-transition-name: auth-password;
+}
+[data-auth-card] form button[type="submit"] {
+  view-transition-name: auth-submit;
+}
+[data-auth-card] [data-auth-footer] {
+  view-transition-name: auth-footer;
+}
+
+/* Clicks reach the page during the animation. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+/* Slower than a control's feedback: the whole card changes, and the eye has to follow its fields. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: calc(var(--motion-slow) * 2);
+  animation-timing-function: ease-in-out;
+}
+/* The card grows from its top; its picture is cut, never stretched. */
+::view-transition-image-pair(auth-card) {
+  overflow: clip;
+  border-radius: var(--hackos-radius-surface);
+}
+::view-transition-old(auth-card),
+::view-transition-new(auth-card) {
+  height: 100%;
+  object-fit: none;
+  object-position: top;
+}
+::view-transition-old(auth-title),
+::view-transition-new(auth-title),
+::view-transition-old(auth-footer),
+::view-transition-new(auth-footer) {
+  height: auto;
+  width: auto;
+}
+/* Different words in the same place: one leaves before the other arrives, never both at once. */
+::view-transition-old(auth-title),
+::view-transition-old(auth-footer) {
+  animation-duration: var(--motion-fast);
+}
+::view-transition-new(auth-title),
+::view-transition-new(auth-footer) {
+  animation-duration: var(--motion-slow);
+  animation-delay: var(--motion-fast);
+  animation-fill-mode: both;
+}

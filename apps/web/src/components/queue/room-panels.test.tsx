@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { LocaleProvider } from "@/lib/i18n";
 import type { RoomAssignments } from "@/lib/queue";
+import { toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
@@ -114,5 +115,37 @@ describe("AssignmentsEditor", () => {
   it("hides the picker when there are no enterprises at all", () => {
     render(null, []);
     expect(enterpriseTrigger()).toBeNull();
+  });
+
+  it.each([
+    ["gives the company back", null, true],
+    [
+      "offers no Undo when the room also stops serving its queue",
+      { id: 3, display_name: "Main" },
+      false,
+    ],
+  ])("clearing the company %s", async (_, queueGroup, reversible) => {
+    const success = vi.spyOn(toast, "success").mockReturnValue("");
+    const onSetEnterprise = vi.fn(async () => {});
+    await act(async () =>
+      root.render(
+        <LocaleProvider>
+          <AssignmentsEditor
+            roomId={7}
+            assignments={assignedTo(acme, queueGroup)}
+            enterprises={[acme, globex]}
+            onSetEnterprise={onSetEnterprise}
+            onClearEnterprise={async () => {}}
+          />
+        </LocaleProvider>,
+      ),
+    );
+    const buttons = [...container.querySelectorAll("button")];
+    await act(async () => buttons.at(-1)?.click());
+    const undo = success.mock.calls[0][1]?.undo;
+    expect(Boolean(undo)).toBe(reversible);
+    undo?.();
+    expect(onSetEnterprise.mock.calls).toEqual(reversible ? [[10]] : []);
+    success.mockRestore();
   });
 });

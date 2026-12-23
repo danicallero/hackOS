@@ -183,7 +183,6 @@ export function PieceFiles({
         query={{ data: live.data?.items ?? null, error: live.error, refetch: live.refetch }}
         failure={t("couldNotLoadCampaignFiles")}
         empty={<EmptyState art="folder" title={t("noCampaignFiles")} />}
-        skeletonMeta
       >
         {(items) => (
           <RowList>
@@ -236,8 +235,8 @@ function FileRow({ render, actions }: { render: CampaignRender; actions: RowActi
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
       <div className="min-w-0 flex-1 basis-48">
-        <p className="text-sm font-medium wrap-anywhere">{renderTitle(render, t)}</p>
-        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <p className="type-row-title wrap-anywhere">{renderTitle(render, t)}</p>
+        <p className="flex flex-wrap gap-x-3 type-meta">
           <span>{output}</span>
           <span>{version}</span>
         </p>
@@ -283,7 +282,7 @@ function RenderState({ render }: { render: CampaignRender }) {
   return (
     <div className="min-w-0">
       <StatusBadge tone={state.tone}>{t(state.label)}</StatusBadge>
-      {reason && <p className="text-xs whitespace-normal text-muted-foreground">{reason}</p>}
+      {reason && <p className="whitespace-normal type-meta">{reason}</p>}
     </div>
   );
 }

@@ -49,7 +49,6 @@ export function PieceList({
       <SectionRecords
         query={{ data: page.data?.items ?? null, error: page.error, refetch: page.reload }}
         failure={t("couldNotLoadCampaignPieces")}
-        skeletonMeta
         empty={
           <EmptyState
             art={archived ? "folder" : "document"}

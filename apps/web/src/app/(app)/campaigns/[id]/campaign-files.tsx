@@ -66,7 +66,7 @@ export function CampaignFiles({
   const pinned =
     selected.length > 0 || uploads.transfers.length > 0 || downloads.transfers.transfers.length > 0;
   const limits = !locked && (
-    <p className="text-meta text-muted-foreground">
+    <p className="type-meta">
       {t("campaignFileLimits", { imageMb: UPLOAD_MAX_MB, videoMb: CAMPAIGN_VIDEO_MAX_MB })}
     </p>
   );
@@ -124,7 +124,7 @@ export function CampaignFiles({
             onClear: () => setSelected([]),
             actions: (
               <>
-                <span className="text-meta text-muted-foreground tabular-nums">
+                <span className="tabular-nums type-meta">
                   {formatFileSize(totalBytes(selected), language)}
                 </span>
                 <Button

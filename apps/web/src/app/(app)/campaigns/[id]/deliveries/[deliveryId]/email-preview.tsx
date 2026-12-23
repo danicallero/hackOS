@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Surface, surfaceVariants } from "@/components/ui/surface";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { EmailDraftContent } from "@/lib/campaign-deliveries";
@@ -90,6 +91,8 @@ export function EmailPreview({
             message={apiErrorText(error, t, t("couldNotPreviewCampaignEmail"))}
             error={error}
             onRetry={retry}
+            // A retry hides this message until it fails again.
+            retrying={false}
           />
         )}
         {preview ? (
@@ -136,12 +139,15 @@ function Loaded({
       {view === "text" ? (
         <pre
           lang={page.language}
-          className="rounded-surface border p-4 font-mono text-sm whitespace-pre-wrap wrap-anywhere"
+          className={cn(
+            surfaceVariants({ padding: "compact" }),
+            "font-mono text-sm whitespace-pre-wrap wrap-anywhere",
+          )}
         >
           {page.text}
         </pre>
       ) : (
-        <div className="overflow-x-auto rounded-surface border bg-muted">
+        <Surface padding="none" className="overflow-x-auto bg-muted">
           <iframe
             title={title}
             // No permission at all: no scripts, no access to the session, no way out of the frame.
@@ -150,7 +156,7 @@ function Loaded({
             srcDoc={document}
             className={cn("mx-auto block h-[640px] border-0", FRAME_WIDTH[view])}
           />
-        </div>
+        </Surface>
       )}
     </>
   );

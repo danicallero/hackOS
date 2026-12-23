@@ -109,10 +109,8 @@ function WaitingRow({
         ) : (
           entry.position != null && (
             <p>
-              <span className="block text-3xl leading-9 font-semibold tabular-nums">
-                {entry.position}
-              </span>{" "}
-              <span className="text-meta text-muted-foreground">{t("queuePositionLabel")}</span>
+              <span className="type-figure block">{entry.position}</span>{" "}
+              <span className="type-meta">{t("queuePositionLabel")}</span>
             </p>
           )
         )}

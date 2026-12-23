@@ -71,10 +71,10 @@ it("pauses the room only after confirming that called teams return to the queue 
       />,
     ),
   );
-  await act(async () => getByRole(container, "button", { name: "pause" }).click());
+  await act(async () => getByRole(container, "button", { name: "pauseRoom" }).click());
   expect(onPause).not.toHaveBeenCalled();
   const dialog = document.querySelector<HTMLElement>("[role=alertdialog]") as HTMLElement;
   expect(dialog.textContent).toContain("pauseRoomDescription");
-  await act(async () => getByRole(dialog, "button", { name: "pause" }).click());
+  await act(async () => getByRole(dialog, "button", { name: "pauseRoom" }).click());
   expect(onPause).toHaveBeenCalledOnce();
 });

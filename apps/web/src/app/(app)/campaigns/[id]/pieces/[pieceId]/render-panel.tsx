@@ -11,7 +11,6 @@ import { useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { apiErrorText } from "@/lib/api-error-text";
 import { piecesApi, type RenderChoice } from "@/lib/campaign-pieces";
@@ -71,23 +70,20 @@ export function RenderPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !pending && onOpenChange(next)}
+      onOpenChange={onOpenChange}
+      pending={pending}
       onCloseAutoFocus={onCloseAutoFocus}
       icon={ImagesIcon}
       title={t("campaignGenerateFiles")}
       footer={
-        <>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form={id} pending={pending} disabled={count === 0}>
-            {count === 0 ? t("campaignGenerateFiles") : t("campaignGenerateCount", { count })}
-          </SubmitButton>
-        </>
+        <SubmitButton form={id} pending={pending} disabled={count === 0}>
+          {count === 0 ? t("campaignGenerateFiles") : t("campaignGenerateCount", { count })}
+        </SubmitButton>
       }
     >
       <form
         id={id}
+        noValidate
         onSubmit={(event) => void submit(event)}
         className="space-y-(--page-section-gap)"
       >
@@ -151,7 +147,7 @@ function Choices<Option extends string>({
         <label
           key={option}
           htmlFor={`${id}-${option}`}
-          className="flex min-h-control items-center gap-2 rounded-control px-2 text-sm hover:bg-muted/50"
+          className="flex min-h-control items-center gap-2 rounded-control px-2 text-sm hover:bg-row-hover"
         >
           <Checkbox
             id={`${id}-${option}`}
@@ -166,9 +162,7 @@ function Choices<Option extends string>({
             }
           />
           <span className="min-w-0 flex-1">{label(option)}</span>
-          {detail && (
-            <span className="text-xs text-muted-foreground tabular-nums">{detail(option)}</span>
-          )}
+          {detail && <span className="tabular-nums type-meta">{detail(option)}</span>}
         </label>
       ))}
     </fieldset>

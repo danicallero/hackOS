@@ -161,7 +161,7 @@ function LanguageFields({
           </SelectContent>
         </Select>
         {content.body && (
-          <p id={`${id}-format-note`} className="text-xs text-muted-foreground">
+          <p id={`${id}-format-note`} className="type-meta">
             {t("campaignEmailFormatHint")}
           </p>
         )}
@@ -214,12 +214,10 @@ function EmailLine({
   readOnly: boolean;
   onChange: (value: string) => void;
 }) {
-  const { t } = useLocale();
   return (
     <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id}>
+      <Label htmlFor={id} required={required}>
         {label}
-        {!required && t("optionalSuffix")}
       </Label>
       <Input
         id={id}
@@ -251,7 +249,7 @@ function FieldNote({
 }) {
   const { t } = useLocale();
   return (
-    <div id={`${id}-note`} className="grid gap-1 text-xs text-muted-foreground">
+    <div id={`${id}-note`} className="grid gap-1 type-meta">
       {problems.map((problem) => (
         <FieldError key={problem.reason} className="pb-0">
           {deliveryProblemText(problem, t)}

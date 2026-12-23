@@ -7,10 +7,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -32,7 +32,8 @@ const FORM_ID = "create-campaign";
 const createSchema = (t: Translate) =>
   z.object({
     name: z.string().refine((value) => campaignName(value) !== "", t("fieldRequired")),
-    objective: z.string(),
+    // Its counter says it under the field.
+    objective: z.string().refine((value) => !overLimit(value, CAMPAIGN_OBJECTIVE_MAX_LENGTH)),
   });
 type CreateValues = z.infer<ReturnType<typeof createSchema>>;
 
@@ -83,18 +84,14 @@ export function CreateCampaignPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !isSubmitting && onOpenChange(next)}
+      onOpenChange={onOpenChange}
+      pending={isSubmitting}
       icon={BroadcastIcon}
       title={t("newCampaign")}
       footer={
-        <>
-          <Button variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form={FORM_ID} pending={isSubmitting}>
-            {t("createCampaign")}
-          </SubmitButton>
-        </>
+        <SubmitButton form={FORM_ID} pending={isSubmitting}>
+          {t("createCampaign")}
+        </SubmitButton>
       }
     >
       <Form {...form}>
@@ -112,11 +109,10 @@ export function CreateCampaignPanel({
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("name")}</FormLabel>
+                <FormLabel required>{t("name")}</FormLabel>
                 <FormControl>
                   <Input
                     autoComplete="off"
-                    aria-required
                     maxLength={CAMPAIGN_NAME_MAX_LENGTH}
                     readOnly={isSubmitting}
                     {...field}
@@ -131,18 +127,20 @@ export function CreateCampaignPanel({
             name="objective"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>
-                  {t("campaignObjective")}
-                  {t("optionalSuffix")}
-                </FormLabel>
+                <FormLabel>{t("campaignObjective")}</FormLabel>
                 <FormControl>
                   <Textarea
-                    maxLength={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
                     readOnly={isSubmitting}
                     {...field}
+                    aria-invalid={overLimit(field.value, CAMPAIGN_OBJECTIVE_MAX_LENGTH)}
+                    aria-describedby={`${FORM_ID}-objective-count`}
                   />
                 </FormControl>
-                <FormMessage />
+                <CharacterCount
+                  id={`${FORM_ID}-objective-count`}
+                  value={field.value}
+                  max={CAMPAIGN_OBJECTIVE_MAX_LENGTH}
+                />
               </FormItem>
             )}
           />

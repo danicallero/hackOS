@@ -37,7 +37,6 @@ export function DeliveryList({
       <SectionRecords
         query={{ data: page.data?.items ?? null, error: page.error, refetch: page.reload }}
         failure={t("couldNotLoadCampaignDeliveries")}
-        skeletonMeta
         empty={<EmptyState art="document" title={t("noCampaignDeliveries")} />}
       >
         {(deliveries) => (

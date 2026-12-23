@@ -40,7 +40,7 @@ export function DeliveryRecord({
         <PageHeader
           context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
           title={delivery.name}
-          titleState={<StatusBadge tone={tone}>{t(label)}</StatusBadge>}
+          state={<StatusBadge tone={tone}>{t(label)}</StatusBadge>}
           secondaryActions={actions}
         />
       }

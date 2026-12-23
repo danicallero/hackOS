@@ -2,21 +2,20 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ShieldIcon } from "@phosphor-icons/react/dist/csr/Shield";
-import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileFacts, MobileLinkRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PersonCell } from "@/components/common/person-cell";
 import { StatusBadge } from "@/components/common/status-badge";
-import { StatusDot } from "@/components/common/status-dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   DropdownMenu,
@@ -53,10 +52,6 @@ import {
 import { UsersActions } from "../users-actions";
 
 function fullName(u: UserListItem): string {
-  return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
-}
-
-function avatarName(u: UserListItem): string {
   return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
 }
 
@@ -150,18 +145,6 @@ function applicationLabel(status: string | null, t: Translate): string {
 }
 
 /** #934 */
-function UserPhotoSlot({ user, className }: { user: UserListItem; className: string }) {
-  return (
-    <UserAvatar
-      userId={user.id}
-      decorative
-      name={avatarName(user)}
-      image={user.image}
-      className={className}
-    />
-  );
-}
-
 function buildColumns(
   presentIds: Set<number> | null,
   t: Translate,
@@ -173,13 +156,15 @@ function buildColumns(
       header: t("name"),
       sortValue: (u) => `${u.surname ?? ""} ${u.name ?? ""}`.trim().toLowerCase(),
       cell: (u) => (
-        <div className="flex min-w-0 items-center gap-2">
-          <UserPhotoSlot user={u} className="size-7 shrink-0" />
-          <span className="truncate font-medium">{fullName(u)}</span>
-          {u.isTestAccount && (
-            <span className="text-muted-foreground shrink-0 text-xs">{t("reviewFixture")}</span>
-          )}
-        </div>
+        <PersonCell
+          size="sm"
+          userId={u.id}
+          name={fullName(u)}
+          image={u.image}
+          aside={
+            u.isTestAccount && <span className="shrink-0 type-meta">{t("reviewFixture")}</span>
+          }
+        />
       ),
     },
     {
@@ -200,9 +185,9 @@ function buildColumns(
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="text-muted-foreground truncate">{u.email}</span>
           {!u.emailVerified && (
-            <StatusDot tone="warning" className="shrink-0 text-xs">
+            <StatusBadge tone="warning" className="shrink-0 text-xs">
               {t("unverified")}
-            </StatusDot>
+            </StatusBadge>
           )}
         </div>
       ),
@@ -246,7 +231,7 @@ function buildColumns(
       id: "language",
       header: t("language"),
       attribute: (u) => u.language,
-      cell: (u) => <span className="text-sm uppercase">{u.language}</span>,
+      cell: (u) => u.language?.toUpperCase(),
     },
     {
       id: "created",
@@ -288,54 +273,52 @@ function UserMobileRow({
     created: formatEventDate(user.createdAt, language, "dateTime"),
   };
   return (
-    <Link
+    <MobileLinkRow
       href={`/users/${user.id}`}
-      className="focus-visible:ring-ring flex min-w-0 items-start gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    >
-      <UserPhotoSlot user={user} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1 space-y-(--space-related)">
-        <div className="flex min-w-0 flex-wrap items-start gap-2">
-          <span className="min-w-0 flex-1 wrap-anywhere font-semibold">{name}</span>
+      leading={
+        <UserAvatar decorative userId={user.id} name={name} image={user.image} className="size-9" />
+      }
+      title={
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          {name}
           {user.isTestAccount && (
-            <span className="text-muted-foreground text-xs">{t("reviewFixture")}</span>
+            <span className="type-meta font-normal">{t("reviewFixture")}</span>
           )}
-        </div>
-        {columns.some((column) => column.id === "email") && (
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
-            <span className="text-muted-foreground wrap-anywhere">{values.email}</span>
-            {!user.emailVerified && <StatusDot tone="warning">{t("unverified")}</StatusDot>}
-          </div>
-        )}
-        <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-          {columns
-            .filter(
-              (column) =>
-                column.id !== "name" &&
-                column.id !== "email" &&
-                values[column.id as UserColumnId] !== "",
-            )
-            .map((column) => (
-              <div key={column.id} className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-                <dt className="text-muted-foreground">{column.header}</dt>
-                <dd className="min-w-0">
-                  {column.id === "application" ? (
-                    <StatusBadge tone={applicationStatusTone(user.applicationStatus ?? "")}>
-                      {values.application}
-                    </StatusBadge>
-                  ) : column.id === "presence" && presentIds !== null ? (
-                    <StatusBadge tone={presentIds.has(user.id) ? "success" : "neutral"}>
-                      {values.presence}
-                    </StatusBadge>
-                  ) : (
-                    values[column.id as UserColumnId]
-                  )}
-                </dd>
-              </div>
-            ))}
-        </dl>
-      </div>
-      <CaretRightIcon className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden="true" />
-    </Link>
+        </span>
+      }
+    >
+      {columns.some((column) => column.id === "email") && (
+        <span className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1">
+          {values.email}
+          {!user.emailVerified && <StatusBadge tone="warning">{t("unverified")}</StatusBadge>}
+        </span>
+      )}
+      <MobileFacts
+        items={columns
+          .filter(
+            (column) =>
+              column.id !== "name" &&
+              column.id !== "email" &&
+              values[column.id as UserColumnId] !== "",
+          )
+          .map((column) => ({
+            id: column.id,
+            label: column.header,
+            value:
+              column.id === "application" ? (
+                <StatusBadge tone={applicationStatusTone(user.applicationStatus ?? "")}>
+                  {values.application}
+                </StatusBadge>
+              ) : column.id === "presence" && presentIds !== null ? (
+                <StatusBadge tone={presentIds.has(user.id) ? "success" : "neutral"}>
+                  {values.presence}
+                </StatusBadge>
+              ) : (
+                values[column.id as UserColumnId]
+              ),
+          }))}
+      />
+    </MobileLinkRow>
   );
 }
 
@@ -539,7 +522,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   return (
     <PageLayout width="workspace">
       <PageHeader
-        title={t("workspacePeople")}
+        title={t("users")}
         nav={nav}
         count={users.length > 0 ? users.length : undefined}
         primaryAction={canInvite && <InviteUserDialog />}
@@ -560,7 +543,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
                     size={isMobile ? "icon" : "default"}
                     label={t(isMobile ? "tagsLabel" : "columnsLabel")}
                   >
-                    {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
+                    {isMobile ? <TagIcon aria-hidden="true" /> : <ColumnsIcon aria-hidden="true" />}
                     {!isMobile && t("columnsLabel")}
                   </IconButton>
                 </DropdownMenuTrigger>
@@ -582,16 +565,13 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           />
         )}
         {hasFilters && (
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-muted-foreground block text-xs tabular-nums"
-          >
+          <span role="status" aria-live="polite" className="block type-meta tabular-nums">
             {t("tableResultCount", { count: filteredUsers.length })}
           </span>
         )}
 
         <DataTable
+          label={t("users")}
           columns={columns}
           data={filteredUsers}
           getRowId={(u) => String(u.id)}

@@ -1,10 +1,7 @@
 "use client";
 
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import type { ReactNode } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertAction } from "@/components/ui/alert";
 
 export interface NoticeAction {
   label: string;
@@ -27,21 +24,19 @@ export function CampaignNotice({
   actions?: NoticeAction[];
 }) {
   return (
-    <Alert variant={urgent ? "warning" : "default"}>
-      {urgent ? <WarningIcon aria-hidden="true" /> : <InfoIcon aria-hidden="true" />}
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription className="gap-3">
-        {children && <p className="text-pretty">{children}</p>}
-        {actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {actions.map(({ label, ...action }) => (
-              <Button key={label} type="button" variant="outline" {...action}>
-                {label}
-              </Button>
-            ))}
-          </div>
-        )}
-      </AlertDescription>
+    <Alert
+      variant={urgent ? "warning" : "default"}
+      title={title}
+      action={
+        actions.length > 0 &&
+        actions.map(({ label, ...action }) => (
+          <AlertAction key={label} {...action}>
+            {label}
+          </AlertAction>
+        ))
+      }
+    >
+      {children}
     </Alert>
   );
 }

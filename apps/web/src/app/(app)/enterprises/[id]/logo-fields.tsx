@@ -9,7 +9,7 @@ import { apiErrorText, errorText } from "@/lib/api-error-text";
 import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import type { EnterpriseFormValues } from "../enterprise-form-fields";
+import type { EnterpriseDialogValues } from "../enterprise-form-fields";
 import { LogoSlot } from "../logo-slot";
 
 type Variant = "default" | "negative";
@@ -19,7 +19,7 @@ export function LogoFields({
   enterprise,
   onChanged,
 }: {
-  form: UseFormReturn<EnterpriseFormValues>;
+  form: UseFormReturn<EnterpriseDialogValues>;
   enterprise: Enterprise;
   onChanged: () => void | Promise<void>;
 }) {
@@ -28,7 +28,7 @@ export function LogoFields({
     enterprise.logo_negative_url !== enterprise.logo_url ? enterprise.logo_negative_url : null;
   const shared = { form, enterprise, onChanged };
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <LogoVariant {...shared} variant="default" stored={enterprise.logo_url} />
       <LogoVariant {...shared} variant="negative" stored={ownDark} />
     </div>
@@ -42,7 +42,7 @@ function LogoVariant({
   variant,
   stored,
 }: {
-  form: UseFormReturn<EnterpriseFormValues>;
+  form: UseFormReturn<EnterpriseDialogValues>;
   enterprise: Enterprise;
   onChanged: () => void | Promise<void>;
   variant: Variant;
@@ -78,7 +78,7 @@ function LogoVariant({
 
   return (
     <LogoSlot
-      form={form}
+      control={form.control}
       variant={variant}
       preview={preview}
       hasLogo={Boolean(stored)}

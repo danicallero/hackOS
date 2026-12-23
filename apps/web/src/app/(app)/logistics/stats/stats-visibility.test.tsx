@@ -80,9 +80,7 @@ describe("StatsVisibility", () => {
 
     const options = toasts.success.mock.calls[0][1];
     expect(options.position).toBe("bottom-center");
-    const action = options.action;
-    expect(action.label).toBe("undo");
-    await act(async () => action.onClick());
+    await act(async () => options.undo());
     expect(api.put.mock.calls.map(([, body]) => body)).toEqual([
       { scope_key: scope, panel_key: "overview", role_id: 4, state: "allow" },
       { scope_key: scope, panel_key: "shirt-sizes", role_id: 4, state: "deny" },

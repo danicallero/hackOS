@@ -14,7 +14,7 @@ import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
-import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
+import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
@@ -151,14 +151,14 @@ export function ownCompanyPortalNavItem(item: NavItem, own: OwnCompanies): NavIt
       title: "myEnterprises",
       navTitle: undefined,
       href: "/sponsor-logistics?tab=company",
-      activePaths: ["/sponsor-logistics"],
+      activePaths: ["/sponsor-logistics", ...(item.activePaths ?? [])],
     };
   return {
     ...item,
     title: "myEnterprise",
     navTitle: undefined,
     href: "/sponsor-logistics?tab=company",
-    activePaths: ["/sponsor-logistics"],
+    activePaths: ["/sponsor-logistics", ...(item.activePaths ?? [])],
   };
 }
 
@@ -430,7 +430,13 @@ export const PERSONAL_NAV: NavItem[] = [
     hideForSponsorRepWithout: "project",
   },
   // #935: like the API, the diary needs current event access only.
-  { title: "diary", href: "/people", icon: AddressBookIcon, hideForPureApplicant: true },
+  {
+    title: "diary",
+    href: "/people",
+    icon: AddressBookIcon,
+    activePaths: ["/companies"],
+    hideForPureApplicant: true,
+  },
   // H12-H15: everyone can apply; a sponsor representative attends through their company.
   {
     title: "myApplications",
@@ -458,7 +464,7 @@ export const WORKSPACES: Workspace[] = [
     label: "logisticsOverview",
     items: [
       {
-        title: "logisticsOverview",
+        title: "logisticsStats",
         href: "/logistics/stats",
         icon: ChartBarIcon,
         anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.STATISTICS_MANAGE],
@@ -468,13 +474,13 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     id: "people",
-    label: "workspacePeople",
+    label: "workspaceParticipation",
     items: [
       {
-        // A group's first item names what it lists, never the group again.
-        title: "peopleTab",
+        title: "users",
         href: "/users",
         icon: UsersIcon,
+        activePaths: ["/certificates"],
         anyCapability: anyViewCapability(PEOPLE_VIEWS),
         subItems: viewItems(PEOPLE_VIEWS, UsersIcon),
       },
@@ -512,6 +518,7 @@ export const WORKSPACES: Workspace[] = [
         navTitle: "navCompanyPortal",
         href: "/sponsor-logistics",
         icon: PackageIcon,
+        activePaths: ["/enterprises", "/challenges", "/sponsor-faq"],
         anyCapability: SPONSOR_LOGISTICS_STAFF_CAPABILITIES,
         sponsorVisible: true,
         subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
@@ -563,10 +570,10 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     id: "programme",
-    label: "workspaceProgramme",
+    label: "workspaceEvent",
     items: [
       {
-        title: "navActivities",
+        title: "schedule",
         href: "/schedule",
         icon: CalendarDotsIcon,
         anyCapability: anyViewCapability(PROGRAMME_VIEWS),
@@ -614,7 +621,7 @@ export const WORKSPACES: Workspace[] = [
         title: "eventSettings",
         navTitle: "navEventSettings",
         href: "/settings/event",
-        icon: GearIcon,
+        icon: GearSixIcon,
         subItems: EVENT_SETTINGS_SUBITEMS,
         anyCapability: [
           CAPABILITIES.EVENT_MANAGE,

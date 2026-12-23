@@ -121,7 +121,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             }
             context={<BackLink href="/campaigns" label={t("campaigns")} />}
             title={campaign.name}
-            titleState={
+            state={
               <StatusBadge tone={archived ? "neutral" : "success"}>
                 {t(archived ? "campaignArchived" : "campaignActive")}
               </StatusBadge>

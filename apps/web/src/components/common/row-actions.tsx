@@ -1,18 +1,13 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useRef } from "react";
 import { inlineEditorTriggerId } from "@/components/common/inline-text-form";
+import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 export interface RowAction {
   id: string;
@@ -32,10 +27,6 @@ export interface RowAction {
 
 /** docs/ui-standard.md §3: one inline action at most, then "⋯". */
 export const MAX_ROW_ACTION_SLOTS = 2;
-
-export function rowActionSlots(count: number): number {
-  return Math.min(count, MAX_ROW_ACTION_SLOTS);
-}
 
 const mainTask = (action: RowAction) => Boolean(action.inline || action.showLabel);
 
@@ -80,7 +71,7 @@ export function RowActions({
               key={action.id}
               type="button"
               variant="outline"
-              className={cn(action.destructive && "text-destructive")}
+              size="xs"
               disabled={action.disabled}
               loading={action.loading}
               onClick={action.onSelect}
@@ -94,16 +85,13 @@ export function RowActions({
           size: "icon-xs" as const,
           label: action.label,
           id: action.editorId && inlineEditorTriggerId(action.editorId),
-          className: cn(action.destructive && "text-destructive"),
           disabled: action.disabled,
           loading: action.loading,
         };
         return action.href ? (
-          <IconButton key={action.id} {...shared} asChild>
-            <a href={action.href} target="_blank" rel="noreferrer" aria-label={action.label}>
-              {action.icon}
-            </a>
-          </IconButton>
+          <LinkIconButton key={action.id} {...shared} href={action.href} newTab>
+            {action.icon}
+          </LinkIconButton>
         ) : (
           <IconButton key={action.id} {...shared} onClick={action.onSelect}>
             {action.loading ? null : action.icon}
@@ -111,59 +99,47 @@ export function RowActions({
         );
       })}
       {menu.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton
-              variant="ghost"
-              size="icon-xs"
-              id={menuEditor && inlineEditorTriggerId(menuEditor)}
-              label={menuLabel ?? t("moreActions")}
-              loading={menuBusy}
-              className={cn(
-                revealOnRowHover &&
-                  !menuBusy &&
-                  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100",
-              )}
+        <MoreMenu
+          variant="ghost"
+          size="icon-xs"
+          id={menuEditor && inlineEditorTriggerId(menuEditor)}
+          label={menuLabel}
+          loading={menuBusy}
+          revealOnRowHover={revealOnRowHover}
+          onCloseAutoFocus={(event) => {
+            const field = chosenEditor.current && document.getElementById(chosenEditor.current);
+            chosenEditor.current = null;
+            if (!field) return;
+            event.preventDefault();
+            field.focus();
+          }}
+        >
+          {menu.map((action) => (
+            <DropdownMenuItem
+              key={action.id}
+              variant={action.destructive ? "destructive" : "default"}
+              disabled={action.disabled}
+              onSelect={() => {
+                chosenEditor.current = action.editorId ?? null;
+                action.onSelect?.();
+              }}
+              asChild={Boolean(action.href)}
             >
-              {menuBusy ? null : <DotsThreeIcon aria-hidden="true" />}
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            onCloseAutoFocus={(event) => {
-              const field = chosenEditor.current && document.getElementById(chosenEditor.current);
-              chosenEditor.current = null;
-              if (!field) return;
-              event.preventDefault();
-              field.focus();
-            }}
-          >
-            {menu.map((action) => (
-              <DropdownMenuItem
-                key={action.id}
-                variant={action.destructive ? "destructive" : "default"}
-                disabled={action.disabled}
-                onSelect={() => {
-                  chosenEditor.current = action.editorId ?? null;
-                  action.onSelect?.();
-                }}
-                asChild={Boolean(action.href)}
-              >
-                {action.href ? (
-                  <a href={action.href} target="_blank" rel="noreferrer">
-                    {action.icon}
-                    {action.label}
-                  </a>
-                ) : (
-                  <>
-                    {action.icon}
-                    {action.label}
-                  </>
-                )}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {action.href ? (
+                <a href={action.href} target="_blank" rel="noreferrer">
+                  {action.icon}
+                  {action.label}
+                  <span className="sr-only"> {t("opensInNewTab")}</span>
+                </a>
+              ) : (
+                <>
+                  {action.icon}
+                  {action.label}
+                </>
+              )}
+            </DropdownMenuItem>
+          ))}
+        </MoreMenu>
       )}
     </div>
   );

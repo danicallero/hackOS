@@ -21,7 +21,9 @@
   font-display: swap;
 }
 
-:root {
+:root,
+.light,
+.dark {
   /* Components consume the semantic aliases below, not these. */
   --brand-ink: #030846;
   --brand-red: #bf2100;
@@ -34,9 +36,8 @@
   --schedule-games: #a8416b;
   --schedule-workshop: #7753a0;
   --schedule-talk: #3568aa;
-  --schedule-ceremony: #8b6a20;
+  --schedule-ceremony: #5f6b1a;
   --schedule-deadline: #a65229;
-  --schedule-other: #687079;
   --brand-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
   --brand-display: "Arvo", Georgia, "Times New Roman", serif;
   --brand-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -68,7 +69,6 @@
   /* Plates that stay white in both themes so QR codes and logos scan and read. */
   --print: #fff;
   --print-dark: #171717;
-  --print-ink: #000;
   /* Stacking ladder behind the z-* utilities in globals.css; toasts sit above every layer. */
   --z-raised: 10;
   --z-sticky: 20;
@@ -79,8 +79,6 @@
   --z-composer: 70;
   --z-drag: 80;
   --z-toast: 100;
-  /* Hero wash of a record with no colour of its own. */
-  --hero-default: #007aff;
   /* H72, H55, docs/design-web.md § Elevation ladder: the contact shadow keeps the edge crisp on any tint. */
   --hackos-shadow-floating:
     0 1px 2px color-mix(in srgb, var(--brand-ink) 10%, transparent),
@@ -90,6 +88,9 @@
     0 18px 48px color-mix(in srgb, var(--brand-ink) 28%, transparent);
   --hackos-sidebar-width: 15rem;
   --hackos-sidebar-width-icon: 3.25rem;
+  /* The whole scale: five sizes far enough apart to tell. `text-*` and `type-*` only read these. */
+  --font-size-figure: 2.25rem;
+  --line-height-figure: 2.5rem;
   --font-size-page-title: 1.5rem;
   --line-height-page-title: 2rem;
   --font-weight-page-title: 400;
@@ -99,48 +100,38 @@
   --font-weight-section-title: 600;
   --font-size-body: 0.875rem;
   --line-height-body: 1.25rem;
-  --font-size-label: 0.8125rem;
-  --line-height-label: 1.125rem;
-  --font-size-meta: 0.8125rem;
-  --line-height-meta: 1.125rem;
+  --font-size-small: 0.8125rem;
+  --line-height-small: 1.125rem;
+  /* `ch` is the width of a zero, wider than Inter's average letter: 60ch holds about 78 characters. */
+  --line-length: 60ch;
 
-  /* Elevation ladder: steps are brand blue-greys, never neutrals. --surface-inset is for
-     fills that must stand apart from their container. */
-  --surface-canvas: var(--brand-cream);
-  --surface-1: #e7eff7;
-  --surface-2: #e0eaf5;
-  --surface-overlay: #dde7f3;
-  --surface-inset: #d1deee;
+  /* Elevation ladder: --background, --card, --popover, --muted. Steps are brand blue-greys, never
+     neutrals. */
 
   /* shadcn contract: light edition, matching the landing's cream canvas. */
-  --background: var(--surface-canvas);
+  --background: var(--brand-cream);
   --foreground: var(--brand-ink);
-  --field-foreground: #171717;
-  --card: var(--surface-1);
-  --card-foreground: var(--foreground);
-  --popover: var(--surface-overlay);
-  --popover-foreground: var(--foreground);
+  --card: #e7eff7;
+  --popover: #dde7f3;
   --primary: var(--brand-ink);
   --primary-foreground: var(--brand-cream);
-  --secondary: color-mix(in srgb, var(--brand-blue) 45%, var(--brand-cream));
-  --secondary-foreground: var(--brand-ink);
-  --muted: var(--surface-inset);
+  --muted: #d3e0ef;
   --muted-foreground: color-mix(in srgb, var(--brand-ink) 72%, var(--brand-cream));
   --accent: color-mix(in srgb, var(--brand-blue) 70%, var(--brand-cream));
-  --accent-foreground: var(--brand-ink);
   --destructive: var(--brand-red);
-  --destructive-foreground: var(--brand-cream);
   --border: color-mix(in srgb, var(--brand-ink) 24%, var(--brand-cream));
-  --input: var(--button-outline-border);
+  --input: color-mix(in srgb, var(--foreground) 60%, var(--background));
   --ring: var(--brand-ink);
   /* Shared action states; derived from semantic colors so every edition inherits them. */
   --button-primary-hover: color-mix(in srgb, var(--primary) 70%, var(--primary-foreground));
   --button-primary-pressed: color-mix(in srgb, var(--primary) 85%, var(--primary-foreground));
-  --button-secondary-hover: color-mix(in srgb, var(--secondary) 88%, var(--secondary-foreground));
-  --button-secondary-pressed: color-mix(in srgb, var(--secondary) 78%, var(--secondary-foreground));
-  --button-outline-border: color-mix(in srgb, var(--foreground) 60%, var(--background));
-  --button-quiet-hover: var(--accent);
-  --button-quiet-pressed: color-mix(in srgb, var(--accent) 86%, var(--accent-foreground));
+  --button-selected: color-mix(in srgb, var(--primary) 14%, var(--background));
+  --button-selected-hover: color-mix(in srgb, var(--primary) 22%, var(--background));
+  --button-warning: var(--brand-yellow);
+  --button-warning-foreground: var(--brand-ink);
+  --button-warning-hover: color-mix(in srgb, var(--brand-yellow) 88%, var(--brand-ink));
+  --button-warning-pressed: color-mix(in srgb, var(--brand-yellow) 78%, var(--brand-ink));
+  --button-quiet-pressed: color-mix(in srgb, var(--accent) 86%, var(--foreground));
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-ink));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-ink));
   --button-disabled-opacity: 0.45;
@@ -154,32 +145,23 @@
   /* Venue screens: nobody is at the glass, so app-feedback timings (100-250 ms) read as a pop. */
   --tv-motion-update: 600ms;
   --tv-motion-move: 900ms;
-  --tv-motion-scene: 1200ms;
-  --tv-motion-attention: 2400ms;
   --tv-motion-enter: 600ms;
   --tv-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --tv-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --button-feedback-duration: var(--motion-fast);
+  --button-feedback-duration: var(--motion-instant);
+  --row-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --row-pressed: color-mix(in srgb, var(--foreground) 12%, transparent);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #1d6845;
-  --success-foreground: var(--brand-cream);
-  --warning: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-yellow));
+  --warning: #7a5b16;
   /* Status text is used on translucent washes, not a solid warning fill. */
-  --warning-foreground: var(--foreground);
   --chart-1: var(--info);
   --chart-2: var(--success);
   --chart-3: var(--brand-red);
-  --chart-4: var(--brand-yellow);
-  --chart-5: var(--brand-blue);
-  --hackos-shell: var(--surface-canvas);
-  --sidebar: var(--surface-1);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  --chart-4: var(--warning);
+  --chart-5: #7753a0;
+  --chart-rest: #80858e;
+  --highlight: var(--brand-yellow);
 }
 
 .dark {
@@ -188,62 +170,38 @@
   --schedule-games: #e59ab9;
   --schedule-workshop: #c2a3e5;
   --schedule-talk: #91b9ed;
-  --schedule-ceremony: #dec27b;
+  --schedule-ceremony: #c3d07a;
   --schedule-deadline: #e8aa86;
-  --schedule-other: #b3bac2;
   /* Material 3 tonal elevation: the higher the layer, the lighter its surface,
      with a lighter hairline on overlays. Near-black blue-tinted surfaces keep
      saturated blue for interactive accents. */
-  --surface-canvas: #0b0d14;
-  --surface-1: #151923;
-  --surface-2: #1b202c;
-  --surface-overlay: #222837;
-  --surface-inset: #2a3040;
   --hackos-shadow-floating: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
   --hackos-shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.55);
-  --background: var(--surface-canvas);
+  --background: #0b0d14;
   --foreground: var(--brand-cream);
-  --field-foreground: var(--foreground);
-  --card: var(--surface-1);
-  --card-foreground: var(--foreground);
-  --popover: var(--surface-overlay);
-  --popover-foreground: var(--foreground);
+  --card: #151923;
+  --popover: #222837;
   --primary: var(--brand-blue);
   --primary-foreground: #171717;
   --button-primary-pressed: color-mix(in srgb, var(--primary) 60%, var(--primary-foreground));
-  --secondary: var(--surface-inset);
-  --secondary-foreground: var(--brand-cream);
-  --muted: var(--surface-inset);
+  --muted: #2a3040;
   --muted-foreground: #b1b8c5;
-  --accent: color-mix(in srgb, var(--brand-blue) 18%, var(--surface-overlay));
-  --accent-foreground: var(--brand-cream);
+  --accent: color-mix(in srgb, var(--brand-blue) 18%, var(--popover));
   --destructive: color-mix(in srgb, var(--brand-red) 45%, var(--brand-cream));
-  --destructive-foreground: var(--brand-ink);
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-cream));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-cream));
   /* Subtle neutral framing follows shadcn's low-contrast dark border treatment. */
   --border: #343b4d;
-  --input: var(--button-outline-border);
+  --input: color-mix(in srgb, var(--foreground) 60%, var(--background));
   --ring: var(--brand-blue);
   --info: var(--brand-blue);
   --success: #7dd9ae;
-  --success-foreground: var(--brand-ink);
   --warning: var(--brand-yellow);
-  --warning-foreground: var(--foreground);
   --chart-1: var(--info);
   --chart-2: var(--success);
   --chart-3: var(--destructive);
   --chart-4: var(--brand-yellow);
-  --chart-5: color-mix(in srgb, var(--brand-blue) 65%, var(--brand-cream));
-  --hackos-shell: var(--surface-canvas);
-  --sidebar: var(--surface-1);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  --chart-5: #b79ae0;
 }
 
 /*
@@ -270,7 +228,7 @@
     --border: color-mix(in srgb, var(--brand-ink) 60%, var(--brand-cream));
     --muted-foreground: color-mix(in srgb, var(--brand-ink) 90%, var(--brand-cream));
     --ring: var(--foreground);
-    --button-outline-border: var(--foreground);
+    --input: var(--foreground);
   }
 
   .dark {

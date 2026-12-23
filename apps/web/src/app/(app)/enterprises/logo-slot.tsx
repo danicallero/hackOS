@@ -3,19 +3,20 @@
 // H43, H44
 
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useRef, useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { useId, useRef, useState } from "react";
+import type { Control, FieldValues, Path } from "react-hook-form";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import { LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import type { EnterpriseFormValues } from "./enterprise-form-fields";
 
-export function LogoSlot({
-  form,
+export function LogoSlot<T extends FieldValues & { logoUrl: string; logoNegativeUrl: string }>({
+  control,
   variant,
   preview,
   hasLogo,
@@ -24,7 +25,7 @@ export function LogoSlot({
   onFile,
   onRemove,
 }: {
-  form: UseFormReturn<EnterpriseFormValues>;
+  control: Control<T>;
   variant: "default" | "negative";
   preview: string | null;
   hasLogo: boolean;
@@ -36,6 +37,7 @@ export function LogoSlot({
   const { t } = useLocale();
   const input = useRef<HTMLInputElement>(null);
   const [urlOpen, setUrlOpen] = useState(false);
+  const urlId = useId();
   const dark = variant === "negative";
   const name = dark ? "logoNegativeUrl" : "logoUrl";
   const label = t(dark ? "logoDarkBackground" : "logoLightBackground");
@@ -58,9 +60,10 @@ export function LogoSlot({
     <fieldset className="min-w-0 space-y-2">
       <legend className="mb-2 type-label">{label}</legend>
       <div className="flex items-start gap-4">
-        <div
+        <Surface
+          padding="none"
           className={cn(
-            "flex h-28 w-44 shrink-0 items-center justify-center rounded-surface border p-3",
+            "flex h-28 w-44 shrink-0 items-center justify-center p-3",
             dark ? "bg-print-dark" : "bg-print",
           )}
         >
@@ -68,7 +71,7 @@ export function LogoSlot({
             // biome-ignore lint/performance/noImgElement: stored logos live on arbitrary hosts
             <img src={preview} alt={label} className="max-h-full max-w-full object-contain" />
           )}
-        </div>
+        </Surface>
         <div className="flex flex-col items-start gap-1">
           <Button
             type="button"
@@ -84,7 +87,7 @@ export function LogoSlot({
           {hasLogo && (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               disabled={disabled || pending !== null}
               loading={pending === "remove"}
               onClick={onRemove}
@@ -92,22 +95,17 @@ export function LogoSlot({
               {t("logoRemove")}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="link"
-            aria-expanded={urlOpen}
-            onClick={() => setUrlOpen((open) => !open)}
-          >
+          <DisclosureButton open={urlOpen} controls={urlId} onOpenChange={setUrlOpen}>
             {t("logoUseUrl")}
-          </Button>
+          </DisclosureButton>
         </div>
       </div>
       <FormField
-        control={form.control}
-        name={name}
+        control={control}
+        name={name as Path<T>}
         render={({ field, fieldState }) =>
           urlOpen || fieldState.error ? (
-            <FormItem>
+            <FormItem id={urlId}>
               <FormControl>
                 <Input
                   type="url"

@@ -8,14 +8,15 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   closestMatches,
+  type DismissGuard,
+  fadingScrimClass,
   OverlayClose,
-  overlayIconButtonClass,
+  scrimClass,
+  useDismissGuard,
   useOutsideGuard,
 } from "@/components/ui/overlay-guard"
 import { overlayVariants } from "@/components/ui/surface"
 import { useLocale } from "@/lib/i18n"
-
-export const dialogIconButtonClass = overlayIconButtonClass
 
 function Dialog({
   ...props
@@ -42,10 +43,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
-        className
-      )}
+      className={cn(fadingScrimClass, className)}
       {...props}
     />
   )
@@ -62,13 +60,18 @@ function DialogContent({
   onFocusOutside,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  pending,
+  dirty,
+  onInput,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   floatingContent?: React.ReactNode
   floatingFocus?: boolean
-}) {
+} & DismissGuard) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
+  const dismiss = useDismissGuard({ pending, dirty, onInput, onEscapeKeyDown })
   const isFloatingTarget = (target: EventTarget | null) =>
     closestMatches(target, "[data-dialog-floating], [data-sileo-viewport], [data-hackos-toast-close]")
   // H13: without the modal trap, focus can fall behind the dialog on its own (live
@@ -77,6 +80,7 @@ function DialogContent({
     guardTarget: (target) => Boolean(floatingContent) && isFloatingTarget(target),
     guardFocus: (target) =>
       Boolean(floatingContent) && (floatingFocus || isFloatingTarget(target)),
+    keepOpen: dismiss.keepOpen,
     onInteractOutside,
     onPointerDownOutside,
     onFocusOutside,
@@ -89,16 +93,17 @@ function DialogContent({
         <div
           data-slot="dialog-floating-overlay"
           aria-hidden="true"
-          className="fixed inset-0 z-overlay bg-scrim"
+          className={scrimClass}
         />
       )}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
           overlayVariants({ elevation: "modal" }),
-          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border/60 bg-popover p-6 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
+          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border bg-popover p-6 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
           className
         )}
+        {...dismiss.contentProps}
         {...outsideGuard}
         {...focusRestore}
         {...props}
@@ -108,7 +113,7 @@ function DialogContent({
           className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
-        {showCloseButton && <OverlayClose slot="dialog-close" />}
+        {showCloseButton && <OverlayClose slot="dialog-close" disabled={pending} />}
       </DialogPrimitive.Content>
       {floatingContent}
     </DialogPortal>

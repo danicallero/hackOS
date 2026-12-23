@@ -67,10 +67,7 @@ function DeliveryLoader({ campaignId, id }: { campaignId: number; id: number }) 
       title={t("couldNotLoadCampaignDelivery")}
       description={apiErrorText(error, t, t("couldNotLoadCampaignDelivery"))}
       error={error}
-      onRetry={() => {
-        campaign.reload();
-        delivery.reload();
-      }}
+      onRetry={() => Promise.all([campaign.reload(), delivery.reload()])}
     />
   );
 }

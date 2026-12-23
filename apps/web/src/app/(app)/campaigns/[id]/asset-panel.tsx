@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 import { formatClipLength, formatFileSize } from "@/lib/campaign-assets";
 import { formatEventDate } from "@/lib/datetime";
 import { languageName, useLocale } from "@/lib/i18n";
@@ -30,6 +31,7 @@ export function AssetPanel({
       open={asset !== null}
       onOpenChange={(open) => !open && onClose()}
       size="wide"
+      cancel={false}
       title={shown.fileName}
       footer={
         <Button onClick={() => onDownload(shown)}>
@@ -39,9 +41,9 @@ export function AssetPanel({
       }
     >
       <div className="space-y-4">
-        <div className="h-[min(50vh,28rem)] overflow-hidden rounded-surface border border-border bg-muted">
+        <Surface padding="none" className="h-[min(50vh,28rem)] overflow-hidden bg-muted">
           <AssetPreview key={shown.id} asset={shown} controls />
-        </div>
+        </Surface>
         <AssetProperties asset={shown} />
       </div>
     </SidePanelEditor>

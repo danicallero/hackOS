@@ -116,7 +116,7 @@ export function PrizeList({
   compact?: boolean;
 }) {
   return (
-    <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border/60"}>
+    <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border"}>
       {prizes.map((prize) => (
         <li
           key={prize.name}
@@ -144,23 +144,19 @@ export function PrizeList({
 /** Paragraphs split on blank lines; runs of "- " lines become a bulleted list. */
 function Lines({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/).map((block) => block.split("\n").filter(Boolean));
-  const textClass = "text-sm leading-relaxed";
   return (
     <div className="space-y-4">
       {blocks.map((lines) => {
         const key = lines.join("|");
         const bullets = lines.every((line) => /^\s*[-•]\s+/.test(line));
         return bullets ? (
-          <ul
-            key={key}
-            className={`list-disc space-y-(--space-related) pl-5 text-pretty ${textClass}`}
-          >
+          <ul key={key} className="list-disc space-y-(--space-related) pl-5 text-pretty text-sm">
             {lines.map((line) => (
               <li key={line}>{line.replace(/^\s*[-•]\s+/, "")}</li>
             ))}
           </ul>
         ) : (
-          <p key={key} className={`whitespace-pre-line text-pretty ${textClass}`}>
+          <p key={key} className="whitespace-pre-line text-pretty text-sm">
             {lines.join("\n")}
           </p>
         );

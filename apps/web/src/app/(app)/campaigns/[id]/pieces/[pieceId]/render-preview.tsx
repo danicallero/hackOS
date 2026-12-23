@@ -62,7 +62,12 @@ function PreviewFile({
   }
   if (file.status === "error") {
     return (
-      <LoadFailure title={t("couldNotLoadCampaignFile")} error={file.error} onRetry={file.reload} />
+      <LoadFailure
+        title={t("couldNotLoadCampaignFile")}
+        error={file.error}
+        onRetry={file.reload}
+        retrying={false}
+      />
     );
   }
   const className = "mx-auto max-h-[65dvh] max-w-full rounded-control border object-contain";

@@ -42,8 +42,8 @@ export function DeliveryFiles({
                 <AssetPreview asset={file} />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-sm font-semibold wrap-anywhere">{file.fileName}</p>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <p className="type-subheading wrap-anywhere">{file.fileName}</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 type-meta">
                   {madeFrom && (
                     <>
                       <span>{madeFrom.pieceName}</span>

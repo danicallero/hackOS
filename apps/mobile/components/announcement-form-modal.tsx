@@ -327,8 +327,6 @@ export function AnnouncementFormModal({
               }));
             }}
             onSubmitEditing={() => bodyRefs.current.es?.focus()}
-            placeholder={t("announcementTitleLabel")}
-            placeholderTextColor={colors.tertiaryLabel}
             returnKeyType="next"
             style={{ color: colors.label, fontSize: type.callout.fontSize, padding: 16 }}
             value={values.title}
@@ -350,8 +348,6 @@ export function AnnouncementFormModal({
                 translations: { ...current.translations, es: { title: current.title, body } },
               }));
             }}
-            placeholder={t("announcementBodyLabel")}
-            placeholderTextColor={colors.tertiaryLabel}
             style={{
               color: colors.label,
               fontSize: type.callout.fontSize,
@@ -670,7 +666,7 @@ export function AnnouncementFormModal({
         </Section>
 
         {values.screenPlacement !== "none" ? (
-          <Section title={t("announcementScheduleVisibleUntilLabel")}>
+          <Section>
             <ToggleRow
               label={t("announcementScheduleVisibleUntilLabel")}
               value={scheduledExpiry}

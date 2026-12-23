@@ -36,7 +36,7 @@ export function RoomsTable({
   rooms: Room[];
   loading: boolean;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   emptyTitle: string;
   emptyAction: React.ReactNode;
   onOpenEdit: (roomId: number) => void;
@@ -51,7 +51,7 @@ export function RoomsTable({
       id: "name",
       header: t("columnRoom"),
       sortValue: (room) => room.name.toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (room) => <span className="block truncate">{room.name}</span>,
     },
     {
@@ -88,6 +88,7 @@ export function RoomsTable({
 
   return (
     <DataTable
+      label={t("rooms")}
       columns={columns}
       data={localized}
       getRowId={(room) => String(room.id)}

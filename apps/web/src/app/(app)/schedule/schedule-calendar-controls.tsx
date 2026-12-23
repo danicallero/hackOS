@@ -101,6 +101,7 @@ export function ScheduleCreateModal({
         if (!open) onClose();
       }}
       title={t("newScheduleItem")}
+      submitLabel={t("newItem")}
       initial={
         range
           ? {

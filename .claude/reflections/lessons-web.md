@@ -300,3 +300,9 @@ long names, then smaller permission sets and resizing. Export stays reachable.
 Status: promoted
 Date: 2026-12-21
 Promoted-To: `docs/ui-standard.md` §1 and §3
+
+## [R065] The design system is the documentation
+
+Status: promoted
+Date: 2026-12-23
+Promoted-To: `CLAUDE.md` convention 13

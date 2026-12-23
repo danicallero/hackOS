@@ -22,12 +22,12 @@ export function FormColumns({
   const { t } = useLocale();
   const indexed = index.length > 1;
   return (
-    <div className="grid min-w-0 items-start gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,var(--page-width-form))_20rem]">
-      <div className="min-w-0 space-y-(--page-section-gap)">{children}</div>
+    <div className="grid min-w-0 items-start gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[minmax(0,var(--page-width-form))_18rem]">
+      <div className="min-w-0 space-y-(--space-within-section)">{children}</div>
       {(indexed || aside) && (
         <aside
           className={cn(
-            "min-w-0 space-y-(--page-section-gap) lg:sticky lg:top-6 lg:ps-12",
+            "min-w-0 space-y-(--space-within-section) lg:sticky lg:top-6",
             aside ? "max-lg:order-first" : "max-lg:hidden",
           )}
         >
@@ -85,10 +85,7 @@ export function SectionProgress({
         <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-primary" weight="bold" />
       ) : (
         total > 0 && (
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-meta text-muted-foreground tabular-nums"
-          >
+          <span aria-hidden="true" className="type-meta shrink-0 tabular-nums">
             {done}/{total}
           </span>
         )

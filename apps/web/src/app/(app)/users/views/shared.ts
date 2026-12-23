@@ -5,12 +5,12 @@ export function hoursSince(iso: string, t: Translate): string {
   return h < 1 ? t("presenceLessThanHourAgo") : t("presenceHoursAgo", { hours: Math.round(h) });
 }
 
-export type QueryLoadError = { title: string; cause: unknown; onRetry: () => void };
+export type QueryLoadError = { title: string; cause: unknown; onRetry: () => Promise<unknown> };
 
 export function queryLoadError(
   cause: unknown,
   title: string,
-  onRetry: () => void,
+  onRetry: () => Promise<unknown>,
 ): QueryLoadError | undefined {
   return cause ? { title, cause, onRetry } : undefined;
 }

@@ -169,7 +169,7 @@ test("reviews the full timeline and awards certified hours without changing meas
     r.url().includes("/api/certificates/participants/export.csv"),
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: webEn.exportCsv, exact: true }).click();
+  await page.getByRole("button", { name: webEn.otherExports, exact: true }).click();
   await page.getByRole("menuitem", { name: webEn.certificateUdcCsv }).click();
   expect(new URL((await request).url()).searchParams.get("universityId")).toBe("1");
   await download;

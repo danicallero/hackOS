@@ -53,7 +53,7 @@ export function AssetPreview({
 
   if (failure) {
     return (
-      <span className="grid size-full place-content-center p-3 text-center text-meta text-muted-foreground text-pretty">
+      <span className="grid size-full place-content-center p-3 text-center text-pretty type-meta">
         {apiErrorText(failure.error, t, t("couldNotLoadCampaignFile"))}
       </span>
     );

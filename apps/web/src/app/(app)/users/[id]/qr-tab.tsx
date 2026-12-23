@@ -39,7 +39,7 @@ export function QrTab({ user }: { user: UserDetail }) {
     return (
       <SkeletonRegion>
         <SkeletonSection prominent>
-          <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2 sm:items-start">
+          <div className="grid max-w-3xl gap-(--space-within-section) sm:grid-cols-2 sm:items-start">
             <SkeletonQrCode />
             <SkeletonQrCode />
           </div>
@@ -58,7 +58,7 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   return (
     <PageSection prominent title={t("ticketAndBadgeQr")}>
-      <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2">
+      <div className="grid max-w-3xl gap-(--space-within-section) sm:grid-cols-2">
         <QrCode
           variant="plain"
           value={payload?.ticketToken}

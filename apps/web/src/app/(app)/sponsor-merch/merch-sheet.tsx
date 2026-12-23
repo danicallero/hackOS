@@ -77,7 +77,7 @@ export function MerchSheet({
     return (
       <>
         {header?.(null, null)}
-        <AccessDenied ask={t("sponsorMerch")} />
+        <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />
       </>
     );
 
@@ -147,6 +147,7 @@ export function MerchSheet({
   return (
     <SponsorSheet<Item, Draft>
       id="merch"
+      label={t("sponsorMerch")}
       inlineEditing
       failure={
         loadError ? (

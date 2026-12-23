@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { CampaignImage } from "../../campaign-image";
 import { ImagePicker, type ImageUse } from "../../image-picker";
 
@@ -55,7 +57,7 @@ export function EmailImageInsert({
     return <ImagePicker campaignId={campaignId} use={EMAIL_IMAGES} onChoose={setChosen} />;
   }
   return (
-    <div className="flex items-start gap-3 rounded-surface border p-3">
+    <div className={cn(surfaceVariants({ padding: "compact" }), "flex items-start gap-3")}>
       <CampaignImage
         campaignId={campaignId}
         assetId={chosen.id}
@@ -63,7 +65,9 @@ export function EmailImageInsert({
         className="size-24 shrink-0"
       />
       <div className="grid min-w-0 flex-1 gap-2">
-        <Label htmlFor={id}>{t("campaignEmailImageAlt")}</Label>
+        <Label htmlFor={id} required>
+          {t("campaignEmailImageAlt")}
+        </Label>
         <Input
           id={id}
           autoFocus
@@ -84,7 +88,7 @@ export function EmailImageInsert({
             insert();
           }}
         />
-        <div id={`${id}-note`} className="text-xs text-muted-foreground">
+        <div id={`${id}-note`} className="type-meta">
           {missing ? (
             <FieldError className="pb-0">{t("fieldRequired")}</FieldError>
           ) : (

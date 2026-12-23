@@ -170,7 +170,7 @@ export function PieceEditor({
         <PageHeader
           context={<BackLink href={`/campaigns/${campaign.id}`} label={campaign.name} />}
           title={piece.name}
-          titleState={
+          state={
             piece.status === "archived" && (
               <StatusBadge tone="neutral">{t("campaignPieceArchived")}</StatusBadge>
             )

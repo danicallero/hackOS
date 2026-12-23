@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import type {
   PublicAnnouncement,
@@ -42,7 +43,7 @@ export function HomeOverview({
             <EventPhaseDisplay
               phase={phase}
               labelClassName="type-section-title"
-              className="mt-4 block font-mono text-4xl font-semibold tabular-nums [word-spacing:-0.3em] sm:text-6xl"
+              className="mt-4 block font-mono type-figure text-4xl [word-spacing:-0.3em] sm:text-6xl"
             />
           </div>
         </section>
@@ -51,20 +52,17 @@ export function HomeOverview({
         <PageSection prominent title={t("publicAnnouncements")}>
           <div className="grid gap-4 md:grid-cols-2">
             {screenAnnouncements.map((item) => (
-              <article
-                key={item.id}
-                className="border-primary/30 bg-primary/5 rounded-surface border px-4 py-3"
-              >
+              <Surface as="article" padding="compact" key={item.id}>
                 <h3 className="type-subheading">{item.title}</h3>
                 <p className="mt-1 whitespace-pre-wrap text-pretty text-sm text-muted-foreground">
                   {item.body}
                 </p>
-              </article>
+              </Surface>
             ))}
           </div>
         </PageSection>
       )}
-      <div className="grid items-start gap-(--page-section-gap) 2xl:grid-cols-2">
+      <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) 2xl:grid-cols-2">
         <PageSection prominent title={t("challengesAndPrizes")}>
           {challenges.length ? (
             <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-2">

@@ -99,8 +99,8 @@
 
 .journey-title {
   font-family: var(--font-display);
-  font-size: 2rem;
-  line-height: 2.5rem;
+  font-size: var(--font-size-page-title);
+  line-height: var(--line-height-page-title);
   text-wrap: balance;
   overflow-wrap: break-word;
 }
@@ -216,8 +216,8 @@
     align-self: start;
   }
   .journey-title {
-    font-size: 2.75rem;
-    line-height: 3.25rem;
+    font-size: var(--font-size-figure);
+    line-height: var(--line-height-figure);
   }
   .journey-symbol {
     top: auto;

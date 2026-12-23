@@ -173,7 +173,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     });
     expect(document.body.textContent).toContain("Otra empresa podrá reservarlo");
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(0);
-    await click("Liberar");
+    await click("Liberar hueco");
     expect(slotsApi.assignAsStaff).toHaveBeenCalledWith(10, {
       enterpriseId: null,
       activityId: null,

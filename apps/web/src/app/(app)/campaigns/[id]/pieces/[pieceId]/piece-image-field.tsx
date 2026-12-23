@@ -4,6 +4,7 @@ import type { CampaignRenderProblem } from "@hackos/shared/campaigns";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { RequiredMark } from "@/components/ui/label";
 import { imageName, problemText } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
 import { CampaignImage } from "../../campaign-image";
@@ -55,7 +56,7 @@ export function PieceImageField({
     >
       <legend className="type-label mb-2">
         {label}
-        {!required && t("optionalSuffix")}
+        {required && <RequiredMark />}
       </legend>
       <div className="flex items-center gap-3">
         {assetId !== undefined && (

@@ -5,8 +5,10 @@ import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { surfaceVariants } from "@/components/ui/surface";
 import { formatClipLength, formatFileSize } from "@/lib/campaign-assets";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { AssetPreview } from "./asset-preview";
 
 export function AssetTile({
@@ -31,7 +33,10 @@ export function AssetTile({
           aria-label={t("campaignFileOpen", { name })}
           onClick={onOpen}
           data-selected={selected || undefined}
-          className="block aspect-square w-full overflow-hidden rounded-surface border border-border bg-muted data-selected:border-primary data-selected:ring-1 data-selected:ring-primary"
+          className={cn(
+            surfaceVariants({ padding: "none" }),
+            "block aspect-square w-full overflow-hidden bg-muted data-selected:border-primary data-selected:ring-1 data-selected:ring-primary",
+          )}
         >
           <AssetPreview asset={asset} />
         </PlainButton>
@@ -43,14 +48,14 @@ export function AssetTile({
           />
         </span>
         {asset.durationMs !== null && (
-          <span className="pointer-events-none absolute right-2 bottom-2 rounded-control bg-background/90 px-1.5 text-meta tabular-nums">
+          <span className="pointer-events-none absolute right-2 bottom-2 rounded-control bg-background/90 px-1.5 text-xs tabular-nums">
             {formatClipLength(asset.durationMs)}
           </span>
         )}
       </div>
       <div className="flex min-w-0 items-start gap-1">
-        <div className="min-w-0 flex-1 text-meta text-muted-foreground">
-          <p className="truncate text-sm font-medium text-foreground" title={name}>
+        <div className="min-w-0 flex-1 type-meta">
+          <p className="type-row-title truncate text-foreground" title={name}>
             {name}
           </p>
           <p className="flex flex-wrap gap-x-3 tabular-nums">

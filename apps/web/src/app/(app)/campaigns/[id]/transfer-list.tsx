@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
+import { surfaceVariants } from "@/components/ui/surface";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import type { Transfer, Transfers } from "./use-transfers";
 
 export function TransferList({
@@ -19,7 +21,10 @@ export function TransferList({
   return (
     <ul
       aria-label={t("campaignFileTransfers")}
-      className="max-h-52 divide-y divide-border overflow-y-auto rounded-surface border border-border"
+      className={cn(
+        surfaceVariants({ padding: "none" }),
+        "max-h-52 divide-y divide-border overflow-y-auto",
+      )}
     >
       {queues.flatMap(({ transfers, failed }) =>
         transfers.transfers.map((transfer) => (
@@ -57,7 +62,7 @@ function TransferRow({
             {name}
           </span>
           {!hasFailed && (
-            <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
+            <span className="shrink-0 tabular-nums type-meta">
               {status === "waiting" ? t("campaignFileWaiting") : `${percent} %`}
             </span>
           )}
@@ -68,7 +73,7 @@ function TransferRow({
             {blamed.length > 0 && ` ${blamed.join(", ")}`}
           </FieldError>
         ) : (
-          <Progress value={percent} aria-label={name} className="h-1.5" />
+          <Progress value={percent} aria-label={name} />
         )}
       </div>
       {hasFailed && canRetry(error) && (

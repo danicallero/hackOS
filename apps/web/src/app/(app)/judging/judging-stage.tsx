@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
 import { LaneSection } from "@/components/common/live-bar";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 
 export function IdleStage({
@@ -26,9 +25,9 @@ export function IdleStage({
           title={t("noTeamsLeftToEvaluate")}
           action={
             canViewResults ? (
-              <Button asChild variant="outline">
-                <Link href="/projects">{t("reviewsOverview")}</Link>
-              </Button>
+              <LinkButton variant="outline" href="/projects">
+                {t("reviewsOverview")}
+              </LinkButton>
             ) : undefined
           }
         />

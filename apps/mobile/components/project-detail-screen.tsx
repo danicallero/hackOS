@@ -673,6 +673,7 @@ export function ProjectEditor({
   const savedName = useRef(project.name);
   const [files, setFiles] = useState(project.files ?? []);
   const projectHero = useProjectHero(files);
+  const [nameMissing, setNameMissing] = useState(false);
   const saveName = useCallback(
     async (next: string) => {
       const trimmed = next.trim();
@@ -856,10 +857,14 @@ export function ProjectEditor({
                   <TextInput
                     accessibilityLabel={t("projectName")}
                     value={name}
-                    onChangeText={setName}
-                    onEndEditing={() =>
-                      void saveName(name).catch((cause) => setError(cause as Error))
-                    }
+                    onChangeText={(next) => {
+                      setName(next);
+                      setNameMissing(false);
+                    }}
+                    onEndEditing={() => {
+                      setNameMissing(!name.trim());
+                      void saveName(name).catch((cause) => setError(cause as Error));
+                    }}
                     editable={!blocked}
                     multiline
                     placeholder={t("projectName")}
@@ -868,6 +873,14 @@ export function ProjectEditor({
                     scrollEnabled={false}
                     style={[type.title, { color: colors.label, padding: 0 }]}
                   />
+                  {nameMissing ? (
+                    <Text
+                      accessibilityRole="alert"
+                      style={{ color: colors.destructive, fontSize: type.footnote.fontSize }}
+                    >
+                      {t("projectRequired")}
+                    </Text>
+                  ) : null}
                 </Animated.View>
                 {deadline ? (
                   <OpenSection>

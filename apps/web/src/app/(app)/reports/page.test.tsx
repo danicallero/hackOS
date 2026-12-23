@@ -110,7 +110,7 @@ describe("Reports inbox (H18)", () => {
     await act(async () => user.click(button("reportMarkHandled")));
     expect(api.patch).toHaveBeenCalledWith("/api/content-reports/4", { status: "actioned" });
     expect(resource.reload).toHaveBeenCalledTimes(1);
-    await act(async () => user.click(button("dismiss")));
+    await act(async () => user.click(button("dismissReport")));
     expect(api.patch).toHaveBeenLastCalledWith("/api/content-reports/4", { status: "dismissed" });
   });
 
@@ -135,7 +135,7 @@ describe("Reports inbox (H18)", () => {
       "reportStatusActioned",
     );
     expect(button("reportMarkHandled")).toBeUndefined();
-    expect(button("dismiss")).toBeUndefined();
+    expect(button("dismissReport")).toBeUndefined();
   });
 
   it("searches what was reported, why and by whom", async () => {

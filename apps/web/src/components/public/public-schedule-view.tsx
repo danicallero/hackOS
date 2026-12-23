@@ -217,18 +217,19 @@ export function PublicScheduleView() {
   return (
     <>
       {eventLoading || scheduleLoading ? (
-        <div className="flex justify-center py-20" role="status" aria-busy="true">
-          <Spinner className="size-6" />
-          <span className="sr-only">{t("loading")}</span>
+        <div className="flex justify-center py-20">
+          <Spinner className="size-6" label={t("loading")} />
         </div>
       ) : loadError ? (
         <LoadFailure
           title={t("couldNotLoadSchedule")}
           error={loadError}
-          onRetry={() => {
-            if (eventError) void loadEvent();
-            if (scheduleError) void loadSchedule();
-          }}
+          onRetry={() =>
+            Promise.all([
+              ...(eventError ? [loadEvent()] : []),
+              ...(scheduleError ? [loadSchedule()] : []),
+            ])
+          }
         />
       ) : (
         event &&
