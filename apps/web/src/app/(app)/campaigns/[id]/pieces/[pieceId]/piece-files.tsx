@@ -103,7 +103,7 @@ export function PieceFiles({
         outputs: [output],
       });
       setOffset(0);
-      live.refetch();
+      void live.refetch();
     });
 
   function rowActions(render: CampaignRender): RowAction[] {
@@ -209,7 +209,7 @@ export function PieceFiles({
           onCloseAutoFocus={onCloseAutoFocus}
           onRequested={() => {
             setOffset(0);
-            live.refetch();
+            void live.refetch();
           }}
           onRefused={refused}
         />
