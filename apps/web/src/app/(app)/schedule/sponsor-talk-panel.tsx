@@ -11,7 +11,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
 import { MarkdownField } from "@/components/common/markdown-field";
@@ -198,6 +198,7 @@ export function SponsorTalkPanel({
                   {t("slotCompanyLabel")}
                 </Label>
                 <Select
+                  bare
                   value={company ? String(company.id) : ""}
                   onValueChange={(id) => {
                     set({ speakerUserIds: [] });
@@ -207,11 +208,10 @@ export function SponsorTalkPanel({
                   <SelectTrigger
                     id="talk-company"
                     aria-required
-                    className={`${BARE_FIELD} min-w-0`}
                     aria-invalid={checked && !company}
                     aria-describedby={checked && !company ? "talk-company-error" : undefined}
                   >
-                    <SelectValue placeholder={t("selectEnterprisePlaceholder")} />
+                    <SelectValue placeholder={t("sponsorTalkSelectCompany")} />
                   </SelectTrigger>
                   <SelectContent>
                     {companies.map((option) => (
@@ -224,7 +224,7 @@ export function SponsorTalkPanel({
               </Row>
             </RowGroup>
             {checked && !company && (
-              <FieldError id="talk-company-error">{t("selectEnterprisePlaceholder")}</FieldError>
+              <FieldError id="talk-company-error">{t("companyRequired")}</FieldError>
             )}
           </div>
         )}
@@ -236,13 +236,14 @@ export function SponsorTalkPanel({
                 {t("sponsorTalkLabel")}
               </Label>
               <Select
+                bare
                 value={activity ? String(activity.id) : NEW_TALK}
                 onValueChange={async (id) => {
                   if (!(await confirmDiscardUnsavedChanges(dirty))) return;
                   onTalk(drafts.find((option) => String(option.id) === id) ?? null);
                 }}
               >
-                <SelectTrigger id="talk-choice" className={`${BARE_FIELD} min-w-0`}>
+                <SelectTrigger id="talk-choice">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -287,8 +288,8 @@ export function SponsorTalkPanel({
             <Label htmlFor="talk-type" required className="font-normal">
               {t("colType")}
             </Label>
-            <Select value={values.type} onValueChange={(type) => set({ type })}>
-              <SelectTrigger id="talk-type" aria-required className={BARE_FIELD}>
+            <Select bare value={values.type} onValueChange={(type) => set({ type })}>
+              <SelectTrigger id="talk-type" aria-required>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -305,6 +306,7 @@ export function SponsorTalkPanel({
               {t("sponsorHour")}
             </Label>
             <Select
+              bare
               value={slot ? String(slot.id) : NO_HOUR}
               onValueChange={(id) => {
                 set({ scheduleId: id === NO_HOUR ? undefined : Number(id) });
@@ -312,7 +314,7 @@ export function SponsorTalkPanel({
               }}
               disabled={!hours.some((hour) => hour.id !== slot?.id)}
             >
-              <SelectTrigger id="talk-hour" className={`${BARE_FIELD} min-w-0`}>
+              <SelectTrigger id="talk-hour">
                 <SelectValue>
                   {slot
                     ? `${formatEventDate(slot.startsAt, language, "weekdayDayMonthText")}, ${hourRange(slot, language)}`

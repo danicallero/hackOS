@@ -18,7 +18,7 @@ export function SponsorTalks({
 }) {
   const { t, language } = useLocale();
   return (
-    <ul className="divide-y divide-border">
+    <ul className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 divide-y divide-border sm:grid-cols-[max-content_minmax(0,1fr)_auto]">
       {talks.map((talk) => {
         const { company, slot, activity } = talk;
         const title = activity && resolveScheduleText(activity, language).title;
@@ -28,10 +28,10 @@ export function SponsorTalks({
         return (
           <li
             key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-(--space-within-section)"
+            className="col-span-full grid grid-cols-subgrid items-start gap-y-3 py-5 first:pt-0 last:pb-0"
           >
-            <div className="min-w-0 space-y-3">
-              <div className="space-y-0.5">
+            <div className="col-span-2 grid min-w-0 grid-cols-subgrid gap-y-3">
+              <div className="col-span-2 min-w-0 space-y-0.5">
                 {title ? (
                   <h3
                     className={cn(
@@ -54,7 +54,7 @@ export function SponsorTalks({
                 compact
                 fold={false}
                 title={title || t("sponsorTalkUntitled")}
-                className="text-sm"
+                className="col-span-2 grid grid-cols-subgrid text-sm [&>dl]:col-span-2 [&>dl]:grid-cols-subgrid"
               >
                 <Property label={t("sponsorHour")}>
                   {slot ? (
@@ -74,7 +74,9 @@ export function SponsorTalks({
               </PropertyList>
             </div>
             {actions && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>
+              <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 sm:justify-end">
+                {actions(talk)}
+              </div>
             )}
           </li>
         );

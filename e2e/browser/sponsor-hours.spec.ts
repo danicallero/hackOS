@@ -29,7 +29,7 @@ for (const size of [
           scheduleId: null,
           title: `Draft ${i + 1}`,
           type: "talk",
-          guestSpeakers: [],
+          guestSpeakers: i % 2 ? ["Lynn Conway"] : [],
           speakers: [],
           enterprise: { id: 1, name: "Acme" },
         })),
@@ -58,6 +58,15 @@ for (const size of [
         ],
       },
     });
+    const talks = page.getByRole("listitem").filter({ has: page.locator("dl") });
+    await expect(talks).toHaveCount(10);
+    // The rows a talk has, such as speakers, must not move its values.
+    const valueEdges = await talks
+      .locator("dd")
+      .evaluateAll((values) =>
+        values.map((value) => Math.round(value.getBoundingClientRect().left)),
+      );
+    expect(new Set(valueEdges).size).toBe(1);
     const track = page.locator("[data-calendar-track]");
     await expect(track.locator("[aria-label]")).toHaveCount(6);
     await page.evaluate(() => document.fonts.ready);

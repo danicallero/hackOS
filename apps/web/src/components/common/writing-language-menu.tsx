@@ -1,6 +1,5 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { Dot } from "@/components/common/dot";
@@ -9,6 +8,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -56,18 +57,19 @@ export function WritingLanguageMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {LANGS.map((language) => (
-          <DropdownMenuItem
-            key={language}
-            role="menuitemradio"
-            aria-checked={language === writing}
-            onSelect={() => onWriting(language)}
-          >
-            <span className="flex-1">{languageLabel(language, t)}</span>
-            {filled.has(language) ? <Dot role="img" aria-label={t("languageHasContent")} /> : null}
-            {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup
+          value={writing}
+          onValueChange={(language) => onWriting(language as Language)}
+        >
+          {LANGS.map((language) => (
+            <DropdownMenuRadioItem key={language} value={language}>
+              <span className="flex-1">{languageLabel(language, t)}</span>
+              {filled.has(language) ? (
+                <Dot role="img" aria-label={t("languageHasContent")} />
+              ) : null}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
         {onTranslate ? (
           <>
             <DropdownMenuSeparator />
