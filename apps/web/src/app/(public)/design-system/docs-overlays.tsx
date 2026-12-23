@@ -1,6 +1,7 @@
 "use client";
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useId, useState } from "react";
 import { Property, PropertyList } from "@/components/common/property-list";
 import {
@@ -313,6 +314,20 @@ function MenuSample({ destructiveLast }: { destructiveLast: boolean }) {
   );
 }
 
+function UnevenMenu() {
+  const { t } = useLocale();
+  return (
+    <DrawnMenu>
+      <p className="px-2 py-1.5 type-label">{t("designSystemSampleEdit")}</p>
+      <DrawnMenuItem>
+        <PencilSimpleIcon aria-hidden="true" className="size-4" />
+        {t("designSystemSampleEdit")}
+      </DrawnMenuItem>
+      <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
+    </DrawnMenu>
+  );
+}
+
 export const DROPDOWN_MENU_DOC: ComponentDoc = {
   purpose: "dsDocDropdownMenuPurpose",
   usage: "dsDocDropdownMenuUsage",
@@ -378,6 +393,12 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
     {
       do: { text: "dsDocDropdownMenuDo1", demo: <MenuSample destructiveLast /> },
       dont: { text: "dsDocDropdownMenuDont1", demo: <MenuSample destructiveLast={false} /> },
+    },
+    {
+      rule: "dsRuleMenuEven",
+      why: "dsRuleMenuEvenWhy",
+      do: { text: "dsRuleMenuEvenDo", demo: <MenuSample destructiveLast /> },
+      dont: { text: "dsRuleMenuEvenDont", demo: <UnevenMenu /> },
     },
   ],
   related: ["more-menu", "split-button", "row-actions", "popover", "icon-button", "select"],
