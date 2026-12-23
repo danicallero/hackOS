@@ -72,6 +72,8 @@ code when there is no reason.
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file / only an approved one can go out (#1420) |
 | `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
+| `social_provider_not_configured` / `social_provider_refused` | 503 | Social publishing: `details.variable` is not set / is refused by the provider or belongs to another environment (#1420) |
+| `social_provider_unavailable` | 503 | The social provider is down, asks to wait or gave an unusable answer (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

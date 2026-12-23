@@ -14,6 +14,7 @@ import {
   setCampaignStatus,
   updateCampaign,
 } from "./service.js";
+import { listCampaignChannels } from "./social/channels.js";
 
 export function registerCampaignRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -48,6 +49,19 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
       reply.code(201);
       return campaign;
     },
+  );
+
+  r.get(
+    "/api/campaigns/channels",
+    {
+      ...canRead,
+      schema: {
+        summary: "List the connected social channels",
+        description:
+          "The Instagram, LinkedIn and X accounts the organization connected at the social provider, the same in every edition, each `connected` or `needs_reconnection`. Read at most once a minute, failures included. Review accounts get an empty list. Answers 503 `social_provider_not_configured` or `social_provider_refused`, with the environment variable to fix in `details.variable`, or `social_provider_unavailable` (#1420).",
+      },
+    },
+    async (req) => listCampaignChannels(actorOf(req)),
   );
 
   r.get(

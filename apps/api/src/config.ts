@@ -14,6 +14,13 @@ const walletJson = z
     }
   }, "must be a JSON object");
 
+const optionalText = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined);
+
+const ZERNIO_API_URL = "https://api.zernio.com/v2";
+
 const DEV_AUTH_SECRET = "dev-only-secret-change-me";
 const MIN_PRODUCTION_AUTH_SECRET_LENGTH = 32;
 
@@ -449,6 +456,17 @@ const envSchema = z.object({
   GOOGLE_TRANSLATE_API_KEY: z.string().optional(),
   LIBRETRANSLATE_URL: z.string().optional(),
   LIBRETRANSLATE_API_KEY: z.string().optional(),
+
+  /**
+   * Social publishing (#1420, docs/campaigns/social-provider.md). Without the key and the profile
+   * everything social answers 503 and nothing else changes. Each environment has its own profile,
+   * named after the host of WEB_URL: a value copied from another environment is refused.
+   */
+  ZERNIO_API_KEY: optionalText,
+  ZERNIO_PROFILE_ID: optionalText,
+  ZERNIO_WEBHOOK_SECRET: optionalText,
+  /** Only for a local fake: production refuses to boot with another address. */
+  ZERNIO_API_URL: z.string().url().default(ZERNIO_API_URL),
 });
 
 type EnvValues = z.infer<typeof envSchema>;
@@ -509,9 +527,22 @@ function apnsIssues(v: EnvValues): EnvIssue[] {
   return issues;
 }
 
+// The API key goes to this address (#1420).
+function socialIssues(v: EnvValues): EnvIssue[] {
+  if (v.NODE_ENV !== "production" || v.ZERNIO_API_URL === ZERNIO_API_URL) return [];
+  return [
+    { path: ["ZERNIO_API_URL"], message: "ZERNIO_API_URL cannot change in production (#1420)" },
+  ];
+}
+
 const parsed = envSchema
   .superRefine((v, ctx) => {
-    for (const issue of [...authSecretIssues(v), ...walletIssues(v), ...apnsIssues(v)]) {
+    for (const issue of [
+      ...authSecretIssues(v),
+      ...walletIssues(v),
+      ...apnsIssues(v),
+      ...socialIssues(v),
+    ]) {
       ctx.addIssue({ code: "custom", ...issue });
     }
   })
