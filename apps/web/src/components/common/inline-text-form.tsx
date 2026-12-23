@@ -3,6 +3,7 @@
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +26,7 @@ export function InlineTextForm({
   onSave,
   onClose,
   multiline = false,
+  required = false,
   maxLength,
   placeholder,
   className,
@@ -39,6 +41,8 @@ export function InlineTextForm({
   /** `focusWithin` is false when the person has already moved on to another control. */
   onClose: (focusWithin: boolean) => void;
   multiline?: boolean;
+  /** Refuses a blank value and keeps the editor open. */
+  required?: boolean;
   maxLength?: number;
   placeholder?: string;
   className?: string;
@@ -47,6 +51,7 @@ export function InlineTextForm({
   const { t } = useLocale();
   const [draft, setDraft] = useState(value ?? "");
   const [pending, setPending] = useState(false);
+  const [missing, setMissing] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const focusWhenSettled = useFocusWhenSettled(pending);
   useUnsavedChangesGuard(draft.trim() !== (value ?? ""));
@@ -67,6 +72,11 @@ export function InlineTextForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (pending) return;
+    if (required && !draft.trim()) {
+      setMissing(true);
+      document.getElementById(id)?.focus();
+      return;
+    }
     setPending(true);
     try {
       if (await onSave(draft.trim() || null)) close();
@@ -83,9 +93,14 @@ export function InlineTextForm({
     placeholder,
     "aria-label": label,
     autoFocus: true,
+    "aria-required": required || undefined,
+    "aria-invalid": missing || undefined,
+    "aria-describedby": missing ? `${id}-error` : undefined,
     disabled: pending,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(event.target.value),
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setDraft(event.target.value);
+      setMissing(false);
+    },
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -104,15 +119,22 @@ export function InlineTextForm({
       className={cn("relative flex items-start gap-1", className)}
       onSubmit={(event) => void submit(event)}
     >
-      {multiline ? (
-        <Textarea {...control} rows={1} className={cn(FIELD, "resize-none")} />
-      ) : (
-        <Input
-          {...control}
-          autoComplete="off"
-          className={cn(FIELD, "data-[size=default]:h-auto")}
-        />
-      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        {multiline ? (
+          <Textarea {...control} rows={1} className={cn(FIELD, "resize-none")} />
+        ) : (
+          <Input
+            {...control}
+            autoComplete="off"
+            className={cn(FIELD, "data-[size=default]:h-auto")}
+          />
+        )}
+        {missing && (
+          <FieldError id={`${id}-error`} className="px-1.5 pb-0">
+            {t("fieldRequired")}
+          </FieldError>
+        )}
+      </div>
       <div className={cn("flex h-8 shrink-0 items-center gap-1", actionsClassName)}>
         <IconButton
           type="submit"

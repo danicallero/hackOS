@@ -74,8 +74,8 @@ Keys represent user intent (#995). `apiFetch`/`apiUpload` (web) and `apiFetch`
 (mobile) derive the key from method, path and payload: the key minted for the
 first send is reused when the user re-sends the identical request after a
 timeout or lost response, so the server replays the first result. It is
-discarded on any definitive answer (2xx, or 4xx other than 408/409/425/429) and
-after 10 minutes; a changed payload is a new intent with a new key. Call sites
+discarded on any definitive answer (2xx, or 4xx other than 408/425/429 and a 409
+with reason `idempotency_in_flight`) and after 10 minutes; a changed payload is a new intent with a new key. Call sites
 do not mint keys. Scanner/offline callers and flows that persist a key (profile
 photo, networking profile, confirmations, imports) pass their own, which wins.
 The scanner queue moves to a new key after each final rejection

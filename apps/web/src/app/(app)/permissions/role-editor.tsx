@@ -402,6 +402,7 @@ export function RoleEditor({
             label={t("name")}
             value={role.name}
             maxLength={200}
+            required
             disabled={isProtected}
             onSave={async (name) => {
               if (name) await onSaveDetails({ name });

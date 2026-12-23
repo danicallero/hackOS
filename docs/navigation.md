@@ -160,7 +160,7 @@ never over-grants access.
 | People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
-| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Programme | Activities (`/schedule`, with its views), Announcements, Campaigns (`/campaigns`), Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Campaigns: `campaigns:read`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Translations (`/translations`), Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Translations: any capability that edits multilingual content (`TRANSLATION_CAPABILITIES`), each content type gated by its own; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
@@ -717,6 +717,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/challenge/:id` | `/event` (public: `/`) |
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
+| `/campaigns/:id` | `/campaigns` |
 | `/challenges/:id` | `/sponsor-logistics?tab=challenges` |
 | `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |

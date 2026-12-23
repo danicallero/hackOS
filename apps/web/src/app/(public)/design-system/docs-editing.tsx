@@ -452,6 +452,12 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       description: "dsPropPropertyListClearable",
     },
     requiredProp("MultiSelectProperty value", "string[]", "dsPropPropertyListMulti"),
+    {
+      name: "TextProperty required",
+      type: "boolean",
+      default: "false",
+      description: "dsPropPropertyListRequired",
+    },
     { name: "TextProperty disabled", type: "boolean", description: "dsPropPropertyListDisabled" },
   ],
   guidelines: [textGuideline("dsDocPropertyListDo1", "dsDocPropertyListDont1")],

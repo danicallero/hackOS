@@ -91,7 +91,7 @@ export function PageHeader({
   const heading = (
     <Heading
       className={cn(
-        "type-page-title min-w-0 text-balance max-md:wrap-anywhere",
+        "type-page-title min-w-0 text-balance max-md:wrap-anywhere md:wrap-break-word",
         // The first of two lines stays level with the buttons beside it.
         !leading &&
           count === undefined &&

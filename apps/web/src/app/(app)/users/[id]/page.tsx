@@ -287,6 +287,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             label={t("firstName")}
             value={user.name}
             maxLength={200}
+            required
             disabled={!canWrite}
             onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
           />
@@ -294,6 +295,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             label={t("lastName")}
             value={user.surname}
             maxLength={200}
+            required
             disabled={!canWrite}
             onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
           />

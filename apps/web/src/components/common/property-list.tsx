@@ -252,6 +252,7 @@ export function TextProperty({
   disabled,
   maxLength,
   multiline = false,
+  required = false,
 }: {
   label: string;
   value: string | null;
@@ -259,6 +260,7 @@ export function TextProperty({
   disabled?: boolean;
   maxLength?: number;
   multiline?: boolean;
+  required?: boolean;
 }) {
   const id = useId();
   const group = useContext(OpenEditor);
@@ -270,7 +272,8 @@ export function TextProperty({
   };
   const returnFocus = useRef(false);
   const { pending, save } = useImmediateSave(label, value, onSave);
-  if (disabled) return <Property label={label}>{value}</Property>;
+  // Locking a value someone is editing must not throw away what they typed.
+  if (disabled && !editing) return <Property label={label}>{value}</Property>;
   return (
     <>
       <Label htmlFor={editing ? id : undefined}>{label}</Label>
@@ -280,6 +283,7 @@ export function TextProperty({
             id={id}
             value={value}
             multiline={multiline}
+            required={required}
             maxLength={maxLength}
             className={VALUE_BLEED}
             // Beside the panel when the record leaves room there, inside the row otherwise.
