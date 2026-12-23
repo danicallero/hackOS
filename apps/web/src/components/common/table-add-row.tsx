@@ -7,7 +7,6 @@ import { PlainButton } from "@/components/common/plain-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 /** Keeps direct `ui/table` imports out of feature modules. */
 export { TableCell as TableDraftCell };
@@ -18,13 +17,11 @@ export function TableAddRow({
   colSpan,
   onClick,
   disabled,
-  empty,
 }: {
   label: string;
   colSpan: number;
   onClick: () => void;
   disabled?: boolean;
-  empty?: boolean;
 }) {
   return (
     <TableRow className="border-b-0 hover:bg-transparent">
@@ -33,11 +30,7 @@ export function TableAddRow({
           type="button"
           disabled={disabled}
           onClick={onClick}
-          className={cn(
-            "button-interaction text-muted-foreground flex min-h-10 w-full items-center gap-2 rounded-control px-2 type-label",
-            "opacity-0 hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-            empty && "opacity-100",
-          )}
+          className="button-interaction flex min-h-10 w-full items-center gap-2 rounded-control px-2 type-label text-muted-foreground hover:text-foreground disabled:opacity-50"
         >
           <PlusIcon aria-hidden="true" className="size-4" />
           {label}

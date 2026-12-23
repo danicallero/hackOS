@@ -288,7 +288,6 @@ export function TemplateFieldControl({
       control = (
         <DateTimeInput
           type="date"
-          // A native date input goes blank on an ISO datetime.
           id={id}
           name={field.key}
           value={typeof value === "string" ? value.slice(0, 10) : ""}

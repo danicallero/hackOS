@@ -51,7 +51,7 @@ test("organizer schedules private challenge winners", async ({ page }, info) => 
   await expect(page.getByText("Neural Beans", { exact: true })).toBeVisible();
   const date = page.getByRole("textbox", { name: "Publish winners at", exact: true });
   await date.fill("2027-03-07");
-  await date.locator("..").locator("input[type=time]").fill("18:00");
+  await date.locator("..").locator("input[data-part=time]").fill("18:00");
   const scope = page.locator("section").filter({ has: date });
   await scope.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => publishAt).not.toBeNull();
