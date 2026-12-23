@@ -168,7 +168,10 @@ describe("closed applications (H11, H12)", () => {
     expect(container.querySelector('a[href="/my-applications/30"]')?.textContent).toContain(
       "applicationClosed",
     );
-    expect(container.textContent).toContain("Ended");
+    const closed = [...container.querySelectorAll("section")].find(
+      (section) => section.querySelector("h2")?.textContent === "closedApplications",
+    );
+    expect(closed?.textContent).toContain("Ended");
     expect(container.querySelector('a[href="/my-applications/31"]')).toBeNull();
     act(() => root.unmount());
   });
@@ -193,9 +196,10 @@ describe("open forms in waitlist mode (H11)", () => {
     container.remove();
   });
 
-  it("opens each form from its row and says when there are no places", () => {
-    const row = (id: number) => container.querySelector(`a[href="/my-applications/${id}"]`);
-    expect(row(20)?.textContent).toBe("FullwaitlistFull");
-    expect(row(21)?.textContent).toBe("Open");
+  it("says there are no places and offers the waitlist instead of applying", () => {
+    const action = (id: number) => container.querySelector(`a[href="/my-applications/${id}"]`);
+    expect(action(20)?.textContent).toBe("joinWaitlist: Full");
+    expect(container.textContent).toContain("WaitlistFull");
+    expect(action(21)?.textContent).toBe("applyNow: Open");
   });
 });
