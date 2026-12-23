@@ -1,7 +1,8 @@
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { setEventTimeZone } from "@/lib/event-time";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
@@ -22,6 +23,9 @@ vi.mock("@/lib/logistics", async (importOriginal) => {
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
+
+beforeAll(() => setEventTimeZone("Europe/Madrid"));
+afterAll(() => setEventTimeZone(null));
 
 const LIVE_CHECKBOX = '[aria-label="scheduleLiveActivityColumn"]';
 

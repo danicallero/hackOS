@@ -131,7 +131,9 @@ function ReviewStatusRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-xs", className)}>
+    <div
+      className={cn("flex flex-wrap items-center gap-x-2 gap-y-2 text-xs sm:gap-x-3", className)}
+    >
       {fmtScore(response.avg_score) && (
         <span className="text-muted-foreground shrink-0 tabular-nums">
           {t("reviewAverageScore", { score: fmtScore(response.avg_score) })}
