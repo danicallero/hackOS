@@ -18,6 +18,8 @@ stack tiene estos servicios de runtime:
 - `proxy`: Caddy interno que publica los puertos de `api`, `web` y las métricas
   del worker y reparte entre sus réplicas; permite desplegar sin corte
   ([Despliegue sin corte](#despliegue-sin-corte-1327)).
+- `render` (optional, off by default): renders campaign pieces, apart from the API
+  ([Render worker](#render-worker-optional-1420)).
 
 `minio-init` es un helper one-shot del mismo Compose para crear el bucket, la
 cuenta de servicio y la política de logos. No es un servicio de aplicación y
@@ -32,6 +34,7 @@ usan las redes necesarias para resolver (`postgres:5432`, `valkey:6379`,
 `minio:9000`) y acceder a proveedores externos. `web` sólo necesita `egress`.
 `proxy` está en `egress` y localiza allí las réplicas por los alias
 `api-replicas`, `web-replicas` y `worker-replicas`.
+`render`, when enabled, is alone on its own `internal` network.
 Por defecto todas las redes son del proyecto; el perfil opcional de ingress
 compartido se describe más abajo.
 
@@ -302,6 +305,7 @@ contenedor.
 | `worker` | base de datos, Valkey, `SSE_NAMESPACE`, auth/URLs necesarias para enlaces, almacenamiento, correo, Wallet, Live Activities (APNs) y tuning del worker |
 | `web` | sólo `API_DOMAIN`, `WEB_DOMAIN` y la configuración pública `ANDROID_APP_CERT_SHA256` |
 | `proxy` | sólo su configuración de Caddy, con `PROXY_TRUSTED_PROXIES` |
+| `render` | only `RENDER_SECRET` and `RENDER_TIMEOUT_SECONDS` |
 
 En particular, `web` nunca recibe secretos; `api` sólo recibe el remitente del
 correo (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`), nunca las credenciales SMTP; y `migrate` no recibe Valkey, S3, correo ni Wallet.
@@ -313,6 +317,7 @@ Las imágenes de aplicación son referencias fijas y completas de GHCR:
 ```text
 ghcr.io/danicallero/hackos-api:${API_IMAGE_TAG}
 ghcr.io/danicallero/hackos-web:${WEB_IMAGE_TAG}
+ghcr.io/danicallero/hackos-render:${API_IMAGE_TAG}
 ```
 
 `IMAGE_TAG` es el tag SHA del commit de release y debe ser exactamente
@@ -351,6 +356,7 @@ para picos breves, no capacidad de trabajo sostenida:
 | `api` | `2g` + `memswap_limit=3g` |
 | `worker` | `2g` + `memswap_limit=3g` |
 | `web` | `1g` + `memswap_limit=2g` |
+| `render` (optional, not in the sum) | `2g` + `memswap_limit=3g`, 2 CPUs, 512 processes |
 
 No existen `API_MEM_LIMIT` ni `WEB_MEM_LIMIT` en el contrato de despliegue. El
 perfil también fija PostgreSQL en `shared_buffers=1GB`,
@@ -443,7 +449,8 @@ misma topología prevista y documenta el rollback antes del evento.
 `.github/workflows/build.yml` clasifica los cambios antes de construir. Las
 rutas de `apps/api` construyen sólo `hackos-api`, las de `apps/web` sólo
 `hackos-web`, y `packages/shared` o los manifiestos de dependencias construyen
-ambas. Mobile y documentación no producen imágenes ni disparan un despliegue.
+ambas. `hackos-render` is built and released with `hackos-api`, under the same tag,
+and `apps/render` counts as an API change. Mobile y documentación no producen imágenes ni disparan un despliegue.
 Los archivos de runtime de `deploy/` no producen imágenes, pero en `staging`
 disparan un rollout sólo de archivos: se transfieren Compose y los scripts, se
 conservan los tags actuales de API/web y no se recrean esos contenedores. Cada
@@ -763,6 +770,33 @@ El entrypoint de `server.js` conserva además la comprobación de migraciones de
 seguridad propia de la aplicación; el servicio `migrate` sigue siendo el paso
 operativo explícito y bloquea el arranque mediante `depends_on` hasta terminar
 correctamente.
+
+## Render worker (optional, #1420)
+
+`render` draws the campaign pieces with Chromium and FFmpeg. What it does, its protocol,
+its limits and why Chrome's own sandbox is off are in
+[campaign rendering](../docs/campaign-render.md#render-worker). It is a Compose profile:
+without it, nothing here changes, not even what is pulled.
+
+To enable it on a host:
+
+1. Copy the brand folder, for example to `/srv/hackos-brand/hackudc-2027`, readable by
+   uid 1000 (`chmod -R a+rX`). It is not in the repo or in the image.
+2. In the environment file set `COMPOSE_PROFILES=render` and `HACKOS_BRAND_DIR` to that
+   folder, and `RENDER_SECRET` (`openssl rand -base64 32`) where the other secrets are.
+3. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published
+   after this service existed: older ones have no `hackos-render` image.
+
+A deployment updates it last, once the release is recorded, and an API release replaces it.
+If it does not get healthy the deployment says so and still succeeds: the rest of hackOS
+does not depend on it. A render in course is canceled when its container is replaced.
+
+To disable it, stop it first and then empty `COMPOSE_PROFILES`:
+
+```sh
+docker compose --env-file /etc/hackos/hackos.env -f /opt/hackos/docker-compose.yml \
+  --profile render rm --stop --force render
+```
 
 ## Service operations
 

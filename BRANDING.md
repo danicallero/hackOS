@@ -24,6 +24,7 @@ event's deployment must replace them with its own before going live.
 | App Store offer on the landing page (iOS visitors) | `apps/web/src/lib/env.ts` (`NEXT_PUBLIC_IOS_APP_STORE_ID`, empty turns it off) |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
+| Campaign pieces (render lab) | `apps/render/src/brand/hackudc-2027.ts`: points at the repo files above; the official logo pack, characters and illustrations stay outside git in the folder named by `HACKOS_BRAND_DIR`, which the render worker's container mounts read-only (`docs/campaign-render.md`) |
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
 Not every entry above is configurable yet: the auth and error artwork is
