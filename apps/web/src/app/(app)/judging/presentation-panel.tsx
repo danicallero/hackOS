@@ -334,6 +334,7 @@ function ProjectInfo({
                   userId={member.userId ?? undefined}
                   image={member.image}
                   className="size-6"
+                  enlarge="control"
                 />
                 {label}
               </span>

@@ -525,6 +525,7 @@ export function ProjectEditor({
                           image={member.photoUrl}
                           className="size-8"
                           decorative
+                          enlarge="control"
                         />
                       }
                       <span className="mr-auto min-w-0 flex-1 wrap-anywhere">
