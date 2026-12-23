@@ -7509,7 +7509,7 @@
   "dsPropUserAvatarId": "Fai estable a mascota dunha persoa.",
   "dsPropUserAvatarImage": "Ruta autenticada da foto, ou null para a mascota.",
   "dsPropUserAvatarDecorative": "O lector de pantalla sáltao, porque o nome xa está ao lado.",
-  "dsPropUserAvatarEnlarge": "Mostra a foto a 160 px ao pasar o punteiro, co foco ou ao tocala. control convértea nun botón; nested é para unha foto dentro da ligazón ou botón da súa fila. A mascota non se amplía nunca.",
+  "dsPropUserAvatarEnlarge": "Mostra a foto a 80 px ao pasar o punteiro, co foco ou ao tocala. control convértea nun botón; nested é para unha foto dentro da ligazón ou botón da súa fila. A mascota non se amplía nunca.",
   "dsPropUserAvatarPresence": "Presenza actual como texto; omíteo se non hai.",
   "dsPropCompanyMarkName": "Orixe das iniciais.",
   "dsPropCompanyMarkLogo": "URL do logo; null mostra as iniciais.",

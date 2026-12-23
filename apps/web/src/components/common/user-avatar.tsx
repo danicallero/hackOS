@@ -126,8 +126,9 @@ function EnlargeablePhoto({
       <PopoverContent
         role="img"
         aria-label={name}
-        side="top"
-        className="size-40 overflow-hidden rounded-full p-0"
+        // Below: the row above often holds the links and buttons of the record.
+        side="bottom"
+        className="size-20 overflow-hidden rounded-full p-0"
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {

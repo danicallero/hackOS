@@ -7509,7 +7509,7 @@
   "dsPropUserAvatarId": "Makes the mascot stable for one person.",
   "dsPropUserAvatarImage": "Authenticated photo route, or null for the mascot.",
   "dsPropUserAvatarDecorative": "Screen readers skip it, because the name is already beside it.",
-  "dsPropUserAvatarEnlarge": "Shows the photo at 160 px on hover, focus or tap. control makes it a button; nested is for a photo inside the link or button of its row. A mascot never grows.",
+  "dsPropUserAvatarEnlarge": "Shows the photo at 80 px on hover, focus or tap. control makes it a button; nested is for a photo inside the link or button of its row. A mascot never grows.",
   "dsPropUserAvatarPresence": "Current presence as text; omit when absent.",
   "dsPropCompanyMarkName": "Source of the initials.",
   "dsPropCompanyMarkLogo": "URL of the logo; null shows the initials.",

@@ -66,6 +66,21 @@ async function open(page: Page, path: string, totals = { people: 205, log: 120 }
   );
 }
 
+/** The strip under the page field, where only its focus ring paints. */
+async function ringShowsBelow(page: Page) {
+  const field = page.getByRole("navigation", { name: "Pagination" }).getByRole("textbox");
+  const strip = async () => {
+    const box = (await field.boundingBox())!;
+    const clip = { x: box.x + box.width / 2 - 5, y: box.y + box.height + 1, width: 10, height: 2 };
+    return (await page.screenshot({ clip })).toString("base64");
+  };
+  await field.blur();
+  await page.waitForTimeout(300);
+  const rest = await strip();
+  await field.focus();
+  await expect.poll(strip).not.toBe(rest);
+}
+
 for (const [name, path] of [
   ["a list paged on screen", "/users"],
   ["a list paged by the server", "/audit"],
@@ -119,6 +134,7 @@ test("typing a page goes to it, and a number past the end opens the last one", a
   const field = pager.getByRole("textbox", { name: "Page 3 of 3" });
   await expect(field).toHaveValue("3");
   await expect(field).toBeFocused();
+  await ringShowsBelow(page);
   await field.fill("1");
   await page.keyboard.press("Escape");
   await expect(field).toHaveValue("3");
@@ -156,5 +172,6 @@ test.describe("on a touch phone", () => {
         ),
       }));
       expect(row).toEqual({ overflow: 0, lines: 1 });
+      await ringShowsBelow(page);
     });
 });

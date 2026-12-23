@@ -39,9 +39,12 @@ test("a judge enlarges a member's photo with the pointer or the keyboard (H36)",
   const place = await trigger.boundingBox();
   await trigger.hover();
   await expect(large).toBeVisible();
-  await expect.poll(async () => (await large.boundingBox())?.width).toBe(160);
+  await expect.poll(async () => (await large.boundingBox())?.width).toBe(80);
   await expect(large).toBeInViewport({ ratio: 1 });
   expect(await trigger.boundingBox()).toEqual(place);
+  const gap = (await large.boundingBox())!.y - (place!.y + place!.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(8);
   await large.hover();
   await page.waitForTimeout(400);
   await expect(large).toBeVisible();

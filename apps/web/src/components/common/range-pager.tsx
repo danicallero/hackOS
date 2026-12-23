@@ -37,7 +37,7 @@ function PageField({
     if (target !== page) onPageChange(target);
   };
   return (
-    <div className="ml-auto flex items-center gap-2 type-meta whitespace-nowrap tabular-nums max-sm:gap-1">
+    <div className="ml-auto flex items-center gap-2 type-meta whitespace-nowrap tabular-nums">
       <span aria-hidden="true" className="max-sm:hidden">
         {t("pagerPage")}
       </span>

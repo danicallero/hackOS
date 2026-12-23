@@ -59,6 +59,8 @@
   &::after {
     position: absolute;
     inset: 100% 0 auto;
+    /* Under the content, so the focus ring of the page field paints over it. */
+    z-index: -1;
     height: var(--pager-edge);
     background: inherit;
     content: "";
