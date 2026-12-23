@@ -192,5 +192,9 @@
   "translateAgain": "Translate again",
   "translationReplaces": "Replaces",
   "translationOriginal": "{language}, original",
-  "couldNotApproveTranslation": "Could not approve the translation."
+  "couldNotApproveTranslation": "Could not approve the translation.",
+  "apiError_unsubscribe_link_invalid": "This unsubscribe link isn't valid. You can turn promotional email off in your notification settings.",
+  "promotionalMail": "Promotional email",
+  "promotionalMailLabel": "News and other activities from the organizers",
+  "promotionalMailHint": "This does not change email about your account, your application or the event."
 }
