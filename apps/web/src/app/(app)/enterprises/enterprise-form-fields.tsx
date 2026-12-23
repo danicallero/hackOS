@@ -91,7 +91,7 @@ export function EnterpriseProfileFields({ form }: { form: EnterpriseForm }) {
   const { t } = useLocale();
   return (
     <>
-      <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
+      <div className="grid items-start gap-(--space-within-section) sm:grid-cols-2">
         <FormField
           control={form.control}
           name="name"

@@ -75,7 +75,7 @@ export function HoursEditor({
       })
     : null;
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {/* Applies at once (docs/ui-standard.md §4). */}
       <div>
         <SwitchRow
@@ -86,7 +86,7 @@ export function HoursEditor({
           onCheckedChange={(only) => void replace(schedule.windows, only)}
         />
       </div>
-      <div className="space-y-3 border-t pt-(--page-section-gap)">
+      <div className="space-y-3 border-t pt-(--space-within-section)">
         <div className="flex min-h-control items-center justify-between gap-3">
           <p className="text-sm">
             <span className="block font-medium">{status}</span>

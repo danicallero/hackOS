@@ -29,7 +29,8 @@ const css = [
 const all = (pattern: RegExp) => [...new Set([...css.matchAll(pattern)].map((match) => match[1]))];
 
 const defined = all(/^\s*(--[a-z0-9-]+):/gm);
-const scale = /^--(?:space|page|editor|modal|control|target|shell|radius|shadow|z|motion|ease|tv)-/;
+const scale =
+  /^--(?:space|page|column|editor|modal|control|target|shell|radius|shadow|z|motion|ease|tv)-/;
 
 const sizes = [
   ...[...RHYTHM, ...CONTROLS, ...WIDTHS].map((row) => row.token),

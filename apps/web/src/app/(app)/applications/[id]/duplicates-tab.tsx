@@ -216,7 +216,7 @@ export function DuplicatesTab({
     : null;
 
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <section className="space-y-3">
         <h2 className="type-subheading">{t("duplicateCandidatesHeading")}</h2>
         <DataTable
@@ -521,7 +521,7 @@ function ComparePanel({
         </div>
       }
     >
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
           {pair.map((response, index) => (
             <div key={response.id} className="flex min-w-0 items-baseline gap-2">

@@ -282,11 +282,15 @@ export function EditCard({
           />
         }
       >
-        <form noValidate onSubmit={(event) => void onSubmit(event)}>
+        <form
+          noValidate
+          className="space-y-(--page-section-gap)"
+          onSubmit={(event) => void onSubmit(event)}
+        >
           {tab === "content" && (
-            <div>
+            <div className="space-y-(--page-section-gap)">
               {generalDisabled ? (
-                <div className="space-y-(--page-section-gap) py-6">
+                <div className="space-y-(--space-within-section)">
                   <div className="flex items-start gap-3">
                     <Alert className="min-w-0 flex-1">{t("publicContentFrozenDesc")}</Alert>
                     {history}
@@ -315,7 +319,7 @@ export function EditCard({
                       </>
                     }
                   >
-                    <div className="space-y-(--page-section-gap)">
+                    <div className="space-y-(--space-within-section)">
                       <MultilingualInput
                         label={t("descriptionLabel")}
                         textarea
@@ -356,7 +360,7 @@ export function EditCard({
           {tab === "reviews" && <ChallengeReviewsSection challengeId={challenge.id} />}
 
           {tab === "winners" && (
-            <div>
+            <div className="space-y-(--page-section-gap)">
               <WinnersCard challengeId={challenge.id} />
               {canAdmin && <WinnerPublication challengeId={challenge.id} />}
             </div>

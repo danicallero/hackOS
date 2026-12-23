@@ -7002,6 +7002,7 @@
   "dsRulePropertyHomeDont": "An Edit dialog or a tab that only holds simple fields.",
   "dsPropSaveBarForm": "Id of the form it submits, when the bar has to go after more content.",
   "dsPropTextFormClosesOnLeave": "Closes the editor when focus leaves and nothing changed. A changed draft stays open.",
+  "dsUseSpaceColumn": "Between columns side by side.",
   "designSystemSecPreview": "In context",
   "designSystemSecVariants": "Variants and sizes",
   "designSystemSecStates": "States",

@@ -92,7 +92,7 @@ export function IndexSpecimen() {
           />
         }
       />
-      <TabsContent value={subset}>
+      <TabsContent value={subset} className="space-y-(--space-within-section)">
         <ListToolbar
           search={{ label: t("designSystemSampleSearch"), value: query, onValueChange: setQuery }}
           filters={[
@@ -230,7 +230,7 @@ export function InboxSpecimen() {
     toast.success(t("designSystemSampleResolved"), { undo: () => reopen(request.id) });
   };
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         headingLevel={2}
         reserveNavigation={false}

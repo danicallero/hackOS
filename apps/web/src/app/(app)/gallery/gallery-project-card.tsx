@@ -18,7 +18,7 @@ import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 
 export const GALLERY_GRID =
-  "grid items-start gap-(--page-section-gap) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+  "grid items-start gap-(--space-within-section) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
 /** H18, H60 */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {

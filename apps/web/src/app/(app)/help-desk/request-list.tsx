@@ -296,7 +296,7 @@ export function RequestTable({
         />
       )}
       renderDetail={(request) => (
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           {audience === "helper" ? (
             <SplitViewHeader
               title={request.requester?.displayName ?? t("helpDeskRemovedAccount")}
@@ -405,7 +405,7 @@ export function RequestDetail({
     },
   ];
   return (
-    <article className="space-y-(--page-section-gap)">
+    <article className="space-y-(--space-within-section)">
       <div className="space-y-3">
         <RequestStatus request={request} />
         <Markdown>{request.description}</Markdown>

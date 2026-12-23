@@ -67,7 +67,7 @@ export function ActivityDetail({
     .filter(Boolean)
     .join(", ");
   return (
-    <div className="space-y-(--page-section-gap) text-sm">
+    <div className="space-y-(--space-within-section) text-sm">
       <div className="space-y-2">
         <ActivityStatus item={item} />
         {scheduleTypeMeta(item.type, t) && (

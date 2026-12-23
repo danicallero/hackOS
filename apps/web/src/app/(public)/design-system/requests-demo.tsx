@@ -116,7 +116,7 @@ export function RequestsDemo({
       }
       renderItem={(request) => <RequestItem request={request} status={status(request)} />}
       renderDetail={(request) => (
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <RequestHeader request={request} actions={actions(request, () => held.hold(request))} />
           <p className="max-w-prose text-sm text-pretty">{request.body}</p>
         </div>

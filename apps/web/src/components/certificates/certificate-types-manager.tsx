@@ -334,10 +334,10 @@ function DefinitionEditor({
         id={FORM_ID}
         noValidate
         onSubmit={(event) => void save(event)}
-        className="space-y-(--page-section-gap)"
+        className="space-y-(--space-within-section)"
       >
         {error && <ContextualError message={error} />}
-        <fieldset disabled={pending} className="grid min-w-0 gap-(--page-section-gap)">
+        <fieldset disabled={pending} className="grid min-w-0 gap-(--space-within-section)">
           <h3 className="type-subheading text-muted-foreground">{t("certificateEditorWording")}</h3>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SegmentedControl

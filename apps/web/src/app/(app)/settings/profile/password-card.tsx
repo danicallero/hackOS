@@ -141,7 +141,7 @@ export function PasswordRow() {
             noValidate
             id="change-password-form"
             onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-(--page-section-gap)"
+            className="space-y-(--space-within-section)"
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <PasswordField

@@ -120,7 +120,7 @@ export function PendingRemovalScreen({
         as="section"
         padding="spacious"
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-(--page-section-gap) shadow-floating"
+        className="w-full max-w-lg space-y-(--space-within-section) shadow-floating"
       >
         <div className="space-y-2">
           <p className="text-primary type-subheading">hackOS</p>

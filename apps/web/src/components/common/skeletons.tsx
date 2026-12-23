@@ -33,7 +33,7 @@ export function SkeletonRegion({
   return (
     <div role="status" aria-busy="true" className={cn("loading-delayed", className)}>
       <span className="sr-only">{t("loading")}</span>
-      <div aria-hidden="true" className="space-y-(--page-section-gap)">
+      <div aria-hidden="true" className="space-y-(--space-within-section)">
         {children}
       </div>
     </div>
@@ -150,7 +150,7 @@ export function SkeletonRecord({ aside = true }: { aside?: boolean }) {
         <SkeletonPageHeader context />
         <div
           className={cn(
-            "grid gap-(--page-section-gap)",
+            "grid gap-x-(--column-gap) gap-y-(--page-section-gap)",
             aside && "lg:grid-cols-[minmax(0,760px)_360px]",
           )}
         >

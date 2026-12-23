@@ -156,7 +156,7 @@ export function CertificatesPanel({
   );
 
   const body = (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
           <SelectTrigger aria-label={t("language")} className="w-44">

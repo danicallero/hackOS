@@ -140,7 +140,7 @@ export function TrackTiming({
           </Button>
         }
       >
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <section className="space-y-3">
             <div>
               <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
@@ -196,7 +196,7 @@ export function TrackTiming({
           {timing && (
             <section className="space-y-3 border-t pt-4">
               <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
-              <dl className="grid gap-x-(--page-section-gap) gap-y-3 text-sm sm:grid-cols-2">
+              <dl className="grid gap-x-(--space-within-section) gap-y-3 text-sm sm:grid-cols-2">
                 {timing.observed_presentation_minutes !== null && (
                   <div>
                     <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>

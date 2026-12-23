@@ -395,7 +395,7 @@ function PeopleSection({ start, prominent }: { start: number; prominent?: boolea
 
 function SectionsGuideline({ cards = false }: { cards?: boolean }) {
   return (
-    <div className="w-full space-y-(--page-section-gap)">
+    <div className="w-full space-y-(--space-within-section)">
       {[0, 2].map((start) =>
         cards ? (
           <Surface key={start}>

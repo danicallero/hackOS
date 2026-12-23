@@ -131,7 +131,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
         key={shown.id}
         className={
           shown.id === "account" || shown.id === "wallet"
-            ? "@3xl/settings:grid @3xl/settings:grid-cols-2 @3xl/settings:gap-(--page-section-gap) @3xl/settings:space-y-0"
+            ? "@3xl/settings:grid @3xl/settings:grid-cols-2 @3xl/settings:gap-x-(--column-gap) @3xl/settings:gap-y-(--space-within-section) @3xl/settings:space-y-0"
             : undefined
         }
       >
@@ -166,8 +166,8 @@ function ProfilePart({
       data-enter=""
       className={
         wide
-          ? "min-w-0 space-y-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0 @3xl/settings:col-span-2"
-          : "min-w-0 space-y-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0"
+          ? "min-w-0 space-y-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0 @3xl/settings:col-span-2"
+          : "min-w-0 space-y-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0"
       }
     >
       {title && (

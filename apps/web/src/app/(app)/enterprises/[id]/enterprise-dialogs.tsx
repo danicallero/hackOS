@@ -126,7 +126,7 @@ export function EnterpriseDialog({
           id="enterprise-dialog"
           onSubmit={submit}
           noValidate
-          className="space-y-(--page-section-gap) pb-1"
+          className="space-y-(--space-within-section) pb-1"
         >
           {kind === "description" && <EnterpriseDescriptionField control={form.control} />}
           {kind === "logo" && (

@@ -366,7 +366,7 @@ export function GrantRulesPanel({
             noValidate
             id="grant-rule-form"
             onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-(--page-section-gap)"
+            className="space-y-(--space-within-section)"
           >
             <RowGroup>
               <RuleSelectField

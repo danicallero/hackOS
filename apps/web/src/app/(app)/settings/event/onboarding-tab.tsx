@@ -150,7 +150,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
               <Row>
                 <fieldset
                   disabled={!item.enabled}
-                  className="flex flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3"
+                  className="flex flex-wrap gap-x-(--space-within-section) gap-y-2 py-3"
                 >
                   <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
                     {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}

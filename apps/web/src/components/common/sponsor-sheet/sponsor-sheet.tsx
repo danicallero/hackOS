@@ -261,7 +261,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     ));
 
   return (
-    <div className="min-w-0 space-y-(--page-section-gap)">
+    <div className="min-w-0 space-y-(--space-within-section)">
       {header?.(actions, !failure && addButton)}
       {notice}
       {failure ?? (

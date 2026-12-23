@@ -22,7 +22,7 @@ export function ConfigForm({
 }) {
   return (
     <form onSubmit={onSubmit} noValidate className="min-w-0">
-      <div className="space-y-(--page-section-gap)">{children}</div>
+      <div className="space-y-(--space-within-section)">{children}</div>
       <ContextualSaveBar
         dirty={dirty}
         pending={pending}

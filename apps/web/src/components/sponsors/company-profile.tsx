@@ -174,7 +174,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
         className={cn(
           "relative z-raised min-w-0",
           showTwoColumns
-            ? "grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+            ? "grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
             : "space-y-(--page-section-gap)",
         )}
       >

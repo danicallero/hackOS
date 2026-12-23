@@ -685,7 +685,7 @@ export function ScheduleFormModal({
       hidden={section !== name}
       className="outline-none"
     >
-      <div className="space-y-(--page-section-gap)">{children}</div>
+      <div className="space-y-(--space-within-section)">{children}</div>
     </section>
   );
 
@@ -721,7 +721,7 @@ export function ScheduleFormModal({
       }
     >
       <div hidden={section !== null}>
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <RowGroup>
             <div className="pr-2 pl-4">
               <div className="flex items-center gap-2">

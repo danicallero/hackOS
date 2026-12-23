@@ -62,7 +62,8 @@ pnpm dlx shadcn@latest add <name> -y
 
 Layout spacing uses tokens, not scale utilities: `space-y-(--page-section-gap)`
 between page sections (`PageLayout` already applies it), `space-y-(--space-within-section)`
-inside one, `gap-(--space-related)` between related controls. `pnpm check:patterns`
+inside one, `gap-x-(--column-gap)` between columns, `gap-(--space-related)` between
+related controls. `pnpm check:patterns`
 rejects `space-y-`/`gap-` 5, 6, 8, 10, 12, 1.5, 2.5 and arbitrary values in `app/` and
 `components/` (the TV and design-system surfaces and the wordmark are exempt); see
 `docs/design-web.md` § Web tokens.

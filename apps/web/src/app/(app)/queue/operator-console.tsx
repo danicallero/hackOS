@@ -125,9 +125,9 @@ export function QueueOperatorConsole({
   ];
 
   return (
-    <div className="flex flex-col gap-(--page-section-gap)">
+    <div className="flex flex-col gap-(--space-within-section)">
       <LiveBar connected={connected} hasConnected={hasConnected} action={toolbar}>
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
               <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
@@ -149,7 +149,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -175,7 +175,7 @@ export function QueueOperatorConsole({
             </LinkButton>
           }
         >
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {pausedRooms.map((room) => (
               <RoomLane
                 key={room.room.id}

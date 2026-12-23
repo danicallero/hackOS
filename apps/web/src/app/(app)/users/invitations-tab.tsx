@@ -253,7 +253,7 @@ export function InvitationsScreen({
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader title={t("users")} nav={nav} primaryAction={inviteDialog} />
       <ListToolbar
         search={{
@@ -457,7 +457,7 @@ export function InvitationsScreen({
         }
       >
         {selected && (
-          <div className="space-y-(--page-section-gap)">
+          <div className="space-y-(--space-within-section)">
             <PropertyList
               title={selected.source === "email" ? labelOf(selected) : t("inviteLink")}
               fold={false}

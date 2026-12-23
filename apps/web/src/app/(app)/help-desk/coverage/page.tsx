@@ -114,7 +114,7 @@ export function NowSection({ report }: { report: CoverageReport }) {
         </time>
       }
     >
-      <dl className="grid items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-2">
+      <dl className="grid items-start gap-x-(--space-within-section) gap-y-(--space-within-section) sm:grid-cols-2">
         <div className="space-y-1">
           <dt className="type-label">{t("helpDeskScheduledCount")}</dt>
           <dd className="type-figure">{scheduled}</dd>
@@ -178,7 +178,7 @@ function TimelineSection({
       }
     >
       {days.length ? (
-        <div className="grid min-w-0 items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="grid min-w-0 items-start gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[minmax(0,1fr)_16rem]">
           <CoverageTimeline
             days={days}
             stepMinutes={report.stepMinutes}

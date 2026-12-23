@@ -7002,6 +7002,7 @@
   "dsRulePropertyHomeDont": "Un diálogo Editar o una pestaña que solo tiene campos sencillos.",
   "dsPropSaveBarForm": "Id del formulario que envía, cuando la barra tiene que ir después de más contenido.",
   "dsPropTextFormClosesOnLeave": "Cierra el editor al salir del campo si no hay cambios. Con cambios, se queda abierto.",
+  "dsUseSpaceColumn": "Entre columnas, una al lado de otra.",
   "designSystemSecPreview": "En contexto",
   "designSystemSecVariants": "Variantes y tamaños",
   "designSystemSecStates": "Estados",

@@ -200,10 +200,10 @@ export default function TvControlPage() {
         }
       />
 
-      <div className="flex flex-col gap-(--page-section-gap)">
+      <div className="flex flex-col gap-(--space-within-section)">
         <LiveBar connected={connected} hasConnected={hasConnected}>
           {current && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
               <span className="text-muted-foreground">
                 {t(isManuallySelected ? "sourceManual" : "sourceDefault")}
@@ -222,7 +222,7 @@ export default function TvControlPage() {
           )}
         </LiveBar>
 
-        <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
           <Lane>
             <LaneSection title={t("displayMode")}>
               <RadioGroup
@@ -309,7 +309,7 @@ export default function TvControlPage() {
             {/* "live" is a placeholder until the stored mode arrives (H72). */}
             {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
-                <div className="grid gap-(--page-section-gap) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid gap-x-(--column-gap) gap-y-(--space-within-section) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <LiveSettings value={liveConfig} onChange={setLiveConfig} />
                   <div className="xl:pt-3">
                     <LiveModePreview config={liveConfig} />

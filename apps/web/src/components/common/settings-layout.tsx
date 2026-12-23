@@ -39,7 +39,7 @@ export function SettingsNav({
   const showGroupLabels = groups.length > 1;
   return (
     <nav aria-label={label} className={cn("min-w-0", className)}>
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         {groups.map((group) => (
           <SettingsNavSection
             key={group.id}
@@ -151,7 +151,7 @@ export function SettingsLayout({
       />
       <div
         className={cn(
-          "grid min-w-0 gap-(--page-section-gap)",
+          "grid min-w-0 gap-x-(--column-gap) gap-y-(--space-within-section)",
           withNav && "lg:grid-cols-[13.75rem_minmax(0,1fr)]",
         )}
       >
@@ -188,8 +188,8 @@ export function AnnotatedSection({ title, children }: { title?: ReactNode; child
       aria-labelledby={title ? id : undefined}
       data-enter=""
       className={cn(
-        "grid min-w-0 gap-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0",
-        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-(--page-section-gap)",
+        "grid min-w-0 gap-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0",
+        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-x-(--column-gap)",
       )}
     >
       {title ? (
@@ -213,5 +213,5 @@ export function SettingsSections({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("space-y-(--page-section-gap)", className)}>{children}</div>;
+  return <div className={cn("space-y-(--space-within-section)", className)}>{children}</div>;
 }

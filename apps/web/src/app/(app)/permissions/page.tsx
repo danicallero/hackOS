@@ -249,7 +249,7 @@ function PermissionsPageContent() {
             noValidate
             id="create-role-form"
             onSubmit={form.handleSubmit(onCreate)}
-            className="space-y-(--page-section-gap)"
+            className="space-y-(--space-within-section)"
           >
             <FormField
               control={form.control}

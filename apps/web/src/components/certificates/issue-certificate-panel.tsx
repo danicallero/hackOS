@@ -182,7 +182,7 @@ function IssueForm({
           id={FORM_ID}
           noValidate
           onSubmit={(event) => void submit(event)}
-          className="space-y-(--page-section-gap)"
+          className="space-y-(--space-within-section)"
         >
           {error && <ContextualError message={error} />}
           {Boolean(types.error) && (
@@ -192,7 +192,7 @@ function IssueForm({
               onRetry={types.reload}
             />
           )}
-          <fieldset disabled={pending} className="space-y-(--page-section-gap)">
+          <fieldset disabled={pending} className="space-y-(--space-within-section)">
             <div className="grid content-start gap-2">
               <Label htmlFor="issue-certificate-type" required>
                 {t("certificateType")}
@@ -307,7 +307,7 @@ function IssueForm({
               </div>
             )}
             {identity && (
-              <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
+              <div className="grid items-start gap-x-4 gap-y-(--space-within-section) sm:grid-cols-2">
                 <div className="grid content-start gap-2">
                   <Label htmlFor="issue-document-kind">{t("certificateDocumentKind")}</Label>
                   <Select
@@ -342,7 +342,7 @@ function IssueForm({
                 </div>
               </div>
             )}
-            <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
+            <div className="grid items-start gap-x-4 gap-y-(--space-within-section) sm:grid-cols-2">
               <div className="grid content-start gap-2">
                 <Label htmlFor="issue-certificate-language" required>
                   {t("language")}

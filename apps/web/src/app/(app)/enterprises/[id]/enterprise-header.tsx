@@ -53,7 +53,7 @@ export function EnterpriseHeader({
     </StatusBadge>
   );
   return (
-    <div className="grid items-start gap-x-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-x-(--column-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <CompanyRecordHeader
         company={{
           name: enterprise.name,

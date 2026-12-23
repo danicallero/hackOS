@@ -49,8 +49,8 @@ Common to all:
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
-  16 → content. Every gap between page sections is the one `--page-section-gap`
-  (16 px, `surfaces.css`); pages add no margins of their own.
+  16 → content. Sections are 24 px apart (`--page-section-gap`) and columns 32 px
+  (`--column-gap`), both in `surfaces.css`; pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
@@ -91,7 +91,9 @@ view row, one row of controls. Below 768 px:
 - Header and section actions stay on their title's row. `PageHeader` and
   `PageSection` turn labels into icons, secondary actions first
   (`useCompactActions`), so every action there has an icon before its label. Only
-  when icons do not fit either do they take a row, with their labels.
+  when icons do not fit either do they take a row, with their labels. A
+  `PageSection` does the same in a narrow column at any width, so the rules of
+  side-by-side columns stay level.
 - The header holds what people open the record for. A rare command (delete, return
   to the team) is a text button at the foot of the record.
 - The facts of a row wrap on one line (`MobileRow`, `MobileLinkRow`), never one

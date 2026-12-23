@@ -3,7 +3,8 @@
   --page-width-reading: 56rem;
   --page-width-record: 47.5rem;
   --page-width-form: 40rem;
-  --page-section-gap: 1rem;
+  --page-section-gap: 1.5rem;
+  --column-gap: 2rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
   --editor-width-expanded: 56rem;
@@ -11,6 +12,12 @@
   --modal-width-md: 32rem;
   --modal-width-lg: 42rem;
   --modal-width-xl: 56rem;
+}
+
+/* A page mixes sections with blocks that belong together, such as the filters and their table. */
+[data-page-layout] > [data-page-section]:not(:last-child),
+[data-page-layout] > :not([data-slot="page-header"]):has(+ [data-page-section]) {
+  margin-block-end: var(--page-section-gap);
 }
 
 .form-action-footer {

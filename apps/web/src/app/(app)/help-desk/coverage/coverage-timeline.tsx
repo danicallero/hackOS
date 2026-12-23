@@ -30,7 +30,7 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 type-meta">
+      <figcaption className="flex flex-wrap items-center gap-x-(--space-within-section) gap-y-1 type-meta">
         <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}

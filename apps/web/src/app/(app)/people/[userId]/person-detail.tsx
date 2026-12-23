@@ -201,7 +201,7 @@ function PersonProfileHeader({
 }) {
   const { t } = useLocale();
   return (
-    <header className="space-y-(--page-section-gap)">
+    <header className="space-y-(--space-within-section)">
       <PageTitle title={entry.displayName} />
       <BackRow>
         {context}
@@ -327,7 +327,7 @@ export function PersonProfile({
         />
       }
     >
-      <div className="mx-auto grid w-full max-w-xl min-w-0 gap-(--page-section-gap)">
+      <div className="mx-auto w-full max-w-xl min-w-0 space-y-(--page-section-gap)">
         {note}
         {companies.length > 0 && (
           <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>

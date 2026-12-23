@@ -30,7 +30,12 @@ export const RHYTHM: readonly TokenUse[] = [
     utility: "gap-(--space-within-section)",
     use: "dsUseSpaceWithin",
   },
-  { token: "--page-section-gap", utility: "gap-(--page-section-gap)", use: "dsUseSpaceSection" },
+  {
+    token: "--page-section-gap",
+    utility: "space-y-(--page-section-gap)",
+    use: "dsUseSpaceSection",
+  },
+  { token: "--column-gap", utility: "gap-x-(--column-gap)", use: "dsUseSpaceColumn" },
 ];
 
 export const CONTROLS: readonly TokenUse[] = [
@@ -140,6 +145,22 @@ function RhythmSample({ token }: { token: string }) {
         <SampleField label="name" value={person.name} />
         <StackedGap length={length} />
         <SampleField label="email" value={person.email} />
+      </div>
+    );
+  if (token === "--column-gap")
+    return (
+      <div className="flex w-full max-w-md pt-5">
+        <div className="min-w-0 flex-1">
+          <PageSection prominent title={t("designSystemSampleTeam")}>
+            <p className="text-sm">{person.name}</p>
+          </PageSection>
+        </div>
+        <BesideGap length={length} />
+        <div className="min-w-0 flex-1">
+          <PageSection prominent title={t("projects")}>
+            <p className="text-sm">Open Campus</p>
+          </PageSection>
+        </div>
       </div>
     );
   return (

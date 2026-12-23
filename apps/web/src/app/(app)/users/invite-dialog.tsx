@@ -304,7 +304,7 @@ export function InviteUserDialog({
           )}
         </div>
       ) : (
-        <div ref={body} className="space-y-(--page-section-gap)">
+        <div ref={body} className="space-y-(--space-within-section)">
           {!sponsorOnly && (
             <RadioGroup
               label={t("inviteUser")}

@@ -191,7 +191,7 @@ export function HelpDeskSectionHeader({
   const { t } = useLocale();
   const _isMobile = useIsMobile();
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
