@@ -132,8 +132,8 @@ template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
   `canceled`. The exit code is 0 only when every file was rendered.
 - **Ctrl+C**, SIGTERM and SIGHUP stop the renders in course with all their processes, start
   no more, and still write the manifest.
-- **`--concurrency`** goes from 1 (default) to 3. On a laptop with 8 threads, three 1080p
-  videos of 4 s took 55 s and 1.0 GB one by one, and 35 s and 1.8 GB at the same time.
+- **`--concurrency`** goes from 1 (default) to 3. On 5 threads of a laptop, three videos
+  of 4 s took 55 s and 1.0 GB one by one, and 35 s and 1.8 GB at the same time.
   HyperFrames keeps one video at a time per user account by itself; above 1 the batch turns
   that queue off, because waiting in it would use up the timeout.
 
