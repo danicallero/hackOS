@@ -1,3 +1,5 @@
+import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
+import type { CampaignInputProblem } from "./campaign-templates.js";
 import { LANGS, type Language } from "./locale.js";
 
 /** #1420: the campaign contract shared by the API and the web. */
@@ -113,6 +115,80 @@ export interface CampaignAsset {
 export interface CampaignAssetPage {
   items: CampaignAsset[];
   total: number;
+}
+
+/** `queued` and `running` are pending; the other three are final. */
+export const CAMPAIGN_RENDER_STATUSES = [
+  "queued",
+  "running",
+  "succeeded",
+  "failed",
+  "canceled",
+] as const;
+
+export type CampaignRenderStatus = (typeof CAMPAIGN_RENDER_STATUSES)[number];
+
+/** Renders one person can have pending at the same time; everything of one version is 36. */
+export const CAMPAIGN_RENDER_MAX_PENDING = 72;
+
+/** One file of one version of a piece, from the moment it is asked for. */
+export interface CampaignRender {
+  id: number;
+  campaignId: number;
+  pieceId: number;
+  /** The version it is made from. */
+  version: number;
+  template: { id: string; version: number };
+  language: Language;
+  format: CampaignFormatId;
+  output: CampaignRenderOutput;
+  status: CampaignRenderStatus;
+  /** From 0 to 100. */
+  progress: number;
+  /**
+   * A reason of `ERROR_REASONS`, with its `apiError_` copy: why it failed or was canceled, or
+   * what a queued one is waiting for. Null when there is nothing to say.
+   */
+  error: string | null;
+  /** The generated file; null until there is one, or once it is deleted. */
+  assetId: number | null;
+  /** Who asked for it. */
+  author: CampaignAuthor | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface CampaignRenderPage {
+  items: CampaignRender[];
+  total: number;
+}
+
+/** What `EVENTS.CAMPAIGN_RENDER_CHANGED` carries: never text or names. */
+export interface CampaignRenderChange {
+  campaignId: number;
+  renders: Pick<CampaignRender, "id" | "pieceId" | "status" | "progress" | "error" | "assetId">[];
+}
+
+/** Why a version cannot be rendered in a language (`details.problems`). */
+export interface CampaignRenderProblem {
+  language: Language;
+  /** `language` when the version has no variant in it; `name` is then null. */
+  part: "language" | "field" | "image";
+  name: string | null;
+  reason:
+    | CampaignInputProblem["reason"]
+    /** The image is not a file of this campaign. */
+    | "not_found"
+    /** It is a video. */
+    | "not_image"
+    /** It was rendered from a piece, which could reveal what this one does not declare. */
+    | "not_uploaded"
+    | "too_many_pixels"
+    /** It tells a result or a name that is not public (H18, H60). */
+    | "not_public";
+  max?: number;
+  allowed?: readonly string[];
 }
 
 /**

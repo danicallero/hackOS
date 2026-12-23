@@ -403,6 +403,9 @@ export async function scrubRelationships(
   await client.query(`UPDATE campaign_assets SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
+  await client.query(`UPDATE campaign_renders SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

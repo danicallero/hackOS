@@ -10,7 +10,7 @@ export const AUTHOR_COLUMNS =
   "author.id IS NOT NULL AS has_author, author.name AS author_name, author.surname AS author_surname";
 
 /** H54: no name from the moment the account is being removed. */
-export const joinAuthor = (table: "v" | "a") =>
+export const joinAuthor = (table: "v" | "a" | "r") =>
   `LEFT JOIN users author ON author.id = ${table}.created_by
     AND author.account_state = 'active' AND author.anonymized_at IS NULL`;
 

@@ -198,6 +198,7 @@ export const AUDIT_ENTITIES = {
   campaign: "auditEntityCampaign",
   campaign_asset: "auditEntityCampaignAsset",
   campaign_piece: "auditEntityCampaignPiece",
+  campaign_render: "auditEntityCampaignRender",
   certificate_approval: "auditEntityCertificateApproval",
   certificate_export: "auditEntityCertificateExport",
   certificate_settings: "auditEntityCertificateSettings",

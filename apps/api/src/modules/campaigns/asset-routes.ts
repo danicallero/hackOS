@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { sendCampaignFile } from "./asset-files.js";
 import { deleteAsset, getStoredAsset, listAssets, setAssetStatus, uploadAsset } from "./assets.js";
+import { assertStillPublic } from "./renders.js";
 import { actorOf, canRead, canWrite } from "./route-access.js";
 import { assetParams, campaignListQuery, campaignParams } from "./schemas.js";
 
@@ -63,11 +64,14 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         params: assetParams,
         summary: "Download an image or video",
         description:
-          "The bytes as they were stored, after checking access on this request. Always sent as an attachment with its checked type, which still shows in `<img>` and `<video>`. A single `Range` answers 206, so a video can be played from any point (#1420).",
+          "The bytes as they were stored, after checking access on this request. Always sent as an attachment with its checked type, which still shows in `<img>` and `<video>`. A single `Range` answers 206, so a video can be played from any point. A rendered file that shows a result or a name answers 409 `campaign_result_not_public` while it is not public (H18, H60, #1420).",
       },
     },
-    async (req, reply) =>
-      sendCampaignFile(req, reply, await getStoredAsset(actorOf(req), req.params)),
+    async (req, reply) => {
+      const file = await getStoredAsset(actorOf(req), req.params);
+      await assertStillPublic(file.asset);
+      return sendCampaignFile(req, reply, file);
+    },
   );
 
   r.post(

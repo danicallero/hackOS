@@ -504,6 +504,29 @@ Table campaign_pieces {
   }
 }
 
+Table campaign_renders {
+  asset_id integer [unique]
+  attempts smallint [not null, default: `0`]
+  campaign_id integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  error text
+  event_key text [not null, default: `current_edition()`]
+  finished_at "timestamp with time zone"
+  format text [not null]
+  id integer [pk, increment, not null]
+  language text [not null]
+  lease_token uuid
+  leased_until "timestamp with time zone"
+  made_with jsonb
+  next_attempt_at "timestamp with time zone" [not null, default: `now()`]
+  output text [not null]
+  progress smallint [not null, default: `0`]
+  started_at "timestamp with time zone"
+  status text [not null, default: `'queued'::text`]
+  version_id integer [not null]
+}
+
 Table campaigns {
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
@@ -2114,6 +2137,11 @@ Ref: campaign_piece_versions.piece_id > campaign_pieces.id
 Ref: campaign_piece_versions.template_id > campaign_pieces.template_id
 Ref: campaign_pieces.campaign_id > campaigns.id
 Ref: campaign_pieces.event_key > editions.event_key
+Ref: campaign_renders.asset_id > campaign_assets.id
+Ref: campaign_renders.campaign_id > campaigns.id
+Ref: campaign_renders.created_by > users.id
+Ref: campaign_renders.event_key > editions.event_key
+Ref: campaign_renders.version_id > campaign_piece_versions.id
 Ref: campaigns.created_by > users.id
 Ref: campaigns.event_key > editions.event_key
 Ref: certificate_approvals.approved_by > users.id

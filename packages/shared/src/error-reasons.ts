@@ -175,6 +175,27 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
   /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
+  /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
+  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  /** 409: this version was written for another version of its template (#1420). */
+  CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
+  /** 400: no template has the id this piece names (#1420). */
+  CAMPAIGN_TEMPLATE_UNKNOWN: "campaign_template_unknown",
+  /** 400: `details.problems` says what to fix, by language and field (#1420). */
+  CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
+  /** 404: no such render in this campaign (#1420). */
+  CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
+  /** 409: it already ended, so there is nothing to cancel (#1420). */
+  CAMPAIGN_RENDER_FINISHED: "campaign_render_finished",
+  /** 409: the caller has too many renders pending, up to `details.limit` (#1420). */
+  CAMPAIGN_RENDER_LIMIT: "campaign_render_limit",
+  /** 503: this deployment has no render worker; `details.missing` names the variables (#1420). */
+  CAMPAIGN_RENDER_NOT_CONFIGURED: "campaign_render_not_configured",
+  /** The next four are the `error` of a render, never an API answer (#1420). */
+  CAMPAIGN_RENDER_UNAVAILABLE: "campaign_render_unavailable",
+  CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
+  CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
+  CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

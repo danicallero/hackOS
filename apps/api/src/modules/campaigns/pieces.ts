@@ -17,6 +17,7 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
+import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type {
   CampaignListQuery,
   CreatePieceInput,
@@ -101,7 +102,7 @@ function presentSummary(row: VersionSummaryRow): CampaignPieceVersionSummary {
   };
 }
 
-async function findPiece(
+export async function findPiece(
   db: Queryable,
   campaignId: number,
   pieceId: number,
@@ -113,7 +114,7 @@ async function findPiece(
   return presentPiece(rows[0]);
 }
 
-async function findVersion(
+export async function findVersion(
   db: Queryable,
   pieceId: number,
   number: number,
@@ -247,10 +248,14 @@ export async function createPiece(
   });
 }
 
-function assertCanSave(piece: CampaignPiece, basedOn: number): void {
+export function assertPieceActive(piece: CampaignPiece): void {
   if (piece.status === "archived") {
     throw new ConflictError("Piece is archived", { code: ERROR_REASONS.CAMPAIGN_PIECE_ARCHIVED });
   }
+}
+
+function assertCanSave(piece: CampaignPiece, basedOn: number): void {
+  assertPieceActive(piece);
   if (piece.latestVersion !== basedOn) {
     throw new ConflictError("The piece has another version since the one being edited", {
       code: ERROR_REASONS.CAMPAIGN_PIECE_CHANGED,
@@ -307,10 +312,18 @@ export async function setPieceStatus(
   { id: campaignId, pieceId }: PieceParams,
   status: CampaignStatus,
 ): Promise<CampaignPiece> {
-  return withTransaction(async (client) => {
+  let canceled: number[] = [];
+  const piece = await withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, campaignId);
     const before = await findPiece(client, campaignId, pieceId);
     if (before.status === status) return before;
+    if (status === "archived") {
+      canceled = await cancelPendingRenders(
+        client,
+        { campaignId, pieceId },
+        ERROR_REASONS.CAMPAIGN_PIECE_ARCHIVED,
+      );
+    }
     await client.query("UPDATE campaign_pieces SET status = $2 WHERE id = $1", [pieceId, status]);
     await audit(client, {
       actorId,
@@ -322,4 +335,6 @@ export async function setPieceStatus(
     });
     return findPiece(client, campaignId, pieceId);
   });
+  await announceRenders(canceled);
+  return piece;
 }

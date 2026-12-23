@@ -170,10 +170,15 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        ), piece AS (
          INSERT INTO campaign_pieces (campaign_id, name, template_id)
          SELECT id, 'p', 'sample' FROM campaign RETURNING id
+       ), version AS (
+         INSERT INTO campaign_piece_versions
+           (piece_id, number, template_id, template_version, content, created_by)
+         SELECT id, 1, 'sample', 1, '{}', $1 FROM piece RETURNING id
        )
-       INSERT INTO campaign_piece_versions
-         (piece_id, number, template_id, template_version, content, created_by)
-       SELECT id, 1, 'sample', 1, '{}', $1 FROM piece`,
+       INSERT INTO campaign_renders
+         (event_key, campaign_id, version_id, language, format, output, created_by)
+       SELECT current_edition(), campaign.id, version.id, 'es', 'square', 'png', $1
+         FROM campaign, version`,
       [userId],
     );
     await c.query(
@@ -297,6 +302,7 @@ describe("erasure walk across editions (H54)", () => {
       "campaigns",
       "campaign_piece_versions",
       "campaign_assets",
+      "campaign_renders",
     ]) {
       expect(before, table).toContain(table);
     }

@@ -14,6 +14,11 @@ export const canRead = {
   preHandler: requireCapability(CAPABILITIES.CAMPAIGNS_READ),
 };
 
+export const canRender = {
+  ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_RENDER }),
+  preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_RENDER), idempotencyGuard],
+};
+
 export const canWrite = {
   ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_WRITE }),
   preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_WRITE), idempotencyGuard],
