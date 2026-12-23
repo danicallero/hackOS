@@ -1,9 +1,6 @@
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { requireCapability } from "../../lib/capabilities.js";
-import { idempotencyGuard } from "../../lib/idempotency.js";
-import { routeAccessOption as access } from "../../lib/route-policy.js";
+import { actorOf, canRead, canWrite } from "./route-access.js";
 import {
   campaignListQuery,
   campaignParams,
@@ -18,25 +15,13 @@ import {
   updateCampaign,
 } from "./service.js";
 
-function actorOf(req: FastifyRequest): number {
-  return req.userId as number;
-}
-
 export function registerCampaignRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const read = {
-    ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_READ }),
-    preHandler: requireCapability(CAPABILITIES.CAMPAIGNS_READ),
-  };
-  const write = {
-    ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_WRITE }),
-    preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_WRITE), idempotencyGuard],
-  };
 
   r.get(
     "/api/campaigns",
     {
-      ...read,
+      ...canRead,
       schema: {
         querystring: campaignListQuery,
         summary: "List campaigns",
@@ -50,7 +35,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
   r.post(
     "/api/campaigns",
     {
-      ...write,
+      ...canWrite,
       schema: {
         body: createCampaignBody,
         summary: "Create a campaign",
@@ -68,7 +53,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
   r.get(
     "/api/campaigns/:id",
     {
-      ...read,
+      ...canRead,
       schema: {
         params: campaignParams,
         summary: "Read a campaign",
@@ -82,7 +67,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
   r.patch(
     "/api/campaigns/:id",
     {
-      ...write,
+      ...canWrite,
       schema: {
         params: campaignParams,
         body: updateCampaignBody,
@@ -97,7 +82,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
   r.post(
     "/api/campaigns/:id/archive",
     {
-      ...write,
+      ...canWrite,
       schema: {
         params: campaignParams,
         summary: "Archive a campaign",
@@ -111,7 +96,7 @@ export function registerCampaignRoutes(app: FastifyInstance): void {
   r.post(
     "/api/campaigns/:id/restore",
     {
-      ...write,
+      ...canWrite,
       schema: {
         params: campaignParams,
         summary: "Restore an archived campaign",

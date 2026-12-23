@@ -49,7 +49,8 @@ async function findCampaign(
   return present(rows[0]);
 }
 
-async function lockActiveCampaign(
+/** Every write to something inside a campaign goes through this lock, which also orders them. */
+export async function lockActiveCampaign(
   client: PoolClient,
   actorId: number,
   id: number,

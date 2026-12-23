@@ -45,3 +45,70 @@ export const updateCampaignBody = createCampaignBody
     message: "Nothing to update",
   });
 export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
+
+/**
+ * Storage limits, wider than what any template takes: which names, lengths and images are
+ * valid is checked against the template when the piece is rendered.
+ */
+const MAX_NAMES = 30;
+const MAX_TEXT_LENGTH = 2000;
+
+const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+
+const fieldText = z
+  .string()
+  .max(MAX_TEXT_LENGTH)
+  // Postgres jsonb cannot store either.
+  .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
+    message: "Must not contain null characters or broken emoji",
+  });
+
+const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
+const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
+
+const variant = z
+  .object({
+    fields: z
+      .record(inputName, fieldText)
+      .refine(withinNames, tooManyNames)
+      .transform((fields) =>
+        Object.fromEntries(Object.entries(fields).filter(([, text]) => text.trim() !== "")),
+      )
+      .default({}),
+    images: z
+      .record(inputName, z.number().int().positive().max(MAX_INT4))
+      .refine(withinNames, tooManyNames)
+      .default({}),
+  })
+  .strict();
+
+const content = z
+  .object({ es: variant.optional(), gl: variant.optional(), en: variant.optional() })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: "Needs at least one language" });
+
+const templateVersion = z.number().int().positive().max(MAX_INT4);
+
+export const pieceParams = campaignParams.extend({ pieceId: campaignParams.shape.id });
+export type PieceParams = z.infer<typeof pieceParams>;
+
+export const pieceVersionParams = pieceParams.extend({ number: campaignParams.shape.id });
+
+export const pieceVersionListQuery = campaignListQuery.omit({ status: true });
+export type PieceVersionListQuery = z.infer<typeof pieceVersionListQuery>;
+
+export const createPieceBody = z
+  .object({
+    name,
+    template: z
+      .object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), version: templateVersion })
+      .strict(),
+    content,
+  })
+  .strict();
+export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const savePieceVersionBody = z
+  .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })
+  .strict();
+export type SavePieceVersionInput = z.infer<typeof savePieceVersionBody>;

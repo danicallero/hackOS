@@ -161,6 +161,14 @@ export const ERROR_REASONS = {
   CAMPAIGN_NOT_FOUND: "campaign_not_found",
   /** 409: an archived campaign is read-only until it is restored (#1420). */
   CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 404: no such piece in this campaign (#1420). */
+  CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
+  /** 404: the piece never had that version (#1420). */
+  CAMPAIGN_PIECE_VERSION_NOT_FOUND: "campaign_piece_version_not_found",
+  /** 409: an archived piece is read-only until it is restored (#1420). */
+  CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
+  /** 409: someone saved another version since the one being edited (#1420). */
+  CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
