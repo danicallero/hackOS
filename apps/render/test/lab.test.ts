@@ -268,7 +268,7 @@ describe("picked images", () => {
       body: { message: "Image file is not a PNG, JPEG or WebP file", parts: {} },
     });
     const tooBig = await post("/api/images", Buffer.alloc(25 * 1024 * 1024 + 1));
-    expect(tooBig).toMatchObject({ status: 413, body: { message: "The lab takes up to 25 MB" } });
+    expect(tooBig).toMatchObject({ status: 413, body: { message: "The limit is 25 MB" } });
     expect(await kept()).toBe(before);
   });
 

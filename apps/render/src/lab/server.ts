@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
+import { HttpError, pathOf, readBody, sendJson } from "../http.js";
 import { type RenderOptions, RenderRequestError, type RequestParts } from "../render.js";
 import { TEMPLATES } from "../templates/index.js";
+import { checkCaller } from "./caller.js";
 import { describeCatalog } from "./describe.js";
-import { checkCaller, HttpError, pathOf, readBody, sendJson } from "./http.js";
 import { LabImages } from "./images.js";
 import { LabPreviews } from "./previews.js";
 

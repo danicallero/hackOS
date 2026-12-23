@@ -8,6 +8,8 @@
     "render": "tsx src/cli.ts",
     "batch": "tsx src/batch-cli.ts",
     "lab": "tsx src/lab.ts",
+    "worker": "tsx src/worker.ts",
+    "build": "tsup",
     "brand:check": "tsx src/brand-check.ts",
     "typecheck": "tsc --noEmit && tsc -p src/lab/page",
     "test": "vitest run"
@@ -22,6 +24,7 @@
     "@hackos/typescript-config": "workspace:*",
     "@types/node": "^26.1.0",
     "@types/qrcode": "^1.5.6",
+    "tsup": "^8.5.1",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
