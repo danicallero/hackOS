@@ -31,6 +31,10 @@ vi.mock("next/navigation", () => ({
 
 let container: HTMLDivElement;
 let root: Root;
+let universities: { id: number; name: string; usage: number }[];
+let groups: number[][];
+const reads = (path: string) =>
+  vi.mocked(api.get).mock.calls.filter(([called]) => called === path).length;
 
 const nameCell = (name: string) =>
   [...container.querySelectorAll<HTMLElement>("tbody button")].find((b) => b.textContent === name);
@@ -53,18 +57,24 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
-  vi.mocked(api.get).mockResolvedValue({
-    universities: [
-      { id: 3, name: "Alpha", usage: 2 },
-      { id: 4, name: "Gamma", usage: 9 },
-    ],
-  });
+  universities = [
+    { id: 3, name: "Alpha", usage: 2 },
+    { id: 4, name: "Gamma", usage: 9 },
+  ];
+  groups = [];
+  vi.mocked(api.get).mockImplementation(async (path) =>
+    path.endsWith("/duplicates") ? { groups } : { universities },
+  );
   vi.mocked(api.patch).mockResolvedValue({});
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root.render(<UniversitiesManager />));
 });
+
+const button = (scope: ParentNode, name: string) =>
+  [...scope.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLElement;
+const dialog = () => document.querySelector("[role=alertdialog]") as HTMLElement;
 
 afterEach(() => {
   act(() => root.unmount());
@@ -85,7 +95,7 @@ describe("adding a university", () => {
       user.type(document.querySelector('input[name="name"]') as HTMLElement, "  Beta {Enter}"),
     );
     expect(api.post).toHaveBeenCalledWith("/api/universities", { name: "Beta" });
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(reads("/api/universities")).toBe(2);
   });
 });
 
@@ -94,7 +104,7 @@ describe("renaming a university in its row", () => {
     await rename("Alpha", "  Alpha   One ");
     expect(api.patch).toHaveBeenCalledWith("/api/universities/3", { name: "Alpha One" });
     expect(nameCell("Alpha One")).toBeDefined();
-    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(reads("/api/universities")).toBe(1);
   });
 
   it("does not save an empty name", async () => {
@@ -117,19 +127,66 @@ describe("renaming a university in its row", () => {
 });
 
 describe("merging universities", () => {
-  const button = (scope: ParentNode, name: string) =>
-    [...scope.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLElement;
-
   it("merges the picked rows into the most used one and clears the selection", async () => {
     vi.mocked(api.post).mockResolvedValue({});
     const user = userEvent.setup();
     for (const box of container.querySelectorAll<HTMLElement>("tbody [role=checkbox]"))
       await act(async () => user.click(box));
     await act(async () => user.click(button(container, "mergeAction")));
-    const dialog = document.querySelector("[role=alertdialog]") as HTMLElement;
-    await act(async () => user.click(button(dialog, "mergeAction")));
+    await act(async () => user.click(button(dialog(), "mergeAction")));
     expect(api.post).toHaveBeenCalledWith("/api/universities/4/merge", { sourceIds: [3] });
     expect(container.querySelector("[data-selection-bar]")).toBeNull();
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(reads("/api/universities")).toBe(2);
+  });
+});
+
+describe("reviewing suggested duplicates", () => {
+  const press = (scope: ParentNode, name: string) =>
+    act(async () => userEvent.click(button(scope, name)));
+  const suggest = async (next: number[][]) => {
+    universities = [...universities, { id: 5, name: "Alfa", usage: 1 }];
+    groups = next;
+    act(() => root.unmount());
+    resetServerStateForTests();
+    root = createRoot(container);
+    await act(async () => root.render(<UniversitiesManager />));
+  };
+
+  it("shows nothing when no value looks repeated", () => {
+    expect(container.textContent).not.toContain("possibleDuplicates");
+  });
+
+  it("merges one group, goes on to the next one and dismisses it", async () => {
+    await suggest([
+      [3, 5],
+      [4, 5],
+      [3, 4],
+    ]);
+    vi.mocked(api.post).mockImplementation(async (path) => {
+      if (path.endsWith("/merge")) universities = universities.filter(({ id }) => id !== 5);
+      groups = path.endsWith("/merge") ? [[3, 4]] : [];
+      return {};
+    });
+    await press(container, "review");
+    await press(dialog(), "mergeAction");
+    expect(api.post).toHaveBeenCalledWith("/api/universities/3/merge", { sourceIds: [5] });
+    expect(dialog().textContent).toContain("Gamma");
+    await press(dialog(), "notDuplicates");
+    expect(api.post).toHaveBeenLastCalledWith("/api/universities/duplicates/dismiss", {
+      ids: [3, 4],
+    });
+    expect(dialog()).toBeNull();
+    expect(container.textContent).not.toContain("possibleDuplicates");
+  });
+
+  it("looks again after a rename", async () => {
+    const before = reads("/api/universities/duplicates");
+    await rename("Alpha", "Gama");
+    expect(reads("/api/universities/duplicates")).toBe(before + 1);
+  });
+
+  it("does not suggest a group whose other values are gone", async () => {
+    await suggest([[3, 99]]);
+    expect(container.textContent).not.toContain("possibleDuplicates");
   });
 });

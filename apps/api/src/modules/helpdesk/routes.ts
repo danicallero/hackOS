@@ -11,6 +11,7 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
 import { mergeBody } from "../../lib/catalog-merge.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
@@ -237,6 +238,13 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     },
     async (req) => mergeTopics(req.userId as number, req.body.sourceIds, req.params.id),
   );
+  registerDuplicateRoutes(app, {
+    path: "/api/helpdesk/topics",
+    capability: CAPABILITIES.HELPDESK_MANAGE,
+    library: "help_topics",
+    table: "help_topics",
+    auditEntityType: "help_topic",
+  });
 
   // H61/H62
   r.get(
