@@ -26,7 +26,7 @@ export const notice = (headline = "Cambio de aula", level = "info") => ({
 const CONTENT = { es: notice(), gl: notice("Cambio de sala") };
 export const ONE_PNG = { languages: ["es"], formats: ["square"], outputs: ["png"] };
 
-interface PieceInput {
+export interface PieceInput {
   name?: string;
   template?: string;
   version?: number;

@@ -98,8 +98,8 @@ function assertRenderConfigured(): void {
   );
 }
 
-/** The worker leaves closed editions alone, so not even a superadmin can queue one there. */
-async function assertEditionOpen(client: PoolClient): Promise<void> {
+/** Nothing is made or sent in a closed edition, not even by a superadmin, who can write there. */
+export async function assertEditionOpen(client: PoolClient): Promise<void> {
   const edition = await readScopedEdition(client);
   if (edition?.status === "closed") throw new EditionClosedError(edition.key);
 }
@@ -302,9 +302,12 @@ export async function cancelRender(actorId: number, params: RenderParams): Promi
  * H60, H18: a result or a name can stop being public after it was rendered. The file is kept, but
  * nobody gets it until everything it tells is public again.
  */
-export async function assertStillPublic({ id, origin }: CampaignAsset): Promise<void> {
-  if (origin !== "generated") return;
-  const { rows } = await pool.query<{
+export async function isStillPublic(
+  db: Queryable,
+  { id, origin }: Pick<CampaignAsset, "id" | "origin">,
+): Promise<boolean> {
+  if (origin !== "generated") return true;
+  const { rows } = await db.query<{
     template_id: string;
     language: Language;
     content: CampaignPieceContent;
@@ -315,12 +318,15 @@ export async function assertStillPublic({ id, origin }: CampaignAsset): Promise<
   );
   const [made] = rows;
   const template = made && campaignTemplate(made.template_id);
-  const fields = made?.content[made.language]?.fields ?? {};
   // Without its render or its template nobody can tell what the file shows.
-  const isPublic = template && (await unpublishedFields(pool, template, fields)).length === 0;
-  if (!isPublic) {
-    throw new ConflictError("The file shows something that is not public now", {
-      code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
-    });
-  }
+  if (!template) return false;
+  const fields = made.content[made.language]?.fields ?? {};
+  return (await unpublishedFields(db, template, fields)).length === 0;
+}
+
+export async function assertStillPublic(asset: CampaignAsset): Promise<void> {
+  if (await isStillPublic(pool, asset)) return;
+  throw new ConflictError("The file shows something that is not public now", {
+    code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
+  });
 }
