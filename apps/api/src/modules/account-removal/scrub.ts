@@ -411,6 +411,15 @@ export async function scrubRelationships(
             approved_by = NULLIF(approved_by, $1) WHERE created_by = $1 OR approved_by = $1`,
     [userId],
   );
+  // Sends before recipients: whoever stops a send locks them in that order.
+  await client.query(`UPDATE campaign_sends SET created_by = NULL WHERE created_by = $1`, [userId]);
+  await client.query(
+    `UPDATE campaign_send_recipients SET user_id = NULL,
+            reason = CASE WHEN status = 'waiting' THEN 'account_closed' ELSE reason END,
+            status = CASE WHEN status = 'waiting' THEN 'left_out' ELSE status END
+      WHERE user_id = $1`,
+    [userId],
+  );
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

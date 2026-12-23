@@ -19,6 +19,7 @@ import {
   grantAttendeeRole,
   useTestApp,
 } from "../helpers.js";
+import { agree } from "./fixtures.js";
 
 const getApp = useTestApp();
 
@@ -73,7 +74,14 @@ async function recipients(campaign: number, audience: CampaignAudience, batchSiz
 const recipientIds = async (campaign: number, audience: CampaignAudience) =>
   (await recipients(campaign, audience)).flat().map((person) => person.userId);
 
-const people = (n: number) => Promise.all(Array.from({ length: n }, () => createUser()));
+/** Someone who has agreed to promotional email. */
+async function createReachable(overrides?: Parameters<typeof createUser>[0]): Promise<number> {
+  const id = await createUser(overrides);
+  await agree([id]);
+  return id;
+}
+
+const people = (n: number) => Promise.all(Array.from({ length: n }, () => createReachable()));
 
 async function withRole(n: number, roleId: number): Promise<number[]> {
   const ids = (await people(n)).sort((a, b) => a - b);
@@ -123,10 +131,11 @@ describe("campaign audience: who is in it (H51, #1420)", () => {
         review_account: none,
         account_closed: none,
         no_verified_address: none,
+        no_consent: none,
         duplicate_address: none,
       },
       smallGroups: 0,
-      promotionalConsentApplied: false,
+      promotionalConsentApplied: true,
     });
 
     const minus = audienceOf([role(mentors), role(speakers)], { exclude: [role(speakers)] });
@@ -178,7 +187,7 @@ describe("campaign audience: who is in it (H51, #1420)", () => {
       "accepted",
       "rejected",
     ]) {
-      ids[status] = await createUser();
+      ids[status] = await createReachable();
       await apply(ids[status], form, status);
     }
     const inState = (...statuses: CampaignAudienceApplicationStatus[]) =>
@@ -237,7 +246,14 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
     const ready = await withRole(6, roleId);
     const removing = await withRole(5, roleId);
     const unverified = await withRole(5, roleId);
+    const refused = await withRole(5, roleId);
+    const silent = await withRole(5, roleId);
     const repeated = await withRole(5, roleId);
+    await agree(refused, false);
+    // Closed and without consent: one reason only.
+    await pool.query("DELETE FROM notification_preferences WHERE user_id = ANY($1)", [
+      [...silent, removing[0]],
+    ]);
     await pool.query("UPDATE users SET account_state = 'removal_pending' WHERE id = ANY($1)", [
       removing,
     ]);
@@ -259,6 +275,7 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
       review_account: none,
       account_closed: { from: 5, to: 9 },
       no_verified_address: { from: 5, to: 9 },
+      no_consent: { from: 10, to: 14 },
       duplicate_address: { from: 5, to: 9 },
     });
   });
@@ -266,8 +283,8 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
   it("uses the account that can receive email when an address is repeated", async () => {
     const campaign = await campaignOf(await createReader());
     const roleId = await createRole();
-    const unverified = await createUser({ email: "Ana@example.com", emailVerified: false });
-    const verified = await createUser({ email: "ana@example.com" });
+    const unverified = await createReachable({ email: "Ana@example.com", emailVerified: false });
+    const verified = await createReachable({ email: "ana@example.com" });
     for (const id of [unverified, verified]) await assignRole(id, roleId);
     const audience = audienceOf([{ type: "role", roleIds: [roleId] }]);
     expect(await recipientIds(campaign, audience)).toEqual([verified]);
@@ -277,6 +294,16 @@ describe("campaign audience: who is left out (H51, H54, #1420)", () => {
     await assignRole(unverified, excluded);
     const exclude: CampaignAudienceGroup[] = [{ type: "role", roleIds: [excluded] }];
     expect(await recipientIds(campaign, { ...audience, exclude })).toEqual([]);
+  });
+
+  it("uses the account that agreed when an address is repeated", async () => {
+    const campaign = await campaignOf(await createReader());
+    const roleId = await createRole();
+    const silent = await createUser({ email: "Noa@example.com" });
+    const agreed = await createReachable({ email: "noa@example.com" });
+    for (const id of [silent, agreed]) await assignRole(id, roleId);
+    const audience = audienceOf([{ type: "role", roleIds: [roleId] }]);
+    expect(await recipientIds(campaign, audience)).toEqual([agreed]);
   });
 
   it("keeps review accounts and real people apart in both directions", async () => {
@@ -454,7 +481,7 @@ describe("campaign audience: recipients for a send (#1420)", () => {
     await withTransaction(async (client) => {
       for await (const batch of campaignAudienceRecipients(client, campaign, audience, 3)) {
         if (batches.length === 0) {
-          await assignRole(await createUser(), roleId);
+          await assignRole(await createReachable(), roleId);
           await pool.query("DELETE FROM user_roles WHERE user_id = $1", [ids[6]]);
         }
         batches.push(batch.map((person) => person.userId));

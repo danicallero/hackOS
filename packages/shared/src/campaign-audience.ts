@@ -78,6 +78,8 @@ export const CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS = [
   "review_account",
   "account_closed",
   "no_verified_address",
+  /** H51: they never said yes to promotional email, or took it back. */
+  "no_consent",
   "duplicate_address",
 ] as const;
 
@@ -97,7 +99,7 @@ export interface CampaignAudienceCount {
   leftOut: Record<CampaignAudienceLeftOutReason, CampaignAudienceRange>;
   /** Chosen groups with too few people to count: no number here takes them into account. */
   smallGroups: number;
-  /** False while people without consent for promotional email still count as recipients. */
+  /** True: people without consent for promotional email are in `leftOut`, not in `recipients`. */
   promotionalConsentApplied: boolean;
 }
 

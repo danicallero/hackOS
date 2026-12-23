@@ -8,6 +8,7 @@ import {
   type CampaignAudienceOptions,
   type CampaignAudienceRange,
 } from "@hackos/shared/campaign-audience";
+import type { CampaignRecipientPage } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
@@ -17,6 +18,7 @@ import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { maskStatus } from "../applications/application-reads.js";
 import { RESPONSE_STATUSES } from "../applications/response-list-query.js";
 import { listAudienceRoles } from "../logistics/schedule.js";
+import { promotionalConsentSql } from "../notifications/promotional-consent.js";
 import { getCampaign } from "./service.js";
 
 export interface CampaignAudienceRecipient {
@@ -26,7 +28,8 @@ export interface CampaignAudienceRecipient {
   language: Language;
 }
 
-interface Scope {
+/** The edition of a campaign and whether it belongs to a review account (H54). */
+export interface AudienceScope {
   eventKey: string;
   synthetic: boolean;
 }
@@ -55,14 +58,15 @@ const MEMBERS_SQL: Record<GroupType, string> = {
 const ADDRESS_SQL = "lower(btrim(u.email))";
 
 /**
- * Consent for promotional email (H51, #1832) goes here: a last branch for people without it, before
- * duplicates are resolved. Both the count and the recipients read this expression.
+ * Why `u` gets no campaign email, or null. The count, the recipients and the last check before each
+ * message leaves read this same expression. Consent comes last, so it is only told of people who
+ * could have received it, and before duplicates, so whoever said yes gets the message.
  */
-const PROMOTIONAL_CONSENT_APPLIED = false;
-const LEFT_OUT_SQL = `CASE
-    WHEN u.is_test_account <> $3 THEN 'review_account'
+const leftOutSql = (synthetic: "$2" | "$3") => `CASE
+    WHEN u.is_test_account <> ${synthetic} THEN 'review_account'
     WHEN NOT (${liveUserSql()}) THEN 'account_closed'
     WHEN NOT u.email_verified THEN 'no_verified_address'
+    WHEN NOT ${promotionalConsentSql()} THEN 'no_consent'
   END`;
 
 function singleGroups(group: CampaignAudienceGroup): SingleGroup[] {
@@ -85,7 +89,7 @@ function singleGroups(group: CampaignAudienceGroup): SingleGroup[] {
 }
 
 /** `counted` limits the groups that take part; the recipients always use all of them. */
-function audienceQuery(scope: Scope, audience: CampaignAudience, counted: "all" | "large") {
+function audienceQuery(scope: AudienceScope, audience: CampaignAudience, counted: "all" | "large") {
   const groups = [
     ...audience.include.flatMap(singleGroups).map((group) => ({ ...group, excluded: false })),
     ...audience.exclude.flatMap(singleGroups).map((group) => ({ ...group, excluded: true })),
@@ -104,7 +108,7 @@ function audienceQuery(scope: Scope, audience: CampaignAudience, counted: "all" 
   ), chosen AS (
     SELECT * FROM members ${counted === "large" ? "WHERE n IN (SELECT n FROM large_groups)" : ""}
   ), people AS (
-    SELECT u.id, u.language, ${ADDRESS_SQL} AS email, ${LEFT_OUT_SQL} AS reason
+    SELECT u.id, u.language, ${ADDRESS_SQL} AS email, ${leftOutSql("$3")} AS reason
       FROM users u
      WHERE u.id IN (SELECT user_id FROM chosen WHERE NOT excluded)
        -- H54: a review account's campaign never tells how many real people there are.
@@ -131,8 +135,8 @@ function audienceQuery(scope: Scope, audience: CampaignAudience, counted: "all" 
 }
 
 /** The edition and the review-account side come from the campaign, not from the caller. */
-async function readScope(db: Queryable, campaignId: number): Promise<Scope> {
-  const { rows } = await db.query<Scope>(
+export async function readScope(db: Queryable, campaignId: number): Promise<AudienceScope> {
+  const { rows } = await db.query<AudienceScope>(
     `SELECT c.event_key AS "eventKey", COALESCE(author.is_test_account, false) AS synthetic
        FROM campaigns c LEFT JOIN users author ON author.id = c.created_by
       WHERE c.id = $1`,
@@ -157,12 +161,12 @@ function missing(ids: number[], available: { id: number }[]): number[] {
   return [...new Set(ids)].filter((id) => !known.has(id));
 }
 
-/** An unknown group is refused, never skipped: skipping an excluded one would email those people. */
-async function assertGroupsAvailable(
+/** The forms and roles of an audience that cannot be used, or null. */
+async function unavailableGroups(
   db: Queryable,
-  scope: Scope,
+  scope: AudienceScope,
   audience: CampaignAudience,
-): Promise<void> {
+): Promise<{ applicationIds: number[]; roleIds: number[] } | null> {
   const groups = [...audience.include, ...audience.exclude];
   const options = await readOptions(db, scope.eventKey);
   const applicationIds = missing(
@@ -173,17 +177,99 @@ async function assertGroupsAvailable(
     groups.flatMap((group) => (group.type === "role" ? group.roleIds : [])),
     options.roles,
   );
-  if (applicationIds.length + roleIds.length === 0) return;
+  return applicationIds.length + roleIds.length === 0 ? null : { applicationIds, roleIds };
+}
+
+/** An unknown group is refused, never skipped: skipping an excluded one would email those people. */
+export async function assertGroupsAvailable(
+  db: Queryable,
+  scope: AudienceScope,
+  audience: CampaignAudience,
+): Promise<void> {
+  const unavailable = await unavailableGroups(db, scope, audience);
+  if (!unavailable) return;
   throw new BadRequestError("The audience uses a form or role that is not available", {
     code: ERROR_REASONS.CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE,
-    applicationIds,
-    roleIds,
+    ...unavailable,
   });
+}
+
+/** A form or a role can be deleted after the audience was chosen. */
+export async function audienceProblem(
+  db: Queryable,
+  campaignId: number,
+  audience: CampaignAudience | null,
+): Promise<"audience_missing" | "audience_unavailable" | null> {
+  if (!audience) return "audience_missing";
+  const scope = await readScope(db, campaignId);
+  return (await unavailableGroups(db, scope, audience)) && "audience_unavailable";
 }
 
 function range(count: number): CampaignAudienceRange {
   const from = count - (count % CAMPAIGN_AUDIENCE_COUNT_STEP);
   return { from, to: from + CAMPAIGN_AUDIENCE_COUNT_STEP - 1 };
+}
+
+const COUNTS_SQL = [
+  "count(*) FILTER (WHERE reason IS NULL)::int AS recipients",
+  ...CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS.map(
+    (reason) => `count(*) FILTER (WHERE reason = '${reason}')::int AS ${reason}`,
+  ),
+].join(", ");
+
+export interface ExactAudience {
+  recipients: number;
+  leftOut: Record<CampaignAudienceLeftOutReason, number>;
+}
+
+/**
+ * Exact numbers can tell what one person chose, so only whoever may send gets them; everybody else
+ * has `countCampaignAudience`.
+ */
+export async function countExactAudience(
+  db: Queryable,
+  campaignId: number,
+  audience: CampaignAudience,
+): Promise<ExactAudience> {
+  const scope = await readScope(db, campaignId);
+  await assertGroupsAvailable(db, scope, audience);
+  const { sql, params } = audienceQuery(scope, audience, "all");
+  const { rows } = await db.query<Record<CampaignAudienceLeftOutReason | "recipients", number>>(
+    `${sql} SELECT ${COUNTS_SQL} FROM resolved`,
+    params,
+  );
+  const { recipients, ...leftOut } = rows[0]!;
+  return { recipients, leftOut };
+}
+
+/** Their names, never their address: that is enough to notice who should not be there. */
+export async function listAudienceRecipients(
+  db: Queryable,
+  campaignId: number,
+  audience: CampaignAudience,
+  { limit, offset }: { limit: number; offset: number },
+): Promise<CampaignRecipientPage["items"]> {
+  const { sql, params } = audienceQuery(await readScope(db, campaignId), audience, "all");
+  const { rows } = await db.query<CampaignRecipientPage["items"][number]>(
+    `${sql} SELECT u.name, u.surname, u.language FROM resolved r JOIN users u ON u.id = r.id
+      WHERE r.reason IS NULL ORDER BY r.id LIMIT $5 OFFSET $6`,
+    [...params, limit, offset],
+  );
+  return rows;
+}
+
+/** Asked again right before a message leaves: it was true when the send started, maybe not now. */
+export async function leftOutNow(
+  db: Queryable,
+  userIds: number[],
+  synthetic: boolean,
+): Promise<Map<number, Exclude<CampaignAudienceLeftOutReason, "duplicate_address">>> {
+  const { rows } = await db.query(
+    `SELECT id, reason FROM (SELECT u.id, ${leftOutSql("$2")} AS reason FROM users u
+      WHERE u.id = ANY($1::int[])) people WHERE reason IS NOT NULL`,
+    [userIds, synthetic],
+  );
+  return new Map(rows.map(({ id, reason }) => [id, reason]));
 }
 
 export async function campaignAudienceOptions(
@@ -207,13 +293,10 @@ export async function countCampaignAudience(
   const scope = await readScope(pool, campaignId);
   await assertGroupsAvailable(pool, scope, audience);
   const { sql, params } = audienceQuery(scope, audience, "large");
-  const reasons = CAMPAIGN_AUDIENCE_LEFT_OUT_REASONS.map(
-    (reason) => `count(*) FILTER (WHERE reason = '${reason}')::int AS ${reason}`,
-  );
   const { rows } = await pool.query<
     Record<CampaignAudienceLeftOutReason | "recipients" | "small_groups", number>
   >(
-    `${sql} SELECT count(*) FILTER (WHERE reason IS NULL)::int AS recipients, ${reasons.join(", ")},
+    `${sql} SELECT ${COUNTS_SQL},
        ((SELECT count(*) FROM groups) - (SELECT count(*) FROM large_groups))::int AS small_groups
       FROM resolved`,
     params,
@@ -225,10 +308,11 @@ export async function countCampaignAudience(
       review_account: range(counts.review_account),
       account_closed: range(counts.account_closed),
       no_verified_address: range(counts.no_verified_address),
+      no_consent: range(counts.no_consent),
       duplicate_address: range(counts.duplicate_address),
     },
     smallGroups: counts.small_groups,
-    promotionalConsentApplied: PROMOTIONAL_CONSENT_APPLIED,
+    promotionalConsentApplied: true,
   };
 }
 

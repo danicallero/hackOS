@@ -9,6 +9,11 @@ export const deliveryNotReady = (problems: CampaignDeliveryProblem[]) =>
   });
 
 export const deliveryNotEmail = () =>
-  new BadRequestError("Only an email delivery has a subject and a body", {
+  new BadRequestError("Only an email delivery has a subject, a body and an audience", {
     code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_EMAIL,
+  });
+
+export const deliveryAlreadySent = () =>
+  new ConflictError("The send of this delivery already started", {
+    code: ERROR_REASONS.CAMPAIGN_DELIVERY_SENT,
   });

@@ -14,8 +14,9 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
+import { audienceChanges, readAudience, saveAudience } from "./delivery-audiences.js";
 import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
-import { deliveryNotReady } from "./delivery-errors.js";
+import { deliveryAlreadySent, deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { assertEditionOpen } from "./renders.js";
 import type {
@@ -24,6 +25,7 @@ import type {
   DeliveryParams,
   UpdateDeliveryInput,
 } from "./schemas.js";
+import { readSendStatus } from "./send-state.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 
 interface DeliveryRow extends AuthorRow {
@@ -79,7 +81,9 @@ export async function findDelivery(
   const delivery = present(rows[0]);
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
-  const content = { ...delivery, items, ...(email && { email }) };
+  const audience = email && (await readAudience(db, delivery));
+  const send = await readSendStatus(db, delivery.id);
+  const content = { ...delivery, items, ...(email && { email, audience }), send };
   // A canceled delivery never goes out, so nothing can stop it.
   const problems = delivery.status === "canceled" ? [] : await deliveryProblems(db, content);
   return { ...content, problems };
@@ -179,7 +183,7 @@ export function assertNotCanceled({ status }: CampaignDelivery): void {
   }
 }
 
-function assertSeen({ revision }: CampaignDelivery, seen: number): void {
+export function assertSeen({ revision }: CampaignDelivery, seen: number): void {
   if (revision !== seen) {
     throw new ConflictError("The delivery changed since it was read", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED,
@@ -203,6 +207,8 @@ async function changeDelivery(
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
     const before = await findDelivery(client, params);
+    // What went out has to stay as it was approved, for whoever asks later what people received.
+    if (before.send) throw deliveryAlreadySent();
     const done = await change(client, before);
     if (!done) return before;
     const after = await findDelivery(client, params);
@@ -231,7 +237,7 @@ async function replaceItems(
 export async function updateDelivery(
   actorId: number,
   params: DeliveryParams,
-  { basedOn, name, items, email }: UpdateDeliveryInput,
+  { basedOn, name, items, email, audience }: UpdateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   return changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
@@ -240,15 +246,18 @@ export async function updateDelivery(
     const changesName = name !== undefined && name !== before.name;
     const changesItems = assetIds && !isDeepStrictEqual(assetIds, assetIdsOf(before));
     const changesEmail = emailChanges(before, email);
+    const changesAudience = audienceChanges(before, audience);
     const changedFields = [
       ...(changesName ? ["name"] : []),
       ...(changesItems ? ["items"] : []),
       ...changesEmail.map(([language]) => `email.${language}`),
+      ...(changesAudience ? ["audience"] : []),
     ];
     if (changedFields.length === 0) return null;
     await writeDelivery(client, before, { status: "draft", name: name ?? before.name });
     if (changesItems) await replaceItems(client, before, assetIds);
     await saveEmail(client, before.id, changesEmail);
+    if (changesAudience) await saveAudience(client, before, audience);
     if (before.status === "approved") changedFields.push("status");
     return { action: "updated", changedFields };
   });
@@ -330,6 +339,7 @@ export async function lockDeliveryToSend(
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_APPROVED,
     });
   }
+  if (delivery.send) throw deliveryAlreadySent();
   await assertCanGoOut(client, delivery);
   return delivery;
 }

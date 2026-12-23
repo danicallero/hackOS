@@ -1,3 +1,4 @@
+import { campaignAudienceSchema } from "@hackos/shared/campaign-audience";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
   CAMPAIGN_DELIVERY_KINDS,
@@ -211,11 +212,13 @@ export const updateDeliveryBody = z
       .object({ es: languageChange, gl: languageChange, en: languageChange })
       .strict()
       .optional(),
+    audience: campaignAudienceSchema.nullable().optional(),
   })
   .strict()
-  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
-    message: "Nothing to update",
-  });
+  .refine(
+    ({ basedOn: _, ...change }) => Object.values(change).some((value) => value !== undefined),
+    { message: "Nothing to update" },
+  );
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
 
 export const previewEmailBody = z
@@ -241,3 +244,11 @@ export type EmailTestInput = z.infer<typeof emailTestBody>;
 export const emailImageParams = z.object({ token: z.string().max(100) });
 
 export const approveDeliveryBody = z.object({ revision }).strict();
+
+export const sendDeliveryBody = z
+  .object({ revision, recipients: z.number().int().positive().max(MAX_INT4) })
+  .strict();
+export type SendDeliveryInput = z.infer<typeof sendDeliveryBody>;
+
+export const recipientListQuery = campaignListQuery.omit({ status: true });
+export type RecipientListQuery = z.infer<typeof recipientListQuery>;

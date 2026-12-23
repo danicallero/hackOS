@@ -77,7 +77,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Read a delivery",
         description:
-          "Its files in order, each with what it was rendered from, who approved it and when, and in an email its content by language. `problems` lists what stops it from being approved or, once approved, from going out right now: nothing to send, an archived file or piece, a file nobody can trace to its version, a result or name that is not public (H18, H60) and, in an email, a language without subject or body, a body that cannot be read, an image that is not a file of the delivery or a file that is not PNG or JPEG (H52, #1420).",
+          "Its files in order, each with what it was rendered from, who approved it and when, and in an email its content by language and its `audience`. `send` says whether its send started and how it is, without numbers. `problems` lists what stops it from being approved or, once approved, from going out right now: nothing to send, an archived file or piece, a file nobody can trace to its version, a result or name that is not public (H18, H60) and, in an email, a language without subject or body, a body that cannot be read, an image that is not a file of the delivery, a file that is not PNG or JPEG, no audience or one whose form or role is gone (H52, #1420).",
       },
     },
     async (req) => getDelivery(actorOf(req), req.params),
@@ -93,7 +93,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: updateDeliveryBody,
         summary: "Edit a delivery",
         description:
-          "Changes the name, the files, the content of an email or several at once. `items` is the whole list. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. A social delivery answers 400 `campaign_delivery_not_email`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
+          "Changes the name, the files, the content or the audience of an email, or several at once. `items` is the whole list. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. `audience` is the whole audience, as in the count, or null to take it away; a form or role that cannot be used answers 400 `campaign_audience_group_unavailable`. A social delivery answers 400 `campaign_delivery_not_email`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`, and one whose send started 409 `campaign_delivery_sent`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
       },
     },
     async (req) => updateDelivery(actorOf(req), req.params, req.body),
@@ -122,7 +122,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Withdraw a delivery's approval",
         description:
-          "Takes an approved delivery back to draft with the same files. A draft is returned unchanged; a canceled one answers 409 `campaign_delivery_canceled`. Audited (H53, #1420).",
+          "Takes an approved delivery back to draft with the same files. A draft is returned unchanged; a canceled one answers 409 `campaign_delivery_canceled`, and one whose send started 409 `campaign_delivery_sent`. Audited (H53, #1420).",
       },
     },
     async (req) => withdrawApproval(actorOf(req), req.params),
@@ -136,7 +136,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Cancel a delivery",
         description:
-          "Ends a draft or an approved delivery for good; it stays readable. Its files can be deleted again if nothing else uses them. Canceling a canceled one returns it unchanged. Audited (H53, #1420).",
+          "Ends a draft or an approved delivery for good; it stays readable. Its files can be deleted again if nothing else uses them. Canceling a canceled one returns it unchanged. Once its send started it answers 409 `campaign_delivery_sent`: stop the send instead. Audited (H53, #1420).",
       },
     },
     async (req) => cancelDelivery(actorOf(req), req.params),

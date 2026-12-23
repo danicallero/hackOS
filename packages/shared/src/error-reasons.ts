@@ -222,6 +222,12 @@ export const ERROR_REASONS = {
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
   /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
   CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
+  /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
+  CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
+  /** 409: the send would reach `details.recipients` people, not the confirmed ones (#1420). */
+  CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
+  /** 404: this delivery was never sent (#1420). */
+  CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

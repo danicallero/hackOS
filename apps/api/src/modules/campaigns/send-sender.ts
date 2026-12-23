@@ -1,0 +1,179 @@
+import type { CampaignSendStopReason } from "@hackos/shared/campaigns";
+import type { Language } from "@hackos/shared/locale";
+import type { PoolClient } from "pg";
+import { pool, withTransaction } from "../../db/pool.js";
+import { withClosedEditionWrites } from "../../lib/edition.js";
+import { getRequestContext, runWithRequestContext } from "../../runtime/request-context.js";
+import { sendRenderedEmail } from "../notifications/channels/email.js";
+import { registerEmailSender } from "../notifications/email-senders.js";
+import {
+  PermanentDispatchError,
+  SupersededDispatchError,
+  UnconfirmedDispatchError,
+} from "../notifications/errors.js";
+import type { EmailPayload } from "../notifications/templates.js";
+import {
+  promotionalMailHeaders,
+  signUnsubscribeToken,
+  unsubscribePageUrl,
+} from "../notifications/unsubscribe-link.js";
+import { leftOutNow, readScope } from "./audience.js";
+import { findDelivery } from "./deliveries.js";
+import { emailFor } from "./email-render.js";
+import { stopSends } from "./send-state.js";
+
+/**
+ * #1420: one message of a send, at most once. The person is marked `sending` before the relay is
+ * contacted, so an attempt that finds that mark knows another one may have delivered it and gives
+ * up as `unconfirmed`: a missing campaign email is better than the same one twice.
+ */
+const CAMPAIGN_EMAIL_TEMPLATE = "campaign.email";
+
+export const campaignEmailPayload = (sendId: number): EmailPayload => ({
+  template: CAMPAIGN_EMAIL_TEMPLATE,
+  vars: { sendId },
+});
+
+interface Recipient {
+  id: string;
+  userId: number;
+  sendId: number;
+  campaignId: number;
+  deliveryId: number;
+  eventKey: string;
+  isEditionClosed: boolean;
+}
+
+async function findRecipient(userId: number, sendId: unknown): Promise<Recipient> {
+  // Of any edition: the dispatcher works for all of them.
+  const { rows } = await pool.query<Recipient>(
+    `SELECT r.id, r.user_id AS "userId", s.id AS "sendId", d.campaign_id AS "campaignId",
+            d.id AS "deliveryId", s.event_key AS "eventKey", e.status = 'closed' AS "isEditionClosed"
+       FROM campaign_send_recipients r JOIN campaign_sends s ON s.id = r.send_id
+       JOIN campaign_deliveries d ON d.id = s.delivery_id
+       JOIN editions e ON e.event_key = s.event_key
+      WHERE r.send_id = $1 AND r.user_id = $2 AND r.status IN ('waiting', 'sending')`,
+    [sendId, userId],
+  );
+  if (!rows[0]) throw new SupersededDispatchError("Nobody waits for this campaign email");
+  return rows[0];
+}
+
+/** Something the whole send needs is gone, so it ends here for everyone. */
+async function stopForEveryone(
+  { id, campaignId, deliveryId }: Recipient,
+  reason: CampaignSendStopReason,
+): Promise<never> {
+  await record(async (client) => {
+    await stopSends(client, { campaignId, deliveryId }, { actorId: null, reason });
+    // Only an earlier attempt that never came back is still there; everyone waiting was left out.
+    await settle(client, id, "unconfirmed");
+  });
+  throw new SupersededDispatchError(`The send was stopped: ${reason}`);
+}
+
+type Outcome = "waiting" | "sending" | "accepted" | "unconfirmed" | "failed" | "left_out";
+
+/** What is known for sure stays. An `unconfirmed` one can still turn out to be accepted. */
+const settle = (client: PoolClient, id: string, status: Outcome, reason: string | null = null) =>
+  client.query(
+    `UPDATE campaign_send_recipients SET status = $2, reason = $3
+      WHERE id = $1 AND status IN ('waiting', 'sending', 'unconfirmed')`,
+    [id, status, reason],
+  );
+
+/** Marks the person as being sent to, unless they should not receive it any more. */
+async function claim(
+  client: PoolClient,
+  { id, userId, campaignId }: Recipient,
+): Promise<{ email: string; language: Language } | string> {
+  // Withdrawing consent and removing the account wait for this lock or are seen by the check.
+  const { rows: people } = await client.query<{ email: string; language: Language }>(
+    "SELECT email, language FROM users WHERE id = $1 FOR SHARE",
+    [userId],
+  );
+  const { rows: locked } = await client.query<{ status: Outcome }>(
+    "SELECT status FROM campaign_send_recipients WHERE id = $1 FOR UPDATE",
+    [id],
+  );
+  const status = locked[0]?.status;
+  if (status === "sending") {
+    await settle(client, id, "unconfirmed");
+    return "An earlier attempt may have delivered it";
+  }
+  const [person] = people;
+  if (status !== "waiting" || !person) return "The send was stopped";
+  const { synthetic } = await readScope(client, campaignId);
+  const reason = (await leftOutNow(client, [userId], synthetic)).get(userId);
+  if (reason) {
+    await settle(client, id, "left_out", reason);
+    return `The person does not receive it any more: ${reason}`;
+  }
+  await settle(client, id, "sending");
+  return person;
+}
+
+async function deliver(recipient: Recipient): Promise<void> {
+  const { userId, campaignId, deliveryId, isEditionClosed } = recipient;
+  if (isEditionClosed) return stopForEveryone(recipient, "edition_closed");
+  const delivery = await findDelivery(pool, { id: campaignId, deliveryId });
+  const isHidden = delivery.problems.some(
+    ({ reason }) => reason === "not_public" || reason === "source_unknown",
+  );
+  if (isHidden) return stopForEveryone(recipient, "not_public");
+  const person = await withTransaction((client) => claim(client, recipient));
+  if (typeof person === "string") throw new SupersededDispatchError(person);
+  const unsubscribeUrl = unsubscribePageUrl(signUnsubscribeToken(userId));
+  const { subject, html, text } = emailFor(delivery, person.language, { unsubscribeUrl });
+  await sendRenderedEmail(
+    { to: person.email, subject, html, text, headers: promotionalMailHeaders(userId) },
+    CAMPAIGN_EMAIL_TEMPLATE,
+  );
+}
+
+/** After the relay answered, or did not: a closed edition or a removed account does not hide it. */
+const record = (work: (client: PoolClient) => Promise<unknown>) =>
+  withTransaction((client) => withClosedEditionWrites(client, () => work(client)));
+
+/** Another attempt will follow, unless the send was stopped or the account removed meanwhile. */
+async function backToWaiting(client: PoolClient, { id, sendId }: Recipient): Promise<void> {
+  const { rows } = await client.query<{ stopped: boolean }>(
+    "SELECT stopped_at IS NOT NULL AS stopped FROM campaign_sends WHERE id = $1 FOR SHARE",
+    [sendId],
+  );
+  await client.query(
+    `UPDATE campaign_send_recipients
+        SET reason = CASE WHEN $2 THEN 'stopped' WHEN user_id IS NULL THEN 'account_closed' END,
+            status = CASE WHEN $2 OR user_id IS NULL THEN 'left_out' ELSE 'waiting' END
+      WHERE id = $1 AND status = 'sending'`,
+    [id, rows[0]?.stopped ?? true],
+  );
+}
+
+async function sendCampaignEmail(
+  userId: number,
+  payload: EmailPayload,
+  { isLast }: { isLast: boolean },
+): Promise<void> {
+  const recipient = await findRecipient(userId, payload.vars?.sendId);
+  const context = { ...getRequestContext(), edition: recipient.eventKey };
+  await runWithRequestContext(context, async () => {
+    try {
+      await deliver(recipient);
+    } catch (error) {
+      if (error instanceof SupersededDispatchError) throw error;
+      if (error instanceof UnconfirmedDispatchError) {
+        await record((client) => settle(client, recipient.id, "unconfirmed"));
+        throw new PermanentDispatchError(error.message);
+      }
+      const isFinal = isLast || error instanceof PermanentDispatchError;
+      await record((client) =>
+        isFinal ? settle(client, recipient.id, "failed") : backToWaiting(client, recipient),
+      );
+      throw error;
+    }
+    await record((client) => settle(client, recipient.id, "accepted"));
+  });
+}
+
+registerEmailSender(CAMPAIGN_EMAIL_TEMPLATE, sendCampaignEmail);
