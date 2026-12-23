@@ -2,10 +2,9 @@
 
 import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import type { useNextSteps } from "@/hooks/use-next-steps";
 import { apiErrorText } from "@/lib/api-error-text";
 import { textForDisplay } from "@/lib/challenges";
@@ -45,7 +44,7 @@ function calledRow(
     title: t(challenge.status === "called" ? "queueGoToDoor" : "yourTurn", { room }),
     detail: t("homeCalledDetail", { project: project.name, challenge: challengeTitle }),
     href: `/my-project/${project.id}`,
-    action: "openProject",
+    action: "myProjectPage",
     urgent: true,
   };
 }
@@ -69,7 +68,7 @@ function stepRow(
           ? t("deadlineLabel", { date: formatEventDate(at, language, "dayMonthTime") })
           : undefined,
         href: `/my-applications/${formId}`,
-        action: "confirmPlace",
+        action: "myApplication",
       };
     }
     case "apply": {
@@ -94,7 +93,7 @@ function stepRow(
           when: formatEventDate(first.closesAt, language, "dayMonthTime"),
         }),
         href: "/settings/profile?tab=attendance",
-        action: "homeRsvpAnswer",
+        action: "scheduleMyAttendance",
       };
     }
     case "submit":
@@ -103,7 +102,7 @@ function stepRow(
         title: t("homeProjectDraft", { name: step.project.name }),
         detail: deadline(step.deadline, t, language),
         href: `/my-project/${step.project.id}`,
-        action: "projectSubmitCta",
+        action: "myProjectPage",
       };
     case "draft":
     case "returned": {
@@ -114,7 +113,7 @@ function stepRow(
           step.kind === "draft" ? t("homeApplicationDraft", { name }) : t("returnedForChanges"),
         detail: deadline(step.deadline, t, language),
         href: `/my-applications/${formId}`,
-        action: "continue",
+        action: "myApplication",
       };
     }
     default: {
@@ -125,7 +124,7 @@ function stepRow(
         title: inReview ? t("homeApplicationReview", { name }) : t("onWaitlistTitle"),
         detail: t(inReview ? "homeApplicationReviewDetail" : "onWaitlistDesc"),
         href: `/my-applications/${formId}`,
-        action: "homeViewApplication",
+        action: "myApplication",
         waiting: true,
       };
     }
@@ -156,7 +155,7 @@ export function NextStepsSection({
       ) : null}
       {rows.length > 0 && (
         <PageSection prominent title={t("homeForYou")}>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {rows.map((row, index) => (
               <li
                 key={row.key}
@@ -175,7 +174,7 @@ export function NextStepsSection({
                     <p
                       className={cn(
                         "wrap-anywhere text-pretty",
-                        row.urgent ? "text-lg font-semibold" : "font-medium",
+                        row.urgent ? "type-section-title" : "type-row-title",
                       )}
                     >
                       {row.title}
@@ -187,13 +186,13 @@ export function NextStepsSection({
                     )}
                   </div>
                 </div>
-                <Button
-                  asChild
+                <LinkButton
                   variant={index === 0 && !row.waiting ? "default" : "outline"}
                   className="w-full shrink-0 sm:w-auto"
+                  href={row.href}
                 >
-                  <Link href={row.href}>{t(row.action)}</Link>
-                </Button>
+                  {t(row.action)}
+                </LinkButton>
               </li>
             ))}
           </ul>

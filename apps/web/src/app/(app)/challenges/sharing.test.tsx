@@ -126,7 +126,7 @@ describe("cross-company challenges (H71)", () => {
     expect(dom.container.querySelector('a[href="/challenges/2"]')).toBeNull();
     expect(dom.container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
     expect(dom.container.querySelector('[role="checkbox"]')).toBeNull();
-    expect(labelled("newChallenge")).toBeUndefined();
+    expect(labelled("createChallenge")).toBeUndefined();
   });
 
   it("lists the reader's own company before the others' (H71)", async () => {

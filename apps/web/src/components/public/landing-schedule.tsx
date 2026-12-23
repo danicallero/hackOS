@@ -2,7 +2,7 @@
 
 import { resolveLocation } from "@hackos/shared/localized-text";
 import { RowList } from "@/components/common/page-section";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
@@ -34,7 +34,9 @@ export function LandingSchedule({
           ])}
           trailing={
             Date.parse(item.startsAt) <= now && (
-              <StatusBadge tone="info">{t("happeningNow")}</StatusBadge>
+              <RowStatus>
+                <StatusBadge tone="info">{t("happeningNow")}</StatusBadge>
+              </RowStatus>
             )
           }
         />

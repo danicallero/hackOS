@@ -9,7 +9,9 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { RequiredMark } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { campaignImagesKey, piecesApi } from "@/lib/campaign-pieces";
@@ -61,7 +63,7 @@ export function PieceImageField({
     >
       <legend className="type-label mb-2">
         {label}
-        {!required && t("optionalSuffix")}
+        {required && <RequiredMark />}
       </legend>
       <div className="flex items-center gap-3">
         {assetId !== undefined && (
@@ -121,7 +123,7 @@ function ImagePicker({
   const [shown, setShown] = useState(SHOWN);
 
   return (
-    <div className="space-y-3 rounded-surface border p-3">
+    <div className={cn(surfaceVariants({ padding: "compact" }), "space-y-3")}>
       <ImageUpload
         campaignId={campaignId}
         onUploaded={(asset) => {
@@ -149,7 +151,7 @@ function ImagePicker({
                 aria-pressed={asset.id === chosen}
                 onClick={() => onChoose(asset.id)}
                 className={cn(
-                  "button-interaction focus-visible:ring-ring block w-full rounded-control p-1 text-left outline-none hover:bg-muted focus-visible:ring-2",
+                  "button-interaction block w-full rounded-control p-1 text-left hover:bg-muted",
                   asset.id === chosen && "bg-primary/10 ring-1 ring-primary",
                 )}
               >
@@ -221,9 +223,7 @@ function ImageUpload({
         <UploadSimpleIcon aria-hidden="true" />
         {t("campaignUploadImage")}
       </Button>
-      <p className="text-xs text-muted-foreground">
-        {t("campaignUploadImageHint", { maxMb: MAX_MB })}
-      </p>
+      <p className="type-meta">{t("campaignUploadImageHint", { maxMb: MAX_MB })}</p>
       {failure && <FieldError className="pb-0">{failure}</FieldError>}
     </div>
   );

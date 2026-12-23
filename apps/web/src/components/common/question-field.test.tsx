@@ -89,8 +89,8 @@ it("associates required text controls with their description and lease status wi
   const field = fields[0];
   expect(
     getByRole(host, "textbox", {
-      name: "Notes",
-      description: "Explain the result Another judge is editing",
+      name: /^Notes/,
+      description: /^Explain the result Another judge is editing/,
     }),
   ).toBe(field);
   expect(field.getAttribute("aria-required")).toBe("true");

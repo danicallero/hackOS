@@ -18,7 +18,6 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("./marquee-text", () => ({
   MarqueeText: ({ text }: { text: string }) => <span>{text}</span>,
 }));
-vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
@@ -76,7 +75,7 @@ describe("ConnectionsView", () => {
   it("shows a loading state until the first snapshot", async () => {
     getTvConnections.mockReturnValue(new Promise(() => undefined));
     await render();
-    expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
+    expect(container.querySelector("[role=status]")?.textContent).toBe("loadingTvDisplay");
   });
 
   it("renders the graph beside the totals", async () => {

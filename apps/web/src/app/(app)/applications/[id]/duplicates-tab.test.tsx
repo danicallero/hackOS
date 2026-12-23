@@ -144,7 +144,10 @@ describe("DuplicatesTab comparison", () => {
     expect(actions?.parentElement).toBe(confirmation?.parentElement);
     expect(mocks.post).not.toHaveBeenCalled();
 
-    await act(async () => buttonNamed("duplicateProposeSend").click());
+    const propose = [...(confirmation?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "duplicatePropose",
+    );
+    await act(async () => propose?.click());
 
     expect(mocks.post).toHaveBeenCalledWith(
       "/api/applications/7/duplicates/merges",

@@ -1,13 +1,13 @@
 "use client";
 
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { EmptyArtKind } from "@/components/common/empty-art";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
 import { StateColumn } from "@/components/common/state-column";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
-import { canRetry, type RetryProps } from "@/lib/api-error-text";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { visibleNavGroups } from "@/lib/nav";
 import { routeParent } from "@/lib/route-parent";
@@ -20,10 +20,11 @@ export function PageState<E = unknown>({
   back,
   error,
   onRetry,
+  retrying,
   action,
   art = "warning",
   artVariant,
-}: {
+}: RetryProps<E> & {
   title: string;
   description?: string;
   /** Overrides the parent derived from the route, e.g. the tab a record was opened from. */
@@ -31,7 +32,7 @@ export function PageState<E = unknown>({
   action?: React.ReactNode;
   art?: EmptyArtKind;
   artVariant?: number;
-} & RetryProps<E>) {
+}) {
   const retry = onRetry && canRetry(error) ? onRetry : undefined;
   const { t } = useLocale();
   const pathname = usePathname();
@@ -51,18 +52,16 @@ export function PageState<E = unknown>({
         : { href: home, label: null });
   return (
     <StateColumn art={art} artVariant={artVariant} title={title} description={description}>
-      {retry && (
-        <Button type="button" onClick={retry}>
-          {t("retry")}
-        </Button>
-      )}
+      {retry && <RetryButton variant="default" onRetry={retry} retrying={retrying} />}
       {parent && (
-        <Button asChild variant={retry || action ? "outline" : "default"}>
-          <Link href={parent.href} data-back-link="">
-            <ArrowLeftIcon aria-hidden="true" />
-            {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
-          </Link>
-        </Button>
+        <LinkButton
+          variant={retry || action ? "outline" : "default"}
+          href={parent.href}
+          data-back-link=""
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
+        </LinkButton>
       )}
       {action}
     </StateColumn>

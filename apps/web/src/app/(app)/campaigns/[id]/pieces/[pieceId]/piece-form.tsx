@@ -8,10 +8,12 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { surfaceVariants } from "@/components/ui/surface";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { sameVariant } from "@/lib/campaign-pieces";
 import { fieldName, imageName, problemText } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -222,7 +224,12 @@ function OldInput({
   const { t } = useLocale();
   const name = input.part === "field" ? fieldName(input.name, t) : imageName(input.name, t);
   return (
-    <div className="flex items-start justify-between gap-3 rounded-surface border p-3 text-sm sm:col-span-2">
+    <div
+      className={cn(
+        surfaceVariants({ padding: "compact" }),
+        "flex items-start justify-between gap-3 text-sm sm:col-span-2",
+      )}
+    >
       <div className="min-w-0 space-y-1">
         <p className="font-medium">{name}</p>
         {value && <p className="wrap-anywhere">{value}</p>}

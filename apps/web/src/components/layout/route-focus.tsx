@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 /** H49/H55: announce the new route; leave initial load and history scroll restoration alone. */
 export function RouteFocus() {

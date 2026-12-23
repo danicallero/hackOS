@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
+import { FullPageSpinner } from "@/components/layout/full-page-spinner";
 import { PendingRemovalScreen } from "@/components/layout/pending-removal-screen";
 import { OnboardingEntry } from "@/components/onboarding/onboarding-entry";
-import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
@@ -42,18 +42,14 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           className="max-w-md"
           title={t("pageCouldNotLoad")}
           error={error}
-          onRetry={() => void refresh()}
+          onRetry={() => refresh()}
         />
       </main>
     );
   }
 
   if (status !== "authenticated") {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <FullPageSpinner />;
   }
   if (me?.accountState === "removal_pending" && me.removal) {
     return <PendingRemovalScreen removal={me.removal} onRefresh={refresh} refreshError={error} />;

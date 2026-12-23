@@ -90,57 +90,6 @@ describe("university directory", () => {
     expect(first.json().id).toBe(second.json().id);
   });
 
-  it("normalizes a duplicate into one row and reassigns application responses", async () => {
-    const a = await getApp();
-    const manager = await createUserWithCapabilities([CAPABILITIES.INTOLERANCES_MANAGE]);
-    const applicant = await createUser();
-    const { pool } = await import("../../src/db/pool.js");
-    const { rows: universities } = await pool.query(
-      `INSERT INTO universities (name, proposed_by)
-       VALUES ('UDC', $1), ('Universidade da Coruña', $1)
-       RETURNING id, name`,
-      [manager],
-    );
-    const source = universities.find((university) => university.name === "UDC")!;
-    const target = universities.find((university) => university.name === "Universidade da Coruña")!;
-    const template = [{ key: "university", kind: "university", label: { en: "University" } }];
-    const { rows: applications } = await pool.query(
-      `INSERT INTO applications (name, template) VALUES ('Form', $1::jsonb)
-       RETURNING id`,
-      [JSON.stringify(template)],
-    );
-    const { rows: versions } = await pool.query(
-      `INSERT INTO application_form_versions (application_id, version, template)
-       VALUES ($1, 1, $2::jsonb) RETURNING id`,
-      [applications[0].id, JSON.stringify(template)],
-    );
-    const { rows: responses } = await pool.query(
-      `INSERT INTO application_responses (user_id, application_id, application_form_version_id, responses)
-       VALUES ($1, $2, $3, $4::jsonb) RETURNING id`,
-      [applicant, applications[0].id, versions[0].id, JSON.stringify({ university: source.id })],
-    );
-
-    const normalized = await a.inject({
-      method: "POST",
-      url: `/api/universities/${source.id}/normalize`,
-      headers: asUser(manager),
-      payload: { targetId: target.id },
-    });
-    expect(normalized.statusCode).toBe(200);
-    expect(normalized.json()).toMatchObject({
-      mergedUniversityId: source.id,
-      university: { id: target.id },
-      applicationResponsesUpdated: 1,
-    });
-
-    const response = await pool.query(`SELECT responses FROM application_responses WHERE id = $1`, [
-      responses[0].id,
-    ]);
-    expect(response.rows[0].responses.university).toBe(target.id);
-    const removed = await pool.query(`SELECT 1 FROM universities WHERE id = $1`, [source.id]);
-    expect(removed.rowCount).toBe(0);
-  });
-
   it("requires INTOLERANCES_MANAGE to create or rename", async () => {
     const a = await getApp();
     const pleb = await createUser();

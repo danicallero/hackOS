@@ -1,4 +1,3 @@
-import { focusOutline } from "@/components/ui/field-styles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,7 +12,7 @@ export function PlainButton({
   return (
     <button
       type={type}
-      className={cn("cursor-pointer disabled:cursor-not-allowed", focusOutline, className)}
+      className={cn("cursor-pointer disabled:cursor-not-allowed focus-outline", className)}
       {...props}
     />
   );

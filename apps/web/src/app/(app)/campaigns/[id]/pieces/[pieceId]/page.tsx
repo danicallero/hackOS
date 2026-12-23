@@ -63,10 +63,7 @@ function PieceLoader({ campaignId, pieceId }: { campaignId: number; pieceId: num
       title={t("couldNotLoadCampaignPiece")}
       description={apiErrorText(error, t, t("couldNotLoadCampaignPiece"))}
       error={error}
-      onRetry={() => {
-        campaign.reload();
-        piece.reload();
-      }}
+      onRetry={() => Promise.all([campaign.reload(), piece.reload()])}
     />
   );
 }

@@ -8,7 +8,6 @@ import { useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -87,18 +86,14 @@ export function CreatePiecePanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !pending && onOpenChange(next)}
+      onOpenChange={onOpenChange}
+      pending={pending}
       icon={ImageSquareIcon}
       title={t("newCampaignPiece")}
       footer={
-        <>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form={id} pending={pending}>
-            {t("createCampaignPiece")}
-          </SubmitButton>
-        </>
+        <SubmitButton form={id} pending={pending}>
+          {t("createCampaignPiece")}
+        </SubmitButton>
       }
     >
       <form
@@ -111,7 +106,9 @@ export function CreatePiecePanel({
           <ContextualError message={apiErrorText(failure, t, t("couldNotCreateCampaignPiece"))} />
         )}
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-name`}>{t("name")}</Label>
+          <Label htmlFor={`${id}-name`} required>
+            {t("name")}
+          </Label>
           <Input
             id={`${id}-name`}
             autoComplete="off"
@@ -126,7 +123,9 @@ export function CreatePiecePanel({
           {missingName && <FieldError id={`${id}-name-error`}>{t("fieldRequired")}</FieldError>}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-template`}>{t("campaignPieceTemplate")}</Label>
+          <Label htmlFor={`${id}-template`} required>
+            {t("campaignPieceTemplate")}
+          </Label>
           <Select value={templateId} onValueChange={setTemplateId} disabled={pending}>
             <SelectTrigger
               id={`${id}-template`}

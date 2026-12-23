@@ -83,19 +83,19 @@ meal without an answer. The meal plan is a facade over per-activity RSVPs ([`cat
 its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
-was loaded, and locked meals that were never answered. Staff read a sponsor's plan through `GET
+was loaded, and locked meals that were never answered. Staff read a person's plan, with every RSVP offered to them in `rsvps`, through `GET
 /api/users/:id/meal-plan` (`users:read`) and correct it through `PUT
 /api/users/:id/meal-plan` (`meal-plans:manage`, same rules but partial: meals left out stay
 unanswered and the sponsor's `confirmedAt` is not set; always audited as
 `meal_plan.updated`); logistics reads aggregate headcounts and the catering
 CSV under `/api/logistics/meal-plans` (see `docs/statistics-dashboard.md`). The
-staff profile response includes `isSponsorRep` so the web overview only loads a
-meal plan for sponsor representatives, rather than probing non-sponsors and
-receiving the expected `403 meal_plan_not_eligible`.
+staff profile response includes `isSponsorRep`, whether the person represents a
+company. The web person record shows every RSVP under one section
+([`catering-rsvp.md`](../catering-rsvp.md#on-the-person-record)).
 
 On the web, the `(app)` layout shows a dismissable dialog with one step per
 pending task ("Later" hides it for the browser session via `sessionStorage`),
-and My profile shows a sponsor-only Meals section plus an explicit "No
+and My profile shows an RSVP view plus an explicit "No
 restrictions" box; the profile form only sends dietary fields when they were
 edited, so saving a name never records an empty dietary answer, and both
 refuse a ticked box with nothing chosen (unticked means none); the invite claim uses the

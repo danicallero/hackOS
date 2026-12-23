@@ -1,4 +1,4 @@
-import type { Campaign } from "@hackos/shared/campaigns";
+import { CAMPAIGN_OBJECTIVE_MAX_LENGTH, type Campaign } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
@@ -63,7 +63,8 @@ const render = (element: React.ReactNode) => act(async () => dom.root.render(ele
 const click = (scope: HTMLElement, role: string, name: string) =>
   act(async () => user.click(getByRole(scope, role, { name })));
 const type = (element: HTMLElement, text: string) => act(async () => user.type(element, text));
-const field = (name: string) => getByRole(document.body, "textbox", { name });
+const field = (name: string) =>
+  getByRole(document.body, "textbox", { name: new RegExp(`^${name}`) });
 
 beforeEach(() => {
   stubRadixPointerMethods();
@@ -135,11 +136,11 @@ describe("campaign list (#1420)", () => {
     expect(getByText(dom.container, "noActiveCampaigns")).toBeTruthy();
 
     const options = vi.mocked(toast.success).mock.calls[0][1] as {
-      action: { onClick: () => void };
+      undo: () => void;
     };
     post.mockResolvedValue(campaign());
     get.mockResolvedValue(page(campaign()));
-    await act(async () => options.action.onClick());
+    await act(async () => options.undo());
     expect(post).toHaveBeenLastCalledWith("/api/campaigns/7/restore");
     expect(getByText(dom.container, "Open applications")).toBeTruthy();
   });
@@ -188,10 +189,24 @@ describe("creating a campaign (#1420)", () => {
     expect(view.push).toHaveBeenCalledWith("/campaigns/9");
   });
 
+  it("keeps an objective over the limit whole and does not send it", async () => {
+    await type(field("name"), "Sponsors");
+    const objective = field("campaignObjective") as HTMLTextAreaElement;
+    const text = "a".repeat(CAMPAIGN_OBJECTIVE_MAX_LENGTH + 1);
+    await act(async () => {
+      objective.focus();
+      await user.paste(text);
+    });
+    await click(document.body, "button", "createCampaign");
+    expect(objective.value).toBe(text);
+    expect(objective.getAttribute("aria-invalid")).toBe("true");
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("keeps the text when it fails, and when the panel is closed", async () => {
     post.mockRejectedValue(refusal(409, "edition_closed"));
     await type(field("name"), "Sponsors");
-    await type(field("campaignObjectiveoptionalSuffix"), "Ten talks");
+    await type(field("campaignObjective"), "Ten talks");
     await click(document.body, "button", "createCampaign");
     expect(getByText(document.body, "apiError_edition_closed")).toBeTruthy();
     await click(document.body, "button", "cancel");
@@ -237,7 +252,7 @@ describe("campaign page (#1420)", () => {
     await click(dom.container, "button", "restore");
     expect(post).toHaveBeenCalledWith("/api/campaigns/7/restore");
     patch.mockResolvedValue(campaign({ name: "Last places" }));
-    await click(dom.container, "button", "save");
+    await click(dom.container, "button", "saveChanges");
     expect(getByRole(dom.container, "heading", { level: 1 }).textContent).toBe("Last places");
   });
 

@@ -248,7 +248,7 @@ describe("pieces of a campaign (#1420)", () => {
     expect(getAllByRole(document.body, "alert")).toHaveLength(2);
     expect(post).not.toHaveBeenCalled();
 
-    await choose("combobox", "campaignPieceTemplate");
+    await choose("combobox", /^campaignPieceTemplate/);
     await choose("option", "campaignTemplate_announcement");
     await act(async () => user.type(input("name"), " Launch{Enter}{Enter}"));
     await act(async () => finish(piece()));

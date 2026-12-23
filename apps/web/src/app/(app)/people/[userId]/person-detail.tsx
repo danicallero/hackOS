@@ -137,7 +137,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
         description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
         back={origin}
         error={error}
-        onRetry={missing ? undefined : () => void refetch()}
+        onRetry={missing ? undefined : () => refetch()}
       />
     );
   }
@@ -161,7 +161,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
         context={back}
         actions={
           mark ? (
-            <PersonActions name={profile.displayName} mark={mark} handlers={handlers} />
+            <PersonActions name={profile.displayName} mark={mark} handlers={handlers} size="icon" />
           ) : undefined
         }
         note={
@@ -201,7 +201,7 @@ function PersonProfileHeader({
 }) {
   const { t } = useLocale();
   return (
-    <header className="space-y-(--page-section-gap)">
+    <header className="space-y-(--space-within-section)">
       <PageTitle title={entry.displayName} />
       <BackRow>
         {context}
@@ -247,7 +247,7 @@ function PersonProfileHeader({
             path={entry.cvUrl}
             name={entry.displayName}
             trigger={
-              <Button type="button" size="xs" variant="outline">
+              <Button type="button" variant="outline">
                 <FilePdfIcon aria-hidden="true" />
                 {t("viewCv")}
               </Button>
@@ -327,7 +327,7 @@ export function PersonProfile({
         />
       }
     >
-      <div className="mx-auto grid w-full max-w-xl min-w-0 gap-(--page-section-gap)">
+      <div className="mx-auto w-full max-w-xl min-w-0 space-y-(--page-section-gap)">
         {note}
         {companies.length > 0 && (
           <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
@@ -366,7 +366,7 @@ export function PersonProfile({
                 <>
                   {" "}
                   <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
-                    {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
+                    {t("showMoreCount", { count: topics.length - TOPICS_SHOWN })}
                   </Button>
                 </>
               )}

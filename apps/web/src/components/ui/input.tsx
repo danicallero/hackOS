@@ -20,7 +20,7 @@ function Input({ className, type, size = "default", ...props }: InputProps) {
       data-size={size}
       className={cn(
         fieldControl,
-        "w-full min-w-0 text-[var(--field-foreground)] px-3 py-1.5 text-base selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-control-xs file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none read-only:bg-muted/50 md:text-sm",
+        "w-full min-w-0 text-foreground px-3 py-1.5 text-base selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-control-xs file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none read-only:bg-muted/50 pointer-fine:text-sm",
         "data-[size=default]:h-control data-[size=lg]:h-control-lg",
         className
       )}

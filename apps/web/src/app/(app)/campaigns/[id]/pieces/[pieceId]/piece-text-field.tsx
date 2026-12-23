@@ -67,9 +67,8 @@ export function PieceTextField({
   };
   return (
     <div className={cn("grid min-w-0 gap-2", (required || isLong) && "sm:col-span-2")}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} required={required}>
         {fieldName(name, t)}
-        {!required && t("optionalSuffix")}
       </Label>
       {values ? (
         <Select
@@ -103,7 +102,7 @@ export function PieceTextField({
           onChange={(event) => onChange(event.target.value.replace(/\n\s*/g, " "))}
         />
       )}
-      <div id={`${id}-note`} className="grid gap-1 text-xs text-muted-foreground">
+      <div id={`${id}-note`} className="grid gap-1 type-meta">
         {problem && <FieldError className="pb-0">{problemText(problem, t)}</FieldError>}
         {!values && (value !== "" || over > 0) && (
           <p className={cn("tabular-nums", over > 0 && "text-destructive")}>

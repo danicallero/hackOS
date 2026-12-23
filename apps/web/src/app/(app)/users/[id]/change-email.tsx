@@ -7,6 +7,7 @@ import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -27,9 +28,11 @@ export function useChangeEmail(
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   async function submit() {
     if (!user) return;
+    if (!email.includes("@")) return setMissing(true);
     setPending(true);
     try {
       await api.patch(`/api/users/${user.id}/email`, { email: email.trim().toLowerCase() });
@@ -44,8 +47,9 @@ export function useChangeEmail(
     }
   }
 
-  if (!canWrite || !user) return { menuItem: null, dialog: null };
+  if (!canWrite || !user) return { open: null, menuItem: null, dialog: null };
   return {
+    open: () => setOpen(true),
     menuItem: (
       <DropdownMenuItem onSelect={() => setOpen(true)}>
         <EnvelopeSimpleIcon aria-hidden="true" />
@@ -55,37 +59,48 @@ export function useChangeEmail(
     dialog: (
       <Modal
         open={open}
+        pending={pending}
         onOpenChange={setOpen}
         title={t("changePrimaryEmailTitle")}
         size="sm"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
               {t("cancel")}
             </Button>
-            <SubmitButton form={id} pending={pending} disabled={!email.includes("@")}>
-              {t("change")}
+            <SubmitButton form={id} pending={pending}>
+              {t("changeEmailAction")}
             </SubmitButton>
           </>
         }
       >
         <form
           id={id}
+          noValidate
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
-          <Label htmlFor={`${id}-email`}>{t("changePrimaryEmailLabel")}</Label>
+          <Label htmlFor={`${id}-email`} required>
+            {t("changePrimaryEmailLabel")}
+          </Label>
           <Input
             id={`${id}-email`}
+            aria-required
             type="email"
             autoComplete="off"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setMissing(false);
+            }}
             placeholder={user.email}
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? `${id}-error` : undefined}
           />
+          {missing && <FieldError id={`${id}-error`}>{t("emailRequired")}</FieldError>}
           {email.includes("@") && (
             <p className="text-muted-foreground text-sm text-pretty">
               {t("changePrimaryEmailStaffDesc", { email: email.trim() })}

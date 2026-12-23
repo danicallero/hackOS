@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
@@ -27,7 +27,7 @@ export function SponsorGrid({
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
   // Without an edge to centre in, a mark starts at the section's text edge.
-  const tile = boxed ? "h-40 justify-center p-6" : "h-36 justify-start px-3 py-5";
+  const tile = boxed ? "h-40 justify-center p-(--inset-overlay)" : "h-36 justify-start px-3 py-5";
   return (
     <ul
       className={cn(
@@ -52,25 +52,27 @@ export function SponsorGrid({
         return (
           <li
             key={sponsor.enterpriseId}
-            className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
+            className={cn(boxed && surfaceVariants({ padding: "none" }))}
           >
             {signedIn ? (
-              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
-                <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
-                  {mark}
-                </Link>
-              </Button>
+              <LinkButton
+                variant="ghost"
+                className={cn("w-full rounded-surface", tile)}
+                href={`/companies/${sponsor.enterpriseId}`}
+                aria-label={sponsor.name}
+              >
+                {mark}
+              </LinkButton>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
-                <a
-                  href={sponsor.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={sponsor.name}
-                >
-                  {mark}
-                </a>
-              </Button>
+              <LinkButton
+                variant="ghost"
+                className={cn("w-full rounded-surface", tile)}
+                href={sponsor.website}
+                newTab
+                aria-label={sponsor.name}
+              >
+                {mark}
+              </LinkButton>
             ) : (
               <div className={cn("flex items-center", tile)}>{mark}</div>
             )}

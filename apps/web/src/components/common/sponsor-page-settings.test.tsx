@@ -77,7 +77,7 @@ describe("sponsor page settings (H71)", () => {
     await click(item("menuitem"));
     const save = () =>
       [...document.querySelectorAll('[role="dialog"] button')].find(
-        (button) => button.textContent === "save",
+        (button) => button.textContent === "saveInstructions",
       )!;
     await click(save());
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
@@ -108,7 +108,7 @@ describe("sponsor page settings (H71)", () => {
     });
     await click(
       [...document.querySelectorAll('[role="dialog"] button')].find(
-        (button) => button.textContent === "save",
+        (button) => button.textContent === "saveInstructions",
       )!,
     );
     expect(api.put).toHaveBeenLastCalledWith("/api/sponsor-pages/merch", {
