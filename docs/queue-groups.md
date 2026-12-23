@@ -29,9 +29,12 @@ read sends the plain text plus its translations and each surface shows its own
 language with `resolveRoom`; "you're up" notifications name the room in each
 recipient's language. The rules are in
 [translations.md § Places](./translations.md#places). The numeric room id is only the stable internal identifier; rooms do not
-carry a separate public slug. The enterprise column is a searchable dropdown:
-selecting an enterprise immediately saves the pool assignment, and selecting
-"No enterprise assigned" removes it without opening the room editor.
+carry a separate public slug. The room editor holds the
+name, the location and the company, and one save sends them together:
+`POST /api/queue/rooms` and `PATCH /api/queue/rooms/:roomId` take an optional
+`enterpriseId` (`null` for none, left out to keep it) and write the room and its
+company in one transaction, so neither is saved without the other. The editor
+warns when changing the company stops the room serving its queue.
 
 The room editor offers confirmed deletion. `DELETE /api/queue/rooms/:roomId`
 is queue-admin-only, audited in the deletion transaction, and accepts an
@@ -232,7 +235,8 @@ rows itself: the projects table shows the per-project aggregate
 
 Two separate route pairs now cover what one used to:
 
-- **`POST`/`DELETE /api/queue/rooms/:roomId/enterprise`** — pools a room into
+- **`POST`/`DELETE /api/queue/rooms/:roomId/enterprise`** (or `enterpriseId`
+  when creating or editing the room, with the same rules) — pools a room into
   an enterprise (`room_enterprises`), or takes it out. Global-admin only
   (`queue:admin`); a sponsor rep manages their queue's challenges and judges
   but never which physical rooms belong to their company. Assigning also
