@@ -33,12 +33,8 @@ export async function recordStagedFile<T>(
   try {
     return await withTransaction(async (client) => {
       const { value, isNew } = await record(client);
-      if (!isNew) {
-        await staged.discard();
-        return value;
-      }
-      isPublishing = true;
-      await staged.publish();
+      isPublishing = isNew;
+      await (isNew ? staged.publish() : staged.discard());
       return value;
     });
   } catch (err) {

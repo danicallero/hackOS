@@ -19,7 +19,7 @@ sed -i.bak 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=render/' "$config_file"
 grep -q 'RENDER_WORKER_URL is missing' <<<"$(check || true)" || { echo 'an enabled render worker must have its address' >&2; exit 1; }
 sed -i.bak 's|^RENDER_WORKER_URL=.*|RENDER_WORKER_URL=render:3002|' "$config_file"
 grep -q 'RENDER_WORKER_URL must be' <<<"$(check || true)" || { echo 'the address of the render worker must be an origin' >&2; exit 1; }
-sed -i.bak 's|^RENDER_WORKER_URL=.*|RENDER_WORKER_URL=http://render:3002|' "$config_file"
+sed -i.bak 's|^RENDER_WORKER_URL=.*|RENDER_WORKER_URL=https://render.example.com|' "$config_file"
 grep -q 'RENDER_SECRET is missing' <<<"$(check || true)" || { echo 'an enabled render worker must need its secret' >&2; exit 1; }
 sed -i.bak "s/^RENDER_SECRET=.*/RENDER_SECRET=test-secret-value-0123456789abcdef/; s|^HACKOS_BRAND_DIR=.*|HACKOS_BRAND_DIR=$test_dir/none|" "$config_file"
 grep -q 'HACKOS_BRAND_DIR must be' <<<"$(check || true)" || { echo 'an enabled render worker must need its brand folder' >&2; exit 1; }
