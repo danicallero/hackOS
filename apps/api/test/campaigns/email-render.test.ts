@@ -47,7 +47,7 @@ describe("what each person receives (H52, #1420)", () => {
       ["es", "Asunto"],
     ]);
     const { gl, es } = delivery.email ?? {};
-    expect(emailFor({ ...delivery, email: { gl, es, en: mail() } }, "en").language).toBe("en");
+    expect(emailFor({ ...delivery, email: { es, en: mail() } }, "gl").language).toBe("en");
     expect(emailFor({ ...delivery, email: { gl } }, "en").language).toBe("gl");
   });
 
