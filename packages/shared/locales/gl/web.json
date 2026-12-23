@@ -5794,7 +5794,7 @@
   "dsDocVersionHistoryDont1": "«Seguro?» non explica ningunha consecuencia.",
   "dsPropInlineErrorTitle": "Título do toast se falla o gardado, normalmente a ficha.",
   "dsPropInlineErrorMessage": "Texto do toast cando o servidor non dá un motivo.",
-  "dsPropInlineSelectFramed": "Debuxa o bordo do campo, para un panel en vez dunha táboa.",
+  "dsPropInlineSelectFramed": "Para un panel en vez dunha táboa: vese como unha fila de propiedades.",
   "dsPropSortableAttributes": "Atributos ARIA que SortableItem dá ao seu contido.",
   "dsPropSortableListeners": "Eventos de punteiro e teclado que SortableItem dá ao seu contido.",
   "dsPropSortableHandleDisabled": "Atenúa a asa e bloquéaa.",
@@ -6885,8 +6885,7 @@
   "dsPropInlineInvalidMessage": "Móstrase baixo o campo cando parse devolve null.",
   "dsPropInlineInputPlaceholder": "Un exemplo do formato, dentro do campo aberto.",
   "dsPropInlineInputMode": "Teclado que se mostra no móbil.",
-  "dsPropInlineMinWidth": "Ancho do campo aberto cando a columna é máis estreita.",
-  "dsPropInlineFramed": "Para un panel en vez dunha táboa: o erro ocupa a súa propia liña.",
+  "dsPropInlineFramed": "Para un panel en vez dunha táboa: vese como unha fila de propiedades e o erro ocupa a súa propia liña.",
   "dsRuleDateNone": "Di que significa non poñer data",
   "dsRuleDateNoneWhy": "Unha data baleira pode ser un esquecemento ou unha decisión. Só un nome as distingue.",
   "dsRuleDateNoneDo": "nullOption, co seu nome.",
@@ -7241,7 +7240,7 @@
   "dsDocSidePanelEditorUsage": "Úsao para unha ficha con varios campos. Para unha decisión usa Modal. Se a ficha ten vistas propias, dálle unha páxina.",
   "dsDocEmptyStateUsage": "Úsao en lugar dunha lista sen filas. Nomea o que falta: «Sen usuarios», nunca «Nada que mostrar». Se aínda non hai nada, ofrece crealo; se un filtro o agocha todo, Borrar filtros. Se o contido non se puido cargar usa LoadFailure.",
   "dsDocSkeletonUsage": "Úsao para listas e fichas. Se non hai forma que copiar usa Spinner, e se a carga falla LoadFailure.",
-  "dsDocTooltipUsage": "Úsao para algo do que se pode prescindir. IconButton xa mostra o seu nome e ShortcutTooltip engade o atallo. Para unha explicación, usa InfoHint.",
+  "dsDocTooltipUsage": "Úsao para algo do que se pode prescindir. IconButton xa mostra o seu nome e ShortcutTooltip engade o atallo. Para unha explicación, usa InfoHint. Un texto que cabe enteiro non o precisa.",
   "dsDocToastUsage": "Nomea a acción no título, e engade Desfacer só se de verdade se pode desfacer. Para un fallo que a persoa ten que arranxar usa ContextualError, para unha mensaxe que ten que quedar Alert, e para preguntar antes da acción AlertModal.",
   "dsDocPageSectionUsage": "Úsaa para dividir unha páxina ou unha ficha. Con prominent é unha sección da páxina; sen el, un grupo menor dentro doutra. Para axustes usa AnnotatedSection, e para algo independente, Surface.",
   "dsDocSurfaceUsage": "Úsaa para un obxecto delimitado, como unha tarxeta nunha grella. Para listas de filas usa PageSection. As táboas van abertas na páxina. Cando a caixa é unha ligazón ou un botón, dálle surfaceVariants.",
@@ -7774,5 +7773,9 @@
   "translationTypeSchedule": "Actividade",
   "translationTypeSponsorActivity": "Actividade de empresa",
   "translationTypeSponsorPage": "Instrucións para empresas",
-  "translationsTitle": "Traduci\u00f3ns"
+  "translationsTitle": "Traducións",
+  "dsRuleCellStates": "Unha cela debuxa os seus estados na súa propia caixa",
+  "dsRuleCellStatesWhy": "A fila xa se tingue baixo o punteiro, así que a cela só engade unha liña. Aberto, o campo enche a cela e o texto segue onde estaba.",
+  "dsRuleCellStatesDo": "Unha liña arredor de toda a cela, que se pode premer enteira.",
+  "dsRuleCellStatesDont": "Unha pílula de cor dentro da fila tinguida: dous avisos para un clic."
 }
