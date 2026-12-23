@@ -39,7 +39,7 @@ Element.prototype.scrollIntoView ??= () => {};
 const theme = document.head.appendChild(document.createElement("style"));
 theme.textContent = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
 
-const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
+const { COMPONENT_DOCS, relatedOf, viewOf } = await import("./doc-views");
 const { controlOf } = await import("./doc-kit");
 const { PATTERNS } = await import("./pattern-pages");
 const { ART_GROUPS } = await import("./foundation-pages");
@@ -77,6 +77,19 @@ describe("design-system reference", () => {
         .map((other) => `${id}: ${other}`),
     );
     expect(broken).toEqual([]);
+  });
+
+  it("links related entries both ways", () => {
+    const ids = Object.keys(COMPONENT_DOCS);
+    const oneWay = ids.flatMap((id) => {
+      const family = familyOf(DESIGN_SYSTEM_ENTRIES.find((entry) => entry.id === id)!);
+      return relatedOf(id)
+        .map((link) => link.split("#")[0])
+        .filter((other) => ids.includes(other) && !family.some((member) => member.id === other))
+        .filter((other) => !relatedOf(other).some((link) => link.split("#")[0] === id))
+        .map((other) => `${id}: ${other}`);
+    });
+    expect(oneWay).toEqual([]);
   });
 
   it("lists as used by a pattern only entries that exist", () => {

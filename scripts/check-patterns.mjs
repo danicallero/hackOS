@@ -981,6 +981,14 @@ function scan(file) {
     )
       report(node, "Save without its object (saveChanges or a label that names it)");
     if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /^(?:Button|IconButton|LinkButton|LinkIconButton|MoreMenu)$/.test(
+        styledTag(node, source) ?? "",
+      ) &&
+      node.text.split(/\s+/).some((word) => /^(?:[\w-]+:)*-m[lrsex]-/.test(word))
+    )
+      report(node, "button aligned by eye (flush)");
+    if (
       ts.isJsxAttribute(node) &&
       node.name.getText(source) === "className" &&
       /^(?:fieldset|dl|FormItem|ModalForm)$/.test(node.parent.parent.tagName.getText(source)) &&

@@ -17,6 +17,7 @@ import { BUTTON_ANATOMY } from "./button-anatomy";
 import { EditRow, PeoplePage } from "./button-contexts";
 import { BUTTON_POSITION } from "./button-position";
 import {
+  BUTTON_FLUSH,
   BUTTON_REASON,
   BUTTON_WRITING,
   ICON_MAIN_ACTION,
@@ -34,6 +35,7 @@ import {
   requiredProp,
 } from "./doc-kit";
 import { BUTTON_SIZES, BUTTON_VARIANTS, union } from "./doc-props";
+import { FLUSH_PROP } from "./docs-button-family";
 import { designSystemHref } from "./samples";
 
 const TEXT_SIZES = BUTTON_SIZES.filter((size) => !size.startsWith("icon"));
@@ -224,6 +226,7 @@ export const BUTTON_DOC: ComponentDoc = {
       default: '"default"',
       description: "dsPropSize",
     },
+    FLUSH_PROP,
     booleanProp("loading", "dsPropLoading"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("type", '"submit" | "button" | "reset"', "dsPropButtonType", '"submit"'),
@@ -245,6 +248,7 @@ export const BUTTON_DOC: ComponentDoc = {
       dont: { text: "dsButtonRuleDisabledDont", demo: <MissingName blocked /> },
     },
     BUTTON_REASON,
+    BUTTON_FLUSH,
     {
       rule: "dsButtonRuleDanger",
       why: "dsButtonRuleDangerWhy",
@@ -415,6 +419,7 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
       default: '"icon"',
       description: "dsPropSize",
     },
+    FLUSH_PROP,
     booleanProp("loading", "dsPropIconButtonLoading"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("onClick", "(event: MouseEvent) => void", "dsPropButtonOnClick"),

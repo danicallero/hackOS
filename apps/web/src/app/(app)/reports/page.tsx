@@ -29,6 +29,7 @@ import { loadAllPages } from "@/lib/load-all-pages";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { useUrlTab } from "@/lib/url-tab";
 
 type Status = "open" | "actioned" | "dismissed" | "all";
 type Person = { id: number; name: string | null; surname: string | null };
@@ -56,6 +57,8 @@ const STATUS_KEY: Record<Status, MessageKey> = {
   dismissed: "reportStatusDismissed",
   all: "reportStatusAll",
 };
+
+const STATUSES = Object.keys(STATUS_KEY) as Status[];
 
 const personName = (person: Person) =>
   [person.name, person.surname].filter(Boolean).join(" ") || `#${person.id}`;
@@ -97,7 +100,11 @@ export default function ReportsPage() {
   const { t, language } = useLocale();
   const { can } = useSessionContext();
   const allowed = can(CAPABILITIES.USERS_WRITE) || can(CAPABILITIES.PROJECTS_EDIT);
-  const [status, setStatus] = useState<Status>("open");
+  const { tab: status, setTab: setStatus } = useUrlTab({
+    param: "status",
+    values: STATUSES,
+    defaultValue: "open",
+  });
   const [busy, setBusy] = useState<number | null>(null);
   const [selectedKey, setSelectedKey] = useSplitItem();
   const reports = useServerResource(
@@ -178,8 +185,8 @@ export default function ReportsPage() {
                   type: "single",
                   value: status,
                   resetValue: "all",
-                  onChange: (value) => setStatus(value as Status),
-                  options: (Object.keys(STATUS_KEY) as Status[]).map((value) => ({
+                  onChange: setStatus,
+                  options: STATUSES.map((value) => ({
                     value,
                     label: t(STATUS_KEY[value]),
                   })),
