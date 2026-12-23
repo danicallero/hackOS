@@ -260,11 +260,12 @@ export function TranslationReview({
             </p>
           </div>
         )}
-        <div className="-ml-5.25 flex flex-wrap items-center">
+        <div className="flex flex-wrap items-center">
           {waiting && (
             <Button
               type="button"
               variant="ghost"
+              flush="start"
               disabled={busy !== null}
               loading={busy === `approve:${id}`}
               onClick={() => void approveCell(text, language)}
@@ -277,6 +278,7 @@ export function TranslationReview({
             <Button
               type="button"
               variant="ghost"
+              flush={waiting ? undefined : "start"}
               disabled={busy !== null}
               loading={busy === id}
               onClick={() => void retranslate(text, language)}
@@ -289,6 +291,7 @@ export function TranslationReview({
             <Button
               type="button"
               variant="ghost"
+              flush={waiting || canSuggest ? undefined : "start"}
               disabled={busy !== null}
               onClick={() => write(text, language, text.values[language])}
             >

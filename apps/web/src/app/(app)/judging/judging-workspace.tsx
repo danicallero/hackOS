@@ -8,13 +8,13 @@ import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import { CountChip } from "@/components/common/count-chip";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
-import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { UnderlineNav } from "@/components/common/underline-nav";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
@@ -498,31 +498,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       ) : !view ? (
         <EmptyState inline art="hand" title={t("noRoomSelected")} />
       ) : (
-        <>
-          <div
-            role="tablist"
-            aria-label={t("judging")}
-            className="flex h-10 gap-(--space-within-section) border-b lg:hidden"
-          >
-            {(["queue", "stage"] as const).map((tab) => (
-              <PlainButton
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === tab}
-                onClick={() => setMobileTab(tab)}
-                className={cn(
-                  "-mb-px flex items-center gap-2 border-b-2 type-label",
-                  mobileTab === tab
-                    ? "border-foreground text-foreground"
-                    : "text-muted-foreground border-transparent",
-                )}
-              >
-                {tab === "stage" ? t("judgingTeamTab") : t("judgingQueue")}
-                {tab === "queue" && <CountChip>{queueCount}</CountChip>}
-              </PlainButton>
-            ))}
-          </div>
+        <Tabs
+          value={mobileTab}
+          onValueChange={(tab) => setMobileTab(tab as typeof mobileTab)}
+          className="contents"
+        >
+          <UnderlineNav
+            label={t("judging")}
+            className="lg:hidden"
+            value={mobileTab}
+            onValueChange={setMobileTab}
+            items={[
+              { value: "queue", label: t("judgingQueue"), count: queueCount },
+              { value: "stage", label: t("judgingTeamTab") },
+            ]}
+          />
           <div
             className={cn(
               "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-0 xl:flex-1",
@@ -530,7 +520,10 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             )}
           >
             {!focusing && (
-              <div
+              <TabsContent
+                value="queue"
+                forceMount
+                tabIndex={-1}
                 className={cn(
                   "relative min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
                   mobileTab !== "queue" && "max-lg:hidden",
@@ -599,18 +592,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                   }
                   onOpenReview={selectReviewEntry}
                 />
-              </div>
+              </TabsContent>
             )}
-            <div
+            <TabsContent
+              value="stage"
+              forceMount
+              tabIndex={-1}
               className={cn(
                 "relative min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
                 mobileTab !== "stage" && "max-lg:hidden",
               )}
             >
               {stage}
-            </div>
+            </TabsContent>
           </div>
-        </>
+        </Tabs>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { RecordIcon } from "@phosphor-icons/react/dist/csr/Record";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import { createContext, useContext } from "react";
 import { TONE_ICON, TONE_WASH, type Tone } from "@/lib/tones";
@@ -15,7 +15,7 @@ export const ContainedStatusContext = createContext(false);
 
 const TONE_MARK: Record<Exclude<Tone, "neutral">, PhosphorIcon> = {
   success: CheckCircleIcon,
-  warning: WarningCircleIcon,
+  warning: WarningIcon,
   danger: XCircleIcon,
   info: InfoIcon,
   brand: RecordIcon,

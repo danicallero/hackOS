@@ -89,7 +89,7 @@ export function ChartPanel({
             variant="ghost"
             size="icon-xs"
             label={t("chartOptionsFor", { title })}
-            className="-mr-1"
+            flush="end"
           >
             {canSwitch && types && (
               <>

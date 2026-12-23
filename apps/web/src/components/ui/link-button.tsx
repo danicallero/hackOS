@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 
 type Look = Pick<
   ComponentProps<typeof Button>,
-  "variant" | "size" | "loading" | "disabled" | "className"
+  "variant" | "size" | "flush" | "loading" | "disabled" | "className"
 >;
 type Destination = Omit<ComponentProps<typeof Link>, "target" | "rel" | "className"> & {
   /** Drawn after the text and said to screen readers. */
@@ -37,6 +37,7 @@ function Target({ href, newTab, reload, ...anchor }: Destination) {
 export function LinkButton({
   variant,
   size,
+  flush,
   loading,
   disabled,
   className,
@@ -52,6 +53,7 @@ export function LinkButton({
       asChild
       variant={variant}
       size={size}
+      flush={flush}
       loading={loading}
       disabled={disabled}
       className={className}
@@ -74,6 +76,7 @@ export function LinkIconButton({
   label,
   variant,
   size,
+  flush,
   loading,
   disabled,
   className,
@@ -86,6 +89,7 @@ export function LinkIconButton({
       label={destination.newTab ? `${label} ${t("opensInNewTab")}` : label}
       variant={variant}
       size={size}
+      flush={flush}
       loading={loading}
       disabled={disabled}
       className={className}
