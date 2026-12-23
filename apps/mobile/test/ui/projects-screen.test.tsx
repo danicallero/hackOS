@@ -448,6 +448,20 @@ it("opens a teammate's profile only when they are a contact (H18, #935)", async 
   expect(mockPush).toHaveBeenCalledWith("/people/2");
   expect(screen.queryByRole("button", { name: /Stranger/ })).toBeNull();
 });
+it("names four teammates in full and counts the rest (H18, #1882)", async () => {
+  const names = ["Iria", "Xoel", "Julia", "Leo", "Breo", "Uxía"];
+  await renderMobile(
+    <ProjectReadView
+      project={{
+        ...project,
+        members: names.map((name, index) => ({ userId: index + 1, name, status: "active" })),
+      }}
+    />,
+  );
+  const team = screen.getByText("Iria, Xoel, Julia, Leo +2");
+  expect(team.props.numberOfLines).toBeUndefined();
+  expect(screen.getByLabelText(names.join(", "))).toBeTruthy();
+});
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
   expect(screen.queryByRole("button", { name: "reportContent" })).toBeNull();

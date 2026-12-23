@@ -1,157 +1,103 @@
 "use client";
 
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
-import { useId } from "react";
+import { AvatarStack } from "@/components/common/avatar-stack";
 import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
-import { Button } from "@/components/ui/button";
-import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Surface } from "@/components/ui/surface";
+import { surfaceVariants } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
-import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
+import { projectCoverUrl } from "@/lib/project-assets";
 import { projectSummary } from "@/lib/project-text";
+import { cn } from "@/lib/utils";
 
 export const GALLERY_GRID =
-  "grid items-start gap-(--space-within-section) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+  "grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-(--space-within-section)";
 
-/** H18, H60 */
-export function GalleryProjectCard({ project }: { project: NativeProject }) {
+const NAMED_MEMBERS = 4;
+
+/** H18, H60. Each part keeps its lines even when empty, so every card has the same height. */
+export function GalleryProjectCard({
+  project,
+  illustrated,
+}: {
+  project: NativeProject;
+  /** Some project on the page has a photo, so every card keeps the room for one. */
+  illustrated: boolean;
+}) {
   const { language, t } = useLocale();
-  const titleId = useId();
-  const cover = project.files?.find((file) => file.mimeType.startsWith("image/"));
-  const challenges = project.challenges.map((challenge) => ({
-    id: challenge.id,
-    title: textForDisplay(challenge.title, language),
-  }));
-  const members = project.members.filter((member) => member.status === "active");
+  const cover = projectCoverUrl(project.files);
+  const won = Boolean(project.winners?.length);
+  const [context, ...others] = project.winners?.length
+    ? project.winners.map(
+        (winner) => `${t("rankLabel", { rank: winner.rank })}, ${winner.challengeTitle}`,
+      )
+    : project.challenges.map((challenge) => textForDisplay(challenge.title, language));
+  const team = project.members
+    .filter((member) => member.status === "active")
+    // A member may hide their name; the count must not hide a teammate who shows theirs.
+    .sort((a, b) => Number(!a.name) - Number(!b.name));
   return (
-    <Surface
-      as="section"
-      padding="none"
-      aria-labelledby={titleId}
-      className="flex min-w-0 flex-col"
+    <Link
+      href={`/gallery/${project.id}`}
+      className={cn(
+        surfaceVariants(),
+        "button-interaction flex min-w-0 flex-col gap-3 transition-colors hover:bg-row-hover focus-outline",
+      )}
     >
-      <h2
-        id={titleId}
-        className="type-section-title wrap-break-word text-balance px-(--inset-surface) pt-(--inset-surface)"
-      >
-        <Link
-          href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-outline"
-        >
-          {project.name}
-        </Link>
+      <h2 title={project.name} className="truncate type-section-title">
+        {project.name}
       </h2>
-      <div className="flex-1 space-y-3 p-(--inset-surface)">
-        {cover && (
-          <div className="aspect-video overflow-hidden rounded-control bg-muted">
-            {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
-            <img
-              src={apiAssetUrl(cover.thumbnailUrl ?? cover.url)}
-              alt=""
-              className="size-full object-cover"
-            />
-          </div>
-        )}
-        {projectSummary(project.description, project.name) && (
-          <p className="line-clamp-2 text-sm text-muted-foreground text-pretty">
-            {projectSummary(project.description, project.name)}
-          </p>
-        )}
-        {challenges.length > 0 && (
-          <div className="flex items-start justify-between gap-3">
-            <p className="line-clamp-2 min-h-[2lh] min-w-0 text-sm text-muted-foreground">
-              {challenges.slice(0, 2).map((challenge, index) => (
-                <span key={challenge.id}>
-                  {index > 0 && ", "}
-                  <Link
-                    href={`/challenge/${challenge.id}`}
-                    className="hover:underline focus-outline"
-                  >
-                    {challenge.title}
-                  </Link>
-                </span>
-              ))}
-            </p>
-            {challenges.length > 2 && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" className="shrink-0">
-                    <TrophyIcon aria-hidden="true" />
-                    {t("projectChallengesCount", { count: challenges.length })}
-                    <CaretDownIcon aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  aria-label={t("challenges")}
-                  className="max-h-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
-                >
-                  <ul className="space-y-3">
-                    {challenges.map((challenge) => (
-                      <li key={challenge.id} className="flex items-start justify-between gap-3">
-                        <span className="min-w-0 wrap-anywhere text-sm">{challenge.title}</span>
-                        <LinkIconButton
-                          variant="ghost"
-                          label={challenge.title}
-                          href={`/challenge/${challenge.id}`}
-                        >
-                          <ArrowRightIcon aria-hidden="true" />
-                        </LinkIconButton>
-                      </li>
-                    ))}
-                  </ul>
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-        )}
-        {project.winners?.map((winner) => (
-          <StatusBadge
-            key={winner.challengeId}
-            tone="success"
-            icon={<TrophyIcon aria-hidden="true" />}
-            className="max-w-full"
-          >
-            <span className="wrap-anywhere">
-              {winner.challengeTitle}, {t("rankLabel", { rank: winner.rank })}
-            </span>
-          </StatusBadge>
-        ))}
-      </div>
-      <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {members.slice(0, 3).map((member) => (
-            <UserAvatar
-              userId={member.userId}
-              key={member.userId}
-              name={member.name ?? ""}
-              image={member.photoUrl}
-              className="size-7"
-              decorative
-            />
-          ))}
-          <p className="min-w-0 line-clamp-2 text-sm text-muted-foreground">
-            {members
-              .map((member) => [member.name, member.surname].filter(Boolean).join(" "))
-              .filter(Boolean)
-              .join(", ")}
-          </p>
+      {illustrated && (
+        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-control bg-muted text-muted-foreground">
+          {cover ? (
+            // biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches.
+            <img src={cover} alt="" className="size-full object-cover" />
+          ) : (
+            <FolderIcon aria-hidden="true" className="size-8" />
+          )}
         </div>
-        <LinkButton
-          variant="outline"
-          href={`/gallery/${project.id}`}
-          aria-label={`${t("projectPage")}: ${project.name}`}
-        >
-          {t("projectPage")}
-        </LinkButton>
+      )}
+      <p className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground text-pretty">
+        {projectSummary(project.description, project.name)}
+      </p>
+      <p className="flex min-h-[1lh] items-center gap-(--space-related) text-sm text-muted-foreground">
+        {won ? (
+          <StatusBadge
+            tone="success"
+            icon={<TrophyIcon aria-hidden="true" weight="fill" />}
+            className="min-w-0"
+          >
+            <span className="line-clamp-1 wrap-anywhere">{context}</span>
+          </StatusBadge>
+        ) : (
+          <span className="min-w-0 truncate">{context}</span>
+        )}
+        {others.length > 0 && <span className="shrink-0 tabular-nums">+{others.length}</span>}
+      </p>
+      <div className="mt-auto flex min-h-10 items-center gap-2">
+        <AvatarStack
+          nested
+          label={t("surfaceTeam")}
+          max={NAMED_MEMBERS}
+          className="shrink-0"
+          people={team.map((member) => ({
+            key: member.userId,
+            userId: member.userId,
+            name: [member.name, member.surname].filter(Boolean).join(" "),
+            image: member.photoUrl ?? null,
+          }))}
+        />
+        <span aria-hidden="true" className="min-w-0 wrap-break-word text-sm">
+          {team
+            .slice(0, NAMED_MEMBERS)
+            .map((member) => member.name?.split(" ")[0])
+            .filter(Boolean)
+            .join(", ")}
+        </span>
       </div>
-    </Surface>
+    </Link>
   );
 }
