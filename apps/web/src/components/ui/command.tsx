@@ -5,7 +5,7 @@ import { Command as CommandPrimitive, defaultFilter } from "cmdk"
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 
 import { useLocale } from "@/lib/i18n"
-import { optionRow } from "@/components/ui/option-row"
+import { listSearch, optionRow } from "@/components/ui/option-row"
 import { cn } from "@/lib/utils"
 import { normalizeSearchText } from "@/lib/search-text"
 import {
@@ -85,7 +85,7 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-control items-center gap-2 border-b px-3"
+      className={listSearch}
     >
       <MagnifyingGlassIcon aria-hidden="true" className="size-4 shrink-0 opacity-50" />
       <CommandPrimitive.Input

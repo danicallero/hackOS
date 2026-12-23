@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../styles/theme.css";
 @import "../styles/buttons.css";
+@import "../styles/cells.css";
 @import "../styles/surfaces.css";
 @import "../styles/journey.css";
 @import "../styles/card-handover.css";
@@ -58,6 +59,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-row-hover: var(--row-hover);
+  --color-row-pressed: var(--row-pressed);
   --color-destructive: var(--destructive);
   --color-schedule-activity: var(--schedule-activity);
   --color-schedule-meal: var(--schedule-meal);
@@ -839,9 +841,8 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 /* H49/H55 */
 #main-content,
-/* Clears the public top bar, whose height varies. */
 .landing-section {
-  scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
+  scroll-margin-top: 1.5rem;
 }
 
 /* H15, H20: the mascot's party blower unrolls twice, then rests as drawn. */

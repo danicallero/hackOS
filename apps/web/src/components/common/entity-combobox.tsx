@@ -18,6 +18,7 @@ export function EntityCombobox<T>({
   placeholder,
   searchPlaceholder,
   emptyText,
+  noneLabel,
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
@@ -35,6 +36,8 @@ export function EntityCombobox<T>({
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  /** Names the empty answer of an optional field and lists it first, so a choice can be undone. */
+  noneLabel?: string;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -50,7 +53,7 @@ export function EntityCombobox<T>({
       open={open}
       onOpenChange={setOpen}
       label={selected ? getLabel(selected) : null}
-      placeholder={placeholder ?? t("typeToFilterEllipsis")}
+      placeholder={placeholder ?? noneLabel ?? t("typeToFilterEllipsis")}
       searchPlaceholder={searchPlaceholder ?? t("typeToFilterEllipsis")}
       empty={emptyText ?? t("noMatchingResultsPeriod")}
       clientFilter
@@ -63,6 +66,18 @@ export function EntityCombobox<T>({
       aria-required={ariaRequired}
     >
       <CommandGroup>
+        {noneLabel && (
+          <ComboboxItem
+            selected={value === ""}
+            value={noneLabel}
+            onSelect={() => {
+              onChange("");
+              setOpen(false);
+            }}
+          >
+            {noneLabel}
+          </ComboboxItem>
+        )}
         {options.map((option) => {
           const optionId = String(getId(option));
           return (

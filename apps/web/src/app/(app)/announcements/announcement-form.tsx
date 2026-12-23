@@ -383,10 +383,11 @@ export function AnnouncementFormModal({
                   {t("announcementTargetingLabel")}
                 </Label>
                 <Select
+                  bare
                   value={targetingMode}
                   onValueChange={(mode) => setTargetingMode(mode as TargetingMode)}
                 >
-                  <SelectTrigger id="announcement-targeting" aria-required className={BARE_FIELD}>
+                  <SelectTrigger id="announcement-targeting" aria-required>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -485,6 +486,7 @@ export function AnnouncementFormModal({
               {t("announcementScreenPlacement")}
             </Label>
             <Select
+              bare
               value={values.screenPlacement}
               onValueChange={(screenPlacement) => {
                 // Screen-placed announcements can't target specific recipients (H50).
@@ -499,11 +501,7 @@ export function AnnouncementFormModal({
                 }));
               }}
             >
-              <SelectTrigger
-                id="announcement-screen-placement"
-                aria-required
-                className={BARE_FIELD}
-              >
+              <SelectTrigger id="announcement-screen-placement" aria-required>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -172,9 +172,11 @@ describe("H61 category catalog", () => {
     const b = await topic("ReactJS", manager);
     const h = await helper([b]);
     expect(
-      (await call("POST", `/api/helpdesk/topics/${b}/merge`, h, { targetId: a })).statusCode,
+      (await call("POST", `/api/helpdesk/topics/${a}/merge`, h, { sourceIds: [b] })).statusCode,
     ).toBe(403);
-    const merged = await call("POST", `/api/helpdesk/topics/${b}/merge`, manager, { targetId: a });
+    const merged = await call("POST", `/api/helpdesk/topics/${a}/merge`, manager, {
+      sourceIds: [b],
+    });
     expect(merged.statusCode).toBe(200);
     const card = await call("GET", `/api/helpdesk/helpers/${h}`, manager);
     expect(card.json().topics).toEqual([{ id: a, name: "React" }]);
@@ -1988,8 +1990,8 @@ describe("category catalog management (H61)", () => {
 
     expect((await call("DELETE", `/api/helpdesk/topics/${dup}`, manager)).statusCode).toBe(409);
     expect((await call("DELETE", `/api/helpdesk/topics/${spare}`, manager)).statusCode).toBe(204);
-    const merge = await call("POST", `/api/helpdesk/topics/${dup}/merge`, manager, {
-      targetId: used,
+    const merge = await call("POST", `/api/helpdesk/topics/${used}/merge`, manager, {
+      sourceIds: [dup],
     });
     expect(merge.statusCode).toBe(200);
     const after = await call("GET", "/api/helpdesk/topics/manage", manager);
@@ -1997,6 +1999,86 @@ describe("category catalog management (H61)", () => {
 
     const plain = await createUserWithCapabilities(helperCaps);
     expect((await call("GET", "/api/helpdesk/topics/manage", plain)).statusCode).toBe(403);
+  });
+});
+
+describe("merging several categories (H61, H53)", () => {
+  const usage = async (manager: number) =>
+    new Map<string, { helpers: number; requests: number }>(
+      (await call("GET", "/api/helpdesk/topics/manage", manager))
+        .json()
+        .topics.map((t: { name: string; helpers: number; requests: number }) => [
+          t.name,
+          { helpers: t.helpers, requests: t.requests },
+        ]),
+    );
+
+  it("moves helpers and requests once and writes one audit entry", async () => {
+    const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
+    const [kept, second, third] = [
+      await topic("React"),
+      await topic("ReactJS"),
+      await topic("Reakt"),
+    ];
+    const both = await createUserWithCapabilities(helperCaps);
+    const one = await createUserWithCapabilities(helperCaps);
+    for (const [user, topicIds] of [
+      [both, [second, third]],
+      [one, [third]],
+    ] as const)
+      await call("PUT", "/api/me/helper-profile", user, { published: false, topicIds });
+    const { rows } = await pool.query(
+      "INSERT INTO help_requests (requester_id, description, location, routing) VALUES ($1, 'Hooks', 'A1', 'none') RETURNING id",
+      [one],
+    );
+    await pool.query(
+      "INSERT INTO help_request_topics (request_id, topic_id) SELECT $1, unnest($2::int[])",
+      [rows[0].id, [kept, second, third]],
+    );
+    const merged = await call("POST", `/api/helpdesk/topics/${kept}/merge`, manager, {
+      sourceIds: [second, third],
+    });
+    expect(merged.statusCode, merged.body).toBe(200);
+    expect(merged.json()).toEqual({ id: kept, name: "React" });
+    expect([...(await usage(manager))]).toEqual([["React", { helpers: 2, requests: 1 }]]);
+    const audits = await pool.query(
+      "SELECT entity_id, after FROM audit_log WHERE entity_type = 'help_topic' AND action = 'merged'",
+    );
+    expect(audits.rows).toEqual([
+      { entity_id: String(kept), after: { mergedIds: [second, third] } },
+    ]);
+  });
+
+  it("refuses a target among the sources and a value that is gone, changing nothing", async () => {
+    const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
+    const [a, b] = [await topic("Vue"), await topic("VueJS")];
+    const same = await call("POST", `/api/helpdesk/topics/${a}/merge`, manager, {
+      sourceIds: [a, b],
+    });
+    expect(same.statusCode).toBe(400);
+    expect(same.json().error.details.code).toBe("library_merge_target_selected");
+    const gone = await call("POST", `/api/helpdesk/topics/${a}/merge`, manager, {
+      sourceIds: [b, 999999],
+    });
+    expect(gone.statusCode).toBe(404);
+    expect(gone.json().error.details).toEqual({
+      code: "library_value_not_found",
+      missingIds: [999999],
+    });
+    expect((await usage(manager)).size).toBe(2);
+  });
+
+  it("keeps every helper when overlapping merges race", async () => {
+    const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
+    const [a, b, c] = [await topic("Go"), await topic("Golang"), await topic("Go lang")];
+    const user = await createUserWithCapabilities(helperCaps);
+    await call("PUT", "/api/me/helper-profile", user, { published: false, topicIds: [c] });
+    const results = await Promise.all([
+      call("POST", `/api/helpdesk/topics/${a}/merge`, manager, { sourceIds: [b, c] }),
+      call("POST", `/api/helpdesk/topics/${b}/merge`, manager, { sourceIds: [c, a] }),
+    ]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+    expect([...(await usage(manager)).values()]).toEqual([{ helpers: 1, requests: 0 }]);
   });
 });
 

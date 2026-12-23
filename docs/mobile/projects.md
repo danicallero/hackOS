@@ -155,7 +155,8 @@ On a project, a team member who is one of the reader's contacts opens their prof
 ## My queue (H38)
 
 `components/my-queue-screen.tsx` refetches immediately on a "queue" push and also polls `GET /api/queue/me` every 15s while focused as a
-fallback. Participant ranks exclude waiting sibling entries of teams already
+fallback. Position 1 is the next team to enter, so teams at the door count
+([queue groups](../queue-groups.md#ordering)); ranks exclude waiting sibling entries of teams already
 called, in a room, presenting or completed in the same shared queue. My queue
 refreshes when the tab regains focus and keeps its last response on the device
 (`cacheFirst`), shown under the quiet "Offline mode" line when the server does

@@ -154,14 +154,7 @@ describe.each([
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await act(async () =>
-      root.render(
-        <DirectoryPicker
-          directory={directory}
-          value="1"
-          onChange={onChange}
-          allowPropose={false}
-        />,
-      ),
+      root.render(<DirectoryPicker directory={directory} value="1" onChange={onChange} />),
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);

@@ -35,6 +35,7 @@ export function SidePanelEditor({
   title,
   description,
   icon: Icon,
+  state,
   footer,
   footerNote,
   cancel = true,
@@ -56,6 +57,8 @@ export function SidePanelEditor({
   title: string;
   description?: string;
   icon?: PhosphorIcon;
+  /** The record's status, a `StatusBadge` right after the title. */
+  state?: React.ReactNode;
   /** What runs the task. The panel puts Cancel before it. */
   footer?: React.ReactNode;
   /** A consequence to read before acting, on its own line over the buttons. */
@@ -96,15 +99,18 @@ export function SidePanelEditor({
         )}
       >
         <SheetHeader className="shrink-0 border-b px-(--inset-overlay) py-(--inset-surface) pr-12">
-          <SheetTitle className="heading-row flex items-center gap-2">
-            {back && (
-              <IconButton label={back.label} variant="ghost" onClick={back.onClick}>
-                <ArrowLeftIcon />
-              </IconButton>
-            )}
-            {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
-            <span className="heading-label min-w-0 break-words">{title}</span>
-          </SheetTitle>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <SheetTitle className="heading-row flex min-w-0 items-center gap-2">
+              {back && (
+                <IconButton label={back.label} variant="ghost" onClick={back.onClick}>
+                  <ArrowLeftIcon />
+                </IconButton>
+              )}
+              {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
+              <span className="heading-label min-w-0 break-words">{title}</span>
+            </SheetTitle>
+            {state}
+          </div>
           {description && (
             <SheetDescription className="max-h-[4.5rem] overflow-y-auto wrap-anywhere">
               {description}

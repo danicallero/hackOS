@@ -3,7 +3,6 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -28,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { listSearch } from "@/components/ui/option-row";
 import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
@@ -331,36 +331,31 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
   }
 
   const search = searchable && (
-    <div className="bg-popover sticky top-0 z-raised -mx-1 -mt-1 mb-1 border-b p-2">
-      <div className="relative">
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
-        />
-        <Input
-          data-filter-search
-          type="search"
-          value={query}
-          placeholder={t("search")}
-          aria-label={`${t("search")}: ${filter.label}`}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // Menu typeahead must not steal typing; arrows and Escape still reach the menu.
-            if (event.key === "Enter") {
-              event.preventDefault();
-              event.stopPropagation();
-              if (options[0]) toggle(options[0]);
-            } else if (
-              event.key !== "ArrowDown" &&
-              event.key !== "ArrowUp" &&
-              event.key !== "Escape"
-            ) {
-              event.stopPropagation();
-            }
-          }}
-          className="pr-2 pl-8 text-sm [&::-webkit-search-cancel-button]:appearance-none"
-        />
-      </div>
+    <div className={cn(listSearch, "bg-popover sticky -top-1 z-raised -mx-1 mb-1")}>
+      <MagnifyingGlassIcon aria-hidden="true" className="size-4 shrink-0 opacity-50" />
+      <Input
+        data-filter-search
+        type="search"
+        value={query}
+        placeholder={t("search")}
+        aria-label={`${t("search")}: ${filter.label}`}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Menu typeahead must not steal typing; arrows and Escape still reach the menu.
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (options[0]) toggle(options[0]);
+          } else if (
+            event.key !== "ArrowDown" &&
+            event.key !== "ArrowUp" &&
+            event.key !== "Escape"
+          ) {
+            event.stopPropagation();
+          }
+        }}
+        className="h-full! border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
+      />
     </div>
   );
 
@@ -399,20 +394,9 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           <DropdownMenuCheckboxItem
             key={option.value}
             checked={checked}
-            // Multi-select shows every box so unselected rows don't look like plain text.
-            className="pl-2 [&>span:first-child]:hidden"
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={() => toggle(option)}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-mark border",
-                checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
-              )}
-            >
-              {checked && <CheckIcon weight="bold" className="size-3" />}
-            </span>
             <OptionContent option={option} />
           </DropdownMenuCheckboxItem>
         );

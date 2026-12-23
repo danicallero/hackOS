@@ -179,6 +179,7 @@ export function MemberCell({ member, description }: { member: Member; descriptio
       userId={member.userId}
       name={memberName(member)}
       image={member.photoUrl}
+      enlarge="control"
       avatarClassName="max-md:hidden"
       meta={
         (description || member.userId === me?.id) && (

@@ -168,6 +168,7 @@
   "apiError_sponsor_slot_not_found": "This time no longer exists.",
   "apiError_sponsor_slot_taken": "Another company already booked this time. Pick another.",
   "apiError_sponsor_slot_limit": "Your company cannot book more times.",
+  "apiError_sponsor_activity_limit": "There can't be more talks than times to book.",
   "apiError_sponsor_slot_not_yours": "Your company has not booked this time.",
   "apiError_sponsor_slot_speaker_outside": "Speakers with an account must belong to your company.",
   "apiError_sponsor_slot_meal": "A meal cannot be a sponsor slot.",
@@ -236,5 +237,7 @@
   "translateAgain": "Translate again",
   "translationReplaces": "Replaces",
   "translationOriginal": "{language}, original",
-  "couldNotApproveTranslation": "Could not approve the translation."
+  "couldNotApproveTranslation": "Could not approve the translation.",
+  "apiError_library_value_not_found": "One of these values no longer exists.",
+  "apiError_library_merge_target_selected": "Choose one value to keep and at least one other to merge into it."
 }

@@ -119,10 +119,10 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {responses.map((r) => (
-              <div key={r.id} className="flex min-w-0 items-center gap-3">
+              <div key={r.id} className="list-row flex min-w-0 items-center gap-3">
                 <Link
                   href={`/my-applications/${r.application_id}`}
-                  className="row-link flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
+                  className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
                 >
                   <RowText
                     title={r.application_name}
@@ -181,7 +181,7 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {openToApply.map((f) => (
-              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
                 <RowText
                   title={f.name}
                   meta={[
@@ -207,7 +207,7 @@ export default function MyApplicationsPage() {
               </div>
             ))}
             {closedForms.map((f) => (
-              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
                 <RowText title={f.name} meta={f.granted_role_name} muted />
                 <RowStatus>
                   <StatusBadge>{t("applicationClosed")}</StatusBadge>

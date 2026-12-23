@@ -51,7 +51,7 @@ import {
 } from "./doc-kit";
 import { PANEL_TONES, union } from "./doc-props";
 import { useCopyAndDelete } from "./people-demo";
-import { COMPANY_LOGO, FULL_BLEED_LOGO, NEGATIVE_LOGO } from "./sample-images";
+import { COMPANY_LOGO, FULL_BLEED_LOGO, NEGATIVE_LOGO, PORTRAIT } from "./sample-images";
 import {
   designSystemHref,
   SAMPLE_BY_ROLE,
@@ -72,6 +72,22 @@ function AvatarBesideName({ decorative }: { decorative: boolean }) {
         image={null}
         decorative={decorative}
         className="size-8"
+      />
+      {ADA.name}
+    </span>
+  );
+}
+
+function MemberPhoto({ enlarge }: { enlarge?: "control" }) {
+  return (
+    <span className="flex items-center gap-2 text-sm">
+      <UserAvatar
+        name={ADA.name}
+        userId={ADA.id}
+        image={PORTRAIT}
+        decorative
+        enlarge={enlarge}
+        className="size-6"
       />
       {ADA.name}
     </span>
@@ -110,6 +126,9 @@ export const USER_AVATAR_DOC: ComponentDoc = {
       <MatrixRow label="presenceLabel">
         <PresenceSample />
       </MatrixRow>
+      <MatrixRow label="enlarge">
+        <MemberPhoto enlarge="control" />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -118,12 +137,19 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     requiredProp("image", "string | null", "dsPropUserAvatarImage"),
     booleanProp("decorative", "dsPropUserAvatarDecorative"),
     prop("presenceLabel", "string", "dsPropUserAvatarPresence"),
+    prop("enlarge", '"control" | "nested"', "dsPropUserAvatarEnlarge"),
     prop("className", "string", "dsPropUserAvatarClass"),
   ],
   guidelines: [
     {
       do: { text: "dsDocUserAvatarDo1", demo: <AvatarBesideName decorative /> },
       dont: { text: "dsDocUserAvatarDont1", demo: <AvatarBesideName decorative={false} /> },
+    },
+    {
+      rule: "dsRuleAvatarEnlarge",
+      why: "dsRuleAvatarEnlargeWhy",
+      do: { text: "dsRuleAvatarEnlargeDo", demo: <MemberPhoto enlarge="control" /> },
+      dont: { text: "dsRuleAvatarEnlargeDont", demo: <MemberPhoto /> },
     },
     { do: { text: "dsDocUserAvatarDo2" }, dont: { text: "dsDocUserAvatarDont2" } },
   ],

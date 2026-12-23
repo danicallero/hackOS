@@ -127,7 +127,7 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "queue:admin": "Manage rooms, assignments, settings, and disqualifications",
   "judge:panel": "Bring in, start, and evaluate judging sessions",
   "judging:export": "Export judging scores and results",
-  "sponsors:manage": "Manage enterprises and sponsor invites",
+  "sponsors:manage": "Manage companies and sponsor invites",
   "challenges:manage": "Create, edit, and publish sponsor challenges",
   "schedule:read":
     "View the full event schedule, including hidden and unpublished entries and staff fields",

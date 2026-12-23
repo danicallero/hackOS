@@ -71,21 +71,22 @@ export function SkeletonRows({
   compact = false,
   trailing = false,
   framed = false,
-  className,
 }: {
   rows?: number;
   meta?: boolean;
   compact?: boolean;
   trailing?: boolean;
   framed?: boolean;
-  className?: string;
 }) {
   return (
-    <div className={cn("divide-y divide-border", framed && "border-y border-border", className)}>
+    <div className={cn("divide-y divide-border", framed && "border-y border-border")}>
       {keys("row", rows).map((key) => (
         <div
           key={key}
-          className={cn("flex items-center gap-3", compact ? ROW_CLASS.compact : ROW_CLASS.regular)}
+          className={cn(
+            "list-row flex items-center gap-3",
+            compact ? ROW_CLASS.compact : ROW_CLASS.regular,
+          )}
         >
           <div className="min-w-0 flex-1 space-y-(--space-related)">
             <Skeleton className="h-4 w-1/2" />
@@ -197,10 +198,10 @@ export function SkeletonPage() {
   );
 }
 
-export function SkeletonKpiStrip() {
+export function SkeletonKpiStrip({ figures = 5 }: { figures?: number }) {
   return (
     <div className={KPI_STRIP}>
-      {keys("kpi", 5).map((key) => (
+      {keys("kpi", figures).map((key) => (
         <div key={key} className={KPI_CELL}>
           <div className={cn("flex items-center", KPI_LABEL)}>
             <Skeleton className="h-3.5 w-20" />

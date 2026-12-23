@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MergeSelectionButton } from "@/components/common/merge-dialog";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
@@ -11,6 +12,7 @@ export function LibraryToolbar({
   searchLabel,
   count,
   add,
+  selection,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
@@ -18,10 +20,18 @@ export function LibraryToolbar({
   count: number;
   /** Omitted when the catalog is not created here (helpers add categories). */
   add?: { label: string; onClick: () => void };
+  selection?: { count: number; onMerge: () => void; onClear: () => void };
 }) {
   const { t } = useLocale();
   return (
     <ListToolbar
+      selection={
+        selection && {
+          count: selection.count,
+          onClear: selection.onClear,
+          actions: <MergeSelectionButton onClick={selection.onMerge} />,
+        }
+      }
       search={{
         label: searchLabel,
         value: search,

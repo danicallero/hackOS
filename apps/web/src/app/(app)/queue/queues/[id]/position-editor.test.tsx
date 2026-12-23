@@ -24,6 +24,7 @@ function Row() {
     <PositionEditor
       team="Rover"
       position={2}
+      minPosition={2}
       movable
       busy={busy}
       onMove={async (position) => {
@@ -48,10 +49,10 @@ beforeEach(async () => {
 });
 
 it("explains an impossible position and returns the focus on Escape (H30)", async () => {
-  await press("0{Enter}");
+  await press("1{Enter}");
   expect(moved).not.toHaveBeenCalled();
   expect(field().getAttribute("aria-invalid")).toBe("true");
-  expect(document.querySelector("[role=alert]")?.textContent).toBe("wholeNumberRequired");
+  expect(document.querySelector("[role=alert]")?.textContent).toBe("queuePositionFrom");
   await press("{Escape}");
   expect(document.activeElement).toBe(button());
   expect(button()?.textContent).toBe("editScheduleFieldAria: #2");

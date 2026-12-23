@@ -15,6 +15,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
 
@@ -221,10 +222,10 @@ function RoomLane({
     <section data-room={room.room.id} aria-label={name} className="min-w-0">
       <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate type-section-title" title={name}>
+          <h3 className="truncate type-section-title" {...titleWhenCut(name)}>
             {name}
           </h3>
-          <p className="truncate type-meta" title={queueName}>
+          <p className="truncate type-meta" {...titleWhenCut(queueName)}>
             {queueName}
           </p>
         </div>
@@ -232,6 +233,7 @@ function RoomLane({
       <Lane className="mt-2">
         <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
           <LaneRows
+            numbered
             entries={called}
             render={(entry) => (
               <CalledTeamActions
@@ -283,16 +285,14 @@ function LaneRows({
   }
   return (
     <ul className="divide-y divide-border">
-      {entries.map((entry, index) => {
+      {entries.map((entry) => {
         const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate type-label" title={name}>
+              <p className="min-w-0 truncate type-label" {...titleWhenCut(name)}>
                 {numbered && (
-                  <span className="text-muted-foreground mr-2 tabular-nums">
-                    {entry.position ?? index + 1}
-                  </span>
+                  <span className="text-muted-foreground mr-2 tabular-nums">{entry.position}</span>
                 )}
                 {name}
               </p>
