@@ -721,7 +721,7 @@ describe("bring_in / start / complete (H32)", () => {
 });
 
 describe("send_back / requeue / re_enter (H33)", () => {
-  it("send_back: in_room -> called at the TOP of the queue", async () => {
+  it("send_back: in_room -> called, ahead of every waiting team", async () => {
     const { challengeId, e1 } = await firstOfTwoInRoom();
 
     const res = await app.inject({
