@@ -206,7 +206,9 @@ export function findDuplicateNames(
   for (const [first, ...others] of bucketBy(names, (name) => name.compact))
     for (const other of others) clusters.join(first as ParsedName, other);
   // Equal words start with the same letter, so only names with the same initials are compared.
-  const sameInitials = bucketBy(names, (name) => [...initialsOf(name.words)].sort().join(""));
+  const sameInitials = bucketBy(names, (name) =>
+    [...initialsOf(name.words)].sort((a, b) => a.localeCompare(b)).join(""),
+  );
   for (const bucket of sameInitials)
     for (const [index, name] of bucket.entries())
       for (const other of bucket.slice(index + 1))
