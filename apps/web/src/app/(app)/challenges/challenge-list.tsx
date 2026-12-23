@@ -25,7 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -49,7 +48,6 @@ export function StaffChallengeList({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
-  const _isMobile = useIsMobile();
   const resource = challengesResource(true);
   const { data, error, loading, stale, staleError, refetch } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),

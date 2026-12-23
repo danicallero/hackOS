@@ -715,7 +715,7 @@ export function ScheduleFormModal({
             pending={pending}
             onClick={() => void submit()}
           >
-            {takeaway ? t(takeaway) : (submitLabel ?? t("save"))}
+            {takeaway ? t(takeaway) : (submitLabel ?? t("saveChanges"))}
           </SubmitButton>
         )
       }

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 import { stubSponsorManager } from "./sponsor-manager-fixture";
+import { setTheme } from "./theme";
 
 const enterprise = (id: number, name: string) => ({
   id,
@@ -165,7 +166,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
     fullPage: true,
   });
 
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await setTheme(page, "dark");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   const darkAudit = await new AxeBuilder({ page }).analyze();
   expect(

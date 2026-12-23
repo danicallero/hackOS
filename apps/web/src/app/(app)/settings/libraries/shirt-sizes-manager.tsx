@@ -6,7 +6,7 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -150,7 +150,7 @@ export function ShirtSizesManager() {
                               disabled={shirtSizeFields.fields.length <= 1}
                               onClick={() => shirtSizeFields.remove(index)}
                             >
-                              <XIcon aria-hidden="true" />
+                              <TrashIcon aria-hidden="true" />
                             </IconButton>
                           </div>
                           <FormMessage />

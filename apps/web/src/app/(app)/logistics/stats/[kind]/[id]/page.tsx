@@ -16,7 +16,6 @@ import {
 } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { type LogisticsStats, logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
@@ -95,8 +94,6 @@ export default function ActivityStatisticsPage() {
     );
 
   const row = found?.meal ?? found?.activity;
-  const _transient =
-    !(stats.error instanceof ApiError) || stats.error.status >= 500 || stats.error.status === 429;
   return (
     <PageLayout width="workspace">
       <PageHeader

@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -101,7 +100,6 @@ function useLinkedCompany(): number | undefined {
 function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
-  const _isMobile = useIsMobile();
   // A failed background refetch keeps the list and selection (#1012).
   const {
     data,

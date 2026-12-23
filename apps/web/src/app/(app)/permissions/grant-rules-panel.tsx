@@ -357,7 +357,7 @@ export function GrantRulesPanel({
         title={t(editing ? "editGrantRule" : "createGrantRule")}
         footer={
           <SubmitButton form="grant-rule-form" pending={form.formState.isSubmitting}>
-            {editing ? t("save") : t("createGrantRule")}
+            {editing ? t("saveChanges") : t("createGrantRule")}
           </SubmitButton>
         }
       >

@@ -16,7 +16,6 @@ import { SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
-import { ApiError } from "@/lib/api";
 import { type Enterprise, websiteLabel } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
@@ -94,9 +93,6 @@ export default function CompaniesTab() {
       </>
     );
   }
-
-  const _errorIsTransient =
-    !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 
   return (
     <>

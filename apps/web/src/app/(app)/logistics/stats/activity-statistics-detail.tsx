@@ -138,7 +138,7 @@ function StatsSection({
             ...data.map(({ label, n }, index) => ({
               label,
               value: n,
-              swatch: SWATCHES[index % SWATCHES.length],
+              swatch: SWATCHES[index] ?? "bg-chart-rest",
             })),
           ]}
         />

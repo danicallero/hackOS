@@ -11,7 +11,6 @@ import {
   confirmDiscardUnsavedChanges,
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
@@ -103,9 +102,6 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
     }
   }
 
-  const _transient =
-    !(loadError instanceof ApiError) || loadError.status >= 500 || loadError.status === 429;
-
   return (
     <SidePanelEditor
       open={open}
@@ -118,7 +114,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
       fitContent
       footer={
         <SubmitButton pending={saving} disabled={!dirty} onClick={() => void save()}>
-          {t("save")}
+          {t("saveWaitingRoomLimit")}
         </SubmitButton>
       }
     >

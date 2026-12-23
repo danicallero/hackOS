@@ -353,7 +353,6 @@ export function PublicProfileCard({
     }
   }
 
-  const _hasCv = profile.cv !== null;
   return (
     <form noValidate id={formId} className="@container min-w-0" onSubmit={onSubmit}>
       <div className="space-y-(--space-within-section)">

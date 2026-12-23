@@ -116,7 +116,7 @@ export function EnterpriseDialog({
         // Uploads and removals apply at once, so only a typed URL needs saving.
         kind !== "logo" || isDirty ? (
           <SubmitButton form="enterprise-dialog" pending={saving}>
-            {t("save")}
+            {t("saveChanges")}
           </SubmitButton>
         ) : undefined
       }

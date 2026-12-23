@@ -289,7 +289,7 @@ export function EditableAudienceCell({
             {t("cancel")}
           </Button>
           <Button type="button" disabled={saving} onClick={() => void apply()} loading={saving}>
-            {t("save")}
+            {t("saveChanges")}
           </Button>
         </div>
       </PopoverContent>

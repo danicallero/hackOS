@@ -444,7 +444,7 @@ function DoorCapacity({
               setOpen(false);
             }}
           >
-            {t("save")}
+            {t("saveChanges")}
           </Button>
         </div>
       </PopoverContent>

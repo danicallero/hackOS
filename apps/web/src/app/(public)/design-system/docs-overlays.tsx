@@ -91,14 +91,14 @@ function RecordSample({ stacked }: { stacked: boolean }) {
     <DrawnDialog
       title={t("editProject")}
       fields={[t("name"), t("notesLabel")]}
-      confirm={t("save")}
+      confirm={t("saveChanges")}
     />
   );
   return stacked ? (
     <div className="relative w-full max-w-xs pr-6 pb-6">
       {record}
       <div className="absolute top-6 left-6 w-full">
-        <DrawnDialog title={t("notesLabel")} confirm={t("save")} />
+        <DrawnDialog title={t("notesLabel")} confirm={t("saveChanges")} />
       </div>
     </div>
   ) : (
@@ -162,7 +162,7 @@ function PopoverDemo({ align, label }: { align?: "start" | "center" | "end"; lab
             <Input id={id} name="name" defaultValue={name} required />
           </div>
           <Button type="submit" className="w-full">
-            {t("save")}
+            {t("saveChanges")}
           </Button>
         </form>
       </PopoverContent>

@@ -68,7 +68,7 @@ function PageForm({ right }: { right?: boolean }) {
 
 function DialogLayout({ inside }: { inside?: boolean }) {
   const { t } = useLocale();
-  const save = <Act label="save" />;
+  const save = <Act label="saveChanges" />;
   const cancel = <Act label="cancel" variant="outline" />;
   return (
     <Frame title={t("edit")} className="shadow-lg">

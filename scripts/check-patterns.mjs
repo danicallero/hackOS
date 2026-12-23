@@ -960,6 +960,19 @@ function scan(file) {
     )
       report(node, "motion utility");
     if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      /^_[a-z]/.test(node.name.text)
+    )
+      report(node, "variable nothing reads (delete it)");
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(source) === "t" &&
+      node.arguments[0] &&
+      /"save"/.test(node.arguments[0].getText(source))
+    )
+      report(node, "Save without its object (saveChanges or a label that names it)");
+    if (
       ts.isJsxAttribute(node) &&
       node.name.getText(source) === "className" &&
       /^(?:fieldset|dl|FormItem|ModalForm)$/.test(node.parent.parent.tagName.getText(source)) &&

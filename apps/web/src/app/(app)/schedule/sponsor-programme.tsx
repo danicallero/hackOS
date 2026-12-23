@@ -14,7 +14,6 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -75,7 +74,6 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const header = <PageHeader title={t("schedule")} nav={nav} secondaryActions={settings} />;
 
   if (!data || !instructions.settled) {
-    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
@@ -202,7 +200,7 @@ function AssignSlotModal({
             disabled={!assignment.dirty}
             onClick={() => void save()}
           >
-            {t(takeaway ?? "save")}
+            {t(takeaway ?? "saveChanges")}
           </Button>
         </>
       }

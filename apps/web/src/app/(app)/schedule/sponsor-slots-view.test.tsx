@@ -272,7 +272,7 @@ describe("SponsorScheduleTab (H68)", () => {
 
     await click("Completar charla");
     typeTitle("Soldering");
-    await click("Guardar");
+    await click("Guardar cambios");
 
     expect(slotsApi.createActivity).toHaveBeenCalledWith(
       1,
@@ -285,7 +285,7 @@ describe("SponsorScheduleTab (H68)", () => {
     act(() => root.render(view));
 
     await click("Editar o cambiar hora");
-    await click("Guardar");
+    await click("Guardar cambios");
 
     expect(slotsApi.updateActivity).toHaveBeenCalledWith(1, 7, {
       title: "Our talk",
