@@ -302,8 +302,11 @@ export async function cancelRender(actorId: number, params: RenderParams): Promi
  * H60, H18: a result or a name can stop being public after it was rendered. The file is kept, but
  * nobody gets it until everything it tells is public again.
  */
-export async function assertStillPublic({ id, origin }: CampaignAsset): Promise<void> {
-  if (origin !== "generated") return;
+export async function isStillPublic({
+  id,
+  origin,
+}: Pick<CampaignAsset, "id" | "origin">): Promise<boolean> {
+  if (origin !== "generated") return true;
   const { rows } = await pool.query<{
     template_id: string;
     language: Language;
@@ -317,8 +320,11 @@ export async function assertStillPublic({ id, origin }: CampaignAsset): Promise<
   const template = made && campaignTemplate(made.template_id);
   const fields = made?.content[made.language]?.fields ?? {};
   // Without its render or its template nobody can tell what the file shows.
-  const isPublic = template && (await unpublishedFields(pool, template, fields)).length === 0;
-  if (!isPublic) {
+  return !!template && (await unpublishedFields(pool, template, fields)).length === 0;
+}
+
+export async function assertStillPublic(asset: CampaignAsset): Promise<void> {
+  if (!(await isStillPublic(asset))) {
     throw new ConflictError("The file shows something that is not public now", {
       code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,
     });

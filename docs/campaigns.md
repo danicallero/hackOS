@@ -129,6 +129,7 @@ hackOS and `generated` for a [rendered piece](#render).
 | `sha256` | Of the stored bytes, which are never changed or compressed |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
+| `madeFrom` | For a generated file, the piece, version, language and format of its render. It is read from the render, not stored, and is null for an uploaded one |
 
 ### Uploading
 
@@ -168,6 +169,26 @@ has the stored type with `nosniff`, a `sandbox` policy and
 `Content-Disposition: attachment`: `<img>` and `<video>` show it, and opening its
 address downloads it, so a file never runs as a page of the API's origin. One
 `Range` is supported, for moving through a video.
+
+Those elements cannot send `X-Edition`, so this route, and only this one, also takes the
+edition as `?edition=`, with the same checks (`takesEditionInQuery` in
+`apps/api/src/lib/edition.ts`).
+
+### Downloading several
+
+`GET /api/campaigns/:id/assets/files.zip?ids=7,9` sends up to 50 files and 500 MB in one ZIP
+(`CAMPAIGN_DOWNLOAD_MAX_FILES`, `CAMPAIGN_DOWNLOAD_MAX_MB`; `asset-zip.ts`).
+
+- **All or nothing.** The limits, the campaign, whether each file is still public and whether
+  its object is stored are checked before the first byte. A refusal says which files are at
+  fault in `details.assetIds`; none is ever left out in silence.
+- **Little memory.** Files are read from storage one at a time and stored without
+  compressing, because PNG, JPEG, WebP and MP4 already are.
+- **Leaving stops it.** When the person cancels, storage is not read any more. If storage
+  fails halfway the connection is cut, so the browser reports a failed download instead of
+  saving half a ZIP.
+- **Names.** Every file sits at the top of the ZIP under its own name; a repeated one gets a
+  number, ignoring case because Windows and macOS do.
 
 ### Archiving and deleting
 
@@ -287,10 +308,11 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
 | `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
 | `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
-| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns |
+| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns, plus `origin`, `kind` and `q`, which looks in the file name and the piece name |
 | `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
 | `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
-| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it |
+| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it. `edition` replaces the `X-Edition` header |
+| `GET /api/campaigns/:id/assets/files.zip` | `campaigns:read` | A ZIP with the files in `ids` |
 | `POST /api/campaigns/:id/assets/:assetId/archive` | `campaigns:write` | The archived asset |
 | `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
 | `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
@@ -311,6 +333,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
 | `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
 | `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece uses |
+| `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
 | `campaign_template_unknown` | 400 | The piece's template does not exist |

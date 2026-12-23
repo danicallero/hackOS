@@ -106,6 +106,26 @@ describe("results that are not public yet (H60, #1420)", () => {
     expect((await call(headers, "GET", file)).statusCode).toBe(200);
   });
 
+  it("puts no file in a ZIP while one of them shows a hidden result", async () => {
+    const { headers, id, piece, winners } = await winner();
+    await publishWinners(true);
+    await asked(headers, piece);
+    await asked(headers, winners);
+    await work();
+    const { items } = (await call(headers, "GET", `/${id}/assets?q=ganador`)).json();
+    const all = (await call(headers, "GET", `/${id}/assets`)).json().items as { id: number }[];
+    const zip = `/${id}/assets/files.zip?ids=${all.map((asset) => asset.id).join(",")}`;
+    expect(all).toHaveLength(2);
+    expect((await call(headers, "GET", zip)).statusCode).toBe(200);
+    await publishWinners(false);
+    const refused = await call(headers, "GET", zip);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details).toEqual({
+      code: "campaign_result_not_public",
+      assetIds: [items[0].id],
+    });
+  });
+
   it("does not give out a file that nobody can check any more", async () => {
     const { headers, id, piece } = await winner();
     const [render] = await asked(headers, piece);

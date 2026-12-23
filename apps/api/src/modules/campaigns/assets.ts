@@ -1,6 +1,7 @@
 import type {
   CampaignAsset,
   CampaignAssetPage,
+  CampaignAssetSource,
   CampaignAuthor,
   CampaignStatus,
 } from "@hackos/shared/campaigns";
@@ -9,11 +10,12 @@ import type { FastifyRequest } from "fastify";
 import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { likeContains } from "../../lib/like.js";
 import { deleteObject } from "../../lib/storage.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { type FileFacts, type ReceivedFile, receiveCampaignFile } from "./asset-files.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
-import type { AssetParams, CampaignListQuery } from "./schemas.js";
+import type { AssetListQuery, AssetParams } from "./schemas.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 import { recordStagedFile } from "./staged-files.js";
 
@@ -33,18 +35,26 @@ interface AssetRow extends AuthorRow {
   status: CampaignStatus;
   created_at: Date;
   updated_at: Date;
+  made_from: CampaignAssetSource | null;
 }
 
-interface StoredAsset {
+export interface StoredAsset {
   asset: CampaignAsset;
   storageKey: string;
 }
 
+const FROM_ASSETS = `FROM campaign_assets a ${joinAuthor("a")}
+  LEFT JOIN campaign_renders r ON r.asset_id = a.id
+  LEFT JOIN campaign_piece_versions v ON v.id = r.version_id
+  LEFT JOIN campaign_pieces p ON p.id = v.piece_id
+  WHERE a.event_key = current_edition() AND a.campaign_id = $1`;
+
 const SELECT_ASSET = `SELECT a.id, a.campaign_id, a.origin, a.kind, a.mime_type, a.size_bytes,
     a.width, a.height, a.duration_ms, a.sha256, a.file_name, a.storage_key, a.status,
-    a.created_at, a.updated_at, ${AUTHOR_COLUMNS}
-  FROM campaign_assets a ${joinAuthor("a")}
-  WHERE a.event_key = current_edition() AND a.campaign_id = $1`;
+    a.created_at, a.updated_at, ${AUTHOR_COLUMNS},
+    CASE WHEN p.id IS NOT NULL THEN json_build_object('pieceId', p.id, 'pieceName', p.name,
+      'version', v.number, 'language', r.language, 'format', r.format) END AS made_from
+  ${FROM_ASSETS}`;
 
 function present(row: AssetRow): CampaignAsset {
   const author: CampaignAuthor | null = presentAuthor(row);
@@ -52,6 +62,7 @@ function present(row: AssetRow): CampaignAsset {
     id: row.id,
     campaignId: row.campaign_id,
     origin: row.origin,
+    madeFrom: row.made_from,
     kind: row.kind,
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
@@ -81,20 +92,24 @@ async function findAsset(
 export async function listAssets(
   actorId: number,
   campaignId: number,
-  query: CampaignListQuery,
+  { status, origin, kind, q, limit, offset }: AssetListQuery,
 ): Promise<CampaignAssetPage> {
   await getCampaign(actorId, campaignId);
-  const status = query.status ?? null;
+  const matching = `AND ($2::text IS NULL OR a.status = $2)
+    AND ($3::text IS NULL OR a.origin = $3) AND ($4::text IS NULL OR a.kind = $4)
+    AND ($5::text IS NULL OR unaccent(a.file_name) ILIKE unaccent($5)
+      OR unaccent(p.name) ILIKE unaccent($5))`;
+  const filter = [
+    ...[campaignId, status ?? null, origin ?? null, kind ?? null],
+    q ? likeContains(q) : null,
+  ];
   const { rows } = await pool.query<AssetRow>(
-    `${SELECT_ASSET} AND ($2::text IS NULL OR a.status = $2)
-      ORDER BY a.created_at DESC, a.id DESC LIMIT $3 OFFSET $4`,
-    [campaignId, status, query.limit, query.offset],
+    `${SELECT_ASSET} ${matching} ORDER BY a.created_at DESC, a.id DESC LIMIT $6 OFFSET $7`,
+    [...filter, limit, offset],
   );
   const { rows: counted } = await pool.query<{ total: number }>(
-    `SELECT count(*)::int AS total FROM campaign_assets
-      WHERE event_key = current_edition() AND campaign_id = $1
-        AND ($2::text IS NULL OR status = $2)`,
-    [campaignId, status],
+    `SELECT count(*)::int AS total ${FROM_ASSETS} ${matching}`,
+    filter,
   );
   return { items: rows.map(present), total: counted[0]?.total ?? 0 };
 }
@@ -102,6 +117,18 @@ export async function listAssets(
 export async function getStoredAsset(actorId: number, params: AssetParams): Promise<StoredAsset> {
   await getCampaign(actorId, params.id);
   return findAsset(pool, params);
+}
+
+/** Newest first, as the library shows them. */
+export async function getStoredAssets(
+  campaignId: number,
+  assetIds: readonly number[],
+): Promise<StoredAsset[]> {
+  const { rows } = await pool.query<AssetRow>(
+    `${SELECT_ASSET} AND a.id = ANY($2::int[]) ORDER BY a.created_at DESC, a.id DESC`,
+    [campaignId, assetIds],
+  );
+  return rows.map((row) => ({ asset: present(row), storageKey: row.storage_key }));
 }
 
 /** A retry that ran beside the first request finds its row and must not add another. */
