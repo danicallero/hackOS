@@ -8,6 +8,7 @@ import { InfoHint } from "@/components/common/info-hint";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PlainButton } from "@/components/common/plain-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
@@ -339,6 +340,32 @@ function EntityComboboxDemo({
   );
 }
 
+const COMPANIES = ["Open Campus", "Northwind", "Contoso"];
+
+function CompanyPicker({ required = false }: { required?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Held initial={required ? "" : "Northwind"}>
+      {(value, setValue) => (
+        <Field label={t("designSystemSampleCompany")} required={required}>
+          {(field) => (
+            <EntityCombobox
+              {...field}
+              options={COMPANIES}
+              value={value}
+              onChange={setValue}
+              getId={(company) => company}
+              getLabel={(company) => company}
+              placeholder={t("noEnterpriseAssigned")}
+              noneLabel={required ? undefined : t("noEnterpriseAssigned")}
+            />
+          )}
+        </Field>
+      )}
+    </Held>
+  );
+}
+
 export const ENTITY_COMBOBOX_DOC: ComponentDoc = {
   purpose: "dsDocEntityComboboxPurpose",
   usage: "dsDocEntityComboboxUsage",
@@ -367,6 +394,7 @@ export const ENTITY_COMBOBOX_DOC: ComponentDoc = {
     prop("placeholder", "string", "dsPropPickerPlaceholder"),
     prop("searchPlaceholder", "string", "dsPropPickerSearchPlaceholder"),
     prop("emptyText", "string", "dsPropPickerEmpty"),
+    prop("noneLabel", "string", "dsPropEntityComboboxNone"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("id", "string", "dsPropFieldId"),
     prop("aria-labelledby / aria-describedby", "string", "dsPropFieldAria"),
@@ -376,6 +404,12 @@ export const ENTITY_COMBOBOX_DOC: ComponentDoc = {
     {
       do: { text: "dsDocEntityComboboxDo1", demo: <EntityComboboxDemo /> },
       dont: { text: "dsDocEntityComboboxDont1", demo: <EntityComboboxDemo count={3} /> },
+    },
+    {
+      rule: "dsRuleComboboxNone",
+      why: "dsRuleComboboxNoneWhy",
+      do: { text: "dsRuleComboboxNoneDo", demo: <CompanyPicker /> },
+      dont: { text: "dsRuleComboboxNoneDont", demo: <CompanyPicker required /> },
     },
   ],
   related: ["user-picker", "select", "multi-select", "timezone-picker", "combobox-shell"],
@@ -508,6 +542,38 @@ function OneMultilingualField() {
   );
 }
 
+function TwoMultilingualFields() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-(--space-within-section)">
+      <MultilingualInput label={t("name")} required value={TITLE} onChange={() => undefined} />
+      <MultilingualInput label={t("locationLabel")} value={TITLE} onChange={() => undefined} />
+    </div>
+  );
+}
+
+function MenusBesideLabels() {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div inert className="w-full space-y-(--space-within-section)">
+      {(["name", "locationLabel"] as const).map((label) => (
+        <div key={label} className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${id}-${label}`} required={label === "name"}>
+              {t(label)}
+            </Label>
+            <div className="-my-2">
+              <WritingLanguageMenu writing="en" onWriting={() => undefined} filled={new Set()} />
+            </div>
+          </div>
+          <Input id={`${id}-${label}`} aria-required={label === "name"} defaultValue={TITLE.en} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
   purpose: "dsDocMultilingualPurpose",
   usage: "dsDocMultilingualUsage",
@@ -544,6 +610,12 @@ export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
     {
       do: { text: "dsDocMultilingualDo1", demo: <OneMultilingualField /> },
       dont: { text: "dsDocMultilingualDont1", demo: <PerLanguageFields /> },
+    },
+    {
+      rule: "dsRuleMultilingualMenu",
+      why: "dsRuleMultilingualMenuWhy",
+      do: { text: "dsRuleMultilingualMenuDo", demo: <TwoMultilingualFields /> },
+      dont: { text: "dsRuleMultilingualMenuDont", demo: <MenusBesideLabels /> },
     },
   ],
   related: ["input", "textarea", "writing-language-menu", "markdown-field", "field-error"],

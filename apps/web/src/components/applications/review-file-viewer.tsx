@@ -168,7 +168,7 @@ export function ApplicationFileViewer({
       <div
         ref={previewRef}
         className={cn(
-          "min-h-0 flex-1 overflow-auto rounded-control bg-muted/40",
+          "min-h-0 flex-1 overflow-auto rounded-control bg-muted",
           isFullscreen &&
             "flex h-screen w-screen items-center justify-center rounded-none border-0 p-6",
         )}

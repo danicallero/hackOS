@@ -7,8 +7,14 @@ import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const FACTS =
-  "flex flex-wrap items-baseline gap-x-3 gap-y-1 type-meta wrap-anywhere [&_[data-tone]]:text-xs";
+// An icon would otherwise be the baseline of its fact, and the facts of a row would not line up.
+const ICON_FACTS =
+  "[&>span:not([data-tone])]:items-baseline [&>span:not([data-tone])>svg]:self-center";
+
+const FACTS = cn(
+  "flex flex-wrap items-baseline gap-x-3 gap-y-1 type-meta wrap-anywhere [&_[data-tone]]:text-xs",
+  ICON_FACTS,
+);
 
 export function MobileRow({
   title,

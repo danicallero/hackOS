@@ -4,83 +4,73 @@
 
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { placeToForm } from "@hackos/shared/schedule-form";
-import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
-import { useEffect, useState } from "react";
+import { DoorIcon } from "@phosphor-icons/react/dist/csr/Door";
+import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { AssignmentsEditor } from "@/components/queue/room-panels";
+import { RoomStatus } from "@/components/queue/room-status";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
+import {
+  confirmDiscardUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
-import type { Room, RoomAssignments } from "@/lib/queue";
-import { toast } from "@/lib/toast";
+import type { Room } from "@/lib/queue";
 import type { EnterpriseSummary, I18nText } from "@/lib/types";
 
 export type RoomFormValues = {
   name: I18nText;
   location: I18nText;
+  /** "" for no company. */
   enterpriseId: string;
-};
-
-const EMPTY_FORM: RoomFormValues = {
-  name: EMPTY_I18N,
-  location: EMPTY_I18N,
-  enterpriseId: "",
 };
 
 export function RoomFormPanel({
   open,
-  mode,
   room,
-  assignments,
   enterprises,
-  detailsError,
-  onRetryDetails,
   onOpenChange,
   onCloseAutoFocus,
   onSubmit,
-  onSetEnterprise,
-  onClearEnterprise,
 }: {
   open: boolean;
-  mode: "create" | "edit";
+  /** `null` creates one. */
   room: Room | null;
-  assignments: RoomAssignments | null;
   enterprises: EnterpriseSummary[];
-  detailsError: unknown;
-  onRetryDetails: () => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
   onSubmit: (values: RoomFormValues) => Promise<void>;
-  onSetEnterprise: (enterpriseId: number) => Promise<void>;
-  onClearEnterprise: () => Promise<void>;
 }) {
   const { t, language } = useLocale();
-  const [values, setValues] = useState<RoomFormValues>(EMPTY_FORM);
+  const [initial] = useState<RoomFormValues>(() => ({
+    name: room ? placeToForm(room.name, room.name_i18n, language) : EMPTY_I18N,
+    location: room ? placeToForm(room.location, room.location_i18n, language) : EMPTY_I18N,
+    enterpriseId: room?.enterprise_id ? String(room.enterprise_id) : "",
+  }));
+  const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
+  useUnsavedChangesGuard(open && dirty);
 
-  useEffect(() => {
-    setValues(
-      mode === "edit" && room
-        ? {
-            name: placeToForm(room.name, room.name_i18n, language),
-            location: placeToForm(room.location, room.location_i18n, language),
-            enterpriseId: "",
-          }
-        : EMPTY_FORM,
-    );
-    setNameError(false);
-  }, [mode, room, language]);
+  const companyChanged = values.enterpriseId !== initial.enterpriseId;
+  const serving = room?.queue_name;
+  const queueHint =
+    companyChanged || !initial.enterpriseId
+      ? null
+      : serving
+        ? t("roomServingQueue", { queue: serving })
+        : t("manageFromQueuePage");
 
   async function submit() {
     if (pending) return;
@@ -89,35 +79,38 @@ export function RoomFormPanel({
       focusFirstInvalid(document.getElementById("room-form"));
       return;
     }
-    setNameError(false);
     setPending(true);
+    setSaveError(null);
     try {
       await onSubmit(values);
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveRoom")), t("saveRoom"));
+      setSaveError(err);
     } finally {
       setPending(false);
     }
   }
 
-  const title =
-    mode === "create"
-      ? t("createRoom")
-      : room
-        ? resolveRoom(room, language).name
-        : t("roomFallback");
-
   return (
     <SidePanelEditor
       open={open}
       pending={pending}
-      onOpenChange={onOpenChange}
+      dirty={dirty}
+      fitContent
+      onOpenChange={async (next) => {
+        if (next || (await confirmDiscardUnsavedChanges(dirty))) onOpenChange(next);
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
-      title={title}
-      icon={BuildingsIcon}
+      title={room ? resolveRoom(room, language).name : t("createRoom")}
+      icon={DoorIcon}
+      state={room && <RoomStatus status={room.status} />}
+      footerNote={
+        companyChanged && serving ? (
+          <p role="status">{t("roomStopsServingQueue", { queue: serving })}</p>
+        ) : undefined
+      }
       footer={
         <SubmitButton form="room-form" type="submit" pending={pending}>
-          {mode === "create" ? t("createRoom") : t("saveRoom")}
+          {room ? t("saveRoom") : t("createRoom")}
         </SubmitButton>
       }
     >
@@ -130,17 +123,11 @@ export function RoomFormPanel({
           void submit();
         }}
       >
-        {mode === "edit" && room && (
-          <div className="flex items-center gap-3 rounded-control bg-muted/40 px-(--inset-compact) py-2 text-sm">
-            <span className="text-muted-foreground">{t("statusColumn")}</span>
-            <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
-              {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
-            </StatusBadge>
-          </div>
+        {saveError !== null && (
+          <ContextualError message={apiErrorText(saveError, t, t("couldNotSaveRoom"))} />
         )}
         <div className="space-y-2">
           <MultilingualInput
-            key={`name-${room?.id}`}
             label={t("name")}
             id="room-form-name"
             autoFocus
@@ -158,7 +145,6 @@ export function RoomFormPanel({
         </div>
 
         <MultilingualInput
-          key={`location-${room?.id}`}
           label={t("locationLabel")}
           id="room-form-location"
           maxLength={300}
@@ -167,48 +153,25 @@ export function RoomFormPanel({
           onChange={(location) => setValues((current) => ({ ...current, location }))}
         />
 
-        {mode === "create" && (
-          <div className="space-y-2">
-            <Label id="room-form-enterprise-label">{t("roomEnterpriseLabel")}</Label>
-            <EntityCombobox
-              id="room-form-enterprise"
-              options={enterprises}
-              value={values.enterpriseId}
-              onChange={(enterpriseId) => setValues((current) => ({ ...current, enterpriseId }))}
-              getId={(enterprise) => enterprise.id}
-              getLabel={(enterprise) => enterprise.name}
-              placeholder={t("selectRoomEnterprisePlaceholder")}
-              searchPlaceholder={t("searchEnterprisesPlaceholder")}
-              emptyText={t("noMatchingResultsPeriod")}
-              aria-labelledby="room-form-enterprise-label"
-              disabled={pending || enterprises.length === 0}
-            />
-          </div>
-        )}
-
-        {mode === "edit" && room && (
-          <div className="border-t pt-5">
-            {detailsError ? (
-              <LoadFailure
-                title={t("couldNotLoadQueueSetup")}
-                error={detailsError}
-                onRetry={onRetryDetails}
-              />
-            ) : assignments ? (
-              <AssignmentsEditor
-                roomId={room.id}
-                assignments={assignments}
-                enterprises={enterprises}
-                onSetEnterprise={onSetEnterprise}
-                onClearEnterprise={onClearEnterprise}
-              />
-            ) : (
-              <SkeletonRegion>
-                <SkeletonForm fields={1} />
-              </SkeletonRegion>
-            )}
-          </div>
-        )}
+        <div className="space-y-2">
+          <Label id="room-form-enterprise-label" htmlFor="room-form-enterprise">
+            {t("roomEnterpriseLabel")}
+          </Label>
+          <EntityCombobox
+            id="room-form-enterprise"
+            options={enterprises}
+            value={values.enterpriseId}
+            onChange={(enterpriseId) => setValues((current) => ({ ...current, enterpriseId }))}
+            getId={(enterprise) => enterprise.id}
+            getLabel={(enterprise) => enterprise.name}
+            noneLabel={t("noEnterpriseAssigned")}
+            searchPlaceholder={t("searchEnterprisesPlaceholder")}
+            aria-labelledby="room-form-enterprise-label"
+            aria-describedby={queueHint ? "room-form-enterprise-hint" : undefined}
+            disabled={pending}
+          />
+          {queueHint && <Hint id="room-form-enterprise-hint">{queueHint}</Hint>}
+        </div>
       </form>
     </SidePanelEditor>
   );

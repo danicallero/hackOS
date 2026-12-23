@@ -700,10 +700,10 @@ in-place editing are in [`ui-standard.md` §3](./ui-standard.md#3-components).
 ### Rooms, the reference table
 
 `components/queue/rooms-table.tsx` (on `/queue/rooms`) is the reference for how a
-table looks. A T1s page (reading width, create action in the header, no search)
+table looks. A T1s page (workspace width, create action in the header, no search)
 holding an open `DataTable`: hairlines, no frame, no controls in cells; the name
-in medium weight, supporting columns as text (location muted), state as a dot
-and label in a narrow column; `hideConstantColumns`; the row opens the side
+in medium weight, supporting columns as text (location muted), state as an
+icon and word in a narrow column; rows by name, counting its numbers (2.4, 2.10); `hideConstantColumns`; the row opens the side
 panel; Delete sits in `⋯`; phones get a `MobileRow` with the same facts.
 
 Editable and larger tables keep that look. One export button per view; search,

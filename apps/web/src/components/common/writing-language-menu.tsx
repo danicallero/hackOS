@@ -29,6 +29,7 @@ export function WritingLanguageMenu({
   modified = false,
   disabled = false,
   size,
+  flush,
 }: {
   writing: Language;
   onWriting: (language: Language) => void;
@@ -38,6 +39,8 @@ export function WritingLanguageMenu({
   modified?: boolean;
   disabled?: boolean;
   size?: "xs";
+  /** Its text ends where the field under it does. */
+  flush?: "end";
 }) {
   const { t } = useLocale();
   const menu = (
@@ -47,6 +50,7 @@ export function WritingLanguageMenu({
           type="button"
           variant="ghost"
           size={size}
+          flush={flush}
           disabled={disabled}
           className="text-muted-foreground gap-(--space-related)"
         >

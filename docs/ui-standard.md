@@ -300,7 +300,8 @@ entry, so the phone's back button returns to the list.
   its row with `InlineTextForm` (contact note, stand tag label), and a picker
   opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
-  list.
+  list. One save, in the footer, sends every field in one request; the record's
+  status goes in `state`. `check:patterns` refuses a second save inside.
 - `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
 - `AlertModal` for an irreversible action, naming the target and the
   consequence, with Cancel focused. A reversible one runs at once with Undo
