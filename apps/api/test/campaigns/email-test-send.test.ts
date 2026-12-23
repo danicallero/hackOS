@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
-import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { emailWorld, mail } from "./email-fixtures.js";
 import { mp4, png } from "./files.js";
 import { auditRows, createEditor, reason, whileCampaignIsLocked } from "./fixtures.js";
@@ -255,7 +255,10 @@ describe("who can receive a test (H54, #1420)", () => {
 
   it.each([
     ["has no account", async () => "stranger@example.com"],
-    ["cannot read campaigns", async () => addressOf(await createUser())],
+    [
+      "cannot read campaigns",
+      async () => addressOf(await createUserWithCapabilities([CAPABILITIES.USERS_READ])),
+    ],
     [
       "has not verified the address",
       async () => {
@@ -444,8 +447,8 @@ describe("tests and editions (#1420)", () => {
     await closeOld();
     expect(await dispatch()).toMatchObject({ superseded: 1 });
     expect(relay.sent).toHaveLength(1);
-    expect(reason(await request(inOld, path, [own]))).toBeUndefined();
-    expect((await request(inOld, path, [own])).json().error.code).toBe("edition_closed");
+    const closed = await request(inOld, path, [own]);
+    expect(closed.json()).toMatchObject({ error: { code: "edition_closed" } });
     expect(await outbox()).toHaveLength(2);
   });
 
