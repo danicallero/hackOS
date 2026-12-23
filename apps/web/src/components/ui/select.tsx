@@ -14,7 +14,7 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 import { optionRow, optionRowFocus } from "@/components/ui/option-row"
-import { attachedList, floatingLayer } from "@/components/ui/surface"
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
 import { fieldControl, selectChevron } from "./field-styles"
@@ -116,7 +116,7 @@ function SelectContent({
         position="popper"
         align={align}
         sideOffset={attached ? 0 : sideOffset}
-        collisionPadding={8}
+        collisionPadding={WINDOW_MARGIN}
         {...props}
       >
         <SelectScrollUpButton />
@@ -138,7 +138,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn("px-2 py-1.5 text-xs text-muted-foreground", className)}
+      className={cn("px-2 py-1.5 type-meta", className)}
       {...props}
     />
   )
@@ -181,7 +181,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpButton
       data-slot="select-scroll-up-button"
       className={cn(
-        "flex cursor-default items-center justify-center py-1",
+        "flex items-center justify-center py-1",
         className
       )}
       {...props}
@@ -199,7 +199,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownButton
       data-slot="select-scroll-down-button"
       className={cn(
-        "flex cursor-default items-center justify-center py-1",
+        "flex items-center justify-center py-1",
         className
       )}
       {...props}

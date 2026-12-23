@@ -10,18 +10,19 @@ import { useMemo, useState } from "react";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { RangePager } from "@/components/common/range-pager";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -83,7 +84,6 @@ export function InvitationsScreen({
   nav?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const _isMobile = useIsMobile();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
@@ -126,10 +126,7 @@ export function InvitationsScreen({
     : rolesError
       ? { title: t("couldNotLoadRoles"), cause: rolesError }
       : null;
-  const retryLoad = () => {
-    reload();
-    if (!sponsorOnly) reloadRoles();
-  };
+  const retryLoad = () => Promise.all([reload(), ...(sponsorOnly ? [] : [reloadRoles()])]);
 
   useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], refresh);
@@ -167,10 +164,10 @@ export function InvitationsScreen({
       sortable: true,
       cell: (row) =>
         row.source === "email" ? (
-          <span className="block truncate font-medium">{labelOf(row)}</span>
+          <span className="block truncate type-row-title">{labelOf(row)}</span>
         ) : (
           <div className="min-w-0">
-            <span className="block truncate font-medium">{recipientOf(row)}</span>
+            <span className="block truncate type-row-title">{recipientOf(row)}</span>
             <span {...ROW_META}>{t("inviteLink")}</span>
           </div>
         ),
@@ -254,8 +251,8 @@ export function InvitationsScreen({
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
   return (
-    <div className="space-y-(--page-section-gap)">
-      <PageHeader title={t("workspacePeople")} nav={nav} primaryAction={inviteDialog} />
+    <div className="space-y-(--space-within-section)">
+      <PageHeader title={t("users")} nav={nav} primaryAction={inviteDialog} />
       <ListToolbar
         search={{
           id: "invitation-search",
@@ -314,6 +311,7 @@ export function InvitationsScreen({
         ]}
       />
       <DataTable
+        label={t("invitationManagement")}
         hideConstantColumns
         tableClassName="min-w-[48rem]"
         columns={columns}
@@ -325,7 +323,7 @@ export function InvitationsScreen({
               row.url && (
                 <IconButton
                   variant="ghost"
-                  label={t("copyInviteLink")}
+                  label={`${t("copyInviteLink")}: ${recipientOf(row)}`}
                   onClick={() => void copy(row.url as string)}
                 >
                   <CopyIcon aria-hidden="true" />
@@ -347,7 +345,7 @@ export function InvitationsScreen({
             ? [
                 {
                   id: "copy",
-                  label: t("copyInviteLink"),
+                  label: `${t("copyInviteLink")}: ${recipientOf(row)}`,
                   icon: <CopyIcon aria-hidden="true" />,
                   inline: true,
                   onSelect: () => void copy(row.url as string),
@@ -373,14 +371,16 @@ export function InvitationsScreen({
       />
       <SidePanelEditor
         open={selected !== null}
+        pending={expiring}
         onOpenChange={(open) => {
-          if (open || expiring) return;
+          if (open) return;
           setSelected(null);
           setConfirmingExpire(null);
         }}
         icon={selected?.source === "email" ? EnvelopeSimpleIcon : LinkIcon}
         title={selected?.source === "email" ? labelOf(selected) : t("inviteLink")}
         className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
+        cancel={false}
         footer={
           selected && confirmingExpire === rowKey(selected) ? (
             <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-3">
@@ -411,16 +411,17 @@ export function InvitationsScreen({
               </div>
             </div>
           ) : selected ? (
-            <div className="flex flex-wrap gap-2">
-              {selected.source === "email" && selected.status === "active" && selected.token && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void copy(`${window.location.origin}/claim-account?token=${selected.token}`)
-                  }
-                >
-                  <CopyIcon className="size-4" aria-hidden="true" /> {t("copyInviteLink")}
-                </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {selected.source === "email" && selected.status === "active" && (
+                <MoreMenu>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setConfirmingExpire(rowKey(selected))}
+                  >
+                    <ProhibitIcon aria-hidden="true" />
+                    {withdrawLabel(selected, t)}
+                  </DropdownMenuItem>
+                </MoreMenu>
               )}
               {selected.source === "email" && selected.status === "active" && (
                 <Button
@@ -432,9 +433,20 @@ export function InvitationsScreen({
                   {t("resendEmail")}
                 </Button>
               )}
-              {selected.status === "active" && (
-                <Button variant="destructive" onClick={() => setConfirmingExpire(rowKey(selected))}>
-                  <ProhibitIcon className="size-4" aria-hidden="true" />{" "}
+              {selected.source === "email" && selected.status === "active" && selected.token && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void copy(`${window.location.origin}/claim-account?token=${selected.token}`)
+                  }
+                >
+                  <CopyIcon aria-hidden="true" />
+                  {t("copyInviteLink")}
+                </Button>
+              )}
+              {selected.source !== "email" && selected.status === "active" && (
+                <Button variant="outline" onClick={() => setConfirmingExpire(rowKey(selected))}>
+                  <ProhibitIcon aria-hidden="true" />
                   {withdrawLabel(selected, t)}
                 </Button>
               )}
@@ -443,7 +455,7 @@ export function InvitationsScreen({
         }
       >
         {selected && (
-          <div className="space-y-(--page-section-gap)">
+          <div className="space-y-(--space-within-section)">
             <PropertyList
               title={selected.source === "email" ? labelOf(selected) : t("inviteLink")}
               fold={false}
@@ -463,9 +475,7 @@ export function InvitationsScreen({
                 <Property label={t("enterpriseLabel")}>
                   <span className="space-y-1">
                     <span className="block">{selected.enterpriseName}</span>
-                    <span className="block text-muted-foreground text-xs">
-                      {t("sponsorRoleAutomatic")}
-                    </span>
+                    <span className="block type-meta">{t("sponsorRoleAutomatic")}</span>
                   </span>
                 </Property>
               )}
@@ -475,25 +485,25 @@ export function InvitationsScreen({
               <ol className="text-sm">
                 {selected.expiresAt && (
                   <TimelineEntry>
-                    <p className="font-medium">
+                    <p className="type-row-title">
                       {new Date(selected.expiresAt) <= new Date()
                         ? t("linkStatusExpired")
                         : t("colExpires")}
                     </p>
-                    <time className="text-muted-foreground text-xs">
+                    <time className="type-meta">
                       {formatEventDate(selected.expiresAt, language, "dateTime")}
                     </time>
                   </TimelineEntry>
                 )}
                 {selected.usedAt && (
                   <TimelineEntry>
-                    <p className="font-medium">
+                    <p className="type-row-title">
                       {selected.usedByName ?? selected.usedByEmail ?? t("inviteStatusUsed")}
                     </p>
                     {selected.usedByName && selected.usedByEmail && (
-                      <p className="text-muted-foreground text-xs">{selected.usedByEmail}</p>
+                      <p className="type-meta">{selected.usedByEmail}</p>
                     )}
-                    <time className="text-muted-foreground text-xs">
+                    <time className="type-meta">
                       {formatEventDate(selected.usedAt, language, "dateTime")}
                     </time>
                   </TimelineEntry>
@@ -502,9 +512,9 @@ export function InvitationsScreen({
                   .sort((a, b) => b.redeemedAt.localeCompare(a.redeemedAt))
                   .map((redemption) => (
                     <TimelineEntry key={`${redemption.email}:${redemption.redeemedAt}`}>
-                      <p className="font-medium">{redemption.name ?? redemption.email}</p>
-                      <p className="text-muted-foreground text-xs">{redemption.email}</p>
-                      <time className="text-muted-foreground text-xs">
+                      <p className="type-row-title">{redemption.name ?? redemption.email}</p>
+                      <p className="type-meta">{redemption.email}</p>
+                      <time className="type-meta">
                         {formatEventDate(redemption.redeemedAt, language, "dateTime")}
                         {redemption.redeemedIp ? `, ${redemption.redeemedIp}` : ""}
                         {redemption.redeemedUserAgent ? `, ${redemption.redeemedUserAgent}` : ""}
@@ -512,14 +522,14 @@ export function InvitationsScreen({
                     </TimelineEntry>
                   ))}
                 <TimelineEntry last>
-                  <p className="font-medium">
+                  <p className="type-row-title">
                     {selected.createdByName
                       ? `${selected.createdByName}, ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
                       : selected.source === "email"
                         ? t("invitationSent")
                         : t("inviteLinkCreated")}
                   </p>
-                  <time className="text-muted-foreground text-xs">
+                  <time className="type-meta">
                     {formatEventDate(selected.createdAt, language, "dateTime")}
                   </time>
                 </TimelineEntry>

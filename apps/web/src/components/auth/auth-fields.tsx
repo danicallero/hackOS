@@ -1,9 +1,9 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type FocusEvent, type ReactNode, useId } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import { ContextualError } from "@/components/common/contextual-error";
 import { PasswordInput } from "@/components/common/password-input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,14 @@ interface FieldProps<T extends FieldValues> {
   control: Control<T>;
   name: FieldPath<T>;
 }
+
+/**
+ * Leaving an empty field, say for the link to the other card, is not a mistake: only what is typed
+ * is checked on blur, and the empty ones on submit.
+ */
+const checkTyped = (onBlur: () => void) => (event: FocusEvent<HTMLInputElement>) => {
+  if (event.target.value) onBlur();
+};
 
 export function AuthTextField<T extends FieldValues>({
   control,
@@ -44,10 +52,10 @@ export function AuthTextField<T extends FieldValues>({
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
+      render={({ field: { onBlur, ...field } }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
+          <FormLabel required>{label}</FormLabel>
+          <FormControl onBlur={checkTyped(onBlur)}>
             <Input
               data-testid={testId}
               type={type}
@@ -57,7 +65,7 @@ export function AuthTextField<T extends FieldValues>({
               {...field}
             />
           </FormControl>
-          {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
+          {hint ? <p className="type-meta">{hint}</p> : null}
           <FormMessage />
         </FormItem>
       )}
@@ -78,34 +86,30 @@ export function AuthPasswordField<T extends FieldValues>({
   autoComplete = "new-password",
   testId,
   labelAction,
-  hint,
 }: FieldProps<T> & {
   label: string;
   autoComplete?: "new-password" | "current-password";
   testId?: string;
+  /** On the label's line: a link or the rule the password follows. */
   labelAction?: ReactNode;
-  hint?: ReactNode;
 }) {
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
+      render={({ field: { onBlur, ...field } }) => (
         <FormItem>
           {labelAction ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <FormLabel>{label}</FormLabel>
+              <FormLabel required>{label}</FormLabel>
               {labelAction}
             </div>
           ) : (
-            <FormLabel>{label}</FormLabel>
+            <FormLabel required>{label}</FormLabel>
           )}
-          <FormControl>
+          <FormControl onBlur={checkTyped(onBlur)}>
             <PasswordInput data-testid={testId} autoComplete={autoComplete} {...field} />
           </FormControl>
-          {hint && !fieldState.error ? (
-            <p className="text-muted-foreground text-xs">{hint}</p>
-          ) : null}
           <FormMessage />
         </FormItem>
       )}
@@ -143,10 +147,12 @@ export function AuthLanguageSelect() {
   const { t, language, setLanguage } = useLocale();
   const id = useId();
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{t("language")}</Label>
+    <div className="grid gap-2 pb-3">
+      <Label htmlFor={id} required>
+        {t("language")}
+      </Label>
       <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id} aria-required className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -162,10 +168,5 @@ export function AuthLanguageSelect() {
 }
 
 export function AuthFormError({ message, testId }: { message?: string; testId?: string }) {
-  if (!message) return null;
-  return (
-    <Alert data-testid={testId} variant="destructive" role="alert">
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  );
+  return message ? <ContextualError message={message} data-testid={testId} /> : null;
 }

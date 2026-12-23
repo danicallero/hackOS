@@ -3,12 +3,12 @@
 // H51, #1420: works signed out. Link scanners open every URL in an email, so only the button
 // unsubscribes.
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { LinkButton } from "@/components/ui/link-button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -19,9 +19,9 @@ type Step = "confirm" | "stopped" | "undone" | "undo_closed";
 function SettingsLink() {
   const { t } = useLocale();
   return (
-    <Button asChild variant="outline" className="w-full">
-      <Link href="/inbox/preferences">{t("notificationSettings")}</Link>
-    </Button>
+    <LinkButton variant="outline" className="w-full" href="/inbox/preferences">
+      {t("notificationSettings")}
+    </LinkButton>
   );
 }
 

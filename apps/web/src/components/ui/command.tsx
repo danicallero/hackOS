@@ -37,7 +37,7 @@ function Command({
       filter={filter}
       data-slot="command"
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-control bg-popover text-popover-foreground",
+        "flex h-full w-full flex-col overflow-hidden rounded-control bg-popover text-foreground",
         className
       )}
       {...props}
@@ -153,7 +153,7 @@ function CommandItem({
       data-slot="command-item"
       className={cn(
         optionRow,
-        "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}

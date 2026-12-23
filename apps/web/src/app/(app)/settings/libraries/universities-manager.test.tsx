@@ -95,8 +95,10 @@ describe("renaming a university in its row", () => {
   it("does not save an empty name", async () => {
     await rename("Alpha", "");
     expect(api.patch).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("fieldRequired", "toastSaveUniversity");
-    expect(container.querySelector("textarea")).not.toBeNull();
+    const field = container.querySelector("textarea");
+    expect(field?.getAttribute("aria-invalid")).toBe("true");
+    const reason = field?.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(reason)?.textContent).toBe("fieldRequired");
   });
 
   it("keeps the editor open when the server refuses the name", async () => {

@@ -242,7 +242,7 @@ test.describe("server-rendered gallery", () => {
     await page.screenshot({ path: `${screenshots}/list-${info.project.name}.png`, fullPage: true });
     const cards = page
       .locator("section")
-      .filter({ has: page.getByRole("link", { name: /^Ver proyecto:/ }) });
+      .filter({ has: page.getByRole("link", { name: /^Página del proyecto:/ }) });
     const heights = await cards.evaluateAll((elements) =>
       elements.map((element) => Math.round(element.getBoundingClientRect().height)),
     );
@@ -290,7 +290,9 @@ test.describe("server-rendered gallery", () => {
       path: `${screenshots}/winners-filtered-${info.project.name}.png`,
       fullPage: true,
     });
-    await page.getByRole("link", { name: "Ver proyecto: Neural Beans", exact: true }).click();
+    await page
+      .getByRole("link", { name: "Página del proyecto: Neural Beans", exact: true })
+      .click();
     await expect(page.getByRole("heading", { name: "Resumen", exact: true })).toHaveCount(0);
     await expect(
       page.getByText("Coffee roasting with machine learning.", { exact: true }),

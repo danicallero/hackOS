@@ -8,17 +8,17 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Room, RoomAssignments } from "@/lib/queue";
@@ -57,7 +57,7 @@ export function RoomFormPanel({
   assignments: RoomAssignments | null;
   enterprises: EnterpriseSummary[];
   detailsError: unknown;
-  onRetryDetails: () => void;
+  onRetryDetails: () => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
   onSubmit: (values: RoomFormValues) => Promise<void>;
@@ -86,6 +86,7 @@ export function RoomFormPanel({
     if (pending) return;
     if (!hasI18nText(values.name)) {
       setNameError(true);
+      focusFirstInvalid(document.getElementById("room-form"));
       return;
     }
     setNameError(false);
@@ -109,33 +110,28 @@ export function RoomFormPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => {
-        if (!pending) onOpenChange(next);
-      }}
+      pending={pending}
+      onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       title={title}
       icon={BuildingsIcon}
       footer={
-        <>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form="room-form" type="submit" pending={pending}>
-            {mode === "create" ? t("createRoom") : t("saveRoom")}
-          </SubmitButton>
-        </>
+        <SubmitButton form="room-form" type="submit" pending={pending}>
+          {mode === "create" ? t("createRoom") : t("saveRoom")}
+        </SubmitButton>
       }
     >
       <form
         id="room-form"
-        className="space-y-(--page-section-gap)"
+        noValidate
+        className="space-y-(--space-within-section)"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
         {mode === "edit" && room && (
-          <div className="flex items-center justify-between gap-3 rounded-control bg-muted/40 px-3 py-2 text-sm">
+          <div className="flex items-center gap-3 rounded-control bg-muted/40 px-(--inset-compact) py-2 text-sm">
             <span className="text-muted-foreground">{t("statusColumn")}</span>
             <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
               {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
@@ -148,7 +144,7 @@ export function RoomFormPanel({
             label={t("name")}
             id="room-form-name"
             autoFocus
-            required={!hasI18nText(values.name)}
+            required
             maxLength={300}
             disabled={pending}
             value={values.name}
@@ -158,11 +154,7 @@ export function RoomFormPanel({
               if (hasI18nText(name)) setNameError(false);
             }}
           />
-          {nameError && (
-            <FieldError id="room-form-name-error" className="pb-0">
-              {t("roomNameRequired")}
-            </FieldError>
-          )}
+          {nameError && <FieldError id="room-form-name-error">{t("roomNameRequired")}</FieldError>}
         </div>
 
         <MultilingualInput

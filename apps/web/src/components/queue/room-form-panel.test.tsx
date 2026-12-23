@@ -44,7 +44,7 @@ const open = (room: Partial<Room> | null) =>
         assignments={null}
         enterprises={[]}
         detailsError={null}
-        onRetryDetails={() => {}}
+        onRetryDetails={async () => {}}
         onOpenChange={() => {}}
         onCloseAutoFocus={() => {}}
         onSubmit={submit}

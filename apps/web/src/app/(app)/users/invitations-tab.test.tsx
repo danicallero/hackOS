@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -171,6 +172,15 @@ describe("invitations workspace paging", () => {
 });
 
 describe("invitation inspector", () => {
+  const chooseWithdraw = async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync });
+    const menu = document.body.querySelector<HTMLElement>(
+      '[role="dialog"] [aria-label="moreActions"]',
+    );
+    await act(async () => user.click(menu!));
+    await act(async () => user.click(document.body.querySelector('[role="menuitem"]')!));
+    await flush();
+  };
   const panelButton = (name: string) =>
     [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as
       | HTMLButtonElement
@@ -181,7 +191,7 @@ describe("invitation inspector", () => {
     post.mockResolvedValue({});
     await act(async () => container.querySelector<HTMLElement>("tbody tr")?.click());
     await flush();
-    await act(async () => panelButton("withdrawInvitation")?.click());
+    await chooseWithdraw();
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.body.textContent).toContain("withdrawInvitationDesc");
 
@@ -189,7 +199,7 @@ describe("invitation inspector", () => {
     expect(document.body.textContent).not.toContain("withdrawInvitationDesc");
     expect(post).not.toHaveBeenCalled();
 
-    await act(async () => panelButton("withdrawInvitation")?.click());
+    await chooseWithdraw();
     await act(async () => panelButton("withdrawInvitation")?.click());
     await flush();
     expect(post).toHaveBeenCalledWith("/api/invites/1/expire");

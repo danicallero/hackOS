@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -12,6 +12,7 @@ const DEFAULT_WIDTH = 360;
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 400;
 const KEY_STEP = 8;
+const NARROW = 768;
 
 function clampWidth(width: number) {
   return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
@@ -53,7 +54,65 @@ export function resolveSplitSelection<K>(
   return autoSelect ? (keys[0] ?? null) : null;
 }
 
-/** docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. */
+/** The content of a row in `renderItem`. */
+export function SplitViewItem({
+  title,
+  status,
+  meta,
+  time,
+}: {
+  title: ReactNode;
+  status?: ReactNode;
+  meta?: ReactNode;
+  time?: ReactNode;
+}) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0 type-label wrap-anywhere">{title}</span>
+        {status}
+      </span>
+      {meta && <span className="type-meta wrap-anywhere">{meta}</span>}
+      {time && <span className="type-meta tabular-nums">{time}</span>}
+    </span>
+  );
+}
+
+/** The top of what `renderDetail` returns. */
+export function SplitViewHeader({
+  title,
+  facts,
+  actions,
+  headingLevel = 2,
+}: {
+  title: ReactNode;
+  /** A `KeyFacts`. */
+  facts?: ReactNode;
+  actions?: ReactNode;
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <Heading
+          data-split-title=""
+          tabIndex={-1}
+          className="type-section-title wrap-anywhere outline-none"
+        >
+          {title}
+        </Heading>
+        {facts}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+/**
+ * docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. The list
+ * and the item replace each other there, so the focus follows to the title or back to the row.
+ */
 export function SplitView<T>({
   label,
   items,
@@ -73,7 +132,7 @@ export function SplitView<T>({
   /** The row itself is the button. */
   renderItem: (item: T, selected: boolean) => ReactNode;
   renderDetail: (item: T) => ReactNode;
-  /** Typically `?item=` in the URL. */
+  /** Kept in the URL by `useSplitItem`. */
   selectedKey: string | null;
   onSelectedKeyChange: (key: string | null) => void;
   toolbar?: ReactNode;
@@ -96,13 +155,34 @@ export function SplitView<T>({
   // H55: the item shown on arrival is the one being read, so the caller has to
   // know it: `useHeldList` keeps it, and a newer item cannot take its place.
   useEffect(() => {
+    // `useIsMobile` answers "desktop" on the first render, and a phone starts on the list (H55).
+    if (window.innerWidth < NARROW) {
+      // The list is showing, so an address that names an item no longer listed is stale.
+      if (isMobile && keys.length > 0 && selected === null && selectedKey !== null)
+        onSelectedKeyChange(null);
+      return;
+    }
     if (selected !== null && selected !== selectedKey) onSelectedKeyChange(selected);
-  }, [selected, selectedKey, onSelectedKeyChange]);
+  }, [selected, selectedKey, onSelectedKeyChange, isMobile, keys.length]);
 
   const keysRef = useRef(keys);
   keysRef.current = keys;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+
+  const shown = useRef<{ isMobile: boolean; selected: string | null } | null>(null);
+  useLayoutEffect(() => {
+    const previous = shown.current;
+    shown.current = { isMobile, selected };
+    if (!isMobile || !previous?.isMobile || previous.selected === selected) return;
+    if (selected !== null) {
+      const detail = detailRef.current;
+      (detail?.querySelector<HTMLElement>("[data-split-title]") ?? detail)?.focus();
+      return;
+    }
+    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-split-key]") ?? [])];
+    (rows.find((row) => row.dataset.splitKey === previous.selected) ?? rows[0])?.focus();
+  }, [isMobile, selected]);
 
   const select = useCallback(
     (key: string | null, focus = false) => {
@@ -196,7 +276,7 @@ export function SplitView<T>({
           <ul
             ref={listRef}
             aria-label={label}
-            className="divide-border/60 divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
+            className="relative divide-border divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
           >
             {items.map((item) => {
               const key = getKey(item);
@@ -210,9 +290,8 @@ export function SplitView<T>({
                     onClick={() => select(key)}
                     className={cn(
                       "relative block min-h-16 w-full min-w-0 px-3 py-2.5 text-left outline-none",
-                      "hover:bg-muted/50 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset",
-                      active &&
-                        "bg-muted/60 before:bg-foreground before:absolute before:inset-y-0 before:left-0 before:w-[3px]",
+                      "hover:bg-row-hover focus-inset",
+                      active && "bg-accent hover:bg-accent",
                     )}
                   >
                     {renderItem(item, active)}
@@ -244,7 +323,7 @@ export function SplitView<T>({
         </div>
       )}
       {showDetail && (
-        <div ref={detailRef} className="min-w-0 flex-1 py-4 md:pl-5">
+        <div ref={detailRef} tabIndex={-1} className="min-w-0 flex-1 py-4 outline-none md:pl-5">
           {isMobile && (
             <IconButton
               label={t("splitViewBack")}

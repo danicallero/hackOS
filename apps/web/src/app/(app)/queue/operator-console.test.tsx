@@ -99,5 +99,7 @@ it("does not announce reconnecting until the live feed has connected once", () =
   expect(container.querySelector('[role="status"]')).toBeNull();
 
   render([room(1, false)], { connected: false, hasConnected: true });
-  expect(container.querySelector('[role="status"]')?.textContent).toBe("liveReconnecting");
+  expect(container.querySelector('[role="status"] > :not(.invisible)')?.textContent).toBe(
+    "liveReconnecting",
+  );
 });

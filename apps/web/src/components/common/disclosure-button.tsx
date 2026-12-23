@@ -1,7 +1,9 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 /** docs/ui-standard.md §3: opens a small form inside its section. `controls` is the region's id. */
@@ -9,13 +11,11 @@ export function DisclosureButton({
   open,
   controls,
   onOpenChange,
-  disabled,
   children,
 }: {
   open: boolean;
   controls: string;
   onOpenChange: (open: boolean) => void;
-  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -24,7 +24,6 @@ export function DisclosureButton({
       variant="link"
       aria-expanded={open}
       aria-controls={open ? controls : undefined}
-      disabled={disabled}
       onClick={() => onOpenChange(!open)}
     >
       {children}
@@ -33,5 +32,29 @@ export function DisclosureButton({
         className={cn("size-4 transition-transform", open && "rotate-180")}
       />
     </Button>
+  );
+}
+
+/** One folded block that keeps its own open state. */
+export function Disclosure({
+  label,
+  className,
+  children,
+}: {
+  label: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const region = useId();
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className={className}>
+      <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
+        {label}
+      </DisclosureButton>
+      <CollapsibleContent id={region} className="pt-2">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

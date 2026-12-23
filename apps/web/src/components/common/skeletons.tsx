@@ -23,49 +23,43 @@ const keys = (prefix: string, count: number) =>
 
 /** The 300ms fade-in keeps fast loads from flashing; opacity keeps the layout. */
 export function SkeletonRegion({
-  delayed = true,
   className,
   children,
 }: {
-  delayed?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <div role="status" aria-busy="true" className={cn(delayed && "loading-delayed", className)}>
+    <div role="status" aria-busy="true" className={cn("loading-delayed", className)}>
       <span className="sr-only">{t("loading")}</span>
-      <div aria-hidden="true" className="space-y-(--page-section-gap)">
+      <div aria-hidden="true" className="space-y-(--space-within-section)">
         {children}
       </div>
     </div>
   );
 }
 
-/** `title={false}` for a section with none. */
 export function SkeletonSection({
-  title = true,
   prominent = false,
   children,
 }: {
-  title?: boolean;
   prominent?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
-      {title &&
-        (prominent ? (
-          <div className="mb-2 border-b pb-2">
-            <div className={SECTION_TITLE_ROW}>
-              <Skeleton className="h-5 w-40" />
-            </div>
+      {prominent ? (
+        <div className="mb-2 border-b pb-2">
+          <div className={SECTION_TITLE_ROW}>
+            <Skeleton className="h-5 w-40" />
           </div>
-        ) : (
-          <div className="type-meta">
-            <Skeleton className="h-[1lh] w-28" />
-          </div>
-        ))}
+        </div>
+      ) : (
+        <div className="type-subheading">
+          <Skeleton className="h-[1lh] w-28" />
+        </div>
+      )}
       {children}
     </div>
   );
@@ -75,7 +69,6 @@ export function SkeletonRows({
   rows = 3,
   meta = false,
   compact = false,
-  leading,
   trailing = false,
   framed = false,
   className,
@@ -83,25 +76,17 @@ export function SkeletonRows({
   rows?: number;
   meta?: boolean;
   compact?: boolean;
-  leading?: "avatar" | "icon";
   trailing?: boolean;
   framed?: boolean;
   className?: string;
 }) {
   return (
-    <div
-      className={cn("divide-y divide-border/60", framed && "border-y border-border/60", className)}
-    >
+    <div className={cn("divide-y divide-border", framed && "border-y border-border", className)}>
       {keys("row", rows).map((key) => (
         <div
           key={key}
           className={cn("flex items-center gap-3", compact ? ROW_CLASS.compact : ROW_CLASS.regular)}
         >
-          {leading && (
-            <Skeleton
-              className={cn("shrink-0", leading === "avatar" ? "size-8 rounded-full" : "size-5")}
-            />
-          )}
           <div className="min-w-0 flex-1 space-y-(--space-related)">
             <Skeleton className="h-4 w-1/2" />
             {meta && <Skeleton className="h-3 w-3/4" />}
@@ -158,27 +143,19 @@ export function SkeletonPageHeader({ context = false }: { context?: boolean }) {
   );
 }
 
-export function SkeletonRecord({
-  aside = true,
-  sections = 2,
-  context = true,
-}: {
-  aside?: boolean;
-  sections?: number;
-  context?: boolean;
-}) {
+export function SkeletonRecord({ aside = true }: { aside?: boolean }) {
   return (
     <PageLayout width="workspace">
       <SkeletonRegion>
-        <SkeletonPageHeader context={context} />
+        <SkeletonPageHeader context />
         <div
           className={cn(
-            "grid gap-(--page-section-gap)",
+            "grid gap-x-(--column-gap) gap-y-(--page-section-gap)",
             aside && "lg:grid-cols-[minmax(0,760px)_360px]",
           )}
         >
           <div className="space-y-(--page-section-gap)">
-            {keys("section", sections).map((key) => (
+            {keys("section", 2).map((key) => (
               <SkeletonSection key={key}>
                 <SkeletonRows rows={3} meta />
               </SkeletonSection>
@@ -208,34 +185,22 @@ export function SkeletonToolbar({ filters = 1 }: { filters?: number }) {
  * For when the title is unknown; pages that know it draw the real `PageHeader` with a
  * `SkeletonRegion`.
  */
-export function SkeletonPage({
-  width = "content",
-  context = false,
-  toolbar = true,
-  rows = 6,
-  meta = true,
-}: {
-  width?: "content" | "reading" | "workspace";
-  context?: boolean;
-  toolbar?: boolean;
-  rows?: number;
-  meta?: boolean;
-}) {
+export function SkeletonPage() {
   return (
-    <PageLayout width={width}>
+    <PageLayout width="content">
       <SkeletonRegion>
-        <SkeletonPageHeader context={context} />
-        {toolbar && <SkeletonToolbar />}
-        <SkeletonRows rows={rows} meta={meta} />
+        <SkeletonPageHeader />
+        <SkeletonToolbar />
+        <SkeletonRows rows={6} meta />
       </SkeletonRegion>
     </PageLayout>
   );
 }
 
-export function SkeletonKpiStrip({ items = 5 }: { items?: number }) {
+export function SkeletonKpiStrip() {
   return (
     <div className={KPI_STRIP}>
-      {keys("kpi", items).map((key) => (
+      {keys("kpi", 5).map((key) => (
         <div key={key} className={KPI_CELL}>
           <div className={cn("flex items-center", KPI_LABEL)}>
             <Skeleton className="h-3.5 w-20" />
@@ -265,29 +230,29 @@ export function SkeletonChartPanel({ className }: { className?: string }) {
       <div className={CHART_TITLE_ROW}>
         <Skeleton className="h-4 w-32" />
       </div>
-      <div className="px-4 pb-4">
+      <div className="px-(--inset-surface) pb-(--inset-surface)">
         <Skeleton style={{ height: CHART_PLOT_HEIGHT }} className="w-full" />
       </div>
     </Surface>
   );
 }
 
-export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; className?: string }) {
+export function SkeletonCardGrid({ className }: { className?: string }) {
   return (
     <div className={className}>
-      {keys("card", cards).map((key) => (
+      {keys("card", 6).map((key) => (
         <Surface as="section" key={key} padding="none" className="flex min-w-0 flex-col">
-          <div className="type-section-title px-4 pt-4 sm:px-5 sm:pt-5">
+          <div className="type-section-title px-(--inset-surface) pt-(--inset-surface)">
             <Skeleton className="h-[1lh] w-3/5" />
           </div>
-          <div className="flex-1 space-y-3 p-4 sm:p-5">
+          <div className="flex-1 space-y-3 p-(--inset-surface)">
             <Skeleton className="aspect-video w-full" />
             <div className="min-h-[2lh] space-y-1 text-sm">
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-4/5" />
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
             <div className="flex items-center gap-2">
               <Skeleton className="size-7 rounded-full" />
               <Skeleton className="size-7 rounded-full" />

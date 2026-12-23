@@ -12,7 +12,6 @@ import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
@@ -90,7 +89,6 @@ export function SponsorScheduleTab({
           </SkeletonSection>
         </SkeletonRegion>
       );
-    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
     );
@@ -184,7 +182,11 @@ export function SponsorScheduleTab({
     <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
       {talks.length > 0 && (
-        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
+        <PageSection
+          prominent
+          title={t("sponsorYourTalks", { count: talks.length })}
+          count={talks.length}
+        >
           <SponsorTalks
             talks={talks}
             actions={(next) => {
@@ -205,14 +207,14 @@ export function SponsorScheduleTab({
                     )}
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     disabled={busy}
                     onClick={() => {
                       if (slot) setOpen({ kind: "cancel", slot });
                       else if (activity) setOpen({ kind: "delete", activity });
                     }}
                   >
-                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                    {t(slot ? "sponsorCancelBooking" : "deleteTalk")}
                   </Button>
                 </>
               );
@@ -305,14 +307,14 @@ export function SponsorScheduleTab({
           })}
           description={t("sponsorDeleteTalkDesc")}
           cancelLabel={t("cancel")}
-          confirmLabel={t("deleteAction")}
+          confirmLabel={t("deleteTalk")}
           destructive
           pending={busy}
           onConfirm={() =>
             void confirm(
               () => sponsorSlotsApi.deleteActivity(enterpriseId, deleting.activity.id),
               t("couldNotDeleteTalk"),
-              t("deleteAction"),
+              t("deleteTalk"),
             )
           }
         />

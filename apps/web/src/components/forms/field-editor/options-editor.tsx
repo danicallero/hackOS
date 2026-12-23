@@ -2,8 +2,9 @@
 
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -75,7 +76,7 @@ export function OptionsEditor({
             onClick={() => remove(i)}
             label={t("removeOptionAria", { index: i + 1 })}
           >
-            <XIcon className="size-4" aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -90,11 +91,8 @@ export function OptionsEditor({
         {t("addOption")}
       </Button>
       {options.length > 0 && (
-        <details>
-          <summary className="text-muted-foreground cursor-pointer text-xs">
-            {t("optionTranslationsAndValues")}
-          </summary>
-          <div className="divide-border/60 mt-2 divide-y">
+        <Disclosure label={t("optionTranslationsAndValues")}>
+          <div className="divide-border divide-y">
             {options.map((opt, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: options are positional
               <fieldset key={i} className="grid gap-3 py-3 @lg:grid-cols-3">
@@ -113,9 +111,12 @@ export function OptionsEditor({
                   </div>
                 ))}
                 <div className="space-y-(--space-related)">
-                  <Label htmlFor={`option-value-${uid}-${i}`}>{t("valueLabel")}</Label>
+                  <Label htmlFor={`option-value-${uid}-${i}`} required>
+                    {t("valueLabel")}
+                  </Label>
                   <Input
                     id={`option-value-${uid}-${i}`}
+                    aria-required
                     value={opt.value}
                     disabled={disabled}
                     onChange={(e) => update(i, { value: e.target.value })}
@@ -124,7 +125,7 @@ export function OptionsEditor({
               </fieldset>
             ))}
           </div>
-        </details>
+        </Disclosure>
       )}
     </div>
   );

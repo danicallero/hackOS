@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import type { StatsChartType } from "@/components/common/stats-chart";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, PresenceHours } from "@/lib/logistics";
 import { ChartGrid } from "./chart-card";
@@ -10,7 +11,6 @@ import { hoursDistributionRows, hoursSummary } from "./event-series";
 import { Freshness } from "./freshness";
 import type { ApplicationStats } from "./model";
 import { StaffRanking } from "./staff-ranking";
-import type { StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
 /** H27 */

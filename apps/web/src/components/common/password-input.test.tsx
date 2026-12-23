@@ -37,13 +37,13 @@ describe("PasswordInput", () => {
 
     expect(input?.type).toBe("password");
     expect(toggle?.getAttribute("tabindex")).toBeNull();
-    expect(toggle?.getAttribute("aria-pressed")).toBe("false");
+    // Its name already says the state; a pressed state would announce it twice.
+    expect(toggle?.hasAttribute("aria-pressed")).toBe(false);
     expect(toggle?.getAttribute("aria-label")).toBe("Show password");
 
     await act(async () => user.click(toggle as HTMLButtonElement));
 
     expect(input?.type).toBe("text");
-    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
     expect(toggle?.getAttribute("aria-label")).toBe("Hide password");
   });
 });

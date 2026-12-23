@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PageHeader } from "./page-header";
+import { StatusBadge } from "./status-badge";
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -90,6 +91,33 @@ describe("title position", () => {
   it("spends no row on a page without a way back", () => {
     act(() => root.render(<PageHeader title="Rooms" />));
     expect(container.querySelector("h1")?.parentElement?.firstElementChild?.tagName).toBe("H1");
+  });
+});
+
+describe("status", () => {
+  const badge = <StatusBadge tone="success">Open</StatusBadge>;
+
+  it("follows the title on its line, outside the heading's name, and leaves the facts below", () => {
+    act(() => root.render(<PageHeader title="Mentors" state={badge} meta={<i>3 May</i>} />));
+    const line = container.querySelector('[data-slot="title-line"]');
+    expect(line?.firstElementChild?.textContent).toBe("Mentors");
+    expect(line?.querySelector('[data-slot="status-badge"]')?.textContent).toBe("Open");
+    expect(line?.contains(container.querySelector("i"))).toBe(false);
+  });
+
+  it("is contained only in the header", () => {
+    act(() =>
+      root.render(
+        <>
+          <PageHeader title="Mentors" state={badge} meta={badge} />
+          {badge}
+        </>,
+      ),
+    );
+    const washes = [...container.querySelectorAll('[data-slot="status-badge"]')].map((item) =>
+      item.classList.contains("bg-success/10"),
+    );
+    expect(washes).toEqual([true, false, false]);
   });
 });
 

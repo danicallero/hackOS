@@ -3,13 +3,13 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const surfaceVariants = cva("rounded-surface border bg-card text-card-foreground", {
+const surfaceVariants = cva("rounded-surface border bg-card text-foreground", {
   variants: {
     padding: {
       none: "",
-      compact: "p-4",
-      default: "p-4 sm:p-5",
-      spacious: "p-5 sm:p-6",
+      compact: "p-(--inset-compact)",
+      default: "p-(--inset-surface)",
+      spacious: "p-(--inset-overlay)",
     },
   },
   defaultVariants: {
@@ -18,7 +18,7 @@ const surfaceVariants = cva("rounded-surface border bg-card text-card-foreground
 });
 
 const overlayVariants = cva(
-  "rounded-overlay border bg-popover text-popover-foreground outline-none",
+  "rounded-overlay border bg-popover text-foreground outline-none",
   {
     variants: {
       elevation: {
@@ -43,6 +43,9 @@ const floatingLayer = cn(
   "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
   "motion-reduce:animate-none! motion-reduce:transition-none!",
 );
+
+/** The room every floating layer keeps from the window edge. */
+const WINDOW_MARGIN = 8;
 
 /**
  * docs/design-web.md § Lists that open: a list joined to its trigger as one box, with the surface,
@@ -71,7 +74,7 @@ const attachedTrigger = "data-[state=open]:bg-background data-[state=open]:hover
 type SurfaceProps = React.ComponentProps<"div"> &
   VariantProps<typeof surfaceVariants> & {
     /** `section` is for a labelled landmark of the page. */
-    as?: "div" | "section";
+    as?: "div" | "section" | "article";
   };
 
 function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps) {
@@ -85,4 +88,12 @@ function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps
   );
 }
 
-export { attachedList, attachedTrigger, floatingLayer, Surface, overlayVariants };
+export {
+  attachedList,
+  attachedTrigger,
+  floatingLayer,
+  overlayVariants,
+  Surface,
+  surfaceVariants,
+  WINDOW_MARGIN,
+};

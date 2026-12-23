@@ -25,7 +25,7 @@ export function LogisticsSectionRow({
     <section aria-label={t("logistics")}>
       <div className="flex items-center gap-1 px-3 pb-3">
         {dragHandle}
-        <h3 className="min-w-0 flex-1 text-base font-semibold">{t("logistics")}</h3>
+        <h3 className="min-w-0 flex-1 type-section-title">{t("logistics")}</h3>
         <BuilderRowMenu name={t("logistics")} index={index} count={count} onMove={onMove} />
       </div>
       <BuilderList>
@@ -34,7 +34,7 @@ export function LogisticsSectionRow({
             <FieldKindIcon kind={field.kind} className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <div className="type-label wrap-anywhere">{field.label[language] || field.key}</div>
-              <div className="text-muted-foreground text-xs">{fieldMeta(field, false, t)}</div>
+              <div className="type-meta">{fieldMeta(field, false, t)}</div>
             </div>
           </div>
         ))}

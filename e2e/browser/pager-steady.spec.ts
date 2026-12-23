@@ -1,0 +1,103 @@
+import type { Page } from "@playwright/test";
+import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { expect, shellUser, test } from "./fixtures";
+
+const people = Array.from({ length: 205 }, (_, index) => ({
+  id: index + 1,
+  name: `Person ${index + 1}`,
+  surname: "Roster",
+  email: `person${index + 1}@example.com`,
+  emailVerified: true,
+  visibleRoleName: "Organizer",
+  applicationStatus: null,
+  badgeId: null,
+  language: "en",
+  shirtSize: "M",
+  foodIntolerances: [],
+  foodIntoleranceNotes: null,
+  confirmedSpot: false,
+  isTestAccount: false,
+  image: null,
+  createdAt: new Date(Date.UTC(2026, 9, 1, 12, 0, 205 - index)).toISOString(),
+}));
+
+const log = (total: number) =>
+  Array.from({ length: total }, (_, index) => ({
+    id: index + 1,
+    actor_id: 1,
+    actor_name: "Ada",
+    actor_surname: "Lovelace",
+    actor_email: "ada@example.com",
+    action: "user.updated",
+    entity_type: "user",
+    entity_id: String(index + 1),
+    entity_label: index % 7 === 0 ? "A much longer name that takes a second line" : "Grace",
+    source: null,
+    reason: null,
+    ip: null,
+    user_agent: null,
+    before: null,
+    after: null,
+    created_at: new Date(Date.UTC(2026, 9, 1, 12, 0, index)).toISOString(),
+  }));
+
+async function open(page: Page, path: string) {
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset"));
+    const limit = Number(url.searchParams.get("limit"));
+    if (url.pathname === "/api/me/public-profile") return route.fallback();
+    let body: unknown = { items: [], total: 0 };
+    if (url.pathname === "/api/me") body = { ...shellUser, capabilities: [CAPABILITIES.ADMIN_ALL] };
+    if (url.pathname === "/api/users")
+      body = { users: people.slice(offset, offset + limit), total: people.length };
+    if (url.pathname === "/api/audit") {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      body = { items: log(120).slice(offset, offset + limit), total: 120 };
+    }
+    await route.fulfill({ json: body });
+  });
+  await page.goto(path);
+  await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
+  await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/of (205|120)/);
+}
+
+for (const [name, path] of [
+  ["a list paged on screen", "/users"],
+  ["a list paged by the server", "/audit"],
+] as const) {
+  for (const from of ["top", "bottom"] as const) {
+    test(`${name}: Next stays under the pointer from the ${from} of the page`, async ({ page }) => {
+      await open(page, path);
+      const pager = page.getByRole("navigation", { name: "Pagination" });
+      const next = pager.getByRole("button", { name: "Next", exact: true });
+      if (from === "bottom")
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(next).toBeInViewport({ ratio: 1 });
+      const place = (await next.boundingBox())!;
+      const x = place.x + place.width / 2;
+      const y = place.y + place.height / 2;
+      for (let press = 0; press < 8; press++) {
+        await page.mouse.click(x, y);
+        const now = (await next.boundingBox())!;
+        expect(Math.abs(now.x - place.x)).toBeLessThan(1);
+        expect(Math.abs(now.y - place.y)).toBeLessThan(1);
+      }
+      await expect(next).toHaveAttribute("aria-disabled", "true");
+      await expect(pager).toContainText(/(201–205|101–120) of/);
+      await page.waitForTimeout(300);
+      expect(Math.abs((await next.boundingBox())!.y - place.y)).toBeLessThan(1);
+    });
+  }
+}
+
+test("a new page opens at its first row and the keyboard keeps its place", async ({ page }) => {
+  await open(page, "/users");
+  const pager = page.getByRole("navigation", { name: "Pagination" });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const next = pager.getByRole("button", { name: "Next", exact: true });
+  await next.focus();
+  for (let press = 0; press < 6; press++) await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await expect(page.getByRole("link", { name: /^Person 201 Roster/ })).toBeInViewport();
+});

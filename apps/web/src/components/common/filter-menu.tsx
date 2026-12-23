@@ -9,6 +9,8 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
+import { Dot } from "@/components/common/dot";
+import { FilterChip } from "@/components/common/filter-chip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,10 +28,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { TONE_DOT, type Tone } from "@/lib/tones";
+import type { Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 export interface FilterOption {
@@ -90,7 +93,6 @@ export function FilterMenu({
   const contentRef = useRef<HTMLDivElement>(null);
   const mobileFilter = filters.find((filter) => filter.id === mobileFilterId);
   const active = filters.filter((filter) => activeValues(filter).length > 0);
-  const activeCount = active.reduce((total, filter) => total + activeValues(filter).length, 0);
 
   // Multiple-choice stays in one menu so selecting chips cannot move a hover submenu from under the
   // pointer.
@@ -127,32 +129,32 @@ export function FilterMenu({
           {isMobile ? (
             <IconButton
               ref={triggerRef}
-              label={activeCount > 0 ? `${t("filtersLabel")}: ${activeCount}` : t("filtersLabel")}
+              label={
+                active.length > 0 ? `${t("filtersLabel")}: ${active.length}` : t("filtersLabel")
+              }
               variant="outline"
               className="relative shrink-0"
             >
               <FunnelIcon aria-hidden="true" />
-              {activeCount > 0 && (
-                <span
+              {active.length > 0 && (
+                <CountChip
                   aria-hidden="true"
-                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums"
+                  className="absolute -top-1 -right-1 h-4 min-w-4 border-0 bg-primary px-1 font-normal text-primary-foreground"
                 >
-                  {activeCount}
-                </span>
+                  {active.length}
+                </CountChip>
               )}
             </IconButton>
           ) : (
             <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
               <FunnelIcon aria-hidden="true" />
               {t("filtersLabel")}
-              {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
             </Button>
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
           align="start"
-          collisionPadding={8}
           className="w-64 max-w-[calc(100vw-2rem)]"
         >
           {mobileFilter ? (
@@ -189,9 +191,7 @@ export function FilterMenu({
                     <Icon aria-hidden="true" />
                     <span className="flex-1">{filter.label}</span>
                     {values.length > 0 && (
-                      <span className="text-muted-foreground max-w-28 truncate text-xs">
-                        {summary}
-                      </span>
+                      <span className="max-w-28 truncate type-meta">{summary}</span>
                     )}
                   </>
                 );
@@ -209,10 +209,7 @@ export function FilterMenu({
                 ) : (
                   <DropdownMenuSub key={filter.id}>
                     <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent
-                      collisionPadding={8}
-                      className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto"
-                    >
+                    <DropdownMenuSubContent className="max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto">
                       <DropdownMenuLabel>{filter.label}</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <FilterOptions filter={filter} />
@@ -234,57 +231,51 @@ export function FilterMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {active.length > 0 && (
-        <div
+        <FilterChips
           className={
             isMobile
-              ? "order-last flex basis-full items-center gap-2 overflow-x-auto overscroll-x-contain"
+              ? "edge-fade order-last flex basis-full items-center gap-2 overflow-x-auto overscroll-x-contain"
               : scrollChips
-                ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
+                ? "edge-fade flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
                 : "contents"
           }
         >
-          {active.flatMap((filter) =>
-            activeValues(filter).map((value) => {
-              const label = filter.options.find((option) => option.value === value)?.label ?? value;
-              return (
-                <Button
-                  key={`${filter.id}:${value}`}
-                  type="button"
-                  variant="secondary"
-                  size="xs"
-                  className={cn("max-w-full font-normal", (isMobile || scrollChips) && "shrink-0")}
-                  onClick={() => {
-                    if (filter.type === "multiple") {
-                      filter.onChange(filter.value.filter((selected) => selected !== value));
-                    } else clearFilter(filter);
-                    triggerRef.current?.focus();
-                  }}
-                >
-                  <span className="sr-only">
-                    {t("removeItemLabel", { name: `${filter.label}: ${label}` })}
-                  </span>
-                  <span aria-hidden="true" className="truncate">
-                    {filter.label}: {label}
-                  </span>
-                  <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                </Button>
-              );
-            }),
-          )}
-        </div>
+          {active.map((filter) => (
+            <FilterChip
+              key={filter.id}
+              className={cn((isMobile || scrollChips) && "max-w-none shrink-0")}
+              label={filter.label}
+              values={activeValues(filter).map(
+                (value) => filter.options.find((option) => option.value === value)?.label ?? value,
+              )}
+              onEdit={() => {
+                setMobileFilterId(filter.id);
+                setOpen(true);
+              }}
+              onRemove={() => {
+                clearFilter(filter);
+                triggerRef.current?.focus();
+              }}
+            />
+          ))}
+        </FilterChips>
       )}
     </div>
   );
 }
 
+function FilterChips(props: React.ComponentProps<"div">) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEdgeFade(ref);
+  return <div ref={ref} {...props} />;
+}
+
 function OptionContent({ option }: { option: FilterOption }) {
+  const { t } = useLocale();
   return (
     <>
       {option.tone ? (
-        <span
-          aria-hidden="true"
-          className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[option.tone])}
-        />
+        <Dot tone={option.tone} />
       ) : (
         option.color && (
           <span
@@ -296,9 +287,12 @@ function OptionContent({ option }: { option: FilterOption }) {
       )}
       <span className="flex-1 wrap-break-word">{option.label}</span>
       {option.count !== undefined && (
-        <span aria-hidden="true" className="text-muted-foreground ml-2 text-xs tabular-nums">
-          {option.count}
-        </span>
+        <>
+          <span aria-hidden="true" className="ml-2 type-meta tabular-nums">
+            {option.count}
+          </span>
+          <span className="sr-only">, {t("tableResultCount", { count: option.count })}</span>
+        </>
       )}
     </>
   );
@@ -396,7 +390,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           }}
         >
           <XIcon aria-hidden="true" />
-          {t("clear")}
+          {t("clearSelection")}
         </DropdownMenuItem>
       )}
       {options.map((option) => {

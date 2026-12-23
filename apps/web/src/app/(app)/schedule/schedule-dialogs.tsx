@@ -13,6 +13,7 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
@@ -88,9 +89,15 @@ export function MoveToDateModal({
   const { t } = useLocale();
   const [value, setValue] = useState(() => toDatetimeLocal(item.startsAt).slice(0, 10));
   const [pending, setPending] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const missing = checked && !value;
 
   async function confirm() {
-    if (!value) return;
+    setChecked(true);
+    if (!value) {
+      document.getElementById("move-to-date")?.focus();
+      return;
+    }
     setPending(true);
     try {
       await onConfirm(value);
@@ -102,15 +109,16 @@ export function MoveToDateModal({
   return (
     <Modal
       open={open}
+      pending={pending}
       onOpenChange={onOpenChange}
       title={t("moveToDateTitle")}
       icon={CalendarPlusIcon}
       footer={
         <>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <SubmitButton pending={pending} onClick={confirm} disabled={!value}>
+          <SubmitButton pending={pending} onClick={confirm}>
             {t("moveAction")}
           </SubmitButton>
         </>
@@ -120,7 +128,15 @@ export function MoveToDateModal({
         <label htmlFor="move-to-date" className="type-label">
           {t("moveToDateLabel")}
         </label>
-        <DateTimeInput id="move-to-date" type="date" value={value} onChange={setValue} />
+        <DateTimeInput
+          id="move-to-date"
+          type="date"
+          value={value}
+          onChange={setValue}
+          aria-invalid={missing}
+          aria-describedby={missing ? "move-to-date-error" : undefined}
+        />
+        {missing && <FieldError id="move-to-date-error">{t("dateRequired")}</FieldError>}
       </div>
     </Modal>
   );
@@ -136,29 +152,52 @@ export function BulkSchedulePopover({
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
+  const [checked, setChecked] = useState(false);
+  const missing = checked && !value;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setChecked(false);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button variant="outline" disabled={disabled}>
           <CalendarDotsIcon aria-hidden="true" className="size-4" />
           {t("bulkScheduleAction")}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 space-y-3">
-        <Label htmlFor="bulk-schedule-publish-at">{t("publishAtLabel")}</Label>
-        <DateTimeInput id="bulk-schedule-publish-at" value={value} onChange={setValue} />
+      <PopoverContent align="end" aria-label={t("bulkScheduleAction")} className="w-72 space-y-3">
+        <Label htmlFor="bulk-schedule-publish-at" required>
+          {t("publishAtLabel")}
+        </Label>
+        <DateTimeInput
+          id="bulk-schedule-publish-at"
+          aria-required
+          value={value}
+          onChange={setValue}
+          aria-invalid={missing}
+          aria-describedby={missing ? "bulk-schedule-publish-at-error" : undefined}
+        />
+        {missing && (
+          <FieldError id="bulk-schedule-publish-at-error">{t("dateRequired")}</FieldError>
+        )}
         <div className="flex justify-end gap-2">
           <Button
-            variant="outline"
-            disabled={!value}
             onClick={async () => {
+              setChecked(true);
+              if (!value) {
+                document.getElementById("bulk-schedule-publish-at")?.focus();
+                return;
+              }
               await onApply(fromDatetimeLocal(value));
               setOpen(false);
               setValue("");
             }}
           >
-            {t("applyAction")}
+            {t("bulkScheduleAction")}
           </Button>
         </div>
       </PopoverContent>

@@ -62,7 +62,7 @@ const PAGES: [string, MessageKey][] = [
   ["/reset-password", "shareResetPassword"],
   ["/review-popup", "reviewsOverview"],
   ["/s", "companyTagSignInTitle"],
-  ["/schedule", "manageSchedule"],
+  ["/schedule", "schedule"],
   ["/settings/event", "eventSettings"],
   ["/settings/libraries", "libraries"],
   ["/settings/profile", "myProfile"],

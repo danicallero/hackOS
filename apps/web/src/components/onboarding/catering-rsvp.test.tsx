@@ -144,13 +144,15 @@ describe("CateringRsvpForm", () => {
       onSaved.mockClear();
     });
 
-    it("keeps Continue unavailable until every open activity has an answer, then saves", async () => {
+    it("continues only once every open activity has an answer, then saves", async () => {
       show([item({ activityId: 1 }), item({ activityId: 2, name: "Opening", locked: true })]);
-      expect(button("continue")?.disabled).toBe(true);
+      await press("continue");
+      expect(container.textContent).toContain("rsvpUnanswered");
+      expect(save).not.toHaveBeenCalled();
+      expect(onSaved).not.toHaveBeenCalled();
       expect(button("rsvpMarkRestUnsure")).toBeUndefined();
 
       click(radio("Lunch", "rsvpUnsure"));
-      expect(button("continue")?.disabled).toBe(false);
       await press("continue");
       expect(save).toHaveBeenCalledOnce();
       expect(onSaved).toHaveBeenCalledOnce();

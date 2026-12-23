@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import {
   arrayMove,
   rectSortingStrategy,
@@ -10,26 +10,28 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
+import { ArrowsInLineHorizontalIcon } from "@phosphor-icons/react/dist/csr/ArrowsInLineHorizontal";
+import { ArrowsInLineVerticalIcon } from "@phosphor-icons/react/dist/csr/ArrowsInLineVertical";
+import { ArrowsOutLineHorizontalIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutLineHorizontal";
+import { ArrowsOutLineVerticalIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutLineVertical";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
-import { DragHandle, SortableOverlay } from "@/components/common/drag-handle";
+import { Dot } from "@/components/common/dot";
+import { DragHandle, LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { KpiStrip } from "@/components/common/kpi-strip";
 import { LoadFailure } from "@/components/common/load-failure";
-import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import { KeyFacts } from "@/components/common/record-layout";
+import { RetryButton } from "@/components/common/retry-button";
 import {
   SkeletonChartPanel,
   SkeletonKpiStrip,
   SkeletonRegion,
 } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Button } from "@/components/ui/button";
+import { SortableArea } from "@/components/common/sortable-area";
+import type { StatsChartDatum, StatsChartType } from "@/components/common/stats-chart";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
@@ -46,8 +48,8 @@ import { cn } from "@/lib/utils";
 import { ChartCard, chartEmptyReason, NoDataYet } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
+import { FunnelFigures } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
-import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
   defaultStatsChartType,
   defaultStatsPanelSize,
@@ -142,7 +144,7 @@ export function BeforePanels({
   stats: ApplicationStats | null;
   loading: boolean;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   editMode?: boolean;
 }) {
   const [activePanel, setActivePanel] = useState<string | null>(null);
@@ -261,8 +263,6 @@ export function BeforePanels({
   const renderedKeys = editMode ? gridKeys : visibleKeys.filter((key) => !isEmptyPanel(key));
   const hasEmptyPanels = !editMode && visibleKeys.some(isEmptyPanel);
 
-  const sensors = useSortableSensors();
-
   const onPanelDragEnd = (event: DragEndEvent) => {
     setActivePanel(null);
     setActivePanelSize(null);
@@ -325,22 +325,18 @@ export function BeforePanels({
     <div className="@container space-y-(--page-section-gap)">
       <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
-        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-surface border p-3">
-          <p className="text-muted-foreground min-w-0 flex-1 text-pretty text-sm" role="status">
-            {t("statisticsEditModeHint")}
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => saveLayout(sanitizeStatsLayout(null, availablePanelKeys))}
-          >
-            <ArrowCounterClockwiseIcon aria-hidden="true" />
-            {t("resetStatisticsLayout")}
-          </Button>
-        </div>
+        <Alert
+          action={
+            <AlertAction onClick={() => saveLayout(sanitizeStatsLayout(null, availablePanelKeys))}>
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              {t("resetStatisticsLayout")}
+            </AlertAction>
+          }
+        >
+          {t("statisticsEditModeHint")}
+        </Alert>
       )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
+      <SortableArea
         onDragEnd={onPanelDragEnd}
         onDragStart={onPanelDragStart}
         onDragCancel={cancelPanelDrag}
@@ -377,14 +373,14 @@ export function BeforePanels({
             <div
               inert
               aria-hidden="true"
-              className="bg-background overflow-hidden rounded-surface shadow-overlay outline-2 outline-primary"
+              className={cn("bg-background overflow-hidden rounded-surface", LIFTED)}
               style={activePanelSize ?? undefined}
             >
               {renderPanel(activePanel)}
             </div>
           )}
         </SortableOverlay>
-      </DndContext>
+      </SortableArea>
       {hasEmptyPanels && <NoDataYet />}
     </div>
   );
@@ -441,46 +437,50 @@ function SortablePanel({
             listeners={listeners}
             label={t("reorderStatisticsPanelAria", { name: label })}
           />
-          <span className="min-w-0 flex-1 truncate px-1 text-xs font-medium">{label}</span>
+          <span className="min-w-0 flex-1 truncate px-1 type-label">{label}</span>
           <ToneSelect value={tone} label={label} onChange={onToneChange} />
           <IconButton
-            label={hidden ? t("showStatisticsPanel") : t("hideStatisticsPanel")}
+            label={
+              hidden
+                ? t("showStatisticsPanel", { name: label })
+                : t("hideStatisticsPanel", { name: label })
+            }
             variant="ghost"
             onClick={onToggleVisibility}
           >
             {hidden ? <EyeIcon aria-hidden="true" /> : <EyeSlashIcon aria-hidden="true" />}
           </IconButton>
           <IconButton
-            label={t("decreasePanelWidth")}
+            label={t("decreasePanelWidth", { name: label })}
             variant="ghost"
             disabled={width === 1}
             onClick={() => onResize("width", -1)}
           >
-            <ArrowLeftIcon aria-hidden="true" />
+            <ArrowsInLineHorizontalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("increasePanelWidth")}
+            label={t("increasePanelWidth", { name: label })}
             variant="ghost"
             disabled={width === 2}
             onClick={() => onResize("width", 1)}
           >
-            <ArrowRightIcon aria-hidden="true" />
+            <ArrowsOutLineHorizontalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("decreasePanelHeight")}
+            label={t("decreasePanelHeight", { name: label })}
             variant="ghost"
             disabled={height === 1}
             onClick={() => onResize("height", -1)}
           >
-            <ArrowUpIcon aria-hidden="true" />
+            <ArrowsInLineVerticalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("increasePanelHeight")}
+            label={t("increasePanelHeight", { name: label })}
             variant="ghost"
             disabled={height === 2}
             onClick={() => onResize("height", 1)}
           >
-            <ArrowDownIcon aria-hidden="true" />
+            <ArrowsOutLineVerticalIcon aria-hidden="true" />
           </IconButton>
         </div>
       )}
@@ -506,27 +506,20 @@ function ToneSelect({
     warning: "statisticsColorWarning",
     info: "statisticsColorInfo",
   };
-  const dotClass: Record<StatTone, string> = {
-    neutral: "bg-muted-foreground",
-    success: "bg-success",
-    danger: "bg-destructive",
-    warning: "bg-warning",
-    info: "bg-info",
-  };
   return (
     <Select value={value} onValueChange={(next) => onChange(next as StatTone)}>
       <SelectTrigger
         className="w-9 gap-0 px-1.5"
         aria-label={t("statisticsColorFor", { name: label })}
       >
-        <span className={cn("size-3 rounded-full", dotClass[value])} aria-hidden="true" />
+        <Dot tone={value} className="size-3" />
         <SelectValue className="sr-only" />
       </SelectTrigger>
       <SelectContent align="end">
         {STAT_TONES.map((tone) => (
           <SelectItem key={tone} value={tone}>
             <span className="flex items-center gap-2">
-              <span className={cn("size-3 rounded-full", dotClass[tone])} aria-hidden="true" />
+              <Dot tone={tone} className="size-3" />
               {t(toneLabels[tone])}
             </span>
           </SelectItem>
@@ -671,7 +664,7 @@ function FunnelKpis({
   stats: ApplicationStats | null;
   loading: boolean;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   const { t } = useLocale();
   if (loading && !stats)
@@ -687,14 +680,9 @@ function FunnelKpis({
       <EmptyState
         art="chart"
         title={t("noApplicationStatistics")}
-        action={
-          <Button variant="outline" onClick={onRetry}>
-            {t("retry")}
-          </Button>
-        }
+        action={<RetryButton onRetry={onRetry} />}
       />
     );
-  const f = applicationFunnel(stats);
   const overview = stats.overview;
   const rate = overview?.confirmation_rate;
   const averageHours =
@@ -706,42 +694,7 @@ function FunnelKpis({
       : null,
   ].filter((part): part is string => part !== null);
   return (
-    <div className="space-y-2">
-      <KpiStrip
-        label={t("statisticsOverviewPanel")}
-        items={[
-          { id: "submitted", label: t("funnelSubmitted"), value: f.total },
-          { id: "review", label: t("funnelInReview"), value: f.inReview },
-          {
-            id: "accepted",
-            label: t("funnelAccepted"),
-            value: f.acceptedTotal,
-            context: f.acceptedSent > 0 ? t("funnelUnanswered", { count: f.acceptedSent }) : null,
-          },
-          { id: "confirmed", label: t("funnelConfirmed"), value: f.confirmed },
-          {
-            id: "places",
-            label: t("funnelPlacesShort"),
-            value:
-              f.capacity === null ? (
-                f.placesTaken
-              ) : (
-                <>
-                  {f.placesTaken}
-                  <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
-                </>
-              ),
-            meter: f.capacity ? f.placesTaken / f.capacity : undefined,
-          },
-        ]}
-      />
-      <CountFacts
-        items={[
-          { label: t("funnelRejected"), count: f.rejectedTotal },
-          { label: t("funnelDroppedOut"), count: f.declined + f.leftWaitlist + f.expired },
-          { label: t("waitlist"), count: f.waitlist },
-        ]}
-      />
+    <FunnelFigures funnel={applicationFunnel(stats)}>
       {details.length > 0 && (
         <KeyFacts>
           {details.map((detail) => (
@@ -749,7 +702,7 @@ function FunnelKpis({
           ))}
         </KeyFacts>
       )}
-    </div>
+    </FunnelFigures>
   );
 }
 

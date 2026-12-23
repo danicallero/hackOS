@@ -6,7 +6,12 @@ import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 import { COMPONENT_DOCS } from "./doc-views";
 
 const root = process.cwd();
-const files = ["components/ui", "components/common", "components/layout"].flatMap((dir) =>
+const files = [
+  "components/ui",
+  "components/common",
+  "components/layout",
+  "components/auth",
+].flatMap((dir) =>
   readdirSync(resolve(root, "src", dir))
     .filter((file) => /(?<!\.test)\.tsx$/.test(file))
     .map((file) => join(root, "src", dir, file)),

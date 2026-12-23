@@ -67,6 +67,7 @@ export function SortableSection({
 export function DroppableBlock({
   id,
   empty,
+  label,
   className,
   overClassName = "outline-2 outline-primary",
   children,
@@ -74,11 +75,13 @@ export function DroppableBlock({
   id: string;
   /** Without questions of its own to land on, the block itself is the destination. */
   empty: boolean;
+  /** Read aloud when a keyboard drag reaches the block. */
+  label?: string;
   className?: string;
   overClassName?: string;
   children?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id, data: { type: "block", empty } });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { type: "block", empty, label } });
   return (
     <div ref={setNodeRef} className={cn("rounded-surface", className, isOver && overClassName)}>
       {children}

@@ -24,8 +24,11 @@ Screens are read-only, unattended and viewed from across a room.
 - **Never scroll the page.** `TvScreen` is `h-dvh` with `overflow-hidden`.
   Content that doesn't fit must shrink, window, or marquee — never rely on a
   scrollbar nobody can reach.
+- **Labels in capitals.** Short fixed labels (a column's name, "At the door") are
+  uppercase with 0.04 to 0.12em of tracking, so they separate from the names at a
+  distance. Only here: other surfaces never use capitals for hierarchy.
 - **Size in `em`, not rem steps.** `TvScreen` sets the root font size from
-  `useTvScale()`; a `text-3xl` inside it stays pinned to the browser root and
+  `useTvScale()`; a `text-2xl` inside it stays pinned to the browser root and
   ignores the screen entirely. Use `text-[1.75em]`, `p-[2em]`, `gap-[1em]`.
 - **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
   text, titles included, uses `MarqueeText`, never a tooltip. A title with a

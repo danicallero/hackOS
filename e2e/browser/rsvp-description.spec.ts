@@ -62,10 +62,10 @@ test("unanswered RSVPs show on Home and their descriptions open on demand (H48, 
   await page.goto("/event");
   await expect(page.getByText("Say if you're coming to 2 activities")).toBeVisible();
   await page.screenshot({ path: `.screenshots/rsvp-home-${info.project.name}.png` });
-  await page.getByRole("link", { name: "Answer", exact: true }).click();
+  await page.getByRole("link", { name: "My attendance", exact: true }).click();
 
   const dinner = page.locator('[data-activity="1"]');
-  const toggle = dinner.getByRole("button", { name: /Description/ });
+  const toggle = dinner.getByRole("button", { name: /Read description/ });
   await expect(toggle).toBeVisible();
   await expect(dinner).not.toContainText("Time to refuel!");
   await expect(page.locator('[data-activity="2"]').getByRole("button")).toHaveCount(0);

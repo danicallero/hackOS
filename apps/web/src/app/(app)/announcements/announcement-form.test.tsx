@@ -39,6 +39,7 @@ const save = () =>
   [...document.querySelectorAll("button")].find((button) => button.textContent === "save");
 
 it("states the recipients and blocks saving without any destination (H50)", async () => {
+  const onSubmit = vi.fn(async () => {});
   await act(async () =>
     root.render(
       <AnnouncementFormModal
@@ -47,15 +48,15 @@ it("states the recipients and blocks saving without any destination (H50)", asyn
         title="New"
         initial={{ ...EMPTY_ANNOUNCEMENT_FORM, title: "Dinner", body: "Ready" }}
         submitLabel="save"
-        onSubmit={async () => {}}
+        onSubmit={onSubmit}
       />,
     ),
   );
   expect(document.body.textContent).toContain("announcementDestinations");
-  expect(save()?.disabled).toBe(false);
 
   await act(async () => document.getElementById("announcement-notify-users")?.click());
 
+  await act(async () => save()?.click());
   expect(document.body.textContent).toContain("announcementNeedsDestination");
-  expect(save()?.disabled).toBe(true);
+  expect(onSubmit).not.toHaveBeenCalled();
 });

@@ -6,7 +6,7 @@ import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -179,7 +179,7 @@ export function SlotAssignment({
         <ContextualError
           message={apiErrorText(assignment.error, t, t("couldNotLoadAssignment"))}
           error={assignment.error}
-          onRetry={() => void assignment.reload()}
+          onRetry={() => assignment.reload()}
         />
       )}
       <RowGroup>
@@ -236,11 +236,9 @@ export function SlotAssignment({
       </RowGroup>
       {assignment.takesSlotAway && claim && (
         <Alert variant="warning" role="status">
-          <AlertDescription>
-            {enterpriseId === null
-              ? t("slotReleaseConsequence")
-              : t("slotReassignConsequence", { name: claim.name })}
-          </AlertDescription>
+          {enterpriseId === null
+            ? t("slotReleaseConsequence")
+            : t("slotReassignConsequence", { name: claim.name })}
         </Alert>
       )}
     </>

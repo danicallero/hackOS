@@ -34,6 +34,10 @@ const retryExempt = new Set([
   // They draw the Retry that `showFailure` and `RequestFeedback` already decided.
   "apps/mobile/components/error-toast.tsx",
   "apps/mobile/components/status-notice.tsx",
+  // The button itself: every message that renders it asks `canRetry` first.
+  "apps/web/src/components/common/retry-button.tsx",
+  // The "don't" of the empty state: a failed read dressed as one.
+  "apps/web/src/app/(public)/design-system/docs-data.tsx",
 ]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
@@ -60,7 +64,7 @@ const tokenRules = [
     /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
     "z-index outside the scale (z-raised/sticky/pinned/nav/overlay/docked)",
   ],
-  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs/meta)"],
+  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs)"],
   [
     /^rounded(?:-(?:xs|sm|md|lg|xl|2xl|3xl|t|b|l|r|tl|tr|bl|br)(?:-(?:xs|sm|md|lg|xl|2xl))?)?$/,
     "generic radius (rounded-control/surface/overlay/frame)",
@@ -72,6 +76,10 @@ const tokenRules = [
     /^(?:space-[xy]|gap(?:-[xy])?)-(?:5|6|8|10|12|1\.5|2\.5|\[.+\])$/,
     "section-sized or off-grid spacing (space-y-/gap-: use --page-section-gap between sections, --space-within-section inside one, --space-related between related controls, or gap-1/2/3/4)",
   ],
+  [
+    /^gap(?:-x)?-\(--page-section-gap\)$/,
+    "page section gap beside content (--column-gap between columns, --space-within-section between fields or facts)",
+  ],
   [/^h-\[var\(--control-height-.+\)\]$/, "control height (h-control/-xs/-lg)"],
   [
     /^(?:bg|text|border|ring|fill|stroke)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?:\/\d+)?$/,
@@ -82,6 +90,14 @@ const tokenRules = [
     "opacity outside 5/10…90",
   ],
 ];
+/** The tag whose own `className` holds this text. */
+function styledTag(node, source) {
+  let at = node.parent;
+  while (at && !ts.isJsxAttribute(at) && !ts.isStatement(at)) at = at.parent;
+  return at && ts.isJsxAttribute(at) && at.name.getText(source) === "className"
+    ? at.parent.parent.tagName.getText(source)
+    : null;
+}
 // Native elements that have a shared component. Only the shared component itself (components/ui,
 // the primitives above, these files) and the design-system docs may render them directly.
 const nativeAllowed = new Set([
@@ -100,6 +116,69 @@ const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // docs/design-web.md § Stable page height: a placeholder takes its height from the real component's constant, in
 // components/common/skeletons.tsx, never from a number chosen at the call site.
 const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
+// docs/ui-standard.md §3: one "⋯" trigger.
+// One icon, one meaning: these repeat what another icon already says.
+const twinIcons = {
+  DotsThreeVertical: "MoreMenu",
+  Export: "DownloadSimpleIcon",
+  Gear: "GearSixIcon",
+  Pencil: "PencilSimpleIcon",
+};
+const vagueLabel = "button that answers instead of naming its action (verb and object)";
+const vagueWords = new Set(["yes", "no", "ok", "okay", "confirm"]);
+const vagueKeys = new Set(
+  ["common", "mobile", "web"].flatMap((name) =>
+    Object.entries(JSON.parse(readFileSync(`packages/shared/locales/en/${name}.json`, "utf8")))
+      .filter(([, text]) => typeof text === "string" && vagueWords.has(text.trim().toLowerCase()))
+      .map(([key]) => key),
+  ),
+);
+/** The node is `{t("key")}`, or a choice between such calls, whose text is one of those words. */
+function answersOnly(node) {
+  if (ts.isJsxExpression(node)) return Boolean(node.expression && answersOnly(node.expression));
+  if (ts.isConditionalExpression(node))
+    return answersOnly(node.whenTrue) || answersOnly(node.whenFalse);
+  return (
+    ts.isCallExpression(node) &&
+    node.expression.getText() === "t" &&
+    node.arguments.length === 1 &&
+    ts.isStringLiteral(node.arguments[0]) &&
+    vagueKeys.has(node.arguments[0].text)
+  );
+}
+const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
+// These hold a list, a choice or a warning, which a `ContextualError` cannot.
+const destructiveAlerts = new Set([
+  "apps/web/src/components/common/contextual-error.tsx",
+  "apps/web/src/app/(app)/settings/event/reset-judging-data-tab.tsx",
+  "apps/web/src/app/(app)/judging/review-form.tsx",
+  "apps/web/src/app/(app)/applications/[id]/responses-tab.tsx",
+  "apps/web/src/components/applications/application-export-panel.tsx",
+  "apps/web/src/components/layout/pending-removal-screen.tsx",
+  "apps/web/src/components/logistics/presence-timeline.tsx",
+]);
+/** Floats over the page, so it needs an opaque surface. */
+const floatingAlert = "apps/web/src/components/common/stale-data-notice.tsx";
+const readDown = /^(?:PageLayout|PageSection|EditorSection|SettingsSection|article)$/;
+const boundedTask =
+  /(?:Modal|Dialog|Sheet|Popover|Panel|Row|Cell|Toolbar|Bar|Dock)\w*$|^(?:li|td|tr)$/;
+// docs/design-web.md § Elevation ladder: what stops the page, and the item in the hand.
+const strongShadow = [
+  "apps/web/src/components/ui/",
+  "apps/web/src/components/common/drag-handle.tsx",
+  floatingAlert,
+  docSite,
+];
+/** Hour and half-hour lines differ in weight on purpose. */
+const timeGrid = "apps/web/src/components/common/time-grid.tsx";
+// The mark sits beside normal text, so it takes the size of an icon in a sentence. The last one is
+// a row editor whose buttons are drawn at their own size.
+const ownGlyphSize = new Set([
+  "apps/web/src/components/common/info-hint.tsx",
+  "apps/web/src/components/common/copy-value.tsx",
+  "apps/web/src/components/common/inline-text-form.tsx",
+]);
+const hintOwners = ["apps/web/src/components/ui/", "apps/web/src/components/common/form-rows.tsx"];
 const violations = [];
 // docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
 // included, so a subset tab row under a tabbed section fails here.
@@ -189,6 +268,138 @@ function listWidth(file) {
   };
   visit(source);
 }
+// /design-system, Principles, "Each thing once". Compares the English text, so two keys with the
+// same words count as one.
+const webCopy = JSON.parse(readFileSync("packages/shared/locales/en/web.json", "utf8"));
+const wordsOf = (key) =>
+  typeof webCopy[key] === "string" ? webCopy[key].replace(/[\s:.]+$/, "").toLowerCase() : null;
+const titledTag =
+  /^(?:PageSection|EditorSection|AnnotatedSection|LimitedSection|LaneSection|PageHeader)$/;
+const drawsViews = /<(?:UnderlineNav|SettingsNav|SettingsLayout)\b/;
+const namingAttributes = {
+  CountFacts: "items",
+  EmptyState: "title",
+  FieldRow: "label",
+  Property: "label",
+  SelectProperty: "label",
+  SwitchRow: "label",
+  TextProperty: "label",
+};
+const namingElement = /^(?:h[1-6]|dt|legend|Label|FormLabel)$/;
+const attributeOf = (tag, name) =>
+  tag.attributes.properties.find(
+    (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === name,
+  );
+/** Every text the node can show, one per branch of a choice. */
+function textsOf(node) {
+  const texts = new Set();
+  const visit = (child) => {
+    if (ts.isCallExpression(child) && child.expression.getText() === "t") {
+      const keys = (argument) => {
+        if (ts.isStringLiteral(argument)) texts.add(wordsOf(argument.text));
+        else if (ts.isConditionalExpression(argument)) {
+          keys(argument.whenTrue);
+          keys(argument.whenFalse);
+        }
+      };
+      if (child.arguments[0]) keys(child.arguments[0]);
+    } else ts.forEachChild(child, visit);
+  };
+  visit(node);
+  texts.delete(null);
+  return texts;
+}
+const inFunction = (node) => {
+  let current = node;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+};
+const said = new Map();
+function saidIn(file) {
+  if (said.has(file)) return said.get(file);
+  const { source } = moduleOf(file);
+  const found = { views: new Set(), titles: [] };
+  said.set(file, found);
+  const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+  const repeats = [];
+  const hasViews = drawsViews.test(source.text);
+  const visit = (node) => {
+    // An entry of the view row: `{ value, label, … }`, or the `navItem("id", t("label"))` helper.
+    if (hasViews && ts.isObjectLiteralExpression(node)) {
+      const names = node.properties.map((property) => property.name?.getText(source));
+      const label = node.properties.find((property) => property.name?.getText(source) === "label");
+      if (
+        label &&
+        names.some((name) => /^(?:id|value|href)$/.test(name ?? "")) &&
+        !names.some((name) => /^(?:type|options|icon|onSelect|onChange|header|items)$/.test(name))
+      )
+        for (const text of textsOf(label)) found.views.add(text);
+    }
+    if (hasViews && ts.isCallExpression(node) && node.expression.getText(source) === "navItem")
+      for (const text of textsOf(node)) found.views.add(text);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      const title = titledTag.test(tag) && attributeOf(node, "title");
+      if (title && !attributeOf(node, "namedBy"))
+        found.titles.push({ texts: textsOf(title), line: lineOf(node), node, tag });
+      const naming = namingAttributes[tag] && attributeOf(node, namingAttributes[tag]);
+      if (naming) repeats.push({ texts: textsOf(naming), node });
+    }
+    if (
+      ts.isJsxElement(node) &&
+      namingElement.test(node.openingElement.tagName.getText(source)) &&
+      !node.openingElement.attributes.getText(source).includes("sr-only")
+    )
+      repeats.push({
+        texts: new Set(node.children.flatMap((child) => [...textsOf(child)])),
+        node,
+      });
+    // The first column names each row, so it is the one that reads as a second title.
+    if (
+      ts.isArrayLiteralExpression(node) &&
+      node.elements[0] &&
+      ts.isObjectLiteralExpression(node.elements[0])
+    ) {
+      const header = node.elements[0].properties.find(
+        (property) => property.name?.getText(source) === "header",
+      );
+      if (header) repeats.push({ texts: textsOf(header), node, column: true });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  for (const { texts, line, node, tag } of found.titles) {
+    if (tag === "PageHeader") continue;
+    const section = ts.isJsxOpeningElement(node) ? node.parent : node;
+    for (const other of repeats) {
+      const beside =
+        other.node.getStart(source) >= section.getStart(source) && other.node.end <= section.end;
+      const summary =
+        ts.isJsxSelfClosingElement(other.node) &&
+        other.node.tagName.getText(source) === "CountFacts";
+      if (
+        (beside || ((summary || other.column) && inFunction(other.node) === inFunction(node))) &&
+        [...texts].some((text) => other.texts.has(text))
+      )
+        violations.push(
+          `${file}:${lineOf(other.node)}: says the title of its section again (line ${line}; a number goes in count)`,
+        );
+    }
+  }
+  return found;
+}
+function saysOnce(files) {
+  const views = new Set(files.flatMap((file) => [...saidIn(file).views]));
+  for (const file of files)
+    for (const { texts, line, tag } of saidIn(file).titles) {
+      // A page title sits over the views of its own file; another file's header is another page.
+      const beside = tag === "PageHeader" ? saidIn(file).views : views;
+      if ([...texts].some((text) => beside.has(text)))
+        violations.push(
+          `${file}:${line}: title repeats the view that opens it ('namedBy', or a name of its own)`,
+        );
+    }
+}
 function routes(dir, layouts) {
   const layout = join(dir, "layout.tsx");
   const chain = existsSync(layout) ? [...layouts, layout] : layouts;
@@ -209,6 +420,7 @@ function checkRoute(page, layouts) {
     found.imports.forEach(follow);
   };
   [...layouts, page].forEach(follow);
+  saysOnce([...seen]);
   // The Home layout hides its views on these routes, and a challenge renders without them.
   const hidden = /\/inbox\/preferences\/|\/\(home\)\/challenge\//.test(page);
   const shown = hidden ? drawing.filter((file) => !file.endsWith("(home)/layout.tsx")) : drawing;
@@ -217,8 +429,10 @@ function checkRoute(page, layouts) {
 }
 function splitViewKeepsSelection(file) {
   const source = readFileSync(file, "utf8");
-  if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source) && !file.startsWith(docSite))
+  if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source))
     violations.push(`${file}: SplitView items without useHeldList (the item being read vanishes)`);
+  if (!file.startsWith(docSite) && /<SplitView\b/.test(source) && !/\buseSplitItem\(/.test(source))
+    violations.push(`${file}: SplitView key without useSplitItem (the open item has no address)`);
 }
 
 // docs/ui-standard.md §3 States: what replaces an empty list is centred, so it is never a bare
@@ -321,7 +535,136 @@ function scan(file) {
         );
     return false;
   };
+  /** Whether the nearest page part around the node is one people read down, not a dialog or a slot. */
+  const endsPageForm = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent)) return false;
+      if (!ts.isJsxElement(parent)) continue;
+      const tag = parent.openingElement.tagName.getText(source);
+      if (boundedTask.test(tag)) return false;
+      if (readDown.test(tag)) return true;
+    }
+    return false;
+  };
+  /** A box, a line or a shadow that a shared component already draws. */
+  const handMade = (text) => {
+    const has = (pattern) => new RegExp(`(?:^|\\s)(?:${pattern})(?=\\s|$)`).test(text);
+    if (
+      !file.startsWith("apps/web/src/components/ui/") &&
+      has("border") &&
+      !has("border-dashed") &&
+      (has("rounded-surface") || (has("rounded-control") && has("p-[345]")))
+    )
+      return "hand-made box (Surface or surfaceVariants, or rows with a line between them)";
+    if (file !== timeGrid && /(?:^|[\s:])(?:divide|border|bg)-border\/\d/.test(text))
+      return "second divider tone (border-border, divide-border)";
+    if (!strongShadow.some((path) => file.startsWith(path)) && has("shadow-overlay"))
+      return "dialog shadow on something that floats (shadow-floating; LIFTED for a drag)";
+    return null;
+  };
+  /** One drawing each for folds, bars, field help, panel footers and the icon of a button. */
+  const sharedPiece = (node) => {
+    const tag = node.tagName.getText(source);
+    const attribute = (name) =>
+      node.attributes.properties
+        .find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name)
+        ?.getText(source) ?? "";
+    const className = attribute("className");
+    if (tag === "details") report(node, "native details (Disclosure)");
+    if (/^(?:Meter|Progress)$/.test(tag) && /(?<![\w-])h-/.test(className))
+      report(node, "bar height by hand (size)");
+    if (
+      /^(?:p|span|div)$/.test(tag) &&
+      /(?:hint|help|description|reason)/i.test(attribute("id")) &&
+      /(?:type-meta|text-muted-foreground)/.test(className) &&
+      !hintOwners.some((path) => file.startsWith(path))
+    )
+      report(node, "hand-made field help (Hint)");
+    if (
+      tag === "SidePanelEditor" &&
+      !/cancel=\{false\}/.test(attribute("cancel")) &&
+      /\bt\("cancel"\)/.test(attribute("footer"))
+    )
+      report(node, "Cancel in a side panel footer (the panel draws it; cancel={false} removes it)");
+    if (/Icon$/.test(tag) && !ownGlyphSize.has(file) && /(?<![\w-])size-\d/.test(className))
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if (ts.isJsxAttribute(parent)) break;
+        if (!ts.isJsxElement(parent) || parent.openingElement === node) continue;
+        if (/^(?:Link)?IconButton$/.test(parent.openingElement.tagName.getText(source)))
+          report(node, "icon sized inside an IconButton (the button sets it)");
+      }
+  };
   function visit(node) {
+    if (!file.startsWith(docSite)) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) sharedPiece(node);
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        const rule = handMade(node.text);
+        if (rule) report(node, rule);
+      }
+    }
+    // /design-system?view=button#position: a form read down a page ends on the left, Save first.
+    if (
+      ts.isJsxElement(node) &&
+      /^(?:div|ActionGroup)$/.test(node.openingElement.tagName.getText(source)) &&
+      /(?<![\w:-])(?:justify-end|justify-between|ml-auto)(?![\w-])/.test(
+        node.openingElement.getText(source),
+      ) &&
+      node.children.some((child) =>
+        /^(?:\{[^<]*)?<(?:SubmitButton\b|SaveStatus\b|Button\b[^<]*\sloading=)/.test(
+          child.getText(source),
+        ),
+      ) &&
+      !file.startsWith(docSite) &&
+      endsPageForm(node)
+    )
+      report(node, "page form buttons on the right (FormActions, or ActionGroup with Save first)");
+    // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
+      /^(?:[A-Z]\w*)?Status(?:Dot|Pill|Chip|Tag)s?$/.test(node.name?.getText(source) ?? "")
+    )
+      report(node, "second status presentation (StatusBadge)");
+    // docs/ui-standard.md §3: only the page header contains a status.
+    if (
+      ts.isImportSpecifier(node) &&
+      (node.propertyName ?? node.name).text === "ContainedStatusContext" &&
+      !file.startsWith(docSite)
+    )
+      report(node, "status contained outside PageHeader");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "state" &&
+      /Header$/.test(node.parent.parent.tagName.getText(source)) &&
+      /<(?:[a-z]\w*|SaveStatus|KeyFacts|Freshness)\b/.test(node.getText(source))
+    )
+      report(node, "PageHeader state holds only a status (facts and save states: meta)");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "trailing" &&
+      /Row$/.test(node.parent.parent.tagName.getText(source)) &&
+      /<\w*Status(?:Badge)?\b/.test(node.getText(source)) &&
+      !/<RowStatus\b/.test(node.getText(source))
+    )
+      report(node, "status at a row's trailing edge (PageRow status, RowStatus)");
+    if (ts.isObjectLiteralExpression(node) && !file.startsWith(docSite)) {
+      const field = (name) =>
+        node.properties.find(
+          (property) => ts.isPropertyAssignment(property) && property.name.getText(source) === name,
+        )?.initializer;
+      const cell = field("cell");
+      if (cell && /<\w*Status(?:Badge)?\b/.test(cell.getText(source))) {
+        if (field("align")?.getText(source) === '"right"')
+          report(node, "right-aligned status column");
+        if (field("id")?.getText(source) === '"name"')
+          report(node, "status glued to the name (its own column)");
+      }
+    }
+    if (
+      ts.isImportSpecifier(node) &&
+      /^TONE_(?:DOT|ICON|WASH)$/.test((node.propertyName ?? node.name).text) &&
+      file !== "apps/web/src/components/common/dot.tsx"
+    )
+      report(node, "hand-drawn tone marker (Dot, StatusBadge)");
     if (
       !editable &&
       ts.isPropertyAssignment(node) &&
@@ -331,6 +674,9 @@ function scan(file) {
       report(node, "editable table column");
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const name = node.moduleSpecifier.text;
+      const glyph = /^@phosphor-icons\/react\/dist\/[cs]sr\/(\w+)$/.exec(name)?.[1];
+      if (glyph && Object.hasOwn(twinIcons, glyph) && !file.startsWith(docSite))
+        report(node, `second icon for one meaning (${twinIcons[glyph]})`);
       if (/\/(?:section-card|ui\/card|ui\/badge|ui\/dialog)$/.test(name))
         report(node, "banned component import");
       if (/\/ui\/table$/.test(name) && !tableGrids.some((path) => file.startsWith(path)))
@@ -385,6 +731,48 @@ function scan(file) {
           /text-destructive/.test(literal("className") ?? "")
         )
           report(node, "inline error text (FieldError)");
+      }
+      if (/Button$|MenuItem$/.test(tag) && !file.startsWith(docSite)) {
+        const children = ts.isJsxOpeningElement(node) ? node.parent.children : [];
+        for (const child of children) if (answersOnly(child)) report(child, vagueLabel);
+      }
+      if (!file.startsWith(docSite))
+        for (const a of attrs)
+          if (
+            ts.isJsxAttribute(a) &&
+            /^(?:confirm|cancel|submit)Label$/.test(a.name.getText(source)) &&
+            a.initializer &&
+            answersOnly(a.initializer)
+          )
+            report(a, vagueLabel);
+      if (tag === "DotsThreeIcon" && file !== moreMenuOwner && !file.startsWith(docSite))
+        report(node, "hand-built ⋯ menu (MoreMenu, RowActions)");
+      if (
+        tag === "Alert" &&
+        !destructiveAlerts.has(file) &&
+        !file.startsWith(docSite) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "variant" &&
+            /"destructive"/.test(a.getText(source)),
+        )
+      )
+        report(node, "hand-built error box (ContextualError)");
+      if (tag === "Alert" && !file.startsWith(docSite) && file !== floatingAlert) {
+        const className = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
+        );
+        if (
+          className &&
+          /(?:^|[\s"'`:])(?:bg|text|border|rounded|p[xytrbl]?)-/.test(className.getText(source))
+        )
+          report(node, "restyled Alert (its variant sets the look)");
+        const action = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "action",
+        );
+        if (action && /<Button\b/.test(action.getText(source)))
+          report(node, "full-size button in an Alert (AlertAction)");
       }
       if (tag === "Skeleton" && file !== skeletonOwner && !file.startsWith(docSite)) {
         const className = attrs.find(
@@ -458,6 +846,17 @@ function scan(file) {
       const children = ts.isJsxElement(node.parent)
         ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
         : [];
+      if (
+        /^(?:Button|IconButton)$/.test(tag) &&
+        has("asChild") &&
+        file !== "components/ui/link-button.tsx" &&
+        children.some(
+          (child) =>
+            ts.isJsxElement(child) &&
+            /^(?:Link|a)$/.test(child.openingElement.tagName.getText(source)),
+        )
+      )
+        report(node, "hand-built link button (LinkButton, LinkIconButton)");
       // `asChild` renders its one child as the control: a link with a text label is not icon-only.
       const labelledSlot =
         has("asChild") &&
@@ -505,6 +904,50 @@ function scan(file) {
     )
       report(node, "segmented control as page views (use UnderlineNav)");
     if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText(source) === "FormItem" &&
+      /className="(?![^"]*\bflex-row\b)[^"]*\b(?:items-center|flex-wrap)\b/.test(
+        node.getText(source),
+      )
+    )
+      report(node, "FormItem laid out as a row without flex-row (it stacks by default)");
+    if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)outline-none\b/.test(node.text) &&
+      /(?:^|\s)focus-visible:outline-\d/.test(node.text) &&
+      !/(?:^|\s)focus-visible:outline-solid\b/.test(node.text)
+    )
+      report(node, "outline-none hides this focus outline (add focus-visible:outline-solid)");
+    if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)hover:bg-(?:muted|accent)\/\d+/.test(node.text) &&
+      !/(?:^|\s)bg-(?:muted|accent)\/\d+/.test(node.text)
+    )
+      report(node, "hand-picked row hover (hover:bg-row-hover)");
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText(source) === "fieldset" &&
+      /["'\s]m-0\b/.test(node.getText(source))
+    )
+      report(node, "m-0 on a fieldset cancels the space its form gives it (the reset is global)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)(?:focus-visible|has-focus-visible|has-\[:focus-visible\]):(?:ring-2|outline-2|ring-inset)(?:\s|$)/.test(
+        node.text,
+      )
+    )
+      report(node, "hand-drawn focus (focus-outline for actions, focus-inset for rows)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)(?:duration-\d+|ease-linear|cursor-default)(?:\s|$)/.test(node.text)
+    )
+      report(
+        node,
+        "hand-picked motion or cursor (duration-(--motion-*), ease-(--ease-*), base cursor)",
+      );
+    if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       !nativeAllowed.has(file) &&
       (ts.isStringLiteral(node) ||
@@ -524,6 +967,37 @@ function scan(file) {
       /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
     )
       report(node, "motion utility");
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      /^_[a-z]/.test(node.name.text)
+    )
+      report(node, "variable nothing reads (delete it)");
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(source) === "t" &&
+      node.arguments[0] &&
+      /"save"/.test(node.arguments[0].getText(source))
+    )
+      report(node, "Save without its object (saveChanges or a label that names it)");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "className" &&
+      /^(?:fieldset|dl|FormItem|ModalForm)$/.test(node.parent.parent.tagName.getText(source)) &&
+      node.getText(source).includes("(--page-section-gap)")
+    )
+      report(node, "page section gap between fields (--space-within-section)");
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      const words = node.text.split(/\s+/);
+      const drawsBox =
+        words.includes("border") &&
+        words.some((word) => /^rounded-(?:surface|overlay|frame)$/.test(word));
+      if (
+        (drawsBox || styledTag(node, source) === "Surface") &&
+        words.some((word) => /^(?:[\w@-]+:)*p[xytbse]?-(?:2\.5|[3-9]|3\.5|1\d)$/.test(word))
+      )
+        report(node, "box padding outside --inset-compact/surface/overlay (Surface padding)");
+    }
     if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       (ts.isStringLiteral(node) ||
@@ -591,9 +1065,142 @@ function walkRetry(dir) {
     else if (path.endsWith(".tsx") && !path.endsWith(".test.tsx")) scanRetry(path);
   }
 }
+// H72: theme.css is the only file that holds a colour, so one edit there reaches every screen and the
+// design system alike. A canvas reads its token with getComputedStyle.
+const colourFiles = new Set([
+  "apps/web/src/styles/theme.css",
+  // Pixels inside a picture, not interface colours.
+  "apps/web/src/lib/compress-image.ts",
+  "packages/shared/src/mascot-avatars.ts",
+  "apps/web/src/app/(public)/design-system/sample-images.ts",
+]);
+const rawColour =
+  /#(?:[\da-f]{8}|[\da-f]{6})\b|["']#[\da-f]{3,4}["']|\b(?:rgba?|hsla?|oklch|oklab)\(\s*[\d.]/i;
+// Second names for a colour that already has one. Tailwind drops an unknown class in silence.
+const retiredColour =
+  /(?<![\w-])(?:(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide)-(?:[lrtbxy]-)?|--)(?:surface-(?:canvas|1|2|overlay|inset)|(?:card|popover|secondary|accent|warning|success|destructive|field)-foreground|secondary|print-ink|schedule-other|(?:hackos-)?shell|sidebar(?:-(?:foreground|primary|accent|border|ring)(?:-foreground)?)?)(?![\w-])/;
+// The scale in theme.css, plus Tailwind names it leaves out, which would render as nothing. TV sizes
+// in `em` against its own canvas.
+const looseType = /(?<![\w-])text-(?:(?:lg|xl|3xl|8xl|9xl|meta)(?![\w-])|\[[\d.]+(?:px|rem)\])/;
+const cssSize =
+  /(?<![\w-])font-size:(?!\s*(?:var\(--(?:font-size|text)-|0\s*;|inherit\b|[\d.]+em\b))/;
+// docs/design-web.md § Web tokens: the hand-written pieces of a type role, and the role that owns them.
+const roleCopies = [
+  [["text-xs", "text-muted-foreground"], "type-meta", /^font-(?:medium|semibold|bold)$/],
+  [["text-xs", "font-medium"], "type-label"],
+  [["type-meta", "font-medium"], "type-label"],
+  [["text-sm", "font-medium"], "type-row-title"],
+  [["text-sm", "font-semibold"], "type-subheading"],
+  [["text-base", "font-semibold"], "type-section-title"],
+  [["text-2xl", "font-semibold", "tabular-nums"], "type-figure"],
+  [["text-4xl", "font-semibold", "tabular-nums"], "type-figure text-4xl"],
+];
+// A control's label is not a heading: its size variants restyle it.
+const buttonLabel = "apps/web/src/components/ui/button.tsx";
+const tvSurface = "apps/web/src/app/(public)/tv/";
+const wordmark = "apps/web/src/components/common/brand.tsx";
+const fieldTag = /^(?:Input|Textarea|PasswordInput|SelectTrigger|input|textarea|select)$/;
+const fieldFile = /\/components\/ui\/(?:input|textarea|select|password-input)\.tsx$/;
+function typography(file) {
+  if (file.startsWith(tvSurface)) return;
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const report = (node, rule) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    violations.push(`${file}:${line}: ${rule}`);
+  };
+  const visit = (node, tag) => {
+    const inner =
+      ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)
+        ? node.tagName.getText(source)
+        : tag;
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "titleControl" &&
+      /<\w*Status(?:Badge)?\b/.test(node.getText(source))
+    )
+      report(node, "status passed as the title's control (PageHeader state)");
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const words = node.text.split(/\s+/);
+      const bare = words.map((word) => word.replace(/^(?:\[[^\]]*\]:|[^\s:[]+:)+/, ""));
+      if (file !== buttonLabel)
+        for (const [parts, role, unless] of roleCopies)
+          if (
+            parts.every((part) => words.includes(part)) &&
+            !words.some((word) => unless?.test(word))
+          )
+            report(node, `hand-written type role (${role})`);
+      if (
+        words.some((word) => /^(?:type-[a-z-]+|text-(?:xs|sm|base|\dxl))$/.test(word)) &&
+        bare.some((word) => /^leading-(?!none$)/.test(word))
+      )
+        report(node, "line height beside a type size (the size brings its own)");
+      if (
+        file !== wordmark &&
+        words.some((word, index) =>
+          /^-?tracking-/.test(bare[index])
+            ? true
+            : bare[index] === "uppercase" && !word.startsWith("first-letter:"),
+        )
+      )
+        report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
+      if (
+        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
+        words.some((word) => /^(?:sm|md|lg|xl|2xl):text-(?:xs|sm)$/.test(word))
+      )
+        report(node, "field text shrunk by width (pointer-fine:text-sm)");
+    }
+    ts.forEachChild(node, (child) => visit(child, inner));
+  };
+  visit(source);
+}
+function colours(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) colours(path);
+    else if (/\.(?:tsx?|css)$/.test(path) && !/\.(?:test|spec)\.tsx?$/.test(path)) {
+      const code = readFileSync(path, "utf8").replace(
+        /\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*/gm,
+        (comment) => comment.replace(/[^\n]/g, " "),
+      );
+      if (path.startsWith("apps/web/") && !path.endsWith(".css")) typography(path);
+      for (const [index, line] of code.split("\n").entries()) {
+        if (path.endsWith(".css") && cssSize.test(line))
+          violations.push(`${path}:${index + 1}: font-size without a token (theme.css)`);
+        if (!colourFiles.has(path) && rawColour.test(line))
+          violations.push(`${path}:${index + 1}: colour outside theme.css (use a token)`);
+        if (looseType.test(line))
+          violations.push(
+            `${path}:${index + 1}: size outside the type scale (docs/design-web.md § Web tokens)`,
+          );
+        if (retiredColour.test(line))
+          violations.push(
+            `${path}:${index + 1}: retired colour name (docs/design-web.md § Elevation ladder)`,
+          );
+      }
+    }
+  }
+}
 for (const root of roots) walk(root);
 for (const root of retryRoots) walkRetry(root);
+colours("apps/web/src");
+colours("packages/shared/src");
 routes(appRoot, []);
+// The page patterns are the copied model; the entries beside them show the mistake on purpose.
+for (const name of readdirSync(docSite))
+  if (name.endsWith("-specimens.tsx") || name.endsWith("-specimen.tsx"))
+    saysOnce([`${docSite}${name}`]);
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { PageSection, ROW_CLASS } from "@/components/common/page-section";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/lib/i18n";
@@ -26,9 +27,7 @@ export function PromotionalMailSection({
           <Label htmlFor={id} className="leading-snug">
             {t("promotionalMailLabel")}
           </Label>
-          <p id={`${id}-hint`} className="text-muted-foreground text-pretty text-sm">
-            {t("promotionalMailHint")}
-          </p>
+          <Hint id={`${id}-hint`}>{t("promotionalMailHint")}</Hint>
         </div>
         <Switch
           id={id}

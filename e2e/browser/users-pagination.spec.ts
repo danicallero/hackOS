@@ -41,7 +41,7 @@ async function openRoster(page: Page) {
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  const pagination = page.getByRole("navigation", { name: "Table pagination" });
+  const pagination = page.getByRole("navigation", { name: "Pagination" });
   await expect(pagination).toContainText("205");
   return { offsets, pagination };
 }
@@ -70,7 +70,7 @@ test("the roster page size survives a reload", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveText("100");
   const next = page
-    .getByRole("navigation", { name: "Table pagination" })
+    .getByRole("navigation", { name: "Pagination" })
     .getByRole("button", { name: "Next", exact: true });
   await next.click();
   await next.click();
