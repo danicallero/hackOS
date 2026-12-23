@@ -104,3 +104,57 @@ test("menus and lists keep a margin from the edges of a phone", async ({ page })
     }
   }
 });
+
+// H72, H55: the numbers come from ComboboxShell, the reference of every field that opens a list.
+for (const width of [390, 1280]) {
+  test(`every field that opens a list matches the combobox at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    const measured: Record<string, unknown> = {};
+    for (const [view, content] of [
+      ["entity-combobox", "combobox-content"],
+      ["select", "select-content"],
+      ["multi-select", "combobox-content"],
+    ] as const) {
+      await page.goto(`/design-system?view=${view}`);
+      const field = page.getByRole("main").getByRole("combobox").first();
+      // An open select hides the page from roles.
+      const trigger = await field.elementHandle();
+      await field.click();
+      const list = page.locator(`[data-slot=${content}]`);
+      await expect(list).toBeVisible();
+      // The pointer would draw the border of a hovered field.
+      await page.mouse.move(0, 0);
+      measured[view] = await list.evaluate((node, control) => {
+        const box = node.getBoundingClientRect();
+        const anchor = control!.getBoundingClientRect();
+        const caret = control!.querySelector("svg")!.getBoundingClientRect();
+        const row = node.querySelector("[role=option]")!;
+        const style = getComputedStyle(control!);
+        return {
+          height: anchor.height,
+          caret: Math.round(anchor.right - caret.right),
+          border: style.borderColor,
+          cursor: style.cursor,
+          left: Math.round(box.left - anchor.left),
+          right: Math.round(box.right - anchor.right),
+          row: getComputedStyle(row).minHeight,
+          inset: Math.round(row.getBoundingClientRect().left - box.left),
+        };
+      }, trigger);
+    }
+    expect(measured.select).toEqual(measured["entity-combobox"]);
+    expect(measured["multi-select"]).toEqual(measured["entity-combobox"]);
+  });
+}
+
+test("choosing values never changes the height of the field", async ({ page }) => {
+  await page.goto("/design-system?view=multi-select");
+  const field = page.getByRole("main").getByRole("combobox").first();
+  const empty = (await field.boundingBox())!.height;
+  await field.click();
+  for (const option of (await page.getByRole("option").all()).slice(0, 5)) await option.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("main").locator("[data-slot=multi-select-value]")).not.toHaveCount(0);
+  expect((await field.boundingBox())!.height).toBe(empty);
+});

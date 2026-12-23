@@ -389,6 +389,7 @@ export function InlineSelectCell({
 
   return (
     <Select
+      bare={!framed}
       value={value ?? NO_VALUE}
       open={open}
       onOpenChange={(next) => {
@@ -405,7 +406,7 @@ export function InlineSelectCell({
         {...editableTablePopupProps(grid, { open, onOpen: () => setOpen(true) })}
         className={cn(
           "w-full",
-          !framed && "border-0 bg-transparent px-1 shadow-none",
+          !framed && "mx-0 px-1",
           wrap && "min-h-control py-1 text-left",
           className,
         )}
@@ -414,7 +415,7 @@ export function InlineSelectCell({
           {renderValue && value ? renderValue(value) : undefined}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignOffset={framed ? undefined : -9}>
         {emptyLabel !== undefined && <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>}
         {options.map((option) => (
           <SelectItem key={option} value={option}>

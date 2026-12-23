@@ -3,6 +3,7 @@
 import { isSimpleEmail } from "@hackos/shared/forms";
 import { useEffect, useId, useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { SaveStatus } from "@/components/common/save-status";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -434,6 +435,9 @@ function SelectVariants() {
           </Field>
         </MatrixRow>
       ))}
+      <MatrixRow label="bare">
+        <SelectInRow bare />
+      </MatrixRow>
       <MatrixRow label="SelectGroup, SelectLabel">
         <Field label={t("colRole")} className="max-w-56">
           {({ id }) => (
@@ -483,6 +487,27 @@ function SelectGuideline({ long }: { long: boolean }) {
         </Select>
       )}
     </Field>
+  );
+}
+
+function SelectInRow({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div className="w-full">
+      <RowGroup>
+        <FieldRow id={id} label={t("colRole")}>
+          <Select bare={bare} defaultValue="mentor">
+            <SelectTrigger id={id}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <RoleItems />
+            </SelectContent>
+          </Select>
+        </FieldRow>
+      </RowGroup>
+    </div>
   );
 }
 
@@ -545,6 +570,7 @@ export const SELECT_DOC: ComponentDoc = {
     },
     requiredProp("SelectItem value", "string", "dsPropSelectItemValue"),
     { ...booleanProp("SelectItem disabled", "dsPropSelectItemDisabled"), fixed: true },
+    { ...booleanProp("bare", "dsPropSelectBare"), fixed: true },
     { ...booleanProp("SelectContent attached", "dsPropSelectAttached"), fixed: true },
     prop("SelectGroup / SelectLabel", "component", "dsPropSelectGroup"),
   ],
@@ -552,6 +578,10 @@ export const SELECT_DOC: ComponentDoc = {
     {
       do: { text: "dsDocSelectDo1", demo: <SelectGuideline long /> },
       dont: { text: "dsDocSelectDont1", demo: <SelectGuideline long={false} /> },
+    },
+    {
+      do: { text: "dsDocSelectDo2", demo: <SelectInRow bare /> },
+      dont: { text: "dsDocSelectDont2", demo: <SelectInRow /> },
     },
   ],
 };

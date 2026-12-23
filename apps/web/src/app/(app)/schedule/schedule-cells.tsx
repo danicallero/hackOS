@@ -30,6 +30,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { optionRow } from "@/components/ui/option-row";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
@@ -269,19 +270,23 @@ export function EditableAudienceCell({
         </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={fieldLabel} className="w-64 space-y-3">
-        <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
+        <div className="-mx-2 -mt-2 max-h-64 overflow-y-auto">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
             .map(({ value, label }) => (
-              <div key={value} className="flex items-center gap-2 py-1 text-sm">
+              <Label
+                key={value}
+                htmlFor={`${inputId}-${value}`}
+                className={cn(optionRow, "font-normal wrap-anywhere hover:bg-accent")}
+              >
                 <Checkbox
                   id={`${inputId}-${value}`}
                   checked={draft.includes(value)}
                   disabled={saving}
                   onCheckedChange={(checked) => toggle(value, checked === true)}
                 />
-                <Label htmlFor={`${inputId}-${value}`}>{label}</Label>
-              </div>
+                {label}
+              </Label>
             ))}
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">

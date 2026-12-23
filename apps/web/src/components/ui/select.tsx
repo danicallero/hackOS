@@ -17,16 +17,30 @@ import { optionRow, optionRowFocus } from "@/components/ui/option-row"
 import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
-import { fieldControl, selectChevron } from "./field-styles"
+import { listField, selectChevron } from "./field-styles"
+
+/** Reads as text in a row until it is pointed at, focused or open; its value keeps the row's edge. */
+const bareTrigger =
+  "-mx-1.5 border-0 bg-transparent px-1.5 shadow-none hover:not-disabled:bg-row-hover data-[state=open]:bg-row-hover"
+/** Puts the options' text under the value: a framed field does it on its own. */
+const BARE_ALIGN_OFFSET = -7
+
+const BareContext = React.createContext(false)
 
 function Select({
+  bare = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+}: React.ComponentProps<typeof SelectPrimitive.Root> & {
+  /** No frame: for a value inside a row that already has its own. */
+  bare?: boolean
+}) {
   const overlay = useOverlayPortalState()
 
   return (
     <OverlayPortalContext.Provider value={overlay}>
-      <SelectPrimitive.Root data-slot="select" {...props} />
+      <BareContext.Provider value={bare}>
+        <SelectPrimitive.Root data-slot="select" {...props} />
+      </BareContext.Provider>
     </OverlayPortalContext.Provider>
   )
 }
@@ -55,6 +69,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
   ...props
 }, forwardedRef) {
   const { container, registerAnchor } = useOverlayPortalContext() ?? {}
+  const bare = React.useContext(BareContext)
   const fieldProps = useFieldControlProps(props)
   const triggerRef = React.useCallback(
     (node: HTMLButtonElement | null) => {
@@ -69,8 +84,9 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        fieldControl,
-        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-left text-sm whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:has-[>*]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        listField,
+        "w-fit whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:has-[>*]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        bare && bareTrigger,
         className
       )}
       {...props}
@@ -92,6 +108,7 @@ function SelectContent({
   className,
   children,
   align = "start",
+  alignOffset,
   sideOffset = 4,
   attached = false,
   ...props
@@ -100,13 +117,14 @@ function SelectContent({
   attached?: boolean
 }) {
   const { container } = useOverlayPortalContext() ?? {}
+  const bare = React.useContext(BareContext)
   return (
     <SelectPrimitive.Portal container={container ?? undefined}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
           floatingLayer,
-          "relative max-h-(--radix-select-content-available-height) max-w-(--radix-select-content-available-width) min-w-(--radix-select-trigger-width) overflow-x-hidden overflow-y-auto",
+          "relative max-h-(--radix-select-content-available-height) max-w-[min(var(--radix-select-content-available-width),max(var(--radix-select-trigger-width),16rem))] min-w-(--radix-select-trigger-width) overflow-x-hidden overflow-y-auto",
           attached && [
             attachedList,
             "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)]",
@@ -115,6 +133,7 @@ function SelectContent({
         )}
         position="popper"
         align={align}
+        alignOffset={alignOffset ?? (bare && align === "start" ? BARE_ALIGN_OFFSET : 0)}
         sideOffset={attached ? 0 : sideOffset}
         collisionPadding={WINDOW_MARGIN}
         {...props}
@@ -138,7 +157,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn("px-2 py-1.5 type-meta", className)}
+      className={cn("px-2 py-1.5 type-meta font-medium", className)}
       {...props}
     />
   )
@@ -162,7 +181,7 @@ function SelectItem({
     >
       <span
         data-slot="select-item-indicator"
-        className="absolute right-2 flex size-3.5 items-center justify-center"
+        className="absolute right-2 flex size-4 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
           <CheckIcon aria-hidden="true" className="size-4" />
