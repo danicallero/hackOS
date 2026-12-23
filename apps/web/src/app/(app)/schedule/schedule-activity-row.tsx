@@ -26,6 +26,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -242,7 +243,7 @@ export function ActivityRow({
         ) : (
           <span
             className="block truncate"
-            title={audienceSummary(item.audiences ?? [], t, audienceRoles.names)}
+            {...titleWhenCut(audienceSummary(item.audiences ?? [], t, audienceRoles.names))}
           >
             {audienceSummary(item.audiences ?? [], t, audienceRoles.names)}
           </span>
@@ -282,10 +283,7 @@ export function ActivityRow({
             onSave={savePublishAt}
           />
         ) : canEdit ? (
-          <span
-            className="text-muted-foreground block truncate px-1 py-0.5"
-            title={publishAtDisabledHint}
-          >
+          <span className="text-muted-foreground block truncate" title={publishAtDisabledHint}>
             {t("notSet")}
           </span>
         ) : item.publishAt ? (
@@ -301,7 +299,7 @@ export function ActivityRow({
             onSave={saveLocation}
           />
         ) : location ? (
-          <span className="block truncate" title={location}>
+          <span className="block truncate" {...titleWhenCut(location)}>
             {location}
           </span>
         ) : null;
@@ -311,10 +309,7 @@ export function ActivityRow({
             type="button"
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
-            className={cn(
-              "w-full",
-              canEdit ? CELL_TRIGGER : "button-interaction -mx-1 px-1 py-0.5 text-left",
-            )}
+            className={canEdit ? CELL_TRIGGER : "block w-full text-left"}
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
             <p className="truncate type-row-title">{item.title}</p>
@@ -336,7 +331,7 @@ export function ActivityRow({
         return canEdit ? (
           <EditableOwnersCell item={item} onUpdate={onUpdate} />
         ) : ownerNames(item) ? (
-          <span className="block truncate" title={ownerNames(item)}>
+          <span className="block truncate" {...titleWhenCut(ownerNames(item))}>
             {ownerNames(item)}
           </span>
         ) : null;
@@ -348,7 +343,7 @@ export function ActivityRow({
             onSave={saveNotes}
           />
         ) : item.notes ? (
-          <span className="block truncate" title={item.notes}>
+          <span className="block truncate" {...titleWhenCut(item.notes)}>
             {item.notes}
           </span>
         ) : null;
@@ -404,7 +399,6 @@ export function ActivityRow({
       {columns.map((id) => (
         <TableCell
           key={id}
-          className="relative"
           data-schedule-cell={canEdit && isKeyboardColumn(id) ? "true" : undefined}
           data-schedule-row={canEdit && isKeyboardColumn(id) ? item.id : undefined}
           data-schedule-column={canEdit && isKeyboardColumn(id) ? id : undefined}

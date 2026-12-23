@@ -78,10 +78,7 @@ function InlineTextDemo({
       <TableBody>
         {values.map((initial, index) => (
           <TableRow key={initial}>
-            <TableCell
-              className="relative"
-              {...editableTableCellProps(grid, String(index), "text")}
-            >
+            <TableCell {...editableTableCellProps(grid, String(index), "text")}>
               <InlineTextCell
                 {...cell}
                 grid={grid}

@@ -37,7 +37,10 @@ export function DayGroupHeaderRow({
   return (
     <TableRow
       ref={droppable ? setNodeRef : undefined}
-      className={cn("hover:bg-transparent", isOver && "ring-primary/40 ring-2")}
+      className={cn(
+        "hover:bg-transparent has-aria-expanded:bg-transparent",
+        isOver && "ring-primary/40 ring-2",
+      )}
       title={droppable ? t("dropOnDayHint", { day: group.label }) : undefined}
     >
       <TableCell colSpan={colSpan} className="bg-muted/50 text-muted-foreground py-1.5 type-label">
