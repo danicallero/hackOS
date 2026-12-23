@@ -6,7 +6,6 @@ import { Disclosure } from "@/components/common/disclosure-button";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultilingualInput } from "@/components/common/multilingual-input";
-import { PlainButton } from "@/components/common/plain-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -23,7 +22,6 @@ import {
 import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import type { Language } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { Field, FieldStates, Held } from "./doc-field";
 import {
   booleanProp,
@@ -34,6 +32,7 @@ import {
   prop,
   requiredProp,
 } from "./doc-kit";
+import { ROW_HOVER_RULE } from "./row-hover-rule";
 import { SAMPLE_PEOPLE } from "./samples";
 
 const _NOOP = () => {};
@@ -97,27 +96,45 @@ export const LABEL_DOC: ComponentDoc = {
 };
 
 /** A heading that folds its group, as in the role editor. */
-function CollapsibleDemo({ disabled = false }: { disabled?: boolean }) {
+function CollapsibleDemo({
+  disabled = false,
+  trailing,
+}: {
+  disabled?: boolean;
+  trailing?: React.ReactNode;
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} disabled={disabled} className="w-full max-w-sm">
-      <CollapsibleTrigger asChild>
-        <PlainButton className="button-interaction flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left hover:bg-row-hover">
-          <span className="type-label text-muted-foreground">{t("designSystemSamplePeople")}</span>
-          <CaretDownIcon
-            aria-hidden="true"
-            className={cn(
-              "size-4 text-muted-foreground transition-transform",
-              open && "rotate-180",
-            )}
-          />
-        </PlainButton>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="border-t pt-2">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      disabled={disabled}
+      className="w-full max-w-sm border-y"
+    >
+      <CollapsibleTrigger trailing={trailing}>{t("designSystemSamplePeople")}</CollapsibleTrigger>
+      <CollapsibleContent className="border-t py-2">
         <p className="text-sm">{t("designSystemSampleDetail")}</p>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function PeopleHint() {
+  const { t } = useLocale();
+  return <InfoHint label={t("designSystemSamplePeople")}>{t("designSystemSampleDetail")}</InfoHint>;
+}
+
+function IndentedHeading() {
+  const { t } = useLocale();
+  return (
+    <div inert className="w-full max-w-sm border-y">
+      <div className="flex min-h-10 items-center justify-between px-6 type-label text-muted-foreground">
+        {t("designSystemSamplePeople")}
+        <CaretDownIcon aria-hidden="true" className="size-4 rotate-180" />
+      </div>
+      <p className="list-row border-t py-2 text-sm">{t("designSystemSampleDetail")}</p>
+    </div>
   );
 }
 
@@ -147,6 +164,9 @@ export const COLLAPSIBLE_DOC: ComponentDoc = {
       <MatrixRow label="CollapsibleTrigger">
         <CollapsibleDemo />
       </MatrixRow>
+      <MatrixRow label="trailing">
+        <CollapsibleDemo trailing={<PeopleHint />} />
+      </MatrixRow>
     </Preview>
   ),
   playground: ({ disabled }) => <CollapsibleDemo disabled={Boolean(disabled)} />,
@@ -160,12 +180,17 @@ export const COLLAPSIBLE_DOC: ComponentDoc = {
       fixed: true,
     },
     booleanProp("disabled", "dsPropCollapsibleDisabled"),
-    {
-      ...booleanProp("CollapsibleTrigger asChild", "dsPropOverlayTriggerAsChild"),
-      fixed: true,
-    },
+    requiredProp("CollapsibleTrigger children", "ReactNode", "dsPropDisclosureLabel"),
+    prop("CollapsibleTrigger trailing", "ReactNode", "dsPropCollapsibleTrailing"),
   ],
   guidelines: [
+    ROW_HOVER_RULE,
+    {
+      rule: "dsCollapsibleRuleEdge",
+      why: "dsCollapsibleRuleEdgeWhy",
+      do: { text: "dsCollapsibleRuleEdgeDo", demo: <CollapsibleDemo /> },
+      dont: { text: "dsCollapsibleRuleEdgeDont", demo: <IndentedHeading /> },
+    },
     {
       do: {
         text: "dsDocCollapsibleDo1",

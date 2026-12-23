@@ -30,7 +30,7 @@ export function MobileRow({
 }) {
   const { t } = useLocale();
   return (
-    <div className="flex items-start gap-3 px-1 py-2.5">
+    <div className="list-row flex items-start gap-3 py-2.5">
       {leading && <div className="flex h-9 shrink-0 items-center">{leading}</div>}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center justify-between gap-2">
@@ -62,7 +62,7 @@ export function MobileLinkRow({
   children?: React.ReactNode;
 } & ({ href: string } | { onOpen: () => void })) {
   const className =
-    "button-interaction flex w-full min-w-0 items-center justify-between gap-3 px-1 py-2.5 text-left";
+    "row-target flex min-w-0 flex-1 items-center justify-between gap-3 py-2.5 text-left";
   const content = (
     <>
       {leading && <div className="flex h-9 shrink-0 items-center self-start">{leading}</div>}
@@ -73,23 +73,19 @@ export function MobileLinkRow({
       <CaretRightIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
     </>
   );
-  const row =
-    "href" in target ? (
-      <Link href={target.href} className={className}>
-        {content}
-      </Link>
-    ) : (
-      <PlainButton type="button" onClick={target.onOpen} className={className}>
-        {content}
-      </PlainButton>
-    );
-  return control ? (
-    <div className="flex items-center gap-1">
-      {row}
+  return (
+    <div className="list-row flex items-center gap-1">
+      {"href" in target ? (
+        <Link href={target.href} className={className}>
+          {content}
+        </Link>
+      ) : (
+        <PlainButton type="button" onClick={target.onOpen} className={className}>
+          {content}
+        </PlainButton>
+      )}
       {control}
     </div>
-  ) : (
-    row
   );
 }
 

@@ -46,7 +46,7 @@ function TeamRows() {
   return (
     <ul className="divide-y border-y">
       {TEAM.map((person) => (
-        <li key={person.id} className="flex min-h-12 items-center text-sm">
+        <li key={person.id} className="list-row flex min-h-12 items-center text-sm">
           {person.name}
         </li>
       ))}

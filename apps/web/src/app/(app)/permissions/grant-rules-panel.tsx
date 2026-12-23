@@ -309,10 +309,13 @@ export function GrantRulesPanel({
         ) : (
           <ul className="divide-border border-border divide-y border-y">
             {rules.map((rule) => (
-              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li
+                key={rule.id}
+                className="list-row flex flex-wrap items-center justify-between gap-3 py-3"
+              >
                 <PlainButton
                   type="button"
-                  className="button-interaction min-w-0 flex-1 text-left"
+                  className="row-target min-w-0 flex-1 text-left"
                   disabled={disabled}
                   onClick={() => openEdit(rule)}
                 >

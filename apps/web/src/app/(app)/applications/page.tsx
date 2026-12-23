@@ -165,48 +165,50 @@ export default function ApplicationsPage() {
           renderMobileRow={(form) => {
             const status = windowState(form, t);
             return (
-              <Link
-                href={`/applications/${form.id}`}
-                className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
-              >
-                <span className="block type-subheading wrap-anywhere">{form.name}</span>
-                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {[
-                    grantedRoleNameLabel(form.granted_role_name, t),
-                    t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
-                      count: form.template.length,
-                    }),
-                  ].join(", ")}
-                </p>
-                <MobileFacts
-                  items={[
-                    ...(form.open_at
-                      ? [
-                          {
-                            id: "opens",
-                            label: t("colOpens"),
-                            value: formatEventDate(form.open_at, language, "dateTime"),
-                          },
-                        ]
-                      : []),
-                    ...(form.close_at
-                      ? [
-                          {
-                            id: "closes",
-                            label: t("colCloses"),
-                            value: formatEventDate(form.close_at, language, "dateTime"),
-                          },
-                        ]
-                      : []),
-                    {
-                      id: "quota",
-                      label: t("colQuota"),
-                      value: form.capacity ?? t("unlimitedDash"),
-                    },
-                  ]}
-                />
-              </Link>
+              <div className="list-row">
+                <Link
+                  href={`/applications/${form.id}`}
+                  className="row-target block min-w-0 space-y-(--space-related) py-3"
+                >
+                  <span className="block type-subheading wrap-anywhere">{form.name}</span>
+                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                  <p className="text-sm text-muted-foreground wrap-anywhere">
+                    {[
+                      grantedRoleNameLabel(form.granted_role_name, t),
+                      t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
+                        count: form.template.length,
+                      }),
+                    ].join(", ")}
+                  </p>
+                  <MobileFacts
+                    items={[
+                      ...(form.open_at
+                        ? [
+                            {
+                              id: "opens",
+                              label: t("colOpens"),
+                              value: formatEventDate(form.open_at, language, "dateTime"),
+                            },
+                          ]
+                        : []),
+                      ...(form.close_at
+                        ? [
+                            {
+                              id: "closes",
+                              label: t("colCloses"),
+                              value: formatEventDate(form.close_at, language, "dateTime"),
+                            },
+                          ]
+                        : []),
+                      {
+                        id: "quota",
+                        label: t("colQuota"),
+                        value: form.capacity ?? t("unlimitedDash"),
+                      },
+                    ]}
+                  />
+                </Link>
+              </div>
             );
           }}
           empty={{

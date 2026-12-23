@@ -183,7 +183,7 @@ white. Values are in `theme.css`.
 | `--card` | `Surface`, sidebar | `border` |
 | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
 | `--muted` | Count chips, tracks and selected washes | `border` when it is a chip |
-| `--row-hover`, `--row-pressed` | The one wash of every row, editable value and option card under the pointer (`hover:bg-row-hover`) | none |
+| `--row-hover`, `--row-pressed` | The one wash of every row, editable value and option card under the pointer (`list-row`, `hover:bg-row-hover`) | none |
 
 `styles/surface-ladder.test.ts` fails when a rung stops stepping in its theme's
 direction, when `--foreground` or `--muted-foreground` drops under 4.5:1 on a
@@ -303,9 +303,14 @@ Native composite controls (row disclosures, sort headings, picker options) use
 stays intact, never a generic pill button.
 
 A whole list row that navigates (a challenge, person, company, repository or
-activity in an open section) uses `row-link`: the hover wash runs past the text
-by the same amount it is outdented, so the label stays aligned with the section
-heading while the row clearly reads as clickable. The wash is a foreground tint,
+activity in an open section) uses `list-row` on the row and `row-target` on its
+link or button. The row paints hover, pressed and focus over exactly its own box,
+so they meet both ends of its hairline, and the target covers the row: any other
+control in it sits above and keeps its own click. Text, controls and folded
+content share the inset `--row-inset`, the same as a table cell. Never give a row
+a negative margin, and round it (`rounded-control`) only where it has no hairline.
+`PageRow`, `MobileRow`, `MobileLinkRow` and `CollapsibleTrigger` already draw it.
+`e2e/browser/row-hover.spec.ts` measures it. The wash is a foreground tint,
 so it shows on plain pages and over tinted or image heroes alike. Rows leading
 to another page add a trailing `ArrowRight` that nudges on hover. Do not use a
 ghost `Button` with zero padding for this; its wash hugs the text.

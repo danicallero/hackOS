@@ -24,6 +24,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useDemoRows } from "./demo-rows";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { PersonEditor } from "./list-specimens";
+import { ROW_HOVER_RULE } from "./row-hover-rule";
 import {
   designSystemHref,
   SAMPLE_BY_ROLE,
@@ -203,7 +204,7 @@ function FactsRow({ labelled = true, stacked = false }: { labelled?: boolean; st
     { id: "email", label: t("email"), value: ADA.email },
   ];
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-sm border-y">
       <MobileLinkRow title={ADA.name} href={designSystemHref("record")}>
         {labelled ? (
           <MobileFacts items={items} className={stacked ? "flex-col" : undefined} />
@@ -372,7 +373,7 @@ function PresentRow() {
 function LinkRow() {
   const { t } = useLocale();
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-sm border-y">
       <MobileLinkRow title={GRACE.name} leading={GRACE_AVATAR} href={designSystemHref("record")}>
         <span>{t(SAMPLE_ROLE_LABELS[GRACE.role])}</span>
       </MobileLinkRow>
@@ -450,6 +451,7 @@ export const MOBILE_ROW_DOC: ComponentDoc = {
     prop("MobileLinkRow children", "ReactNode", "dsPropMobileRowChildren"),
   ],
   guidelines: [
+    ROW_HOVER_RULE,
     {
       rule: "dsRuleRowFacts",
       why: "dsRuleRowFactsWhy",
