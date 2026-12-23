@@ -183,6 +183,8 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     booleanProp("pending", "dsPropAlertModalPending"),
     booleanProp("autoClose", "dsPropAlertModalAutoClose"),
     booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
+    prop("secondaryAction", "ReactNode", "dsPropAlertModalSecondaryAction"),
+    booleanProp("busy", "dsPropAlertModalBusy"),
   ],
   guidelines: [
     {

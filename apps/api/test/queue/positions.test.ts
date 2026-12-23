@@ -183,6 +183,50 @@ describe("move to position", () => {
   });
 });
 
+describe("call order follows the number shown (H29, H34, H35)", () => {
+  const noShow = (team: Team) => post(`/api/queue/entries/${team.entryId}/no-show`);
+  const called = async (roomId: number) => (await callNext(roomId)).json().entry.id;
+
+  it("calls a team with a no-show after the others, and before a team added later", async () => {
+    const { roomId, challengeId, teams } = await queueOf(2);
+    await callNext(roomId);
+    expect((await noShow(teams[0]!)).statusCode).toBe(200);
+    const late = await enqueueTeam(challengeId, 3);
+    expect(await positions([...teams, late])).toEqual([2, 1, 3]);
+
+    expect(await called(roomId)).toBe(teams[1]!.entryId);
+    expect(await called(roomId)).toBe(teams[0]!.entryId);
+    expect(await called(roomId)).toBe(late.entryId);
+  });
+
+  it("calls first a team that staff moved to number 1 after a no-show", async () => {
+    const { roomId, teams } = await queueOf(3);
+    await callNext(roomId);
+    await noShow(teams[0]!);
+    await moveTo(teams[0]!, 1);
+    expect(await positions(teams)).toEqual([1, 2, 3]);
+
+    expect(await called(roomId)).toBe(teams[0]!.entryId);
+  });
+
+  it("calls first a team with a no-show that a pause returned to the top", async () => {
+    const { roomId, teams } = await queueOf(3);
+    await callNext(roomId);
+    await noShow(teams[0]!);
+    await moveTo(teams[0]!, 1);
+    await post(`/api/queue/entries/${teams[0]!.entryId}/manual-call`, {
+      targetStatus: "called",
+      roomId,
+    });
+    expect(await mine(teams[0]!)).toMatchObject({ status: "called" });
+    await post(`/api/queue/rooms/${roomId}/pause`);
+    expect(await mine(teams[0]!)).toMatchObject({ status: "waiting", position: 1 });
+
+    await post(`/api/queue/rooms/${roomId}/resume`);
+    expect(await called(roomId)).toBe(teams[0]!.entryId);
+  });
+});
+
 describe("shared queue of several challenges (H46)", () => {
   it("sends a team back from the room last at the door, and a pause returns the door in its order", async () => {
     const { roomId, teams } = await queueOf(4);

@@ -12,11 +12,11 @@ import { useLiveReload } from "@/hooks/use-live-reload";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorReason } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
-import type { RsvpAnswer, RsvpItem } from "@/lib/rsvp";
+import type { RsvpAnswer, StaffRsvpItem } from "@/lib/rsvp";
 import { useCan } from "@/lib/session";
 import { formatUserDate } from "./shared";
+import { useActivityPasses } from "./use-activity-passes";
 
 const GRID = "rsvp";
 const ANSWERS: readonly RsvpAnswer[] = ["yes", "no", "unsure"];
@@ -26,15 +26,8 @@ const ANSWER_LABELS = {
   unsure: "rsvpUnsure",
 } as const;
 
-const inTimeOrder = (items: readonly RsvpItem[]) =>
+const inTimeOrder = (items: readonly StaffRsvpItem[]) =>
   [...items].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-
-/** Reading the list needs `meal-plans:manage`; with `users:read` alone it comes with the plan. */
-async function fetchPersonRsvps(userId: number, canManage: boolean, signal: AbortSignal) {
-  if (canManage)
-    return (await api.get<{ items: RsvpItem[] }>(`/api/users/${userId}/rsvps`, { signal })).items;
-  return (await api.get<{ rsvps: RsvpItem[] }>(`/api/users/${userId}/meal-plan`, { signal })).rsvps;
-}
 
 export function RsvpSection({ userId }: { userId: number }) {
   const { t, language } = useLocale();
@@ -46,9 +39,13 @@ export function RsvpSection({ userId }: { userId: number }) {
     reload,
     refresh,
     mutate,
-  } = useServerResource(["users", userId, "rsvps", canManage], (signal) =>
-    fetchPersonRsvps(userId, canManage, signal),
-  );
+  } = useServerResource(["users", userId, "rsvps"], async (signal) => {
+    const read = await api.get<{ items: StaffRsvpItem[] }>(`/api/users/${userId}/rsvps`, {
+      signal,
+    });
+    return read.items;
+  });
+  const { data: activity } = useActivityPasses(userId);
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_RSVP_UPDATED, EVENTS.DOMAIN_CHANGED],
@@ -56,7 +53,6 @@ export function RsvpSection({ userId }: { userId: number }) {
   );
 
   if (error && !items) {
-    if (apiErrorReason(error) === "meal_plan_not_eligible") return null;
     return (
       <PageSection prominent title={t("profileRsvpTitle")}>
         <LoadFailure title={t("couldNotLoadRsvps")} error={error} onRetry={reload} />
@@ -69,7 +65,7 @@ export function RsvpSection({ userId }: { userId: number }) {
   // Only the answer that changed is sent, so the ones without an answer keep having none.
   async function save(activityId: number, answer: RsvpAnswer) {
     try {
-      const saved = await api.put<{ items: RsvpItem[] }>(`/api/users/${userId}/rsvps`, {
+      const saved = await api.put<{ items: StaffRsvpItem[] }>(`/api/users/${userId}/rsvps`, {
         answers: [{ activityId, answer }],
       });
       mutate(saved.items);
@@ -79,7 +75,19 @@ export function RsvpSection({ userId }: { userId: number }) {
     }
   }
 
-  const answerCell = (item: RsvpItem) => {
+  // Repeated servings are several passes of one activity.
+  const passed = activity && new Set(activity.passes.map((pass) => pass.activityId));
+  const passStatus = (item: StaffRsvpItem) => {
+    if (passed?.has(item.activityId))
+      return (
+        <StatusBadge tone="success">
+          {t(item.isMeal ? "rsvpMealServed" : "rsvpActivityAttended")}
+        </StatusBadge>
+      );
+    return passed && item.passDue ? <StatusBadge>{t("rsvpNoPass")}</StatusBadge> : undefined;
+  };
+
+  const answerCell = (item: StaffRsvpItem) => {
     const previous = item.answer;
     if (!canManage || item.locked)
       return (
@@ -125,6 +133,7 @@ export function RsvpSection({ userId }: { userId: number }) {
             href={null}
             title={item.name}
             subtitle={formatUserDate(item.date, language)}
+            status={passStatus(item)}
             actions={<div className="w-36 text-sm sm:w-48">{answerCell(item)}</div>}
           />
         ))}

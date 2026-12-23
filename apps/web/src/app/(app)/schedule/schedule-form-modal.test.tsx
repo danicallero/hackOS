@@ -559,7 +559,7 @@ describe("ScheduleFormModal grouped rows", () => {
     await click(choice("scheduled"));
     expect(publishAt()).not.toBeNull();
     expect(
-      element<HTMLInputElement>('#schedule-view-publishing input[type="time"]').value,
+      element<HTMLInputElement>('#schedule-view-publishing input[data-part="time"]').value,
     ).not.toBe("");
     expect(row("publishing").textContent).toContain("scheduleVisibilityScheduled");
     await click(choice("shown"));

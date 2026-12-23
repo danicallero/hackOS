@@ -100,18 +100,6 @@ describe("transitions leave from every state the plan allows", () => {
 });
 
 describe("who is called next (H29, H30)", () => {
-  it("calls a higher-priority team before an earlier one", async () => {
-    const first = await enqueueRepo(challengeId, (await createRepoWithTeam()).repoId, 1);
-    const second = await enqueueRepo(challengeId, (await createRepoWithTeam()).repoId, 2);
-    await pool.query(`UPDATE queue_entries SET priority = 5 WHERE id = $1`, [second]);
-    await pool.query(`UPDATE room_queue_state SET max_in_waiting_area = 1 WHERE room_id = $1`, [
-      roomId,
-    ]);
-    expect((await post(`/api/queue/rooms/${roomId}/call-next`)).statusCode).toBe(200);
-    expect((await getEntry(second)).status).toBe("called");
-    expect((await getEntry(first)).status).toBe("waiting");
-  });
-
   it("never calls a project again for a challenge once its sibling entry was evaluated", async () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);

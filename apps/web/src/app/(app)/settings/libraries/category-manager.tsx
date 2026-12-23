@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
+import { LibraryDuplicates } from "@/components/common/library-duplicates";
 import { MergeDialog } from "@/components/common/merge-dialog";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useHeldList } from "@/hooks/use-held-list";
@@ -91,7 +92,8 @@ export function CategoryManager() {
       setDeleting(null);
   }
   const merge = useLibraryMerge(
-    all,
+    "/api/helpdesk/topics",
+    data,
     async (targetId, sourceIds) => {
       await api.post(`/api/helpdesk/topics/${targetId}/merge`, { sourceIds });
       expireServerStatePrefix(["helpdesk", "topics"]);
@@ -131,13 +133,14 @@ export function CategoryManager() {
         count={held.items.length}
         selection={merge.toolbar}
       />
+      <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !error} />
       <LibraryTable
         label={t("categoriesTab")}
         columns={columns}
         selection={merge.table}
         entries={held.items}
         getName={(row) => row.name}
-        loading={loading}
+        loading={loading || merge.duplicates.loading}
         search={search}
         onClearSearch={() => setSearch("")}
         error={error}
