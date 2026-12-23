@@ -409,6 +409,43 @@ Subject, preheader, escaping and action URLs are preserved.
 These are transactional messages: campaign tracking and unsubscribe controls
 from marketing templates do not belong in this shared wrapper.
 
+`apps/api/test/notifications/transactional-mail.test.ts` records every template
+in the three languages byte for byte. After an intended copy or theme change, or
+a new template, update the record in the same commit:
+`pnpm --filter @hackos/api exec vitest run test/notifications/transactional-mail.test.ts -u`.
+
+### Rich body for campaign mail (H52, #1420)
+
+`renderRichEmail({ subject, preheader, body }, language)` in
+`notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
+template, inside the same wrapper. Nothing sends it yet.
+
+`body` is an `EmailDocument` (`packages/shared/src/email-document.ts`): blocks
+with meaning and no HTML, classes or styles. The renderer validates it again and
+throws when it is not valid, wherever it was stored.
+
+| Block | Fields |
+|---|---|
+| `paragraph` | `content` |
+| `heading` | `level` 2 or 3, `content`. The subject is the only first-level heading |
+| `list` | `ordered`, `items`; an item has `content` and optional nested `lists`, three levels in all |
+| `image` | `src`, `alt` (required, not blank), optional `width` up to the 520px column |
+| `button` | `label`, `href`; looks like the button of transactional mail |
+
+`content` is a sequence of `text` (with `bold` and `italic`), `link` and `break`.
+Text holds no line breaks, tabs or other control characters.
+
+- **Addresses:** absolute `http`, `https` or `mailto` to one address for links and
+  buttons, `http` or `https` for images. Addresses with credentials, spaces or
+  invisible characters are refused. The schema does not check where an image is
+  hosted; whoever stores the document does.
+- **Limits:** `EMAIL_DOCUMENT_LIMITS`. The whole document is at most 40,000
+  characters as JSON, because Gmail cuts messages over about 102 KB of HTML.
+- **Dark mode:** the wrapper's existing rules cover text, links and buttons. The
+  renderer adds no other color, so it needs no rule of its own.
+- **Plain text:** links as `label (address)`, buttons as `label: address`, images
+  as `[alternative text]`, lists with their markers and indentation.
+
 Account-setup emails (H9/H10) identify the staff member sending or resending
 access and the configured event. They explain how to complete account creation
 without mentioning passwords, list the explicitly assigned roles (singular or
