@@ -1,5 +1,8 @@
 import type { CampaignRenderOutput } from "@hackos/shared/campaign-render";
 
+/** Frames per second of every video, and so the moments the lab can hold. */
+export const VIDEO_FPS = 30;
+
 export interface EngineJob {
   /** A folder holding the composition as `index.html`; the engine may write inside it. */
   projectDir: string;

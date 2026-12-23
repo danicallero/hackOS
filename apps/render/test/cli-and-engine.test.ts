@@ -64,6 +64,8 @@ describe("hyperframesArgs", () => {
       join("/work/.render-1", "render.mp4"),
       "--format",
       "mp4",
+      "--fps",
+      "30",
       "--quality",
       "looks",
       "--workers",
