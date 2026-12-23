@@ -794,6 +794,19 @@ function DeadArrows() {
   );
 }
 
+function ArrowsOnly() {
+  const { t } = useLocale();
+  return (
+    <>
+      <span className="type-meta tabular-nums">
+        {t("rangeOfTotal", { start: 751, end: 800, total: 2339 })}
+      </span>
+      <Button variant="outline">{t("previous")}</Button>
+      <Button variant="outline">{t("next")}</Button>
+    </>
+  );
+}
+
 function LastPage({ steady = false }: { steady?: boolean }) {
   return (
     <div className="w-full">
@@ -854,6 +867,12 @@ export const RANGE_PAGER_DOC: ComponentDoc = {
       why: "dsRulePagerSteadyWhy",
       do: { text: "dsRulePagerSteadyDo", demo: <LastPage steady /> },
       dont: { text: "dsRulePagerSteadyDont", demo: <LastPage /> },
+    },
+    {
+      rule: "dsRulePagerJump",
+      why: "dsRulePagerJumpWhy",
+      do: { text: "dsRulePagerJumpDo", demo: <PagerDemo start={750} pageSize={50} total={2339} /> },
+      dont: { text: "dsRulePagerJumpDont", demo: <ArrowsOnly /> },
     },
     {
       rule: "dsRulePagerShort",

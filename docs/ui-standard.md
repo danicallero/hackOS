@@ -188,7 +188,8 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", "Page 1 of N"
+  with the number typed to go to that page, and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
 - `DataTable` requires `label`, which names the list for a screen reader, and
   `empty`, which names what is missing.
@@ -213,7 +214,13 @@ set, goes to a `SidePanelEditor`.
 Text cells commit with Enter or blur, confirm with one toast and its Undo, and
 revert with Escape (`InlineTextCell`); selects save on selection
 (`InlineSelectCell`). A blank required or invalid value keeps the field open with
-its `FieldError` floating under the cell, so the row keeps its height. Moving with
+its `FieldError` floating under the cell, so the row keeps its height. Every state
+is drawn on the cell's own box by `styles/cells.css` (`.cell-control` closed,
+`.cell-editor` open), 1 px inside the cell so no scroll container cuts it. A
+one-line field is exactly its cell and grows over the next ones only while its
+text does not fit. A cut text shows whole in a tooltip through `titleWhenCut`;
+a text that fits has none. `e2e/browser/editable-cell-states.spec.ts` measures
+the box and the text. Moving with
 Tab or the arrows opens the text it reaches; menus, dialogs and dates only take
 focus. Every cell with a typed value builds on `useInlineCell` and
 `InlineCellEditor`. Escape inside an editor in a panel cancels the editor, not the
@@ -285,7 +292,8 @@ entry, so the phone's back button returns to the list.
 - In a table the status has its own left-aligned column, one per cell. In rows
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
   in a table's phone rows it joins the facts under the name.
-- The neutral tone has no icon and muted text. Static metadata is plain text.
+- The neutral tone has no icon and muted text, unless its domain gives one. A state
+  somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 
@@ -300,7 +308,8 @@ entry, so the phone's back button returns to the list.
   its row with `InlineTextForm` (contact note, stand tag label), and a picker
   opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
-  list.
+  list. One save, in the footer, sends every field in one request; the record's
+  status goes in `state`. `check:patterns` refuses a second save inside.
 - `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
 - `AlertModal` for an irreversible action, naming the target and the
   consequence, with Cancel focused. A reversible one runs at once with Undo

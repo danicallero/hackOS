@@ -5,7 +5,7 @@ import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { editableTableControlProps } from "@/components/common/editable-table-grid";
-import { BARE_FIELD, ChoiceRow, FieldRow, Row, RowGroup } from "@/components/common/form-rows";
+import { ChoiceRow, FieldRow, Row, RowGroup } from "@/components/common/form-rows";
 import { MobileRow } from "@/components/common/mobile-row";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SegmentedControl } from "@/components/common/segmented-control";
@@ -544,8 +544,8 @@ function SelectRow({
 }) {
   return (
     <FieldRow id={id} label={label} required>
-      <Select value={value} disabled={disabled} onValueChange={onChange}>
-        <SelectTrigger id={id} className={BARE_FIELD}>
+      <Select bare value={value} disabled={disabled} onValueChange={onChange}>
+        <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

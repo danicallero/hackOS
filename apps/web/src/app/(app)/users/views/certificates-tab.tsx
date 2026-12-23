@@ -29,7 +29,7 @@ import {
 } from "@/lib/certificates";
 import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
-import { personAttendanceHref } from "@/lib/logistics";
+import { personCertificatesHref } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 
 const personName = (person: CertificateParticipant) =>
@@ -237,9 +237,9 @@ export function AttendanceCertificatesTab() {
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}
-        getRowHref={(p) => personAttendanceHref(p.userId)}
+        getRowHref={(p) => personCertificatesHref(p.userId)}
         renderMobileRow={(p) => (
-          <MobileLinkRow title={personName(p)} href={personAttendanceHref(p.userId)}>
+          <MobileLinkRow title={personName(p)} href={personCertificatesHref(p.userId)}>
             {p.universityName && <span>{p.universityName}</span>}
             <span className="tabular-nums">
               {t("certificateMeasuredHours")}: {p.eligibility.hours}

@@ -46,6 +46,8 @@ export interface CompanyPendingInput {
   canPublish: boolean;
   /** Null with no hour to book and no talk. */
   talks: { slot: SponsorSlot | null; activity: { id: number } | null }[] | null;
+  /** Without one, a talk with no hour is not something the company can finish. */
+  hourToGive: boolean;
   merchCount: number;
   /** Null unless the viewer may offer help (H61). */
   helper: { published: boolean } | null;
@@ -78,15 +80,18 @@ function challengeItem(
 
 function talkItem(
   talks: NonNullable<CompanyPendingInput["talks"]>,
+  hourToGive: boolean,
   href: string,
   dueDate: string | null,
 ): PendingItem {
   const missing = talks.length === 0 ? "sponsorBookHour" : null;
-  const unplaced = talks.some((talk) => talk.slot === null);
+  const unplaced = hourToGive && talks.some((talk) => talk.slot === null);
   const untitled = talks.some((talk) => talk.activity === null);
-  const status: MessageKey =
-    missing ?? (unplaced ? "companyTalkPlace" : untitled ? "companyTalkFill" : "sponsorTalkReady");
-  const done = status === "sponsorTalkReady";
+  const settled = talks.some((talk) => talk.slot !== null) ? "sponsorTalkReady" : "sponsorNoHour";
+  const todo: MessageKey | null =
+    missing ?? (unplaced ? "companyTalkPlace" : untitled ? "companyTalkFill" : null);
+  const status = todo ?? settled;
+  const done = todo === null;
   return {
     key: "talk",
     group: "talk",
@@ -108,7 +113,8 @@ export function companyPending(input: CompanyPendingInput): PendingItem[] {
   const items: PendingItem[] = input.challenges.map((challenge) =>
     challengeItem(challenge, input.canPublish, input.dueDate.challenges),
   );
-  if (input.talks) items.push(talkItem(input.talks, input.hrefs.talks, input.dueDate.schedule));
+  if (input.talks)
+    items.push(talkItem(input.talks, input.hourToGive, input.hrefs.talks, input.dueDate.schedule));
   const hasMerch = input.merchCount > 0;
   items.push({
     key: "merch",

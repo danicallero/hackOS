@@ -104,6 +104,9 @@ for (const path of roots.flatMap(files)) {
       labels.set(text(element, "htmlFor"), element);
   for (const element of elements) {
     if (!CONTROLS.test(tagOf(element))) continue;
+    if (has(element, "noneLabel") && attribute(element, "aria-required")?.initializer === undefined)
+      if (has(element, "aria-required"))
+        report(element, "a field that offers an empty answer (noneLabel) is not required");
     const label = labels.get(text(element, "id"));
     if (!label) continue;
     const marked = has(label, "required");

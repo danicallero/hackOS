@@ -41,8 +41,8 @@ const FOLDED_ROWS = 3;
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 
 /** Bleeds 6px so the value stays on the column's text edge in every state. */
-const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
-const VALUE_CONTROL = cn(
+export const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
+export const VALUE_CONTROL = cn(
   "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm hover:bg-row-hover",
   VALUE_BLEED,
 );
@@ -229,7 +229,7 @@ function useImmediateSave<T>(
 }
 
 /** The pencil sits where a list shows its caret, so an editable value never depends on hover. */
-function ValueTrigger({
+export function ValueTrigger({
   children,
   pending,
   ...props
@@ -294,7 +294,7 @@ export function SelectProperty({
             className={cn(
               VALUE_CONTROL,
               attachedTrigger,
-              "max-w-none items-start border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control",
+              "max-w-none items-start border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control [&>svg:last-child]:mt-0.5",
             )}
           >
             <SelectValue placeholder={t("notSet")}>{current}</SelectValue>

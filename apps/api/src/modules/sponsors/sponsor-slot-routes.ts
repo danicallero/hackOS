@@ -1,6 +1,6 @@
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { FastifyInstance, preHandlerHookHandler } from "fastify";
+import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -14,6 +14,7 @@ import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
 import { scheduleBody } from "../logistics/schemas.js";
 import {
+  enterpriseAccessFor,
   enterpriseAccessPolicy,
   requireEnterpriseAccess,
   requireSponsorPortalAccess,
@@ -62,6 +63,14 @@ const activityBody = z
 function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();
   return userId;
+}
+
+/** H68: whoever assigns the slots places a company's talk without spending its claims. */
+async function assignsAsStaff(request: FastifyRequest): Promise<boolean> {
+  return (
+    enterpriseAccessFor(request) === "admin" &&
+    (await userHasCapability(getRequestAuthorizationContext(request), CAPABILITIES.SCHEDULE_MANAGE))
+  );
 }
 
 const requireSharedActivities: preHandlerHookHandler = async (request) => {
@@ -156,10 +165,16 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List every company's slots and activities",
         description:
-          "The organisation's view of the viewed edition: every slot with its holder and content, every company's activities, placed or not, each with its `enterprise`, and the `references` companies see. For `schedule:manage`, which assigns the slots, or `sponsors:manage`, which can already open each company's (H68, H69). Within the review-fixture boundary.",
+          "The organisation's view of the viewed edition: every slot with its holder and content, every company's activities, placed or not, each with its `enterprise`, and the `references` companies see. `companies` lists those whose talks the caller may write (`sponsors:manage`; empty otherwise), with the representatives who can speak, `talksLeft` and `claimsLeft`, null when the caller also holds `schedule:manage` and so assigns slots outside the cap. For `schedule:manage`, which assigns the slots, or `sponsors:manage`, which can already open each company's (H68, H69). Within the review-fixture boundary.",
       },
     },
-    async (req) => listSponsorProgramme(actor(req.userId)),
+    async (req) => {
+      const context = getRequestAuthorizationContext(req);
+      return listSponsorProgramme(actor(req.userId), {
+        editsTalks: await userHasCapability(context, CAPABILITIES.SPONSORS_MANAGE),
+        assignsSlots: await userHasCapability(context, CAPABILITIES.SCHEDULE_MANAGE),
+      });
+    },
   );
 
   typed.get(
@@ -223,7 +238,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         querystring: z.object({ enterpriseId: id.optional() }).strict(),
         summary: "List other companies' activities",
         description:
-          "Other companies' activities of the viewed edition, placed or not, with title, description, type, speaker names and `enterprise`. Without `enterpriseId` every company the caller represents is left out; with it only that one, so a representative of several companies sees the others' talks while planning for one. Representatives need the talks page to be shared; sponsor managers always can (H71).",
+          "Other companies' activities that have a slot in the viewed edition, with title, description, type, speaker names and `enterprise`. Without `enterpriseId` every company the caller represents is left out; with it only that one, so a representative of several companies sees the others' talks while planning for one. Representatives need the talks page to be shared; sponsor managers always can. One without a slot is a draft, private to its company and the organisation (H69, H71).",
       },
     },
     async (req) => listOtherCompanyActivities(actor(req.userId), req.query.enterpriseId),
@@ -238,7 +253,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         params: enterpriseParams,
         summary: "List the slots as a company sees them",
         description:
-          "Free slots and the company's own with their content; other companies' only with time, place and holder. `claimsLeft` is how many more the company may claim. `references` are the items staff marked to show as context, such as meals (H68).",
+          "Free slots and the company's own with their content; other companies' only with time, place and holder. `claimsLeft` is how many more the company may claim and `talksLeft` how many more activities it may create. `references` are the items staff marked to show as context, such as meals (H68).",
       },
     },
     async (req) => listSlotsForEnterprise(req.params.id),
@@ -254,11 +269,17 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         body: z.object({ activityId: z.number().int().positive().optional() }).strict().nullish(),
         summary: "Claim a slot",
         description:
-          "One company wins each slot, optionally placing an activity in it. 409 when it is taken, the company reached its limit or the activity is in another slot (H68).",
+          "One company wins each slot, optionally placing an activity in it. 409 when it is taken, the company reached its limit or the activity is in another slot (H68). The limit does not bind a caller holding both `sponsors:manage` and `schedule:manage`.",
       },
     },
     async (req) =>
-      claimSlot(actor(req.userId), req.params.id, req.params.scheduleId, req.body?.activityId),
+      claimSlot(
+        actor(req.userId),
+        req.params.id,
+        req.params.scheduleId,
+        req.body?.activityId,
+        await assignsAsStaff(req),
+      ),
   );
 
   typed.put(
@@ -317,10 +338,11 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         body: activityBody,
         summary: "Create an activity",
         description:
-          "The company's talk or activity. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). Speakers with an account must belong to the company.",
+          "The company's talk or activity. Without `scheduleId` it is a draft: it takes no slot, spends no claim and only the company and the organisation read it. Drafts included, a company has at most as many activities as slots it can hold, its claim limit plus those staff gave it: 409 `sponsor_activity_limit` past that, for staff too. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). The limit does not bind a caller holding both `sponsors:manage` and `schedule:manage`. Speakers with an account must belong to the company.",
       },
     },
-    async (req) => createActivity(actor(req.userId), req.params.id, req.body),
+    async (req) =>
+      createActivity(actor(req.userId), req.params.id, req.body, await assignsAsStaff(req)),
   );
 
   typed.patch(
@@ -333,11 +355,17 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         body: activityBody.partial(),
         summary: "Edit an activity",
         description:
-          "Applied directly, and to the schedule item while placed (H69). `scheduleId` moves it to another slot in the same step: the new one is claimed and the old one released, or neither changes (409 when taken). Publication, audiences and scanning are not accepted.",
+          "Applied directly, and to the schedule item while placed (H69). `scheduleId` gives a draft its slot, or moves it to another one in the same step: the new one is claimed and the old one released, or neither changes (409 when taken or, for a draft, when the company has no claims left). Publication, audiences and scanning are not accepted.",
       },
     },
     async (req) =>
-      updateActivity(actor(req.userId), req.params.id, req.params.activityId, req.body),
+      updateActivity(
+        actor(req.userId),
+        req.params.id,
+        req.params.activityId,
+        req.body,
+        await assignsAsStaff(req),
+      ),
   );
 
   typed.delete(

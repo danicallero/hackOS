@@ -59,7 +59,11 @@ const cellControl =
 const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
 // The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
 const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
+// Its links sit inside a table cell, not in a row.
+const rowLinkAllowlist = ["apps/web/src/app/(app)/challenges/challenge-columns.tsx"];
 const tokenRules = [
+  // docs/design-web.md: the row paints its hover over exactly its own box.
+  [/^row-link$/, "hover that bleeds past the row's hairline (list-row and row-target)"],
   [
     /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
     "z-index outside the scale (z-raised/sticky/pinned/nav/overlay/docked)",
@@ -254,6 +258,27 @@ function listWidth(file) {
     }
     return ts.forEachChild(node, holdsList) ?? false;
   };
+  // A table that is one section of a record reads at the width of the record.
+  const listIsThePage = (node, names = named, seen = new Set()) => {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "PageSection")
+      return false;
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText();
+      if (listTag.test(tag)) return true;
+      const target = names.get(tag);
+      if (target && !seen.has(target)) {
+        seen.add(target);
+        const next = moduleOf(target);
+        // A file can export the list and the record it opens; only the one drawn here counts.
+        const drawn =
+          next.source.statements.find(
+            (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === tag,
+          ) ?? next.source;
+        if (next.lists && listIsThePage(drawn, next.named, seen)) return true;
+      }
+    }
+    return ts.forEachChild(node, (child) => listIsThePage(child, names, seen)) ?? false;
+  };
   const visit = (node) => {
     if (
       ts.isJsxElement(node) &&
@@ -263,6 +288,18 @@ function listWidth(file) {
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       violations.push(`${file}:${line}: list or table capped at content width (width="workspace")`);
+    }
+    if (
+      ts.isJsxElement(node) &&
+      /width="reading"|max-w-\(--page-width-/.test(
+        node.openingElement.attributes.getText(source),
+      ) &&
+      node.children.some((child) => listIsThePage(child))
+    ) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      violations.push(
+        `${file}:${line}: list or table capped short of the page (width="workspace")`,
+      );
     }
     ts.forEachChild(node, visit);
   };
@@ -427,6 +464,53 @@ function checkRoute(page, layouts) {
   if (shown.length > 1)
     violations.push(`${page}: stacked view switchers, drawn by ${shown.join(" and ")}`);
 }
+// /design-system?view=side-panel-editor: the footer saves everything the panel shows.
+const savesByItself = /^(?:Button|SubmitButton)$/;
+// They load or upload something at once; neither saves a field of the panel.
+const ownRequest = new Set([
+  "apps/web/src/app/(app)/enterprises/logo-slot.tsx",
+  "apps/web/src/components/exports/activity-export-panel.tsx",
+]);
+function oneSave(file) {
+  if (file.startsWith(docSite)) return;
+  const { source } = moduleOf(file);
+  const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+  const buttonIn = (node, owner, seen) => {
+    const isTag = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
+    if (isTag) {
+      const tag = node.tagName.getText();
+      if (
+        savesByItself.test(tag) &&
+        (attributeOf(node, "loading") || attributeOf(node, "pending")) &&
+        !ownRequest.has(owner)
+      )
+        return owner;
+      const target = moduleOf(owner).named.get(tag);
+      if (target && !/\/components\/(?:ui|common)\//.test(target) && !seen.has(target)) {
+        seen.add(target);
+        const inside = buttonIn(moduleOf(target).source, target, seen);
+        if (inside) return inside;
+      }
+    }
+    return ts.forEachChild(node, (child) => buttonIn(child, owner, seen));
+  };
+  const visit = (node) => {
+    if (
+      ts.isJsxElement(node) &&
+      /^(?:SidePanelEditor|Modal)$/.test(node.openingElement.tagName.getText(source)) &&
+      attributeOf(node.openingElement, "footer")
+    )
+      for (const child of node.children) {
+        const owner = buttonIn(child, file, new Set());
+        if (owner)
+          violations.push(
+            `${file}:${lineOf(node)}: a second save inside the panel, in ${owner} (one Save, in the footer)`,
+          );
+      }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
 function splitViewKeepsSelection(file) {
   const source = readFileSync(file, "utf8");
   if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source))
@@ -497,6 +581,7 @@ function walk(dir) {
       scan(path);
       splitViewKeepsSelection(path);
       listWidth(path);
+      oneSave(path);
       pageStates(path);
       lostArt(path);
     }
@@ -556,6 +641,8 @@ function scan(file) {
       (has("rounded-surface") || (has("rounded-control") && has("p-[345]")))
     )
       return "hand-made box (Surface or surfaceVariants, or rows with a line between them)";
+    if (has("bg-muted\\/(?:5|[1-5]0)") && has("rounded-\\S+") && !has("border"))
+      return "fill too faint to see on a panel or card (bg-muted, or no box)";
     if (file !== timeGrid && /(?:^|[\s:])(?:divide|border|bg)-border\/\d/.test(text))
       return "second divider tone (border-border, divide-border)";
     if (!strongShadow.some((path) => file.startsWith(path)) && has("shadow-overlay"))
@@ -618,6 +705,21 @@ function scan(file) {
       endsPageForm(node)
     )
       report(node, "page form buttons on the right (FormActions, or ActionGroup with Save first)");
+    // /design-system?view=side-panel-editor: a status is an icon and a word, never in its own box.
+    if (
+      ts.isJsxElement(node) &&
+      /\bbg-/.test(attributeOf(node.openingElement, "className")?.getText(source) ?? "") &&
+      /\brounded-/.test(attributeOf(node.openingElement, "className")?.getText(source) ?? "") &&
+      node.children.some(
+        (child) =>
+          (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) &&
+          /Status(?:Badge)?$/.test(
+            (ts.isJsxElement(child) ? child.openingElement : child).tagName.getText(source),
+          ),
+      ) &&
+      !file.startsWith(docSite)
+    )
+      report(node, "box around a status (SidePanelEditor state, PageHeader state, Property)");
     // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
@@ -1021,7 +1123,11 @@ function scan(file) {
           .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
           .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
         const rule = tokenRules.find(([pattern]) => pattern.test(utility));
-        if (rule && !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)))
+        if (
+          rule &&
+          !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)) &&
+          !(rule[1].startsWith("hover that bleeds") && rowLinkAllowlist.includes(file))
+        )
           report(node, rule[1]);
       }
     }

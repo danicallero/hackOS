@@ -51,7 +51,6 @@ export function DirectoryPicker({
   onChange,
   onBlur,
   disabled,
-  allowPropose = true,
   id,
   ...aria
 }: {
@@ -60,7 +59,6 @@ export function DirectoryPicker({
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
-  allowPropose?: boolean;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -147,7 +145,6 @@ export function DirectoryPicker({
     (o) => normalizeSearchText(o.name) === normalizeSearchText(query),
   );
   const canPropose =
-    allowPropose &&
     status === "authenticated" &&
     !searchError &&
     trimmedQuery.length > 1 &&

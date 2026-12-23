@@ -620,11 +620,11 @@ export function ApplicationExportPanel({
                     const expanded = fieldSearch.trim().length > 0 || expandedGroups.has(group.key);
                     const groupId = `application-export-group-${group.key}`;
                     return (
-                      <div key={group.key} className="py-2">
-                        <div className="flex items-center gap-2">
+                      <div key={group.key}>
+                        <div className="list-row flex items-center gap-2">
                           <label
                             htmlFor={`${groupId}-select`}
-                            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-control px-2 hover:bg-row-hover"
+                            className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3"
                           >
                             <span className="relative flex shrink-0 items-center justify-center">
                               <Checkbox

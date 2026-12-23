@@ -45,20 +45,22 @@ export function LandingRow({
   trailing?: ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      className="row-link group flex min-w-0 items-center gap-(--space-within-section) py-4"
-    >
-      {leading}
-      <span className="min-w-0 flex-1">
-        <span className="block type-section-title wrap-anywhere">{title}</span>
-        <span className="text-muted-foreground line-clamp-2 text-sm wrap-anywhere">{detail}</span>
-      </span>
-      {trailing}
-      <CaretRightIcon
-        aria-hidden="true"
-        className="text-muted-foreground size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
-      />
-    </Link>
+    <div className="list-row">
+      <Link
+        href={href}
+        className="row-target group flex min-w-0 items-center gap-(--space-within-section) py-4"
+      >
+        {leading}
+        <span className="min-w-0 flex-1">
+          <span className="block type-section-title wrap-anywhere">{title}</span>
+          <span className="text-muted-foreground line-clamp-2 text-sm wrap-anywhere">{detail}</span>
+        </span>
+        {trailing}
+        <CaretRightIcon
+          aria-hidden="true"
+          className="text-muted-foreground size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+        />
+      </Link>
+    </div>
   );
 }

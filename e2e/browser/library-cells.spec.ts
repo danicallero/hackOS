@@ -8,11 +8,11 @@ test("a catalogue name is edited, explained, undone and guarded in its cell", as
   test.skip(Boolean(info.project.use.hasTouch), "Keyboard scenario");
   const server = await openCells(page, {
     url: "/settings/libraries?tab=universities",
-    list: { path: "/api/public/universities", body: (rows) => ({ universities: rows }) },
+    list: { path: "/api/universities", body: (rows) => ({ universities: rows }) },
     item: /^\/api\/universities\/(\d+)$/,
     rows: [
-      { id: 1, name: "Alpha" },
-      { id: 2, name: "Beta" },
+      { id: 1, name: "Alpha", usage: 0 },
+      { id: 2, name: "Beta", usage: 0 },
     ],
   });
   const cell = (name: string) => page.getByRole("button", { name: `Edit Name: ${name}` });

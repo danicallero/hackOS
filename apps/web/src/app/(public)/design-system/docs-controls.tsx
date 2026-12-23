@@ -639,6 +639,7 @@ export const WRITING_LANGUAGE_DOC: ComponentDoc = {
     booleanProp("modified", "dsPropWritingLanguageModified"),
     booleanProp("disabled", "dsPropDisabled"),
     prop("size", '"xs"', "dsPropWritingLanguageSize"),
+    prop("flush", '"end"', "dsPropWritingLanguageFlush"),
   ],
   guidelines: [
     {

@@ -64,6 +64,7 @@ export function PeopleTab() {
           userId={row.userId}
           name={fullName(row)}
           image={row.photoUrl}
+          enlarge="nested"
           meta={row.email}
         />
       ),

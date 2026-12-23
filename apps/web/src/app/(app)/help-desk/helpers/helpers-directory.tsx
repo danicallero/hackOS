@@ -135,6 +135,7 @@ export function HelpersDirectory({
       userId={helper.userId}
       name={helper.displayName}
       image={helper.photoUrl}
+      enlarge="nested"
       meta={helper.affiliation || helper.headline}
       presenceLabel={helper.present ? t("helpDeskPresent") : undefined}
     />

@@ -46,6 +46,7 @@ import {
   getAssignableRooms,
   getQueueGroupQueue,
   listQueueGroups,
+  minMovePosition,
   moveQueueEntry,
   type QueueGroup,
   type QueueGroupQueue,
@@ -56,6 +57,9 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { PositionEditor } from "./position-editor";
+
+/** The API lands anything past the end on the last place. */
+const LAST_POSITION = 1_000_000_000;
 
 export function filterQueueEntriesBySearch(
   entries: QueueGroupQueue["entries"],
@@ -129,7 +133,7 @@ export default function QueueDetailPage() {
 
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
-    [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
+    [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED, EVENTS.QUEUE_TEAM_CALLED],
     load,
     { enabled: Number.isFinite(queueGroupId) },
   );
@@ -255,8 +259,7 @@ export default function QueueDetailPage() {
     setBusy(true);
     setSendingToEnd(entryId);
     try {
-      // The API clamps out-of-range ranks to the last position.
-      await moveQueueEntry(entryId, 1_000_000_000);
+      await moveQueueEntry(entryId, LAST_POSITION);
       await load();
       toast.success(t("queueTeamSentToEnd"), { compactTitle: t("sendToEnd") });
     } catch (err) {
@@ -274,11 +277,11 @@ export default function QueueDetailPage() {
     const to = ids.indexOf(Number(over.id));
     if (from === -1 || to === -1) return;
     const order = arrayMove(queue.entries, from, to);
-    // The API takes the final rank among waiting teams; called ones have none.
-    const rank = order.slice(0, to).filter((entry) => entry.status === "waiting").length + 1;
+    // Dropped among the teams already in the room it goes first; after the judged ones, last.
+    const position = queue.entries[to].position ?? (to < from ? 1 : LAST_POSITION);
     // The new order stays on screen while it saves; otherwise the row would jump back.
     setDroppedOrder(order.map((entry) => entry.id));
-    await moveTeam(Number(active.id), rank);
+    await moveTeam(Number(active.id), position);
     setDroppedOrder(null);
   };
 
@@ -338,6 +341,7 @@ export default function QueueDetailPage() {
                               <PositionEditor
                                 team={entry.repo_name}
                                 position={entry.position}
+                                minPosition={minMovePosition(entry, queue.firstWaitingPosition)}
                                 movable={movable}
                                 busy={busy}
                                 onMove={(position) => moveTeam(entry.id, position)}

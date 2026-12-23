@@ -253,11 +253,7 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && (
-        <div className="max-w-(--page-width-reading)">
-          <QueuesPanel />
-        </div>
-      )}
+      {tab === "queues" && <QueuesPanel />}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={roomActionHost} />
       )}

@@ -200,13 +200,13 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         params: idParam,
         summary: "Get a user's RSVPs",
         description:
-          "Staff view of the RSVPs offered to a user, same shape and eligibility as GET /api/me/rsvps. Requires meal-plans:manage.",
+          "Staff view of the RSVPs offered to a user, same shape and eligibility as GET /api/me/rsvps, named in the reader's language. Requires meal-plans:manage.",
         response: { 200: itemsResponse },
       },
     },
     async (req) => {
       await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
-      return { items: await getRsvps(pool, req.params.id) };
+      return { items: await getRsvps(pool, req.params.id, req.userId as number) };
     },
   );
 

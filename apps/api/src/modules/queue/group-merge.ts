@@ -231,7 +231,7 @@ async function assertEnterpriseChallenges(
     .map((row: { id: number }) => Number(row.id));
   if (foreign.length) {
     // Surface the database trigger's rule as a business error.
-    throw new BadRequestError("A shared queue cannot span enterprises", {
+    throw new BadRequestError("A shared queue cannot span companies", {
       enterpriseId,
       challengeIds: foreign,
     });
@@ -726,7 +726,7 @@ export async function setQueueGroupRooms(input: {
         [roomIds, enterpriseId],
       );
       if (outsidePool.length) {
-        throw new ConflictError("Room is not in this enterprise's room pool", {
+        throw new ConflictError("Room is not in this company's room pool", {
           roomIds: outsidePool.map((row: { room_id: number }) => Number(row.room_id)),
         });
       }
