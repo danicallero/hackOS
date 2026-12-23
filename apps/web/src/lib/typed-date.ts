@@ -82,8 +82,8 @@ export function parseTypedDay(raw: string, currentYear: number): string | null {
 /** 9, 930, 9:30, 9.30, 9h30, 21:30:15 or 9:30 pm. The result keeps seconds only when typed. */
 export function parseTypedTime(raw: string): string | null {
   const text = raw.trim().toLowerCase();
-  const half = /\s*([ap])\.?\s?m\.?$/.exec(text);
-  const digits = (half ? text.slice(0, half.index) : text)
+  const half = /([ap])\.?\s?m\.?$/.exec(text);
+  const digits = (half ? text.slice(0, half.index).trimEnd() : text)
     .replace(/[.,;h]/g, ":")
     .replace(/:$/, "");
   const match =

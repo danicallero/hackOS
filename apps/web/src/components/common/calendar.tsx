@@ -196,6 +196,7 @@ export function TimeList({
       <div
         ref={list}
         role="listbox"
+        tabIndex={-1}
         aria-label={t("timeLabel")}
         className="absolute inset-0 overflow-y-auto pl-2"
         onKeyDown={(event) => {
