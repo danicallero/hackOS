@@ -15,6 +15,7 @@ import { Meter } from "@/components/common/meter";
 import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
+import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenuCheckboxItem,
@@ -36,6 +37,7 @@ import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { type JudgingDemoForm, judgingDemoHref } from "@/lib/judging-demo-form";
 import { type ChallengeProgress, exportUrls, type Room, type RoomPace } from "@/lib/queue";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
@@ -67,7 +69,7 @@ export function JudgingRoomSelect({
         <SelectTrigger
           id="queue-room"
           aria-label={t("roomLabel")}
-          title={activeLabel}
+          {...titleWhenCut(activeLabel)}
           className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
         >
           <SelectValue placeholder={t("selectRoomPlaceholder")} />
@@ -185,9 +187,7 @@ export function JudgingHeaderActions({
   if (only === "menu") return menu;
   return (
     <>
-      {hasRoom && isPaused && (only !== "room" || !canPause) && (
-        <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
-      )}
+      {hasRoom && isPaused && (only !== "room" || !canPause) && <RoomStatus status="paused" />}
       {!demo && !only && <LinkButton variant="outline" {...demoLink} />}
       {!demo && hasRoom && !isPaused && (
         <Button

@@ -1,16 +1,15 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
-import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { RowStatus, StatusBadge } from "@/components/common/status-badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
@@ -255,51 +254,22 @@ export function StatsVisibility({
             {managedRoles.length === 0 ? (
               <EmptyState inline art="shield" title={t("noStatisticsRoles")} />
             ) : (
-              managedRoles.map((role) => {
-                const expanded = expandedRoles.has(role.id);
-                return (
-                  <div key={role.id}>
-                    <div className="flex min-h-12 items-center">
-                      <PlainButton
-                        type="button"
-                        className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-1 py-3 text-left hover:bg-row-hover"
-                        aria-expanded={expanded}
-                        aria-controls={`statistics-role-${role.id}`}
-                        onClick={() =>
-                          setExpandedRoles((current) => {
-                            const next = new Set(current);
-                            if (next.has(role.id)) next.delete(role.id);
-                            else next.add(role.id);
-                            return next;
-                          })
-                        }
-                      >
-                        <CaretDownIcon
-                          className={`text-muted-foreground size-4 shrink-0 ${expanded ? "rotate-180" : ""}`}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate type-subheading">{role.name}</span>
-                        <RowStatus className="sm:w-52">
-                          <StatusBadge
-                            tone={
-                              role.general_state === "allow"
-                                ? "success"
-                                : role.general_state === "deny"
-                                  ? "danger"
-                                  : "neutral"
-                            }
-                          >
-                            {t(
-                              role.general_state === "allow"
-                                ? "statisticsGeneralAllowed"
-                                : role.general_state === "deny"
-                                  ? "statisticsGeneralDenied"
-                                  : "statisticsGeneralInherited",
-                            )}
-                          </StatusBadge>
-                        </RowStatus>
-                      </PlainButton>
-                      {/* The slot stays so every row's status starts at the same edge. */}
+              managedRoles.map((role) => (
+                <Collapsible
+                  key={role.id}
+                  open={expandedRoles.has(role.id)}
+                  onOpenChange={(open) =>
+                    setExpandedRoles((current) => {
+                      const next = new Set(current);
+                      if (open) next.add(role.id);
+                      else next.delete(role.id);
+                      return next;
+                    })
+                  }
+                >
+                  <CollapsibleTrigger
+                    trailing={
+                      // The slot stays so every row's status starts at the same edge.
                       <div className="flex size-control shrink-0 items-center justify-center">
                         {role.general_state !== "allow" && (
                           <IconButton
@@ -313,58 +283,75 @@ export function StatsVisibility({
                           </IconButton>
                         )}
                       </div>
-                    </div>
-                    {expanded && (
-                      <div
-                        id={`statistics-role-${role.id}`}
-                        className="space-y-4 border-t py-4 pl-8"
+                    }
+                  >
+                    <span className="min-w-0 flex-1 truncate type-subheading text-foreground">
+                      {role.name}
+                    </span>
+                    <RowStatus className="sm:w-52">
+                      <StatusBadge
+                        tone={
+                          role.general_state === "allow"
+                            ? "success"
+                            : role.general_state === "deny"
+                              ? "danger"
+                              : "neutral"
+                        }
                       >
-                        <p className="type-meta">
-                          {t("statisticsRolePermissionHint", { position: role.position })}
-                        </p>
-                        <div className="divide-border divide-y">
-                          {panels.map((panel) => {
-                            const state =
-                              access.find(
-                                (row) => row.role_id === role.id && row.panel_key === panel,
-                              )?.state ?? "inherit";
-                            const inheritedAllow = role.general_state === "allow";
-                            return (
-                              <div
-                                key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 py-3"
-                              >
-                                <span className="min-w-0 flex-1 type-label">
-                                  {panelLabel(panel, panelLabels, language, t)}
-                                </span>
-                                <div className="flex flex-wrap items-center justify-end gap-2">
-                                  <RowStatus className="sm:w-52">
-                                    {state === "inherit" && (
-                                      <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
-                                        {t(
-                                          inheritedAllow
-                                            ? "statisticsInheritedAllow"
-                                            : "statisticsInheritedDeny",
-                                        )}
-                                      </StatusBadge>
+                        {t(
+                          role.general_state === "allow"
+                            ? "statisticsGeneralAllowed"
+                            : role.general_state === "deny"
+                              ? "statisticsGeneralDenied"
+                              : "statisticsGeneralInherited",
+                        )}
+                      </StatusBadge>
+                    </RowStatus>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-4 border-t py-4">
+                    <p className="type-meta">
+                      {t("statisticsRolePermissionHint", { position: role.position })}
+                    </p>
+                    <div className="divide-border divide-y">
+                      {panels.map((panel) => {
+                        const state =
+                          access.find((row) => row.role_id === role.id && row.panel_key === panel)
+                            ?.state ?? "inherit";
+                        const inheritedAllow = role.general_state === "allow";
+                        return (
+                          <div
+                            key={panel}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          >
+                            <span className="min-w-0 flex-1 type-label">
+                              {panelLabel(panel, panelLabels, language, t)}
+                            </span>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              <RowStatus className="sm:w-52">
+                                {state === "inherit" && (
+                                  <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
+                                    {t(
+                                      inheritedAllow
+                                        ? "statisticsInheritedAllow"
+                                        : "statisticsInheritedDeny",
                                     )}
-                                  </RowStatus>
-                                  <PermissionStateControl
-                                    label={panelLabel(panel, panelLabels, language, t)}
-                                    state={state}
-                                    disabled={pending !== null}
-                                    onChange={(next) => void setPanelState(panel, role.id, next)}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                                  </StatusBadge>
+                                )}
+                              </RowStatus>
+                              <PermissionStateControl
+                                label={panelLabel(panel, panelLabels, language, t)}
+                                state={state}
+                                disabled={pending !== null}
+                                onChange={(next) => void setPanelState(panel, role.id, next)}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              ))
             )}
           </div>
           {addableRoles.length > 0 && (

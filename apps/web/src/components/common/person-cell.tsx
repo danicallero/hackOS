@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ROW_META } from "@/components/common/data-table";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { type EnlargePhoto, UserAvatar } from "@/components/common/user-avatar";
 import { cn } from "@/lib/utils";
 
 const AVATAR = { sm: "size-7", default: "size-8", md: "size-9", lg: "size-10" } as const;
@@ -16,6 +16,7 @@ export function PersonCell({
   wrap = false,
   presenceLabel,
   avatarClassName,
+  enlarge,
 }: {
   userId: string | number;
   name: string;
@@ -28,6 +29,8 @@ export function PersonCell({
   wrap?: boolean;
   presenceLabel?: string;
   avatarClassName?: string;
+  /** `nested` when the row or a link around the cell opens the person. */
+  enlarge?: EnlargePhoto;
 }) {
   return (
     <span className={cn("flex min-w-0 items-center", size === "sm" ? "gap-2" : "gap-3")}>
@@ -37,6 +40,7 @@ export function PersonCell({
         name={name}
         image={image}
         presenceLabel={presenceLabel}
+        enlarge={enlarge}
         className={cn(AVATAR[size], avatarClassName)}
       />
       <span className="min-w-0">

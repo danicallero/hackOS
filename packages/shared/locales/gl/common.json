@@ -1,5 +1,5 @@
 {
-  "apiError_degree_in_use": "Este grao úsase en solicitudes. Consolídao noutro grao antes de eliminalo.",
+  "apiError_degree_in_use": "Este grao úsase en solicitudes. Fusiónao con outro antes de eliminalo.",
   "signOut": "Pechar sesión",
   "forgotPassword": "Esqueciches o contrasinal?",
   "checkEmail": "Revisa o teu correo",
@@ -109,10 +109,10 @@
   "apiError_rsvp_locked": "O prazo para responder rematou.",
   "apiError_not_enterprise_member": "Só as persoas da empresa poden velo.",
   "apiError_rsvp_participants_excluded": "As persoas participantes non confirman asistencia ás comidas.",
-  "apiError_meal_plan_not_eligible": "Este plan de comidas non está dispoñible para esta conta.",
+  "apiError_meal_plan_not_eligible": "As comidas non piden RSVP a esta conta.",
   "apiError_project_frozen": "Retira a entrega para editar o proxecto.",
   "apiError_project_github_required": "Vincula un repositorio de GitHub para entregar o proxecto.",
-  "apiError_not_sponsor": "Só os representantes de empresas teñen plan de comidas.",
+  "apiError_not_sponsor": "Só os representantes de empresas confirman asistencia ás comidas.",
   "apiError_meal_plan_locked": "Os cambios desta comida están pechados.",
   "apiError_removal_pin_expired": "Ese PIN de seguridade caducou. Solicita un novo.",
   "apiError_panel_locked": "O panel de xurado está bloqueado: xa se avaliou un equipo.",
@@ -143,7 +143,7 @@
   "apiError_help_request_not_claimable": "Non podes atender a túa propia solicitude.",
   "apiError_help_request_not_claimer": "Só quen atendeu esta solicitude pode liberala.",
   "apiError_help_request_not_claimed": "Só se pode marcar como resolta unha solicitude xa atendida.",
-  "apiError_topic_name_taken": "Xa existe unha categoría con este nome. Combínaas.",
+  "apiError_topic_name_taken": "Xa existe unha categoría con este nome. Fusiónaas.",
   "apiError_topic_reserved": "Outro xa está dispoñible en todas as solicitudes.",
   "apiError_topic_unknown": "Unha das categorías xa non existe. Recarga e téntao de novo.",
   "apiError_availability_overlap": "Os intervalos de dispoñibilidade non poden solaparse.",
@@ -171,6 +171,7 @@
   "apiError_sponsor_slot_not_found": "Esta hora xa non existe.",
   "apiError_sponsor_slot_taken": "Outra empresa xa reservou esta hora. Escolle outra.",
   "apiError_sponsor_slot_limit": "A túa empresa non pode reservar máis horas.",
+  "apiError_sponsor_activity_limit": "Non pode haber máis charlas que horas para reservar.",
   "apiError_sponsor_slot_not_yours": "A túa empresa non ten reservada esta hora.",
   "apiError_sponsor_slot_speaker_outside": "Os relatores con conta deben ser da túa empresa.",
   "apiError_sponsor_slot_meal": "Unha comida non pode ser un oco para patrocinadores.",
@@ -232,5 +233,7 @@
   "apiError_unsubscribe_link_invalid": "Esta ligazón de baixa non é válida. Podes desactivar o correo promocional nos teus axustes de notificacións.",
   "promotionalMail": "Correo promocional",
   "promotionalMailLabel": "Novidades e outras actividades da organización",
-  "promotionalMailHint": "Non cambia os correos sobre a túa conta, a túa solicitude ou o evento."
+  "promotionalMailHint": "Non cambia os correos sobre a túa conta, a túa solicitude ou o evento.",
+  "apiError_library_value_not_found": "Un destes valores xa non existe.",
+  "apiError_library_merge_target_selected": "Escolle un valor para conservar e polo menos outro para fusionar con el."
 }

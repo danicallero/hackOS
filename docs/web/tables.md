@@ -34,6 +34,8 @@ report the next sort to the caller instead of reordering the loaded rows, and pa
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 `RangePager` goes right after its list, as a sibling: `useSteadyPager` reads the list before it to
 keep the buttons still between pages (`e2e/browser/pager-steady.spec.ts`).
+Its page field needs a total and an API that opens any offset; never show it over a list that
+can only read forward.
 
 ## Filters
 
@@ -57,7 +59,8 @@ column selection as the table (including presence when authorized).
 Users and permission-role membership resolve the full active user directory through
 `lib/user-directory.ts`, following `/api/users` offsets in batches of 200.
 The Users table paginates the complete filtered/sorted result with a persisted
-page-size selector (25, 50, 100 or 200 rows; default 50). Changing size returns
+page-size selector (25, 50, 100 or 200 rows; default 50; hidden below 640 px, where the page
+field takes its room). Changing size returns
 to the first page;
 200 is the API batch size, not a roster limit. Joined displays date and time
 in the event zone and sorts by the full creation instant. Directory failures remain
@@ -70,5 +73,6 @@ row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merg
 delete are in the row menu; only dietary restrictions, with three languages, open an editor.
 `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
-with the owning manager: universities/degrees query the API, dietary restrictions
-filter the loaded trilingual catalog.
+with the owning manager over the loaded catalog. Catalogs whose values merge
+(universities, degrees, categories) pass `selection` from `useLibraryMerge` and open the
+shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)).

@@ -1,6 +1,5 @@
 "use client";
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
@@ -18,7 +17,6 @@ import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
-import { PlainButton } from "@/components/common/plain-button";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { RowActions } from "@/components/common/row-actions";
@@ -38,7 +36,6 @@ import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presen
 import { useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
-import { cn } from "@/lib/utils";
 import { GrantRulesPanel } from "./grant-rules-panel";
 import { deletingRoleIsReversible, userDisplayName } from "./helpers";
 import type { RoleDetailsPatch } from "./use-roles";
@@ -434,24 +431,13 @@ function CapabilityGroup({
   const [open, setOpen] = useState(true);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="flex items-center gap-1">
-        <CollapsibleTrigger asChild>
-          <PlainButton
-            type="button"
-            className="button-interaction hover:bg-row-hover flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 px-1 text-left"
-          >
-            <span className="type-label text-muted-foreground">{label}</span>
-            <CaretDownIcon
-              aria-hidden
-              className={cn(
-                "text-muted-foreground size-4 transition-transform",
-                open && "rotate-180",
-              )}
-            />
-          </PlainButton>
-        </CollapsibleTrigger>
-        <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
-      </div>
+      <CollapsibleTrigger
+        trailing={
+          <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+        }
+      >
+        {label}
+      </CollapsibleTrigger>
       <CollapsibleContent className="divide-border divide-y border-t border-border">
         {capabilities.map((cap) => {
           const state = caps[cap] ?? "inherit";
@@ -459,7 +445,7 @@ function CapabilityGroup({
           return (
             <div
               key={cap}
-              className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
+              className="list-row flex min-h-12 items-center justify-between gap-3 py-2 sm:flex-wrap"
             >
               <div className="min-w-0 flex-1 sm:basis-60">
                 <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>

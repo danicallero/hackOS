@@ -10,26 +10,15 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PlainButton } from "@/components/common/plain-button";
 import type { RowAction } from "@/components/common/row-actions";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RoomStatus } from "@/components/queue/room-status";
 import { useLocale } from "@/lib/i18n";
 import type { Room } from "@/lib/queue";
-
-function RoomStatus({ room }: { room: Room }) {
-  const { t } = useLocale();
-  return (
-    <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
-      {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
-    </StatusBadge>
-  );
-}
 
 export function RoomsTable({
   rooms,
   loading,
   error,
   onRetry,
-  emptyTitle,
-  emptyAction,
   onOpenEdit,
   onOpenDelete,
 }: {
@@ -37,20 +26,21 @@ export function RoomsTable({
   loading: boolean;
   error: unknown;
   onRetry: () => Promise<unknown>;
-  emptyTitle: string;
-  emptyAction: React.ReactNode;
-  onOpenEdit: (roomId: number) => void;
+  onOpenEdit: (room: Room) => void;
   onOpenDelete: (room: Room) => void;
 }) {
   const { t, language } = useLocale();
-  const localized = rooms.map((room) => resolveRoom(room, language));
+  const localized = rooms
+    .map((room) => resolveRoom(room, language))
+    .sort((a, b) => a.name.localeCompare(b.name, language, { numeric: true }));
+  const position = new Map(localized.map((room, index) => [room.id, index]));
   const stored = (id: number) => rooms.find((room) => room.id === id) as Room;
 
   const columns: Column<Room>[] = [
     {
       id: "name",
       header: t("columnRoom"),
-      sortValue: (room) => room.name.toLowerCase(),
+      sortValue: (room) => position.get(room.id) ?? 0,
       className: "type-row-title",
       cell: (room) => <span className="block truncate">{room.name}</span>,
     },
@@ -74,7 +64,7 @@ export function RoomsTable({
       header: t("statusColumn"),
       width: "w-28",
       sortValue: (room) => room.status,
-      cell: (room) => <RoomStatus room={room} />,
+      cell: (room) => <RoomStatus status={room.status} />,
     },
   ];
 
@@ -92,17 +82,21 @@ export function RoomsTable({
       columns={columns}
       data={localized}
       getRowId={(room) => String(room.id)}
-      onRowClick={(room) => onOpenEdit(room.id)}
+      onRowClick={(room) => onOpenEdit(stored(room.id))}
       hideConstantColumns
       loading={loading}
       error={error ? { title: t("couldNotLoadQueueSetup"), cause: error, onRetry } : undefined}
-      empty={{ title: emptyTitle, art: "list", action: emptyAction }}
+      empty={{ title: t("noRoomsConfigured"), art: "list" }}
       rowName={(room) => room.name}
       rowActions={(room) => [deleteAction(room)]}
       renderMobileRow={(room) => (
         <MobileRow
           title={
-            <PlainButton type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
+            <PlainButton
+              type="button"
+              className="text-left"
+              onClick={() => onOpenEdit(stored(room.id))}
+            >
               {room.name}
             </PlainButton>
           }
@@ -121,7 +115,7 @@ export function RoomsTable({
               {room.enterprise_name}
             </span>
           )}
-          <RoomStatus room={room} />
+          <RoomStatus status={room.status} />
         </MobileRow>
       )}
     />

@@ -215,7 +215,7 @@ describe("room view (H41)", () => {
     expect(tv.json()[0].active.status).toBe("presenting");
   });
 
-  it("counts only waiting teams for the displayed position — a called team never inflates it, nor shows one itself", async () => {
+  it("numbers the called teams first, then the queue, on every staff view (H29, H41)", async () => {
     const { roomView, queueGroupQueue } = await import("../../src/modules/queue/reads.js");
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 2 });
@@ -247,9 +247,10 @@ describe("room view (H41)", () => {
 
     const view = await roomView(roomId);
     expect(view.called).toHaveLength(1);
-    expect(view.called[0].position).toBeNull();
+    expect(view.called[0]?.position).toBe(1);
+    expect(view.firstWaitingPosition).toBe(2);
     expect(view.next.map((e: { repo_id: number; position: number | null }) => e.position)).toEqual([
-      1, 2,
+      2, 3,
     ]);
     expect(view.next.map((e: { repo_id: number }) => e.repo_id)).toEqual([waitingLow, waitingHigh]);
 
@@ -260,14 +261,15 @@ describe("room view (H41)", () => {
         e.position,
       ]),
     );
-    expect(byRepo.get(waitingLow)).toBe(1);
-    expect(byRepo.get(called)).toBeNull();
-    expect(byRepo.get(waitingHigh)).toBe(2);
+    expect(group.firstWaitingPosition).toBe(2);
+    expect(byRepo.get(called)).toBe(1);
+    expect(byRepo.get(waitingLow)).toBe(2);
+    expect(byRepo.get(waitingHigh)).toBe(3);
   });
 });
 
 describe("repo challenges list (staff team search)", () => {
-  it("shows the same waiting-only rank as every other surface, null once called", async () => {
+  it("shows the same position as every other surface, also once called (H29)", async () => {
     const { repoChallenges } = await import("../../src/modules/queue/reads.js");
     const challengeId = await createChallenge();
     const roomId = await createRoom();
@@ -287,7 +289,17 @@ describe("repo challenges list (staff team search)", () => {
 
     const rows = await repoChallenges(behindCalled);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ entry_id: behindId, status: "waiting", position: 2 });
+    expect(rows[0]).toMatchObject({
+      entry_id: behindId,
+      status: "waiting",
+      position: 3,
+      eta_minutes: 20,
+    });
+    expect((await repoChallenges(aheadOfCalled))[0]).toMatchObject({
+      status: "called",
+      position: 1,
+      eta_minutes: null,
+    });
   });
 });
 

@@ -55,7 +55,7 @@ export function EnterpriseOverview({
     enterprise.description_i18n ?? enterprise.description ?? "",
     language,
   );
-  const talkRows = talks.data?.[0] ?? [];
+  const talkRows = talks.data?.[0]?.talks ?? [];
   const talkHref = sponsorLogisticsHref("schedule", enterprise.id);
 
   // Source order is the narrow layout; `lg` moves the members to a side column.

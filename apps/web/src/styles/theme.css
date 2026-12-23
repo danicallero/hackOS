@@ -118,7 +118,7 @@
   --muted: #d3e0ef;
   --muted-foreground: color-mix(in srgb, var(--brand-ink) 72%, var(--brand-cream));
   --accent: color-mix(in srgb, var(--brand-blue) 70%, var(--brand-cream));
-  --destructive: var(--brand-red);
+  --destructive: color-mix(in srgb, var(--brand-red) 94%, var(--brand-ink));
   --border: color-mix(in srgb, var(--brand-ink) 24%, var(--brand-cream));
   --input: color-mix(in srgb, var(--foreground) 60%, var(--background));
   --ring: var(--brand-ink);
@@ -149,6 +149,7 @@
   --tv-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --tv-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --button-feedback-duration: var(--motion-instant);
+  --row-inset: 0.5rem;
   --row-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
   --row-pressed: color-mix(in srgb, var(--foreground) 12%, transparent);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
@@ -187,7 +188,7 @@
   --muted: #2a3040;
   --muted-foreground: #b1b8c5;
   --accent: color-mix(in srgb, var(--brand-blue) 18%, var(--popover));
-  --destructive: color-mix(in srgb, var(--brand-red) 45%, var(--brand-cream));
+  --destructive: color-mix(in srgb, var(--brand-red) 38%, var(--brand-cream));
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-cream));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-cream));
   /* Subtle neutral framing follows shadcn's low-contrast dark border treatment. */

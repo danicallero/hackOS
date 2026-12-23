@@ -3,6 +3,7 @@
 import { isSimpleEmail } from "@hackos/shared/forms";
 import { useEffect, useId, useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { Row, RowGroup } from "@/components/common/form-rows";
 import { SaveStatus } from "@/components/common/save-status";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -434,6 +435,9 @@ function SelectVariants() {
           </Field>
         </MatrixRow>
       ))}
+      <MatrixRow label="bare">
+        <SelectInRow bare />
+      </MatrixRow>
       <MatrixRow label="SelectGroup, SelectLabel">
         <Field label={t("colRole")} className="max-w-56">
           {({ id }) => (
@@ -483,6 +487,30 @@ function SelectGuideline({ long }: { long: boolean }) {
         </Select>
       )}
     </Field>
+  );
+}
+
+function SelectInRow({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div className="w-full">
+      <RowGroup>
+        <Row className="justify-between">
+          <Label htmlFor={id} className="font-normal">
+            {t("colRole")}
+          </Label>
+          <Select bare={bare} defaultValue="mentor">
+            <SelectTrigger id={id}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <RoleItems />
+            </SelectContent>
+          </Select>
+        </Row>
+      </RowGroup>
+    </div>
   );
 }
 
@@ -545,6 +573,7 @@ export const SELECT_DOC: ComponentDoc = {
     },
     requiredProp("SelectItem value", "string", "dsPropSelectItemValue"),
     { ...booleanProp("SelectItem disabled", "dsPropSelectItemDisabled"), fixed: true },
+    { ...booleanProp("bare", "dsPropSelectBare"), fixed: true },
     { ...booleanProp("SelectContent attached", "dsPropSelectAttached"), fixed: true },
     prop("SelectGroup / SelectLabel", "component", "dsPropSelectGroup"),
   ],
@@ -552,6 +581,10 @@ export const SELECT_DOC: ComponentDoc = {
     {
       do: { text: "dsDocSelectDo1", demo: <SelectGuideline long /> },
       dont: { text: "dsDocSelectDont1", demo: <SelectGuideline long={false} /> },
+    },
+    {
+      do: { text: "dsDocSelectDo2", demo: <SelectInRow bare /> },
+      dont: { text: "dsDocSelectDont2", demo: <SelectInRow /> },
     },
   ],
 };
@@ -643,6 +676,17 @@ function CheckboxGuideline({ label }: { label: MessageKey }) {
   return <CheckboxLine label={t(label)} defaultChecked />;
 }
 
+function AnswerGuideline({ ticked }: { ticked: boolean }) {
+  const { t } = useLocale();
+  if (ticked) return <CheckboxLine label={t("designSystemSampleMeal")} checked disabled />;
+  return (
+    <dl className="flex flex-wrap gap-x-4 text-sm">
+      <dt>{t("designSystemSampleMeal")}</dt>
+      <dd className="text-muted-foreground">{t("rsvpWillAttend")}</dd>
+    </dl>
+  );
+}
+
 export const CHECKBOX_DOC: ComponentDoc = {
   purpose: "dsDocCheckboxPurpose",
   usage: "dsDocCheckboxUsage",
@@ -682,6 +726,10 @@ export const CHECKBOX_DOC: ComponentDoc = {
         text: "dsDocCheckboxDont1",
         demo: <CheckboxGuideline label="designSystemSampleCheckboxNegative" />,
       },
+    },
+    {
+      do: { text: "dsDocCheckboxDo2", demo: <AnswerGuideline ticked={false} /> },
+      dont: { text: "dsDocCheckboxDont2", demo: <AnswerGuideline ticked /> },
     },
   ],
 };

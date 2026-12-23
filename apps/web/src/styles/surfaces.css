@@ -59,6 +59,8 @@
   &::after {
     position: absolute;
     inset: 100% 0 auto;
+    /* Under the content, so the focus ring of the page field paints over it. */
+    z-index: -1;
     height: var(--pager-edge);
     background: inherit;
     content: "";
@@ -78,6 +80,12 @@
 
 html {
   scroll-padding-block-end: calc(6rem + var(--cookie-notice-inset, 0px));
+}
+
+/* H49/H55: anything scrolled to clears the public top bar. Its height varies and is published by
+   script, after the browser has already jumped to the section in the address. */
+html:has([data-public-top-bar]) {
+  scroll-padding-block-start: var(--public-header-height, calc(4rem + 1px));
 }
 
 /* The cookie notice floats over the viewport; it publishes --cookie-notice-inset

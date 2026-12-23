@@ -109,10 +109,10 @@
   "apiError_rsvp_locked": "This RSVP is closed.",
   "apiError_not_enterprise_member": "Only the company's members can see this.",
   "apiError_rsvp_participants_excluded": "Participants do not RSVP to meals.",
-  "apiError_meal_plan_not_eligible": "This meal plan is not available for this account.",
+  "apiError_meal_plan_not_eligible": "Meals do not ask this account for an RSVP.",
   "apiError_project_frozen": "Withdraw the submission to edit the project.",
   "apiError_project_github_required": "Link a GitHub repository to submit the project.",
-  "apiError_not_sponsor": "Only sponsor representatives have a meal plan.",
+  "apiError_not_sponsor": "Only sponsor representatives RSVP to meals.",
   "apiError_meal_plan_locked": "Changes to this meal are closed.",
   "apiError_removal_pin_expired": "That security PIN has expired. Request a new one.",
   "apiError_panel_locked": "The judging panel is locked: a team has already been evaluated.",
@@ -171,6 +171,7 @@
   "apiError_sponsor_slot_not_found": "This time no longer exists.",
   "apiError_sponsor_slot_taken": "Another company already booked this time. Pick another.",
   "apiError_sponsor_slot_limit": "Your company cannot book more times.",
+  "apiError_sponsor_activity_limit": "There can't be more talks than times to book.",
   "apiError_sponsor_slot_not_yours": "Your company has not booked this time.",
   "apiError_sponsor_slot_speaker_outside": "Speakers with an account must belong to your company.",
   "apiError_sponsor_slot_meal": "A meal cannot be a sponsor slot.",
@@ -232,5 +233,7 @@
   "apiError_unsubscribe_link_invalid": "This unsubscribe link isn't valid. You can turn promotional email off in your notification settings.",
   "promotionalMail": "Promotional email",
   "promotionalMailLabel": "News and other activities from the organizers",
-  "promotionalMailHint": "This does not change email about your account, your application or the event."
+  "promotionalMailHint": "This does not change email about your account, your application or the event.",
+  "apiError_library_value_not_found": "One of these values no longer exists.",
+  "apiError_library_merge_target_selected": "Choose one value to keep and at least one other to merge into it."
 }

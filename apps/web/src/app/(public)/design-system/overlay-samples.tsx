@@ -23,12 +23,14 @@ export function DrawnDialog({
   confirm,
   destructive = false,
   fields = [],
+  children,
 }: {
   title: string;
   description?: string;
   confirm: string;
   destructive?: boolean;
   fields?: readonly string[];
+  children?: ReactNode;
 }) {
   const { t } = useLocale();
   return (
@@ -45,6 +47,7 @@ export function DrawnDialog({
           <Input tabIndex={-1} aria-label={field} />
         </div>
       ))}
+      {children}
       <div className="flex justify-end gap-2">
         <Button variant="outline">{t("cancel")}</Button>
         <Button variant={destructive ? "destructive" : "default"}>{confirm}</Button>
@@ -55,11 +58,13 @@ export function DrawnDialog({
 
 export function DrawnPanel({
   title,
+  state,
   confirm,
   cancel = true,
   children,
 }: {
   title: string;
+  state?: ReactNode;
   confirm: string;
   cancel?: boolean;
   children: ReactNode;
@@ -67,9 +72,10 @@ export function DrawnPanel({
   const { t } = useLocale();
   return (
     <Drawn className={overlayVariants({ elevation: "modal" })}>
-      <p className="type-section-title border-b px-(--inset-overlay) py-(--inset-surface)">
-        {title}
-      </p>
+      <div className="flex items-center gap-3 border-b px-(--inset-overlay) py-(--inset-surface)">
+        <p className="type-section-title">{title}</p>
+        {state}
+      </div>
       <div className="space-y-4 p-(--inset-overlay)">{children}</div>
       <div className="flex justify-end gap-2 border-t px-(--inset-overlay) py-(--inset-surface)">
         {cancel && <Button variant="outline">{t("cancel")}</Button>}

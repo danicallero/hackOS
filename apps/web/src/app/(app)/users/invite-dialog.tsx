@@ -381,6 +381,7 @@ export function InviteUserDialog({
                 aria-describedby={enterprisesError ? "invite-enterprises-error" : undefined}
                 {...problemProps("enterprise")}
                 placeholder={t("selectEnterprisePlaceholder")}
+                noneLabel={sponsorOnly ? undefined : t("noEnterpriseAssigned")}
               />
               {problemText("enterprise")}
               {enterpriseId && <p className="type-meta">{t("sponsorRoleAutomatic")}</p>}
@@ -412,14 +413,14 @@ export function InviteUserDialog({
                 <Label htmlFor="invite-form">{t("lateFormLabel")}</Label>
                 <EntityCombobox
                   id="invite-form"
-                  options={[{ id: "", name: t("lateFormPlaceholder") }, ...forms]}
+                  options={forms}
                   value={enterpriseId ? "" : applicationId}
                   onChange={(value) => setApplicationId(value)}
                   getId={(form) => form.id}
                   getLabel={(form) => form.name}
                   disabled={Boolean(enterpriseId) || formsLoading || formsError !== null}
                   aria-describedby={formsError ? "invite-forms-error" : undefined}
-                  placeholder={t("lateFormPlaceholder")}
+                  noneLabel={t("lateFormPlaceholder")}
                 />
                 {formsError && (
                   <OptionLoadError

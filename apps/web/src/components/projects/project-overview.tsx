@@ -175,7 +175,7 @@ function ProjectFacts({
         >
           <RowList>
             {project.challenges.map((challenge) => (
-              <div key={challenge.id} className="space-y-2 py-3 text-sm">
+              <div key={challenge.id} className="list-row space-y-2 py-3 text-sm">
                 <Link
                   href={`/challenge/${challenge.id}`}
                   className="type-row-title block wrap-anywhere hover:underline"

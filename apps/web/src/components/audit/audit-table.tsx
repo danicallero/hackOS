@@ -24,6 +24,7 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
+import { titleWhenCut } from "@/lib/title-when-cut";
 
 function AuditMobileRow({ row }: { row: AuditRow }) {
   const { t, language } = useLocale();
@@ -96,7 +97,7 @@ function useAuditColumns(): Column<AuditRow>[] {
           <div className="min-w-0 space-y-1">
             <span className="type-label">{getActionLabel(r.action, t)}</span>
             {fields && (
-              <p {...ROW_META} title={fields}>
+              <p {...ROW_META} {...titleWhenCut(fields)}>
                 {fields}
               </p>
             )}
