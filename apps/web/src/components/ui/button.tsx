@@ -17,7 +17,7 @@ const buttonVariants = cva(
         destructive: "button-destructive",
         outline: "button-outline",
         ghost: "button-ghost",
-        link: "button-link",
+        link: "button-link border-0",
       },
       size: {
         default: "h-control px-5 py-2 has-[>svg:first-child]:pl-4",

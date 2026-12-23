@@ -40,6 +40,7 @@ import {
 } from "@/components/common/time-grid";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { Surface } from "@/components/ui/surface";
@@ -1961,14 +1962,14 @@ function DisclosureSample({
   const [open, setOpen] = useState(initial);
   const region = useId();
   return (
-    <div className="space-y-2">
+    <Collapsible open={open} className="w-full max-w-60 space-y-2">
       <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
         {t(text)}
       </DisclosureButton>
-      <div id={region} hidden={!open}>
+      <CollapsibleContent id={region}>
         <Input aria-label={t("name")} />
-      </div>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

@@ -262,7 +262,7 @@ export function StatsVisibility({
                     <div className="flex min-h-12 items-center">
                       <PlainButton
                         type="button"
-                        className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-1 py-3 text-left hover:bg-row-hover"
+                        className="button-interaction -ms-1 flex min-h-12 min-w-0 flex-1 items-center gap-3 px-1 py-3 text-left hover:bg-row-hover"
                         aria-expanded={expanded}
                         aria-controls={`statistics-role-${role.id}`}
                         onClick={() =>
@@ -317,7 +317,7 @@ export function StatsVisibility({
                     {expanded && (
                       <div
                         id={`statistics-role-${role.id}`}
-                        className="space-y-4 border-t py-4 pl-8"
+                        className="space-y-4 border-t py-4 pl-7"
                       >
                         <p className="type-meta">
                           {t("statisticsRolePermissionHint", { position: role.position })}

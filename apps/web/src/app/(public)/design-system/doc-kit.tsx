@@ -350,7 +350,8 @@ export function Preview({ children, className }: { children: ReactNode; classNam
     <div
       data-example
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-(--inset-overlay)",
+        // Centred, a block that folds would move its own button.
+        "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-(--inset-overlay) has-data-[slot=collapsible]:items-start",
         className,
       )}
     >
@@ -460,7 +461,7 @@ export function DocSection({
 
 export function MatrixRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[8rem_1fr]">
+    <div className="grid items-center gap-x-4 gap-y-2 has-data-[slot=collapsible]:items-baseline sm:grid-cols-[8rem_1fr]">
       <span className="type-meta">{label}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-3">{children}</div>
     </div>
@@ -605,29 +606,45 @@ export function ComponentPage({
         ),
     );
   const current = parts.includes(tab) ? tab : "examples";
+  const parted = hasParts(doc);
+  const [target, setTarget] = useState<string | null>(null);
 
   useEffect(() => {
     const follow = () => {
       const id = window.location.hash.slice(1);
       const part = partOf(id);
       if (!part) return;
-      setTab(part);
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+      if (parted) setTab(part);
+      setTarget(id);
     };
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [setTab]);
+  }, [parted, setTab]);
+
+  // A hidden section cannot be scrolled to, so the jump waits for its tab to be on screen.
+  useEffect(() => {
+    if (!target || (parted && partOf(target) !== current)) return;
+    document.getElementById(target)?.scrollIntoView();
+    setTarget(null);
+  }, [target, parted, current]);
+
+  // A section left in the address would bring its own tab back on reload.
+  const choose = (part: string) => {
+    if (window.location.hash)
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setTab(part);
+  };
 
   return (
     <div className="space-y-6">
       {doc.usage && <UsageNote text={doc.usage} />}
-      {hasParts(doc) ? (
-        <Tabs value={current} onValueChange={setTab} className="gap-6">
+      {parted ? (
+        <Tabs value={current} onValueChange={choose} className="gap-6">
           <UnderlineNav<DocPart>
             label={t("designSystemParts")}
             value={current}
-            onValueChange={setTab}
+            onValueChange={choose}
             items={parts.map((part) => ({ value: part, label: t(DOC_PARTS[part].label) }))}
           />
           {parts.map((part) => (
