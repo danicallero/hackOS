@@ -37,6 +37,7 @@ import {
   type RoomView,
 } from "@/lib/queue";
 import { normalizeSearchText } from "@/lib/search-text";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 
 type TeamCandidate = { repoId: number; repoName: string };
@@ -243,11 +244,12 @@ export function TeamQueueSearch({
               <PlainButton
                 key={candidate.repoId}
                 type="button"
-                className="button-interaction hover:bg-muted focus-visible:bg-muted flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
-                title={candidate.repoName}
+                className="button-interaction flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
                 onClick={() => selectTeam(candidate)}
               >
-                <span className="min-w-0 truncate">{candidate.repoName}</span>
+                <span className="min-w-0 truncate" {...titleWhenCut(candidate.repoName)}>
+                  {candidate.repoName}
+                </span>
               </PlainButton>
             ))
           ) : (
@@ -259,7 +261,10 @@ export function TeamQueueSearch({
       {selectedTeam && (
         <div className="space-y-3" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="type-subheading min-w-0 truncate" title={selectedTeam.repoName}>
+            <h3
+              className="type-subheading min-w-0 truncate"
+              {...titleWhenCut(selectedTeam.repoName)}
+            >
               {selectedTeam.repoName}
             </h3>
             {!loading && <span className="type-meta">{t("queueTeamQueues")}</span>}
@@ -290,7 +295,7 @@ export function TeamQueueSearch({
                     <div className="min-w-0 flex-1 sm:min-w-56">
                       <p
                         className="min-w-0 truncate type-label"
-                        title={entry.queue_name ?? entry.title}
+                        {...titleWhenCut(entry.queue_name ?? entry.title)}
                       >
                         {entry.queue_name ?? entry.title}
                       </p>

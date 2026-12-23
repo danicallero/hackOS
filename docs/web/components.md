@@ -158,7 +158,7 @@ without a loading indicator. `LinkButton` is a real link that also
 blocks a disabled destination. Hover requires a fine cursor; focus uses a solid,
 offset `--ring` outline; press adds a distinct color and restrained scale.
 Reduced motion and forced colors have explicit treatments.
-Native row/cell controls use `button-interaction` to keep their specialized
+Native row controls use `button-interaction` to keep their specialized
 geometry. Wallet controls retain the official artwork and their separate badge
 sizes. Full rules and brand adaptations: [`docs/design-web.md`](../design-web.md#web-button-standard).
 

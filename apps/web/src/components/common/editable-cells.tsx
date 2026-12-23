@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { type Ref, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import {
   commitAndNavigateEditableTableCell,
   editableTableCellFocus,
@@ -8,7 +8,9 @@ import {
   editableTablePopupProps,
   handleEditableTableGridKeyDown,
 } from "@/components/common/editable-table-grid";
+import { VALUE_FIELD } from "@/components/common/inline-text-form";
 import { PlainButton } from "@/components/common/plain-button";
+import { VALUE_BLEED, VALUE_CONTROL, ValueTrigger } from "@/components/common/property-list";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -19,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { attachedTrigger } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
@@ -26,6 +29,7 @@ import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -186,45 +190,83 @@ export function useInlineCell({
   };
 }
 
-/** 24px tall with a mouse and the touch target with a finger, open or closed. */
-export const CELL_TRIGGER =
-  "button-interaction hover:bg-muted -mx-1 block rounded-control px-1 py-0.5 text-left pointer-coarse:min-h-control";
+/** H59, H72: styles/cells.css draws every state on the box of the table cell that holds it. */
+export const CELL_TRIGGER = "cell-control focus-visible:outline-none!";
 
-/** The text's own edge plus the border, so opening the editor does not move it. */
-const FLOATING_EDITOR =
-  "bg-popover border-border has-aria-invalid:border-destructive absolute inset-y-0 left-0 z-raised flex items-center rounded-control border shadow-floating";
-export const FLOATING_FIELD = "border-0 bg-transparent px-[7px] shadow-none";
+/** The frame belongs to the cell, so the field inside it draws none. */
+export const CELL_FIELD =
+  "grow self-stretch rounded-none border-0 bg-transparent! px-2 shadow-none ring-0! disabled:text-muted-foreground disabled:opacity-100 forced-colors:focus-visible:outline-none data-[size=default]:h-auto";
+
+const LIST_GAP = 4;
+
+/** Lists open under the cell's frame, and in a tall row the control ends before its cell does. */
+export function cellListOffset(control: HTMLElement | null): number {
+  const cell = control?.closest('[data-slot="table-cell"]');
+  if (!control || !cell) return LIST_GAP;
+  return cell.getBoundingClientRect().bottom - control.getBoundingClientRect().bottom + LIST_GAP;
+}
+
+function useCellFrame(line: boolean) {
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    // The frame is larger than a text of several lines: a press on it must not leave the field.
+    const keepFocus = (event: MouseEvent) => {
+      if (event.target === node) event.preventDefault();
+    };
+    node.addEventListener("mousedown", keepFocus);
+    const table = node.closest('[data-slot="table-container"]');
+    if (line && table) {
+      node.scrollIntoView({ block: "nearest", inline: "nearest" });
+      // So a field that grows with its text is never cut by the table's edge.
+      const room = table.getBoundingClientRect().right - node.getBoundingClientRect().left;
+      node.style.setProperty("--cell-room", `${room}px`);
+    }
+    return () => node.removeEventListener("mousedown", keepFocus);
+  }, [line]);
+  return frame;
+}
 
 /**
  * Holds an open editor and its error. The error floats under the field, because a cell would clip
  * it or grow the row; `framed` leaves it in the flow of a panel.
  */
 export function InlineCellEditor({
+  ref,
   error,
   errorId,
+  line = false,
   minWidth,
   framed = false,
   children,
   ...props
-}: Omit<React.ComponentProps<"div">, "className" | "style"> & {
+}: Omit<React.ComponentProps<"div">, "ref" | "className" | "style"> & {
+  ref?: Ref<HTMLDivElement | null>;
   error: string | null;
   errorId: string;
-  /** Pops over the neighbouring cells instead of clipping in a narrow column (H59). */
+  /** One line of text, which grows over the next cells while it does not fit. */
+  line?: boolean;
+  /** For fields that cannot be narrower than this. */
   minWidth?: string;
   framed?: boolean;
 }) {
+  const frame = useCellFrame(line);
+  useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(ref, () => frame.current);
   return (
     <Popover open={Boolean(error) && !framed}>
       <PopoverAnchor asChild>
         <div
           {...props}
+          ref={frame}
           data-inline-editor=""
-          className={minWidth ? FLOATING_EDITOR : "-mx-1"}
-          style={minWidth ? { width: `max(100%, ${minWidth})` } : undefined}
+          data-line={line || undefined}
+          className={framed ? VALUE_BLEED : "cell-editor"}
+          style={minWidth ? { minWidth: `max(100%, ${minWidth})` } : undefined}
         >
           {children}
           {framed && error && (
-            <FieldError id={errorId} className="mt-1 px-1">
+            <FieldError id={errorId} className="mt-1 px-1.5">
               {error}
             </FieldError>
           )}
@@ -233,6 +275,7 @@ export function InlineCellEditor({
       <PopoverContent
         role="presentation"
         align="start"
+        sideOffset={cellListOffset(frame.current)}
         hideWhenDetached
         className="w-auto max-w-64 px-2 py-1.5"
         onOpenAutoFocus={(event) => event.preventDefault()}
@@ -249,7 +292,6 @@ export function InlineTextCell({
   placeholder,
   inputPlaceholder,
   inputMode,
-  minWidth = "12rem",
   multiline = false,
   framed = false,
   maxLength,
@@ -261,8 +303,6 @@ export function InlineTextCell({
   /** An example of the format, inside the open field. */
   inputPlaceholder?: string;
   inputMode?: React.ComponentProps<"input">["inputMode"];
-  /** Of the open field, when the column is narrower. */
-  minWidth?: string;
   multiline?: boolean;
   /** For a form-like panel rather than a table cell. */
   framed?: boolean;
@@ -275,18 +315,31 @@ export function InlineTextCell({
   const focusable = { [`data-${grid}-focusable`]: "true" };
 
   if (!editor.editing) {
+    const trigger = {
+      onClick: editor.open,
+      "aria-label": `${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || t("notSet")}`,
+      onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+        handleEditableTableGridKeyDown(event, grid);
+      },
+      ...focusable,
+      [`data-${grid}-activate`]: "true",
+    };
+    if (framed)
+      return (
+        <ValueTrigger {...trigger}>
+          {multiline && value ? (
+            <span className="whitespace-pre-wrap">{value}</span>
+          ) : (
+            value || placeholder
+          )}
+        </ValueTrigger>
+      );
     return (
       <PlainButton
-        type="button"
-        onClick={editor.open}
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || t("notSet")}`}
-        onKeyDown={(event) => handleEditableTableGridKeyDown(event, grid)}
-        {...focusable}
-        {...{ [`data-${grid}-activate`]: "true" }}
-        title={multiline ? undefined : value || undefined}
+        {...trigger}
+        {...(multiline ? undefined : titleWhenCut(value))}
         className={cn(
           CELL_TRIGGER,
-          "min-h-6 w-[calc(100%+0.5rem)]",
           multiline ? "whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
           className,
         )}
@@ -325,19 +378,29 @@ export function InlineTextCell({
             const end = event.currentTarget.value.length;
             event.currentTarget.setSelectionRange(end, end);
           }}
-          className="min-h-6 resize-none px-[3px] py-px pointer-coarse:min-h-control pointer-coarse:py-[9px]"
+          className={
+            framed
+              ? cn(VALUE_FIELD, "resize-none")
+              : cn(
+                  CELL_FIELD,
+                  "block min-h-6 resize-none py-0.5 pointer-coarse:min-h-control pointer-coarse:py-2.5",
+                )
+          }
         />
       </InlineCellEditor>
     );
   }
   return (
-    <InlineCellEditor
-      error={editor.error}
-      errorId={editor.errorId}
-      framed={framed}
-      minWidth={minWidth}
-    >
-      <Input {...fieldProps} inputMode={inputMode} className={FLOATING_FIELD} />
+    <InlineCellEditor error={editor.error} errorId={editor.errorId} framed={framed} line={!framed}>
+      <Input
+        {...fieldProps}
+        inputMode={inputMode}
+        className={
+          framed
+            ? cn(VALUE_FIELD, "data-[size=default]:h-auto")
+            : cn(CELL_FIELD, "field-sizing-content")
+        }
+      />
     </InlineCellEditor>
   );
 }
@@ -398,15 +461,20 @@ export function InlineSelectCell({
     >
       <SelectTrigger
         ref={trigger}
-        size={wrap ? "content" : "default"}
+        size={wrap || framed ? "content" : "default"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? t("notSet"))}`}
         {...editableTablePopupProps(grid, { open, onOpen: () => setOpen(true) })}
         className={cn(
-          "w-full",
-          !framed && "border-0 bg-transparent px-1 shadow-none",
-          wrap && "min-h-control py-1 text-left",
+          "max-w-none border-0 bg-transparent shadow-none",
+          framed
+            ? cn(VALUE_CONTROL, attachedTrigger, "items-start")
+            : cn(
+                CELL_TRIGGER,
+                "flex w-[calc(100%+1rem)] px-2 py-0.5 ring-0! disabled:cursor-progress disabled:opacity-100 data-[size=default]:h-auto",
+                "data-[size=content]:min-h-0 data-[size=content]:py-0.5",
+              ),
           className,
         )}
       >
@@ -414,7 +482,7 @@ export function InlineSelectCell({
           {renderValue && value ? renderValue(value) : undefined}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent attached={framed} sideOffset={cellListOffset(trigger.current)}>
         {emptyLabel !== undefined && <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>}
         {options.map((option) => (
           <SelectItem key={option} value={option}>

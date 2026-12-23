@@ -797,6 +797,7 @@ export function ScheduleFormModal({
                 {t("colType")}
               </Label>
               <Select
+                bare
                 value={values.type ?? "activity"}
                 onValueChange={(type) =>
                   setValues((v) => ({
@@ -806,11 +807,7 @@ export function ScheduleFormModal({
                   }))
                 }
               >
-                <SelectTrigger
-                  id="schedule-type"
-                  aria-required
-                  className={`${BARE_FIELD} text-muted-foreground`}
-                >
+                <SelectTrigger id="schedule-type" aria-required className="text-muted-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
