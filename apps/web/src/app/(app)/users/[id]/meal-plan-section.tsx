@@ -4,27 +4,28 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useState } from "react";
-import { ActionGroup } from "@/components/common/action-group";
+import { InlineSelectCell } from "@/components/common/editable-cells";
 import { LoadFailure } from "@/components/common/load-failure";
-import { PageSection } from "@/components/common/page-section";
-import { RowStatus, StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useSavedToast } from "@/hooks/use-saved-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { apiErrorText } from "@/lib/api-error-text";
-import { formatEventDate } from "@/lib/datetime";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { MealPlan, MealPlanMeal } from "@/lib/meal-plan";
 import { useCan } from "@/lib/session";
-import { toast } from "@/lib/toast";
+import { formatUserDate } from "./shared";
+
+const GRID = "meal-plan";
+const ANSWERS = ["yes", "no"] as const;
 
 export function MealPlanSection({ userId }: { userId: number }) {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.MEAL_PLANS_MANAGE);
+  const savedToast = useSavedToast({ single: true });
   const {
     data: plan,
     error,
@@ -39,86 +40,90 @@ export function MealPlanSection({ userId }: { userId: number }) {
     [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED, EVENTS.DOMAIN_CHANGED],
     refresh,
   );
-  // Only explicit answers are sent, so saving never turns "no answer" into "not attending".
-  const [edits, setEdits] = useState<{ userId: number; meals: Record<number, boolean> }>();
-  const draft = edits?.userId === userId ? edits.meals : {};
-  const [saving, setSaving] = useState(false);
 
-  if (error && !plan && apiErrorReason(error) !== "meal_plan_not_eligible") {
+  if (error && !plan) {
+    if (apiErrorReason(error) === "meal_plan_not_eligible") return null;
     return (
-      <PageSection prominent title={t("meals")}>
+      <PageSection prominent title={t("mealPlanTitle")}>
         <LoadFailure title={t("couldNotLoadUserMealPlan")} error={error} onRetry={reload} />
       </PageSection>
     );
   }
-  if (!plan || plan.meals.length === 0) return null;
+  if (!plan)
+    return (
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={3} compact />
+        </SkeletonSection>
+      </SkeletonRegion>
+    );
+  if (plan.meals.length === 0) return null;
 
-  const editable = (meal: MealPlanMeal) => canManage && !meal.locked;
-  const edited = plan.meals.filter(
-    (m) => editable(m) && m.activityId in draft && draft[m.activityId] !== m.attending,
-  );
-  const dirty = edited.length > 0;
+  const mealName = (meal: MealPlanMeal) => pickText(meal.nameI18n, language) || meal.name;
+  const answerLabel = (attending: boolean) =>
+    attending ? t("mealWillAttend") : t("mealWillNotAttend");
 
-  async function save() {
-    if (!plan) return;
-    setSaving(true);
+  // Only the meal that changed is sent, so the ones without an answer keep having none.
+  async function save(meal: MealPlanMeal, attending: boolean) {
     try {
-      const next = await api.put<MealPlan>(`/api/users/${userId}/meal-plan`, {
-        meals: edited.map((m) => ({ activityId: m.activityId, attending: draft[m.activityId] })),
-      });
-      mutate(next);
-      setEdits(undefined);
-      toast.success(t("mealPlanSaved"), { compactTitle: t("toastSaveUserMealPlan") });
+      mutate(
+        await api.put<MealPlan>(`/api/users/${userId}/meal-plan`, {
+          meals: [{ activityId: meal.activityId, attending }],
+        }),
+      );
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveUserMealPlan")), t("toastSaveUserMealPlan"));
-    } finally {
-      setSaving(false);
+      void refresh();
+      throw err;
     }
   }
 
+  const answer = (meal: MealPlanMeal) => {
+    if (!canManage || meal.locked)
+      return (
+        <span className="flex flex-wrap items-center gap-x-3">
+          {meal.attending === null ? (
+            <span className="text-muted-foreground">{t("columnUnanswered")}</span>
+          ) : (
+            <span>{answerLabel(meal.attending)}</span>
+          )}
+          {canManage && <StatusBadge>{t("mealPlanClosed")}</StatusBadge>}
+        </span>
+      );
+    const previous = meal.attending;
+    return (
+      <InlineSelectCell
+        grid={GRID}
+        framed
+        required
+        fieldLabel={mealName(meal)}
+        value={previous === null ? null : previous ? "yes" : "no"}
+        options={[...ANSWERS]}
+        labelForOption={(value) => answerLabel(value === "yes")}
+        emptyLabel={t("columnUnanswered")}
+        errorMessage={t("couldNotSaveUserMealPlan")}
+        errorTitle={t("toastSaveUserMealPlan")}
+        onSave={async (next) => {
+          await save(meal, next === "yes");
+          savedToast(mealName(meal), previous === null ? undefined : () => save(meal, previous));
+          return true;
+        }}
+      />
+    );
+  };
+
   return (
-    <PageSection prominent title={t("meals")}>
-      <ul className="divide-y divide-border">
-        {plan.meals.map((meal) => {
-          const id = `meal-plan-${meal.activityId}`;
-          return (
-            <li key={meal.activityId} className="flex items-center gap-3 py-2">
-              <Checkbox
-                id={id}
-                checked={(draft[meal.activityId] ?? meal.attending) === true}
-                disabled={!editable(meal)}
-                onCheckedChange={(checked) =>
-                  setEdits({ userId, meals: { ...draft, [meal.activityId]: checked === true } })
-                }
-              />
-              <label htmlFor={id} className="min-w-0 flex-1 text-sm">
-                {pickText(meal.nameI18n, language) || meal.name}
-                <span className="ml-2 text-muted-foreground tabular-nums">
-                  {formatEventDate(meal.startsAt, language, "dateTime")}
-                </span>
-              </label>
-              <RowStatus>
-                {!(meal.activityId in draft) && meal.attending === null ? (
-                  <StatusBadge>{t("columnUnanswered")}</StatusBadge>
-                ) : null}
-                {meal.locked ? <StatusBadge>{t("mealPlanClosed")}</StatusBadge> : null}
-              </RowStatus>
-            </li>
-          );
-        })}
-      </ul>
-      {canManage && (
-        <ActionGroup className="pt-3">
-          <Button
-            variant="outline"
-            onClick={() => void save()}
-            disabled={!dirty || saving}
-            loading={saving}
-          >
-            {t("saveChanges")}
-          </Button>
-        </ActionGroup>
-      )}
+    <PageSection prominent title={t("mealPlanTitle")}>
+      <RowList>
+        {plan.meals.map((meal) => (
+          <PageRow
+            key={meal.activityId}
+            href={null}
+            title={mealName(meal)}
+            subtitle={formatUserDate(meal.startsAt, language)}
+            actions={<div className="w-36 text-sm sm:w-48">{answer(meal)}</div>}
+          />
+        ))}
+      </RowList>
     </PageSection>
   );
 }

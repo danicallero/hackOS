@@ -152,17 +152,19 @@ export function PresenceSection({ userId }: { userId: number }) {
       }
     >
       <div className="space-y-4">
-        <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <dt className="sr-only">{t("columnHours")}</dt>
-          <dd className="type-figure">{formatDurationMinutes(guaranteed + provisional, t)}</dd>
-          {provisional > 0 && (
-            <dd className="text-muted-foreground text-sm tabular-nums">
-              {t("presenceProvisionalTotal", {
-                duration: formatDurationMinutes(provisional, t),
-              })}
-            </dd>
-          )}
-        </dl>
+        {timeline.signals.length > 0 && (
+          <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <dt className="sr-only">{t("columnHours")}</dt>
+            <dd className="type-figure">{formatDurationMinutes(guaranteed + provisional, t)}</dd>
+            {provisional > 0 && (
+              <dd className="text-muted-foreground text-sm tabular-nums">
+                {t("presenceProvisionalTotal", {
+                  duration: formatDurationMinutes(provisional, t),
+                })}
+              </dd>
+            )}
+          </dl>
+        )}
         <PresenceTimeline
           data={timeline}
           canEdit={canEdit}

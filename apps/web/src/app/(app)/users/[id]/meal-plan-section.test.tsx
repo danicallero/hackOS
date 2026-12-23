@@ -1,8 +1,11 @@
+import { userEvent } from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MealPlan } from "@/lib/meal-plan";
 import { resetServerStateForTests } from "@/lib/server-state";
+import { toast } from "@/lib/toast";
+import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
 import { MealPlanSection } from "./meal-plan-section";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -28,7 +31,7 @@ vi.mock("@/lib/i18n", () => ({
   pickText: (text: Record<string, string> | null) => text?.en ?? "",
 }));
 vi.mock("@/lib/session", () => ({ useCan: () => mocks.canManage }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
 const PLAN: MealPlan = {
   confirmedAt: null,
@@ -57,6 +60,16 @@ const PLAN: MealPlan = {
   ],
 };
 
+stubRadixPointerMethods();
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 describe("MealPlanSection (#933)", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -83,9 +96,17 @@ describe("MealPlanSection (#933)", () => {
     });
   }
 
-  const boxes = () => [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
-  const save = () =>
-    container.querySelector<HTMLButtonElement>("button:not([role]):not([data-retry])");
+  const answers = () => [...container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')];
+  const rows = () =>
+    [...container.querySelectorAll("[data-slot=row-list] > li")].map((row) => row.textContent);
+
+  async function choose(index: number, option: string) {
+    await act(async () => userEvent.click(answers()[index]));
+    const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (candidate) => candidate.textContent === option,
+    );
+    await act(async () => userEvent.click(item as HTMLElement));
+  }
 
   it("reuses the settled meal plan on remount (#1503)", async () => {
     mocks.get.mockResolvedValue(PLAN);
@@ -94,7 +115,7 @@ describe("MealPlanSection (#933)", () => {
     root = createRoot(container);
     await render();
     expect(mocks.get).toHaveBeenCalledTimes(1);
-    expect(boxes()).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
   });
 
   it("renders nothing for a non-sponsor", async () => {
@@ -132,7 +153,7 @@ describe("MealPlanSection (#933)", () => {
     );
     expect(mocks.get).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(boxes()).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
   });
 
   it("clears the previous user's plan when the user changes", async () => {
@@ -141,68 +162,83 @@ describe("MealPlanSection (#933)", () => {
       .mockResolvedValueOnce(PLAN)
       .mockReturnValueOnce(new Promise((resolve) => (resolveNext = resolve)));
     await render(7);
-    expect(boxes()).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
     await render(8);
     expect(mocks.get).toHaveBeenLastCalledWith("/api/users/8/meal-plan", {
       signal: expect.any(AbortSignal),
     });
-    expect(boxes()).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
     await act(async () => resolveNext({ ...PLAN, meals: [PLAN.meals[0]] }));
-    expect(boxes()).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
   });
 
-  it("keeps unanswered meals unanswered and sends only explicit answers", async () => {
+  it("writes each answer out, with no ticks and no save button", async () => {
     const unanswered = { ...PLAN.meals[0], activityId: 3, attending: null };
-    mocks.get.mockResolvedValue({ ...PLAN, meals: [PLAN.meals[0], unanswered] });
-    mocks.put.mockResolvedValue({ ...PLAN, meals: [PLAN.meals[0], unanswered] });
+    mocks.get.mockResolvedValue({ ...PLAN, meals: [...PLAN.meals, unanswered] });
     await render();
-    expect(container.textContent).toContain("columnUnanswered");
-    expect(save()?.disabled).toBe(true);
+    expect(container.querySelector("h2")?.textContent).toBe("mealPlanTitle");
+    expect(container.querySelector('[role="checkbox"]')).toBeNull();
+    expect(container.textContent).not.toContain("saveChanges");
+    expect(rows()[0]).toContain("mealWillAttend");
+    expect(rows()[1]).toContain("mealWillNotAttend");
+    expect(rows()[2]).toContain("columnUnanswered");
+  });
 
-    await act(async () => boxes()[1]?.click());
-    expect(container.textContent).not.toContain("columnUnanswered");
-    await act(async () => save()?.click());
-    expect(mocks.put).toHaveBeenCalledWith("/api/users/7/meal-plan", {
+  it("saves only the meal that was answered, so the others keep having no answer", async () => {
+    const unanswered = { ...PLAN.meals[0], activityId: 3, attending: null };
+    const other = { ...unanswered, activityId: 4 };
+    mocks.get.mockResolvedValue({ ...PLAN, meals: [unanswered, other] });
+    mocks.put.mockResolvedValue({ ...PLAN, meals: [{ ...unanswered, attending: true }, other] });
+    await render();
+    await choose(0, "mealWillAttend");
+    expect(mocks.put).toHaveBeenCalledExactlyOnceWith("/api/users/7/meal-plan", {
       meals: [{ activityId: 3, attending: true }],
     });
+    expect(rows()[0]).toContain("mealWillAttend");
+    expect(rows()[1]).toContain("columnUnanswered");
+    expect(vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.undo).toBeUndefined();
   });
 
-  it("is clean again after reverting an edit", async () => {
+  it("does not offer to clear an answer, and can undo a change", async () => {
     mocks.get.mockResolvedValue(PLAN);
+    mocks.put.mockResolvedValue({ ...PLAN, meals: [{ ...PLAN.meals[0], attending: false }] });
     await render();
-    await act(async () => boxes()[0]?.click());
-    expect(save()?.disabled).toBe(false);
-    await act(async () => boxes()[0]?.click());
-    expect(save()?.disabled).toBe(true);
+    await act(async () => userEvent.click(answers()[0]));
+    expect(
+      [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent),
+    ).toEqual(["mealWillAttend", "mealWillNotAttend"]);
+    await act(async () => userEvent.keyboard("{Escape}"));
+    await choose(0, "mealWillNotAttend");
+    await act(async () => vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.undo?.());
+    expect(mocks.put.mock.calls.map(([, body]) => body)).toEqual([
+      { meals: [{ activityId: 1, attending: false }] },
+      { meals: [{ activityId: 1, attending: true }] },
+    ]);
   });
 
-  it("submits open meals only, keeping locked meals read-only", async () => {
+  it("says why an answer was refused and reads the plan again", async () => {
+    const { ApiError } = await import("@/lib/api");
     mocks.get.mockResolvedValue(PLAN);
-    mocks.put.mockResolvedValue({
-      ...PLAN,
-      meals: [{ ...PLAN.meals[0], attending: false }, PLAN.meals[1]],
-    });
+    mocks.put.mockRejectedValue(new ApiError(409, "conflict", "locked"));
     await render();
-    expect(mocks.get).toHaveBeenCalledWith("/api/users/7/meal-plan", {
-      signal: expect.any(AbortSignal),
-    });
-    expect(boxes()[1]?.disabled).toBe(true);
-    expect(save()?.disabled).toBe(true);
+    await choose(0, "mealWillNotAttend");
+    expect(toast.error).toHaveBeenCalled();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+    expect(rows()[0]).toContain("mealWillAttend");
+  });
 
-    await act(async () => boxes()[0]?.click());
-    expect(save()?.disabled).toBe(false);
-    await act(async () => save()?.click());
-
-    expect(mocks.put).toHaveBeenCalledWith("/api/users/7/meal-plan", {
-      meals: [{ activityId: 1, attending: false }],
-    });
+  it("closes only the locked meals", async () => {
+    mocks.get.mockResolvedValue(PLAN);
+    await render();
+    expect(answers()).toHaveLength(1);
+    expect(rows()[1]).toContain("mealPlanClosed");
   });
 
   it("is read-only without meal-plans:manage", async () => {
     mocks.canManage = false;
     mocks.get.mockResolvedValue(PLAN);
     await render();
-    expect(boxes().every((box) => box.disabled)).toBe(true);
-    expect(save()).toBeNull();
+    expect(answers()).toHaveLength(0);
+    expect(rows()[0]).toContain("mealWillAttend");
   });
 });
