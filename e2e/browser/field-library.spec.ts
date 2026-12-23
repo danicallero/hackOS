@@ -110,6 +110,11 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   await page.getByRole("textbox", { name: "Rename: PostgreSQL", exact: true }).fill("Postgres");
   await page.getByRole("button", { name: "Save values", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Rename: React.js", exact: true })).toBeVisible();
+  const widths = await page
+    .getByRole("textbox", { name: /^Rename: / })
+    .evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(1);
+  expect(new Set(widths).size).toBe(1);
   await page.screenshot({
     path: `artifacts/field-library/curation-${info.project.name}.png`,
     fullPage: true,

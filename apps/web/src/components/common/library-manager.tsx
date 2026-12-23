@@ -224,7 +224,7 @@ export function LibraryManager({
                 <FieldError id={`library-name-${item.id}-error`}>{t("fieldRequired")}</FieldError>
               )}
             </div>
-            <span className="type-meta shrink-0 tabular-nums">
+            <span className="type-meta min-w-28 shrink-0 text-right tabular-nums">
               {t("answersCount", { count: item.usage })}
             </span>
             <RowActions
