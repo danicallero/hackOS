@@ -291,6 +291,19 @@ export async function apiDownload(
   });
 }
 
+/** The bytes of a private file, to show it in the page. */
+export async function apiFile(path: string, caller: AbortSignal): Promise<Blob> {
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, caller, async (signal) => {
+    const res = await fetch(buildUrl(path), {
+      credentials: "include",
+      headers: editionHeaders(),
+      signal,
+    });
+    if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
+    return res.blob();
+  });
+}
+
 /** A missing or malformed report is `null`: the download itself is still usable. */
 export function parseExportFailures<T extends { total: number }>(headers: Headers): T | null {
   const raw = headers.get("x-export-file-failures");
