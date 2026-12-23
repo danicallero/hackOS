@@ -21,6 +21,13 @@ import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
 import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -67,28 +74,28 @@ function SortMenu<T>({
   if (sortable.length === 0) return null;
   return (
     <>
-      <Select
-        value={current?.id ?? DEFAULT_SORT}
-        onValueChange={(id) =>
-          onSortChange(id === DEFAULT_SORT ? [] : [{ id, dir: current?.dir ?? "asc" }])
-        }
-      >
-        <SelectTrigger
-          aria-label={t("sortOrder")}
-          className="w-(--control-height-default) shrink-0 justify-center p-0 [&>svg:last-child]:hidden"
-        >
-          <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
-        </SelectTrigger>
-        {/* Radix aligns the list with the shown value, and an icon has none. */}
-        <SelectContent align="end">
-          <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
-          {sortable.map((col) => (
-            <SelectItem key={col.id} value={col.id}>
-              {col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton variant="outline" label={t("sortOrder")}>
+            <ArrowsDownUpIcon aria-hidden="true" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup
+            value={current?.id ?? DEFAULT_SORT}
+            onValueChange={(id) =>
+              onSortChange(id === DEFAULT_SORT ? [] : [{ id, dir: current?.dir ?? "asc" }])
+            }
+          >
+            <DropdownMenuRadioItem value={DEFAULT_SORT}>{t("defaultOrder")}</DropdownMenuRadioItem>
+            {sortable.map((col) => (
+              <DropdownMenuRadioItem key={col.id} value={col.id}>
+                {col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {current && (
         <IconButton
           variant="outline"

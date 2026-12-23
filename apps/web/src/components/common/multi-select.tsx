@@ -2,7 +2,7 @@
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ComboboxAnchor, ComboboxShell, ComboboxTrigger } from "@/components/common/combobox-shell";
 import { CountChip } from "@/components/common/count-chip";
 import { PlainButton } from "@/components/common/plain-button";
@@ -12,6 +12,7 @@ import { FieldTrigger } from "@/components/ui/field-trigger";
 import { IconButton } from "@/components/ui/icon-button";
 import { OptionBox } from "@/components/ui/option-row";
 import { attachedTrigger } from "@/components/ui/surface";
+import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,23 @@ interface MultiSelectOption {
   value: string;
   label: string;
   description?: string;
+}
+
+/** One line that scrolls sideways, so choosing more never changes the field's height. */
+function ChosenValues({ className, children }: { className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEdgeFade(ref);
+  return (
+    <span
+      ref={ref}
+      className={cn(
+        "edge-fade pointer-events-none relative z-raised flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** A `plain` list with fewer options than this is read at a glance. */
@@ -138,24 +156,19 @@ export function MultiSelect({
             <div
               ref={ref}
               className={cn(
-                "relative flex min-h-control w-full min-w-0 items-center",
-                value.length > 0 && "py-1 pr-9 pl-2",
+                "relative flex h-control w-full min-w-0 items-center",
+                value.length > 0 && "pr-9 pl-1",
                 className,
               )}
             >
               {value.length > 0 && (
-                <span
-                  className={cn(
-                    "pointer-events-none relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-                    disabled && "opacity-50",
-                  )}
-                >
+                <ChosenValues className={cn(disabled && "opacity-50")}>
                   {visibleValues.map((v) => (
                     <span
                       key={v}
                       data-slot="multi-select-value"
                       // The pill takes the pointer so the row scrolls under it.
-                      className="pointer-events-auto bg-muted text-foreground inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 type-label whitespace-nowrap"
+                      className="pointer-events-auto bg-muted text-foreground inline-flex h-control-xs shrink-0 items-center gap-1 rounded-full pl-2.25 text-sm whitespace-nowrap pointer-coarse:h-9"
                     >
                       {labelOf(v)}
                       <IconButton
@@ -164,7 +177,7 @@ export function MultiSelect({
                         size="icon-xs"
                         variant="ghost"
                         onClick={() => toggle(v)}
-                        className="text-muted-foreground hover:text-foreground pointer-events-auto rounded-full"
+                        className="touch-target text-muted-foreground hover:text-foreground pointer-events-auto relative rounded-full pointer-coarse:size-9"
                       >
                         <XIcon aria-hidden="true" />
                       </IconButton>
@@ -173,7 +186,7 @@ export function MultiSelect({
                   {hiddenValueCount > 0 && (
                     <CountChip className="shrink-0">+{hiddenValueCount}</CountChip>
                   )}
-                </span>
+                </ChosenValues>
               )}
               <ComboboxTrigger asChild>
                 <FieldTrigger {...triggerProps} name={name} className="absolute inset-0 h-full">

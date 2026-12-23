@@ -294,7 +294,7 @@ export function SelectProperty({
             className={cn(
               VALUE_CONTROL,
               attachedTrigger,
-              "max-w-none items-start border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control",
+              "max-w-none items-start border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control [&>svg:last-child]:mt-0.5",
             )}
           >
             <SelectValue placeholder={t("notSet")}>{current}</SelectValue>

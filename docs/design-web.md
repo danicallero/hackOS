@@ -673,8 +673,19 @@ scroll because the dialog is short.
   does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
   `left`/`right`), never a resting `transform`: a transform makes the panel the
   containing block of its lists.
-- Every floating list opens 4 px below its field, at least as wide as it, or
-  above when there is no room below. It never covers the field.
+- Every floating list opens 4 px below its field, or above when there is no room
+  below, and never covers it. It is as wide as the field: a long option wraps
+  instead of widening it. Only a field narrower than 16rem opens a wider list.
+- `ComboboxShell` is the reference look, and `listField` (`ui/field-styles.ts`),
+  `optionRow`, `OptionBox` and `listSearch` (`ui/option-row.tsx`) hold it. An open
+  field keeps the `--ring` border, and its options' text sits under its value.
+- A `Select` inside a row that already has its frame (`FieldRow`) takes `bare`:
+  text until pointed at, focused or open, then `--row-hover`. Never remove the
+  frame with classes on `SelectTrigger`. A table cell draws its own box
+  (`cell-control`) and its list starts at the cell's edge.
+- `MultiSelect` keeps `h-control` with any number of values: they stay on one line
+  that scrolls sideways and fades at the edge.
+- An icon-only trigger is an `IconButton` with a menu, not a `Select`.
 - Lists, menus and popovers share one surface and motion (`floatingLayer` in
   `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
 - Options share one row (`components/ui/option-row.tsx`). A single choice marks
@@ -719,7 +730,7 @@ heavier rule (`TOTALS_ROW`), never in the header.
   keys each sorted heading shows its priority and a tooltip explains Shift+click;
   `aria-sort` stays on the primary key.
 - `DataTable` switches to `renderMobileRow` when its **container** is under
-  48 rem, adding a field picker and direction toggle that share the persisted
+  48 rem, adding a sort menu and direction toggle that share the persisted
   sort. A fixed-layout table keeps a minimum width (14 rem per unsized column, 9
   per percentage column) and scrolls instead of collapsing a flexible column.
   Size status columns for their longest translation.

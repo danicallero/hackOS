@@ -11,7 +11,7 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
 import { MarkdownField } from "@/components/common/markdown-field";
@@ -172,6 +172,7 @@ export function SponsorTalkPanel({
               {t("sponsorHour")}
             </Label>
             <Select
+              bare
               value={slot ? String(slot.id) : ""}
               onValueChange={(id) => {
                 set({ scheduleId: Number(id) });
@@ -182,7 +183,6 @@ export function SponsorTalkPanel({
               <SelectTrigger
                 id="talk-hour"
                 aria-required
-                className={BARE_FIELD}
                 aria-invalid={checked && !slot}
                 aria-describedby={checked && !slot ? "talk-hour-error" : undefined}
               >
@@ -233,13 +233,14 @@ export function SponsorTalkPanel({
                 {t("sponsorTalkLabel")}
               </Label>
               <Select
+                bare
                 value={activity ? String(activity.id) : NEW_TALK}
                 onValueChange={async (id) => {
                   if (!(await confirmDiscardUnsavedChanges(dirty))) return;
                   onTalk(withoutHour.find((option) => String(option.id) === id) ?? null);
                 }}
               >
-                <SelectTrigger id="talk-choice" className={`${BARE_FIELD} min-w-0`}>
+                <SelectTrigger id="talk-choice">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -284,8 +285,8 @@ export function SponsorTalkPanel({
             <Label htmlFor="talk-type" required className="font-normal">
               {t("colType")}
             </Label>
-            <Select value={values.type} onValueChange={(type) => set({ type })}>
-              <SelectTrigger id="talk-type" aria-required className={BARE_FIELD}>
+            <Select bare value={values.type} onValueChange={(type) => set({ type })}>
+              <SelectTrigger id="talk-type" aria-required>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

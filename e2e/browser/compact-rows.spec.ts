@@ -85,13 +85,13 @@ test("header actions stay on the title's row and keep their names", async ({ pag
 test("the order of a list shares the search's row and still sorts", async ({ page }) => {
   await open(page, "/enterprises");
   const toolbar = page.locator("[data-slot=list-toolbar]");
-  const order = toolbar.getByRole("combobox", { name: "Orden", exact: false });
+  const order = toolbar.getByRole("button", { name: "Ordenar", exact: true });
   await expect(order).toBeVisible();
   expect(
     Math.abs((await middle(order)) - (await middle(toolbar.getByRole("searchbox")))),
   ).toBeLessThan(4);
   await order.click();
-  await page.getByRole("option", { name: "Prioridad" }).click();
+  await page.getByRole("menuitemradio", { name: "Prioridad" }).click();
   await toolbar.getByRole("button", { name: /ascendente/i }).click();
   await expect(
     page
