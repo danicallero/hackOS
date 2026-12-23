@@ -86,7 +86,7 @@ export async function reEnter(
 
 const NO_SHOW_FROM = ["called", "in_room"];
 
-/** H34: the ladder never eliminates. */
+/** H34: the lost place is the whole penalty; `call_count` informs a manual disqualification. */
 export async function markNoShow(
   entryId: number,
   actorId: number,
@@ -156,7 +156,7 @@ export async function moveToPosition(
 
 const SKIP_FROM = ["waiting", "called"];
 
-/** No ladder penalty. */
+/** Not a no-show: `call_count` stays. */
 export async function skipToEnd(
   entryId: number,
   actorId: number,

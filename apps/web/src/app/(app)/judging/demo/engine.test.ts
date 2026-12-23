@@ -96,6 +96,15 @@ describe("queue order (H33, H34)", () => {
     expect(engine.roomView().next.at(-1)).toMatchObject({ id: 1, call_count: 1, called_at: null });
   });
 
+  it("calls a team with a no-show at the number it shows", () => {
+    engine.entryAction(1, "no-show");
+    engine.entryAction(1, "move-top");
+    expect(ids().waiting[0]).toBe(1);
+    now += MINUTE;
+    engine.entryAction(2, "bring-in");
+    expect(ids().called).toEqual([3, 1]);
+  });
+
   it("skips without a penalty and refills on the next pass", () => {
     engine.entryAction(1, "skip");
     expect(ids().called).toEqual([2]);

@@ -126,7 +126,7 @@ export function PageRow({
   subtitle?: string | null;
   live?: boolean;
   compact?: boolean;
-  /** A `StatusBadge`, in its own left-aligned column. */
+  /** A `StatusBadge`, in its own left-aligned column; under the name on a phone beside `actions`. */
   status?: ReactNode;
   trailing?: ReactNode;
   /** Controls: they sit outside the link, where `trailing` cannot hold one. */
@@ -139,22 +139,32 @@ export function PageRow({
   const content = (
     <>
       {leading}
-      <span className="min-w-0 flex-1">
-        <span className={cn("block wrap-anywhere", compact ? "text-sm" : "type-row-title")}>
-          {title}
-        </span>
-        {subtitle && (
-          <span
-            className={cn(
-              "line-clamp-2 text-sm wrap-anywhere",
-              live ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {subtitle}
+      <span
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3",
+          // A phone has no room for the name, the status column and the controls side by side.
+          actions && "max-sm:flex-col max-sm:items-stretch max-sm:gap-0",
+        )}
+      >
+        <span className="min-w-0 flex-1">
+          <span className={cn("block wrap-anywhere", compact ? "text-sm" : "type-row-title")}>
+            {title}
           </span>
+          {subtitle && (
+            <span
+              className={cn(
+                "line-clamp-2 text-sm wrap-anywhere",
+                live ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {subtitle}
+            </span>
+          )}
+        </span>
+        {status && (
+          <RowStatus className={cn("text-sm", actions && "max-sm:w-full")}>{status}</RowStatus>
         )}
       </span>
-      {status && <RowStatus className="text-sm">{status}</RowStatus>}
       {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
       {href && (
         <CaretRightIcon

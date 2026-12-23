@@ -224,14 +224,11 @@ for (const asked of [false, true]) {
             createdAt: "2026-11-01T12:00:00Z",
           },
         });
-      if (path === "/api/users/20/meal-plan")
-        return asked
-          ? route.fulfill({
-              json: {
-                meals: [],
-                cutoffHours: 24,
-                confirmedAt: null,
-                rsvps: [
+      if (path === "/api/users/20/rsvps")
+        return route.fulfill({
+          json: {
+            items: asked
+              ? [
                   {
                     activityId: 1,
                     name: "Sponsor lunch",
@@ -242,20 +239,12 @@ for (const asked of [false, true]) {
                     answer: "yes",
                     locked: false,
                     isMeal: true,
+                    passDue: false,
                   },
-                ],
-              },
-            })
-          : route.fulfill({
-              status: 403,
-              json: {
-                error: {
-                  code: "forbidden",
-                  message: "Meal plans are not offered to this person",
-                  details: { code: "meal_plan_not_eligible" },
-                },
-              },
-            });
+                ]
+              : [],
+          },
+        });
       return route.fulfill({ json: PERSON_JSON[path] ?? {} });
     });
     await page.goto("/users/20?tab=attendance");
