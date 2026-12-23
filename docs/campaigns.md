@@ -355,18 +355,38 @@ them approves or sends anything.
 
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
 campaigns a page, newest first, in two views: Active and Archived
-(`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
-the side panel, the objective in the main column. Pieces, files and deliveries
-go in that column, as sections under the objective or as views of the record.
+(`?view=archived`). `/campaigns/:id` is the campaign's page, with two views.
+Overview has the name and dates in the side panel and the objective in the main
+column, where pieces go too. Files (`?view=files`) is the campaign's library.
 
 `campaigns:write` adds New campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
 read. If someone archives a campaign while another person edits it, the save is
 refused, the text stays in the editor and Restore appears so it can be saved.
 
-There is no search: the API does not have one, and the web would only search the
-page on screen. Changes made in another browser appear when the page is opened
-again; campaigns send no realtime event.
+The list of campaigns has no search: the API does not have one, and the web would only
+search the page on screen. Changes made in another browser appear when the page is
+opened again; only a render that finishes refreshes the open library.
+
+### Files
+
+24 files a page, newest first, active ones unless the filter says otherwise. Search and
+filters (status, type, origin) run in the API. A file opens in a panel with a larger
+preview and its details: for a generated one, the piece, version, language and format.
+
+- **Previews are the files themselves**, because there are no thumbnails. In the grid an
+  image loads when it is about to be seen and a video reads only its start and its index,
+  a few MB at most. The panel plays the video by ranges. Making small versions on upload
+  is the next step if campaigns grow to hundreds of large images.
+- **A preview that fails says why.** `<img>` and `<video>` hide the answer, so the web asks
+  again and shows the reason, for example `campaign_result_not_public`.
+- **Uploads** go one at a time, with progress and cancel (`use-transfers.ts`). Type and size
+  are checked before sending. They continue while the person changes view and stop, after a
+  warning, when they leave the campaign.
+- **Selection** lasts across pages. One file is downloaded as it is, several as
+  a ZIP. The browser keeps the ZIP until it is complete, so it can be canceled and a
+  refusal can name the files at fault.
+- **Deleting** asks first. If a piece uses the file, the answer offers to archive it.
 
 ## Concurrency and retries
 
