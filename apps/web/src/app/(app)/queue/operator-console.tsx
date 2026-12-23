@@ -5,6 +5,7 @@ import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown"
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
@@ -390,6 +391,7 @@ function QueueEntryMenu({
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
+        <WarningIcon aria-hidden="true" className="size-4" />
         {t("toastMarkAbsent")}
       </DropdownMenuItem>
     </MoreMenu>
