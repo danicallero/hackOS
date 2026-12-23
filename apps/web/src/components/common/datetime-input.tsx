@@ -215,8 +215,10 @@ export function DateTimeInput({
       const input = event.currentTarget;
       if (!input.validity.customError) return;
       event.preventDefault();
-      if (input.form?.querySelector(":is(input, select, textarea):invalid") === input)
-        input.focus();
+      const firstInvalid = [...(input.form?.elements ?? [])].find(
+        (control) => "validity" in control && !(control as HTMLInputElement).validity.valid,
+      );
+      if (firstInvalid === input) input.focus();
     },
     onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.altKey && event.key === "ArrowDown") {
