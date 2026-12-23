@@ -29,7 +29,7 @@ export function useRoles() {
   const [users, setUsers] = useState<Map<number, UserListItem>>(new Map());
   const [templates, setTemplates] = useState<RoleTemplate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const loadGeneration = useRef(0);
 
   const mergeUsers = useCallback((list: UserListItem[]) => {
@@ -56,13 +56,13 @@ export function useRoles() {
       ]);
       if (generation !== loadGeneration.current) return;
       if (rolesResult.status === "fulfilled") setRoles(rolesResult.value);
-      else setLoadError(apiErrorText(rolesResult.reason, t, t("couldNotLoadRoles")));
+      else setLoadError(rolesResult.reason);
       if (templatesResult.status === "fulfilled") setTemplates(templatesResult.value);
       if (usersResult.status === "fulfilled") mergeUsers(usersResult.value.users);
-      else setLoadError(apiErrorText(usersResult.reason, t, t("couldNotLoadUsers")));
+      else setLoadError(usersResult.reason);
       setLoading(false);
     },
-    [t, mergeUsers],
+    [mergeUsers],
   );
 
   useEffect(() => {

@@ -31,7 +31,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useRsvps } from "@/hooks/use-rsvps";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
 import { getPublicEvent } from "@/lib/public-content";
@@ -48,8 +47,8 @@ export function PublicScheduleView() {
   const [items, setItems] = useState<PublicScheduleItem[] | null>(null);
   const [eventLoading, setEventLoading] = useState(true);
   const [scheduleLoading, setScheduleLoading] = useState(true);
-  const [eventError, setEventError] = useState<string | null>(null);
-  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [eventError, setEventError] = useState<unknown>(null);
+  const [scheduleError, setScheduleError] = useState<unknown>(null);
   const loadError = eventError ?? scheduleError;
   // H59 follow-up: options come from what this caller received, never a static list.
   const [segmentFilter, setSegmentFilter] = useState<Set<ViewerScheduleSegment>>(new Set());
@@ -73,11 +72,11 @@ export function PublicScheduleView() {
     try {
       setEvent(await getPublicEvent());
     } catch (error) {
-      setEventError(apiErrorText(error, t, t("publicEventUnavailable")));
+      setEventError(error);
     } finally {
       setEventLoading(false);
     }
-  }, [t]);
+  }, []);
 
   const loadSchedule = useCallback(async () => {
     setScheduleLoading(true);
@@ -87,11 +86,11 @@ export function PublicScheduleView() {
       // H50: resolved here so everything downstream keeps reading plain title/description.
       setItems(items.map((item) => ({ ...item, ...resolveScheduleText(item, language) })));
     } catch (error) {
-      setScheduleError(apiErrorText(error, t, t("couldNotLoadSchedule")));
+      setScheduleError(error);
     } finally {
       setScheduleLoading(false);
     }
-  }, [t, language]);
+  }, [language]);
 
   useEffect(() => {
     void Promise.all([loadEvent(), loadSchedule()]);

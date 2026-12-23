@@ -134,6 +134,7 @@ export function ReviewList({
           <ContextualError
             key={error.title}
             message={apiErrorText(error.cause, t, error.title)}
+            error={error.cause}
             onRetry={error.onRetry}
           />
         ),

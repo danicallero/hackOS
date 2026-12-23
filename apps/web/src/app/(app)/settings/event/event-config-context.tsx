@@ -10,7 +10,6 @@ import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { setEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
@@ -18,7 +17,7 @@ import type { EventConfig } from "@/lib/types";
 interface EventConfigContextValue {
   config: EventConfig | null;
   status: "loading" | "ready" | "error";
-  error: string | null;
+  error: unknown;
   retry: () => Promise<unknown>;
   /** So other tabs' previews stay current. */
   applyConfig: (next: EventConfig) => void;
@@ -45,15 +44,13 @@ export function EventConfigProvider({
   children: React.ReactNode;
   enabled?: boolean;
 }) {
-  const { t } = useLocale();
   const {
     data: config,
-    error: cause,
+    error,
     reload: retry,
     mutate: applyConfig,
   } = useEventSettingsResource(enabled);
-  const status = cause ? "error" : config ? "ready" : "loading";
-  const error = cause ? apiErrorText(cause, t, t("couldNotLoadEventSettings")) : null;
+  const status = error ? "error" : config ? "ready" : "loading";
 
   useEffect(() => {
     if (config) setEventTimeZone(config.timezone);

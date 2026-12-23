@@ -46,8 +46,8 @@ describe("primitives (H72, H55)", () => {
         <Alert title="a" action={<AlertAction>go</AlertAction>} onDismiss={() => {}}>
           b
         </Alert>
-        <ContextualError title="a" message="b" onRetry={async () => {}} onDismiss={() => {}} />
-        <StaleDataNotice onRetry={async () => {}} />
+        <ContextualError title="a" message="b" error={null} onRetry={async () => {}} onDismiss={() => {}} />
+        <StaleDataNotice error={null} onRetry={async () => {}} />
         <ShellBanner tone="warning" icon={<svg />} action={<AlertAction>go</AlertAction>}>
           b
         </ShellBanner>
@@ -102,7 +102,7 @@ describe("primitives (H72, H55)", () => {
   });
 
   it("keeps Retry from firing twice while retrying", () => {
-    const view = render(<ContextualError message="x" onRetry={() => {}} retrying />);
+    const view = render(<ContextualError message="x" error={new Error()} onRetry={() => {}} retrying />);
     expect(view.querySelector("button")?.disabled).toBe(true);
   });
 });

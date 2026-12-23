@@ -334,7 +334,7 @@ entry, so the phone's back button returns to the list.
 - Loading: nothing for loads under 300 ms, then skeletons; actions use the
   button's own spinner. A whole page shows a lone `Spinner` only while the
   session is checked, before there is a shape to reserve.
-- Errors show in the failed region with a translated cause and Retry (R038).
+- Errors show in the failed region with a translated cause. Pass the caught error, never its text, beside `onRetry`: the component hides Retry when trying again cannot help (R038).
   Backend text is never shown raw.
 
 ## 4. Action intention
@@ -388,7 +388,7 @@ animate on their own.
 
 ## 6. Enforced bans (`pnpm check:patterns`)
 
-In `apps/web/src/app` and domain components:
+In `apps/web/src/app` and domain components (the Retry rule also covers mobile):
 
 - `SectionCard`, `Card`, `ui/badge`, raw `ui/dialog`, raw `<table>` / `ui/table`
   outside `DataTable` and the documented grids (schedule, RSVP matrix).
@@ -438,3 +438,7 @@ In `apps/web/src/app` and domain components:
 - A section or page title with the same words as the view that opens it (`namedBy`), or
   repeated by a `CountFacts`, a heading, a label or the first column of its section.
 - A list or table capped at the content width.
+- A hand-drawn Retry in a file that never asks `canRetry` (web) or `isTransientError`
+  (mobile), and `error={new Error(…)}` beside `onRetry`. The exceptions and their reasons
+  are in the script. The types of `ContextualError`, `LoadFailure` and `PageState` also
+  reject `onRetry` without the caught error, or with its text.

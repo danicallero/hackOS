@@ -80,9 +80,9 @@ export default function MyApplicationDetailPage() {
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
   const [decisionSender, setDecisionSender] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [responseError, setResponseError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [formError, setFormError] = useState<unknown>(null);
+  const [responseError, setResponseError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [confirmationExpired, setConfirmationExpired] = useState(false);
   const confirmKeyRef = useRef<MutationKey | null>(null);
@@ -151,17 +151,10 @@ export default function MyApplicationDetailPage() {
     }
 
     const nextFormError =
-      formRes.status === "rejected" && !isNotFoundError(formRes.reason)
-        ? apiErrorText(formRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
+      formRes.status === "rejected" && !isNotFoundError(formRes.reason) ? formRes.reason : null;
     const nextResponseError =
-      respRes.status === "rejected" && !isNotFoundError(respRes.reason)
-        ? apiErrorText(respRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
-    const nextIntolerancesError =
-      intolRes.status === "rejected"
-        ? apiErrorText(intolRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
+      respRes.status === "rejected" && !isNotFoundError(respRes.reason) ? respRes.reason : null;
+    const nextIntolerancesError = intolRes.status === "rejected" ? intolRes.reason : null;
     setFormError(nextFormError);
     setResponseError(nextResponseError);
     setLoadError(
@@ -274,7 +267,11 @@ export default function MyApplicationDetailPage() {
       return false;
     }
     if (me?.emailVerified !== true) {
-      setActionError({ action: "submit", message: t("emailNotVerified") });
+      setActionError({
+        action: "submit",
+        cause: new ApiError(403, "email_not_verified", ""),
+        message: t("emailNotVerified"),
+      });
       return false;
     }
     return true;
@@ -368,11 +365,12 @@ export default function MyApplicationDetailPage() {
         if (err.code !== "validation_error") {
           setActionError({
             action: "submit",
+            cause: err,
             message: apiErrorText(err, t, t("couldNotSubmitApplication")),
           });
         }
       } else {
-        setActionError({ action: "submit", message: t("couldNotSubmitApplication") });
+        setActionError({ action: "submit", cause: err, message: t("couldNotSubmitApplication") });
       }
       throw err;
     } finally {
@@ -410,6 +408,7 @@ export default function MyApplicationDetailPage() {
       } else {
         setActionError({
           action: "confirm",
+          cause: err,
           message: apiErrorText(err, t, t("couldNotConfirmPlace")),
         });
       }
@@ -443,6 +442,7 @@ export default function MyApplicationDetailPage() {
     } catch (err) {
       setActionError({
         action: "decline",
+        cause: err,
         message: apiErrorText(err, t, t("couldNotReleasePlace")),
       });
     } finally {
@@ -454,7 +454,7 @@ export default function MyApplicationDetailPage() {
   const latestSubmit = useRef({ ready: readyToSubmit, run: submit });
   latestSubmit.current = { ready: readyToSubmit, run: submit };
 
-  async function retryAction() {
+  async function retryFailedAction() {
     if (!actionError) return;
     if (actionError.action === "save") return handleSaveDraft();
     if (actionError.action === "submit") return handleSubmit();
@@ -522,7 +522,13 @@ export default function MyApplicationDetailPage() {
         onRelease={() => setReleaseOpen(true)}
       />
 
-      {loadError && <ContextualError message={loadError} onRetry={load} />}
+      {Boolean(loadError) && (
+        <ContextualError
+          message={apiErrorText(loadError, t, t("couldNotLoadApplication"))}
+          error={loadError}
+          onRetry={load}
+        />
+      )}
 
       {joiningWaitlist && <WaitlistFormNotice />}
 
@@ -539,7 +545,7 @@ export default function MyApplicationDetailPage() {
         onConfirm={() => void handleConfirm()}
         onOpenRelease={() => setReleaseOpen(true)}
         onOpenWithdraw={() => setWithdrawOpen(true)}
-        onRetry={retryAction}
+        onRetry={retryFailedAction}
       />
 
       {submissionNotice && (joinedWaitlist ? status === "waitlist" : status !== "draft") && (
@@ -585,7 +591,11 @@ export default function MyApplicationDetailPage() {
           submitLabel={joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
           error={
             actionError && (actionError.action === "save" || actionError.action === "submit") ? (
-              <ContextualError message={actionError.message} onRetry={retryAction} />
+              <ContextualError
+                message={actionError.message}
+                error={actionError.cause}
+                onRetry={retryFailedAction}
+              />
             ) : undefined
           }
           onSave={() => void handleSaveDraft()}

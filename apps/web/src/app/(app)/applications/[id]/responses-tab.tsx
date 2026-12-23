@@ -252,6 +252,7 @@ export function ResponsesTab({
     error,
     loading,
     stale,
+    staleError,
     refetch: refetchPage,
   } = useLiveQuery(
     (signal) => listResponsePage(id, query, pageOffset, signal),
@@ -827,7 +828,7 @@ export function ResponsesTab({
       {responseMissing && !loadError && (
         <Alert onDismiss={() => setSelectedId(null)}>{t("responseLinkUnavailable")}</Alert>
       )}
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
 
       {canDecide && <SelectionStatus count={selectedIds.size} />}
       {canDecide && selectedIds.size > 0 && (

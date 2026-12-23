@@ -73,8 +73,8 @@ export function answersTooLong(panel: Question[], answers: Answers): Question[] 
 /** `QuestionField` marks its frame with the question it asks. */
 export function focusQuestion(question: Question | undefined) {
   if (!question) return;
-  document
-    .querySelector(`[data-question="${CSS.escape(question.key)}"]`)
+  [...document.querySelectorAll<HTMLElement>("[data-question]")]
+    .find((frame) => frame.dataset.question === question.key)
     ?.querySelector<HTMLElement>("input, textarea, button, [tabindex='0']")
     ?.focus();
 }

@@ -37,6 +37,7 @@ export default function RequesterPage() {
             resource.error ? apiErrorText(resource.error, t, t("helpDeskLoadError")) : undefined
           }
           back={{ href: backHref, label: t("helpDeskViewRequest") }}
+          error={resource.error}
           onRetry={resource.error ? resource.refetch : undefined}
         />
       );

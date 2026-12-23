@@ -424,7 +424,13 @@ export function ProjectEditor({
               { anchor: "project-challenges", title: t("challenges") },
             ]}
           >
-            {draft.error && <ContextualError message={draft.error} onRetry={() => draft.save()} />}
+            {draft.error && (
+              <ContextualError
+                message={draft.error.message}
+                error={draft.error.cause}
+                onRetry={() => draft.save()}
+              />
+            )}
             {error && <ContextualError message={error} />}
             {groups.map(({ section, fields, anchor, title }) => {
               const description = section?.description && pickText(section.description, language);

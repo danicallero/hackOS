@@ -3,15 +3,18 @@
 import { useState } from "react";
 import { AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import type { RetryProps as CaughtErrorProps } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
 /**
- * The reload returns its promise, or the caller says when it is running: a Retry that shows nothing
- * reads as a dead button.
+ * The caught error decides whether Retry shows (R038). The reload returns its promise, or the caller
+ * says when it is running: a Retry that shows nothing reads as a dead button.
  */
-export type RetryProps =
-  | { onRetry?: () => Promise<unknown>; retrying?: boolean }
-  | { onRetry?: () => unknown; retrying: boolean };
+export type RetryProps<E> = CaughtErrorProps<E> &
+  (
+    | { onRetry?: () => Promise<unknown>; retrying?: boolean }
+    | { onRetry?: () => unknown; retrying: boolean }
+  );
 
 export function RetryButton({
   onRetry,

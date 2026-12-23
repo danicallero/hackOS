@@ -155,6 +155,7 @@ export default function QueueOperationsPage() {
       <PageState
         title={t("couldNotLoadQueueOps")}
         description={errorText(roomViews.error, t, t("tryAgain"))}
+        error={roomViews.error}
         onRetry={() => roomViews.refetch()}
       />
     );

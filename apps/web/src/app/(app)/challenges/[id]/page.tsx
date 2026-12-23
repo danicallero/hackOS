@@ -43,6 +43,7 @@ export default function ChallengeDetailPage() {
     data: challenge,
     error,
     stale,
+    staleError,
     refetch,
   } = useLiveQuery(
     (signal) => api.get<Challenge>(`/api/challenges/${id}`, { signal }),
@@ -65,6 +66,7 @@ export default function ChallengeDetailPage() {
         title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
         description={errorMsg || t("challengeNotLoadedDesc")}
         back={{ href: backHref, label: t("challenges") }}
+        error={shownError}
         onRetry={notFound ? undefined : () => refetch()}
       />
     );
@@ -81,7 +83,7 @@ export default function ChallengeDetailPage() {
       onSaved={() => refetch()}
       renderHeader={({ preview, menuItems }) => (
         <>
-          {stale && <StaleDataNotice onRetry={() => refetch()} />}
+          {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
           <PageHeader
             context={<BackLink href={backHref} label={t("challenges")} />}
             title={title}

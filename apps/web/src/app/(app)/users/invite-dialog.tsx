@@ -22,7 +22,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
@@ -38,16 +38,17 @@ type InviteField = "email" | "enterprise" | "roles" | "uses" | "expiration";
 function OptionLoadError({
   id,
   message,
+  error,
   onRetry,
 }: {
   id: string;
   message: string;
-  /** Omitted for a failure retrying cannot fix (R038). */
-  onRetry?: () => Promise<unknown>;
+  error: unknown;
+  onRetry: () => Promise<unknown>;
 }) {
   return (
     <div id={id}>
-      <ContextualError message={message} onRetry={onRetry} />
+      <ContextualError message={message} error={error} onRetry={onRetry} />
     </div>
   );
 }
@@ -358,7 +359,8 @@ export function InviteUserDialog({
                   <OptionLoadError
                     id="invite-roles-load-error"
                     message={rolesError}
-                    onRetry={canRetry(roleError) ? () => loadRoles() : undefined}
+                    error={roleError}
+                    onRetry={() => loadRoles()}
                   />
                 )}
               </div>
@@ -386,7 +388,8 @@ export function InviteUserDialog({
                 <OptionLoadError
                   id="invite-enterprises-error"
                   message={enterprisesError}
-                  onRetry={canRetry(enterpriseError) ? () => loadEnterprises() : undefined}
+                  error={enterpriseError}
+                  onRetry={() => loadEnterprises()}
                 />
               )}
             </div>
@@ -422,7 +425,8 @@ export function InviteUserDialog({
                   <OptionLoadError
                     id="invite-forms-error"
                     message={formsError}
-                    onRetry={canRetry(formError) ? () => loadForms() : undefined}
+                    error={formError}
+                    onRetry={() => loadForms()}
                   />
                 )}
               </div>

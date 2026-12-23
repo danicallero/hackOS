@@ -258,8 +258,8 @@ export interface DataTableProps<T> {
     onClear: () => void;
     title?: string;
   };
-  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
-  error?: { title: string; cause?: unknown; onRetry?: () => Promise<unknown> };
+  /** `title` names what could not load; `cause` is the caught error, which decides Retry (R038). */
+  error?: { title: string; cause: unknown; onRetry?: () => Promise<unknown> };
   className?: string;
   /** e.g. a min width so a fixed layout scrolls instead of squeezing flexible columns. */
   tableClassName?: string;

@@ -73,12 +73,15 @@ export function ProjectChallenges({
   const title = (challenge: Challenge) => textForDisplay(challenge.title, language);
   return (
     <PageSection prominent title={t("challenges")} anchor={anchor}>
-      {Boolean(error || catalogueResource.error) && (
+      {error ? (
+        <ContextualError message={error} />
+      ) : catalogueResource.error ? (
         <ContextualError
-          message={error ?? apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
+          error={catalogueResource.error}
+          message={apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
           onRetry={catalogueResource.reload}
         />
-      )}
+      ) : null}
       <ul className="divide-y divide-border">
         {challenges.map((challenge) => (
           <li className="space-y-2 py-3" key={challenge.id}>

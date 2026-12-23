@@ -1001,7 +1001,10 @@ General conventions: [`apps/web/README.md`](../apps/web/README.md) (including it
   widget needed twice moves there, configured by props, never forked.
 - API errors are never shown verbatim: `ApiError.message` is English server copy.
   Use `apiErrorText` / `errorText` (`lib/api-error-text.ts`) with a translated
-  fallback, and offer Retry only when `canRetry` (R038).
+  fallback. Keep the caught error in state, not its text, and pass it as `error`
+  beside `onRetry` (`cause` in `DataTable`): the component offers Retry only when
+  `canRetry` (R038). An error toast takes
+  `showErrorToast(error, title, { retry })`, which applies the same rule.
 - Multilingual text fields show one writing locale at a time with the shared
   `WritingLanguageMenu`; filled locales carry a marker and the active locale a
   check. After an edit, a sparkle button beside the menu opens the translation

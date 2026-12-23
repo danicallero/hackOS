@@ -53,7 +53,7 @@ export default function SponsorFaqPage() {
 
   const [items, setItems] = useState<FaqItem[] | null>(null);
   const [draft, setDraft] = useState<FaqItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
   // Remounts the editor on discard, so row state never outlives its row.
@@ -71,9 +71,9 @@ export default function SponsorFaqPage() {
         setDraft(r.items);
       })
       .catch((err) => {
-        setError(apiErrorText(err, t, t("couldNotLoadSponsorFaq")));
+        setError(err);
       });
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     if (canManage) void load();
@@ -85,7 +85,15 @@ export default function SponsorFaqPage() {
   }, [canManage, isSponsorRep, router]);
 
   if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;
-  if (error) return <PageState title={t("sponsorFaq")} description={error} onRetry={load} />;
+  if (error)
+    return (
+      <PageState
+        title={t("sponsorFaq")}
+        description={apiErrorText(error, t, t("couldNotLoadSponsorFaq"))}
+        error={error}
+        onRetry={load}
+      />
+    );
   if (items === null)
     return (
       <PageLayout>

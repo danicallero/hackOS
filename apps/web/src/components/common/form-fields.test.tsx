@@ -29,6 +29,8 @@ vi.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  // A field that reads a catalogue stays loading: the real network would answer mid-test.
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -37,6 +39,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 const render = (node: React.ReactNode) => act(async () => root.render(node));
 const settle = () =>

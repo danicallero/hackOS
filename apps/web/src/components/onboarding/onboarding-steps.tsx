@@ -20,6 +20,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Confetti } from "@/components/common/confetti";
+import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
@@ -323,6 +324,7 @@ export function NotificationsStep(props: StepProps) {
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [email, setEmail] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -330,11 +332,11 @@ export function NotificationsStep(props: StepProps) {
       const loaded = await notificationsApi.getPreferences();
       setPrefs(loaded);
       setEmail(initialEmailChoices(loaded));
-      setError(null);
+      setLoadError(null);
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotLoadPreferencesToast")));
+      setLoadError(cause);
     }
-  }, [t]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -367,7 +369,9 @@ export function NotificationsStep(props: StepProps) {
           />
         </JourneyCard>
       ) : error ? (
-        <LoadFailure title={t("couldNotLoadPreferencesToast")} error={error} onRetry={load} />
+        <ContextualError message={error} />
+      ) : loadError ? (
+        <LoadFailure title={t("couldNotLoadPreferencesToast")} error={loadError} onRetry={load} />
       ) : (
         <Spinner className="size-5" label={t("loading")} />
       )}

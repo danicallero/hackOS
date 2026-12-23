@@ -152,12 +152,14 @@ export default function PublicChallengePage() {
       {winnersError != null && winners.length === 0 && (
         <ContextualError
           message={apiErrorText(winnersError, t, t("couldNotLoadWinners"))}
+          error={winnersError}
           onRetry={refetchWinners}
         />
       )}
       {applicationsError != null && (
         <ContextualError
           message={apiErrorText(applicationsError, t, t("couldNotLoadApplicationForms"))}
+          error={applicationsError}
           onRetry={reloadApplications}
         />
       )}

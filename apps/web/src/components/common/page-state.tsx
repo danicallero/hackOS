@@ -7,22 +7,24 @@ import { RetryButton, type RetryProps } from "@/components/common/retry-button";
 import { StateColumn } from "@/components/common/state-column";
 import { LinkButton } from "@/components/ui/link-button";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { visibleNavGroups } from "@/lib/nav";
 import { routeParent } from "@/lib/route-parent";
 import { useSessionContext } from "@/lib/session";
 
 /** docs/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
-export function PageState({
+export function PageState<E = unknown>({
   title,
   description,
   back,
+  error,
   onRetry,
   retrying,
   action,
   art = "warning",
   artVariant,
-}: RetryProps & {
+}: RetryProps<E> & {
   title: string;
   description?: string;
   /** Overrides the parent derived from the route, e.g. the tab a record was opened from. */
@@ -31,6 +33,7 @@ export function PageState({
   art?: EmptyArtKind;
   artVariant?: number;
 }) {
+  const retry = onRetry && canRetry(error) ? onRetry : undefined;
   const { t } = useLocale();
   const pathname = usePathname();
   const isVisible = useNavVisibility();
@@ -49,10 +52,10 @@ export function PageState({
         : { href: home, label: null });
   return (
     <StateColumn art={art} artVariant={artVariant} title={title} description={description}>
-      {onRetry && <RetryButton variant="default" onRetry={onRetry} retrying={retrying} />}
+      {retry && <RetryButton variant="default" onRetry={retry} retrying={retrying} />}
       {parent && (
         <LinkButton
-          variant={onRetry || action ? "outline" : "default"}
+          variant={retry || action ? "outline" : "default"}
           href={parent.href}
           data-back-link=""
         >

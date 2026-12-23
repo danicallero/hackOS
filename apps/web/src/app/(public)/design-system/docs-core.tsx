@@ -74,6 +74,7 @@ import {
   SAMPLE_ROLE_LABELS,
   type SamplePerson,
   type SampleQueueEntry,
+  UNAVAILABLE,
 } from "./samples";
 import { WindowFrame } from "./window-frame";
 
@@ -237,7 +238,11 @@ function TableStates() {
           data={failed || loading ? [] : people}
           loading={loading}
           skeletonMeta
-          error={failed ? { title: t("couldNotLoadPeople"), onRetry: retry } : undefined}
+          error={
+            failed
+              ? { title: t("couldNotLoadPeople"), cause: UNAVAILABLE, onRetry: retry }
+              : undefined
+          }
         />
       ),
     },

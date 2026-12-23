@@ -189,7 +189,7 @@ function FeedbackExamples() {
             text: "dsPrincipleFeedbackDo",
             demo: (
               <div className="h-28 w-full transform-gpu [--cookie-notice-inset:0px]">
-                <StaleDataNotice onRetry={async () => {}} />
+                <StaleDataNotice error={null} onRetry={async () => {}} />
               </div>
             ),
           },

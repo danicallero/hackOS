@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 
 export interface SamplePerson {
@@ -119,3 +120,7 @@ export const SAMPLE_ROLE_LABELS: Record<string, MessageKey> = {
   Judge: "judge",
   Sponsor: "sponsor",
 };
+
+/** One failure that offers Retry and one that does not (R038). */
+export const UNAVAILABLE = new ApiError(503, "UNAVAILABLE", "");
+export const FORBIDDEN = new ApiError(403, "FORBIDDEN", "");

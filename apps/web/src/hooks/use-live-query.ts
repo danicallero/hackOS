@@ -72,6 +72,8 @@ export function useLiveQuery<T>(
   error: unknown;
   loading: boolean;
   stale: boolean;
+  /** Why the last background refresh failed, while `stale`. */
+  staleError: unknown;
   connected: boolean;
   hasConnected: boolean;
   /** Settles when the read does, whatever its outcome, so a Retry can show it is running. */
@@ -85,7 +87,7 @@ export function useLiveQuery<T>(
   );
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(data === null);
-  const [stale, setStale] = useState(false);
+  const [staleError, setStaleError] = useState<unknown>(null);
   const staleAttemptsRef = useRef(0);
   const staleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -139,7 +141,7 @@ export function useLiveQuery<T>(
             staleAttemptsRef.current = 0;
             if (staleTimerRef.current) clearTimeout(staleTimerRef.current);
             staleTimerRef.current = null;
-            setStale(false);
+            setStaleError(null);
           }
         })
         .catch((e) => {
@@ -151,7 +153,7 @@ export function useLiveQuery<T>(
             setError(e);
           }
           if (keepsData) {
-            setStale(true);
+            setStaleError(e);
             if (staleTimerRef.current) clearTimeout(staleTimerRef.current);
             const delay = Math.min(
               STALE_BASE_DELAY_MS * 2 ** staleAttemptsRef.current,
@@ -203,7 +205,7 @@ export function useLiveQuery<T>(
     if (staleTimerRef.current) clearTimeout(staleTimerRef.current);
     staleTimerRef.current = null;
     // A new key must not inherit the previous key's stale flag.
-    setStale(false);
+    setStaleError(null);
     if (!enabled) return;
     const settled = peekServerState<T>(resourceKey);
     if (settled !== undefined) {
@@ -332,5 +334,14 @@ export function useLiveQuery<T>(
     [refetch, resourceKey],
   );
 
-  return { data, error, loading, stale, connected, hasConnected, refetch: refetchFresh };
+  return {
+    data,
+    error,
+    loading,
+    stale: staleError !== null,
+    staleError,
+    connected,
+    hasConnected,
+    refetch: refetchFresh,
+  };
 }

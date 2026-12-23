@@ -72,7 +72,9 @@ export default function CoveragePage() {
           </div>
         }
       />
-      {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
+      {resource.stale ? (
+        <StaleDataNotice error={resource.staleError} onRetry={resource.refetch} />
+      ) : null}
       {resource.error instanceof ApiError && resource.error.status === 400 ? (
         <ContextualError message={t("helpDeskCoverageTooManySlots")} />
       ) : resource.error ? (

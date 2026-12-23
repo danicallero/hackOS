@@ -21,7 +21,6 @@ import {
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { isTransientError } from "@/lib/offline-error";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
@@ -278,11 +277,7 @@ export function ManageAnnouncementsView({
               <RequestFeedback
                 loading={!editError}
                 error={editError}
-                onRetry={
-                  isTransientError(editError)
-                    ? () => setEditAttempt((current) => current + 1)
-                    : undefined
-                }
+                onRetry={() => setEditAttempt((current) => current + 1)}
               />
             )
           }

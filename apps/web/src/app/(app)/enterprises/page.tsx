@@ -108,6 +108,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
     error,
     loading,
     stale,
+    staleError,
     refetch: load,
   } = useLiveQuery(
     (signal) => fetchListResource<{ enterprises: Enterprise[] }>(enterprisesResource, signal),
@@ -253,7 +254,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
 
   return (
     <PageLayout width="workspace">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
         count={enterprises.length > 0 ? enterprises.length : undefined}

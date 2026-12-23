@@ -36,7 +36,7 @@ export function useCoordinators(scheduleId: number | undefined) {
   const { t } = useLocale();
   const [pending, setPending] = useState<PendingOwner[]>([]);
   const [saved, setSaved] = useState<ScheduleOwner[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -46,9 +46,9 @@ export function useCoordinators(scheduleId: number | undefined) {
       setSaved(r.owners);
       setError(null);
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadOwners")));
+      setError(err);
     }
-  }, [scheduleId, t]);
+  }, [scheduleId]);
 
   useEffect(() => {
     setSaved(null);
@@ -147,9 +147,14 @@ export function CoordinatorField({
 }: {
   coordinators: ReturnType<typeof useCoordinators>;
 }) {
+  const { t } = useLocale();
   if (coordinators.loading)
     return coordinators.error ? (
-      <ContextualError message={coordinators.error} onRetry={() => coordinators.reload()} />
+      <ContextualError
+        message={apiErrorText(coordinators.error, t, t("couldNotLoadOwners"))}
+        error={coordinators.error}
+        onRetry={() => coordinators.reload()}
+      />
     ) : (
       <SkeletonRegion>
         <SkeletonRows rows={2} compact />

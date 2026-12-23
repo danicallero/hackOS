@@ -20,6 +20,25 @@ const primitives = new Set([
   "side-panel-editor.tsx",
   "table-add-row.tsx",
 ]);
+// R038: Retry shows only when `canRetry` (mobile `isTransientError`) says it can help.
+const retryRoots = [...roots, "apps/mobile/app", "apps/mobile/components"];
+const retryExempt = new Set([
+  // #1014: autosave stays paused after any failed save until one succeeds.
+  "apps/web/src/app/(app)/judging/review-form.tsx",
+  // An empty result and a crashed render, not a refused request.
+  "apps/web/src/app/(app)/logistics/stats/before-panels.tsx",
+  "apps/web/src/components/layout/full-page-error.tsx",
+  // H25: a queued scan can be accepted later without changing it.
+  "apps/mobile/components/sync-queue-screen.tsx",
+  "apps/mobile/components/scanner-transaction-status.tsx",
+  // They draw the Retry that `showFailure` and `RequestFeedback` already decided.
+  "apps/mobile/components/error-toast.tsx",
+  "apps/mobile/components/status-notice.tsx",
+  // The button itself: every message that renders it asks `canRetry` first.
+  "apps/web/src/components/common/retry-button.tsx",
+  // The "don't" of the empty state: a failed read dressed as one.
+  "apps/web/src/app/(public)/design-system/docs-data.tsx",
+]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
@@ -964,6 +983,45 @@ function scan(file) {
   }
   visit(source);
 }
+/** A hand-drawn Retry, or a new Error standing in for the caught one, which always reads as transient. */
+function scanRetry(file) {
+  const text = readFileSync(file, "utf8");
+  if (!/retry/i.test(text)) return;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const decides = /\b(?:canRetry|isTransientError)\(/.test(text) || retryExempt.has(file);
+  const report = (node, rule) =>
+    violations.push(
+      `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${rule}`,
+    );
+  (function visit(node) {
+    if (
+      !decides &&
+      ts.isCallExpression(node) &&
+      node.expression.getText(source) === "t" &&
+      node.arguments[0] &&
+      ts.isStringLiteral(node.arguments[0]) &&
+      /retry$/i.test(node.arguments[0].text)
+    )
+      report(node, "Retry without canRetry/isTransientError (R038)");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "error" &&
+      /^\{\s*new Error\(/.test(node.initializer?.getText(source) ?? "") &&
+      node.parent.properties.some(
+        (other) => ts.isJsxAttribute(other) && other.name.getText(source) === "onRetry",
+      )
+    )
+      report(node, "new Error beside onRetry (pass the caught error, R038)");
+    ts.forEachChild(node, visit);
+  })(source);
+}
+function walkRetry(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkRetry(path);
+    else if (path.endsWith(".tsx") && !path.endsWith(".test.tsx")) scanRetry(path);
+  }
+}
 // H72: theme.css is the only file that holds a colour, so one edit there reaches every screen and the
 // design system alike. A canvas reads its token with getComputedStyle.
 const colourFiles = new Set([
@@ -1092,6 +1150,7 @@ function colours(dir) {
   }
 }
 for (const root of roots) walk(root);
+for (const root of retryRoots) walkRetry(root);
 colours("apps/web/src");
 colours("packages/shared/src");
 routes(appRoot, []);

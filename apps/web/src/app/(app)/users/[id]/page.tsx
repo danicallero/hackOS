@@ -171,6 +171,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
     error,
     loading,
     stale,
+    staleError,
     refetch,
   } = useLiveQuery(
     (signal) => api.get<UserDetail>(`/api/users/${userId}`, { signal }),
@@ -198,6 +199,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
         art={failed ? "warning" : "lost"}
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
+        error={error}
         onRetry={failed ? () => refetch() : undefined}
       />
     );
@@ -213,7 +215,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       backdrop={personBackdrop(userId, user.image)}
       header={
         <>
-          {stale && <StaleDataNotice onRetry={() => refetch()} />}
+          {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
           <ProfileHeader
             user={user}
             onPhotoChanged={load}

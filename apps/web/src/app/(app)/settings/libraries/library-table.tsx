@@ -75,7 +75,7 @@ export function LibraryTable<T extends { id: number }>({
   loading: boolean;
   search: string;
   onClearSearch: () => void;
-  error: string | null;
+  error: unknown;
   errorTitle: string;
   onRetry: () => Promise<unknown>;
   emptyTitle: string;

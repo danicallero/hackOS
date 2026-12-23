@@ -57,7 +57,10 @@ vi.mock("@/lib/i18n", () => ({
   LOCALE_CODES: { en: "en-US" },
   useLocale: () => ({ language: "en", t: (key: string) => key }),
 }));
-vi.mock("@/lib/api-error-text", () => ({ apiErrorText: () => "Deletion failed" }));
+vi.mock("@/lib/api-error-text", () => ({
+  apiErrorText: () => "Deletion failed",
+  canRetry: () => true,
+}));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a {...props}>{children}</a>

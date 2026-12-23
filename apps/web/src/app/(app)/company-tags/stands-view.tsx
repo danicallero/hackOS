@@ -217,7 +217,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const [stands, setStands] = useState<StandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const hasLoaded = useRef(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [bulkBusy, setBulkBusy] = useState<"generate" | "zip" | "csv" | null>(null);
   const [generated, setGenerated] = useState<string[] | null>(null);
@@ -238,10 +238,9 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       hasLoaded.current = true;
       setStands(data.stands);
     } catch (err) {
-      const message = apiErrorText(err, t, t("standsCouldNotLoad"));
-      setLoadError(message);
+      setLoadError(err);
       if (!hasLoaded.current) setStands([]);
-      toast.error(message, t("companyTags"));
+      toast.error(apiErrorText(err, t, t("standsCouldNotLoad")), t("companyTags"));
     } finally {
       setLoading(false);
     }

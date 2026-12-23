@@ -55,7 +55,7 @@ export function CertificatesPanel({
   const staff = staffUserId !== undefined;
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
   const [data, setData] = useState<CertificateOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   // Follows the interface language until the person picks one, since the
   // language can resolve after this panel mounts.
   const [picked, setLocale] = useState<Language | null>(null);
@@ -72,9 +72,9 @@ export function CertificatesPanel({
       setData(staff ? await certificatesApi.ofUser(staffUserId) : await certificatesApi.mine());
       setError(null);
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadCertificates")));
+      setError(err);
     }
-  }, [staff, staffUserId, t]);
+  }, [staff, staffUserId]);
 
   useEffect(() => {
     void load();

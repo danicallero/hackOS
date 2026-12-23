@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api } from "@/lib/api";
-import { errorText } from "@/lib/api-error-text";
+import { canRetry, errorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { clearAccountRemovalProgress } from "@/lib/privacy-removal";
@@ -32,7 +32,7 @@ export function PendingRemovalScreen({
   const [cancelling, setCancelling] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refreshFailure, setRefreshFailure] = useState(false);
+  const [refreshFailure, setRefreshFailure] = useState<unknown>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
   const expiresAt = removal.expiresAt ? Date.parse(removal.expiresAt) : Number.NaN;
@@ -46,6 +46,7 @@ export function PendingRemovalScreen({
         : formatCountdown(secondsRemaining),
     [secondsRemaining, t],
   );
+  const refreshCause = refreshFailure ?? refreshError;
   const pendingExit = removal.status === "pending_exit";
   const processing = removal.status === "processing" || secondsRemaining === 0;
   const canCancel = pendingExit && !processing;
@@ -56,10 +57,10 @@ export function PendingRemovalScreen({
     setRefreshing(true);
     try {
       await onRefresh();
-      setRefreshFailure(false);
-    } catch {
+      setRefreshFailure(null);
+    } catch (cause) {
       // A failed refresh is not a sign-out: AuthGuard redirects only on a confirmed 401.
-      setRefreshFailure(true);
+      setRefreshFailure(cause);
     } finally {
       refreshInFlight.current = false;
       setRefreshing(false);
@@ -147,11 +148,11 @@ export function PendingRemovalScreen({
           </div>
         )}
 
-        {(error || refreshError || refreshFailure) && (
+        {Boolean(error || refreshCause) && (
           <ContextualError message={error ?? t("accountRemovalRefreshError")} />
         )}
 
-        {(refreshError || refreshFailure) && (
+        {Boolean(refreshCause) && canRetry(refreshCause) && (
           <Button
             type="button"
             variant="outline"

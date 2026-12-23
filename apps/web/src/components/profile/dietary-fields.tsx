@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
 
 export interface DietaryFormValues {
@@ -118,7 +119,8 @@ export function DietaryFields({
                 <FormLabel>{t("foodIntolerances")}</FormLabel>
                 {dictionary.error ? (
                   <ContextualError
-                    message={t("couldNotLoadDictionary")}
+                    message={apiErrorText(dictionary.error, t, t("couldNotLoadDictionary"))}
+                    error={dictionary.error}
                     onRetry={dictionary.reload}
                   />
                 ) : null}

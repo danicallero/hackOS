@@ -224,7 +224,8 @@ export default function ApplicationDetailPage() {
         description={
           formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")
         }
-        onRetry={formError && canRetry(formError) ? () => loadForm() : undefined}
+        error={formError}
+        onRetry={formError ? () => loadForm() : undefined}
       />
     );
   }
@@ -314,6 +315,7 @@ export default function ApplicationDetailPage() {
         {canStats && responseView && Boolean(statsError) && (
           <ContextualError
             message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
+            error={statsError}
             onRetry={() => refetchStats()}
           />
         )}

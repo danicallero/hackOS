@@ -273,6 +273,7 @@ function ProjectInfo({
       {Boolean(resource.error) && (
         <ContextualError
           message={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
+          error={resource.error}
           onRetry={resource.reload}
         />
       )}

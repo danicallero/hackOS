@@ -10,17 +10,15 @@ import { cn } from "@/lib/utils";
  * A region whose content could not load, in place of that content. A failure beside content that is
  * still shown is a `ContextualError`.
  */
-export function LoadFailure({
+export function LoadFailure<E = unknown>({
   title,
   error,
   onRetry,
   retrying,
   className,
-}: RetryProps & {
+}: RetryProps<E> & {
   /** What could not load, already localized. */
   title: string;
-  /** The caught error or its localized reason. An error also hides Retry when it cannot help (R038). */
-  error?: unknown;
   className?: string;
 }) {
   const { t } = useLocale();

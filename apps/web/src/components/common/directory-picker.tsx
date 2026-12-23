@@ -169,6 +169,7 @@ export function DirectoryPicker({
       loading={loading}
       loadingText={t("loading")}
       error={searchError ? t(copy.couldNotLoad) : null}
+      errorCause={searchError}
       onRetry={() => setSearchAttempt((attempt) => attempt + 1)}
       empty={t(copy.empty)}
       disabled={disabled}

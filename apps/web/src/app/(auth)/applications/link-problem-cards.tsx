@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
+import type { RetryProps } from "@/components/common/retry-button";
 import type { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
@@ -11,18 +12,17 @@ import { useLocale } from "@/lib/i18n";
 export function FailedLinkCard({
   title,
   message,
-  onRetry,
   actionVariant,
+  ...retry
 }: {
   title: string;
   message: string;
-  onRetry?: () => Promise<unknown>;
   actionVariant?: ComponentProps<typeof Button>["variant"];
-}) {
+} & RetryProps<unknown>) {
   const { t } = useLocale();
   return (
     <AuthCard title={title} contentClassName="flex flex-col gap-3">
-      <ContextualError message={message} onRetry={onRetry} />
+      <ContextualError message={message} {...retry} />
       <LinkButton variant={actionVariant} className="w-full" href="/my-applications">
         {t("myApplications")}
       </LinkButton>

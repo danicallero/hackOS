@@ -63,7 +63,7 @@ export default function ReviewDetailPage() {
 
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [notes, setNotes] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -87,13 +87,13 @@ export default function ReviewDetailPage() {
         setNotes(data.review.notes ?? "");
         setDirty(false);
       } catch (err) {
-        setLoadError(apiErrorText(err, t, t("couldNotLoadReviews")));
+        setLoadError(err);
         setDetail(null);
       } finally {
         setLoading(false);
       }
     },
-    [entryId, t],
+    [entryId],
   );
 
   useEffect(() => {
@@ -171,9 +171,10 @@ export default function ReviewDetailPage() {
   if (!detail) {
     return (
       <PageState
-        title={loadError ?? t("couldNotLoadReviews")}
+        title={apiErrorText(loadError, t, t("couldNotLoadReviews"))}
         description={t("reviewDetailAccessDesc")}
         back={back}
+        error={loadError}
         onRetry={() => load()}
       />
     );

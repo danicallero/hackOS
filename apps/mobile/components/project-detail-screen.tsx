@@ -162,7 +162,7 @@ export function ProjectDetailScreen({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: 16 }}
       >
-        <RequestFeedback error={error} onRetry={final ? undefined : () => void load()} />
+        <RequestFeedback error={error} onRetry={() => void load()} />
       </ScrollView>
     ) : !project ? (
       <RequestFeedback loading />

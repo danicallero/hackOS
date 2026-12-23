@@ -32,7 +32,7 @@ import {
   requiredProp,
 } from "./doc-kit";
 import { union } from "./doc-props";
-import { SAMPLE_PEOPLE } from "./samples";
+import { FORBIDDEN, SAMPLE_PEOPLE, UNAVAILABLE } from "./samples";
 import { useDemoRequest } from "./use-demo-request";
 import { WindowFrame } from "./window-frame";
 
@@ -56,6 +56,7 @@ function Retrying({ busy }: { busy: boolean }) {
     <ContextualError
       className="w-full"
       message={t("couldNotMoveQueueTeam")}
+      error={UNAVAILABLE}
       retrying={busy}
       onRetry={async () => {}}
     />
@@ -149,7 +150,11 @@ function FailedRefresh() {
       </Button>
       <TeamRows />
       {stale && (
-        <StaleDataNotice retrying={retrying} onRetry={() => retry(() => setStale(false))} />
+        <StaleDataNotice
+          error={UNAVAILABLE}
+          retrying={retrying}
+          onRetry={() => retry(() => setStale(false))}
+        />
       )}
     </Preview>
   );
@@ -167,7 +172,11 @@ function ContainedStaleData({ blank }: { blank?: boolean }) {
         <>
           <TeamRows />
           {stale && (
-            <StaleDataNotice retrying={retrying} onRetry={() => retry(() => setStale(false))} />
+            <StaleDataNotice
+              error={UNAVAILABLE}
+              retrying={retrying}
+              onRetry={() => retry(() => setStale(false))}
+            />
           )}
         </>
       )}
@@ -181,6 +190,7 @@ export const STALE_DATA_DOC: ComponentDoc = {
   accessibility: "dsDocStaleDataA11y",
   preview: <FailedRefresh />,
   props: [
+    requiredProp("error", "unknown", "dsPropRetryError"),
     requiredProp("onRetry", "() => Promise<unknown>", "dsPropStaleDataRetry"),
     booleanProp("retrying", "dsPropContextualErrorRetrying"),
   ],
@@ -265,6 +275,7 @@ function MoveTeam() {
       {failed && (
         <ContextualError
           message={t("couldNotMoveQueueTeam")}
+          error={UNAVAILABLE}
           retrying={retrying}
           onRetry={() => retry(() => setFailed(false))}
           onDismiss={() => setFailed(false)}
@@ -289,11 +300,17 @@ function ContextualErrorVariants() {
         <ContextualError
           title={t("couldNotSaveRoom")}
           message={t("surfacePreviewFailed")}
+          error={UNAVAILABLE}
           onRetry={async () => toast.info(t("surfaceDecisionHelp"))}
         />
       </MatrixRow>
       <MatrixRow label="retrying">
-        <ContextualError message={t("couldNotMoveQueueTeam")} retrying onRetry={async () => {}} />
+        <ContextualError
+          message={t("couldNotMoveQueueTeam")}
+          error={UNAVAILABLE}
+          retrying
+          onRetry={async () => {}}
+        />
       </MatrixRow>
     </Preview>
   );
@@ -318,6 +335,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
     <ContextualError
       title={String(values.title)}
       message={values.message}
+      error={UNAVAILABLE}
       retrying={values.retrying === true}
       onRetry={async () => {}}
     />
@@ -335,6 +353,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
       description: "dsPropContextualErrorTitle",
       sample: "couldNotSaveRoom",
     },
+    prop("error", "unknown", "dsPropRetryError"),
     prop("onRetry", "() => Promise<unknown>", "dsPropContextualErrorRetry"),
     booleanProp("retrying", "dsPropContextualErrorRetrying"),
     prop("onDismiss", "() => void", "dsPropContextualErrorDismiss"),
@@ -350,9 +369,6 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
   ],
   related: ["messages", "load-failure", "alert", "stale-data-notice", "toast"],
 };
-
-const UNAVAILABLE = new ApiError(503, "UNAVAILABLE", "");
-const FORBIDDEN = new ApiError(403, "FORBIDDEN", "");
 
 function RecoveringList() {
   const { t } = useLocale();
@@ -417,7 +433,7 @@ export const LOAD_FAILURE_DOC: ComponentDoc = {
   variants: <LoadFailureVariants />,
   props: [
     requiredProp("title", "string", "dsPropLoadFailureTitle"),
-    prop("error", "unknown", "dsPropLoadFailureError"),
+    prop("error", "unknown", "dsPropRetryError"),
     prop("onRetry", "() => Promise<unknown>", "dsPropContextualErrorRetry"),
     booleanProp("retrying", "dsPropContextualErrorRetrying"),
     prop("className", "string", "dsPropClassName"),

@@ -126,7 +126,7 @@ export default function TranslationsPage() {
 
   return (
     <PageLayout width="workspace">
-      {data && error ? <StaleDataNotice onRetry={reload} /> : null}
+      {data && error ? <StaleDataNotice error={error} onRetry={reload} /> : null}
       <PageHeader title={t("translationsTitle")} />
       <div className="space-y-4">
         <ListToolbar

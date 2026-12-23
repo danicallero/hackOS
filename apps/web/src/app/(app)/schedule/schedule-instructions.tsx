@@ -4,7 +4,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageInstructions } from "@/components/common/page-instructions";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorPage } from "@/lib/sponsor-page";
@@ -18,13 +18,13 @@ export function useScheduleInstructions(enabled: boolean) {
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["sponsor-pages", "schedule"], enabled },
   );
-  const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
   const notice = data ? (
     <PageInstructions page="schedule" body={data.body} dueDate={data.dueDate} />
   ) : error ? (
     <ContextualError
       message={apiErrorText(error, t, t("couldNotLoadInstructions"))}
-      onRetry={transient ? () => refetch() : undefined}
+      error={error}
+      onRetry={() => refetch()}
     />
   ) : null;
   // `settled` lets a page hold its content so the notice does not push it down (H72).

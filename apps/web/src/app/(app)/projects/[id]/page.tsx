@@ -18,7 +18,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { useLoadErrorToast } from "@/hooks/use-load-error-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import type { NativeProject } from "@/lib/native-projects";
@@ -58,7 +58,8 @@ export default function StaffProjectPage() {
       <PageState
         title={t("couldNotLoadProject")}
         description={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
-        onRetry={canRetry(resource.error) ? resource.reload : undefined}
+        error={resource.error}
+        onRetry={resource.reload}
       />
     );
   if (!project) return <SkeletonRecord />;

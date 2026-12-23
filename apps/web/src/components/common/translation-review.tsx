@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { type TextEdits, useTextEdits } from "@/hooks/use-text-edits";
 import { useTranslationAvailable } from "@/hooks/use-translation-available";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -353,7 +353,8 @@ export function TranslationReview({
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}
-            onRetry={canRetry(error) ? () => load() : undefined}
+            error={error}
+            onRetry={() => load()}
             retrying={loading}
           />
         )}

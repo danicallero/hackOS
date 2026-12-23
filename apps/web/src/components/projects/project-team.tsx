@@ -53,6 +53,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
       {diary.error && !forbidden ? (
         <ContextualError
           message={apiErrorText(diary.error, t, t("couldNotLoadPerson"))}
+          error={diary.error}
           onRetry={diary.reload}
         />
       ) : null}

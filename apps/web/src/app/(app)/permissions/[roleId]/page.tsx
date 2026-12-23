@@ -41,7 +41,12 @@ function RoleRecord() {
   if (data.loading) return <SkeletonRecord />;
   if (data.loadError)
     return (
-      <PageState title={t("rolesTitle")} description={data.loadError} onRetry={() => data.load()} />
+      <PageState
+        title={t("rolesTitle")}
+        description={apiErrorText(data.loadError, t, t("couldNotLoadRoles"))}
+        error={data.loadError}
+        onRetry={() => data.load()}
+      />
     );
   if (!role) return <PageState art="lost" title={t("roleNotFound")} />;
 

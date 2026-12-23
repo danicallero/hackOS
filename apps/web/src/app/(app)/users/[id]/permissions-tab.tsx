@@ -122,7 +122,8 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {rolesError != null && (
           <ContextualError
             className="mb-3"
-            message={t("couldNotLoadRoles")}
+            message={apiErrorText(rolesError, t, t("couldNotLoadRoles"))}
+            error={rolesError}
             onRetry={reloadRoles}
           />
         )}
@@ -260,7 +261,8 @@ function EnterpriseMemberships({
       {Boolean(directoryFailed) && (
         <ContextualError
           className="mb-3"
-          message={t("couldNotLoadEnterprises")}
+          message={apiErrorText(directoryFailed, t, t("couldNotLoadEnterprises"))}
+          error={directoryFailed}
           onRetry={() => loadDirectory()}
         />
       )}

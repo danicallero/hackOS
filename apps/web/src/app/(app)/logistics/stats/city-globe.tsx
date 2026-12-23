@@ -173,7 +173,7 @@ export function CityGlobe({
   const chart = useRef<EChartsType | null>(null);
   const [placed, setPlaced] = useState<PlacedCities | null>(null);
   const [ready, setReady] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const view = useRef<{ center: Center; zoom: number }>({ center: [0, 20], zoom: MIN_ZOOM });
@@ -185,6 +185,7 @@ export function CityGlobe({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     Promise.all([loadCityIndex(), registerWorld()]).then(
       ([index]) => {
         if (cancelled) return;
@@ -194,12 +195,11 @@ export function CityGlobe({
         setPlaced(next);
         setReady(true);
         setLoading(false);
-        setLoadFailed(false);
       },
-      () => {
+      (cause) => {
         if (cancelled) return;
         setLoading(false);
-        setLoadFailed(true);
+        setLoadError(cause);
       },
     );
     return () => {
@@ -290,14 +290,15 @@ export function CityGlobe({
 
   return (
     <div className="@container min-w-0">
-      {loadFailed && (
+      {loadError !== null && (
         <LoadFailure
           title={t("couldNotLoadStatistics")}
+          error={loadError}
           onRetry={() => setAttempt((n) => n + 1)}
           retrying={loading}
         />
       )}
-      <div className={loadFailed ? "hidden" : "relative min-w-0"}>
+      <div className={loadError !== null ? "hidden" : "relative min-w-0"}>
         <div
           ref={element}
           role="img"

@@ -188,6 +188,7 @@ function IssueForm({
           {Boolean(types.error) && (
             <ContextualError
               message={apiErrorText(types.error, t, t("couldNotLoadCertificates"))}
+              error={types.error}
               onRetry={types.reload}
             />
           )}

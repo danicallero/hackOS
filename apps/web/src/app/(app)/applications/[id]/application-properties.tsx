@@ -99,7 +99,11 @@ export function ApplicationProperties({
         {toggle("ask_food_intolerances", t("askFoodIntolerancesLabel"))}
       </PropertyList>
       {rolesError != null && (
-        <ContextualError message={t("couldNotLoadRoles")} onRetry={reloadRoles} />
+        <ContextualError
+          message={t("couldNotLoadRoles")}
+          error={rolesError}
+          onRetry={reloadRoles}
+        />
       )}
     </>
   );

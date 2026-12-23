@@ -15,7 +15,7 @@ import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type Challenge,
@@ -64,6 +64,7 @@ export function ChallengesSheet({
     error,
     loading,
     stale,
+    staleError,
     refetch: load,
   } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
@@ -134,8 +135,6 @@ export function ChallengesSheet({
 
   const sharingError = sharing.data === null ? sharing.error : null;
   const loadError = error && (data === null || isNotFoundError(error)) ? error : null;
-  const transient = (err: unknown) =>
-    !(err instanceof ApiError) || err.status === 429 || err.status >= 500;
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
@@ -144,12 +143,16 @@ export function ChallengesSheet({
       notice={
         <>
           {(stale || sharing.stale) && (
-            <StaleDataNotice onRetry={() => Promise.all([load(), sharing.refetch()])} />
+            <StaleDataNotice
+              error={staleError ?? sharing.staleError}
+              onRetry={() => Promise.all([load(), sharing.refetch()])}
+            />
           )}
           {sharingError ? (
             <ContextualError
               message={apiErrorText(sharingError, t, t("sharedChallengesLoadError"))}
-              onRetry={transient(sharingError) ? () => sharing.refetch() : undefined}
+              error={sharingError}
+              onRetry={() => sharing.refetch()}
             />
           ) : null}
           {sharing.data && (

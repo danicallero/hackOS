@@ -62,7 +62,11 @@ export function TrackTiming({
   const [attempted, setAttempted] = useState(false);
   const targetInvalid = !inRange(target, 0.5, 120);
   const preparationInvalid = !inRange(preparation, 0, 30);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    cause: unknown;
+    message: string;
+    retry: () => Promise<void>;
+  } | null>(null);
   const load = useCallback(async () => {
     try {
       const next = await source.get(challengeId);
@@ -71,14 +75,40 @@ export function TrackTiming({
         String(next.targetSeconds === null ? Number(next.target_minutes) : next.targetSeconds / 60),
       );
       setPreparation(String(next.preparationSeconds / 60));
-      setError(null);
+      setFailure(null);
     } catch (e) {
-      setError(apiErrorText(e, t, t("couldNotLoadChallenge")));
+      setFailure({
+        cause: e,
+        message: apiErrorText(e, t, t("couldNotLoadChallenge")),
+        retry: load,
+      });
     }
   }, [challengeId, source, t]);
   useEffect(() => {
     if (open) void load();
   }, [load, open]);
+  async function save() {
+    if (targetInvalid || preparationInvalid) {
+      setAttempted(true);
+      document.getElementById(targetInvalid ? "track-target" : "track-preparation")?.focus();
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      await source.update(challengeId, {
+        targetSeconds: Math.round(Number(target) * 60),
+        preparationSeconds: Math.round(Number(preparation) * 60),
+      });
+      await load();
+      onSaved?.();
+      setOpen(false);
+    } catch (e) {
+      setFailure({ cause: e, message: apiErrorText(e, t, t("couldNotSaveProject")), retry: save });
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       {property ? (
@@ -105,34 +135,7 @@ export function TrackTiming({
         }}
         title={t("judgingTrackTiming")}
         footer={
-          <Button
-            loading={busy}
-            disabled={!timing}
-            onClick={async () => {
-              if (targetInvalid || preparationInvalid) {
-                setAttempted(true);
-                document
-                  .getElementById(targetInvalid ? "track-target" : "track-preparation")
-                  ?.focus();
-                return;
-              }
-              setBusy(true);
-              setError(null);
-              try {
-                await source.update(challengeId, {
-                  targetSeconds: Math.round(Number(target) * 60),
-                  preparationSeconds: Math.round(Number(preparation) * 60),
-                });
-                await load();
-                onSaved?.();
-                setOpen(false);
-              } catch (e) {
-                setError(apiErrorText(e, t, t("couldNotSaveProject")));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
+          <Button loading={busy} disabled={!timing} onClick={() => void save()}>
             {t("saveTrackTiming")}
           </Button>
         }
@@ -232,7 +235,13 @@ export function TrackTiming({
               </p>
             </section>
           )}
-          {error && <ContextualError message={error} onRetry={load} />}
+          {failure && (
+            <ContextualError
+              message={failure.message}
+              error={failure.cause}
+              onRetry={failure.retry}
+            />
+          )}
         </div>
       </SidePanelEditor>
     </>

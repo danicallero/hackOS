@@ -575,6 +575,8 @@ export function ReviewForm({
           {saveError && (
             <ContextualError
               message={saveError}
+              // #1014: also for a refused save, because autosave stays paused until one succeeds.
+              error={null}
               onRetry={dirty && canJudge && online ? () => save(false) : undefined}
             />
           )}

@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { isNotFoundError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -86,6 +87,7 @@ export default function QueueDetailPage() {
   const [criteria, setCriteria] = useState<Question[]>([]);
   const [search, setSearch] = useState("");
   const [droppedOrder, setDroppedOrder] = useState<number[] | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [doorBuffer, setDoorBuffer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,6 +114,7 @@ export default function QueueDetailPage() {
       }
       setStatus("ready");
     } catch (err) {
+      setLoadError(err);
       setStatus(isNotFoundError(err) ? "missing" : "error");
     }
   }, [queueGroupId]);
@@ -151,7 +154,9 @@ export default function QueueDetailPage() {
       <PageState
         art={failed ? "warning" : "lost"}
         title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
+        description={failed ? apiErrorText(loadError, t, t("couldNotLoadQueueSetup")) : undefined}
         back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+        error={loadError}
         onRetry={failed ? () => load() : undefined}
       />
     );

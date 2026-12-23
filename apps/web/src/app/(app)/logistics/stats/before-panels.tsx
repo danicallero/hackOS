@@ -143,7 +143,7 @@ export function BeforePanels({
   layoutKey?: string;
   stats: ApplicationStats | null;
   loading: boolean;
-  error: string | null;
+  error: unknown;
   onRetry: () => Promise<unknown>;
   editMode?: boolean;
 }) {
@@ -663,7 +663,7 @@ function FunnelKpis({
 }: {
   stats: ApplicationStats | null;
   loading: boolean;
-  error: string | null;
+  error: unknown;
   onRetry: () => Promise<unknown>;
 }) {
   const { t } = useLocale();

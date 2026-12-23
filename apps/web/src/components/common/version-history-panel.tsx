@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { InlineConfirm } from "@/components/common/inline-confirm";
-import { RetryButton } from "@/components/common/retry-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ export function VersionHistoryPanel({
 }: {
   entries: VersionHistoryEntry[] | null;
   loading: boolean;
-  error?: React.ReactNode;
+  error?: unknown;
   onRetry?: () => Promise<unknown>;
   onRestore: (entry: VersionHistoryEntry, idempotencyKey: string) => Promise<void>;
   description: string;
@@ -121,10 +121,7 @@ export function VersionHistoryPanel({
       size="wide"
     >
       {error ? (
-        <div className="space-y-3">
-          {error}
-          {onRetry && <RetryButton onRetry={onRetry} />}
-        </div>
+        <LoadFailure title={t("couldNotLoadVersions")} error={error} onRetry={onRetry} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={3} meta trailing />

@@ -13,7 +13,7 @@ import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { companyAmbient } from "@/lib/company";
 import type { Enterprise } from "@/lib/enterprises";
@@ -78,6 +78,7 @@ export default function EnterpriseDetailPage({
     data: enterprise,
     error,
     stale,
+    staleError,
     refetch,
   } = useLiveQuery(
     (signal) => api.get<Enterprise>(`/api/enterprises/${id}`, { signal }),
@@ -102,9 +103,6 @@ export default function EnterpriseDetailPage({
   }
 
   if (!validId || shownError || !enterprise) {
-    const transient =
-      !notFound &&
-      (!(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500);
     return (
       <PageState
         art={notFound ? "lost" : "warning"}
@@ -117,7 +115,8 @@ export default function EnterpriseDetailPage({
               ? { href: "/enterprises", label: t("enterprises") }
               : undefined
         }
-        onRetry={transient ? () => refetch() : undefined}
+        error={shownError}
+        onRetry={notFound ? undefined : () => refetch()}
       />
     );
   }
@@ -127,6 +126,7 @@ export default function EnterpriseDetailPage({
       enterprise={enterprise}
       canManage={canManage}
       stale={stale}
+      staleError={staleError}
       refetch={refetch}
       setDialog={setDialog}
       embedded={embedded}
@@ -160,6 +160,7 @@ function EnterpriseRecord({
   enterprise,
   canManage,
   stale,
+  staleError,
   refetch,
   setDialog,
   embedded,
@@ -169,6 +170,7 @@ function EnterpriseRecord({
   enterprise: Enterprise;
   canManage: boolean;
   stale: boolean;
+  staleError: unknown;
   refetch: () => Promise<unknown>;
   setDialog: (kind: EnterpriseDialogKind | null) => void;
   embedded: boolean;
@@ -197,7 +199,7 @@ function EnterpriseRecord({
             <EnterpriseProperties enterprise={enterprise} canManage={canManage} onSaved={refetch} />
           }
         />
-        {stale && <StaleDataNotice onRetry={() => refetch()} />}
+        {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
       </HeroBackdrop>
       <div className="relative z-raised">
         <EnterpriseOverview

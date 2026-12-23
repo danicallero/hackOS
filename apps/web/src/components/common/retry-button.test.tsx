@@ -13,7 +13,7 @@ it("shows the retry in progress until its promise settles, and starts it once", 
   const onRetry = vi.fn(() => new Promise<void>((resolve) => (settle = resolve)));
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  await act(async () => root.render(<StaleDataNotice onRetry={onRetry} />));
+  await act(async () => root.render(<StaleDataNotice error={null} onRetry={onRetry} />));
   const button = () =>
     [...document.querySelectorAll("button")].find((node) =>
       node.textContent?.includes("retry"),

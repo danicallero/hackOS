@@ -828,7 +828,7 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        error={{ title: "Could not load people", onRetry: retry }}
+        error={{ title: "Could not load people", cause: new Error(), onRetry: retry }}
       />,
     );
 

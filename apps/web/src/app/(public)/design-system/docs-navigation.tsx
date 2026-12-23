@@ -28,7 +28,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
-import { designSystemHref, SAMPLE_PEOPLE } from "./samples";
+import { designSystemHref, SAMPLE_PEOPLE, UNAVAILABLE } from "./samples";
 import { useDemoRequest } from "./use-demo-request";
 
 const VIEWS = ["overview", "team", "notes"] as const;
@@ -574,6 +574,7 @@ function ToolbarFeedback() {
           failed ? (
             <ContextualError
               message={t("actionFailedGeneric")}
+              error={UNAVAILABLE}
               retrying={retrying}
               onRetry={() => retry(() => setFailed(false))}
             />

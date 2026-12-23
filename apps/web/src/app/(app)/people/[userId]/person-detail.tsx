@@ -136,6 +136,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
         title={missing ? t("personNotFound") : t("couldNotLoadPerson")}
         description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
         back={origin}
+        error={error}
         onRetry={missing ? undefined : () => refetch()}
       />
     );
@@ -174,6 +175,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
         {helperRead.error ? (
           <ContextualError
             message={apiErrorText(helperRead.error, t, t("couldNotLoadPerson"))}
+            error={helperRead.error}
             onRetry={helperRead.reload}
           />
         ) : null}
@@ -400,6 +402,7 @@ export function PersonProfile({
         {catalogueError && entry.challenges.length > 0 ? (
           <ContextualError
             message={apiErrorText(catalogueError, t, t("couldNotLoadPerson"))}
+            error={catalogueError}
             onRetry={reloadCatalogue}
           />
         ) : null}

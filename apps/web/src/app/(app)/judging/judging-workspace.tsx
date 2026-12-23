@@ -18,8 +18,6 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
-import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import type { Challenge } from "@/lib/challenges";
 import { useCompanionWindowPreference } from "@/lib/companion-window";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -84,9 +82,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
-  const [roomsError, setRoomsError] = useState<{ message: string; retryable: boolean } | null>(
-    null,
-  );
+  const [roomsError, setRoomsError] = useState<unknown>(null);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -192,14 +188,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setRooms(roomRows);
       setChallenges(challengeRows);
     } catch (err) {
-      setRoomsError({
-        message: apiErrorText(err, t, t("couldNotLoadQueueSetup")),
-        retryable: !(err instanceof ApiError) || err.status === 429 || err.status >= 500,
-      });
+      setRoomsError(err);
     } finally {
       setRoomsLoading(false);
     }
-  }, [api, canUse, canListChallenges, t]);
+  }, [api, canUse, canListChallenges]);
 
   useEffect(() => {
     void loadRooms();
@@ -499,8 +492,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       ) : roomsError ? (
         <LoadFailure
           title={t("couldNotLoadQueueSetup")}
-          error={roomsError.message}
-          onRetry={roomsError.retryable ? () => loadRooms() : undefined}
+          error={roomsError}
+          onRetry={() => loadRooms()}
         />
       ) : !view ? (
         <EmptyState inline art="hand" title={t("noRoomSelected")} />

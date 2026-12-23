@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from "@/lib/onboarding";
@@ -59,7 +59,7 @@ function ConfirmInner() {
     result,
     errorMsg,
     linkInvalid,
-    retryable,
+    error,
     retry: submit,
   } = useTokenAction<ConfirmResult>({
     token,
@@ -195,14 +195,11 @@ function ConfirmInner() {
       <AuthCard title={t("confirmationFailed")} contentClassName="flex flex-col gap-3">
         <ContextualError
           message={apiErrorText(checkError, t, t("confirmationFailed"))}
-          onRetry={
-            canRetry(checkError)
-              ? () => {
-                  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-                  window.location.reload();
-                }
-              : undefined
-          }
+          error={checkError}
+          onRetry={() => {
+            if (token) sessionStorage.setItem(TOKEN_KEY, token);
+            window.location.reload();
+          }}
           retrying={false}
         />
         <LinkButton href="/my-applications">{t("myApplications")}</LinkButton>
@@ -263,7 +260,8 @@ function ConfirmInner() {
       <FailedLinkCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
         message={errorMsg}
-        onRetry={retryable ? () => submit() : undefined}
+        error={error}
+        onRetry={linkInvalid ? undefined : () => submit()}
       />
     );
   }
