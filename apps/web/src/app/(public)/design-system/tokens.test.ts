@@ -5,6 +5,7 @@ import {
   CONTROLS,
   DURATIONS,
   EASINGS,
+  INSETS,
   LAYERS,
   POSTERS,
   RADII,
@@ -30,10 +31,10 @@ const all = (pattern: RegExp) => [...new Set([...css.matchAll(pattern)].map((mat
 
 const defined = all(/^\s*(--[a-z0-9-]+):/gm);
 const scale =
-  /^--(?:space|page|column|editor|modal|control|target|shell|radius|shadow|z|motion|ease|tv)-/;
+  /^--(?:space|page|column|inset|editor|modal|control|target|shell|radius|shadow|z|motion|ease|tv)-/;
 
 const sizes = [
-  ...[...RHYTHM, ...CONTROLS, ...WIDTHS].map((row) => row.token),
+  ...[...RHYTHM, ...INSETS, ...CONTROLS, ...WIDTHS].map((row) => row.token),
   ...[...RADII, ...SHADOWS].map(([token]) => token),
   ...LAYERS.map(([utility]) => `--${utility}`),
   ...DURATIONS,

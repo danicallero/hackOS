@@ -491,7 +491,7 @@ function nextKind(links: EditableLink[]): SocialKind {
 export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
   const { t } = useLocale();
   return (
-    <Surface as="article" padding="compact" className="flex min-w-0 gap-3">
+    <Surface as="article" className="flex min-w-0 gap-3">
       <UserAvatar
         userId={entry.userId}
         name={entry.displayName}

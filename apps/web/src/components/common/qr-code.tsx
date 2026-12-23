@@ -49,7 +49,7 @@ export function QrCode({
   }
 
   return (
-    <div className={cn(variant === "card" && surfaceVariants({ padding: "compact" }), className)}>
+    <div className={cn(variant === "card" && surfaceVariants(), className)}>
       <div className="flex flex-col items-center gap-3">
         <QRCodeSVG
           value={value}

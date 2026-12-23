@@ -95,7 +95,7 @@ export function SidePanelEditor({
           className,
         )}
       >
-        <SheetHeader className="shrink-0 border-b px-5 py-4 pr-12">
+        <SheetHeader className="shrink-0 border-b px-(--inset-overlay) py-(--inset-surface) pr-12">
           <SheetTitle className="heading-row flex items-center gap-2">
             {back && (
               <IconButton label={back.label} variant="ghost" onClick={back.onClick}>
@@ -113,7 +113,7 @@ export function SidePanelEditor({
         </SheetHeader>
         <div
           ref={bodyRef}
-          className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto p-5"
+          className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto p-(--inset-overlay)"
         >
           <InlineEmptyScope>
             {/* A portal keeps the context of the page: rows look the same in every panel. */}
@@ -121,7 +121,7 @@ export function SidePanelEditor({
           </InlineEmptyScope>
         </div>
         {footer && (
-          <SheetFooter className="shrink-0 border-t px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex-row flex-wrap items-center justify-end">
+          <SheetFooter className="shrink-0 border-t px-(--inset-overlay) pt-(--inset-surface) pb-[calc(1rem+env(safe-area-inset-bottom))] flex-row flex-wrap items-center justify-end">
             {footerNote && <div className="w-full text-sm text-pretty">{footerNote}</div>}
             {cancel && (
               <SheetClose asChild>

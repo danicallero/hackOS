@@ -214,7 +214,7 @@ export function TeamQueueSearch({
       : (candidates.find((candidate) => candidate.repoId === selectedRepoId) ?? null);
 
   return (
-    <Surface padding="compact" className="space-y-4" aria-label={t("queueTeamSearch")}>
+    <Surface className="space-y-4" aria-label={t("queueTeamSearch")}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
         <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>

@@ -317,7 +317,7 @@ export function RoleEditor({
             {seedDiff.diff.map((entry) => (
               <li
                 key={entry.capability}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 px-(--inset-compact) py-2"
               >
                 <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
                 <span className="shrink-0 type-meta">

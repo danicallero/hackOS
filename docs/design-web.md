@@ -136,7 +136,11 @@ a role written by hand and a `leading-*` beside a size.
 - **Spacing.** 4, 8, 12, 16, 24, 32, 48 px. `--space-related` (8) between related
   controls, `--space-within-section` (16) between the fields or blocks of a section,
   `--page-section-gap` (24, `surfaces.css`) between sections and `--column-gap` (32)
-  between columns. `PageLayout`, `RecordLayout` and
+  between columns. Boxes have three insets in the same file: `--inset-compact` (12)
+  inside another box and in notices, `--inset-surface` (16) on the page and
+  `--inset-overlay` (24, 16 on a phone) in dialogs, side panels and whole-screen cards.
+  `Surface` takes them as `padding`; `pnpm check:patterns` rejects a bordered box with
+  its own `p-*`. `PageLayout`, `RecordLayout` and
   `SettingsLayout` own the stack, so pages add no `space-y-*`. Component-internal
   rhythm may use `gap-1/2/3/4` and `space-y-1/2/3/4`.
 - **Targets.** Use component `size` variants, never one-off heights. `Textarea`
@@ -146,9 +150,9 @@ a role written by hand and a `leading-*` beside a size.
   `min-h-(--target-min)`. On coarse pointers the control-height tokens become
   44 px (`--target-touch`), and checkboxes, switches and sort headings extend
   their hit area with the `touch-target` class instead of growing.
-- **Radius.** `rounded-control` (6: fields, toolbar buttons, menu items),
+- **Radius.** `rounded-control` (6: fields, toolbar buttons),
   `rounded-surface` (8: surfaces, row washes, bubbles), `rounded-overlay` (8),
-  `rounded-frame` (12: framed media), `rounded-mark` (3: chart bars, checkbox
+  `rounded-frame` (12: framed media), `rounded-mark` (3: menu options, segments, chart bars, checkbox
   corners), `rounded-full` (chips, avatars, dots, pill buttons).
   `rounded-button` appears only in `components/ui/button.tsx`. No t-shirt scale.
 - **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the

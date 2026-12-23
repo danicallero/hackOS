@@ -7,9 +7,9 @@ const surfaceVariants = cva("rounded-surface border bg-card text-foreground", {
   variants: {
     padding: {
       none: "",
-      compact: "p-4",
-      default: "p-4 sm:p-5",
-      spacious: "p-5 sm:p-6",
+      compact: "p-(--inset-compact)",
+      default: "p-(--inset-surface)",
+      spacious: "p-(--inset-overlay)",
     },
   },
   defaultVariants: {

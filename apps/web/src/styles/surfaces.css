@@ -5,6 +5,9 @@
   --page-width-form: 40rem;
   --page-section-gap: 1.5rem;
   --column-gap: 2rem;
+  --inset-compact: 0.75rem;
+  --inset-surface: 1rem;
+  --inset-overlay: 1.5rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
   --editor-width-expanded: 56rem;
@@ -12,6 +15,13 @@
   --modal-width-md: 32rem;
   --modal-width-lg: 42rem;
   --modal-width-xl: 56rem;
+}
+
+/* On a phone a layer is the whole width, so its content keeps the room. */
+@media (width < 40rem) {
+  :root {
+    --inset-overlay: 1rem;
+  }
 }
 
 /* A page mixes sections with blocks that belong together, such as the filters and their table. */

@@ -287,7 +287,7 @@ function SortableDemo({
     );
   }
   const row = (person: SamplePerson, handle?: Partial<React.ComponentProps<typeof DragHandle>>) => (
-    <div className="flex items-center gap-2 rounded-control border bg-background px-3 py-2">
+    <div className="flex items-center gap-2 rounded-control border bg-background px-(--inset-compact) py-2">
       <DragHandle
         {...handle}
         disabled={locked}

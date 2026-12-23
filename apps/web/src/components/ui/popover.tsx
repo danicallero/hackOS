@@ -65,7 +65,7 @@ function PopoverContent({
         collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
-          "w-72 max-w-(--radix-popover-content-available-width) p-4",
+          "w-72 max-w-(--radix-popover-content-available-width) p-(--inset-surface)",
           className
         )}
         {...props}

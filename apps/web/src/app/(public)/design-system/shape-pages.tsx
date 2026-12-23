@@ -195,7 +195,7 @@ function Layer({ index, utility, use }: { index: number; utility: string; use: M
     <li
       ref={ref as React.Ref<never>}
       className={cn(
-        "absolute h-24 rounded-surface border border-foreground/30 bg-card px-3 py-2",
+        "absolute h-24 rounded-surface border border-foreground/30 bg-card px-(--inset-compact) py-2",
         utility,
       )}
       style={{ top: `${index * 3}rem`, left: `${index * 3}%`, right: `${(8 - index) * 3}%` }}

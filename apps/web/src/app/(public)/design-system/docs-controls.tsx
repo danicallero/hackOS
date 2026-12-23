@@ -68,7 +68,7 @@ function PlainCard({ disabled }: { disabled?: boolean }) {
       disabled={disabled}
       onClick={() => setChosen(!chosen)}
       className={cn(
-        "w-full max-w-sm rounded-surface border bg-card p-4 text-left hover:border-foreground disabled:opacity-50",
+        "w-full max-w-sm rounded-surface border bg-card p-(--inset-surface) text-left hover:border-foreground disabled:opacity-50",
         chosen && "border-primary",
       )}
     >

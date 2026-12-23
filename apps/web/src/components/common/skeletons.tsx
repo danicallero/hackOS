@@ -230,7 +230,7 @@ export function SkeletonChartPanel({ className }: { className?: string }) {
       <div className={CHART_TITLE_ROW}>
         <Skeleton className="h-4 w-32" />
       </div>
-      <div className="px-4 pb-4">
+      <div className="px-(--inset-surface) pb-(--inset-surface)">
         <Skeleton style={{ height: CHART_PLOT_HEIGHT }} className="w-full" />
       </div>
     </Surface>
@@ -242,17 +242,17 @@ export function SkeletonCardGrid({ className }: { className?: string }) {
     <div className={className}>
       {keys("card", 6).map((key) => (
         <Surface as="section" key={key} padding="none" className="flex min-w-0 flex-col">
-          <div className="type-section-title px-4 pt-4 sm:px-5 sm:pt-5">
+          <div className="type-section-title px-(--inset-surface) pt-(--inset-surface)">
             <Skeleton className="h-[1lh] w-3/5" />
           </div>
-          <div className="flex-1 space-y-3 p-4 sm:p-5">
+          <div className="flex-1 space-y-3 p-(--inset-surface)">
             <Skeleton className="aspect-video w-full" />
             <div className="min-h-[2lh] space-y-1 text-sm">
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-4/5" />
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
             <div className="flex items-center gap-2">
               <Skeleton className="size-7 rounded-full" />
               <Skeleton className="size-7 rounded-full" />

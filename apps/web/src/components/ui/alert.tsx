@@ -49,7 +49,7 @@ export function Alert({
       data-variant={variant}
       role={role}
       className={cn(
-        "flex w-full min-w-0 items-start gap-3 rounded-surface bg-foreground/5 p-3 text-left text-sm text-foreground [--control-height-inline:--spacing(7)] forced-colors:border",
+        "flex w-full min-w-0 items-start gap-3 rounded-surface bg-foreground/5 p-(--inset-compact) text-left text-sm text-foreground [--control-height-inline:--spacing(7)] forced-colors:border",
         className,
       )}
       {...props}

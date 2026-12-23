@@ -31,7 +31,7 @@ interface ChartPanelType {
   label: string;
 }
 
-export const CHART_TITLE_ROW = "flex h-12 items-center justify-between gap-3 px-4";
+export const CHART_TITLE_ROW = "flex h-12 items-center justify-between gap-3 px-(--inset-surface)";
 export const CHART_PLOT_HEIGHT = 280;
 
 /**
@@ -129,7 +129,7 @@ export function ChartPanel({
           <EmptyLine>{empty}</EmptyLine>
         </div>
       ) : (
-        <div className="min-w-0 flex-1 px-4 pb-4">{children}</div>
+        <div className="min-w-0 flex-1 px-(--inset-surface) pb-(--inset-surface)">{children}</div>
       )}
     </Surface>
   );

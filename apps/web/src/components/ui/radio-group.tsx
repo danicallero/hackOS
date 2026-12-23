@@ -134,7 +134,7 @@ export function RadioOption<V extends RadioValue>({
         "flex min-w-0 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50",
         group.large
           ? cn(
-              "items-center gap-4 rounded-surface border bg-card p-4 transition-colors focus-outline",
+              "items-center gap-4 rounded-surface border bg-card p-(--inset-surface) transition-colors focus-outline",
               checked
                 ? chosenCard
                 : "not-has-disabled:hover:border-primary/50 not-has-disabled:hover:bg-accent",
@@ -144,7 +144,7 @@ export function RadioOption<V extends RadioValue>({
               "items-start gap-3 text-sm",
               group.card
                 ? cn(
-                    "rounded-control border p-3",
+                    "rounded-control border p-(--inset-compact)",
                     checked ? chosenCard : "border-border hover:bg-row-hover",
                     group.invalid && "border-destructive",
                   )

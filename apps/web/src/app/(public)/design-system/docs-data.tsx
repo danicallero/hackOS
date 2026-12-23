@@ -200,7 +200,11 @@ const BROKEN_IMAGE = "data:image/png;base64,broken";
 const COMPANY = "Acme Labs";
 
 function OnDark({ children }: { children: React.ReactNode }) {
-  return <div className="dark rounded-surface bg-background p-3 text-foreground">{children}</div>;
+  return (
+    <div className="dark rounded-surface bg-background p-(--inset-compact) text-foreground">
+      {children}
+    </div>
+  );
 }
 
 function NamedMark({ named = true }: { named?: boolean }) {
@@ -794,7 +798,7 @@ function LinkifiedDemo() {
 function HeadingSource({ marks }: { marks: string }) {
   const { t } = useLocale();
   return (
-    <p className="w-full rounded-control border bg-muted/50 px-3 py-2">
+    <p className="w-full rounded-control border bg-muted/50 px-(--inset-compact) py-2">
       <Code>{`${marks} ${t("dsSampleHeading")}`}</Code>
     </p>
   );

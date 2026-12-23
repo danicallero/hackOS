@@ -113,10 +113,10 @@ function DesignSystemViews() {
         {Specimen ? (
           <Surface
             as="section"
-            padding="none"
+            padding="spacious"
             aria-label={name}
             data-specimen={entry.id}
-            className="bg-background px-4 py-6 md:px-8"
+            className="bg-background"
           >
             <Specimen />
           </Surface>

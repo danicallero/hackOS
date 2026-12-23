@@ -286,13 +286,13 @@ function PassPreview({
   return (
     <div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Surface padding="compact">
+        <Surface>
           <p className="text-muted-foreground mb-2 type-label">{t("passFrontFieldsLabel")}</p>
           <dl className="space-y-(--space-related)">
             <PreviewRows fields={[...visibleFronts, ...frontFields]} />
           </dl>
         </Surface>
-        <Surface padding="compact">
+        <Surface>
           <p className="text-muted-foreground mb-2 type-label">{t("passBackBuiltinLabel")}</p>
           <dl className="space-y-(--space-related)">
             <PreviewRows fields={[...builtinBack, ...backFields]} />
