@@ -1,7 +1,5 @@
 "use client";
 
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
@@ -9,8 +7,9 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { ShareCardPreview } from "@/components/onboarding/share-card-preview";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -176,18 +175,17 @@ function ConfirmInner() {
   if (sessionStatus !== "authenticated") {
     return (
       <AuthCard title={t("confirmPlace")}>
-        <Button asChild className="w-full">
-          <Link
-            href={withReturnPath("/login", "/applications/confirm")}
-            onClick={() => {
-              if (!token) return;
-              sessionStorage.setItem(TOKEN_KEY, token);
-              sessionStorage.setItem(INTENT_KEY, "true");
-            }}
-          >
-            {t("signInToConfirm")}
-          </Link>
-        </Button>
+        <LinkButton
+          className="w-full"
+          href={withReturnPath("/login", "/applications/confirm")}
+          onClick={() => {
+            if (!token) return;
+            sessionStorage.setItem(TOKEN_KEY, token);
+            sessionStorage.setItem(INTENT_KEY, "true");
+          }}
+        >
+          {t("signInToConfirm")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -202,10 +200,9 @@ function ConfirmInner() {
             if (token) sessionStorage.setItem(TOKEN_KEY, token);
             window.location.reload();
           }}
+          retrying={false}
         />
-        <Button asChild>
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
+        <LinkButton href="/my-applications">{t("myApplications")}</LinkButton>
       </AuthCard>
     );
   }
@@ -222,9 +219,9 @@ function ConfirmInner() {
             unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc",
           )}
         />
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
+        <LinkButton variant="outline" className="w-full" href="/my-applications">
+          {t("myApplications")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -236,17 +233,17 @@ function ConfirmInner() {
         description={state === "used" && t("confirmationLinkUsedDesc")}
         contentClassName="flex flex-col gap-3"
       >
-        {state === "ready" && (
-          <Button type="button" disabled={!token} onClick={() => void submit()}>
+        {state === "ready" && token && (
+          <Button type="button" onClick={() => void submit()}>
             {t("confirmPlace")}
           </Button>
         )}
         {!token && (
           <>
             <ContextualError message={t("confirmationLinkInvalidDesc")} />
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/my-applications">{t("goToApplications")}</Link>
-            </Button>
+            <LinkButton variant="outline" className="w-full" href="/my-applications">
+              {t("myApplications")}
+            </LinkButton>
           </>
         )}
       </AuthCard>
@@ -264,7 +261,7 @@ function ConfirmInner() {
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
         message={errorMsg}
         error={error}
-        onRetry={linkInvalid ? undefined : () => void submit()}
+        onRetry={linkInvalid ? undefined : () => submit()}
       />
     );
   }
@@ -285,20 +282,16 @@ function ConfirmInner() {
           </div>
         )
       }
-      contentClassName="space-y-(--page-section-gap)"
+      contentClassName="space-y-(--space-within-section)"
     >
       {sessionNotice === "other_account" && (
-        <Alert>
-          <InfoIcon aria-hidden="true" className="size-4" />
-          <AlertTitle>{t("confirmOtherAccountTitle")}</AlertTitle>
-          <AlertDescription>
-            {t("confirmOtherAccountDesc", { email: result?.masked_email ?? "" })}
-          </AlertDescription>
+        <Alert title={t("confirmOtherAccountTitle")}>
+          {t("confirmOtherAccountDesc", { email: result?.masked_email ?? "" })}
         </Alert>
       )}
       {sessionError && <ContextualError message={t("confirmSignOutFailed")} />}
       {result?.ticket_token && (
-        <div className="grid items-center gap-(--page-section-gap) sm:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="grid items-center gap-(--space-within-section) sm:grid-cols-[minmax(0,1fr)_240px]">
           <section className="space-y-4">
             <div className="space-y-2">
               <h2 className="type-section-title text-balance">{t("walletAddTicket")}</h2>
@@ -311,9 +304,7 @@ function ConfirmInner() {
                 className="flex-col items-start"
               />
             )}
-            {result.wallet_token && (
-              <p className="text-muted-foreground text-xs">{t("confirmWalletLinkExpiry")}</p>
-            )}
+            {result.wallet_token && <p className="type-meta">{t("confirmWalletLinkExpiry")}</p>}
           </section>
           <QrCode
             value={result.ticket_token}
@@ -325,7 +316,7 @@ function ConfirmInner() {
         </div>
       )}
       {/* H15 */}
-      <section className="grid items-center gap-(--page-section-gap) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <section className="grid items-center gap-(--space-within-section) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-3">
           <h2 className="type-section-title text-balance">{t("confirmOnboardingTitle")}</h2>
           <Button
@@ -335,7 +326,7 @@ function ConfirmInner() {
             loading={navigating}
             onClick={() => void goToApp()}
           >
-            {t("onboardingStart")}
+            {t("completeYourProfile")}
           </Button>
         </div>
         <ShareCardPreview />

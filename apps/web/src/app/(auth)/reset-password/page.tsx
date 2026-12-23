@@ -9,6 +9,7 @@ import { z } from "zod";
 import { AuthCard } from "@/components/auth/auth-card";
 import { AuthPasswordField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
+import { ContextualError } from "@/components/common/contextual-error";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -77,16 +78,20 @@ function ResetPasswordForm() {
   return (
     <AuthCard title={t("setNewPassword")}>
       {!token ? (
-        <p className="text-destructive text-sm">
-          {t("resetTokenMissing")}{" "}
-          <Link
-            href={withReturnPath("/forgot-password", rawNext)}
-            className="underline underline-offset-4"
-          >
-            {t("resetPassword").toLowerCase()}
-          </Link>
-          .
-        </p>
+        <ContextualError
+          message={
+            <>
+              {t("resetTokenMissing")}{" "}
+              <Link
+                href={withReturnPath("/forgot-password", rawNext)}
+                className="underline underline-offset-4"
+              >
+                {t("resetPassword").toLowerCase()}
+              </Link>
+              .
+            </>
+          }
+        />
       ) : (
         <AuthForm form={form} onSubmit={onSubmit} submit={t("updatePassword")}>
           <AuthPasswordField control={form.control} name="password" label={t("newPassword")} />

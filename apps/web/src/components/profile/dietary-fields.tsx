@@ -4,12 +4,19 @@ import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId } from "react";
 import { useFormContext } from "react-hook-form";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -37,7 +44,7 @@ export function DietaryFields({
   const dictionary = useFoodIntolerances();
   const hasRestrictions = form.watch("hasRestrictions");
   const boxId = useId();
-  const clearBoxError = () => form.clearErrors("hasRestrictions");
+  const clearBoxError = () => form.clearErrors(["hasRestrictions", "foodIntolerances"]);
   const intoleranceOptions = dictionary.intolerances.map((i) => ({
     value: String(i.id),
     label: pickText(i.label, language),
@@ -48,7 +55,7 @@ export function DietaryFields({
       <FormField
         control={form.control}
         name="hasRestrictions"
-        render={({ field }) => {
+        render={({ field, fieldState }) => {
           if (question) {
             const answer = (value: boolean) => {
               field.onChange(value);
@@ -57,28 +64,34 @@ export function DietaryFields({
             };
             return (
               <FormItem>
-                <ChoiceGroup label={t("dietaryRestrictions")} className="grid gap-3 sm:grid-cols-2">
-                  <ChoiceCard
+                <RadioGroup
+                  required
+                  error={fieldState.error?.message}
+                  label={t("dietaryRestrictions")}
+                  variant="card"
+                  size="lg"
+                  layout="grid"
+                  value={question.answered ? (field.value ? "some" : "none") : null}
+                  onValueChange={(next) => answer(next === "some")}
+                >
+                  <RadioOption
+                    value="none"
                     icon={ForkKnifeIcon}
-                    title={t("onboardingDietaryNone")}
-                    body={t("onboardingDietaryNoneBody")}
-                    checked={question.answered && !field.value}
-                    onSelect={() => answer(false)}
+                    label={t("onboardingDietaryNone")}
+                    description={t("onboardingDietaryNoneBody")}
                   />
-                  <ChoiceCard
+                  <RadioOption
+                    value="some"
                     icon={WarningCircleIcon}
-                    title={t("onboardingDietarySome")}
-                    body={t("onboardingDietarySomeBody")}
-                    checked={question.answered && field.value}
-                    onSelect={() => answer(true)}
+                    label={t("onboardingDietarySome")}
+                    description={t("onboardingDietarySomeBody")}
                   />
-                </ChoiceGroup>
-                <FormMessage />
+                </RadioGroup>
               </FormItem>
             );
           }
           return (
-            <FormItem className="flex flex-wrap items-center gap-2">
+            <FormItem className="flex-row flex-wrap items-center">
               <Checkbox
                 id={boxId}
                 checked={field.value}
@@ -125,7 +138,7 @@ export function DietaryFields({
                     disabled={dietaryLocked}
                   />
                 </FormControl>
-                {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
+                {note ? <p className="type-meta">{note}</p> : null}
                 <FormMessage />
               </FormItem>
             )}
@@ -136,10 +149,10 @@ export function DietaryFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("otherDietaryNotes")}</FormLabel>
+                <FormDescription>{t("cateringNotes")}</FormDescription>
                 <FormControl>
                   <Textarea
                     rows={3}
-                    placeholder={t("cateringNotes")}
                     disabled={dietaryLocked}
                     {...field}
                     onChange={(event) => {

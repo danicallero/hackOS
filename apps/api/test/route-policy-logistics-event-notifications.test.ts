@@ -39,7 +39,7 @@ describe("logistics, event and notifications route policy ledger", () => {
     // #933, H50/H51/H52: Fastify adds a HEAD route per GET; the explicit declarations are the
     // reviewable policy delta.
     const declared = app.routePolicyLedger.filter((row) => row.method !== "HEAD");
-    expect(declared).toHaveLength(99);
+    expect(declared).toHaveLength(100);
     const expected = [
       [
         "POST",
@@ -141,9 +141,10 @@ describe("logistics, event and notifications route policy ledger", () => {
       ["POST", "/api/public/universities/propose", { kind: "authenticated", edition: "global" }],
       [
         "POST",
-        "/api/universities/:id/normalize",
+        "/api/universities/:id/merge",
         { kind: "capability", capability: "intolerances:manage", edition: "global" },
       ],
+      ["GET", "/api/universities", { kind: "capability", capability: "intolerances:manage" }],
       ["GET", "/api/me/wallet/apple/:purpose.pkpass", { kind: "authenticated" }],
       [
         "GET",

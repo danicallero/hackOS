@@ -23,7 +23,7 @@ export function useScheduleLoader({
   const load = useCallback(
     (options?: { preserveSelection?: boolean }) => {
       setError(null);
-      revalidateServerState(scheduleResource.key, () => logisticsApi.schedule())
+      return revalidateServerState(scheduleResource.key, () => logisticsApi.schedule())
         .then(({ items }) => {
           setItems(items);
           if (options?.preserveSelection) {
@@ -44,7 +44,7 @@ export function useScheduleLoader({
   );
 
   useEffect(() => {
-    if (canRead) load();
+    if (canRead) void load();
   }, [canRead, load]);
 
   // Schedule edits reach the browser as the payload-free public invalidation;

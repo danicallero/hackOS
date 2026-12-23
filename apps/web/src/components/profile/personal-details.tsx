@@ -2,8 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
-import { useEffect, useId, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -26,16 +26,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language, Me } from "@/lib/types";
-
-const LANGS: Language[] = ["es", "gl", "en"];
 
 function profileSchema(t: Translate) {
   return z.object({
@@ -127,7 +128,6 @@ function PersonalDetailsForm({
   const formId = useId();
   const { refresh } = useSessionContext();
   const { t } = useLocale();
-  const _lang = (me.language as Language) ?? "es";
   const schema = useMemo(() => profileSchema(t), [t]);
   const shirtSizeList = useShirtSizes();
   const shirtSizes = shirtSizeList.sizes;
@@ -143,33 +143,25 @@ function PersonalDetailsForm({
   const locked = me.profileLocked;
   // Dietary data takes one late write, then only staff change it.
   const dietaryLocked = me.dietaryLocked;
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { saveError, failSave, clearSaveError } = useSaveError(useWatch({ control: form.control }));
+  const formElement = useRef<HTMLFormElement>(null);
   // The guided step asks outright: an untouched default is not an answer about somebody's food.
   const asksDietary = Boolean(submitLabel) && part === "dietary" && !dietaryLocked;
   const [dietaryChosen, setDietaryChosen] = useState(
     me.dietaryConfirmedAt !== null || valuesFromMe(me).hasRestrictions,
   );
   const isDirty = form.formState.isDirty;
-  const [hasRestrictions, intolerances, notes] = form.watch([
-    "hasRestrictions",
-    "foodIntolerances",
-    "foodIntoleranceNotes",
-  ]);
-  // The onboarding step's Continue waits until the answer can be saved.
-  const dietaryReady =
-    !asksDietary ||
-    (dietaryChosen && (!hasRestrictions || intolerances.length > 0 || notes.trim() !== ""));
-  const ready = form.formState.isValid && dietaryReady;
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   async function onSubmit(values: Values) {
-    setSaveError(null);
+    clearSaveError();
     // Continuing past the onboarding step records the answer, also when it is none (#933).
     const confirming = asksDietary && me.dietaryConfirmedAt === null;
     if (asksDietary && !dietaryChosen) {
       form.setError("hasRestrictions", { message: t("onboardingDietaryChoose") });
+      focusFirstInvalid(formElement.current);
       return;
     }
     if (!form.formState.isDirty && !confirming) {
@@ -190,7 +182,13 @@ function PersonalDetailsForm({
       answer.foodIntolerances.length === 0 &&
       !answer.foodIntoleranceNotes.trim()
     ) {
-      form.setError("hasRestrictions", { message: t("dietaryAnswerRequired") });
+      // The guided step has no box to untick: what is missing is the list.
+      if (asksDietary) {
+        form.setError("foodIntolerances", { message: t("dietaryRestrictionsMissing") });
+      } else {
+        form.setError("hasRestrictions", { message: t("dietaryAnswerRequired") });
+      }
+      focusFirstInvalid(formElement.current);
       return;
     }
     try {
@@ -209,23 +207,28 @@ function PersonalDetailsForm({
       toast.success(t("profileUpdated"), { compactTitle: t("toastSaveProfile") });
       onSaved?.();
     } catch (err) {
-      setSaveError(apiErrorText(err, t, t("couldNotSaveProfile")));
-      toast.error(apiErrorText(err, t, t("couldNotSaveProfile")), t("toastSaveProfile"));
+      failSave(apiErrorText(err, t, t("couldNotSaveProfile")));
     }
   }
 
   return (
     <Form {...form}>
-      <form id={formId} className="@container min-w-0" onSubmit={form.handleSubmit(onSubmit)}>
-        <div className="min-w-0 space-y-(--page-section-gap)">
-          {saveError && <ContextualError message={saveError} />}
+      <form
+        ref={formElement}
+        id={formId}
+        noValidate
+        className="@container min-w-0"
+        onSubmit={form.handleSubmit(onSubmit)}
+      >
+        <div className="min-w-0 space-y-(--space-within-section)">
+          {saveError && submitLabel && <ContextualError message={saveError} />}
           {SHOWS[part].who && (
             <>
               {/* #934 */}
               <div className="flex min-w-0 items-center gap-4">
                 <ProfilePhoto />
                 <div className="min-w-0">
-                  <p className="truncate font-medium">
+                  <p className="truncate type-row-title">
                     {[me.name, me.surname].filter(Boolean).join(" ")}
                   </p>
                   <p className="text-muted-foreground truncate text-sm">{me.email}</p>
@@ -245,7 +248,7 @@ function PersonalDetailsForm({
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>{t("firstName")}</FormLabel>
+                          <FormLabel required>{t("firstName")}</FormLabel>
                           <FormControl>
                             <Input autoComplete="given-name" {...field} />
                           </FormControl>
@@ -258,7 +261,7 @@ function PersonalDetailsForm({
                       name="surname"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>{t("lastName")}</FormLabel>
+                          <FormLabel required>{t("lastName")}</FormLabel>
                           <FormControl>
                             <Input autoComplete="family-name" {...field} />
                           </FormControl>
@@ -278,7 +281,7 @@ function PersonalDetailsForm({
                 name="language"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("language")}</FormLabel>
+                    <FormLabel required>{t("language")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger className="w-full">
@@ -349,14 +352,15 @@ function PersonalDetailsForm({
           <JourneyDock
             pending={form.formState.isSubmitting}
             secondary={onCancel && { label: t("cancel"), onClick: onCancel }}
-            primary={{ label: submitLabel, form: formId, disabled: !ready }}
+            primary={{ label: submitLabel, form: formId }}
           />
         ) : (
           <ContextualSaveBar
             dirty={isDirty}
             pending={form.formState.isSubmitting}
+            error={saveError}
             onDiscard={() => {
-              setSaveError(null);
+              clearSaveError();
               form.reset();
             }}
           />

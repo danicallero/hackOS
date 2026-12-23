@@ -4,7 +4,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, useContext, useId } from "react";
-import { Button } from "@/components/ui/button";
+import { AlertAction } from "@/components/ui/alert";
 import {
   Command,
   CommandEmpty,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/command";
 import { selectChevron } from "@/components/ui/field-styles";
 import { FieldTrigger } from "@/components/ui/field-trigger";
-import { attachedList, floatingLayer } from "@/components/ui/surface";
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export const ComboboxAnchor = PopoverPrimitive.Anchor;
 export const ComboboxTrigger = PopoverPrimitive.Trigger;
 
-export interface ComboboxTriggerProps {
+interface ComboboxTriggerProps {
   ref: (node: HTMLElement | null) => void;
   id?: string;
   disabled?: boolean;
@@ -199,7 +199,7 @@ export function ComboboxShell({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={attached ? 0 : 4}
-          collisionPadding={8}
+          collisionPadding={WINDOW_MARGIN}
           id={listboxId}
           data-slot="combobox-content"
           className={cn(
@@ -233,13 +233,11 @@ export function ComboboxShell({
                 ) : error ? (
                   <div
                     role="alert"
-                    className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
+                    className="flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
                   >
                     {error}
                     {onRetry && canRetry(errorCause) && (
-                      <Button type="button" variant="outline" onClick={onRetry}>
-                        {t("retry")}
-                      </Button>
+                      <AlertAction onClick={onRetry}>{t("retry")}</AlertAction>
                     )}
                   </div>
                 ) : empty ? (

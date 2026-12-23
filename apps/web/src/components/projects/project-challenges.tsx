@@ -22,14 +22,12 @@ export function ProjectChallenges({
   project,
   staff,
   anchor,
-  children,
   onChange,
 }: {
   project: NativeProject;
   staff: boolean;
   anchor?: string;
   onChange?: (challenges: NativeProject["challenges"]) => void;
-  children?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const [challenges, setChallenges] = useState(project.challenges);
@@ -84,7 +82,7 @@ export function ProjectChallenges({
           onRetry={catalogueResource.reload}
         />
       ) : null}
-      <ul className="divide-y divide-border/60">
+      <ul className="divide-y divide-border">
         {challenges.map((challenge) => (
           <li className="space-y-2 py-3" key={challenge.id}>
             <div className="flex items-center justify-between gap-3">
@@ -95,11 +93,12 @@ export function ProjectChallenges({
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
-                  className="-me-[calc(1.25rem+1px)]"
+                  flush="end"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >
                   {t("remove")}
+                  <span className="sr-only">: {title(challenge)}</span>
                 </Button>
               )}
             </div>
@@ -134,7 +133,6 @@ export function ProjectChallenges({
           />
         </div>
       )}
-      {children}
     </PageSection>
   );
 }

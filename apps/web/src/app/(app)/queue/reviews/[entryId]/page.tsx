@@ -6,10 +6,11 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
@@ -22,14 +23,25 @@ import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
-import { changedFieldLabel, requiredUnanswered } from "@/lib/attempt-review";
+import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt-review";
 import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { type Answers, normalizeAnswers } from "@/lib/question-answers";
+import { projectsTitle } from "@/lib/nav";
+import {
+  type Answers,
+  answerHasValue,
+  answersTooLong,
+  focusQuestion,
+  missingAnswerKey,
+  normalizeAnswers,
+} from "@/lib/question-answers";
+
 import {
   getReviewDetail,
   messageReviewTeam,
@@ -39,11 +51,14 @@ import {
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
+/** The API refuses a longer message. */
+const MESSAGE_MAX = 1000;
+
 export default function ReviewDetailPage() {
   const params = useParams<{ entryId: string }>();
   const entryId = Number(params.entryId);
   const { t, language } = useLocale();
-  const { can } = useSessionContext();
+  const { can, canAny } = useSessionContext();
   const canMessage = can(CAPABILITIES.NOTIFICATIONS_SEND);
 
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
@@ -52,7 +67,9 @@ export default function ReviewDetailPage() {
   const [answers, setAnswers] = useState<Answers>({});
   const [notes, setNotes] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"draft" | "submit" | null>(null);
+  const [submitChecked, setSubmitChecked] = useState(false);
+  const [messageMissing, setMessageMissing] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -89,10 +106,12 @@ export default function ReviewDetailPage() {
     [panel, answers],
   );
 
+  const [firstTooLong] = answersTooLong(panel, answers);
+
   const save = useCallback(
     async (submit: boolean) => {
       if (!detail) return;
-      setSaving(true);
+      setSaving(submit ? "submit" : "draft");
       try {
         await toast.promise(
           saveReviewFromOverview(detail.entryId, { scores: answers, notes, submit }),
@@ -107,14 +126,19 @@ export default function ReviewDetailPage() {
       } catch {
         // toast.promise rejects after showing the failure.
       } finally {
-        setSaving(false);
+        setSaving(null);
       }
     },
     [answers, detail, load, notes, t],
   );
 
   const sendMessage = useCallback(async () => {
-    if (!detail || !message.trim()) return;
+    if (!detail) return;
+    if (!message.trim() || overLimit(message, MESSAGE_MAX)) {
+      setMessageMissing(!message.trim());
+      document.getElementById("team-message")?.focus();
+      return;
+    }
     setSending(true);
     try {
       await toast.promise(messageReviewTeam(detail.entryId, message.trim()), {
@@ -134,7 +158,11 @@ export default function ReviewDetailPage() {
     }
   }, [detail, message, t]);
 
-  const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
+  const back = {
+    href: "/projects",
+    label: t(projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
+  };
+  const reviewsBack = <BackLink {...back} />;
 
   if (loading) {
     return <SkeletonRecord />;
@@ -145,9 +173,9 @@ export default function ReviewDetailPage() {
       <PageState
         title={apiErrorText(loadError, t, t("couldNotLoadReviews"))}
         description={t("reviewDetailAccessDesc")}
-        back={{ href: "/projects", label: t("projects") }}
+        back={back}
         error={loadError}
-        onRetry={() => void load()}
+        onRetry={() => load()}
       />
     );
   }
@@ -161,10 +189,10 @@ export default function ReviewDetailPage() {
         title={project.name}
         description={textForDisplay(challenge.title, language)}
         state={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <QueueStatusBadge status={detail.status} />
             <ReviewStatusBadge status={review.status} />
-          </div>
+          </>
         }
         secondaryActions={
           <>
@@ -174,9 +202,9 @@ export default function ReviewDetailPage() {
                 {t("messageTeam")}
               </Button>
             )}
-            <Button asChild variant="outline">
-              <Link href={`/projects/${project.id}`}>{t("openProject")}</Link>
-            </Button>
+            <LinkButton variant="outline" href={`/projects/${project.id}`}>
+              {t("projectPage")}
+            </LinkButton>
           </>
         }
       />
@@ -232,7 +260,7 @@ export default function ReviewDetailPage() {
         {panel.length === 0 ? (
           <EmptyState art="list" inline title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-(--page-section-gap)">
+          <div className="space-y-(--space-within-section)">
             {requiredUnansweredCount > 0 && (
               <p className="text-muted-foreground text-sm">
                 {requiredUnansweredCount === 1
@@ -240,14 +268,19 @@ export default function ReviewDetailPage() {
                   : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
               </p>
             )}
-            <div className="divide-border/60 divide-y">
+            <div className="divide-border divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
+                  error={
+                    submitChecked && question.required && !answerHasValue(answers[question.key])
+                      ? t(missingAnswerKey(question))
+                      : undefined
+                  }
                   question={question}
                   framed={false}
                   value={answers[question.key]}
-                  disabled={saving}
+                  disabled={saving !== null}
                   onChange={(value) => {
                     setAnswers((current) => ({ ...current, [question.key]: value }));
                     setDirty(true);
@@ -256,12 +289,11 @@ export default function ReviewDetailPage() {
               ))}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="review-detail-notes">{t("notesLabel")}</Label>
+              <Label htmlFor="review-detail-notes">{t("privateNotesLabel")}</Label>
               <Textarea
                 id="review-detail-notes"
                 value={notes}
-                disabled={saving}
-                placeholder={t("privateJudgingNotes")}
+                disabled={saving !== null}
                 onChange={(event) => {
                   setNotes(event.target.value);
                   setDirty(true);
@@ -271,25 +303,31 @@ export default function ReviewDetailPage() {
           </div>
         )}
         {panel.length > 0 && (
-          <div className="flex flex-wrap justify-end gap-2 pt-4">
-            <Button
-              variant="outline"
-              disabled={saving || !dirty}
-              onClick={() => save(false)}
-              loading={saving}
-            >
-              {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
-            </Button>
+          <ActionGroup className="pt-4">
             {review.status !== "submitted" && (
               <Button
-                disabled={saving || requiredUnansweredCount > 0}
-                onClick={() => save(true)}
-                loading={saving}
+                disabled={saving !== null}
+                onClick={() => {
+                  if (requiredUnansweredCount > 0) {
+                    setSubmitChecked(true);
+                    focusQuestion(unanswered(panel, answers).find((question) => question.required));
+                  } else if (firstTooLong) focusQuestion(firstTooLong);
+                  else void save(true);
+                }}
+                loading={saving === "submit"}
               >
                 {t("submitReview")}
               </Button>
             )}
-          </div>
+            <Button
+              variant="outline"
+              disabled={saving !== null || !dirty}
+              onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
+              loading={saving === "draft"}
+            >
+              {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
+            </Button>
+          </ActionGroup>
         )}
       </PageSection>
 
@@ -313,6 +351,7 @@ export default function ReviewDetailPage() {
 
       <Modal
         open={messageOpen}
+        pending={sending}
         onOpenChange={setMessageOpen}
         title={t("messageTeam")}
         description={t("messageTeamDesc")}
@@ -322,11 +361,7 @@ export default function ReviewDetailPage() {
             <Button variant="outline" onClick={() => setMessageOpen(false)} disabled={sending}>
               {t("cancel")}
             </Button>
-            <Button
-              onClick={() => void sendMessage()}
-              disabled={sending || !message.trim()}
-              loading={sending}
-            >
+            <Button onClick={() => void sendMessage()} disabled={sending} loading={sending}>
               <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
               {t("sendMessage")}
             </Button>
@@ -334,16 +369,27 @@ export default function ReviewDetailPage() {
         }
       >
         <div className="space-y-2">
-          <Label htmlFor="team-message">{t("messageLabel")}</Label>
+          <Label htmlFor="team-message" required>
+            {t("messageLabel")}
+          </Label>
           <Textarea
             id="team-message"
             value={message}
-            maxLength={1000}
             rows={5}
             disabled={sending}
             placeholder={t("messageTeamPlaceholder")}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              setMessageMissing(false);
+            }}
+            aria-required
+            aria-invalid={messageMissing || overLimit(message, MESSAGE_MAX)}
+            aria-describedby={`team-message-count${messageMissing ? " team-message-error" : ""}`}
           />
+          <CharacterCount id="team-message-count" value={message} max={MESSAGE_MAX} />
+          {messageMissing && (
+            <FieldError id="team-message-error">{t("messageRequired")}</FieldError>
+          )}
         </div>
       </Modal>
     </PageLayout>

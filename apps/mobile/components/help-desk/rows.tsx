@@ -143,27 +143,6 @@ export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => strin
 }
 
 /** H63. */
-export function RoleBadge({ role }: { role: string | null }) {
-  if (!role) return null;
-  return (
-    <View
-      style={{
-        alignSelf: "center",
-        backgroundColor: colors.accentSurface,
-        borderRadius: radius.full,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.xxs,
-        flexShrink: 1,
-      }}
-    >
-      <Text style={{ ...type.footnote, fontWeight: "600", color: colors.interactiveText }}>
-        {role}
-      </Text>
-    </View>
-  );
-}
-
-/** H63. */
 export function HelperCompany({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
   if (!helper.affiliation) return null;

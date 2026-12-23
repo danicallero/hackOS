@@ -83,7 +83,7 @@ export function CalendarItem({
       data-item-id={item.id}
       className={cn(
         className,
-        "group/block cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-ring",
+        "group/block cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] focus-inset",
         dragging && "border-dashed opacity-40",
       )}
       style={style}

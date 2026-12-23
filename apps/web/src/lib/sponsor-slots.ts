@@ -50,7 +50,7 @@ export interface SponsorActivityInput {
   type: string;
   guestSpeakers: string[];
   speakerUserIds: number[];
-  /** Booked with it, or swapped for the hour it had (H68). */
+  /** Booked with it, or swapped for the hour it had; without one it is a draft (H68). */
   scheduleId?: number;
 }
 
@@ -58,13 +58,26 @@ export interface SponsorWorkspace {
   enterpriseId: number;
   representatives: Speaker[];
   claimsLeft: number;
+  talksLeft: number;
   references: SponsorReference[];
   slots: SponsorSlot[];
   activities: SponsorActivity[];
 }
 
+/** A company whose talks the viewer may write (H69). */
+export interface TalkCompany {
+  id: number;
+  name: string;
+  representatives: Speaker[];
+  /** Null when the viewer assigns hours, which the cap does not bind (H68). */
+  claimsLeft: number | null;
+  /** Drafts count: a company has no more talks than hours it can hold (H68). */
+  talksLeft: number;
+}
+
 // H68, H69
 export interface SponsorProgrammeData extends Pick<SponsorWorkspace, "references" | "slots"> {
+  companies: TalkCompany[];
   activities: (SponsorActivity & { enterprise: { id: number; name: string } })[];
 }
 
@@ -89,9 +102,12 @@ export interface SlotContent {
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {
   const base = `/api/enterprises/${id}`;
   const [slots, activities] = await Promise.all([
-    api.get<Pick<SponsorWorkspace, "representatives" | "claimsLeft" | "references" | "slots">>(
-      `${base}/slots`,
-    ),
+    api.get<
+      Pick<
+        SponsorWorkspace,
+        "representatives" | "claimsLeft" | "talksLeft" | "references" | "slots"
+      >
+    >(`${base}/slots`),
     api.get<{ activities: SponsorActivity[] }>(`${base}/activities`),
   ]);
   return { enterpriseId: id, ...slots, ...activities };

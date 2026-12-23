@@ -8,6 +8,7 @@ import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { subscribe } from "../../lib/sse.js";
+import { readablePhotoUrls } from "../directory/photo-links.js";
 import { actor } from "./actor.js";
 import { broadcastReviewChanged } from "./broadcast.js";
 import {
@@ -306,11 +307,22 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "List active judging sessions",
-        description: "Judges currently present on the team's evaluation (H36).",
+        description:
+          "Judges currently present on the team's evaluation (H36). `photoUrl` is null unless the caller may read that photo (GET /api/users/:id/photo).",
         params: entryIdParam,
       },
     },
-    async (req) => listActiveJudgingSessions(req.params.entryId),
+    async (req) => {
+      const sessions = await listActiveJudgingSessions(req.params.entryId);
+      const photos = await readablePhotoUrls(
+        getRequestAuthorizationContext(req),
+        sessions.map((session) => session.judge_id),
+      );
+      return sessions.map((session) => ({
+        ...session,
+        photoUrl: photos.get(session.judge_id) ?? null,
+      }));
+    },
   );
 
   // H37: review existence lets the UI open the evaluation instead of creating a second one.

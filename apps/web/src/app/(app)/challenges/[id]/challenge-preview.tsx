@@ -39,7 +39,7 @@ export function ChallengePreview({
         {t("previewAction")}
       </Button>
       <SidePanelEditor open={open} onOpenChange={setOpen} title={t("previewAction")} size="wide">
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <ChallengeRecordHeader headingLevel={2} title={text(title)} enterprise={enterprise} />
           <ChallengeContent
             description={text(description)}

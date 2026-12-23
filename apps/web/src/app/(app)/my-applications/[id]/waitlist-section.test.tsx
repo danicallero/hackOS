@@ -34,7 +34,7 @@ describe("SubmissionNotice", () => {
 
     const notice = container.querySelector('[role="status"]');
     expect(notice?.querySelector('[data-slot="alert-title"]')).toBeNull();
-    expect(notice?.querySelectorAll("p")).toHaveLength(1);
+    expect(notice?.querySelectorAll('[data-slot="alert-description"]')).toHaveLength(1);
     expect(notice?.textContent).toContain("applicationSubmissionNoticeDecision:team@example.test");
     expect(notice?.textContent).toContain("applicationSubmissionNoticeSpam");
     expect(document.querySelector('[role="dialog"]')).toBeNull();

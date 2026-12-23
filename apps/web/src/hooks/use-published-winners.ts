@@ -22,7 +22,7 @@ export function usePublishedWinners(path: string): {
   winners: PublishedWinner[];
   error: unknown;
   loading: boolean;
-  refetch: () => void;
+  refetch: () => Promise<unknown>;
 } {
   const { data, error, loading, refetch } = useLiveQuery(
     (signal) =>

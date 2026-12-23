@@ -35,7 +35,7 @@ import {
   transitionEntry,
 } from "./internal.js";
 import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "./notify.js";
-import { placeEntry, placeEntryAtWaitingRank, type RequeuePosition } from "./ordering.js";
+import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
 import type { QueueEntryRow } from "./types.js";
@@ -654,7 +654,7 @@ export async function requeue(
     // same team is not called straight back.
     const pos =
       position === "top"
-        ? await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, 2)
+        ? await placeEntryBehindHead(client, entry.challenge_id, entryId)
         : await placeEntry(client, entry.challenge_id, entryId, position);
     const res = await client.query(
       `UPDATE queue_entries

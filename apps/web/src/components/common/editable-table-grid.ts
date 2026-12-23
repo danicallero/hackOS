@@ -53,11 +53,15 @@ function navigationTarget(
   element: HTMLElement,
   direction: EditableTableNavigationDirection,
   prefix: string,
+  skipsSelection = false,
 ): CellAddress | null {
   const current = cellAddress(element, prefix);
   if (!current) return null;
 
-  const cells = cellElements(prefix);
+  const cells = cellElements(prefix).filter(
+    (cell) =>
+      !skipsSelection || !cell.querySelector(`[role="checkbox"][data-${prefix}-focusable="true"]`),
+  );
   const currentIndex = cells.findIndex((cell) => {
     const rowKey = dataAttribute(prefix, "row");
     const columnKey = dataAttribute(prefix, "column");
@@ -105,6 +109,7 @@ function focusCell(address: CellAddress, prefix: string, activate = true): void 
   const target = cell?.querySelector<HTMLElement>(`[data-${prefix}-focusable="true"]`);
   if (!target) return;
   target.focus();
+  // Only text opens on arrival: a menu or a dialog would interrupt the way through the table.
   if (activate && target.getAttribute(`data-${prefix}-activate`) === "true") target.click();
 }
 
@@ -160,10 +165,36 @@ export function handleEditableTableGridKeyDown(
   const direction = readDirection(event);
   if (!direction) return false;
   const target = navigationTarget(event.currentTarget, direction, prefix);
-  if (!target) return false;
+  if (!target) {
+    // At the edge of the table an arrow would otherwise open the menu it is pressed on.
+    if (event.key === "Tab" || !cellAddress(event.currentTarget, prefix)) return false;
+    event.preventDefault();
+    return true;
+  }
   event.preventDefault();
   requestAnimationFrame(() => focusCell(target, prefix));
   return true;
+}
+
+/**
+ * A cell that opens a menu or a dialog: arriving only focuses it, and Enter, Space or typing opens
+ * it. While it is open the menu owns every key but Tab.
+ */
+export function editableTablePopupProps(
+  prefix: string,
+  { open, onOpen }: { open: boolean; onOpen: () => void },
+) {
+  return {
+    [`data-${prefix}-focusable`]: "true",
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      if (open && event.key !== "Tab") return;
+      if (handleEditableTableGridKeyDown(event, prefix) || open) return;
+      const typed = event.key.length === 1 && event.key !== " ";
+      if (!typed || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      onOpen();
+    },
+  };
 }
 
 /** The cell is looked up on focus, because saving replaces the control inside it. */
@@ -178,11 +209,11 @@ export async function commitAndNavigateEditableTableCell(
   event: React.KeyboardEvent<HTMLElement>,
   prefix: string,
   commit: () => Promise<boolean>,
-  readDirection: DirectionReader = editableTableEditingNavigationDirection,
 ): Promise<boolean> {
-  const direction = readDirection(event);
+  const direction = editableTableEditingNavigationDirection(event);
   if (!direction) return false;
-  const target = navigationTarget(event.currentTarget, direction, prefix);
+  // Correcting one name after another must not stop at the checkbox of each row (H12).
+  const target = navigationTarget(event.currentTarget, direction, prefix, true);
   if (!target) return false;
   event.preventDefault();
   if (await commit()) requestAnimationFrame(() => focusCell(target, prefix));

@@ -68,7 +68,7 @@ export function ShirtSizeField<T extends FieldValues>({
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{t("shirtSize")}</FormLabel>
+          <FormLabel required>{t("shirtSize")}</FormLabel>
           <FormControl>
             <ShirtSizeSelect value={field.value} onValueChange={field.onChange} />
           </FormControl>

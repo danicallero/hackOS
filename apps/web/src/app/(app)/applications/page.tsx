@@ -9,12 +9,13 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { MobileFacts } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -51,7 +52,7 @@ export default function ApplicationsPage() {
       sortValue: (f) => f.name.toLowerCase(),
       cell: (f) => (
         <div className="space-y-0.5">
-          <div className="font-medium">{f.name}</div>
+          <div className="type-row-title">{f.name}</div>
           <div {...ROW_META}>
             {f.template.length === 1
               ? t("questionCountOne", { count: f.template.length })
@@ -133,18 +134,21 @@ export default function ApplicationsPage() {
         }
         primaryAction={
           canManage ? (
-            <IconButton asChild size={isMobile ? "icon" : "default"} label={t("newForm")}>
-              <Link href="/applications/new">
-                <PlusIcon aria-hidden="true" />
-                {!isMobile && t("newForm")}
-              </Link>
-            </IconButton>
+            <LinkIconButton
+              size={isMobile ? "icon" : "default"}
+              label={t("newForm")}
+              href="/applications/new"
+            >
+              <PlusIcon aria-hidden="true" />
+              {!isMobile && t("newForm")}
+            </LinkIconButton>
           ) : undefined
         }
       />
 
       <div className="space-y-4">
         <DataTable
+          label={t("applications")}
           columns={columns}
           data={forms}
           hideConstantColumns
@@ -161,53 +165,60 @@ export default function ApplicationsPage() {
           renderMobileRow={(form) => {
             const status = windowState(form, t);
             return (
-              <Link
-                href={`/applications/${form.id}`}
-                className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="font-semibold wrap-anywhere">{form.name}</span>
+              <div className="list-row">
+                <Link
+                  href={`/applications/${form.id}`}
+                  className="row-target block min-w-0 space-y-(--space-related) py-3"
+                >
+                  <span className="block type-subheading wrap-anywhere">{form.name}</span>
                   <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                </div>
-                <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {[
-                    grantedRoleNameLabel(form.granted_role_name, t),
-                    t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
-                      count: form.template.length,
-                    }),
-                  ].join(", ")}
-                </p>
-                <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                  {form.open_at && (
-                    <div className="flex flex-wrap gap-x-1">
-                      <dt className="text-muted-foreground">{t("colOpens")}</dt>
-                      <dd>{formatEventDate(form.open_at, language, "dateTime")}</dd>
-                    </div>
-                  )}
-                  {form.close_at && (
-                    <div className="flex flex-wrap gap-x-1">
-                      <dt className="text-muted-foreground">{t("colCloses")}</dt>
-                      <dd>{formatEventDate(form.close_at, language, "dateTime")}</dd>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-x-1">
-                    <dt className="text-muted-foreground">{t("colQuota")}</dt>
-                    <dd>{form.capacity ?? t("unlimitedDash")}</dd>
-                  </div>
-                </dl>
-              </Link>
+                  <p className="text-sm text-muted-foreground wrap-anywhere">
+                    {[
+                      grantedRoleNameLabel(form.granted_role_name, t),
+                      t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
+                        count: form.template.length,
+                      }),
+                    ].join(", ")}
+                  </p>
+                  <MobileFacts
+                    items={[
+                      ...(form.open_at
+                        ? [
+                            {
+                              id: "opens",
+                              label: t("colOpens"),
+                              value: formatEventDate(form.open_at, language, "dateTime"),
+                            },
+                          ]
+                        : []),
+                      ...(form.close_at
+                        ? [
+                            {
+                              id: "closes",
+                              label: t("colCloses"),
+                              value: formatEventDate(form.close_at, language, "dateTime"),
+                            },
+                          ]
+                        : []),
+                      {
+                        id: "quota",
+                        label: t("colQuota"),
+                        value: form.capacity ?? t("unlimitedDash"),
+                      },
+                    ]}
+                  />
+                </Link>
+              </div>
             );
           }}
           empty={{
             title: t("noApplicationFormsYet"),
             art: "document",
             action: canManage ? (
-              <Button asChild>
-                <Link href="/applications/new">
-                  <PlusIcon aria-hidden="true" />
-                  {t("newForm")}
-                </Link>
-              </Button>
+              <LinkButton variant="outline" href="/applications/new">
+                <PlusIcon aria-hidden="true" />
+                {t("newForm")}
+              </LinkButton>
             ) : undefined,
           }}
         />
