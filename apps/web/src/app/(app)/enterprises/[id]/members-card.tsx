@@ -183,6 +183,7 @@ export function MembersCard({
                     userId={person.userId}
                     name={fullName(person) || person.email}
                     image={person.photoUrl}
+                    enlarge="control"
                     meta={person.email}
                   />
                 </div>

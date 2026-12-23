@@ -23,12 +23,14 @@ export function DrawnDialog({
   confirm,
   destructive = false,
   fields = [],
+  children,
 }: {
   title: string;
   description?: string;
   confirm: string;
   destructive?: boolean;
   fields?: readonly string[];
+  children?: ReactNode;
 }) {
   const { t } = useLocale();
   return (
@@ -45,6 +47,7 @@ export function DrawnDialog({
           <Input tabIndex={-1} aria-label={field} />
         </div>
       ))}
+      {children}
       <div className="flex justify-end gap-2">
         <Button variant="outline">{t("cancel")}</Button>
         <Button variant={destructive ? "destructive" : "default"}>{confirm}</Button>

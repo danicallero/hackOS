@@ -149,6 +149,7 @@ export function TimeGrid({
   scrollKey,
   above,
   fill = false,
+  whole = false,
   gridClassName,
 }: Shared & {
   renderHeader?: (resource: TimeGridResource, index: number) => React.ReactNode;
@@ -159,6 +160,8 @@ export function TimeGrid({
   above?: React.ReactNode;
   /** The bottom edge is reached even when the hours alone would not need the room. */
   fill?: boolean;
+  /** Every hour shows and the page scrolls: with content above, the window's leftover is too small. */
+  whole?: boolean;
   gridClassName?: string;
 }) {
   const { t } = useLocale();
@@ -189,7 +192,7 @@ export function TimeGrid({
 
   useEffect(() => {
     const element = scroller.current;
-    if (!element || !mounted) return;
+    if (!element || !mounted || whole) return;
     const resize = () => {
       const room = window.innerHeight - element.getBoundingClientRect().top - 16;
       // A hidden grid (the phone's day agenda) has no hours to stretch, so it keeps its content height.
@@ -204,7 +207,7 @@ export function TimeGrid({
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [mounted, scroller, fill]);
+  }, [mounted, scroller, fill, whole]);
 
   return (
     <div
@@ -212,7 +215,8 @@ export function TimeGrid({
       data-time-grid=""
       className={cn(
         surfaceVariants({ padding: "none" }),
-        "relative min-h-80 overflow-auto bg-background",
+        "relative overflow-auto bg-background",
+        !whole && "min-h-80",
       )}
     >
       {above}

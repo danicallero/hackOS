@@ -124,6 +124,6 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 ## Question-owned catalogs
 
 Question-owned catalog controls (`LibraryPicker` and `LibraryManager`) reuse the
-shared MultiSelect and destructive AlertModal. Catalog management is embedded in
+shared MultiSelect, MergeDialog and destructive AlertModal. Catalog management is embedded in
 the question editor, never the general Libraries settings. See
 [question-owned libraries](../form-libraries.md).

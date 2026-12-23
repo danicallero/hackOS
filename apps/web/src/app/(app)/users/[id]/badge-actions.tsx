@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
+import { useLoadErrorToast } from "@/hooks/use-load-error-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, logisticsApi, personName } from "@/lib/logistics";
@@ -29,6 +30,10 @@ export function usePersonAccreditation(userId: number) {
     () => logisticsApi.lookupUser(userId),
     { enabled: canAccredit && Number.isFinite(userId) },
   );
+  useLoadErrorToast(card.error, card.reload, {
+    failed: "userLookupFailed",
+    loaded: "userLookupDone",
+  });
   const timeline = useServerResource(
     ["users", userId, "presence-timeline"],
     (signal) => logisticsApi.presenceTimeline(userId, signal),

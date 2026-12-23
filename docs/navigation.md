@@ -16,9 +16,9 @@ organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **People → Certificates**
 (`/users?view=certificates`, `presence:manage`) provides the review
-queue and university filters; each person opens on their record's Attendance
-view (`/users/{id}?tab=attendance`) with the full evidence timeline and the
-explicit certified-hour award. `presence:manage` alone admits that reduced
+queue and university filters; each person opens on their record's Certificates
+view (`/users/{id}?tab=certificates`) with the explicit certified-hour award and
+the full evidence timeline. `presence:manage` alone admits that reduced
 record. CSV exports require `logistics:stats`.
 
 ## Contents
@@ -180,7 +180,7 @@ with no view at all the page denies access.
 | | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
 | | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
 | Schedule `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
-| | Attendance (`attendance`) | `activity:scan`, `logistics:stats` or `exports:run` |
+| | Attendance (`attendance`) | `activity:scan` or `logistics:stats` for the figures and the table; `exports:run` for the export |
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |

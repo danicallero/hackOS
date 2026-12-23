@@ -184,6 +184,21 @@ describe("move to position", () => {
 });
 
 describe("shared queue of several challenges (H46)", () => {
+  it("sends a team back from the room last at the door, and a pause returns the door in its order", async () => {
+    const { roomId, teams } = await queueOf(4);
+    for (let i = 0; i < 3; i++) await callNext(roomId);
+    await bringIn(teams[0]!);
+    const sentBack = await post(`/api/queue/entries/${teams[0]!.entryId}/send-back`);
+    expect(sentBack.statusCode).toBe(200);
+    expect(await positions(teams)).toEqual([3, 1, 2, 4]);
+
+    const paused = await post(`/api/queue/rooms/${roomId}/pause`);
+    expect(paused.statusCode).toBeLessThan(300);
+    const states = await Promise.all(teams.map(async (team) => (await mine(team))?.status));
+    expect(states).toEqual(["waiting", "waiting", "waiting", "waiting"]);
+    expect(await positions(teams)).toEqual([3, 1, 2, 4]);
+  });
+
   it("gives a team one place, and moves all its entries with it", async () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);

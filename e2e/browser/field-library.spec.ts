@@ -47,6 +47,8 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
       items.push(item);
       return route.fulfill({ json: item });
     }
+    if (path.endsWith("/manage") && method === "GET")
+      return route.fulfill({ json: { items: items.map((item) => ({ ...item, usage: item.id })) } });
     if (path.endsWith("/manage")) {
       const body = route.request().postDataJSON();
       for (const rename of body.renames ?? [])
@@ -108,6 +110,11 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   await page.getByRole("textbox", { name: "Rename: PostgreSQL", exact: true }).fill("Postgres");
   await page.getByRole("button", { name: "Save values", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Rename: React.js", exact: true })).toBeVisible();
+  const widths = await page
+    .getByRole("textbox", { name: /^Rename: / })
+    .evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(1);
+  expect(new Set(widths).size).toBe(1);
   await page.screenshot({
     path: `artifacts/field-library/curation-${info.project.name}.png`,
     fullPage: true,
@@ -115,14 +122,17 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   const manager = page.getByRole("region", { name: /Library/ });
   await manager.getByRole("checkbox", { name: "Select: React.js", exact: true }).check();
   await manager.getByRole("checkbox", { name: "Select: Rust", exact: true }).check();
-  await manager.getByRole("combobox", { name: "Keep this value (Required)", exact: true }).click();
-  await page.getByRole("option", { name: "Postgres", exact: true }).click();
-  await manager.getByRole("button", { name: "Merge values", exact: true }).click();
+  await manager.getByRole("checkbox", { name: "Select: Postgres", exact: true }).check();
+  await manager.getByRole("button", { name: "Merge", exact: true }).click();
+  const merge = page.getByRole("alertdialog");
+  await merge.getByText("Postgres", { exact: true }).click();
+  await expect(merge).toContainText("4 answers will move to “Postgres”.");
+  await merge.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(manager.getByRole("textbox", { name: "Rename: React.js", exact: true })).toHaveCount(
     0,
   );
   await manager.getByRole("checkbox", { name: "Select: Postgres", exact: true }).check();
-  await manager.getByRole("button", { name: "Delete values", exact: true }).click();
+  await manager.getByRole("button", { name: "Delete", exact: true }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete values", exact: true })

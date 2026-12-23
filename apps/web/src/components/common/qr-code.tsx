@@ -33,7 +33,10 @@ export function QrCode({
   emptyArt?: EmptyArtKind;
 }) {
   const { t } = useLocale();
-  const copyToClipboard = useCopyToClipboard();
+  const copyToClipboard = useCopyToClipboard({
+    title: "copyCode",
+    failure: "standTagCouldNotCopy",
+  });
   if (!value) {
     return (
       <div

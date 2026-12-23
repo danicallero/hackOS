@@ -3,30 +3,21 @@
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { useEffect, useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
+import { useEffect, useRef } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
-import { companyTalks, type SponsorTalk } from "@/lib/sponsor-talks";
-import { toast } from "@/lib/toast";
-import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import { companyTalks } from "@/lib/sponsor-talks";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
-import { SponsorTalkPanel } from "./sponsor-talk-panel";
-import { SponsorTalks } from "./sponsor-talks";
-
-type Open =
-  | { kind: "talk"; talk: SponsorTalk }
-  | { kind: "cancel"; slot: SponsorSlot }
-  | { kind: "delete"; activity: SponsorActivity };
+import { useTalkEditor } from "./sponsor-talk-editor";
 
 interface Company {
   id: number;
@@ -50,20 +41,6 @@ export function SponsorScheduleTab({
     [EVENTS.DATA_CHANGED],
     { resourceKey: ["sponsor-slots", company.id] },
   );
-  const [open, setOpen] = useState<Open | null>(null);
-  const [busy, setBusy] = useState(false);
-  const talk = open?.kind === "talk" ? open.talk : null;
-  const { open: talkOpen, value: shownTalk, key: talkKey } = useOverlayPresence(talk);
-  const {
-    open: cancelOpen,
-    value: cancelling,
-    key: cancelKey,
-  } = useOverlayPresence(open?.kind === "cancel" ? open : null);
-  const {
-    open: deleteOpen,
-    value: deleting,
-    key: deleteKey,
-  } = useOverlayPresence(open?.kind === "delete" ? open : null);
   const top = useRef<HTMLDivElement>(null);
   const instructions = useScheduleInstructions(true);
   const shared = instructions.settings?.shared === true;
@@ -79,7 +56,22 @@ export function SponsorScheduleTab({
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => refetch("sse"));
+
   const arrived = Boolean(data) && data?.enterpriseId === company.id;
+  const slots = data?.slots ?? [];
+  const claimsLeft = data?.claimsLeft ?? 0;
+  const talksLeft = data?.talksLeft ?? 0;
+  const editor = useTalkEditor({
+    companies: data
+      ? [{ ...company, representatives: data.representatives, claimsLeft, talksLeft }]
+      : [],
+    slots,
+    activitiesOf: () => data?.activities ?? [],
+    cancelConsequence: t("sponsorCancelConsequence"),
+    refetch,
+    onBooked: () => top.current?.scrollIntoView({ block: "center" }),
+  });
   if (!arrived || !instructions.settled) {
     if (!error || arrived)
       return (
@@ -94,43 +86,9 @@ export function SponsorScheduleTab({
     );
   }
 
-  const { enterpriseId, activities, slots, claimsLeft } = data;
-  const free = slots.filter((slot) => !slot.claimedBy);
-  const withoutHour = activities.filter((activity) => activity.scheduleId === null);
+  const { enterpriseId } = data;
   const talks = companyTalks(data);
   const theirs = shared ? (others.data?.activities ?? []) : [];
-
-  function done(booked: boolean) {
-    setOpen(null);
-    refetch();
-    if (!booked) return;
-    toast.success(t("sponsorBooked"), { compactTitle: t("sponsorBookTitle") });
-    top.current?.scrollIntoView({ block: "center" });
-  }
-
-  async function confirm(action: () => Promise<unknown>, fallback: string, heading: string) {
-    setBusy(true);
-    try {
-      await action();
-    } catch (err) {
-      toast.error(apiErrorText(err, t, fallback), heading);
-    } finally {
-      setBusy(false);
-      done(false);
-    }
-  }
-
-  /** A lost race shows the hour as taken at once, behind the panel that keeps what was typed. */
-  function refreshAndThrow(err: unknown): never {
-    refetch();
-    throw err;
-  }
-
-  function hoursFor({ slot, activity }: SponsorTalk): SponsorSlot[] {
-    if (slot?.claimedBy?.id !== enterpriseId) return claimsLeft > 0 ? free : [];
-    if (!activity) return [slot];
-    return slots.filter((option) => option.id === slot.id || !option.claimedBy);
-  }
 
   function hourLook(slot: SponsorSlot): HourLook {
     if (!slot.claimedBy) {
@@ -140,7 +98,7 @@ export function SponsorScheduleTab({
         state: "free",
         name: category,
         action: t("sponsorBook"),
-        onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
+        onPress: () => editor.fillHour(enterpriseId, slot),
       };
     }
     const sibling = siblings.find((option) => option.id === slot.claimedBy?.id);
@@ -168,157 +126,60 @@ export function SponsorScheduleTab({
         ? resolveScheduleText(slot.content, language).title
         : t("sponsorTalkUntitled"),
       note: t("sponsorMine"),
-      onPress: () =>
-        setOpen({
-          kind: "talk",
-          talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
-        }),
+      onPress: () => {
+        const own = talks.find((talk) => talk.slot?.id === slot.id);
+        if (own?.activity) editor.edit(enterpriseId, own);
+        else editor.fillHour(enterpriseId, slot);
+      },
     };
   }
-
-  const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
     <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
-      {talks.length > 0 && (
-        <PageSection
-          prominent
-          title={t("sponsorYourTalks", { count: talks.length })}
-          count={talks.length}
-        >
-          <SponsorTalks
-            talks={talks}
-            actions={(next) => {
-              const { slot, activity } = next;
-              return (
-                <>
-                  <Button
-                    variant={slot && activity ? "outline" : "default"}
-                    disabled={busy}
-                    onClick={() => setOpen({ kind: "talk", talk: next })}
-                  >
-                    {t(
-                      !slot
-                        ? "sponsorChooseHour"
-                        : activity
-                          ? "sponsorTalkEdit"
-                          : "sponsorTalkWrite",
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      if (slot) setOpen({ kind: "cancel", slot });
-                      else if (activity) setOpen({ kind: "delete", activity });
-                    }}
-                  >
-                    {t(slot ? "sponsorCancelBooking" : "deleteTalk")}
-                  </Button>
-                </>
-              );
-            }}
-          />
-        </PageSection>
-      )}
+      <PageSection
+        prominent
+        title={t("sponsorYourTalks", { count: talks.length })}
+        count={talks.length}
+        action={
+          talksLeft === 0 && (
+            <span className="text-muted-foreground text-sm">{t("sponsorNoTalksLeft")}</span>
+          )
+        }
+      >
+        {editor.talks(talks)}
+      </PageSection>
 
-      {slots.length === 0 ? (
-        <EmptyState art="clock" title={t("sponsorNoHours")} />
-      ) : (
-        <PageSection
-          prominent
-          title={t(talks.length === 0 && claimsLeft > 0 ? "sponsorPickHour" : "sponsorAllHours")}
-          action={
+      <PageSection
+        prominent
+        title={t("sponsorBookSection")}
+        action={
+          slots.length > 0 && (
             <span className="text-muted-foreground text-sm">
               {claimsLeft > 0
                 ? t("sponsorClaimsLeft", { count: claimsLeft })
                 : t("sponsorNoClaimsLeft")}
             </span>
-          }
-        >
+          )
+        }
+      >
+        {slots.length === 0 ? (
+          <EmptyState art="clock" title={t("sponsorNoHours")} />
+        ) : (
           <SponsorHours
-            companyKey={String(enterpriseId)}
             slots={slots}
             references={data.references}
-            busy={busy}
+            busy={editor.busy}
             look={hourLook}
           />
-        </PageSection>
-      )}
+        )}
+      </PageSection>
 
       {shared && others.error && !others.data ? (
         <ContextualError message={apiErrorText(others.error, t, t("couldNotLoadSchedule"))} />
       ) : null}
 
-      {shownTalk && (
-        <SponsorTalkPanel
-          key={`${talkKey}-${shownTalk.activity?.id ?? "new"}`}
-          open={talkOpen}
-          talk={shownTalk}
-          booked={booked}
-          hours={hoursFor(shownTalk)}
-          withoutHour={shownTalk.slot && !booked ? withoutHour : []}
-          company={company.name}
-          representatives={data.representatives}
-          onTalk={(activity) => setOpen({ kind: "talk", talk: { ...shownTalk, activity } })}
-          onClose={() => setOpen(null)}
-          onBookOnly={async (slot) => {
-            await sponsorSlotsApi.claim(enterpriseId, slot.id).catch(refreshAndThrow);
-            done(true);
-          }}
-          onSave={async (input) => {
-            await (shownTalk.activity
-              ? sponsorSlotsApi.updateActivity(enterpriseId, shownTalk.activity.id, input)
-              : sponsorSlotsApi.createActivity(enterpriseId, input)
-            ).catch(refreshAndThrow);
-            done(!booked);
-          }}
-        />
-      )}
-
-      {cancelling && (
-        <AlertModal
-          key={cancelKey}
-          open={cancelOpen}
-          onOpenChange={(next) => !next && !busy && setOpen(null)}
-          title={t("sponsorCancelTitle")}
-          description={t("sponsorCancelConsequence")}
-          cancelLabel={t("sponsorKeepBooking")}
-          confirmLabel={t("sponsorCancelBooking")}
-          destructive
-          pending={busy}
-          onConfirm={() =>
-            void confirm(
-              () => sponsorSlotsApi.release(enterpriseId, cancelling.slot.id),
-              t("couldNotCancelBooking"),
-              t("sponsorCancelBooking"),
-            )
-          }
-        />
-      )}
-      {deleting && (
-        <AlertModal
-          key={deleteKey}
-          open={deleteOpen}
-          onOpenChange={(next) => !next && !busy && setOpen(null)}
-          title={t("sponsorDeleteTalkTitle", {
-            title: resolveScheduleText(deleting.activity, language).title,
-          })}
-          description={t("sponsorDeleteTalkDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("deleteTalk")}
-          destructive
-          pending={busy}
-          onConfirm={() =>
-            void confirm(
-              () => sponsorSlotsApi.deleteActivity(enterpriseId, deleting.activity.id),
-              t("couldNotDeleteTalk"),
-              t("deleteTalk"),
-            )
-          }
-        />
-      )}
+      {editor.overlays}
     </div>
   );
 }

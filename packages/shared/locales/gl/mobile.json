@@ -824,7 +824,6 @@
   "onboardingDietaryLead": "Pedimos as túas comidas con estes datos, así que deben ser certos e estar ao día.",
   "dietaryDataHandlingNote": "Só se usa para pedir a comida do evento.",
   "dietarySaveError": "Non se puideron gardar as túas restricións alimentarias.",
-  "mealPlanSaveError": "Non se puideron gardar as túas comidas.",
   "tabDiary": "Axenda",
   "diaryScanNfc": "Escanear con NFC",
   "diaryScanOptions": "Opcións de escaneo",

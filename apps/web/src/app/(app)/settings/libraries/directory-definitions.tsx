@@ -5,6 +5,7 @@ import type { MessageKey } from "@/lib/i18n";
 export interface DirectoryEntry {
   id: number;
   name: string;
+  usage: number;
 }
 
 type CopyKey =
@@ -15,25 +16,17 @@ type CopyKey =
   | "saveTitle"
   | "couldNotSave"
   | "empty"
-  | "newTitle"
   | "deleteTitle"
   | "deleted"
   | "deletedTitle"
   | "couldNotDelete"
-  | "merge"
   | "mergeTitle"
-  | "mergeDescription"
-  | "toKeep"
-  | "chooseToKeep"
-  | "chooseDifferent"
   | "merged"
-  | "mergedTitle"
   | "couldNotMerge";
 
 export interface DirectoryDefinition {
   collection: "universities" | "degrees";
   path: string;
-  pickerId: string;
   copy: Record<CopyKey, MessageKey>;
   namePlaceholder?: MessageKey;
   inUse?: { reason: string; message: MessageKey };
@@ -42,7 +35,6 @@ export interface DirectoryDefinition {
 export const UNIVERSITIES: DirectoryDefinition = {
   collection: "universities",
   path: "/api/universities",
-  pickerId: "university-normalization-target",
   namePlaceholder: "universityNamePlaceholder",
   inUse: { reason: "university_in_use", message: "universityInUse" },
   copy: {
@@ -53,27 +45,19 @@ export const UNIVERSITIES: DirectoryDefinition = {
     saveTitle: "toastSaveUniversity",
     couldNotSave: "couldNotSaveUniversity",
     empty: "noUniversitiesYetTitle",
-    newTitle: "newUniversityTitle",
     deleteTitle: "deleteUniversityTitle",
     deleted: "universityDeleted",
     deletedTitle: "deleteUniversityTitle",
     couldNotDelete: "couldNotDeleteUniversity",
-    merge: "normalizeUniversity",
-    mergeTitle: "normalizeUniversityTitle",
-    mergeDescription: "normalizeUniversityDesc",
-    toKeep: "universityToKeep",
-    chooseToKeep: "chooseUniversityToKeep",
-    chooseDifferent: "chooseDifferentUniversity",
-    merged: "universitiesNormalized",
-    mergedTitle: "normalizeUniversityTitle",
-    couldNotMerge: "couldNotNormalizeUniversities",
+    mergeTitle: "mergeUniversitiesTitle",
+    merged: "universitiesMerged",
+    couldNotMerge: "couldNotMergeUniversities",
   },
 };
 
 export const DEGREES: DirectoryDefinition = {
   collection: "degrees",
   path: "/api/degrees",
-  pickerId: "degree-normalization-target",
   copy: {
     list: "degreesTab",
     search: "searchDegreesPlaceholder",
@@ -82,19 +66,12 @@ export const DEGREES: DirectoryDefinition = {
     saveTitle: "toastSaveDegree",
     couldNotSave: "couldNotSaveDegree",
     empty: "noDegreesYetTitle",
-    newTitle: "newDegreeTitle",
     deleteTitle: "deleteDegreeTitle",
     deleted: "degreeDeleted",
     deletedTitle: "toastDeleteDegree",
     couldNotDelete: "couldNotDeleteDegree",
-    merge: "normalizeDegree",
-    mergeTitle: "normalizeDegreeTitle",
-    mergeDescription: "normalizeDegreeDesc",
-    toKeep: "degreeToKeep",
-    chooseToKeep: "chooseDegreeToKeep",
-    chooseDifferent: "chooseDifferentDegree",
-    merged: "degreesNormalized",
-    mergedTitle: "toastSaveDegree",
-    couldNotMerge: "couldNotNormalizeDegrees",
+    mergeTitle: "mergeDegreesTitle",
+    merged: "degreesMerged",
+    couldNotMerge: "couldNotMergeDegrees",
   },
 };

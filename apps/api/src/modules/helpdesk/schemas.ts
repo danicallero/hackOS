@@ -31,7 +31,6 @@ export const topicQuery = z.object({
   available: z.enum(["1", "true"]).optional(),
 });
 export const topicBody = z.object({ name: line(60) });
-export const mergeBody = z.object({ targetId: id });
 
 export const helperProfileBody = z.strictObject({
   published: z.boolean(),

@@ -188,7 +188,8 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   table: a "+" under it, always in view and with a box only on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", "Page 1 of N"
+  with the number typed to go to that page, and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
 - `DataTable` requires `label`, which names the list for a screen reader, and
   `empty`, which names what is missing.
@@ -291,7 +292,8 @@ entry, so the phone's back button returns to the list.
 - In a table the status has its own left-aligned column, one per cell. In rows
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
   in a table's phone rows it joins the facts under the name.
-- The neutral tone has no icon and muted text. Static metadata is plain text.
+- The neutral tone has no icon and muted text, unless its domain gives one. A state
+  somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 

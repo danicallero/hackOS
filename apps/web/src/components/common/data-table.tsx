@@ -1029,8 +1029,8 @@ export function DataTable<T>({
               onOffsetChange={(next) => setPage(next / pageSize)}
               leading={
                 pageSizeOptions && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={pageSizeId} className="type-meta max-sm:sr-only">
+                  <div className="flex items-center gap-2 max-sm:hidden">
+                    <label htmlFor={pageSizeId} className="type-meta">
                       {t("rowsPerPage")}
                     </label>
                     <Select

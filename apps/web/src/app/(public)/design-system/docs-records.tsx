@@ -109,6 +109,7 @@ export const PERSON_CELL_DOC: ComponentDoc = {
     },
     booleanProp("wrap", "dsPropPersonCellWrap"),
     prop("presenceLabel", "string", "dsPropUserAvatarPresence"),
+    prop("enlarge", '"control" | "nested"', "dsPropUserAvatarEnlarge"),
     prop("avatarClassName", "string", "dsPropPersonCellAvatarClass"),
   ],
   guidelines: [

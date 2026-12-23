@@ -7,6 +7,7 @@ import { useId } from "react";
 import { RowGroup, SummaryRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { StatusBadge } from "@/components/common/status-badge";
+import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -134,7 +135,15 @@ export const MODAL_DOC: ComponentDoc = {
 export const ALERT_MODAL_DOC: ComponentDoc = {
   purpose: "dsDocAlertModalPurpose",
   usage: "dsDocAlertModalUsage",
-  related: ["messages", "button", "inline-confirm", "modal", "side-panel-editor", "toast"],
+  related: [
+    "messages",
+    "button",
+    "inline-confirm",
+    "merge-dialog",
+    "modal",
+    "side-panel-editor",
+    "toast",
+  ],
   accessibility: "dsDocAlertModalA11y",
   preview: (
     <Preview>
@@ -236,7 +245,7 @@ function PanelFooter({ cancel }: { cancel?: boolean }) {
 function RoomPanel({ ownButton, status }: { ownButton?: boolean; status?: "title" | "box" }) {
   const { t } = useLocale();
   const id = useId();
-  const paused = <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>;
+  const paused = <RoomStatus status="paused" />;
   const fields = [
     ["name", "Aula 1.1"],
     ...(status ? [] : [["designSystemSampleCompany", "Open Campus"] as const]),

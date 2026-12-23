@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import type { Visibility } from "@/lib/challenges";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useDemoRows } from "./demo-rows";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { PersonEditor } from "./list-specimens";
@@ -142,6 +143,7 @@ function LongTextDemo({ grid, multiline }: { grid: string; multiline: boolean })
 type SelectCellProps = {
   grid: string;
   clearable?: boolean;
+  required?: boolean;
   badges?: boolean;
   empty?: boolean;
 };
@@ -149,6 +151,7 @@ type SelectCellProps = {
 function InlineSelectDemo({
   grid,
   clearable = false,
+  required = false,
   badges = false,
   empty = false,
 }: SelectCellProps) {
@@ -180,7 +183,8 @@ function InlineSelectDemo({
                     ? (role) => <StatusBadge tone="info">{t(SAMPLE_ROLE_LABELS[role])}</StatusBadge>
                     : undefined
                 }
-                emptyLabel={clearable ? t("notSet") : undefined}
+                emptyLabel={clearable || required ? t("notSet") : undefined}
+                required={required}
                 errorMessage={t("designSystemSampleSaveError")}
                 errorTitle={person.name}
                 onSave={async (next) => {
@@ -517,6 +521,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
   ),
   variantNotes: [
     { label: "emptyLabel", text: "dsDocInlineSelectEmpty" },
+    { label: "required", text: "dsDocInlineSelectRequired" },
     { label: "wrap", text: "dsDocInlineSelectWrap" },
   ],
   variants: (
@@ -524,6 +529,10 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
       <div className="space-y-2">
         <p className="type-meta">emptyLabel</p>
         <InlineSelectDemo grid="ds-inline-clear" clearable empty />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">required</p>
+        <InlineSelectDemo grid="ds-inline-must" required empty />
       </div>
       <div className="space-y-2">
         <p className="type-meta">renderValue</p>
@@ -550,6 +559,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
     ),
     ...inlineCellProps,
     prop("emptyLabel", "string", "dsPropInlineSelectEmpty"),
+    booleanProp("required", "dsPropInlineSelectRequired"),
     prop("renderValue", "(value: string) => ReactNode", "dsPropInlineSelectRender"),
     booleanProp("wrap", "dsPropInlineSelectWrap"),
     booleanProp("framed", "dsPropInlineSelectFramed"),
@@ -753,6 +763,17 @@ function BlankProperty({ dash = false }: { dash?: boolean }) {
   );
 }
 
+function FailedProperty({ blank = false }: { blank?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+      <Property label={t("badge")}>
+        {blank ? undefined : <span className="text-muted-foreground">{t("notAvailable")}</span>}
+      </Property>
+    </PropertyList>
+  );
+}
+
 function DialogPropertyDemo() {
   const { t } = useLocale();
   const id = useId();
@@ -859,6 +880,30 @@ function CompactPropertyListDemo() {
       <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
       <Property label={t("email")}>{ADA.email}</Property>
     </PropertyList>
+  );
+}
+
+function LevelRecords({ level = true }: { level?: boolean }) {
+  const { t } = useLocale();
+  const list = level && "col-span-2 grid grid-cols-subgrid";
+  return (
+    <ul className="grid w-full grid-cols-[max-content_minmax(0,1fr)] gap-4">
+      {[true, false].map((withEmail) => (
+        <li key={String(withEmail)} className={cn("col-span-2", list)}>
+          <PropertyList
+            compact
+            fold={false}
+            title={t("designSystemSampleProperties")}
+            className={cn("text-sm", list, level && "[&>dl]:col-span-2 [&>dl]:grid-cols-subgrid")}
+          >
+            <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
+            {withEmail && (
+              <Property label={t("staffNotesLabel")}>{t("designSystemSampleSentence")}</Property>
+            )}
+          </PropertyList>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1059,8 +1104,17 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       dont: { text: "dsRulePropertyAloneDont" },
     },
     {
+      rule: "dsRulePropertyLevel",
+      do: { text: "dsRulePropertyLevelDo", demo: <LevelRecords /> },
+      dont: { text: "dsRulePropertyLevelDont", demo: <LevelRecords level={false} /> },
+    },
+    {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },
       dont: { text: "dsDocPropertyListDont1", demo: <BlankProperty dash /> },
+    },
+    {
+      do: { text: "dsDocPropertyListDo2", demo: <FailedProperty /> },
+      dont: { text: "dsDocPropertyListDont2", demo: <FailedProperty blank /> },
     },
   ],
   related: [

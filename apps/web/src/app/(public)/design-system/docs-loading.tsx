@@ -216,6 +216,7 @@ export const SKELETON_DOC: ComponentDoc = {
     booleanProp("SkeletonPageHeader context", "dsPropSkeletonHeaderContext"),
     prop("SkeletonRecord aside", "boolean", "dsPropSkeletonRecordAside", "true"),
     booleanProp("SkeletonCell meta", "dsPropSkeletonCellMeta"),
+    prop("SkeletonKpiStrip figures", "number", "dsPropSkeletonKpiFigures", "5"),
     prop("SkeletonCardGrid className", "string", "dsPropSkeletonGridClassname"),
     prop("SkeletonChartPanel className", "string", "dsPropClassName"),
     prop("SkeletonInline className", "string", "dsPropSkeletonClassname"),

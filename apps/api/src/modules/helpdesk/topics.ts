@@ -3,6 +3,7 @@ import type { HelpTopic } from "@hackos/shared/help-desk";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { assertMergeTarget, resolveMerge } from "../../lib/catalog-merge.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
@@ -141,44 +142,43 @@ export async function renameTopic(
   });
 }
 
-export async function mergeTopic(
+export async function mergeTopics(
   actorId: number,
-  sourceId: number,
+  sourceIds: number[],
   targetId: number,
 ): Promise<HelpTopic> {
-  if (sourceId === targetId) throw new BadRequestError("Choose a different topic to merge into");
+  assertMergeTarget(sourceIds, targetId);
   return withTransaction(async (client) => {
     // The catalog is global, so a merge re-points rows of closed editions too.
     await withClosedEditionWrites(client, async () => {});
     const { rows } = await client.query<{ id: number; name: string }>(
       "SELECT id, name FROM help_topics WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE",
-      [[sourceId, targetId]],
+      [[targetId, ...sourceIds]],
     );
-    const source = rows.find((r) => Number(r.id) === sourceId);
-    const target = rows.find((r) => Number(r.id) === targetId);
-    if (!source || !target) throw new NotFoundError("Topic not found");
+    const { target, sources } = resolveMerge(rows.map(toTopic), sourceIds, targetId);
+    const mergedIds = sources.map((source) => source.id);
     await client.query(
       `INSERT INTO helper_topics (user_id, event_key, topic_id)
-       SELECT user_id, event_key, $2 FROM helper_topics WHERE topic_id = $1
+       SELECT DISTINCT user_id, event_key, $2::int FROM helper_topics WHERE topic_id = ANY($1::int[])
        ON CONFLICT DO NOTHING`,
-      [sourceId, targetId],
+      [mergedIds, targetId],
     );
     await client.query(
       `INSERT INTO help_request_topics (request_id, topic_id)
-       SELECT request_id, $2 FROM help_request_topics WHERE topic_id = $1
+       SELECT DISTINCT request_id, $2::int FROM help_request_topics WHERE topic_id = ANY($1::int[])
        ON CONFLICT DO NOTHING`,
-      [sourceId, targetId],
+      [mergedIds, targetId],
     );
-    await client.query("DELETE FROM help_topics WHERE id = $1", [sourceId]);
+    await client.query("DELETE FROM help_topics WHERE id = ANY($1::int[])", [mergedIds]);
     await audit(client, {
       actorId,
       entityType: "help_topic",
-      entityId: sourceId,
+      entityId: targetId,
       action: "merged",
-      before: { name: source.name },
-      after: { targetId, targetName: target.name },
+      before: { names: sources.map((source) => source.name) },
+      after: { mergedIds },
     });
-    return toTopic(target);
+    return target;
   });
 }
 
