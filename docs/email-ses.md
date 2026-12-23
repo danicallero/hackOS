@@ -148,10 +148,20 @@ En staging no definas `MAIL_AUTH_*`, `MAIL_REPLY_TO` ni
    pide a su informática que añada `auth.hackudc.com` y `updates.hackudc.com` a
    la lista de remitentes permitidos y un *message trace*.
 
+5. Si vas a mandar correos de campaña, repite el punto 2 con uno de ellos. En la
+   cabecera `DKIM-Signature` de `d=updates.hackudc.com`, la lista `h=` tiene que
+   incluir `List-Unsubscribe` y `List-Unsubscribe-Post`. hackOS escribe las dos
+   cabeceras pero no firma: firma el relay. Sin ellas en la firma, Gmail y Yahoo no
+   enseñan el botón de darse de baja con un clic, que piden a quien manda correo
+   masivo (RFC 8058). Los correos de cuenta y del evento no las llevan.
+
 ## 8. Arranque y vigilancia
 
 - Empieza con volumen bajo; los subdominios nuevos no tienen reputación. Manda
   primero los correos de cuenta y deja pasar unos días antes de un envío masivo.
+- Las campañas salen a `CAMPAIGN_EMAIL_PER_MINUTE` (300 por minuto si no se
+  cambia). Ponlo bastante por debajo del *Maximum send rate* de SES, para que
+  los correos de cuenta siempre tengan hueco, y súbelo poco a poco.
 - Vigila **SES → Reputation metrics** y los informes DMARC.
 - El correo masivo del evento (`event.reminder`) es el que más pesa; ver
   `docs/big-event-readiness.md`.

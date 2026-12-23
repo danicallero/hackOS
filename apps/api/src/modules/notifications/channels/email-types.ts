@@ -5,6 +5,8 @@ export interface MailMessage {
   subject: string;
   html: string;
   text: string;
+  /** Added to the ones every message has, which win. */
+  headers?: Record<string, string>;
   attachments?: { filename: string; content: Buffer; cid: string; contentType: string }[];
 }
 

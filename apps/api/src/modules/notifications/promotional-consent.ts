@@ -112,6 +112,12 @@ export async function undoPromotionalStop(db: Queryable, userId: number): Promis
   return true;
 }
 
+/** Inside a query over `users`; the alias is code, never user input. */
+export const promotionalConsentSql = (alias = "u"): string =>
+  `EXISTS (SELECT 1 FROM notification_preferences consent
+    WHERE consent.user_id = ${alias}.id AND consent.category = '${PROMOTIONAL_CATEGORY}'
+      AND consent.channel = 'email' AND consent.enabled)`;
+
 /**
  * Who of `userIds` can get promotional email now: an active account with a verified address and
  * consent on record. Campaigns call it when they freeze their recipients and again before each send.
@@ -123,13 +129,11 @@ export async function promotionalMailRecipients(
   const { rows } = await db.query<{ id: number }>(
     `SELECT u.id
        FROM users u
-       JOIN notification_preferences p
-         ON p.user_id = u.id AND p.category = $2 AND p.channel = 'email'
       WHERE u.id = ANY($1::int[])
         AND ${liveUserSql()}
         AND u.email_verified
-        AND p.enabled`,
-    [userIds, PROMOTIONAL_CATEGORY],
+        AND ${promotionalConsentSql()}`,
+    [userIds],
   );
   return new Set(rows.map((row) => row.id));
 }

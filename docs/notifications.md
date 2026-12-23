@@ -120,7 +120,7 @@ reminders) use `notifyMany(client, items)`: identical per-item semantics, but
 every step (user `FOR SHARE` lock, fixture/actor scope, channel resolution,
 inbox rendering, outbox insert) is one set-based query for the whole batch, so
 cost no longer grows per recipient. `notify()` is `notifyMany` with one item.
-Two background workers do the actual work:
+These background workers do the actual work:
 
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
   outbox rows with `FOR UPDATE SKIP LOCKED`, dispatches per channel
@@ -130,6 +130,10 @@ Two background workers do the actual work:
   so a slow provider blocks neither new notices for that person nor the database. A `queue` push or email whose turn has moved on is marked
   `superseded`; an email or push with an unknown template and no subject/body,
   or an address the relay rejects with 5xx, is parked as `failed` at once.
+- `notifications-promotional` (`dispatcher.ts`, every 5s) does the same for
+  `promotional` rows only, no faster than `CAMPAIGN_EMAIL_PER_MINUTE`. The first
+  worker never reads those rows, so thousands of [campaign
+  messages](./campaigns.md#sending-an-email) do not delay an account email (#1420).
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls
   announcements whose visibility window just opened and haven't fanned out
   yet, and fans them out — the counterpart to the immediate fan-out that
@@ -192,7 +196,9 @@ Like other preferences, it belongs to the account and not to an edition.
 
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
   `promotional-consent.ts`: active account, verified address, consent on record.
-  A sender calls it when it freezes its recipients and again before each send.
+  `promotionalConsentSql()` is the consent part alone, for a query over `users`:
+  [campaigns](./campaigns.md#consent-h51) use it when they freeze their recipients
+  and again before each message leaves.
 - **Unsubscribe link:** `signUnsubscribeToken(userId)` and
   `unsubscribePageUrl(token)` in `unsubscribe-link.ts`. The token is the account
   id signed with a key derived for this purpose, so it holds no address and works
@@ -202,7 +208,9 @@ Like other preferences, it belongs to the account and not to an edition.
 - **One click (RFC 8058):** `promotionalMailHeaders(userId)` returns
   `List-Unsubscribe` and `List-Unsubscribe-Post`. Mail apps send that `POST` to
   `/api/unsubscribe/:token`; a `GET` only redirects to the page. Mail apps honor
-  the headers only when the DKIM signature covers them.
+  the headers only when the DKIM signature covers them. hackOS writes them
+  (`MailMessage.headers`) and does not sign: the relay has to include both names
+  in the signed headers (`h=`). See [email-ses.md](./email-ses.md#7-comprobar-antes-de-abrir).
 - **Undo:** for an hour, the link restores consent that a link withdrew. It never
   grants consent the person had not given in their settings, because an email can
   be forwarded.
@@ -458,8 +466,8 @@ a new template, update the record in the same commit:
 
 `renderRichEmail({ subject, preheader, body }, language)` in
 `notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
-template, inside the same wrapper. Only the [test of a campaign email](./campaigns.md#test-send)
-sends it today: its outbox rows (`campaign.test`) name the delivery instead of a template of
+template, inside the same wrapper. Only [campaign emails](./campaigns.md#sending-an-email)
+and their [tests](./campaigns.md#test-send) use it: their outbox rows (`campaign.email`, `campaign.test`) name the send or the delivery instead of a template of
 `email.json`, the campaigns module registers who makes them with `registerEmailSender`
 (`email-senders.ts`), and `sendRenderedEmail` in `channels/email.ts` sends the result from the notices
 sender. Two optional parts belong

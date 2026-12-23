@@ -180,7 +180,9 @@ Search worker logs for the queue name; the line carries the job id.
 ### HackosNotificationOutboxStuck
 
 Check `worker`, then the mail relay or push provider. Rows stay in the outbox
-and are retried ([notifications.md](./notifications.md)).
+and are retried ([notifications.md](./notifications.md)). Campaign email is not
+part of it: thousands of those rows wait on purpose, so they count in
+`hackos_notification_outbox_rows` but not in the oldest and overdue ages (#1420).
 
 ### HackosBackupStatusFailing
 
