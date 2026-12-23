@@ -4,13 +4,13 @@ import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { AvatarStack } from "@/components/common/avatar-stack";
+import { StatusBadge } from "@/components/common/status-badge";
 import { surfaceVariants } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectCoverUrl } from "@/lib/project-assets";
 import { projectSummary } from "@/lib/project-text";
-import { TONE_ICON } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 export const GALLERY_GRID =
@@ -63,20 +63,18 @@ export function GalleryProjectCard({
       <p className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground text-pretty">
         {projectSummary(project.description, project.name)}
       </p>
-      <p
-        className={cn(
-          "flex min-h-[1lh] items-center gap-(--space-related) text-sm",
-          !won && "text-muted-foreground",
+      <p className="flex min-h-[1lh] items-center gap-(--space-related) text-sm text-muted-foreground">
+        {won ? (
+          <StatusBadge
+            tone="success"
+            icon={<TrophyIcon aria-hidden="true" weight="fill" />}
+            className="min-w-0"
+          >
+            <span className="line-clamp-1 wrap-anywhere">{context}</span>
+          </StatusBadge>
+        ) : (
+          <span className="min-w-0 truncate">{context}</span>
         )}
-      >
-        {won && (
-          <TrophyIcon
-            aria-hidden="true"
-            weight="fill"
-            className={cn("size-4 shrink-0", TONE_ICON.success)}
-          />
-        )}
-        <span className="min-w-0 truncate">{context}</span>
         {others.length > 0 && <span className="shrink-0 tabular-nums">+{others.length}</span>}
       </p>
       <div className="mt-auto flex min-h-10 items-center gap-2">
