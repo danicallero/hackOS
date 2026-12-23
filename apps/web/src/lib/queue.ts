@@ -22,6 +22,7 @@ export interface QueueEntry {
   assigned_room_id: number | null;
   status: QueueStatus | string;
   position: number | null;
+  /** @deprecated Always 0: nothing writes it, and the call order ignores it (H29). Do not use it. */
   priority: number;
   call_count: number;
   called_at: string | null;
