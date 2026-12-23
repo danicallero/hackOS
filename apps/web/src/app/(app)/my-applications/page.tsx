@@ -69,7 +69,7 @@ export default function MyApplicationsPage() {
 
   if (loading) {
     return (
-      <PageLayout width="reading">
+      <PageLayout width="workspace">
         <PageHeader title={t("myApplications")} />
         <SkeletonRegion>
           <SkeletonSection>
@@ -81,7 +81,7 @@ export default function MyApplicationsPage() {
   }
 
   return (
-    <PageLayout width="reading">
+    <PageLayout width="workspace">
       <PageHeader title={t("myApplications")} />
       <AlertModal
         open={draftToDelete !== null}

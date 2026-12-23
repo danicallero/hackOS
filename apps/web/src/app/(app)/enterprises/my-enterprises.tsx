@@ -41,29 +41,27 @@ export function MyEnterprises() {
     body = <EmptyState art="shop" title={t("notInAnyEnterprise")} />;
   } else {
     body = (
-      <div className="max-w-(--page-width-reading)">
-        <RowList>
-          {data.map((enterprise) => (
-            <PageRow
-              key={enterprise.id}
-              href={`/enterprises/${enterprise.id}`}
-              leading={
-                <CompanyMark
-                  name={enterprise.name}
-                  logoUrl={enterprise.logo_url}
-                  logoNegativeUrl={enterprise.logo_negative_url}
-                />
-              }
-              title={enterprise.name}
-            />
-          ))}
-        </RowList>
-      </div>
+      <RowList>
+        {data.map((enterprise) => (
+          <PageRow
+            key={enterprise.id}
+            href={`/enterprises/${enterprise.id}`}
+            leading={
+              <CompanyMark
+                name={enterprise.name}
+                logoUrl={enterprise.logo_url}
+                logoNegativeUrl={enterprise.logo_negative_url}
+              />
+            }
+            title={enterprise.name}
+          />
+        ))}
+      </RowList>
     );
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("myEnterprises")}
         count={data && data.length > 1 ? data.length : undefined}

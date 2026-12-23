@@ -206,7 +206,7 @@ function moduleOf(file) {
     ts.ScriptTarget.Latest,
     true,
   );
-  const found = { imports: [], switchers: 0, lists: false, named: new Map(), source };
+  const found = { imports: [], switchers: 0, lists: false, rows: false, named: new Map(), source };
   modules.set(file, found);
   const visit = (node) => {
     if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
@@ -236,6 +236,8 @@ function moduleOf(file) {
       listTag.test(node.tagName.getText(source))
     )
       found.lists = true;
+    if (ts.isJsxOpeningElement(node) && node.tagName.getText(source) === "RowList")
+      found.rows = true;
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -248,6 +250,23 @@ const drawsList = (file, seen = new Set()) => {
   const found = moduleOf(file);
   return found.lists || found.imports.some((next) => drawsList(next, seen));
 };
+/** What a file gives a name that it draws as `{name}`. */
+function valuesOf(name) {
+  const values = [];
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText() === name.text && node.initializer)
+      values.push(node.initializer);
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      node.left.getText() === name.text
+    )
+      values.push(node.right);
+    ts.forEachChild(node, visit);
+  };
+  visit(name.getSourceFile());
+  return values;
+}
 function listWidth(file) {
   if (file.startsWith(docSite)) return;
   const { source, named } = moduleOf(file);
@@ -258,13 +277,26 @@ function listWidth(file) {
     }
     return ts.forEachChild(node, holdsList) ?? false;
   };
-  // A table that is one section of a record reads at the width of the record.
-  const listIsThePage = (node, names = named, seen = new Set()) => {
-    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "PageSection")
-      return false;
+  // A list that is one section of a record reads at the width of the record. Outside a record, a
+  // page of sections of rows is still a list (#1867).
+  const record = !file.startsWith(appRoot) || file.includes("[");
+  const listIsThePage = (node, names = named, seen = new Set(), inSection = false) => {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText() === "PageSection") {
+      if (record) return false;
+      inSection = true;
+    }
+    if (
+      ts.isIdentifier(node) &&
+      ts.isJsxExpression(node.parent) &&
+      !ts.isJsxAttribute(node.parent.parent) &&
+      !seen.has(node.text)
+    ) {
+      seen.add(node.text);
+      return valuesOf(node).some((value) => listIsThePage(value, names, seen, inSection));
+    }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
-      if (listTag.test(tag)) return true;
+      if (tag === "RowList" || (!inSection && listTag.test(tag))) return true;
       const target = names.get(tag);
       if (target && !seen.has(target)) {
         seen.add(target);
@@ -274,17 +306,18 @@ function listWidth(file) {
           next.source.statements.find(
             (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === tag,
           ) ?? next.source;
-        if (next.lists && listIsThePage(drawn, next.named, seen)) return true;
+        if ((next.lists || next.rows) && listIsThePage(drawn, next.named, seen, inSection))
+          return true;
       }
     }
-    return ts.forEachChild(node, (child) => listIsThePage(child, names, seen)) ?? false;
+    return ts.forEachChild(node, (child) => listIsThePage(child, names, seen, inSection)) ?? false;
   };
   const visit = (node) => {
     if (
       ts.isJsxElement(node) &&
       node.openingElement.tagName.getText(source) === "PageLayout" &&
       !node.openingElement.attributes.getText(source).includes("width=") &&
-      (holdsList(node) || drawsList(file))
+      (holdsList(node) || drawsList(file) || node.children.some((child) => listIsThePage(child)))
     ) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       violations.push(`${file}:${line}: list or table capped at content width (width="workspace")`);

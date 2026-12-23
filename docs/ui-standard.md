@@ -44,8 +44,10 @@ Common to all:
   hairline.
 - Tables, lists, inboxes and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum. `check:patterns`
-  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
-  without a `width`.
+  rejects a `DataTable`, `ListToolbar`, `SplitView` or a page of `RowList`s under a
+  `PageLayout` without a `width` or with `reading`. A person's own short lists
+  (My companies, My applications) are no exception; a `RowList` that is a section
+  of a record keeps the record's width.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
