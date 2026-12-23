@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
+import { LibraryDuplicates } from "@/components/common/library-duplicates";
 import { answersMoveLabel, MergeDialog } from "@/components/common/merge-dialog";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
@@ -67,7 +68,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     load();
   }
   const merge = useLibraryMerge(
-    all,
+    path,
+    data,
     async (targetId, sourceIds) => {
       await api.post(`${path}/${targetId}/merge`, { sourceIds });
       for (const id of sourceIds) held.release(id);
@@ -142,6 +144,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         add={{ label: t(copy.add), onClick: openCreate }}
         selection={merge.toolbar}
       />
+      <LibraryDuplicates duplicates={merge.duplicates} listed={!loading && !loadError} />
 
       <Form {...form}>
         <LibraryTable
@@ -150,7 +153,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
           selection={merge.table}
           entries={held.items}
           getName={(row) => row.name}
-          loading={loading}
+          loading={loading || merge.duplicates.loading}
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}

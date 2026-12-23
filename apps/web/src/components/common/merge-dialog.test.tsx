@@ -4,7 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
-import { answersMoveLabel, MergeDialog, type MergeRequest, type MergeValue } from "./merge-dialog";
+import type { DuplicateReview, MergeRequest, MergeValue } from "@/lib/library-merge";
+import { answersMoveLabel, MergeDialog } from "./merge-dialog";
 
 // H12, H16, H61
 
@@ -23,7 +24,7 @@ let root: Root;
 const onMerge = vi.fn();
 const onClose = vi.fn();
 
-function render(request: MergeRequest, values = VALUES) {
+function render(request: MergeRequest, values = VALUES, review?: DuplicateReview) {
   act(() =>
     root.render(
       <MergeDialog
@@ -35,6 +36,7 @@ function render(request: MergeRequest, values = VALUES) {
         moveLabel={(sources, target) => answersMoveLabel(t as never, sources, target)}
         errorMessage="failed"
         onMerge={onMerge}
+        review={review}
       />,
     ),
   );
@@ -104,4 +106,31 @@ it("stays open with the reason when the merge fails, and drops a value that is g
   render(request, VALUES.slice(0, 1));
   expect(queryByRole(dialog, "radio", { name: /Universidade/ })).toBeNull();
   expect(getByRole(dialog, "combobox")).toBeDefined();
+});
+
+it("lets a value out of a suggested group and leaves the next step to the review", async () => {
+  const review = { position: 0, total: 1, onMove: vi.fn(), onDismiss: vi.fn() };
+  const dialog = render({ ids: [1, 2, 3], suggested: true }, VALUES, review);
+  await press(dialog, "button", "removeItemLabel UDC");
+  await press(dialog, "button", "mergeAction");
+  expect(onMerge).toHaveBeenCalledWith(VALUES[1], [VALUES[2]]);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("moves between suggested groups and says why one could not be dismissed", async () => {
+  const review = {
+    position: 0,
+    total: 2,
+    onMove: vi.fn(),
+    onDismiss: vi.fn().mockRejectedValue(new ApiError(500, "internal", "Server copy")),
+  };
+  const dialog = render({ ids: [1, 2], suggested: true }, VALUES, review);
+  expect(getByText(dialog, "duplicateGroupOf 1 2")).toBeDefined();
+  await press(dialog, "button", "previous");
+  expect(review.onMove).not.toHaveBeenCalled();
+  await press(dialog, "button", "next");
+  expect(review.onMove).toHaveBeenCalledWith(1);
+  await press(dialog, "button", "notDuplicates");
+  expect(getByRole(dialog, "alert").textContent).toBeTruthy();
+  expect(onMerge).not.toHaveBeenCalled();
 });
