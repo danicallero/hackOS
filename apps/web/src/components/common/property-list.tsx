@@ -83,7 +83,11 @@ export function PropertyList({
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
-    <section aria-label={title} className={cn("@container/properties min-w-0", className)}>
+    <section
+      aria-label={title}
+      // A size container cannot be a subgrid, which compact lists use to share columns.
+      className={cn("min-w-0", !compact && "@container/properties", className)}
+    >
       <CompactContext.Provider value={compact}>
         <OpenEditors.Provider value={editors}>
           <dl

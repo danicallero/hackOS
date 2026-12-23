@@ -123,7 +123,7 @@ test("a publish date keeps its time and is not lost while half typed", async ({ 
   expect(server.patches).toHaveLength(1);
   await cell.getByRole("button").click();
   await expect(cell.locator("input[data-part=time]")).toHaveValue(time);
-  await cell.locator("input[data-part=time]").press("Backspace");
+  await cell.locator("input[data-part=time]").fill("");
   await page.keyboard.press("Enter");
   await expectErrorAt(page, date, "Complete the date and the time");
   expect(server.patches).toHaveLength(1);

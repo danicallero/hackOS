@@ -273,6 +273,8 @@ test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
 
   test("the calendar controls take one row and the legend one line", async ({ page }) => {
+    // The calendar opens on the current month.
+    await page.clock.setFixedTime("2026-10-13T08:00:00.000Z");
     const { items } = await setup(page, true);
     for (const [index, type] of ["meal", "talk", "ceremony", "games", "deadline"].entries())
       items.push({
