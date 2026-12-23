@@ -16,6 +16,7 @@ import { FullPageSpinner } from "@/components/layout/full-page-spinner";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
+import { titleWhenCut } from "@/lib/title-when-cut";
 
 interface PopupResponseDetail {
   response: { id: number; status: string };
@@ -118,7 +119,7 @@ function ReviewPopupInner() {
   return (
     <div className="min-h-dvh p-3">
       <div className="mb-2 min-w-0">
-        <p className="truncate type-label" title={applicant.name ?? applicant.email}>
+        <p className="truncate type-label" {...titleWhenCut(applicant.name ?? applicant.email)}>
           {applicant.name ?? applicant.email}
         </p>
         {applicant.name && <p className="truncate type-meta">{applicant.email}</p>}
