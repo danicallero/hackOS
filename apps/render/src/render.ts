@@ -20,8 +20,20 @@ import { inputImage } from "./input-image.js";
 import { TEMPLATES } from "./templates/index.js";
 import type { CampaignTemplate } from "./templates/template.js";
 
+/** The parts of a request an error is about, so a form can show it beside them. */
+export type RequestParts = Partial<
+  Record<"fields" | "images" | "confirmedPublic", readonly string[]>
+>;
+
 /** A request that can never render as given; retrying it is pointless. */
-export class RenderRequestError extends Error {}
+export class RenderRequestError extends Error {
+  constructor(
+    message: string,
+    readonly parts: RequestParts = {},
+  ) {
+    super(message);
+  }
+}
 
 /** The render used up its time; another attempt would most likely use it up again. */
 export class RenderTimeoutError extends Error {}
@@ -66,23 +78,39 @@ export async function renderCampaign(
   return render.run();
 }
 
-/** Throws whatever is wrong with the request, without writing or starting anything. */
-export async function prepareRender(
+/** What a schema refuses, one readable line for each problem. */
+export const issueLines = ({
+  issues,
+}: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): string[] => issues.map(({ path, message }) => `${path.join(".") || "request"}: ${message}`);
+
+export interface ComposedPiece {
+  request: CampaignRenderRequest;
+  template: CampaignTemplate;
+  html: string;
+  /** The files the HTML links. */
+  stage: BrandStage;
+}
+
+/** Checks a request and writes its HTML: what a render plays and the lab shows. */
+export async function composePiece(
   input: unknown,
-  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
-): Promise<PreparedRender> {
+  { brand, brandRoots, images: imagePaths }: Pick<RenderOptions, "brand" | "brandRoots" | "images">,
+): Promise<ComposedPiece> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
-  if (!parsed.success) throw new RenderRequestError(parsed.error.message);
+  if (!parsed.success) {
+    throw new RenderRequestError(issueLines(parsed.error).join("\n"), {
+      fields: parsed.error.issues
+        .filter(({ path }) => path[0] === "fields" && path.length > 1)
+        .map(({ path }) => String(path[1])),
+    });
+  }
   const request = parsed.data;
   const template = TEMPLATES.get(request.template);
   if (!template) throw new RenderRequestError(`Unknown template "${request.template}"`);
   checkFields(template, request.fields);
   checkConfirmedPublic(template, request.fields, request.confirmedPublic ?? []);
-  const target = resolve(outPath);
-  if (extname(target) !== `.${request.output}`) {
-    throw new RenderRequestError(`The output path must end in .${request.output}`);
-  }
-
   const images = await readImages(template, imagePaths ?? {});
 
   const format = CAMPAIGN_FORMATS[request.format];
@@ -96,6 +124,20 @@ export async function prepareRender(
     brand: stage,
   });
   stage.checkFiles();
+  return { request, template, html, stage };
+}
+
+/** Throws whatever is wrong with the request, without writing or starting anything. */
+export async function prepareRender(
+  input: unknown,
+  { engine, outPath, timeoutMs, ...options }: RenderOptions,
+): Promise<PreparedRender> {
+  const { request, template, html, stage } = await composePiece(input, options);
+  const target = resolve(outPath);
+  if (extname(target) !== `.${request.output}`) {
+    throw new RenderRequestError(`The output path must end in .${request.output}`);
+  }
+  const format = CAMPAIGN_FORMATS[request.format];
   const identity = { id: template.id, version: template.version };
 
   return {
@@ -131,7 +173,7 @@ export async function prepareRender(
       return {
         request,
         template: identity,
-        brand: brand.id,
+        brand: options.brand.id,
         assets,
         engine: { name: engine.name, version: engine.version },
         width: format.width,
@@ -170,11 +212,15 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   const known = new Set([...template.requiredFields, ...template.optionalFields]);
   const unknown = Object.keys(fields).filter((name) => !known.has(name));
   if (unknown.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" has no field ${unknown.join(", ")}`);
+    throw new RenderRequestError(`Template "${template.id}" has no field ${unknown.join(", ")}`, {
+      fields: unknown,
+    });
   }
   const missing = template.requiredFields.filter((name) => !fields[name]?.trim());
   if (missing.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
+    throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`, {
+      fields: missing,
+    });
   }
   checkLengths(template, fields);
   checkValues(template, fields);
@@ -202,11 +248,14 @@ function checkConfirmedPublic(
   if (unconfirmed.length > 0) {
     throw new RenderRequestError(
       `Template "${template.id}" reveals ${unconfirmed.join(", ")}; the request must confirm it is already public (confirmedPublic)`,
+      { confirmedPublic: unconfirmed },
     );
   }
   const unrelated = confirmed.filter((fact) => !revealed.has(fact));
   if (unrelated.length > 0) {
-    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`);
+    throw new RenderRequestError(`This piece does not reveal ${unrelated.join(", ")}`, {
+      confirmedPublic: unrelated,
+    });
   }
 }
 
@@ -218,11 +267,15 @@ async function readImages(
   const known = new Set([...required, ...(template.optionalImages ?? [])]);
   const unknown = Object.keys(paths).filter((name) => !known.has(name));
   if (unknown.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`);
+    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`, {
+      images: unknown,
+    });
   }
   const missing = required.filter((name) => !paths[name]);
   if (missing.length > 0) {
-    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`);
+    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`, {
+      images: missing,
+    });
   }
   try {
     const entries = Object.entries(paths).map(
@@ -241,7 +294,9 @@ function checkLengths(template: CampaignTemplate, fields: Record<string, string>
     .map(([name]) => name);
   if (tooLong.length > 0) {
     const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
-    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`);
+    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`, {
+      fields: tooLong,
+    });
   }
 }
 
@@ -251,6 +306,7 @@ function checkValues(template: CampaignTemplate, fields: Record<string, string>)
     if (value !== undefined && !allowed.includes(value)) {
       throw new RenderRequestError(
         `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
+        { fields: [name] },
       );
     }
   }
