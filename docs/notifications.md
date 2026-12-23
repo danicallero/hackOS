@@ -481,8 +481,9 @@ nothing: only text and the attributes read by name (`href`, `src`, `alt`,
   `email_content_too_complex` in `details.code`. The content is never cut to fit.
 - **Limits:** 20,000 characters of Markdown or 100,000 of HTML, 100 levels and
   5,000 elements, and then the limits of the document.
-- **Not read:** CSS. Text hidden or made bold by a style arrives as plain text,
-  with an `attribute_removed` warning for `style`.
+- **Not read:** CSS, except `font-weight` and `font-style` on `span` and the bold
+  and italic tags, which is how Google Docs copies them. Text hidden by a style
+  arrives visible. Any `style` gives an `attribute_removed` warning.
 
 Account-setup emails (H9/H10) identify the staff member sending or resending
 access and the configured event. They explain how to complete account creation

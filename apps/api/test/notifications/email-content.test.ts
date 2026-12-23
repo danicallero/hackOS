@@ -245,6 +245,35 @@ describe("campaign email content", () => {
     });
   });
 
+  describe("styles", () => {
+    it("reads a paste from Google Docs, which is bold only where its style says so", () => {
+      const source = `<b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr"><span
+        style="font-size:11pt;font-weight:400;font-style:normal">Closes on </span><span
+        style="font-size:11pt;font-weight:700;font-style:normal">Sunday</span><span
+        style="font-weight:400;font-style:italic"> at noon</span></p></b>`;
+      expect(blocksOf(source)).toEqual([
+        paragraph(
+          text("Closes on "),
+          text("Sunday", { bold: true }),
+          text(" at noon", { italic: true }),
+        ),
+      ]);
+      expect(warningsOf(source)).toContain("attribute_removed style x4");
+    });
+
+    it.each([
+      ['<span style="FONT-WEIGHT: Bold">a</span>', { bold: true }],
+      ['<span style="font-weight:600">a</span>', { bold: true }],
+      ['<span style="font-weight:500">a</span>', {}],
+      ['<b style="font-weight:inherit">a</b>', { bold: true }],
+      ['<b style="font-weight:">a</b>', { bold: true }],
+      ['<i style="font-style:normal">a</i>', {}],
+      ['<b><span style="color:red;font-style:italic">a</span></b>', { bold: true, italic: true }],
+    ])("%s", (source, style) => {
+      expect(blocksOf(source)).toEqual([paragraph(text("a", style))]);
+    });
+  });
+
   describe("warnings", () => {
     const list = (...items: string[]) => ({
       type: "list",

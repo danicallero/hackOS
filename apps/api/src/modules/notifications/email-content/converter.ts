@@ -7,8 +7,9 @@ import {
   emailLinkUrlSchema,
 } from "@hackos/shared/email-document";
 import type { HtmlElement, HtmlNode } from "./html.js";
-import { cut } from "./inline.js";
+import { cut, type TextStyle } from "./inline.js";
 import { type Context, DocumentSink, type EmailImage, ItemSink, type Sink } from "./sinks.js";
+import { writtenStyle } from "./style.js";
 import { oneLine, Warnings } from "./warnings.js";
 
 type Visit = (element: HtmlElement, sink: Sink, context: Context) => void;
@@ -25,7 +26,7 @@ const PLAIN_BLOCKS = new Set(
     " ",
   ),
 );
-const PLAIN_INLINES = new Set("bdi col colgroup data label picture span time wbr".split(" "));
+const PLAIN_INLINES = new Set("bdi col colgroup data label picture time wbr".split(" "));
 const FORMATTED_BLOCKS = new Set("blockquote dd dir dl dt fieldset form legend li menu".split(" "));
 
 const USED_ATTRIBUTES = new Map([
@@ -53,13 +54,14 @@ class Converter {
   private readonly visits = new Map<string, Visit>([
     ["a", (element, sink, context) => this.visitLink(element, sink, context)],
     ["br", (_element, sink) => sink.addBreak()],
-    ["b", (element, sink, context) => this.visitAll(element, sink, { ...context, bold: true })],
+    ["b", (element, sink, context) => this.visitStyled(element, sink, context, { bold: true })],
     [
       "strong",
-      (element, sink, context) => this.visitAll(element, sink, { ...context, bold: true }),
+      (element, sink, context) => this.visitStyled(element, sink, context, { bold: true }),
     ],
-    ["i", (element, sink, context) => this.visitAll(element, sink, { ...context, italic: true })],
-    ["em", (element, sink, context) => this.visitAll(element, sink, { ...context, italic: true })],
+    ["i", (element, sink, context) => this.visitStyled(element, sink, context, { italic: true })],
+    ["em", (element, sink, context) => this.visitStyled(element, sink, context, { italic: true })],
+    ["span", (element, sink, context) => this.visitStyled(element, sink, context, {})],
     ["img", (element, sink, context) => this.visitImage(element, sink, context)],
     ["p", (element, sink, context) => this.visitBlock(element, sink, context, { paragraph: true })],
     ["pre", (element, sink, context) => this.visitPreformatted(element, sink, context)],
@@ -91,6 +93,11 @@ class Converter {
 
   private visitAll(element: HtmlElement, sink: Sink, context: Context): void {
     for (const child of element.children) this.visit(child, sink, context);
+  }
+
+  private visitStyled(element: HtmlElement, sink: Sink, context: Context, own: TextStyle): void {
+    const style = { ...own, ...writtenStyle(element.attributes.style) };
+    this.visitAll(element, sink, { ...context, ...style });
   }
 
   private visitText(value: string, sink: Sink, context: Context): void {
