@@ -1,26 +1,27 @@
 import type { Queryable } from "../../db/pool.js";
 import { GROUP_SIBLING_CHALLENGE_IDS_SQL } from "./groups.js";
+import { queuePositionsSql } from "./positions.js";
 
 /**
  * plan/07 §4: `queue_entries.position` is a dense rank, 1..N over the active (`waiting` |
  * `called`) entries of one queue_group (H46), and every mutation renumbers the group.
  *
- * It is the physical ordering key, not the displayed number. Surfaces show "teams ahead of
- * entering the waiting room", a rank over `waiting` only computed at read time; H30 skips
- * interleave `called` and `waiting` rows, so it cannot be derived from the stored column.
+ * It is the physical ordering key, not the displayed number: that one is `queuePositionsSql`
+ * (positions.ts). H30 skips interleave `called` and `waiting` rows here, so a called team can sit
+ * behind one that is still waiting.
+ *
+ * A team queued for several challenges of a shared queue (H46) has one row per challenge and one
+ * place, so its waiting rows always move together; otherwise the one left behind would keep it.
  *
  * Every function here must run in a transaction that already holds the entry lock.
  */
 
 export type RequeuePosition = "top" | "bottom";
 
-export type QueuePlacement = RequeuePosition | { rank: number };
+type OrderedEntry = { id: number; repoId: number; status: string };
 
 /** Locked in id order so concurrent callers cannot deadlock, then sorted by position. */
-async function lockedGroupOrder(
-  client: Queryable,
-  challengeId: number,
-): Promise<Array<{ id: number; position: number | null; status: string }>> {
+async function lockedGroupOrder(client: Queryable, challengeId: number): Promise<OrderedEntry[]> {
   // `status` is the `queue_status` enum, so literals instead of a text[] parameter.
   await client.query(
     `SELECT id FROM queue_entries
@@ -30,16 +31,16 @@ async function lockedGroupOrder(
       FOR UPDATE`,
     [challengeId],
   );
-  const { rows } = await client.query(
-    `SELECT id, position, status FROM queue_entries
+  const { rows } = await client.query<{ id: number; repo_id: number; status: string }>(
+    `SELECT id, repo_id, status FROM queue_entries
       WHERE challenge_id IN (${GROUP_SIBLING_CHALLENGE_IDS_SQL})
         AND status IN ('waiting', 'called')
       ORDER BY position ASC NULLS LAST, id ASC`,
     [challengeId],
   );
-  return rows.map((row: { id: number; position: number | null; status: string }) => ({
+  return rows.map((row) => ({
     id: Number(row.id),
-    position: row.position === null ? null : Number(row.position),
+    repoId: Number(row.repo_id),
     status: row.status,
   }));
 }
@@ -59,56 +60,92 @@ async function renumber(client: Queryable, orderedIds: number[]): Promise<void> 
   );
 }
 
+async function teamOf(client: Queryable, entryId: number): Promise<number> {
+  const { rows } = await client.query<{ repo_id: number }>(
+    `SELECT repo_id FROM queue_entries WHERE id = $1`,
+    [entryId],
+  );
+  return Number(rows[0]?.repo_id);
+}
+
 /** The entry need not be active yet: re-entry sets its status in the same transaction. */
-export async function placeEntry(
+async function placeTeam(
   client: Queryable,
   challengeId: number,
   entryId: number,
-  placement: QueuePlacement,
+  indexIn: (rest: OrderedEntry[], repoId: number) => number | Promise<number>,
 ): Promise<number> {
   const order = await lockedGroupOrder(client, challengeId);
-  const ids = order.map((row) => row.id).filter((id) => id !== entryId);
-
-  let index: number;
-  if (placement === "top") index = 0;
-  else if (placement === "bottom") index = ids.length;
-  else index = Math.min(Math.max(placement.rank - 1, 0), ids.length);
-
-  ids.splice(index, 0, entryId);
+  const repoId = await teamOf(client, entryId);
+  const siblings = order.filter(
+    (row) => row.id !== entryId && row.repoId === repoId && row.status === "waiting",
+  );
+  const rest = order.filter((row) => row.id !== entryId && !siblings.includes(row));
+  const index = await indexIn(rest, repoId);
+  const ids = rest.map((row) => row.id);
+  ids.splice(index, 0, entryId, ...siblings.map((row) => row.id));
   await renumber(client, ids);
   return index + 1;
 }
 
-/**
- * The rank counts only `waiting` entries, so the submitted number matches what surfaces
- * display. `called` rows keep their relative slot.
- */
-export async function placeEntryAtWaitingRank(
+export function placeEntry(
   client: Queryable,
   challengeId: number,
   entryId: number,
-  waitingRank: number,
+  placement: RequeuePosition,
 ): Promise<number> {
-  const order = await lockedGroupOrder(client, challengeId);
-  const rest = order.filter((row) => row.id !== entryId);
+  return placeTeam(client, challengeId, entryId, (rest) => (placement === "top" ? 0 : rest.length));
+}
 
-  const target = Math.max(1, Math.trunc(waitingRank));
-  let index = rest.length;
-  let waitingSeen = 0;
-  for (let i = 0; i < rest.length; i++) {
-    if (rest[i]?.status === "waiting") {
-      waitingSeen += 1;
-      if (waitingSeen === target) {
-        index = i;
-        break;
-      }
-    }
-  }
+/** Before the waiting team `pick` returns, or last when there is none. */
+function placeBeforeWaitingTeam(
+  client: Queryable,
+  challengeId: number,
+  entryId: number,
+  pick: (calledTeams: number) => number,
+): Promise<number> {
+  return placeTeam(client, challengeId, entryId, async (rest, repoId) => {
+    const { rows: teams } = await client.query<{ entry_id: number; status: string }>(
+      `SELECT p.entry_id, p.status
+         FROM (${queuePositionsSql(
+           "SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1",
+         )}) p
+        WHERE p.repo_id <> $2
+          AND p.is_test_account = (SELECT is_test_account FROM repos WHERE id = $2)
+        ORDER BY p.position`,
+      [challengeId, repoId],
+    );
+    const waiting = teams.filter((team) => team.status === "waiting");
+    const next = waiting[Math.max(0, pick(teams.length - waiting.length))];
+    const index = next ? rest.findIndex((row) => row.id === Number(next.entry_id)) : -1;
+    return index === -1 ? rest.length : index;
+  });
+}
 
-  const ids = rest.map((row) => row.id);
-  ids.splice(index, 0, entryId);
-  await renumber(client, ids);
-  return index + 1;
+/**
+ * H30: `position` is the number the surfaces show (positions.ts). The called teams enter first, so
+ * a smaller number lands on the first place after them.
+ */
+export function placeEntryAtPosition(
+  client: Queryable,
+  challengeId: number,
+  entryId: number,
+  position: number,
+): Promise<number> {
+  return placeBeforeWaitingTeam(
+    client,
+    challengeId,
+    entryId,
+    (calledTeams) => Math.trunc(position) - calledTeams - 1,
+  );
+}
+
+export function placeEntryBehindHead(
+  client: Queryable,
+  challengeId: number,
+  entryId: number,
+): Promise<number> {
+  return placeBeforeWaitingTeam(client, challengeId, entryId, () => 1);
 }
 
 export async function placeGroupsOnTop(

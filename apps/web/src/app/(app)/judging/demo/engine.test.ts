@@ -41,8 +41,8 @@ function present(entryId: number): void {
 describe("waiting room (H29, H30)", () => {
   it("starts with two teams called and the rest in order", () => {
     expect(ids()).toEqual({ called: [1, 2], waiting: [3, 4, 5, 6, 7], active: null });
-    expect(engine.roomView().next.map((entry) => entry.position)).toEqual([1, 2, 3, 4, 5]);
-    expect(engine.roomView().called.every((entry) => entry.position === null)).toBe(true);
+    expect(engine.roomView().next.map((entry) => entry.position)).toEqual([3, 4, 5, 6, 7]);
+    expect(engine.roomView().called.map((entry) => entry.position)).toEqual([1, 2]);
   });
 
   it("calls the next team once one goes in", () => {
@@ -57,7 +57,7 @@ describe("waiting room (H29, H30)", () => {
     }
     expect(ids()).toEqual({ called: [4, 6], waiting: [5, 7], active: null });
     expect(engine.roomView().crossRoomSkips).toMatchObject([
-      { entryId: 5, position: 1, reason: "busy_member" },
+      { entryId: 5, position: 3, reason: "busy_member" },
     ]);
     const refused = conflictOf(() =>
       engine.entryAction(5, "manual-call", { targetStatus: "called" }),
@@ -113,7 +113,7 @@ describe("queue order (H33, H34)", () => {
   });
 
   it("moves a waiting team to the place asked for", () => {
-    engine.moveTo(7, 2);
+    engine.moveTo(7, 4);
     expect(ids().waiting).toEqual([3, 7, 4, 5, 6]);
     engine.moveTo(3, 99);
     expect(ids().waiting).toEqual([7, 4, 5, 6, 3]);

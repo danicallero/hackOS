@@ -179,9 +179,21 @@ challenge (`queue/ordering.ts`): a shared queue is one ordering key space, so
 min/max across every challenge in the group. Callers still pass a
 `challengeId` — that is what a queue entry carries — and the group is resolved
 from it. For a 1:1 group the bounds select exactly the rows the per-challenge
-bounds did, so ordering is unchanged.
+bounds did, so ordering is unchanged. A team queued for several challenges of
+the group moves with all its waiting entries.
 
-Participant and pre-call ETA use the same live throughput boundary,
+That column is only the ordering key. The **position people see** is
+`queuePositionsSql` (`queue/positions.ts`), read by every endpoint, export and
+Live Activity: 1 is the next team to enter. Teams already `called` come first,
+in call order, then the waiting ones; a team `in_room` or `presenting` is inside
+and has no number. Calling the next team therefore changes no number, and each
+team that enters moves everyone up one. The count covers the whole group, so with
+several rooms a team alone at one door can be number 2. `move-to` takes this same
+number, and cannot place a team ahead of the called ones
+(`firstWaitingPosition`).
+
+The estimate is the time until the **call**, so it counts only the teams still to
+be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
 `queue_group_pace()`: the group's learned cycle divided by the number of
 serving rooms whose queue state is not paused. A paused room contributes no
 capacity; when no serving room is active, one slot takes the full cycle (see

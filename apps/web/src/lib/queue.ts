@@ -97,6 +97,8 @@ export interface RoomView {
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
+  /** The first number after the called teams of the queue. The public TV projection omits it. */
+  firstWaitingPosition?: number;
   crossRoomSkips: CrossRoomSkip[];
 }
 
@@ -250,6 +252,8 @@ export interface QueueGroupQueue {
     enterprise_name: string;
   };
   challenges: Array<{ id: number; title: string }>;
+  /** The first number after the called teams, which enter first. */
+  firstWaitingPosition: number;
   entries: Array<{
     id: number;
     repo_id: number;
@@ -306,6 +310,10 @@ export const getAssignableRooms = (enterpriseId: number) =>
 
 export const setQueueGroupRooms = (queueGroupId: number, roomIds: number[]) =>
   api.put<QueueGroup>(`/api/queue/groups/${queueGroupId}/rooms`, { roomIds });
+
+/** H30: a called team that goes back to the queue leaves one number free behind it. */
+export const minMovePosition = (entry: { status: string }, firstWaitingPosition = 1) =>
+  Math.max(1, firstWaitingPosition - (entry.status === "called" ? 1 : 0));
 
 export const moveQueueEntry = (entryId: number, position: number) =>
   api.post(`/api/queue/entries/${entryId}/move-to`, { position });

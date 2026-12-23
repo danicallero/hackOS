@@ -1131,6 +1131,31 @@ function LiveBarSample({
   );
 }
 
+/** H29 */
+function QueueNumbersSample({ firstWaiting }: { firstWaiting: number }) {
+  const { t } = useLocale();
+  const lane = (title: string, entries: readonly SampleQueueEntry[], first: number) => (
+    <LaneSection headingLevel={4} title={title} count={entries.length}>
+      <RowList>
+        {entries.map((entry, index) => (
+          <PageRow
+            key={entry.id}
+            href={null}
+            leading={<span className="tabular-nums text-muted-foreground">{first + index}</span>}
+            title={entry.project}
+          />
+        ))}
+      </RowList>
+    </LaneSection>
+  );
+  return (
+    <Lane className="w-full">
+      {lane(t("designSystemSampleAtDoor"), SAMPLE_DOOR, 1)}
+      {lane(t("judgingQueue"), SAMPLE_QUEUE, firstWaiting)}
+    </Lane>
+  );
+}
+
 export const LIVE_BAR_DOC: ComponentDoc = {
   purpose: "dsDocLiveBarPurpose",
   usage: "dsDocLiveBarUsage",
@@ -1162,6 +1187,13 @@ export const LIVE_BAR_DOC: ComponentDoc = {
     {
       do: { text: "dsDocLiveBarDo1", demo: <LiveBarSample connected /> },
       dont: { text: "dsDocLiveBarDont1", demo: <LiveBarSample connected={false} /> },
+    },
+    {
+      do: {
+        text: "dsDocLiveBarDo2",
+        demo: <QueueNumbersSample firstWaiting={SAMPLE_DOOR.length + 1} />,
+      },
+      dont: { text: "dsDocLiveBarDont2", demo: <QueueNumbersSample firstWaiting={1} /> },
     },
   ],
   related: ["connection-indicator", "page-header", "page-row", "stale-data-notice"],
