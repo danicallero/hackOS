@@ -48,7 +48,15 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
     {
       id: "name",
       header: t("name"),
-      cell: (row) => <PersonCell size="sm" userId={row.id} name={name(row)} image={row.image} />,
+      cell: (row) => (
+        <PersonCell
+          size="sm"
+          userId={row.id}
+          name={name(row)}
+          image={row.image}
+          enlarge={canAccredit ? "nested" : "control"}
+        />
+      ),
     },
     {
       id: "role",

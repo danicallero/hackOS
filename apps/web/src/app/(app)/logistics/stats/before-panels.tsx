@@ -431,7 +431,7 @@ function SortablePanel({
       )}
     >
       {editMode && (
-        <div className="bg-muted/30 mb-2 flex flex-wrap items-center gap-1 rounded-control px-1 py-1">
+        <div className="mb-2 flex flex-wrap items-center gap-1 px-1 py-1">
           <DragHandle
             attributes={attributes}
             listeners={listeners}
@@ -508,12 +508,11 @@ function ToneSelect({
   };
   return (
     <Select value={value} onValueChange={(next) => onChange(next as StatTone)}>
-      <SelectTrigger
-        className="w-9 gap-0 px-1.5"
-        aria-label={t("statisticsColorFor", { name: label })}
-      >
-        <Dot tone={value} className="size-3" />
-        <SelectValue className="sr-only" />
+      <SelectTrigger className="gap-1 px-2" aria-label={t("statisticsColorFor", { name: label })}>
+        <SelectValue>
+          <Dot tone={value} className="size-3" />
+          <span className="sr-only">{t(toneLabels[value])}</span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent align="end">
         {STAT_TONES.map((tone) => (

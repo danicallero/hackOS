@@ -89,6 +89,7 @@ it("lets an operator remind a team to wait at the door again", async () => {
         canJudge={false}
         canOperate
         canAdmin={false}
+        minPosition={1}
         onEntryAction={onEntryAction}
         onMoveToPosition={vi.fn()}
       />,

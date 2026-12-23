@@ -133,8 +133,7 @@ export function PageRow({
   actions?: ReactNode;
 }) {
   const className = cn(
-    "group flex min-w-0 items-center gap-3",
-    actions && "flex-1",
+    "group flex min-w-0 flex-1 items-center gap-3",
     compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
@@ -165,20 +164,17 @@ export function PageRow({
       )}
     </>
   );
-  const row = href ? (
-    <Link href={href} className={cn("row-link", className)}>
-      {content}
-    </Link>
-  ) : (
-    <div className={className}>{content}</div>
-  );
-  return actions ? (
-    <div className="flex min-w-0 items-center gap-3">
-      {row}
-      <div className="flex shrink-0 items-center gap-1">{actions}</div>
+  return (
+    <div className="list-row flex min-w-0 items-center gap-3">
+      {href ? (
+        <Link href={href} className={cn("row-target", className)}>
+          {content}
+        </Link>
+      ) : (
+        <div className={className}>{content}</div>
+      )}
+      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
     </div>
-  ) : (
-    row
   );
 }
 

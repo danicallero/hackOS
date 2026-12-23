@@ -188,7 +188,7 @@ export function RadioOption<V extends RadioValue>({
         {description && (
           <span
             id={`${id}-description`}
-            className="block text-muted-foreground text-sm text-pretty"
+            className="block type-meta text-pretty"
           >
             {description}
           </span>

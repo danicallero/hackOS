@@ -233,7 +233,7 @@ function PublicPageContent({
       body: (
         <RowList>
           {screenAnnouncements.map((item) => (
-            <article key={item.id} className="py-4">
+            <article key={item.id} className="list-row py-4">
               <h3 className="type-section-title wrap-anywhere">{item.title}</h3>
               <p className="text-muted-foreground max-w-prose text-sm text-pretty wrap-anywhere whitespace-pre-wrap">
                 {item.body}

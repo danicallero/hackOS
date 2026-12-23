@@ -211,17 +211,21 @@ export class JudgingDemoEngine {
         judging_panel_criteria: this.content.panel,
       },
       active: this.publicEntry(this.active()),
-      called: this.called().map((entry) => ({ ...this.publicEntry(entry), position: null })),
+      called: this.called().map((entry) => ({
+        ...this.publicEntry(entry),
+        position: this.shownPosition(entry),
+      })),
       next: this.waiting().map((entry, index) => ({
         ...this.publicEntry(entry),
-        position: index + 1,
+        position: this.shownPosition(entry),
         eta_minutes: Math.round((index + 1) * slot),
       })),
+      firstWaitingPosition: this.called().length + 1,
       crossRoomSkips: this.waiting()
         .filter((entry) => this.isBusy(entry))
         .map((entry) => ({
           entryId: entry.id,
-          position: this.waiting().indexOf(entry) + 1,
+          position: this.shownPosition(entry),
           reason: "busy_member" as const,
           blockingRoomId: DEMO_ROOM_ID + 1,
           blockingRoomName: this.content.otherRoomName,
@@ -463,11 +467,12 @@ export class JudgingDemoEngine {
     return this.publicEntry(entry);
   }
 
-  moveTo(entryId: number, rank: number): QueueEntry {
+  moveTo(entryId: number, position: number): QueueEntry {
     const entry = this.entry(entryId);
     this.assertFrom(entry, ["waiting", "called"], "move-to");
     this.assertFree(entry);
-    this.placeAtWaitingRank(entry, rank);
+    const calledBefore = this.called().filter((other) => other !== entry).length;
+    this.placeAtWaitingRank(entry, position - calledBefore);
     this.release(entry);
     this.emit("move-to", entry.id);
     this.topUp();
@@ -723,6 +728,11 @@ export class JudgingDemoEngine {
 
   private assertRoomFree(): void {
     if (this.active()) throw conflict("Room already has an active team", { roomId: DEMO_ROOM_ID });
+  }
+
+  /** The API's `positions.ts`: the called teams enter first, then the queue. */
+  private shownPosition(entry: DemoEntry): number {
+    return [...this.called(), ...this.waiting()].indexOf(entry) + 1;
   }
 
   private minutesPerSlot(): number {

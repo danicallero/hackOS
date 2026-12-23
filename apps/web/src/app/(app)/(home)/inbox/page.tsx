@@ -33,7 +33,7 @@ export default function InboxPage() {
         <LinkIconButton
           label={t("notificationSettings")}
           variant="ghost"
-          className="-me-2.5"
+          flush="end"
           href="/inbox/preferences"
         >
           <GearSixIcon aria-hidden="true" />

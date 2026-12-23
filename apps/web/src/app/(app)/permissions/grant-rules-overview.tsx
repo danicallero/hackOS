@@ -66,10 +66,10 @@ export function GrantRulesOverview() {
       ) : (
         <ul className="divide-border divide-y border-y">
           {filtered.map((rule) => (
-            <li key={rule.id}>
+            <li key={rule.id} className="list-row">
               <Link
                 href={`/permissions/${rule.roleId}?tab=grantRules`}
-                className="row-link hover:bg-row-hover flex min-h-14 items-center justify-between gap-3 py-2 pl-1 pr-2 outline-none"
+                className="row-target flex min-h-14 items-center justify-between gap-3 py-2"
               >
                 <span className="min-w-0">
                   <span className="block type-label text-pretty">{ruleTriggerLabel(rule, t)}</span>

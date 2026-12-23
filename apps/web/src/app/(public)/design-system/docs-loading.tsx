@@ -46,7 +46,7 @@ function TeamRows() {
   return (
     <ul className="divide-y border-y">
       {TEAM.map((person) => (
-        <li key={person.id} className="flex min-h-12 items-center text-sm">
+        <li key={person.id} className="list-row flex min-h-12 items-center text-sm">
           {person.name}
         </li>
       ))}
@@ -216,6 +216,7 @@ export const SKELETON_DOC: ComponentDoc = {
     booleanProp("SkeletonPageHeader context", "dsPropSkeletonHeaderContext"),
     prop("SkeletonRecord aside", "boolean", "dsPropSkeletonRecordAside", "true"),
     booleanProp("SkeletonCell meta", "dsPropSkeletonCellMeta"),
+    prop("SkeletonKpiStrip figures", "number", "dsPropSkeletonKpiFigures", "5"),
     prop("SkeletonCardGrid className", "string", "dsPropSkeletonGridClassname"),
     prop("SkeletonChartPanel className", "string", "dsPropClassName"),
     prop("SkeletonInline className", "string", "dsPropSkeletonClassname"),

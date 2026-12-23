@@ -13,6 +13,7 @@ import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import { RoomStatus } from "@/components/queue/room-status";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -94,6 +95,10 @@ function BadgeVariants() {
         <ReviewStatusBadge status="draft" />
         <ReviewStatusBadge status="submitted" score={8} />
       </MatrixRow>
+      <MatrixRow label="RoomStatus">
+        <RoomStatus status="active" />
+        <RoomStatus status="paused" />
+      </MatrixRow>
       <MatrixRow label="VisibilityBadge">
         <VisibilityBadge visibility="visible" />
         <VisibilityBadge visibility="hidden" />
@@ -113,6 +118,11 @@ function BadgeLine({ badge }: { badge?: ReactNode }) {
       {badge}
     </p>
   );
+}
+
+function PausedAsWarning() {
+  const { t } = useLocale();
+  return <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>;
 }
 
 function BadgePreview() {
@@ -261,6 +271,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     ),
   ],
   guidelines: [
+    {
+      rule: "dsRuleStatusChosen",
+      why: "dsRuleStatusChosenWhy",
+      do: { text: "dsRuleStatusChosenDo", demo: <RoomStatus status="paused" /> },
+      dont: { text: "dsRuleStatusChosenDont", demo: <PausedAsWarning /> },
+    },
     {
       rule: "dsDocStatusBadgeRulePlace",
       do: { text: "dsDocStatusBadgeDoPlace", demo: <StatusPlacement /> },

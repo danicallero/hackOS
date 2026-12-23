@@ -82,7 +82,9 @@ activities without an alert.
 - `otherQueues`: the other entries still waiting, called or in a room.
 - `roomName`/`roomLocation`/`calledAt` are set only once the team is called,
   the room in the requested language;
-  `position` and `etaMinutes` only while it is waiting. `calledAt` drives a
+  `etaMinutes` (until the call) only while it is waiting. `position` (1 = next to
+  enter, see [queue groups](./queue-groups.md#ordering)) stays until it enters,
+  but no surface draws it once called: the room is the headline. `calledAt` drives a
   count-up "Called 2:13" timer — the same elapsed time H34 shows operators,
   never presented as a deadline.
 - Progress counts, both from `myQueueStatus` (same scope and H54 isolation):
@@ -96,9 +98,9 @@ activities without an alert.
     and still `called` (not yet in it). The "Called" segment fills to
     `2 / (calledAhead + 3)`: ⅔ with none, ½ with one, ⅓ with three. The
     "In room" node is reached only at `in_room`, which fills the track.
-  - **Decision:** no throttling or quantization. A call already moves every
-    waiting team's `position`, and `queueTotal` stays the same then (a called
-    team still counts); it changes only when a team joins or is canceled.
+  - **Decision:** no throttling or quantization. A team entering the room
+    moves every other team's `position`, and a call moves their `etaMinutes`;
+    `queueTotal` stays the same in both (a called team still counts); it changes only when a team joins or is canceled.
     `calledAhead` changes only when a team ahead in the same room enters it,
     a handful of pushes per room. Both stay within the queue's existing
     one-push-per-transition cadence.

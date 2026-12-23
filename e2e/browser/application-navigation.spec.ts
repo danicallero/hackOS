@@ -192,11 +192,14 @@ test("sorted review tables can navigate and use the shared statistics query", as
   expect(errors).toEqual([]);
 });
 
-for (const isSponsorRep of [false, true]) {
-  test(`staff profile meal-plan requests respect sponsor membership: ${isSponsorRep}`, async ({
-    page,
-  }) => {
-    let planReads = 0;
+const PERSON_JSON: Record<string, unknown> = {
+  "/api/public/food-intolerances": { intolerances: [] },
+  "/api/users/20/activity": { passes: [] },
+  "/api/users/20/ticket": { ticketToken: null, badgeId: null },
+};
+
+for (const asked of [false, true]) {
+  test(`staff profile shows RSVP only to somebody who is asked: ${asked}`, async ({ page }) => {
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/me/public-profile") return route.fallback();
@@ -211,7 +214,7 @@ for (const isSponsorRep of [false, true]) {
             id: 20,
             name: "Ada",
             surname: "Applicant",
-            isSponsorRep,
+            isSponsorRep: asked,
             foodIntolerances: [],
             foodIntoleranceNotes: null,
             shirtSize: null,
@@ -221,33 +224,39 @@ for (const isSponsorRep of [false, true]) {
             createdAt: "2026-11-01T12:00:00Z",
           },
         });
-      if (path === "/api/users/20/meal-plan") {
-        planReads += 1;
-        return route.fulfill({
-          json: {
-            meals: [
-              {
-                activityId: 1,
-                name: "Sponsor lunch",
-                nameI18n: null,
-                startsAt: "2026-11-10T12:00:00Z",
-                endsAt: "2026-11-10T13:00:00Z",
-                location: null,
-                attending: true,
-                locked: false,
+      if (path === "/api/users/20/meal-plan")
+        return asked
+          ? route.fulfill({
+              json: {
+                meals: [],
+                cutoffHours: 24,
+                confirmedAt: null,
+                rsvps: [
+                  {
+                    activityId: 1,
+                    name: "Sponsor lunch",
+                    description: null,
+                    date: "2026-11-10T12:00:00Z",
+                    closesAt: "2026-11-09T12:00:00Z",
+                    location: null,
+                    answer: "yes",
+                    locked: false,
+                    isMeal: true,
+                  },
+                ],
               },
-            ],
-            cutoffHours: 24,
-            confirmedAt: null,
-          },
-        });
-      }
-      if (path === "/api/public/food-intolerances")
-        return route.fulfill({ json: { intolerances: [] } });
-      if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
-      if (path === "/api/users/20/ticket")
-        return route.fulfill({ json: { ticketToken: null, badgeId: null } });
-      return route.fulfill({ json: {} });
+            })
+          : route.fulfill({
+              status: 403,
+              json: {
+                error: {
+                  code: "forbidden",
+                  message: "Meal plans are not offered to this person",
+                  details: { code: "meal_plan_not_eligible" },
+                },
+              },
+            });
+      return route.fulfill({ json: PERSON_JSON[path] ?? {} });
     });
     await page.goto("/users/20?tab=attendance");
     await expect(page.getByRole("heading", { name: "Ada Applicant", exact: true })).toBeVisible();
@@ -264,13 +273,12 @@ for (const isSponsorRep of [false, true]) {
       "Dietary notes",
       "Staff notes",
     ]);
-    // H13/#933: dev Strict Mode can replay the fetch effect, so request counts are not asserted for sponsors.
-    if (isSponsorRep) {
-      await expect(page.getByText("Sponsor lunch", { exact: false })).toBeVisible();
-    } else {
-      expect(planReads).toBe(0);
-      await expect(page.getByText("Sponsor lunch", { exact: false })).toHaveCount(0);
-    }
+    await expect(page.getByRole("heading", { name: "Activity passes", exact: true })).toBeVisible();
+    // H13/#933
+    await expect(page.getByRole("region", { name: "RSVP", exact: true })).toHaveCount(
+      asked ? 1 : 0,
+    );
+    await expect(page.getByText("Sponsor lunch", { exact: true })).toHaveCount(asked ? 1 : 0);
   });
 }
 
@@ -323,12 +331,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
           notes: "VIP",
         },
       });
-    if (path === "/api/public/food-intolerances")
-      return route.fulfill({ json: { intolerances: [] } });
-    if (path === "/api/users/20/activity") return route.fulfill({ json: { passes: [] } });
-    if (path === "/api/users/20/ticket")
-      return route.fulfill({ json: { ticketToken: null, badgeId: null } });
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: PERSON_JSON[path] ?? {} });
   });
   await page.goto("/users/20?tab=attendance");
   const details = page.getByRole("region", { name: "Profile details", exact: true });

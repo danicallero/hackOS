@@ -9,7 +9,6 @@ import { PersonCell } from "@/components/common/person-cell";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
-import { cn } from "@/lib/utils";
 
 /** #934 */
 export interface DirectoryEntry {
@@ -144,24 +143,16 @@ export function PersonMobileRow({
   const details =
     person && (person.projects.length > 0 || person.challenges.length > 0 || person.locationNote);
   return (
-    <div
-      className={cn(
-        "relative min-w-0 space-y-2 px-2 py-3 transition-colors",
-        href && "hover:bg-row-hover has-[a:active]:bg-muted",
-      )}
-    >
+    <div className="list-row min-w-0 space-y-2 py-3">
       <div className="flex items-start justify-between gap-3">
         {person && href ? (
-          <Link
-            href={href}
-            className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
+          <Link href={href} className="row-target min-w-0">
             <Person entry={person} />
           </Link>
         ) : (
           <Unavailable t={t} />
         )}
-        <div className="relative z-raised shrink-0">{row.actions}</div>
+        <div className="shrink-0">{row.actions}</div>
       </div>
       {(details || row.note) && (
         <div className="space-y-(--space-related) pl-13 text-sm">

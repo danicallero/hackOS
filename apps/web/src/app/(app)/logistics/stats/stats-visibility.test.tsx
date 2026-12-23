@@ -57,15 +57,11 @@ afterEach(() => {
 
 describe("StatsVisibility", () => {
   it("keeps the trailing slot on rows without Remove so statuses end at one edge", () => {
-    const rows = [...document.querySelectorAll('[role="dialog"] div.min-h-12')];
-    expect(rows).toHaveLength(2);
-    const slots = rows.map((row) => row.lastElementChild);
-    expect(slots.map((slot) => slot?.className)).toEqual([
-      slots[0]?.className,
-      slots[0]?.className,
-    ]);
-    expect(slots[0]?.querySelector("button")).not.toBeNull();
-    expect(slots[1]?.querySelector("button")).toBeNull();
+    const slots = [...document.querySelectorAll('[data-slot="collapsible-row"] > div')];
+    expect(slots).toHaveLength(2);
+    expect(slots[1].className).toBe(slots[0].className);
+    expect(slots[0].querySelector("button")).not.toBeNull();
+    expect(slots[1].querySelector("button")).toBeNull();
   });
 
   it("removes a role at once and puts its panel states back on Undo", async () => {

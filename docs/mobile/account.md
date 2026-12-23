@@ -124,16 +124,6 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   own (`POST`/`DELETE /api/me/public-profile/cv`, one `Idempotency-Key` per
   attempt, a spinner on the tile) like the photo; only sharing waits for Save.
 
-## Sponsor meal plan
-
-Sponsor representatives (`isSponsorRep`) also
-see a Meals section listing `GET /api/me/meal-plan`, reloaded on every focus
-and cached under `user:<id>:meal-plan` so sign-out and 401 invalidation clear
-it. Toggles only change a local draft; Save (shown while an open meal is
-unanswered or edited) submits the whole plan with `PUT`, so an unticked meal
-is an explicit "not attending", matching the web checklist. Locked meals are
-disabled, and offline the last cached plan is shown read-only.
-
 ## Onboarding journey (H59, H61, H73)
 
 `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,

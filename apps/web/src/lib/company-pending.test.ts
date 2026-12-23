@@ -30,6 +30,7 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
   challenges: [],
   canPublish: false,
   talks: null,
+  hourToGive: true,
   merchCount: 0,
   helper: null,
   dueDate: { challenges: null, merch: null, schedule: null },
@@ -86,6 +87,24 @@ describe("companyPending (H73)", () => {
     expect(talk([{ slot: null, activity: { id: 1 } }])?.status).toBe("companyTalkPlace");
     expect(talk([{ slot, activity: null }])?.status).toBe("companyTalkFill");
     expect(talk([{ slot, activity: { id: 1 } }])).toMatchObject({ done: true, dueDate: null });
+  });
+
+  it("asks for an hour only while the company can give the talk one (H68)", () => {
+    const draft = { slot: null, activity: { id: 1 } };
+    const talk = (talks: CompanyPendingInput["talks"]) =>
+      companyPending(
+        input({
+          talks,
+          hourToGive: false,
+          dueDate: { challenges: null, merch: null, schedule: "2027-01-15" },
+        }),
+      ).find((item) => item.key === "talk");
+    expect(talk([draft])).toMatchObject({ done: true, status: "sponsorNoHour", dueDate: null });
+    expect(talk([{ slot, activity: { id: 2 } }, draft])).toMatchObject({
+      done: true,
+      status: "sponsorTalkReady",
+    });
+    expect(talk([{ slot, activity: null }, draft])?.status).toBe("companyTalkFill");
   });
 
   it("puts pending items first, nearest deadline first", () => {

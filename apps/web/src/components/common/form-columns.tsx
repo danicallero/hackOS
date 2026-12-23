@@ -37,14 +37,14 @@ export function FormColumns({
               <PageSection prominent title={t("sections")}>
                 <ul>
                   {index.map(({ anchor, title, indicator }) => (
-                    <li key={anchor}>
+                    <li key={anchor} className="list-row rounded-control">
                       <PlainButton
                         onClick={() => {
                           const target = document.getElementById(anchor);
                           target?.scrollIntoView({ block: "start" });
                           target?.focus({ preventScroll: true });
                         }}
-                        className="row-link flex min-h-control w-[calc(100%+1.25rem)] items-center gap-(--space-related) py-1.5 text-left text-sm"
+                        className="row-target flex min-h-control w-full items-center gap-(--space-related) py-1.5 text-left text-sm"
                       >
                         <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
                         {indicator}

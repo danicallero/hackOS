@@ -27,7 +27,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import { hasWaitedTooLong } from "@/lib/judging-workspace";
-import type { QueueEntry, QueueSearchResult, RoomPace, RoomView } from "@/lib/queue";
+import {
+  minMovePosition,
+  type QueueEntry,
+  type QueueSearchResult,
+  type RoomPace,
+  type RoomView,
+} from "@/lib/queue";
 import { cn } from "@/lib/utils";
 import { entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
@@ -95,10 +101,12 @@ export function QueuePanel({
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
+        emptyArt="hand"
         count={quota ? `${calledEntries.length}/${quota}` : calledEntries.length}
         action={
           onSaveQuota && quota ? <DoorCapacity quota={quota} onSave={onSaveQuota} /> : undefined
         }
+        numbered
         entries={calledEntries}
         renderMeta={(entry) => {
           if (!entry.called_at) return null;
@@ -123,6 +131,7 @@ export function QueuePanel({
             canJudge={canJudge}
             canOperate={canOperate}
             canAdmin={canAdmin}
+            minPosition={minMovePosition(entry, view.firstWaitingPosition)}
             onEntryAction={onEntryAction}
             onMoveToPosition={onMoveToPosition}
           />
@@ -196,6 +205,7 @@ export function QueuePanel({
                 entry={entry}
                 busy={busy}
                 disabled={cannotAct}
+                minPosition={minMovePosition(entry, view.firstWaitingPosition)}
                 onEntryAction={onEntryAction}
                 onMoveToPosition={onMoveToPosition}
               />
@@ -229,6 +239,7 @@ export function CalledEntryActions({
   canAdmin,
   inline = false,
   primary = false,
+  minPosition,
   onEntryAction,
   onMoveToPosition,
 }: {
@@ -239,6 +250,7 @@ export function CalledEntryActions({
   canAdmin: boolean;
   inline?: boolean;
   primary?: boolean;
+  minPosition: number;
   onEntryAction: EntryActionHandler;
   onMoveToPosition: (entry: QueueEntry, position: number) => void;
 }) {
@@ -351,6 +363,7 @@ export function CalledEntryActions({
         onOpenChange={setPositionOpen}
         busy={busy}
         disabled={canModerate}
+        minPosition={minPosition}
         onMove={onMoveToPosition}
       />
       <AlertModal
@@ -459,6 +472,7 @@ function QueueList({
   above,
   entries,
   numbered = false,
+  emptyArt = "people",
   renderMeta,
   renderTrailing,
   ...anchor
@@ -469,6 +483,7 @@ function QueueList({
   above?: React.ReactNode;
   entries: QueueEntry[];
   numbered?: boolean;
+  emptyArt?: "people" | "hand";
   renderMeta?: (entry: QueueEntry) => React.ReactNode;
   renderTrailing?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;
@@ -478,10 +493,10 @@ function QueueList({
     <LaneSection {...anchor} title={title} count={count} action={action}>
       {above}
       {entries.length === 0 ? (
-        <EmptyState inline art={numbered ? "people" : "hand"} title={t("judgingNoTeams")} />
+        <EmptyState inline art={emptyArt} title={t("judgingNoTeams")} />
       ) : (
         <ul className="divide-y divide-border">
-          {entries.map((entry, index) => {
+          {entries.map((entry) => {
             const meta = renderMeta?.(entry);
             return (
               <li key={entry.id} className="py-2.5">
@@ -490,7 +505,7 @@ function QueueList({
                     <p className="truncate type-label">
                       {numbered && (
                         <span className="text-muted-foreground mr-2 tabular-nums">
-                          {entry.position ?? index + 1}
+                          {entry.position}
                         </span>
                       )}
                       {entryLabel(entry, t)}
@@ -517,6 +532,7 @@ function MoveToPositionDialog({
   onOpenChange,
   busy,
   disabled,
+  minPosition,
   onMove,
 }: {
   entry: QueueEntry;
@@ -524,17 +540,19 @@ function MoveToPositionDialog({
   onOpenChange: (open: boolean) => void;
   busy: string | null;
   disabled: boolean;
+  minPosition: number;
   onMove: (entry: QueueEntry, position: number) => void;
 }) {
   const { t } = useLocale();
-  const [position, setPosition] = useState(String(entry.position ?? 1));
+  const initial = String(Math.max(entry.position ?? 1, minPosition));
+  const [position, setPosition] = useState(initial);
   const requested = Number(position);
-  const valid = Number.isInteger(requested) && requested >= 1;
+  const valid = Number.isInteger(requested) && requested >= minPosition;
   return (
     <Modal
       open={open}
       onOpenChange={(next) => {
-        if (next) setPosition(String(entry.position ?? 1));
+        if (next) setPosition(initial);
         onOpenChange(next);
       }}
       title={t("queueMoveToPosition")}
@@ -570,7 +588,7 @@ function MoveToPositionDialog({
           id={`queue-position-${entry.id}`}
           aria-required
           type="number"
-          min={1}
+          min={minPosition}
           step={1}
           value={position}
           onChange={(event) => setPosition(event.target.value)}
@@ -579,7 +597,7 @@ function MoveToPositionDialog({
         />
         {!valid && (
           <FieldError id={`queue-position-${entry.id}-error`}>
-            {t("wholeNumberRequired")}
+            {t("queuePositionFrom", { min: minPosition })}
           </FieldError>
         )}
       </div>
@@ -592,12 +610,14 @@ function WaitingEntryMenu({
   entry,
   busy,
   disabled,
+  minPosition,
   onEntryAction,
   onMoveToPosition,
 }: {
   entry: QueueEntry;
   busy: string | null;
   disabled: boolean;
+  minPosition: number;
   onEntryAction: EntryActionHandler;
   onMoveToPosition: (entry: QueueEntry, position: number) => void;
 }) {
@@ -630,6 +650,7 @@ function WaitingEntryMenu({
         onOpenChange={setPositionOpen}
         busy={busy}
         disabled={disabled}
+        minPosition={minPosition}
         onMove={onMoveToPosition}
       />
     </>

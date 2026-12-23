@@ -19,6 +19,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 
 type FixtureAccount = {
@@ -123,7 +124,7 @@ function ReviewAccounts() {
       className: "font-mono text-xs",
       cell: (account) =>
         account.email && (
-          <span className="block truncate" title={account.email}>
+          <span className="block truncate" {...titleWhenCut(account.email)}>
             {account.email}
           </span>
         ),
