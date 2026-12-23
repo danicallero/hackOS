@@ -389,7 +389,7 @@ async function replaceScheduleLinks(
       const known = new Set(rows.map((r) => Number(r.id)));
       const unknown = ids.filter((id) => !known.has(id));
       if (unknown.length > 0)
-        throw new BadRequestError("Companies must be existing enterprises", {
+        throw new BadRequestError("Every company must exist", {
           unknownEnterpriseIds: unknown,
         });
     }

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { TemplateField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
+import { assertMergeTarget, resolveMerge } from "../../lib/catalog-merge.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /** H11/H16: call inside the form's save transaction, after locking its owner. */
@@ -75,44 +77,84 @@ export async function syncFieldLibraries(
   return result;
 }
 
+interface LibraryRef {
+  id: string;
+  project: boolean;
+  application_id: number | null;
+  field_key: string;
+  fixture: boolean;
+}
+
+/**
+ * H11/H16: the answers a curation may rewrite, as `answers(id, key, picked)`. Submissions and
+ * closed editions are left out because they keep the names they were sent with.
+ */
+function workingAnswers(library: LibraryRef): { sql: string; params: unknown[] } {
+  if (library.project)
+    return {
+      sql: `SELECT id, $1::text AS key, responses->$1::text AS picked FROM repos
+             WHERE jsonb_typeof(responses->$1::text)='array' AND is_test_account=$2
+               AND event_key IN (SELECT event_key FROM editions WHERE status <> 'closed')`,
+      params: [library.field_key, library.fixture],
+    };
+  return {
+    sql: `SELECT r.id, field->>'key' AS key, r.responses->(field->>'key') AS picked
+            FROM application_responses r
+            JOIN application_form_versions version ON version.id=r.application_form_version_id
+            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(version.template)='array' THEN version.template ELSE '[]'::jsonb END) field
+           WHERE field->>'library_id'=$1 AND r.application_id=$2 AND r.status='draft'
+             AND jsonb_typeof(r.responses->(field->>'key'))='array'
+             AND EXISTS(SELECT 1 FROM users u WHERE u.id=r.user_id AND u.is_test_account=$3)`,
+    params: [library.id, library.application_id, library.fixture],
+  };
+}
+
+/** How many working answers pick each value, by name. */
+export async function readLibraryUsage(
+  db: Queryable,
+  library: LibraryRef,
+): Promise<Map<string, number>> {
+  const answers = workingAnswers(library);
+  const { rows } = await db.query<{ value: string; usage: number }>(
+    `WITH answers AS MATERIALIZED (${answers.sql})
+     SELECT value, count(*)::int AS usage
+       FROM answers
+       CROSS JOIN LATERAL (SELECT DISTINCT value FROM jsonb_array_elements_text(picked) value) choice
+      GROUP BY value`,
+    answers.params,
+  );
+  return new Map(rows.map((row) => [row.value, row.usage]));
+}
+
 /** H11/H16: immutable submissions retain the original text. */
 export async function replaceLibraryAnswers(
   db: Queryable,
-  library: {
-    id: string;
-    project: boolean;
-    application_id: number | null;
-    field_key: string;
-    fixture: boolean;
-  },
+  library: LibraryRef,
   sources: string[],
   target: string | null,
 ) {
   if (sources.length === 0) return;
-  const parameters = [library.field_key, sources, target];
-  const expression = `jsonb_set(responses, ARRAY[$1::text], COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=ANY($2::text[]) THEN to_jsonb($3::text) ELSE to_jsonb(value) END) FROM jsonb_array_elements_text(responses->$1) value WHERE value<>ALL($2::text[]) OR $3::text IS NOT NULL),'[]'::jsonb))`;
-  if (library.project)
-    await db.query(
-      `UPDATE repos
-          SET responses=${expression},draft_revision=draft_revision+1
-        WHERE jsonb_typeof(responses->$1)='array' AND responses->$1 ?| $2::text[] AND is_test_account=$4
-          AND event_key IN (SELECT event_key FROM editions WHERE status <> 'closed')`,
-      [...parameters, library.fixture],
-    );
-  else
-    await db.query(
-      `WITH owned_fields AS (
-        SELECT r.id,field->>'key' AS field_key FROM application_responses r
-        JOIN application_form_versions version ON version.id=r.application_form_version_id
-        CROSS JOIN LATERAL jsonb_array_elements(version.template) field
-        WHERE r.application_id=$4 AND r.status='draft' AND field->>'library_id'=$3
-          AND EXISTS(SELECT 1 FROM users u WHERE u.id=r.user_id AND u.is_test_account=$5)
-      ) UPDATE application_responses r SET responses=jsonb_set(r.responses,ARRAY[owned_fields.field_key],
-        COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=ANY($1::text[]) THEN to_jsonb($2::text) ELSE to_jsonb(value) END)
-          FROM jsonb_array_elements_text(r.responses->owned_fields.field_key) value WHERE value<>ALL($1::text[]) OR $2::text IS NOT NULL),'[]'::jsonb))
-        FROM owned_fields WHERE r.id=owned_fields.id AND jsonb_typeof(r.responses->owned_fields.field_key)='array' AND r.responses->owned_fields.field_key ?| $1::text[]`,
-      [sources, target, library.id, library.application_id, library.fixture],
-    );
+  const table = library.project ? "repos" : "application_responses";
+  const answers = workingAnswers(library);
+  const next = answers.params.length + 1;
+  const matching = `WITH answers AS MATERIALIZED (${answers.sql}),
+    matching AS (SELECT id, key FROM answers WHERE picked ?| $${next}::text[])`;
+  // One order for every curation, so two catalogs with answers in the same rows cannot deadlock.
+  await db.query(
+    `${matching} SELECT id FROM ${table} WHERE id IN (SELECT id FROM matching) ORDER BY id FOR UPDATE`,
+    [...answers.params, sources],
+  );
+  await db.query(
+    `${matching}
+     UPDATE ${table} r
+        SET responses=jsonb_set(r.responses, ARRAY[matching.key], COALESCE((
+              SELECT jsonb_agg(DISTINCT CASE WHEN value=ANY($${next}::text[]) THEN to_jsonb($${next + 1}::text) ELSE to_jsonb(value) END)
+                FROM jsonb_array_elements_text(r.responses->matching.key) value
+               WHERE value<>ALL($${next}::text[]) OR $${next + 1}::text IS NOT NULL), '[]'::jsonb))
+            ${library.project ? ", draft_revision=r.draft_revision+1" : ""}
+       FROM matching WHERE r.id=matching.id`,
+    [...answers.params, sources, target],
+  );
 }
 
 const answersLibrary = (field: TemplateField, responses: Record<string, unknown>) =>
@@ -161,7 +203,6 @@ export async function validateLibraryAnswers(
   }
 }
 
-type LibraryRef = Parameters<typeof replaceLibraryAnswers>[1];
 type LibraryValueRow = { id: number; name: string };
 export interface LibraryCuration {
   renames: { id: number; name: string }[];
@@ -195,13 +236,14 @@ async function mergeLibraryValues(
   merge: { sourceIds: number[]; targetId: number },
   deleting: Set<number>,
 ) {
-  if (merge.sourceIds.includes(merge.targetId) || deleting.has(merge.targetId))
+  if (deleting.has(merge.targetId))
     throw new BadRequestError("Choose a retained value for merging");
-  const target = valueById(rows, merge.targetId) as LibraryValueRow;
+  assertMergeTarget(merge.sourceIds, merge.targetId);
+  const { target, sources } = resolveMerge(rows, merge.sourceIds, merge.targetId);
   await replaceLibraryAnswers(
     db,
     library,
-    merge.sourceIds.map((id) => (valueById(rows, id) as LibraryValueRow).name),
+    sources.map((source) => source.name),
     target.name,
   );
   for (const id of merge.sourceIds) deleting.add(id);
@@ -219,7 +261,10 @@ export async function curateLibraryValues(
     ...request.deleteIds,
     ...(request.merge ? [request.merge.targetId, ...request.merge.sourceIds] : []),
   ];
-  if (ids.some((id) => !valueById(rows, id))) throw new NotFoundError("Library value not found");
+  if (ids.some((id) => !valueById(rows, id)))
+    throw new NotFoundError("Library value not found", {
+      code: ERROR_REASONS.LIBRARY_VALUE_NOT_FOUND,
+    });
   const before = structuredClone(rows.filter((row) => ids.includes(row.id)));
   for (const item of request.renames) await renameLibraryValue(db, library, rows, item);
   const deleting = new Set(request.deleteIds);

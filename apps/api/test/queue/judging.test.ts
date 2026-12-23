@@ -451,6 +451,25 @@ describe("judging sessions (H36 presence)", () => {
       headers: asUser(judgeB),
     });
     expect(sessions.json()).toHaveLength(1);
+    expect(sessions.json()[0].photoUrl).toBeNull();
+
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `UPDATE users SET photo_key = 'profiles/' || id || '/photo/' || repeat('a', 32) || '.jpg',
+              photo_updated_at = now() WHERE id = $1`,
+      [judgeA],
+    );
+    const photoSeenBy = async (reader: number) => {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/queue/entries/${entryId}/sessions`,
+        headers: asUser(reader),
+      });
+      return res.json()[0].photoUrl;
+    };
+    expect(await photoSeenBy(judgeA)).toContain(`/api/users/${judgeA}/photo`);
+    // A photo link would reveal a private photo to a judge who may not read it (#934).
+    expect(await photoSeenBy(judgeB)).toBeNull();
 
     await app.inject({
       method: "DELETE",

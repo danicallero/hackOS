@@ -40,11 +40,7 @@ export function PhysicalActivity({
   }
   if (!data) {
     return (
-      <LoadFailure
-        title={t("couldNotLoadActivityTitle")}
-        error={error}
-        onRetry={() => void refetch()}
-      />
+      <LoadFailure title={t("couldNotLoadActivityTitle")} error={error} onRetry={() => refetch()} />
     );
   }
 
@@ -73,6 +69,7 @@ export function PhysicalActivity({
 
   const table = (
     <DataTable
+      label={t("activityPasses")}
       columns={passColumns}
       data={data.passes}
       getRowId={(p) => String(p.id)}

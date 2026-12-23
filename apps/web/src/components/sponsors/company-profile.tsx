@@ -1,12 +1,12 @@
 "use client";
 
-import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
+import { ExpandableText } from "@/components/common/expandable-text";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { LoadFailure } from "@/components/common/load-failure";
 import { BackRow } from "@/components/common/page-header";
@@ -19,11 +19,11 @@ import {
   SkeletonRows,
   SkeletonSection,
 } from "@/components/common/skeletons";
+import { StarButton } from "@/components/common/star-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
@@ -54,7 +54,7 @@ export function CompanyProfile({ id }: { id: number }) {
     (signal) => fetchCompanyProfile(id, signal),
     { enabled: valid },
   );
-  const back = <BackLink href="/event" label={t("eventInformation")} />;
+  const back = <BackLink href="/event" label={t("home")} />;
   const missing = !valid || isNotFoundError(error);
   const { me } = useSessionContext();
   const router = useRouter();
@@ -70,7 +70,7 @@ export function CompanyProfile({ id }: { id: number }) {
         art="lost"
         title={t("companyNotFound")}
         description={t("companyNotFoundDesc")}
-        back={{ href: "/event", label: t("eventInformation") }}
+        back={{ href: "/event", label: t("home") }}
       />
     );
   if (!data || ownCompany) {
@@ -95,39 +95,15 @@ export function CompanyProfile({ id }: { id: number }) {
 
 export function CompanyView({ company, context }: { company: Company; context: React.ReactNode }) {
   const { t, language } = useLocale();
-  const [expanded, setExpanded] = useState(false);
   const [removing, setRemoving] = useState(false);
   const { data: event } = useServerResource(["public", "event"], () => getPublicEvent());
   const album = useCompanyAlbum(company.id);
   const description = companyDescription(company, language);
-  const long = (description?.length ?? 0) > 280;
   const hasChallenges = company.challenges.length > 0;
   const hasRepresentatives = company.representatives.length > 0;
   const hasMainContent = hasChallenges || company.activities.length > 0;
   const showTwoColumns = hasMainContent && hasRepresentatives;
-  const about = description && (
-    <div className="space-y-1">
-      <p
-        className={
-          expanded || !long
-            ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-            : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
-        }
-      >
-        {description}
-      </p>
-      {long && (
-        <Button
-          type="button"
-          variant="link"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((v) => !v)}
-        >
-          {expanded ? t("showLess") : t("more")}
-        </Button>
-      )}
-    </div>
-  );
+  const about = description && <ExpandableText text={description} lines={4} />;
 
   const representativesSection = hasRepresentatives ? (
     <PageSection prominent title={t("companyRepresentatives")}>
@@ -168,10 +144,9 @@ export function CompanyView({ company, context }: { company: Company; context: R
                   ),
                 })}
               </StatusBadge>
-            ) : album.uncollected ? (
-              <StatusBadge tone="neutral">{t("diaryCompanyVisitBooth")}</StatusBadge>
             ) : undefined
           }
+          facts={album.uncollected && !album.entry ? [t("diaryCompanyVisitBooth")] : undefined}
           secondaryActions={
             album.entry ? (
               <>
@@ -183,19 +158,13 @@ export function CompanyView({ company, context }: { company: Company; context: R
                 >
                   <TrashIcon aria-hidden="true" />
                 </IconButton>
-                <IconButton
+                <StarButton
+                  starred={album.entry.starred}
                   label={t("diaryFavourite")}
                   variant="outline"
-                  aria-pressed={album.entry.starred}
                   disabled={album.busy}
-                  onClick={() => void album.toggleStar()}
-                >
-                  <StarIcon
-                    aria-hidden="true"
-                    weight={album.entry.starred ? "fill" : "regular"}
-                    className={cn(album.entry.starred && "text-warning")}
-                  />
-                </IconButton>
+                  onToggle={() => void album.toggleStar()}
+                />
               </>
             ) : undefined
           }
@@ -205,7 +174,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
         className={cn(
           "relative z-raised min-w-0",
           showTwoColumns
-            ? "grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+            ? "grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
             : "space-y-(--page-section-gap)",
         )}
       >

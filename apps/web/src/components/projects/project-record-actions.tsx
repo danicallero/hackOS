@@ -1,7 +1,6 @@
 "use client";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
@@ -23,10 +22,8 @@ export function ProjectRecordActions({
   );
   if (!canInspect && !isMember) return null;
   return (
-    <Button asChild>
-      <Link href={canInspect ? `/projects/${id}` : `/my-project/${id}`}>
-        {t(canInspect && manages ? "manageProjects" : "viewProject")}
-      </Link>
-    </Button>
+    <LinkButton href={canInspect ? `/projects/${id}` : `/my-project/${id}`}>
+      {t(canInspect && manages ? "manageProjects" : "viewProject")}
+    </LinkButton>
   );
 }

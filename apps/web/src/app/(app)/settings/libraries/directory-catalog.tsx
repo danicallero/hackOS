@@ -1,30 +1,31 @@
 "use client";
 
-// H12: there is no admin GET; entries are listed through the public search endpoint.
+// H12
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
+import { answersMoveLabel, MergeDialog } from "@/components/common/merge-dialog";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { normalizeSearchText } from "@/lib/search-text";
 import { writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import type { DirectoryDefinition, DirectoryEntry } from "./directory-definitions";
-import { useDirectoryMerge } from "./directory-merge";
 import { useLibraryDelete } from "./library-delete";
 import { libraryRowActions } from "./library-row-actions";
 import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
+import { useLibraryMerge } from "./use-library-merge";
 
 const NAME_MAX_LENGTH = 200;
 const schema = z.object({ name: z.string().trim().min(1, "Required").max(NAME_MAX_LENGTH) });
@@ -34,8 +35,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   const { t } = useLocale();
   const { collection, path, copy, inUse, namePlaceholder } = definition;
   const [search, setSearch] = useState("");
-  const query = useDebouncedValue(search.trim(), 250);
-  const resourceKey = ["libraries", collection, query];
+  const resourceKey = ["libraries", collection];
   const {
     data,
     loading,
@@ -46,17 +46,15 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   } = useLibraryList(
     resourceKey,
     async (signal) =>
-      (
-        await api.get<Record<string, DirectoryEntry[]>>(`/api/public/${collection}`, {
-          query: { q: query || undefined },
-          cache: "no-cache",
-          signal,
-        })
-      )[collection] ?? [],
+      (await api.get<Record<string, DirectoryEntry[]>>(path, { signal }))[collection] ?? [],
   );
-  const entries = data ?? [];
-  // H55: the search runs on the server, so a renamed row is held by hand.
-  const held = useHeldList(entries, (entry) => entry.id, { scope: query });
+  const all = data ?? [];
+  const entries = useMemo(() => {
+    const query = normalizeSearchText(search.trim());
+    return query ? all.filter((entry) => normalizeSearchText(entry.name).includes(query)) : all;
+  }, [all, search]);
+  // H55: renaming an entry out of the search keeps its row.
+  const held = useHeldList(entries, (entry) => entry.id, { scope: search, source: all });
   const [creating, setCreating] = useState(false);
   const form = useForm<Values>({
     mode: "onBlur",
@@ -68,7 +66,15 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     held.release(id);
     load();
   }
-  const merge = useDirectoryMerge(definition, drop);
+  const merge = useLibraryMerge(
+    all,
+    async (targetId, sourceIds) => {
+      await api.post(`${path}/${targetId}/merge`, { sourceIds });
+      for (const id of sourceIds) held.release(id);
+      toast.success(t(copy.merged), { compactTitle: t("mergeAction") });
+    },
+    load,
+  );
   const removal = useLibraryDelete<DirectoryEntry>({
     path,
     title: t(copy.deleteTitle),
@@ -93,9 +99,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     await api.patch(`${path}/${row.id}`, { name });
     writeServerState(
       resourceKey,
-      entries.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
+      all.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
     );
-    held.hold({ ...row, name });
   }
 
   async function create(values: Values) {
@@ -116,6 +121,14 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       errorTitle: t(copy.saveTitle),
       onRename: rename,
     }),
+    {
+      id: "usage",
+      header: t("answersLabel"),
+      sortValue: (row) => row.usage,
+      align: "right",
+      width: "w-24",
+      cell: (row) => row.usage,
+    },
   ];
 
   return (
@@ -127,11 +140,14 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         searchLabel={t(copy.search)}
         count={held.items.length}
         add={{ label: t(copy.add), onClick: openCreate }}
+        selection={merge.toolbar}
       />
 
       <Form {...form}>
         <LibraryTable
+          label={t(copy.list)}
           columns={columns}
+          selection={merge.table}
           entries={held.items}
           getName={(row) => row.name}
           loading={loading}
@@ -148,6 +164,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                 onCancel={() => setCreating(false)}
                 saving={form.formState.isSubmitting}
               >
+                <TableDraftCell />
                 <TableDraftCell>
                   <FormField
                     control={form.control}
@@ -168,11 +185,12 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                     )}
                   />
                 </TableDraftCell>
+                <TableDraftCell />
               </TableDraftRow>
             ) : (
               <TableAddRow
                 label={t(copy.add)}
-                colSpan={2}
+                colSpan={4}
                 empty={held.items.length === 0}
                 onClick={openCreate}
               />
@@ -180,7 +198,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
           }
           rowActions={(row) =>
             libraryRowActions(t, {
-              merge: { label: t(copy.merge), onSelect: () => merge.open(row) },
+              onMerge: () => merge.open([row.id]),
               onDelete: () => removal.request(row),
             })
           }
@@ -188,7 +206,13 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       </Form>
 
       {removal.dialog}
-      {merge.dialog}
+      <MergeDialog
+        {...merge.dialog}
+        title={(count) => t(copy.mergeTitle, { count })}
+        usageLabel={(entry) => t("answersCount", { count: entry.usage })}
+        moveLabel={(sources, target) => answersMoveLabel(t, sources, target)}
+        errorMessage={t(copy.couldNotMerge)}
+      />
     </div>
   );
 }

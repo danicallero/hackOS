@@ -12,20 +12,26 @@ import {
 import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { i18nOverLimit } from "@/components/common/character-count";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Disclosure } from "@/components/common/disclosure-button";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { TranslateButton } from "@/components/common/translation-review";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { invalidateServerState, revalidateServerState } from "@/lib/server-state";
@@ -114,10 +120,10 @@ function ArtworkSlotEditor({
     }
   }
   return (
-    <div className="space-y-3 border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
+    <div className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="type-label">{t(assetLabels[slot])}</p>
-        <p className="text-muted-foreground text-xs">
+        <p className="type-meta">
           {custom
             ? t("walletArtworkCustom")
             : preview
@@ -139,7 +145,7 @@ function ArtworkSlotEditor({
                   alt={`${t(assetLabels[slot])} ${scale}×`}
                   className="h-16 max-w-40 rounded-control border object-contain"
                 />
-                <figcaption className="text-muted-foreground text-xs">{scale}×</figcaption>
+                <figcaption className="type-meta">{scale}×</figcaption>
               </figure>
             ) : null;
           })}
@@ -180,9 +186,7 @@ function ArtworkSlotEditor({
           >
             {t("walletApplyArtwork")}
           </Button>
-          <p className="text-muted-foreground self-center text-xs">
-            {t("walletArtworkScaleMissing")}
-          </p>
+          <p className="self-center type-meta">{t("walletArtworkScaleMissing")}</p>
         </div>
       )}
       {custom && (
@@ -202,32 +206,69 @@ type WalletTextSetting =
   | "androidPackageName"
   | "androidStoreUrl";
 
+const isHttps = (value: string) => /^https:\/\//i.test(value) && URL.canParse(value);
+
+/** The API's own rules for these texts (wallet-admin.routes.ts). */
+const ALERT_BODY_MAX = 500;
+const WALLET_RULES = {
+  websiteUrl: isHttps,
+  scheduleUrl: (value: string) =>
+    /^https:/i.test(value)
+      ? isHttps(value)
+      : /^(?!(?:javascript|data|file):)[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(value),
+  androidPackageName: (value: string) => /^[a-z]\w*(?:\.[a-z]\w*)+$/i.test(value),
+  androidStoreUrl: isHttps,
+} satisfies Partial<Record<WalletTextSetting, (value: string) => boolean>>;
+
+const WALLET_PROBLEM: Record<WalletTextSetting, MessageKey> = {
+  websiteUrl: "walletHttpsUrlInvalid",
+  scheduleUrl: "walletAppUrlInvalid",
+  androidPackageName: "walletPackageInvalid",
+  androidStoreUrl: "walletHttpsUrlInvalid",
+  foregroundColor: "fieldRequired",
+  labelColor: "fieldRequired",
+};
+
+const invalidSettings = (settings: WalletSettings) =>
+  (Object.keys(WALLET_RULES) as (keyof typeof WALLET_RULES)[]).filter(
+    (key) => !WALLET_RULES[key](settings[key]),
+  );
+
 function WalletSettingInputs({
   idPrefix,
   fields,
   settings,
   onChange,
   type,
-  required,
+  invalid,
 }: {
   idPrefix: string;
   fields: readonly (readonly [WalletTextSetting, MessageKey])[];
   settings: WalletSettings;
   onChange: (settings: WalletSettings) => void;
   type?: "color";
-  required?: boolean;
+  invalid: readonly WalletTextSetting[];
 }) {
   const { t } = useLocale();
   return fields.map(([key, label]) => (
     <div key={key} className="space-y-2">
-      <Label htmlFor={`${idPrefix}-${key}`}>{t(label)}</Label>
+      <Label htmlFor={`${idPrefix}-${key}`} required>
+        {t(label)}
+      </Label>
       <Input
         id={`${idPrefix}-${key}`}
         type={type}
         value={settings[key]}
         onChange={(event) => onChange({ ...settings, [key]: event.target.value })}
-        required={required}
+        required
+        aria-invalid={invalid.includes(key)}
+        aria-describedby={invalid.includes(key) ? `${idPrefix}-${key}-error` : undefined}
       />
+      {invalid.includes(key) && (
+        <FieldError id={`${idPrefix}-${key}-error`}>
+          {t(settings[key].trim() ? WALLET_PROBLEM[key] : "fieldRequired")}
+        </FieldError>
+      )}
     </div>
   ));
 }
@@ -238,16 +279,20 @@ export function WalletRuntimeEditor({
   view,
   pending,
   onSave,
+  onInvalid,
 }: {
   pending: boolean;
   view: "fields" | "appearance" | "artwork" | "delivery";
   onSave: () => void;
+  /** Brings the fields to correct into view. */
+  onInvalid: () => void;
   registerSave: (save: (() => Promise<void>) | null) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
   const id = useId();
   const [settings, setSettings] = useState<WalletSettings | null>(null);
+  const [checked, setChecked] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -257,11 +302,19 @@ export function WalletRuntimeEditor({
     googleObjectOptions: "{}",
   });
   const [alert, setAlert] = useState(BLANK_ALERT);
-  const alertComplete = [alert.title, alert.body].every((text) =>
-    Object.values(text).every((value) => value.trim()),
-  );
   const [confirm, setConfirm] = useState(false);
+  const [alertChecked, setAlertChecked] = useState(false);
+  const missingAlert = (["title", "body"] as const).filter((field) =>
+    Object.values(alert[field]).some((value) => !value.trim()),
+  );
   const [operation, setOperation] = useState<Operation | null>(null);
+
+  const invalid = checked && settings ? invalidSettings(settings) : [];
+  const showInvalid = useEffectEvent(() => {
+    setChecked(true);
+    onInvalid();
+    focusFirstInvalid(document.getElementById(`${id}-appearance`));
+  });
 
   const options = {
     appleOptions: parsedOptions(optionText.appleOptions),
@@ -331,6 +384,10 @@ export function WalletRuntimeEditor({
       settings
         ? async () => {
             const { artwork: _artwork, artworkDefaults: _defaults, ...body } = settings;
+            if (invalidSettings(settings).length > 0) {
+              showInvalid();
+              throw new Error(t("walletFixAppearance"));
+            }
             let parsed: Record<OptionKey, unknown>;
             try {
               parsed = {
@@ -415,12 +472,17 @@ export function WalletRuntimeEditor({
     return (
       <LoadFailure title={t("couldNotLoadEventSettings")} error={loadError} onRetry={reload} />
     );
-  if (!settings) return <p role="status">{t("loading")}</p>;
+  if (!settings)
+    return (
+      <SkeletonRegion>
+        <SkeletonForm />
+      </SkeletonRegion>
+    );
   return (
     <fieldset
       disabled={pending}
       hidden={view === "fields"}
-      className="space-y-(--page-section-gap) pt-(--page-section-gap)"
+      className="space-y-(--space-within-section)"
     >
       <TabsContent value="appearance" forceMount hidden={view !== "appearance"}>
         <form
@@ -428,15 +490,20 @@ export function WalletRuntimeEditor({
             event.preventDefault();
             onSave();
           }}
+          id={`${id}-appearance`}
+          noValidate
           hidden={view !== "appearance"}
-          className="space-y-(--page-section-gap)"
+          className="space-y-(--space-within-section)"
         >
           <button type="submit" hidden />
           <PageSection prominent title={t("walletAppearanceTitle")}>
-            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
+            <fieldset disabled={busy} className="space-y-(--space-within-section)">
               <div className="space-y-2 sm:max-w-72">
-                <Label htmlFor={`${id}-backgroundColor`}>{t("walletBackgroundColor")}</Label>
+                <Label htmlFor={`${id}-backgroundColor`} required>
+                  {t("walletBackgroundColor")}
+                </Label>
                 <Input
+                  required
                   id={`${id}-backgroundColor`}
                   type="color"
                   value={settings.backgroundColor}
@@ -454,7 +521,7 @@ export function WalletRuntimeEditor({
                   ]}
                   settings={settings}
                   onChange={setSettings}
-                  required
+                  invalid={invalid}
                 />
               </div>
               {(
@@ -463,20 +530,21 @@ export function WalletRuntimeEditor({
                   ["showSchedule", "walletScheduleAction"],
                 ] as const
               ).map(([key, label]) => (
-                <div key={key} className="flex items-center justify-between gap-4">
-                  <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                  <Switch
-                    id={`${id}-${key}`}
-                    checked={settings[key]}
-                    onCheckedChange={(value) => setSettings({ ...settings, [key]: value })}
-                    disabled={busy}
-                  />
-                </div>
+                <SwitchRow
+                  key={key}
+                  plain
+                  id={`${id}-${key}`}
+                  label={t(label)}
+                  labelClassName="font-medium"
+                  checked={settings[key]}
+                  disabled={busy}
+                  onCheckedChange={(value) => setSettings({ ...settings, [key]: value })}
+                />
               ))}
             </fieldset>
           </PageSection>
           <PageSection prominent title={t("walletAppleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
+            <fieldset disabled={busy} className="space-y-(--space-within-section)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 <WalletSettingInputs
                   idPrefix={id}
@@ -487,6 +555,7 @@ export function WalletRuntimeEditor({
                   settings={settings}
                   onChange={setSettings}
                   type="color"
+                  invalid={invalid}
                 />
                 <div className="space-y-2">
                   <Label htmlFor={`${id}-store`}>{t("walletAppleAppStore")}</Label>
@@ -509,23 +578,24 @@ export function WalletRuntimeEditor({
                 onChange={(value) => changeOptions("appleOptions", value)}
               />
             </fieldset>
-            <details className="space-y-4">
-              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
-              <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
-              <Label htmlFor={`${id}-appleOptions`}>{t("walletAppleOptions")}</Label>
-              <Textarea
-                id={`${id}-appleOptions`}
-                value={optionText.appleOptions}
-                onChange={(event) =>
-                  setOptionText({ ...optionText, appleOptions: event.target.value })
-                }
-                className="min-h-40 font-mono text-sm"
-                spellCheck={false}
-              />
-            </details>
+            <Disclosure label={t("walletNativeOptions")}>
+              <div className="space-y-4">
+                <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
+                <Label htmlFor={`${id}-appleOptions`}>{t("walletAppleOptions")}</Label>
+                <Textarea
+                  id={`${id}-appleOptions`}
+                  value={optionText.appleOptions}
+                  onChange={(event) =>
+                    setOptionText({ ...optionText, appleOptions: event.target.value })
+                  }
+                  className="min-h-40 font-mono text-sm"
+                  spellCheck={false}
+                />
+              </div>
+            </Disclosure>
           </PageSection>
           <PageSection prominent title={t("walletGoogleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
+            <fieldset disabled={busy} className="space-y-(--space-within-section)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 <WalletSettingInputs
                   idPrefix={id}
@@ -535,7 +605,7 @@ export function WalletRuntimeEditor({
                   ]}
                   settings={settings}
                   onChange={setSettings}
-                  required
+                  invalid={invalid}
                 />
               </div>
               <GooglePassOptions
@@ -543,29 +613,30 @@ export function WalletRuntimeEditor({
                 onChange={(value) => changeOptions("googleClassOptions", value)}
               />
             </fieldset>
-            <details className="space-y-4">
-              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
-              <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
-              {(
-                [
-                  ["googleClassOptions", "walletGoogleClassOptions"],
-                  ["googleObjectOptions", "walletGoogleObjectOptions"],
-                ] as const
-              ).map(([key, label]) => (
-                <div key={key} className="space-y-2">
-                  <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                  <Textarea
-                    id={`${id}-${key}`}
-                    value={optionText[key]}
-                    onChange={(event) =>
-                      setOptionText({ ...optionText, [key]: event.target.value })
-                    }
-                    className="min-h-40 font-mono text-sm"
-                    spellCheck={false}
-                  />
-                </div>
-              ))}
-            </details>
+            <Disclosure label={t("walletNativeOptions")}>
+              <div className="space-y-4">
+                <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
+                {(
+                  [
+                    ["googleClassOptions", "walletGoogleClassOptions"],
+                    ["googleObjectOptions", "walletGoogleObjectOptions"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
+                    <Textarea
+                      id={`${id}-${key}`}
+                      value={optionText[key]}
+                      onChange={(event) =>
+                        setOptionText({ ...optionText, [key]: event.target.value })
+                      }
+                      className="min-h-40 font-mono text-sm"
+                      spellCheck={false}
+                    />
+                  </div>
+                ))}
+              </div>
+            </Disclosure>
           </PageSection>
         </form>
         <div hidden={view !== "appearance"} className="space-y-3">
@@ -588,7 +659,7 @@ export function WalletRuntimeEditor({
         {artworkSections.map(({ platform, title, help }) => (
           <PageSection key={platform} prominent title={t(title)}>
             <p className="pb-3 text-muted-foreground text-sm">{t(help)}</p>
-            <div className="space-y-(--page-section-gap)">
+            <div className="space-y-(--space-within-section)">
               {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith(platform)).map((slot) => (
                 <ArtworkSlotEditor
                   key={slot}
@@ -604,7 +675,7 @@ export function WalletRuntimeEditor({
         ))}
       </TabsContent>
       <TabsContent value="delivery" forceMount hidden={view !== "delivery"}>
-        <PageSection prominent title={t("walletDeliveryTitle")}>
+        <PageSection prominent namedBy="view" title={t("walletDeliveryTitle")}>
           <p className="pb-3 text-muted-foreground text-sm">{t("walletDeliveryHelp")}</p>
           <Button
             type="button"
@@ -615,38 +686,60 @@ export function WalletRuntimeEditor({
             {t("walletRefreshPasses")}
           </Button>
           <form
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              setConfirm(true);
+              setAlertChecked(true);
+              if (missingAlert[0])
+                document.getElementById(`${id}-alert-${missingAlert[0]}`)?.focus();
+              else if (i18nOverLimit(alert.body, ALERT_BODY_MAX))
+                document.getElementById(`${id}-alert-body`)?.focus();
+              else setConfirm(true);
             }}
             className="space-y-4"
           >
             <MultilingualInput
               id={`${id}-alert-title`}
               label={t("walletAlertTitle")}
+              required
               maxLength={100}
               disabled={busy}
               value={alert.title}
               onChange={(title) => setAlert({ ...alert, title })}
+              errorId={
+                alertChecked && missingAlert.includes("title")
+                  ? `${id}-alert-title-error`
+                  : undefined
+              }
             />
+            {alertChecked && missingAlert.includes("title") && (
+              <FieldError id={`${id}-alert-title-error`}>{t("allLanguagesRequired")}</FieldError>
+            )}
             <MultilingualInput
               id={`${id}-alert-body`}
               label={t("walletAlertBody")}
+              required
               textarea
-              maxLength={500}
+              maxLength={ALERT_BODY_MAX}
               disabled={busy}
               value={alert.body}
               onChange={(body) => setAlert({ ...alert, body })}
+              errorId={
+                alertChecked && missingAlert.includes("body") ? `${id}-alert-body-error` : undefined
+              }
             />
+            {alertChecked && missingAlert.includes("body") && (
+              <FieldError id={`${id}-alert-body-error`}>{t("allLanguagesRequired")}</FieldError>
+            )}
             <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" disabled={busy}>
+                {t("walletSendAlert")}
+              </Button>
               <TranslateButton
                 texts={reviewTextsOf(alert, t)}
                 onApply={(approved) => setAlert((texts) => applyReviewedTexts(texts, approved))}
                 disabled={busy}
               />
-              <Button type="submit" disabled={busy || !alertComplete}>
-                {t("walletSendAlert")}
-              </Button>
             </div>
           </form>
           <div role="status" aria-live="polite" className="text-sm">
@@ -660,7 +753,7 @@ export function WalletRuntimeEditor({
                 })
               : ""}
           </div>
-          {error && <p role="alert">{error}</p>}
+          {error && <ContextualError message={error} />}
         </PageSection>
       </TabsContent>
       <AlertModal
@@ -670,6 +763,7 @@ export function WalletRuntimeEditor({
         description={t("walletAlertConfirm")}
         cancelLabel={t("cancel")}
         confirmLabel={t("walletSendAlert")}
+        warning
         pending={busy}
         onConfirm={() => void send("alert")}
       />

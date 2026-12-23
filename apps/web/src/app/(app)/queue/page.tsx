@@ -19,7 +19,6 @@ import { RoomManagement } from "@/components/queue/room-management";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -61,7 +60,6 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
@@ -156,14 +154,14 @@ export default function QueueOperationsPage() {
         title={t("couldNotLoadQueueOps")}
         description={errorText(roomViews.error, t, t("tryAgain"))}
         error={roomViews.error}
-        onRetry={() => void roomViews.refetch()}
+        onRetry={() => roomViews.refetch()}
       />
     );
   }
 
   const searchToggle = canViewRooms && (
     <IconButton
-      variant={searchOpen ? "secondary" : "outline"}
+      variant="outline"
       label={t("queueOpenSearch")}
       aria-expanded={searchOpen}
       onClick={() => setSearchOpen((open) => !open)}
@@ -255,11 +253,7 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && (
-        <div className="max-w-(--page-width-reading)">
-          <QueuesPanel />
-        </div>
-      )}
+      {tab === "queues" && <QueuesPanel />}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={roomActionHost} />
       )}

@@ -29,7 +29,6 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutTooltip` (label + chip on hover/focus, sets `aria-keyshortcuts`) or
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/design-web.md` § Keyboard shortcuts.
-`PageToolbar` is a labeled region for specialized search/filter/view controls.
 `RadioGroup`/`RadioOption` (ui/radio-group) is the single-answer choice: plain, inline or card options; no raw radios.
 
 ## Shared route headers

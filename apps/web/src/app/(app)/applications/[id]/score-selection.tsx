@@ -3,6 +3,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +34,9 @@ export function ScoreSelection({
   const [open, setOpen] = useState(false);
   const [comparison, setComparison] = useState<ScoreComparison>("gt");
   const [threshold, setThreshold] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const valid = threshold.trim() !== "" && Number.isFinite(Number(threshold));
+  const missing = attempted && !valid;
   const debouncedThreshold = useDebouncedValue(threshold, 300);
   const [found, setFound] = useState<{ key: string; ids: number[] } | null>(null);
   const key = `${comparison}:${debouncedThreshold}`;
@@ -60,26 +63,31 @@ export function ScoreSelection({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <IconButton variant="ghost" label={t("selectByScore")} disabled={disabled}>
-          <CaretDownIcon aria-hidden="true" className="size-3.5" />
+          <CaretDownIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={t("selectByScore")}>
         <form
+          noValidate
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
+            setAttempted(true);
+            if (!valid) document.getElementById(`${id}-threshold`)?.focus();
             if (!settled || disabled) return;
             onSelect(new Set(matches.map(String)));
             setOpen(false);
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor={`${id}-comparison`}>{t("averageScore")}</Label>
+            <Label htmlFor={`${id}-comparison`} required>
+              {t("averageScore")}
+            </Label>
             <Select
               value={comparison}
               onValueChange={(value) => setComparison(value as ScoreComparison)}
             >
-              <SelectTrigger id={`${id}-comparison`} className="w-full">
+              <SelectTrigger id={`${id}-comparison`} aria-required className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -90,17 +98,25 @@ export function ScoreSelection({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor={`${id}-threshold`}>{t("scoreColumn")}</Label>
+            <Label htmlFor={`${id}-threshold`} required>
+              {t("scoreColumn")}
+            </Label>
             <Input
               id={`${id}-threshold`}
+              aria-required
               type="number"
               step="any"
               value={threshold}
               onChange={(event) => setThreshold(event.target.value)}
+              aria-invalid={missing}
+              aria-describedby={missing ? `${id}-threshold-error` : undefined}
             />
+            {missing && (
+              <FieldError id={`${id}-threshold-error`}>{t("fieldMustBeNumber")}</FieldError>
+            )}
           </div>
           <p className="text-sm text-muted-foreground">{t("scoreSelectionScope")}</p>
-          <Button type="submit" className="w-full" disabled={!settled || disabled}>
+          <Button type="submit" className="w-full" disabled={disabled || (valid && !settled)}>
             {t("selectScoreMatches", { count: matches.length })}
           </Button>
         </form>

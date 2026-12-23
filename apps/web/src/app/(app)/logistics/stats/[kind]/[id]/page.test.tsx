@@ -37,7 +37,7 @@ vi.mock("@/hooks/use-live-query", () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock("../../stats-chart", () => ({ StatsChart: () => null }));
+vi.mock("@/components/common/stats-chart", () => ({ StatsChart: () => null }));
 const t = (key: string) => key;
 vi.mock("@/lib/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/i18n")>()),

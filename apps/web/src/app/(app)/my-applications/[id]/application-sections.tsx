@@ -64,7 +64,7 @@ export function ApplicationTimeline({
               {index > 0 && line(state !== "upcoming")}
               <span
                 className={cn(
-                  "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                  "inline-flex size-6 shrink-0 items-center justify-center rounded-full border type-label tabular-nums",
                   state === "current" && "border-primary bg-primary text-primary-foreground",
                   state === "done" && "border-primary bg-background text-primary",
                   state === "ended" && "border-foreground bg-background text-foreground",
@@ -104,12 +104,10 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
     return <EmptyState art="document" inline title={t("noAnswersSaved")} />;
   }
   return (
-    <dl className="divide-y divide-border/60">
+    <dl className="divide-y divide-border">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
-          <dt className="text-meta leading-5 text-muted-foreground">
-            {t("savedAnswerLabel", { number: index + 1 })}
-          </dt>
+          <dt className="type-meta">{t("savedAnswerLabel", { number: index + 1 })}</dt>
           <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
             {Array.isArray(value) ? value.join(", ") : String(value ?? t("notAvailable"))}
           </dd>
@@ -143,7 +141,7 @@ export function ApplicationAnswers({
   return (
     <ApplicationSectionList template={answered} sections={sections} untitled={title}>
       {(fields) => (
-        <dl className="divide-y divide-border/60">
+        <dl className="divide-y divide-border">
           {fields.map((field) => (
             <div
               key={field.key}
@@ -207,11 +205,7 @@ function AnswerValue({
       return (
         <span className="block space-y-0.5">
           <FileLink value={String(value)} />
-          {shared && (
-            <span className="block text-meta leading-5 text-muted-foreground">
-              {t("fileSharedWithSponsors")}
-            </span>
-          )}
+          {shared && <span className="block type-meta">{t("fileSharedWithSponsors")}</span>}
         </span>
       );
     default: {

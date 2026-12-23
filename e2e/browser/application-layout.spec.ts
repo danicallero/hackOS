@@ -173,7 +173,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   });
   const exportButton = page.getByRole("button", { name: "Export", exact: true });
   await expect(exportButton).toHaveCount(1);
-  await exportButton.click();
+  await page.getByRole("button", { name: "Attachments (ZIP)", exact: true }).click();
   await expect(
     page.getByRole("menuitem", { name: "Download CV (ZIP)", exact: true }),
   ).toBeVisible();
@@ -189,7 +189,8 @@ test("mobile responses use readable rows and one export menu opens a persistent 
     path: `artifacts/surfaces/application-export-menu-${info.project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });
-  await page.getByRole("menuitem", { name: "Application data (CSV)", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await exportButton.click();
   await expect(page.getByRole("dialog", { name: "Export application data" })).toBeVisible();
   await page.screenshot({
     animations: "disabled",

@@ -4,10 +4,14 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { Meter } from "@/components/common/meter";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { PersonCell } from "@/components/common/person-cell";
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
+import { chosenCard } from "@/components/ui/field-styles";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -95,9 +99,10 @@ export function DietTiles({
                 disabled={n === 0 && !pressed}
                 onClick={() => onToggle(value, label)}
                 className={cn(
-                  "button-interaction flex h-full w-full flex-col justify-between gap-2 rounded-surface border px-3 py-2 text-left @lg:p-3",
-                  "enabled:hover:bg-muted/50 disabled:text-muted-foreground",
-                  pressed && "border-primary bg-muted enabled:hover:bg-muted",
+                  surfaceVariants({ padding: "none" }),
+                  "button-interaction flex h-full w-full flex-col justify-between gap-2 px-(--inset-compact) py-2 text-left @lg:p-(--inset-compact)",
+                  "enabled:hover:bg-row-hover disabled:text-muted-foreground",
+                  pressed && chosenCard,
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2 @lg:flex-col @lg:justify-start">
@@ -107,17 +112,9 @@ export function DietTiles({
                       <CheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
                     )}
                   </span>
-                  <span className="font-semibold text-lg tabular-nums @lg:text-2xl">{n}</span>
+                  <span className="type-figure text-base @lg:text-2xl">{n}</span>
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="block h-1.5 overflow-hidden rounded-full bg-foreground/10"
-                >
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{ width: `${(n / max) * 100}%` }}
-                  />
-                </span>
+                <Meter share={n / max} />
               </PlainButton>
             </li>
           );
@@ -134,20 +131,11 @@ export function DietTiles({
 
 const WRAP = "whitespace-normal wrap-anywhere";
 
-const avatar = (entry: DietEntry) => (
-  <UserAvatar
-    decorative
-    name={memberName(entry)}
-    userId={entry.userId}
-    image={entry.photoUrl}
-    className="size-7"
-  />
-);
-
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
   const canReadUsers = useCan(CAPABILITIES.USERS_READ);
   const profileHref = (entry: DietEntry) => `/users/${entry.userId}`;
+  const enlarge = canReadUsers ? "nested" : "control";
   const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));
   const columns: Column<DietEntry>[] = [
     {
@@ -155,12 +143,16 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       header: t("columnPerson"),
       width: "w-[25%]",
       headerClassName: "pl-4",
-      className: `${WRAP} pl-4 font-medium`,
+      className: `${WRAP} pl-4 type-row-title`,
       cell: (entry) => (
-        <span className="flex items-center gap-2">
-          {avatar(entry)}
-          <span className="min-w-0">{memberName(entry)}</span>
-        </span>
+        <PersonCell
+          size="sm"
+          wrap
+          userId={entry.userId}
+          name={memberName(entry)}
+          image={entry.photoUrl}
+          enlarge={enlarge}
+        />
       ),
     },
     {
@@ -193,6 +185,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
   ];
   return (
     <DataTable
+      label={t("dietaryRestrictions")}
       grid="diet"
       columns={columns}
       data={people}
@@ -222,16 +215,22 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
             )}
           </>
         );
+        const leading = (
+          <UserAvatar
+            decorative
+            name={memberName(entry)}
+            userId={entry.userId}
+            image={entry.photoUrl}
+            className="size-7"
+            enlarge={enlarge}
+          />
+        );
         return canReadUsers ? (
-          <MobileLinkRow
-            title={memberName(entry)}
-            leading={avatar(entry)}
-            href={profileHref(entry)}
-          >
+          <MobileLinkRow title={memberName(entry)} leading={leading} href={profileHref(entry)}>
             {facts}
           </MobileLinkRow>
         ) : (
-          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={leading}>
             {facts}
           </MobileRow>
         );

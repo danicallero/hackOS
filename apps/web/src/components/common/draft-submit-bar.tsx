@@ -48,33 +48,32 @@ export function DraftSubmitBar({
           value={progress.total ? progress.done : 1}
           max={progress.total || 1}
           aria-label={t("requiredAnswersProgress", progress)}
-          className="absolute inset-x-0 top-0 h-0.5"
+          size="thin"
+          className="absolute inset-x-0 top-0 rounded-none"
         />
         {error}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <SaveStatus state={busy ? "saving" : saveState} showIcon={!busy} />
-          <ActionGroup className="ml-auto">
-            <Button
+        <ActionGroup>
+          {onSubmit && (
+            <SubmitButton
               type="button"
-              variant="outline"
-              onClick={onSave}
-              disabled={busy || disabled}
-              loading={saving}
+              onClick={onSubmit}
+              pending={submitting}
+              disabled={saving || disabled || !canSubmit}
             >
-              {t("saveDraft")}
-            </Button>
-            {onSubmit && (
-              <SubmitButton
-                type="button"
-                onClick={onSubmit}
-                pending={submitting}
-                disabled={saving || disabled || !canSubmit}
-              >
-                {submitLabel}
-              </SubmitButton>
-            )}
-          </ActionGroup>
-        </div>
+              {submitLabel}
+            </SubmitButton>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onSave}
+            disabled={busy || disabled}
+            loading={saving}
+          >
+            {t("saveDraft")}
+          </Button>
+          <SaveStatus state={busy ? "saving" : saveState} showIcon={!busy} />
+        </ActionGroup>
       </div>
     </>
   );

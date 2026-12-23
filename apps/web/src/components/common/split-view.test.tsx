@@ -1,7 +1,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveSplitSelection, SplitView } from "./split-view";
+import { resolveSplitSelection, SplitView, SplitViewHeader } from "./split-view";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -37,7 +37,11 @@ function Inbox() {
       selectedKey={selected}
       onSelectedKeyChange={setSelected}
       renderItem={(item) => item}
-      renderDetail={(item) => <p data-testid="detail">{item}</p>}
+      renderDetail={(item) => (
+        <div data-testid="detail">
+          <SplitViewHeader title={item} />
+        </div>
+      )}
       empty={<p>empty</p>}
     />
   );
@@ -61,6 +65,7 @@ describe("SplitView (H55 T3)", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.unstubAllGlobals();
   });
 
   it("opens the first item and moves with J and K", async () => {
@@ -90,6 +95,28 @@ describe("SplitView (H55 T3)", () => {
     expect(detail()).toBe("Ada");
     await press("Escape");
     expect(detail()).toBeNull();
+  });
+
+  it("moves the focus to the item on phones, and back to its row (H55)", async () => {
+    mobile = true;
+    await act(async () => root.render(<Inbox />));
+    expect(document.activeElement).toBe(document.body);
+    const row = (name: string) =>
+      [...container.querySelectorAll("button")].find((b) => b.textContent === name);
+    await act(async () => row("Bea")?.click());
+    expect(document.activeElement?.tagName).toBe("H2");
+    expect(document.activeElement?.textContent).toBe("Bea");
+    await press("Escape");
+    expect(document.activeElement).toBe(row("Bea"));
+  });
+
+  it("keeps a phone on the list when it first renders as desktop", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    await act(async () => root.render(<Inbox />));
+    mobile = true;
+    await act(async () => root.render(<Inbox />));
+    expect(detail()).toBeNull();
+    expect(container.querySelectorAll("[data-split-key]")).toHaveLength(3);
   });
 
   it("shows only the empty state without items", async () => {
