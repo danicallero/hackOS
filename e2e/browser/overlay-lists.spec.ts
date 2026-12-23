@@ -95,7 +95,11 @@ test("menus and lists keep a margin from the edges of a phone", async ({ page })
       await expect(list).toBeVisible();
       const box = await list.evaluate((node) => {
         const { left, right } = node.getBoundingClientRect();
-        return { left, right: document.documentElement.clientWidth - right };
+        // Popper places a list on whole pixels, so one of fractional width is off by up to a half.
+        return {
+          left: Math.round(left),
+          right: Math.round(document.documentElement.clientWidth - right),
+        };
       });
       expect(box.left, view).toBeGreaterThanOrEqual(8);
       expect(box.right, view).toBeGreaterThanOrEqual(8);

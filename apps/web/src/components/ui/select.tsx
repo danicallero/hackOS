@@ -51,9 +51,10 @@ function SelectGroup({
   return <SelectPrimitive.Group data-slot="select-group" {...props} />
 }
 
+/** Radix drops `className` and `style` here, so the type refuses them: style the children. */
 function SelectValue({
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Value>) {
+}: Omit<React.ComponentProps<typeof SelectPrimitive.Value>, "className" | "style">) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
 

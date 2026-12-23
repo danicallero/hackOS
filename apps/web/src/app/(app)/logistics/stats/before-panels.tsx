@@ -509,8 +509,10 @@ function ToneSelect({
   return (
     <Select value={value} onValueChange={(next) => onChange(next as StatTone)}>
       <SelectTrigger className="gap-1 px-2" aria-label={t("statisticsColorFor", { name: label })}>
-        <Dot tone={value} className="size-3" />
-        <SelectValue className="sr-only" />
+        <SelectValue>
+          <Dot tone={value} className="size-3" />
+          <span className="sr-only">{t(toneLabels[value])}</span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent align="end">
         {STAT_TONES.map((tone) => (

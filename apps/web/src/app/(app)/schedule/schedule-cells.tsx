@@ -269,7 +269,7 @@ export function EditableAudienceCell({
           {audienceSummary(audiences, t, audienceRoles.names)}
         </PlainButton>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={fieldLabel} className="w-64 space-y-3">
+      <PopoverContent align="start" aria-label={fieldLabel} className="w-80 space-y-3">
         <div className="-mx-2 -mt-2 max-h-64 overflow-y-auto">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
