@@ -506,7 +506,7 @@ jobs:
   # Not a required check: a skipped run (no Docker-relevant paths) must not block.
   # Only changes the Docker build alone can break reach it (Dockerfiles, dependency
   # resolution, build-tool config; see classify-pr-build.sh): source changes are
-  # compiled by the CI jobs and again by the post-merge image build. API and web
+  # compiled by the CI jobs and again by the post-merge image build. The images
   # build in parallel; the Dockerfiles run the compilers themselves, so nothing is
   # built or installed on the runner first.
   build:
@@ -518,7 +518,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, web]
+        image: [api, web, render]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
