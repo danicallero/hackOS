@@ -4702,7 +4702,7 @@
   "judgingNextTeam": "Siguiente",
   "judgingAtDoor": "En la puerta",
   "judgingNoTeams": "Sin equipos",
-  "judgingCalledAgo": "Llamado hace {count} min",
+  "judgingCalledAgo": "Hace {count} min",
   "judgingTeamTab": "Equipo",
   "judgingInOtherRoom": "En otra sala",
   "startPresentation": "Empezar presentación",
