@@ -83,7 +83,7 @@ meal without an answer. The meal plan is a facade over per-activity RSVPs ([`cat
 its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
-was loaded, and locked meals that were never answered. Staff read a person's plan, with every RSVP offered to them in `rsvps`, through `GET
+was loaded, and locked meals that were never answered. Staff read a person's plan through `GET
 /api/users/:id/meal-plan` (`users:read`) and correct it through `PUT
 /api/users/:id/meal-plan` (`meal-plans:manage`, same rules but partial: meals left out stay
 unanswered and the sponsor's `confirmedAt` is not set; always audited as

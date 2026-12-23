@@ -73,6 +73,37 @@ accept an idempotency key. `library_merge_target_selected` (400) means that the 
 that stays is among the sources; `library_value_not_found` (404) that one of them was
 deleted or merged meanwhile. Neither changes anything.
 
+## Suggested duplicates
+
+The four libraries that merge also suggest which values look like the same one (#1866).
+A line between the toolbar and the values says how many groups there are; Review opens
+`MergeDialog` with each group. A value can be taken out of the group before merging, and
+"Not duplicates" stops suggesting it. A suggestion never merges by itself.
+
+`GET <library>/duplicates` returns `groups` of ids and `POST <library>/duplicates/dismiss`
+takes `{ ids }`, where `<library>` is `/api/universities`, `/api/degrees`,
+`/api/helpdesk/topics` or the `manage` path of a question. Both need the capability that
+merges in that library (`registerDuplicateRoutes`, `apps/api/src/lib/catalog-duplicates.ts`).
+The catalog and its dismissals are read once each and compared in memory
+(`apps/api/src/lib/duplicate-names.ts`).
+
+| Two names look the same when | Example |
+| --- | --- |
+| They have the same words, whatever the accents, case, order, spaces and joining words | "Node.js", "NodeJS"; "Grado en Física", "Física" |
+| A word is shortened: with a dot, or with three letters or more in a name of several words | "Univ. da Coruña", "Ing Informática" |
+| A word of six letters or more has one letter added, missing, changed or swapped, or is the plural | "Universidade da Cruña" |
+| One is the initials of the other, with or without its joining words | "UDC"; "USC" |
+
+The first letter of a word, its numbers and symbols such as `+` and `#` always count, so
+"Valencia" and "Palencia", or "C" and "C++", are never suggested. Initials that can stand
+for several names are suggested once with each of them.
+
+A dismissal is shared by every organiser and audited (`duplicates_dismissed`). It is stored
+as pairs in `library_duplicate_dismissals`: no group contains two values that someone said
+are different, but a new value can still be suggested with either. Values that are deleted
+or merged take their pairs with them (a trigger on each table). Dismissing a value that no
+longer exists answers 404 `library_value_not_found` and changes nothing.
+
 ## Destructive lifecycle
 
 Removing a saved library field, or changing its type, opens a destructive

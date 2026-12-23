@@ -151,3 +151,39 @@ for (const width of [390, 1280]) {
     expect(measured["multi-select"]).toEqual(measured["entity-combobox"]);
   });
 }
+
+// H72, H55
+for (const view of ["entity-combobox", "timezone-picker"]) {
+  test(`${view} opens on its current value and Enter keeps it`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+    });
+    await page.goto(`/design-system?view=${view}`);
+    const field = page.getByRole("main").getByRole("combobox").first();
+    await field.press("ArrowDown");
+    const list = page.locator("[data-slot=combobox-content]");
+    // Past the first screen of the list, so opening has to scroll to it.
+    await list.getByRole("option").last().click();
+    await expect(list).toBeHidden();
+    const value = await field.textContent();
+    const scroll = await page.evaluate(() => window.scrollY);
+
+    await field.press("ArrowDown");
+    const current = list.locator("[role=option][aria-selected=true]");
+    await expect(current).toHaveCount(1);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole("combobox")).toHaveAttribute(
+      "aria-activedescendant",
+      (await current.getAttribute("id")) ?? "",
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    await page.screenshot({
+      path: info.outputPath(`${view}.png`),
+      style: "nextjs-portal { visibility: hidden }",
+    });
+    await page.keyboard.press("Enter");
+    await expect(list).toBeHidden();
+    await expect(field).toHaveText(value ?? "");
+  });
+}

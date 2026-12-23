@@ -39,7 +39,7 @@ describe("logistics, event and notifications route policy ledger", () => {
     // #933, H50/H51/H52: Fastify adds a HEAD route per GET; the explicit declarations are the
     // reviewable policy delta.
     const declared = app.routePolicyLedger.filter((row) => row.method !== "HEAD");
-    expect(declared).toHaveLength(100);
+    expect(declared).toHaveLength(102);
     const expected = [
       [
         "POST",
@@ -142,6 +142,16 @@ describe("logistics, event and notifications route policy ledger", () => {
       [
         "POST",
         "/api/universities/:id/merge",
+        { kind: "capability", capability: "intolerances:manage", edition: "global" },
+      ],
+      [
+        "GET",
+        "/api/universities/duplicates",
+        { kind: "capability", capability: "intolerances:manage" },
+      ],
+      [
+        "POST",
+        "/api/universities/duplicates/dismiss",
         { kind: "capability", capability: "intolerances:manage", edition: "global" },
       ],
       ["GET", "/api/universities", { kind: "capability", capability: "intolerances:manage" }],

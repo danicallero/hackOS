@@ -690,6 +690,11 @@ scroll because the dialog is short.
   (`cell-control`) and its list starts at the cell's edge.
 - `MultiSelect` keeps `h-control` with any number of values: they stay on one line
   that scrolls sideways and fades at the edge.
+- A list opens on the current value, so Enter right after opening changes nothing.
+  `ComboboxShell` takes it as `current` (the `value` of its `ComboboxItem`). A picker
+  that caps its list or searches a server also lists the current value when the
+  first page lacks it. A search highlights its first match. `MultiSelect` has no
+  single current value and opens on its first option.
 - An icon-only trigger is an `IconButton` with a menu, not a `Select`.
 - Lists, menus and popovers share one surface and motion (`floatingLayer` in
   `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
