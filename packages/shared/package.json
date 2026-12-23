@@ -12,6 +12,7 @@
     "./translation": "./src/translation.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
+    "./campaigns": "./src/campaigns.ts",
     "./capabilities": "./src/capabilities.ts",
     "./editions": "./src/editions.ts",
     "./error-reasons": "./src/error-reasons.ts",

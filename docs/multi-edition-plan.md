@@ -80,6 +80,7 @@ One transaction, audited, idempotent; a draft edition cannot be closed.
 - `open` and `claimed` help requests become `cancelled`; `resolved` ones stay.
   Ongoing help windows and helper availability end now, future ones are removed.
 - Pending announcement notifications and the pre-event reminder are dropped.
+- Campaigns keep their status and become read-only.
 - **Nobody is notified** (no push, email or in-app): the event is over.
 
 Reopening restores only the ability to edit. It revives no notification,

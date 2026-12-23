@@ -177,6 +177,8 @@
   "apiError_version_matches_current": "Esta versión xa coincide co contido actual.",
   "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público.",
   "apiError_file_too_large": "O ficheiro supera o límite de {maxMb} MB.",
+  "apiError_campaign_not_found": "Esta campaña xa non existe.",
+  "apiError_campaign_archived": "Esta campaña está arquivada. Restáuraa para facer cambios.",
   "helpDeskOwnChallengesOnly": "Só peticións dos retos de {company}",
   "helpDeskOwnChallengesOnlyHint": "Inclúe os que a empresa engada máis adiante. Non te avisaremos doutras dúbidas.",
   "apiError_translation_unavailable": "A tradución automática non está configurada neste servidor.",

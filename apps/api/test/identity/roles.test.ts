@@ -1456,6 +1456,8 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.SCHEDULE_MANAGE,
         CAPABILITIES.ANNOUNCEMENTS_MANAGE,
         CAPABILITIES.TV_CONTROL,
+        CAPABILITIES.CAMPAIGNS_READ,
+        CAPABILITIES.CAMPAIGNS_WRITE,
       ],
       "Technical Team": [
         CAPABILITIES.USERS_READ,

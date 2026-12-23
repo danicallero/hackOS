@@ -177,6 +177,8 @@
   "apiError_version_matches_current": "This version already matches the current content.",
   "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now.",
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
+  "apiError_campaign_not_found": "This campaign no longer exists.",
+  "apiError_campaign_archived": "This campaign is archived. Restore it to make changes.",
   "helpDeskOwnChallengesOnly": "Only requests about {company}'s challenges",
   "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions.",
   "apiError_translation_unavailable": "Automatic translation is not set up on this server.",
