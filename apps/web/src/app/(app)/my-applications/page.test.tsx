@@ -89,25 +89,36 @@ describe("discard application draft (H12)", () => {
     act(() => root.unmount());
     container.remove();
   });
-  const buttons = () =>
-    [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
-      b.textContent?.startsWith("deleteApplicationDraft"),
+  const menus = () => [
+    ...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'),
+  ];
+  const askToDelete = async () => {
+    await act(async () =>
+      menus()[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+    );
+    await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')?.click());
+  };
+  const confirm = () =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+        .find((button) => button.textContent === "deleteApplicationDraft")
+        ?.click(),
     );
 
   it("offers deletion only for never-submitted drafts and requires confirmation", async () => {
-    expect(buttons()).toHaveLength(1);
+    expect(menus()).toHaveLength(1);
     const actionable = container.querySelector('a[href="/my-applications/10"]');
-    expect(actionable?.textContent).not.toContain("dataStatusDraft");
+    expect(actionable?.textContent).toContain("dataStatusDraft");
     const returned = container.querySelector('a[href="/my-applications/12"]');
     expect(returned?.textContent).toContain("dataStatusDraft");
     expect(container.querySelector('a[href="/my-applications/11"]')?.textContent).toContain(
       "dataStatusReview",
     );
     expect(container.querySelector('a[href="/my-applications/11"]')).not.toBeNull();
-    await act(async () => buttons()[0]?.click());
+    await askToDelete();
     expect(state.remove).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
-    await act(async () => buttons().at(-1)?.click());
+    await confirm();
     expect(state.remove).toHaveBeenCalledWith("/api/applications/10/response");
     expect(state.refetch).toHaveBeenCalledOnce();
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
@@ -115,19 +126,19 @@ describe("discard application draft (H12)", () => {
 
   it("keeps the draft and dialog on failure and allows retry", async () => {
     state.remove.mockRejectedValueOnce(new Error("offline"));
-    await act(async () => buttons()[0]?.click());
-    await act(async () => buttons().at(-1)?.click());
+    await askToDelete();
+    await confirm();
     expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
       "Deletion failed",
     );
     expect(state.refetch).not.toHaveBeenCalled();
     state.remove.mockResolvedValueOnce(undefined);
-    await act(async () => buttons().at(-1)?.click());
+    await confirm();
     expect(state.refetch).toHaveBeenCalledOnce();
   });
 
   it("cancels without deleting", async () => {
-    await act(async () => buttons()[0]?.click());
+    await askToDelete();
     const cancel = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
       (b) => b.textContent === "cancel",
     );
@@ -182,13 +193,9 @@ describe("open forms in waitlist mode (H11)", () => {
     container.remove();
   });
 
-  it("says there are no places and offers the waitlist instead of applying", () => {
-    expect(container.querySelector('a[href="/my-applications/20"]')?.textContent).toBe(
-      "joinWaitlist: Full",
-    );
-    expect(container.textContent).toContain("waitlistFull");
-    expect(container.querySelector('a[href="/my-applications/21"]')?.textContent).toBe(
-      "applyNow: Open",
-    );
+  it("opens each form from its row and says when there are no places", () => {
+    const row = (id: number) => container.querySelector(`a[href="/my-applications/${id}"]`);
+    expect(row(20)?.textContent).toBe("FullwaitlistFull");
+    expect(row(21)?.textContent).toBe("Open");
   });
 });

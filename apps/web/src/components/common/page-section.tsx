@@ -156,11 +156,14 @@ export function PageRow({
       </span>
       {status && <RowStatus className="text-sm">{status}</RowStatus>}
       {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
-      {href && (
+      {href ? (
         <CaretRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
         />
+      ) : (
+        // The status column stays level with the rows that open something.
+        status && <span aria-hidden="true" className="size-4 shrink-0" />
       )}
     </>
   );

@@ -3,7 +3,7 @@
 // H12, H14: every user; no capability gate.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import Link from "next/link";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -11,11 +11,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageSection, RowList } from "@/components/common/page-section";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { RowActions } from "@/components/common/row-actions";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { RowStatus, StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
-import { LinkButton } from "@/components/ui/link-button";
+import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -24,7 +23,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
-import { cn } from "@/lib/utils";
+import { metaLine } from "@/lib/utils";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();
@@ -65,6 +64,10 @@ export default function MyApplicationsPage() {
   const applied = new Set(responses.map((r) => r.application_id));
   const openToApply = forms.filter((f) => !applied.has(f.id));
   const closedForms = (open.data?.closed ?? []).filter((f) => !applied.has(f.id));
+  // With one "⋯" on the page, every row keeps its place, so the statuses stay in one column.
+  const actionSpace = responses.some((r) => r.can_delete_draft) && (
+    <span aria-hidden="true" className="size-control-xs" />
+  );
   const formCount = openToApply.length + closedForms.length;
 
   if (loading) {
@@ -119,51 +122,47 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {responses.map((r) => (
-              <div key={r.id} className="list-row flex min-w-0 items-center gap-3">
-                <Link
-                  href={`/my-applications/${r.application_id}`}
-                  className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
-                >
-                  <RowText
-                    title={r.application_name}
-                    meta={
-                      r.submitted_at
-                        ? t("submittedOnPrefix", {
-                            date: formatEventDate(r.submitted_at, language, "dateTime"),
-                          })
-                        : t("notSubmittedYet")
-                    }
-                    muted={r.closed}
-                  />
-                  {r.closed ? (
-                    <RowStatus>
-                      <StatusBadge>{t("applicationClosed")}</StatusBadge>
-                    </RowStatus>
+              <PageRow
+                key={r.id}
+                href={`/my-applications/${r.application_id}`}
+                title={r.application_name}
+                subtitle={
+                  r.submitted_at &&
+                  t("submittedOnPrefix", {
+                    date: formatEventDate(r.submitted_at, language, "dateTime"),
+                  })
+                }
+                status={
+                  r.closed ? (
+                    <StatusBadge>{t("applicationClosed")}</StatusBadge>
                   ) : (
-                    !r.can_delete_draft && (
-                      <RowStatus>
-                        <StatusBadge tone={applicationStatusTone(r.status)}>
-                          {statusLabel(r.status, t)}
-                        </StatusBadge>
-                      </RowStatus>
-                    )
-                  )}
-                </Link>
-                {r.can_delete_draft && (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    className="shrink-0"
-                    onClick={() => {
-                      setDeleteError(null);
-                      setDraftToDelete(r);
-                    }}
-                  >
-                    {t("deleteApplicationDraft")}
-                    <span className="sr-only">: {r.application_name}</span>
-                  </Button>
-                )}
-              </div>
+                    <StatusBadge tone={applicationStatusTone(r.status)}>
+                      {statusLabel(r.status, t)}
+                    </StatusBadge>
+                  )
+                }
+                actions={
+                  r.can_delete_draft ? (
+                    <RowActions
+                      menuLabel={t("rowActionsAria", { name: r.application_name })}
+                      actions={[
+                        {
+                          id: "delete",
+                          label: t("deleteApplicationDraft"),
+                          icon: <TrashIcon aria-hidden="true" />,
+                          destructive: true,
+                          onSelect: () => {
+                            setDeleteError(null);
+                            setDraftToDelete(r);
+                          },
+                        },
+                      ]}
+                    />
+                  ) : (
+                    actionSpace
+                  )
+                }
+              />
             ))}
           </RowList>
         )}
@@ -181,61 +180,39 @@ export default function MyApplicationsPage() {
         ) : (
           <RowList>
             {openToApply.map((f) => (
-              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
-                <RowText
-                  title={f.name}
-                  meta={[
-                    f.waitlist_enabled ? t("waitlistFull") : null,
-                    f.granted_role_name,
-                    f.close_at && !f.late_grant
-                      ? t("closesInline", {
-                          date: formatEventDate(f.close_at, language, "dateTime"),
-                        })
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                />
-                <LinkButton
-                  variant="outline"
-                  className="shrink-0"
-                  href={`/my-applications/${f.id}`}
-                >
-                  {f.waitlist_enabled ? t("joinWaitlist") : t("applyNow")}
-                  <span className="sr-only">: {f.name}</span>
-                </LinkButton>
-              </div>
+              <PageRow
+                key={f.id}
+                href={`/my-applications/${f.id}`}
+                title={f.name}
+                subtitle={metaLine([
+                  f.granted_role_name,
+                  f.close_at && !f.late_grant
+                    ? t("closesInline", {
+                        date: formatEventDate(f.close_at, language, "dateTime"),
+                      })
+                    : null,
+                ])}
+                status={
+                  f.waitlist_enabled && (
+                    <StatusBadge tone="warning">{t("waitlistFull")}</StatusBadge>
+                  )
+                }
+                actions={actionSpace}
+              />
             ))}
             {closedForms.map((f) => (
-              <div key={f.id} className="list-row flex min-h-14 min-w-0 items-center gap-3 py-2">
-                <RowText title={f.name} meta={f.granted_role_name} muted />
-                <RowStatus>
-                  <StatusBadge>{t("applicationClosed")}</StatusBadge>
-                </RowStatus>
-              </div>
+              <PageRow
+                key={f.id}
+                href={null}
+                title={f.name}
+                subtitle={f.granted_role_name}
+                status={<StatusBadge>{t("applicationClosed")}</StatusBadge>}
+                actions={actionSpace}
+              />
             ))}
           </RowList>
         )}
       </PageSection>
     </PageLayout>
-  );
-}
-
-function RowText({
-  title,
-  meta,
-  muted = false,
-}: {
-  title: string;
-  meta?: string | null;
-  muted?: boolean;
-}) {
-  return (
-    <span className="min-w-0 flex-1">
-      <span className={cn("block type-row-title text-pretty", muted && "text-muted-foreground")}>
-        {title}
-      </span>
-      {meta && <span className="block type-meta">{meta}</span>}
-    </span>
   );
 }
