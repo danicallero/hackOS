@@ -15,7 +15,8 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, with the channel and the text of a post, without schedule or sending |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, with the channel and the text of a post. Emails cannot be sent yet |
+| **Publication** | One attempt to publish a social delivery, now or at a time | **Exists** |
 
 Rules every part follows:
 
@@ -435,6 +436,73 @@ it got there, has `channel_missing` and never goes out (H54).
 | The author or the approver removes their account | It keeps its status and the date of the approval, without the name. Their audit entries go too, so nobody can tell who approved it (H54) |
 | A review account is removed | It is deleted with the campaign |
 
+### Publication
+
+Table `campaign_publications` (migration `1023_campaign_publications.sql`), one row per attempt. The
+states, the errors and the rules against duplicates are the
+[contract of the social provider](./campaigns/social-provider.md#contract); this is how hackOS
+applies them. Whoever has `campaigns:send` publishes an approved social delivery at once or at a
+time. Either way the API only saves a row, and a worker publishes it: `publication-worker.ts`.
+
+| Field | Rule |
+|---|---|
+| `revision` | The approved one the person has seen |
+| `schedule` | `at`, an instant with its offset, and `timeZone`, an IANA name. Null to publish at once. Both come back, so the time can be shown on the clock the person chose. A local time without an offset is refused, because it can happen twice or never when the clocks change; `wallClockToInstant` in `event-time.ts` is what turns one into an instant |
+| `status` | `scheduled`, `publishing`, `accepted`, `published`, `failed`, `unknown` or `canceled` |
+| `error`, `providerReason` | Why it failed or was canceled, or what a scheduled one waits for / the provider's words, which never reach the logs or the audit |
+| `content` | Exactly what was sent: channel, placement, language, text, and each file with its alternative text and `sha256` |
+| `providerPostId`, `url` | The external references |
+| `risk` | Only in `unknown`: what publishing it again may cause |
+
+**At most one post per delivery.** A unique index allows one publication per delivery that is not
+`failed` or `canceled`. Asking for it, rescheduling, canceling and starting lock the campaign, so one
+wins and the others see the result. Each attempt has a random key and its exact content saved
+before the first call; every retry repeats both, and triggers refuse to change them or to send again
+what the provider already has. Only a person, after a `failed` one, creates another key.
+
+**While it is alive, the delivery is fixed.** Editing it, withdrawing the approval and canceling it
+answer 409 `campaign_delivery_scheduled` until the schedule is canceled, and
+`campaign_delivery_sent` from the moment it starts. Its files cannot be deleted either. After
+`failed` the delivery can change again. After `published` it never can, unless the provider
+corrects the result to a failure, which it can do.
+
+**Checked twice more.** Before uploading the files, and again right before the call, the worker runs
+`lockDeliveryToSend` with the channels of that moment and compares the revision. A refusal ends it as
+`failed` with its reason, and nothing is sent.
+
+**Late posts.** A post that has not been sent 15 minutes after its time
+(`CAMPAIGN_PUBLICATION_WINDOW_MINUTES`), because the worker, the provider or the configuration were
+down, ends as `failed` with `campaign_publication_missed`. An announcement hours late can be worse than
+none ("starts in 10 minutes"), and 15 minutes cover a deploy or a short outage. The same window limits the
+automatic retries of a post in doubt.
+
+**In doubt.** After a timeout, or if the worker died after calling, the worker searches for the post.
+It repeats the same request only if a minute has passed, the search says that it is not there, the
+window is open and every check still passes; the provider answers a repeated key with the post it
+has. Otherwise it stays `unknown`. A person looks at the network and says `published`, or
+`not_published` repeating the `risk` in `acceptedRisk`:
+
+| `risk` | What can happen if it is published again |
+|---|---|
+| `may_be_published` | Nobody knows if it got there: it may be out already |
+| `held_by_provider` | The provider has it and can still publish it by itself, for example when the account is connected again. Remove it there first |
+
+hackOS looks after 1, 5 and 15 minutes and then every hour: for 24 hours at a published post,
+because the provider can correct it, and for 8 days at one without a result. From then on it
+only waits for a person.
+
+**Webhook.** `POST /api/campaigns/channels/webhook` only makes the next look come sooner. The signature
+is checked over the raw body, an event is used once, and nothing in it is believed or saved. Without
+it, everything reaches the same state later.
+
+| Around it | Effect |
+|---|---|
+| The campaign is archived | What is `scheduled` is canceled with `campaign_archived`, and restoring the campaign does not bring it back. What was sent goes on |
+| The edition closes | The same, with `edition_closed`. The result of what was already sent is still saved, but nothing is sent again |
+| The channel is disconnected at its time | `failed`: someone connects it and publishes it again |
+| Whoever scheduled it removes the account, or loses the permission | It goes out: the organization approved it. The name is cleared (H54) |
+| Review accounts | They have no channels, so nothing in their campaigns goes out. The worker checks it again |
+
 ### What later parts add
 
 `status` is only about the approval. A scheduled, sent or failed delivery is still
@@ -445,11 +513,10 @@ its own states. So none of these needs to change what is here:
 |---|---|
 | Email content | A table with one row per delivery and language. Whatever changes it goes through `changeDelivery` and `writeDelivery`, so it raises the revision and drops the approval. Its own checks go in `deliveryProblems`, and an email without images stops being `empty` |
 | Email audience and send | The send is a row with the delivery and its `revision`, written after `lockDeliveryToSend` in the same transaction |
-| Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, another revision or a refusal of `lockDeliveryToSend` means that it does not go out |
-| Social publishing | A row with the delivery, its `revision` and the key of the attempt. The post, its files and their alternative texts are what `lockDeliveryToSend` returns |
+| Scheduled email | A row with the delivery, the `revision` that was approved and the time, as `deliverySchedule` in `schemas.ts` reads it. When it is due, another revision or a refusal of `lockDeliveryToSend` means that it does not go out |
 
-Once something is scheduled or sent, editing or canceling the delivery may need a refusal of
-its own. `changeDelivery` is the one place that all of them go through.
+Once something is scheduled or sent, `assertNotGoingOut` in `delivery-errors.ts` refuses to edit or
+cancel the delivery. `changeDelivery` calls it, and is the one place that every change goes through.
 
 ## Routes
 
@@ -490,6 +557,12 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/approve` | `campaigns:approve` | The approved delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:send` | 202 with the publication, `scheduled`. `revision` and an optional `schedule` |
+| `GET /api/campaigns/:id/deliveries/:deliveryId/publications` | `campaigns:read` | One page of attempts, newest first, with `total`. The last one also comes with the delivery |
+| `POST …/publications/:publicationId/reschedule` | `campaigns:send` | The publication with another `schedule`, or null for now |
+| `POST …/publications/:publicationId/cancel` | `campaigns:send` | The canceled publication |
+| `POST …/publications/:publicationId/resolve` | `campaigns:send` | The publication in doubt, `published` or `failed` |
+| `POST /api/campaigns/channels/webhook` | The provider's signature | 202 |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -515,9 +588,17 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
 | `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
-| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
+| `campaign_delivery_not_approved` | 409 | Publishing a delivery that is not approved |
 | `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
 | `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
+| `campaign_delivery_scheduled` | 409 | Changing or publishing a delivery that has a schedule |
+| `campaign_delivery_sent` | 409 | The same once it started to go out |
+| `campaign_schedule_past` | 400 | A schedule for a time that has passed |
+| `campaign_publication_not_found` | 404 | The delivery has no such publication |
+| `campaign_publication_not_scheduled` | 409 | Rescheduling or canceling one that started or ended; `status` says how it is |
+| `campaign_publication_not_in_doubt` | 409 | Saying how one ended that is not `unknown`; `status` |
+| `campaign_publication_risk` | 409 | Saying that it was not published without accepting the current `risk` |
+| `campaign_publication_missed`, `campaign_publication_declared_failed`, `social_channel_disconnected`, `social_content_rejected`, `social_payment_required`, `social_rate_limited` | In `error` of a publication | It was too late / a person said that it was not published / what the provider or the network answered |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
@@ -531,7 +612,7 @@ provider and not in hackOS. They are the same in every edition. Each one has an
 
 The answer, or the failure, is kept for a minute for everyone. Review accounts
 get an empty list. Without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` it answers
-503 and the rest of campaigns works the same. Nothing publishes yet; the
+503, nothing is scheduled or published, and the rest of campaigns works the same. The
 provider, its contract and how each environment stays apart are in
 [Social provider](./campaigns/social-provider.md).
 
@@ -543,8 +624,11 @@ both, and also `campaigns:render`, which asks for renders and cancels anyone's. 
 its own capability because a render takes the only render worker for minutes.
 
 `campaigns:approve` is only the Event Director's by default: it decides what the
-organization says in public. It includes neither reading nor writing. Nothing sends or
-publishes yet.
+organization says in public. It includes neither reading nor writing.
+
+`campaigns:send` publishes, schedules, reschedules, cancels the schedule and says how a post in
+doubt ended. It is also only the Event Director's by default: a post reaches everyone and cannot
+be taken back. It does not include approving.
 
 ## Concurrency and retries
 
@@ -588,6 +672,11 @@ the language, never the name or any text. An edit names what it changed (`post.t
 the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
+Its publications are audited there too: `publication_requested`, `publication_rescheduled`,
+`publication_canceled` and `publication_resolved` by a person, and `publication_accepted`,
+`publication_published`, `publication_failed` and `publication_unknown` by the system. An entry keeps
+the id of the publication, the revision, the schedule and the reason, never the text or the provider's words.
+
 ## Closed editions
 
 Closing an edition does not change its campaigns, pieces, assets or deliveries: they keep their status and
@@ -602,7 +691,8 @@ A campaign belongs to the organization, not to its author. Removing the author
 clears `created_by` in every edition, closed ones included, and keeps the
 campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
-The deliveries they created or approved keep their status, without the name.
+The deliveries they created or approved keep their status, without the name, and what they
+scheduled still goes out.
 
 Review accounts see and change only campaigns created by review accounts, and
 nobody else sees those. Removing a review account deletes its campaigns, with

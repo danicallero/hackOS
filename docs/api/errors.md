@@ -72,6 +72,11 @@ code when there is no reason.
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
 | `campaign_delivery_not_social` / `campaign_channel_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it (#1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file / only an approved one can go out (#1420) |
+| `campaign_delivery_scheduled` / `campaign_delivery_sent` | 409 | The delivery has a schedule, to be canceled first / it already started to go out and cannot change (#1420) |
+| `campaign_schedule_past` | 400 | The time of a schedule has passed (#1420) |
+| `campaign_publication_not_found` / `campaign_publication_not_scheduled` / `campaign_publication_not_in_doubt` | 404/409/409 | No such publication of this delivery / it started or ended, `details.status` / nobody has to say how it ended, `details.status` (#1420) |
+| `campaign_publication_risk` | 409 | Publishing it again can duplicate it; `details.risk` has to be repeated in `acceptedRisk` (#1420) |
+| `campaign_publication_missed` / `campaign_publication_declared_failed` / `social_channel_disconnected` / `social_content_rejected` / `social_payment_required` / `social_rate_limited` | in a publication's `error` | More than 15 minutes late / a person said it was not published / why the provider or the network refused it (#1420) |
 | `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
 | `social_provider_not_configured` / `social_provider_refused` | 503 | Social publishing: `details.variable` is not set / is refused by the provider or belongs to another environment (#1420) |
 | `social_provider_unavailable` | 503 | The social provider is down, asks to wait or gave an unusable answer (#1420) |

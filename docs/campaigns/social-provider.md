@@ -2,7 +2,7 @@
 
 Question: which service should publish campaign pieces on social networks, and what does hackOS need from it, whichever it is?
 
-The connector exists and is off: nobody has accepted the provider yet, and nothing publishes. [What is built](#what-is-built) says which parts are missing. #1420 names one candidate, Zernio, and two networks, Instagram and X. LinkedIn is added because sponsors are there. Every fact comes from the official page linked next to it or in [Sources](#sources), read on 2026-12-23. No account was created and no API was called: this is what the documentation says, not what was tested. Prices exclude VAT.
+The connector and the publisher exist and are off: nobody has accepted the provider yet, and nothing publishes without its variables. [What is built](#what-is-built) says how. #1420 names one candidate, Zernio, and two networks, Instagram and X. LinkedIn is added because sponsors are there. Every fact comes from the official page linked next to it or in [Sources](#sources), read on 2026-12-23. No account was created and no API was called: this is what the documentation says, not what was tested. Prices exclude VAT.
 
 ## Recommendation
 
@@ -107,7 +107,7 @@ What this means for hackOS:
 | Turn the Instagram account into Business or Creator | Its owner | Not documented |
 | Create the Zernio account with an organization address and two-step verification | Owner | None documented |
 | Create one profile for production and another for staging. Name each one exactly like its web address, without `https://` (`os.example.com`) | Owner | None |
-| Create one API key and one v2 webhook per profile, both limited to it. An unlimited key opens every profile | Owner | None |
+| Create one API key and one v2 webhook per profile, both limited to it. An unlimited key opens every profile. The webhook goes to `https://<API_DOMAIN>/api/campaigns/channels/webhook`, with the `post.*` events | Owner | None |
 | Connect Instagram and LinkedIn. For LinkedIn, someone who administers the page | Page administrators | None documented |
 | Only for X: add a card and at least [$5](https://docs.zernio.com/pricing/balance.md), and turn off automatic top-ups. New accounts have no X spending limit | Owner | None documented |
 | Put the key, the profile's id and the webhook secret in each environment: `ZERNIO_API_KEY`, `ZERNIO_PROFILE_ID`, `ZERNIO_WEBHOOK_SECRET` | Whoever deploys | Ours |
@@ -195,7 +195,11 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 
 ### What is built
 
-`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. There is no table, no worker and no webhook route: a delivery could not update anything yet. Decisions that are not in the contract:
+`apps/api/src/modules/campaigns/social/` has the interface (`provider.ts`), Zernio behind it (`zernio.ts`) and `GET /api/campaigns/channels`. The schedule, the worker and the webhook are in [Publication](../campaigns.md#publication). Decisions that are not in the contract:
+
+- **Step 2 of the reconciliation has less time.** It repeats the call only within 15 minutes of the post's time, not 23 hours, and after every check passes again.
+- **Webhook events are not saved.** An event only makes the next look come sooner, so its id is kept in Valkey for 15 minutes, longer than its signature is valid. If Valkey is down, a copy costs one more read.
+- **A person who publishes again accepts the risk by name.** With `held_by_provider` the post is still at Zernio.
 
 - **Another environment's values are refused.** The connector asks Zernio for the account and its profile before every `publish`, and publishes only if the profile is `ZERNIO_PROFILE_ID` and is named like the host of `WEB_URL`. Copying production's three values to staging doesn't change staging's address, so the names differ and nothing is sent. Listing the channels does the same check.
 - **Only documented refusals mean "not published".** They're a list of status and code pairs in `zernio-answers.ts`. Everything else is `outcome_unknown`, also a network's refusal that Zernio relays (`platform_api_error`), because the page doesn't say at which point it happened.
@@ -210,7 +214,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 |---|---|
 | Connector | Operations, errors, channels, webhook, fake provider |
 | Channel selection | Built: [Social post](../campaigns.md#social-post) |
-| Scheduled posts | States, idempotency and reconciliation, and what to do with a post whose time passed while the worker was down |
+| Scheduled posts | Built: [Publication](../campaigns.md#publication) |
 
 ## Not confirmed
 

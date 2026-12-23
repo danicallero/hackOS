@@ -105,7 +105,8 @@ file name. Render requests and cancels (`campaign_render`) keep the campaign, th
 piece, the version, the language, the format and the output. Delivery changes and
 approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
 revision, the ids of the files and the channel, placement and language of a post,
-never the name or the text.
+never the name or the text. Its publications keep their id, the schedule and the reason they ended,
+never what the social provider said.
 
 ## Related actions and editing noise
 

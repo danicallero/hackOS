@@ -55,6 +55,7 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 
 | `logistics.wallet-operations` | `wallet/wallet-operations.ts` | **15 s** | claims durable manual Wallet alert/refresh deliveries one at a time, with leases, provider isolation and five per-pass attempts; no-op while the current edition is closed; see [Wallet architecture](./event-config-wallet.md) |
 | `campaign-renders` | `campaigns/render-worker.ts` | **5 s**; no-op without `RENDER_WORKER_URL` and `RENDER_SECRET`, except canceling a closed edition's renders | `campaign_renders`, one after another: leases a row, asks the render worker for the file and stores it; see [renders](./campaigns.md#render) |
+| `campaign-publications` | `campaigns/publication-worker.ts` | **5 s**; without `ZERNIO_API_KEY` and `ZERNIO_PROFILE_ID` nothing is published, and what is due ends as missed | `campaign_publications`, up to three at once: leases a row that is due, publishes the post or asks the provider how it ended; see [publication](./campaigns.md#publication) |
 
 Repeatable jobs use a fixed `jobId`, so scheduling the same tick more than once
 does not create duplicate schedulers.
@@ -106,7 +107,8 @@ each job to exactly one of them, so both versions briefly share the queues.
 The old worker then receives SIGTERM: it stops taking jobs and waits for its
 active ones (`stopQueues()`), bounded by Compose's `stop_grace_period: 60s`.
 A processor that takes BullMQ's abort signal is told to stop at once: a campaign
-render, which can take minutes, goes back to its queue without spending a try.
+render, which can take minutes, goes back to its queue without spending a try, and
+campaign publications finish the post they have started and take no other.
 A job cut off past that is marked stalled when its lock expires and runs
 again, so processors keep their effects idempotent (transactions with
 `SELECT … FOR UPDATE`, outbox claims). Repeatable jobs keep their fixed
