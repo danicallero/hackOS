@@ -328,7 +328,8 @@ export function SplitView<T>({
             <IconButton
               label={t("splitViewBack")}
               variant="ghost"
-              className="-ml-2 mb-2"
+              flush="start"
+              className="mb-2"
               onClick={() => select(null)}
             >
               <ArrowLeftIcon aria-hidden="true" />

@@ -130,6 +130,26 @@ export const BUTTON_REASON: Guideline = {
   dont: { text: "dsButtonRuleReasonDont", demo: <NothingToExport hidden /> },
 };
 
+function UnderAList({ flush }: { flush?: "start" }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full max-w-60">
+      <p className="border-b py-2 text-sm">{t("designSystemSampleTeam")}</p>
+      <Button variant="ghost" flush={flush}>
+        <PlusIcon aria-hidden="true" />
+        {t("addOption")}
+      </Button>
+    </div>
+  );
+}
+
+export const BUTTON_FLUSH: Guideline = {
+  rule: "dsButtonRuleFlush",
+  why: "dsButtonRuleFlushWhy",
+  do: { text: "dsButtonRuleFlushDo", demo: <UnderAList flush="start" /> },
+  dont: { text: "dsButtonRuleFlushDont", demo: <UnderAList /> },
+};
+
 export const BUTTON_WRITING: readonly Guideline[] = [
   {
     rule: "dsButtonRuleLabel",
