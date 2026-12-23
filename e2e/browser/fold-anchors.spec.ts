@@ -88,6 +88,8 @@ test("accordion: opening a block leaves the button just pressed where it was", a
   const buttons = page.locator("[data-example] [data-slot=accordion-trigger]:visible");
   await expect(buttons.nth(0)).toHaveAttribute("aria-expanded", "true");
   const next = buttons.nth(1);
+  // At the edge of the screen the click itself would scroll the page.
+  await next.evaluate((button) => button.scrollIntoView({ block: "center" }));
   const before = await next.boundingBox();
   await next.click();
   await expect(next).toHaveAttribute("aria-expanded", "true");
