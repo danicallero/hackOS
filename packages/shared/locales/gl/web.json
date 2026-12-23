@@ -4699,7 +4699,7 @@
   "judgingNextTeam": "Seguinte",
   "judgingAtDoor": "Na porta",
   "judgingNoTeams": "Sen equipos",
-  "judgingCalledAgo": "Chamado hai {count} min",
+  "judgingCalledAgo": "Hai {count} min",
   "judgingTeamTab": "Equipo",
   "judgingInOtherRoom": "Noutra sala",
   "startPresentation": "Comezar presentación",

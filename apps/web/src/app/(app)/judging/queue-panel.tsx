@@ -502,8 +502,8 @@ function QueueList({
             const meta = renderMeta?.(entry);
             return (
               <li key={entry.id} className="py-2.5">
-                <div className="flex min-h-8 items-center justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="min-w-0 flex-1 basis-22">
                     <p className="truncate type-label">
                       {numbered && (
                         <span className="text-muted-foreground mr-2 tabular-nums">
@@ -515,7 +515,9 @@ function QueueList({
                     {meta && <p className="type-meta tabular-nums">{meta}</p>}
                   </div>
                   {renderTrailing && (
-                    <div className="flex shrink-0 items-center gap-1">{renderTrailing(entry)}</div>
+                    <div className="ms-auto flex shrink-0 items-center gap-1">
+                      {renderTrailing(entry)}
+                    </div>
                   )}
                 </div>
               </li>
