@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCliArgs } from "../src/cli-args.js";
-import { hyperframesArgs } from "../src/hyperframes.js";
+import { hyperframesArgs, hyperframesEnv } from "../src/hyperframes.js";
 
 describe("parseCliArgs", () => {
   it("collects the request, the output path and the timeout", () => {
@@ -83,5 +83,24 @@ describe("hyperframesArgs", () => {
       "--output",
       join("/work/.render-1", "still"),
     ]);
+  });
+});
+
+describe("hyperframesEnv", () => {
+  const job = { projectDir: "/work/.render-1", outPath: "/work/a.png", stillAtSeconds: 2 };
+
+  it("keeps the engine's copies of a piece in the folder that is removed after the render", () => {
+    expect(hyperframesEnv({ ...job, output: "png" })).toEqual({
+      HYPERFRAMES_NO_TELEMETRY: "1",
+      HYPERFRAMES_NO_WARM_CHECK: "1",
+      HYPERFRAMES_HISTORY_ROOT: join("/work/.render-1", ".history"),
+    });
+  });
+
+  it("leaves the engine's own queue only when the caller does the queueing", () => {
+    expect(hyperframesEnv({ ...job, output: "mp4", parallel: true })).toHaveProperty(
+      "HYPERFRAMES_RENDER_LOCK",
+      "off",
+    );
   });
 });
