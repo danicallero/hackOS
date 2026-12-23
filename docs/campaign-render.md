@@ -1,7 +1,8 @@
 # Campaign rendering
 
-How campaign pieces become PNG and MP4 files (#1420). This is the first milestone of the
-epic: a local lab with no database, API or web surface yet.
+How campaign pieces become PNG and MP4 files (#1420): the templates, the command line and
+local lab to work on them, and the worker that renders on the servers. The API and the web
+do not ask it for anything yet.
 
 ## Pieces
 
@@ -17,6 +18,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
 | `apps/render/src/lab/` | The template lab: a local server and its page; `lab.ts` is its command line |
+| `apps/render/src/worker/` | The render worker, a service that renders one piece per request; `worker.ts` starts it and `apps/render/Dockerfile` is its image |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
 `mp4`) and the template's text fields. The result repeats the request and adds the template
@@ -395,6 +397,116 @@ scripts, and the content security policy leaves both pages without network. Pick
 each, the last 20 used) go to a temporary folder that is removed when the lab stops; a lab
 killed by force leaves it to the system. No image or app imports `src/lab`, and nothing should.
 
+## Render worker
+
+`apps/render/src/worker.ts` renders on the servers: a small HTTP service in a container of its
+own, because Chrome and FFmpeg take the memory and CPU the API needs and open text and images
+people wrote. It takes one request, goes through the same `prepareRender` as the command line
+and gives back the file. It has no database, queue or storage, and holds one credential, the
+secret its caller proves itself with. Asking for renders, keeping the files and trying again
+belong to the caller.
+
+### Protocol
+
+The contract is in `packages/shared/src/campaign-render.ts`; `apps/render/test/worker-caller.ts`
+is a short example of a caller.
+
+`POST /renders` on port 3002, with `Authorization: Bearer <RENDER_SECRET>` and the JSON of
+`campaignRenderJobSchema`:
+
+```json
+{
+  "request": {
+    "template": "sponsor", "format": "square", "locale": "es", "output": "png",
+    "fields": { "headline": "¡Bienvenido!", "sponsor": "Nimbora" }
+  },
+  "images": { "logo": "<base64 of the PNG, JPEG or WebP>" }
+}
+```
+
+Images travel as bytes, never as a path or an address: up to 4, of 5 MB and 50 million pixels
+each. The whole body has 60 s to arrive.
+
+**An accepted render answers 200** at once, and its body is written as the render goes: one
+JSON object per line (`CampaignRenderEvent`), then the file.
+
+```text
+{"type":"progress","percent":0}
+{"type":"progress","percent":40}
+{"type":"rendered","result":{…,"bytes":812345,"sha256":"…"}}
+<exactly result.bytes bytes of the PNG or MP4>
+```
+
+- `progress` comes when the percentage goes up and every 10 s in any case, so 30 s of silence
+  mean the worker is gone.
+- The last line is `rendered`, with the result of the command line without its path, or
+  `failed`, with a `code`: `failed` (the engine broke), `timeout` (over
+  `RENDER_TIMEOUT_SECONDS`, 300 by default) or `stopping` (the worker is shutting down).
+- **An answer cut before its last line, or with fewer bytes than `result.bytes`, is a lost
+  connection.** Keep a file only after checking its `sha256`.
+
+**Any other answer** is the JSON of `CampaignRenderRefusal`, with its `code`:
+
+| Status | `code` | What to do |
+|---|---|---|
+| 401 | `unauthorized` | Fix the secret |
+| 400, 404, 413 | `bad_request`, `too_large` | Fix the caller |
+| 422 | `invalid_request` | Tell whoever asked: the same request will never work. `parts` names the fields, images or statements it is about |
+| 500 | `failed` | Try again a limited number of times |
+| 503 | `busy`, `not_ready`, `stopping` | Wait the seconds of `Retry-After` and ask again; it does not count as an attempt |
+
+**One connection is one render.** To cancel, close it. A caller that crashes cancels in the
+same way: every process of the render is killed, its files are removed and the worker is free
+again. Nothing survives a render, so asking twice renders twice. The worker renders one piece
+at a time and answers `busy` to the rest; it is free when the previous answer ends, not before.
+
+`GET /readyz`, without the secret, answers 200 or 503 with `{"problems": []}`. The worker is
+ready once it has rendered a sample video by itself, which proves Chrome, FFmpeg and the work
+folder under the container's own limits (it tries again every 30 s), and while every file of
+the brand library is there with its size. Until then it answers `not_ready` to renders.
+
+### Container
+
+`apps/render/Dockerfile` puts Node, Debian's `chromium-headless-shell` and `ffmpeg`, the bundled
+worker and its production packages in one image, without the lab, the command line or the tests.
+Debian's packages come from one dated snapshot, so building again gives the same versions;
+raise `DEBIAN_SNAPSHOT` for their security updates. It holds no art but the four files the repo
+ships: the brand folder is mounted read-only on `/brand`.
+
+`deploy/docker-compose.yml` runs it closed:
+
+- **User and files.** The `node` user (uid 1000), no capabilities, `no-new-privileges`, a
+  read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
+  HyperFrames refuses to start with less than 1 GiB free.
+- **Network.** Only an `internal` network of its own: no internet, and no way to the database,
+  Valkey or MinIO. The service that asks for renders has to join `render` and calls
+  `http://render:3002`.
+- **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
+  Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
+  processes and took from 45 to 95 s depending on what else the computer was doing, a still
+  took from 4 to 7 s, and `/tmp` never held more than 21 MB. The timeout of 300 s leaves room
+  for a slower host.
+- **Chrome's own sandbox is off.** It needs to create user namespaces, which Docker's default
+  seccomp profile denies without `CAP_SYS_ADMIN`; its older setuid helper cannot work with
+  `no-new-privileges`. Allowing either means a custom seccomp profile on every host and a
+  larger kernel surface for the whole container, so the container is the boundary instead:
+  what escaped from a page would find an unprivileged user, no network, no credentials but the
+  render secret, and files it cannot change. HyperFrames turns the sandbox off by itself inside
+  a container. The page also has no scripts from outside and no network of its own.
+
+It is optional: Compose starts it only with `COMPOSE_PROFILES=render`, and
+[`deploy/README.md`](../deploy/README.md#render-worker-optional-1420) says how to turn it on.
+
+### On your computer
+
+```sh
+RENDER_SECRET=$(openssl rand -hex 32) HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 \
+  pnpm --filter @hackos/render worker
+```
+
+It needs what [Running it](#running-it) lists, uses the system's temporary folder and listens
+on every interface, on port 3002 (`RENDER_PORT` changes it).
+
 ## Constraints
 
 - **One Chrome worker per render** and outside files refused: the composition can only
@@ -405,15 +517,16 @@ killed by force leaves it to the system. No image or app imports `src/lab`, and 
   HyperFrames binary is found through package resolution, so the same code runs from `tsx`,
   a bundle or a container (#1258, #1561).
 - **Work folder next to the output**, removed afterwards, never the system temp folder:
-  renders write many frames and the hosts keep `/tmp` small.
+  renders write many frames and the hosts keep `/tmp` small. The worker's container brings
+  its own `/tmp`, sized for one render.
 
 ## Not done yet
 
-- The isolated render container, its memory and CPU limits and the ARM64 check of the
-  staging host belong to the second milestone, after the question on where it runs.
+- The queue, the storage of the files and the API that asks the worker for them, which has
+  to join its network. The worker has not been checked on the ARM64 staging host.
 - The places-left counter and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
   the page come in the next lab PR.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
-  local folder.
+  folder of the host, mounted read-only.
