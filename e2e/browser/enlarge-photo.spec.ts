@@ -31,6 +31,11 @@ test("a judge enlarges a member's photo with the pointer or the keyboard (H36)",
 }) => {
   const { trigger, large } = await openJudging(page);
   await expect(page.getByRole("button", { name: /^Enlarge photo of Grace/ })).toHaveCount(0);
+  // The panel slides in as it opens; measured before that ends, the photo seems to move.
+  await trigger.evaluate((node) => {
+    const entrance = node.closest("[data-enter]")?.getAnimations() ?? [];
+    return Promise.all(entrance.map((animation) => animation.finished));
+  });
   const place = await trigger.boundingBox();
   await trigger.hover();
   await expect(large).toBeVisible();
