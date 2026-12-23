@@ -446,6 +446,44 @@ Text holds no line breaks, tabs or other control characters.
 - **Plain text:** links as `label (address)`, buttons as `label: address`, images
   as `[alternative text]`, lists with their markers and indentation.
 
+### Markdown and HTML for campaign mail (H52, #1420)
+
+`parseEmailContent(source, "markdown" | "html")` in
+`notifications/email-content/` turns what an organizer wrote into the
+`EmailDocument` above, and returns `{ document, warnings }`. Nothing calls it
+yet. It runs in the API, which stores and renders the content and cannot trust a
+document built by a browser. The limits and warning codes are in
+`packages/shared/src/email-content.ts`, for the editor.
+
+Markdown becomes HTML first, so both follow the same rules and the HTML allowed
+inside Markdown gets no special path. The document is then built again from
+nothing: only text and the attributes read by name (`href`, `src`, `alt`,
+`width`) can reach it.
+
+| Written as | Becomes |
+|---|---|
+| `#`, `##`, `h1`, `h2` | heading 2 |
+| `###` and deeper, `h3` to `h6` | heading 3 |
+| `**`, `strong`, `b`; `*`, `em`, `i` | bold; italic |
+| a link alone in its paragraph (Markdown or `<p>`) | button, as in the text templates; a visible address stays a link |
+| an image inside a paragraph | its own block, between the two halves of the text |
+| a line break in Markdown | a line break, as in the rest of hackOS |
+| a table | one line per row, cells joined with a vertical bar |
+
+- **Warnings:** each thing the email does not keep is reported as
+  `{ code, detail?, count }`, once per code and detail. `detail` comes from the
+  source: show it as text, never as HTML. After 50 entries the rest are counted
+  by code only.
+- **Text is kept** when only its element is unsupported (quotes, underline,
+  forms, unknown tags). Scripts, styles, frames, SVG, media and form fields go
+  with everything inside them.
+- **Refusals:** 400 with `email_content_empty`, `email_content_too_long` or
+  `email_content_too_complex` in `details.code`. The content is never cut to fit.
+- **Limits:** 20,000 characters of Markdown or 100,000 of HTML, 100 levels and
+  5,000 elements, and then the limits of the document.
+- **Not read:** CSS. Text hidden or made bold by a style arrives as plain text,
+  with an `attribute_removed` warning for `style`.
+
 Account-setup emails (H9/H10) identify the staff member sending or resending
 access and the configured event. They explain how to complete account creation
 without mentioning passwords, list the explicitly assigned roles (singular or
