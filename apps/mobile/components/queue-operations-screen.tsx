@@ -688,7 +688,10 @@ const RoomCard = memo(function RoomCard({
             </Text>
           </View>
         ) : null}
-        <StatusPill tone={paused ? "warning" : "success"}>
+        <StatusPill
+          tone={paused ? "neutral" : "success"}
+          icon={paused ? "pause.circle" : undefined}
+        >
           {paused ? t("queueOpsPaused") : t("queueOpsLive")}
         </StatusPill>
       </View>

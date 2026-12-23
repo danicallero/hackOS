@@ -161,7 +161,7 @@ async function lockRoomAndEnterprise(client: PoolClient, roomId: number, enterpr
   const enterprise = (
     await client.query(`SELECT id FROM enterprises WHERE id = $1 FOR UPDATE`, [enterpriseId])
   ).rows[0];
-  if (!enterprise) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
 async function upsertRoomEnterprise(

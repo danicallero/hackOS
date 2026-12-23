@@ -889,7 +889,7 @@
   "accountStands": "Company tags",
   "standsTitle": "Company tags",
   "standsSearchPlaceholder": "Search companies",
-  "standsEmpty": "No enterprises",
+  "standsEmpty": "No companies",
   "standsScannableFor": "Scannable: {name}",
   "standsScannableFailed": "Could not change whether the company is scannable.",
   "standsCounts": "NFC {nfc}, QR {qr}",

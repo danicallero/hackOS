@@ -23,6 +23,7 @@ import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { RoomStatus } from "@/components/queue/room-status";
 import { ALERT_ACTION, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -595,7 +596,7 @@ function TableUnderViews({ capped = false }: { capped?: boolean }) {
         {["Aula 1.1", "Aula 1.2", "Aula 2.1"].map((room) => (
           <div key={room} className="flex justify-between gap-3 border-b px-2 py-2 last:border-b-0">
             <span className="type-row-title">{room}</span>
-            <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>
+            <RoomStatus status="paused" />
           </div>
         ))}
       </div>
