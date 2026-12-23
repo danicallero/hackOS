@@ -13,6 +13,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string; `brand-sheet` shows the whole library |
 | `apps/render/src/cli.ts` | The command line |
+| `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
 `mp4`) and the template's text fields. The result repeats the request and adds the template
@@ -77,6 +78,67 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 (seconds, default 300) stops a render that hangs: HyperFrames gets five seconds to close by
 itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
 work folder removed. On Windows they are all killed at once.
+
+## Exporting a batch
+
+`batch` renders a list of pieces, each in the formats and outputs it asks for, into one
+folder:
+
+```sh
+pnpm --silent --filter @hackos/render batch --request launch.json --out renders/launch
+```
+
+```json
+{
+  "pieces": [
+    {
+      "template": "sample",
+      "name": "open",
+      "locale": "gl",
+      "fields": { "title": "Inscricións abertas" },
+      "formats": "all",
+      "outputs": ["png"]
+    },
+    {
+      "template": "sample",
+      "name": "open-video",
+      "locale": "es",
+      "fields": { "title": "Inscripciones abiertas" },
+      "formats": ["story", "screen"],
+      "outputs": ["mp4"]
+    }
+  ]
+}
+```
+
+A piece is a render request with `formats` (a list, or `"all"` for the six) and `outputs`
+in place of one format and one output. Two keys are optional: `name`, which starts the file
+names and is the template's id when left out, and `images`, the path of each image the
+template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
+
+- **File names** are `<name>-<locale>-<format>.<png|mp4>`, only lower case letters, digits
+  and dashes. Two pieces that would write the same file are refused.
+- **Everything is checked first**: the request, the fields of each template and the brand
+  files it uses. All the problems come out together, and nothing is written.
+- **Progress** goes to stderr, a line per change: files finished and total, the file, the
+  percentage of a video as HyperFrames reports it, and the time spent on that file.
+- **Failures** do not stop the rest. A render that breaks is tried once more; one that uses
+  up its `--timeout` (seconds for each file, default 300) is not. A finished file is moved
+  into place whole, so a failure leaves nothing new under that name. A file from an earlier
+  run stays there: the manifest says which ones belong to this run.
+- **`manifest.json`**, beside the files and on stdout, has an entry for each file asked
+  for, in order: `rendered` with the same result as the single command (request, template
+  and engine versions, brand files, size, bytes, SHA-256), `failed` with the reason, or
+  `canceled`. The exit code is 0 only when every file was rendered.
+- **Ctrl+C**, SIGTERM and SIGHUP stop the renders in course with all their processes, start
+  no more, and still write the manifest.
+- **`--concurrency`** goes from 1 (default) to 3. On a laptop with 8 threads, three 1080p
+  videos of 4 s took 55 s and 1.0 GB one by one, and 35 s and 1.8 GB at the same time.
+  HyperFrames keeps one video at a time per user account by itself; above 1 the batch turns
+  that queue off, because waiting in it would use up the timeout.
+
+`exportBatch(request, options)` does the same from code: it takes the engine, an
+`AbortSignal` and an `onEvent` callback, and returns the manifest.
 
 ## Constraints
 

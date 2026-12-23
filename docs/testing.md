@@ -18,7 +18,7 @@ files. Go, Kotlin, shell and Node tooling tests are additional layers.
 | Web | `pnpm --filter @hackos/web test` | Pure models in Node; component and browser-state tests in jsdom |
 | Mobile | `pnpm --filter @hackos/mobile test` | Jest/Expo models and native screen interactions; `.test.ts` and `.test.tsx` in both `lib/` and `test/` |
 | Shared | `pnpm --filter @hackos/shared test` | Phone/project validation and cross-client model contracts |
-| Render | `pnpm --filter @hackos/render test` | Campaign render requests, templates and engine arguments in Node, with a stand-in engine; no Chrome or FFmpeg ([campaign rendering](./campaign-render.md)) |
+| Render | `pnpm --filter @hackos/render test` | Campaign render requests, batches, templates and engine arguments in Node, with a stand-in engine; no Chrome or FFmpeg ([campaign rendering](./campaign-render.md)) |
 | Browser | `pnpm test:ui:browser` | Chromium, Firefox, WebKit and Pixel 7 profile; real browser with deterministic API/SSE fixtures |
 | Native | `pnpm test:ui:native:build` then `pnpm test:ui:native` | Built development app, simulator/emulator, Metro and the documented API fixtures |
 | Tooling | `node --test scripts/*.test.mjs` | Retired-runtime detection and its immutable-history exceptions |
