@@ -4,13 +4,11 @@ import {
   type CampaignRenderJob,
   type CampaignRenderRequest,
   campaignRenderJobSchema,
+  CAMPAIGN_RENDER_IMAGE_MAX_PIXELS as IMAGE_MAX_PIXELS,
 } from "@hackos/shared/campaign-render";
 import { HttpError } from "../http.js";
 import { imageHeader } from "../input-image.js";
 import { issueLines, RenderRequestError } from "../render.js";
-
-/** A 5 MB file can declare a drawing that takes gigabytes once Chrome opens it. */
-const IMAGE_MAX_PIXELS = 50_000_000;
 
 export interface StoredJob {
   request: CampaignRenderRequest;

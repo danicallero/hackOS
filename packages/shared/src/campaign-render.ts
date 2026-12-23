@@ -105,6 +105,8 @@ export interface CampaignRenderResult {
 /** The cap of every image hackOS stores. */
 export const CAMPAIGN_RENDER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const CAMPAIGN_RENDER_MAX_IMAGES = 4;
+/** A 5 MB file can declare a drawing that takes gigabytes once Chrome opens it. */
+export const CAMPAIGN_RENDER_IMAGE_MAX_PIXELS = 50_000_000;
 
 const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
 

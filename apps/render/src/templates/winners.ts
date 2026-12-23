@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   at,
   type Box,
@@ -38,25 +39,9 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * It reveals a result, so a render needs the caller's word that it is already public.
  */
 export const winnersTemplate: CampaignTemplate = {
-  id: "winners",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.winners,
   durationSeconds: DURATION,
   stillAtSeconds: 4,
-  requiredFields: ["prize", "project"],
-  optionalFields: ["position", "team", "members", "sponsorLabel", "sponsor", "edition"],
-  optionalImages: ["project"],
-  reveals: ["winners"],
-  fieldReveals: { members: "member-names" },
-  fieldMaxLength: {
-    prize: 40,
-    project: 40,
-    team: 40,
-    members: 120,
-    sponsorLabel: 20,
-    sponsor: 32,
-    edition: 14,
-  },
-  fieldValues: { position: ["1", "2", "3"] },
   sampleFields: {
     prize: "Premio del público",
     project: "Marea",

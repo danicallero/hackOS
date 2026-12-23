@@ -1,14 +1,15 @@
 # Campaign rendering
 
 How campaign pieces become PNG and MP4 files (#1420): the templates, the command line and
-local lab to work on them, and the worker that renders on the servers. The API and the web
-do not ask it for anything yet.
+local lab to work on them, and the worker that renders on the servers. How the API asks it
+for files and keeps them is in [campaigns](./campaigns.md#render).
 
 ## Pieces
 
 | Where | What |
 |---|---|
 | `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
+| `packages/shared/src/campaign-templates.ts` | What each template takes, `CAMPAIGN_TEMPLATES`: version, fields and their limits, images and what it reveals. The API checks a piece with it, without Chrome, HyperFrames or the templates' HTML |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
@@ -63,6 +64,11 @@ the files through `BrandStage`, which copies the ones a composition uses next to
 the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
 ## Templates
+
+A template is two files: its entry in `CAMPAIGN_TEMPLATES` says what it takes, and
+`apps/render/src/templates/<id>.ts` spreads that entry and adds how it draws it. TypeScript
+fails if either is missing. **Raise `version` in the entry whenever the output changes**: a
+piece saved for the previous one is not rendered until someone looks at it and saves it again.
 
 ### `announcement`
 
@@ -192,16 +198,17 @@ facts is already public. The result keeps the request, so the statement stays wi
 statement about something the piece does not show is refused too.
 
 **This is a statement, not a check.** The render command has no database and cannot know
-whether it is true. The API that asks for renders (second milestone) must not take
-`confirmedPublic` from the browser: it fills it in after looking these up:
+whether it is true. The API that asks for renders does not take `confirmedPublic` from the
+browser: it fills it in after looking these up
+([campaigns](./campaigns.md#results-and-names-h60-h18)):
 
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
-| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/challenges/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | The team projection of `apps/api/src/modules/projects/native.ts`, as a nonmember |
+| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
+| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
 
-It must look again when the piece is delivered, not only when it is rendered, because a
-person can withdraw their name in between. Free text is outside this guard: a winner typed
+It looks again before the render and before giving the file out, and a delivery must do it
+too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed
 into a `notice`, a person's name used as `team` or a face in the project's photo is for
 whoever approves the piece to catch.
 
@@ -408,8 +415,8 @@ belong to the caller.
 
 ### Protocol
 
-The contract is in `packages/shared/src/campaign-render.ts`; `apps/render/test/worker-caller.ts`
-is a short example of a caller.
+The contract is in `packages/shared/src/campaign-render.ts`; its caller is
+`apps/api/src/modules/campaigns/render-client.ts`.
 
 `POST /renders` on port 3002, with `Authorization: Bearer <RENDER_SECRET>` and the JSON of
 `campaignRenderJobSchema`:
@@ -479,8 +486,7 @@ ships: the brand folder is mounted read-only on `/brand`.
   read-only file system and a 1.25 GiB `/tmp` in memory, which goes away with the container. A render writes far less, but
   HyperFrames refuses to start with less than 1 GiB free.
 - **Network.** Only an `internal` network of its own: no internet, and no way to the database,
-  Valkey or MinIO. The service that asks for renders has to join `render` and calls
-  `http://render:3002`.
+  Valkey or MinIO. Only the `worker` service joins it, and calls `http://render:3002`.
 - **Limits.** 2 GiB of RAM with 1 GiB of swap, 2 CPUs and 512 processes.
   Measured in that container: an 8-second video at 1920×1080 peaked at 1.2 GB and 123
   processes and took from 45 to 95 s depending on what else the computer was doing, a still
@@ -522,8 +528,7 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 
 ## Not done yet
 
-- The queue, the storage of the files and the API that asks the worker for them, which has
-  to join its network. The worker has not been checked on the ARM64 staging host.
+- The worker has not been checked on the ARM64 staging host.
 - The places-left counter and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from

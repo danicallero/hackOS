@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -39,6 +40,9 @@ interface Level {
   character: { name: string; ratio: number };
 }
 
+export const NOTICE_LEVELS = CAMPAIGN_TEMPLATES.notice.fieldValues.level;
+export type NoticeLevel = (typeof NOTICE_LEVELS)[number];
+
 const YELLOW = "#f7d06a";
 
 const LEVELS = {
@@ -60,10 +64,7 @@ const LEVELS = {
     sign: `<path d="M50 10 94 87H6Z" fill="${POSTER.cream}" stroke="${POSTER.cream}" stroke-width="10" stroke-linejoin="round"/><path d="M50 36v25" stroke="${POSTER.red}" stroke-width="11" stroke-linecap="round"/><circle cx="50" cy="77" r="6.5" fill="${POSTER.red}"/>`,
     character: { name: "crab", ratio: 1145 / 554 },
   },
-} as const satisfies Record<string, Level>;
-
-export type NoticeLevel = keyof typeof LEVELS;
-export const NOTICE_LEVELS = Object.keys(LEVELS) as NoticeLevel[];
+} as const satisfies Record<NoticeLevel, Level>;
 
 const levelOf = (fields: Record<string, string>): NoticeLevel =>
   NOTICE_LEVELS.find((level) => level === fields.level) ?? "info";
@@ -74,23 +75,9 @@ const levelOf = (fields: Record<string, string>): NoticeLevel =>
  * sign and the character move, in cycles that end where they started.
  */
 export const noticeTemplate: CampaignTemplate = {
-  id: "notice",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.notice,
   durationSeconds: DURATION,
   stillAtSeconds: 4,
-  requiredFields: ["headline", "level"],
-  optionalFields: ["label", "detail", "place", "time", "infoLabel", "cta", "qr"],
-  fieldMaxLength: {
-    headline: 48,
-    label: 24,
-    detail: 100,
-    place: 32,
-    time: 24,
-    infoLabel: 24,
-    cta: 24,
-    qr: 120,
-  },
-  fieldValues: { level: NOTICE_LEVELS },
   sampleFields: {
     headline: "El taller de Rust cambia de aula",
     level: "change",

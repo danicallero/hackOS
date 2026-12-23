@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 4;
@@ -9,12 +10,9 @@ const DURATION = 4;
  * GSAP is fetched from a CDN; `data-no-timeline` tells HyperFrames not to wait for one.
  */
 export const sampleTemplate: CampaignTemplate = {
-  id: "sample",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.sample,
   durationSeconds: DURATION,
   stillAtSeconds: 2,
-  requiredFields: ["title"],
-  optionalFields: ["subtitle"],
   sampleFields: {
     title: "Inscripciones abiertas",
     subtitle: "Del 12 al 14 de marzo",

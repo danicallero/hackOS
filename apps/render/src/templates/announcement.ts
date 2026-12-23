@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -47,41 +48,9 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * sizes. Text and cast leave before the end, so screens can loop the MP4.
  */
 export const announcementTemplate: CampaignTemplate = {
-  id: "announcement",
-  version: 2,
+  ...CAMPAIGN_TEMPLATES.announcement,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline"],
-  optionalFields: [
-    "edition",
-    "lead",
-    "place",
-    "dates",
-    "people",
-    "duration",
-    "infoLabel",
-    "cta",
-    "qr",
-    "stamp",
-    "organizer",
-    "partners",
-  ],
-  fieldMaxLength: {
-    headline: 40,
-    edition: 20,
-    lead: 120,
-    place: 36,
-    dates: 28,
-    people: 20,
-    duration: 20,
-    infoLabel: 24,
-    cta: 24,
-    // A link: longer ones still encode, but get too dense to scan from across a room.
-    qr: 120,
-    stamp: 24,
-    organizer: 16,
-    partners: 16,
-  },
   sampleFields: {
     headline: "¡Inscripciones abiertas!",
     edition: "5ª edición",
