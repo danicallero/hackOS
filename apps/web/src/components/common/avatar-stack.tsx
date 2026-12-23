@@ -31,7 +31,8 @@ export function AvatarStack({
   if (people.length === 0) return null;
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
-  const name = `${label}: ${people.map((person) => person.name).join(", ")}`;
+  const names = people.map((person) => person.name).filter(Boolean);
+  const name = names.length > 0 ? `${label}: ${names.join(", ")}` : label;
   const stack = cn("inline-flex items-center -space-x-(--space-related)", className);
   const photos = (
     <>

@@ -91,9 +91,11 @@ anonymous visitors get the public brand, language/theme controls and sign-in
 entry. Both contexts use the same server projection and audience rules. The
 listing uses the shared list toolbar with search and challenge filters, resetting
 pagination when either changes. Published winners show a trophy and localized
-rank on both the list and record. Cards share equal grid tracks, show consent-aware
-team avatar groups at the foot, and preview two challenge names with a popover
-for the complete challenge list without expanding the grid. Records include challenges, all authorized
+rank on both the list and record. Every card is one link to its project and all cards
+have the same height: one line for the name, two for the summary, one for the first prize
+or challenge with a count of the others, and the team's photos with up to four whole first
+names and a count for the rest (members who hide their name go last). When some project
+on the page has a photo, the others keep its place. The project record has the rest. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
 challenge links and external files/demos use shared Button variants with
 Phosphor icons; record sections are open `PageSection`s.

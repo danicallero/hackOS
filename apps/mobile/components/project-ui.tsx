@@ -883,11 +883,12 @@ export function TeamStack({
 }) {
   const shown = members.slice(0, 4);
   const extra = members.length - shown.length;
-  const names = members.map((member) => member.name?.split(" ")[0] ?? "?").join(", ");
+  const namesOf = (people: typeof members) =>
+    people.map((member) => member.name?.split(" ")[0] ?? "?").join(", ");
   return (
     <View
       accessible
-      accessibilityLabel={names}
+      accessibilityLabel={namesOf(members)}
       style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
     >
       <View style={{ flexDirection: "row" }}>
@@ -910,14 +911,8 @@ export function TeamStack({
           </View>
         ))}
       </View>
-      {extra > 0 ? (
-        <Text style={[type.footnote, { color: colors.secondaryLabel }]}>+{extra}</Text>
-      ) : null}
-      <Text
-        numberOfLines={1}
-        style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
-      >
-        {names}
+      <Text style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}>
+        {extra > 0 ? `${namesOf(shown)} +${extra}` : namesOf(shown)}
       </Text>
     </View>
   );
