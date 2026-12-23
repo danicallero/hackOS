@@ -58,7 +58,7 @@ describe("companyPending (H73)", () => {
     expect(item).toMatchObject({
       done: false,
       status: "nextActionChallengePublish",
-      href: "/challenges/3?tab=publish",
+      href: "/challenges/3",
     });
   });
 

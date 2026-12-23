@@ -3,17 +3,18 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import {
+  DialogProperty,
   MultiSelectProperty,
   Property,
   PropertyList,
@@ -27,23 +28,17 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useLoadErrorToast } from "@/hooks/use-load-error-toast";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api, isNotFoundError } from "@/lib/api";
-import { apiErrorText, retryAction } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
 import { useCan, useSessionContext } from "@/lib/session";
-import { showErrorToast } from "@/lib/toast";
 import type { UserCard, UserDetail } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { ApplicationTab } from "./application-tab";
@@ -186,13 +181,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
   const { intolerances, error: dictionaryError, reload: reloadDictionary } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
-  // A toast, not a block above the header, because this read settles after first paint (H72).
-  useEffect(() => {
-    if (!dictionaryError) return;
-    showErrorToast(dictionaryError, t("couldNotLoadDictionary"), {
-      action: retryAction(dictionaryError, t, reloadDictionary),
-    });
-  }, [dictionaryError, reloadDictionary, t]);
+  useLoadErrorToast(dictionaryError, reloadDictionary, {
+    failed: "couldNotLoadDictionary",
+    loaded: "dictionaryLoaded",
+  });
   const load = useCallback(async () => refetch(), [refetch]);
   const card = accreditation.card.data ?? null;
   const badge = useBadgeActions(card, accreditation.reload);
@@ -208,7 +200,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
         error={error}
-        onRetry={failed ? () => void refetch() : undefined}
+        onRetry={failed ? () => refetch() : undefined}
       />
     );
   }
@@ -288,14 +280,22 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             value={user.name}
             maxLength={200}
             disabled={!canWrite}
-            onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
+            required
+            onSave={(name) => patch({ name })}
           />
           <TextProperty
             label={t("lastName")}
             value={user.surname}
             maxLength={200}
             disabled={!canWrite}
-            onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
+            required
+            onSave={(surname) => patch({ surname })}
+          />
+          <DialogProperty
+            label={t("email")}
+            value={user.email}
+            disabled={!changeEmail.open}
+            onOpen={() => changeEmail.open?.()}
           />
           <TextProperty
             label={t("dniLabel")}
@@ -317,7 +317,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             value={user.language}
             options={LANGS.map((language) => ({ value: language, label: languageName(language) }))}
             disabled={!canWrite}
-            onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
+            onSave={(language) => patch({ language: language ?? user.language })}
           />
           <div className="col-span-full border-t my-2" />
           {accreditation.canAccredit && [
@@ -391,22 +391,14 @@ function DeskRecord({
     void desk.reload();
   });
   const deskError = desk.error && !isNotFoundError(desk.error) ? desk.error : null;
-  const lookupError = lookup.error;
-  const reloadDesk = desk.reload;
-  const reloadLookup = lookup.reload;
-  // Toasts, not blocks above the record, because these reads settle after first paint (H72).
-  useEffect(() => {
-    if (!deskError) return;
-    showErrorToast(deskError, t("couldNotLoadUserProfile"), {
-      action: retryAction(deskError, t, reloadDesk),
-    });
-  }, [deskError, reloadDesk, t]);
-  useEffect(() => {
-    if (!lookupError) return;
-    showErrorToast(lookupError, t("userLookupFailed"), {
-      action: retryAction(lookupError, t, reloadLookup),
-    });
-  }, [lookupError, reloadLookup, t]);
+  useLoadErrorToast(deskError, desk.reload, {
+    failed: "couldNotLoadUserProfile",
+    loaded: "userProfileLoaded",
+  });
+  useLoadErrorToast(lookup.error, lookup.reload, {
+    failed: "userLookupFailed",
+    loaded: "userLookupDone",
+  });
   const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;
   const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
 
@@ -416,7 +408,7 @@ function DeskRecord({
         art="lost"
         title={t("userNotFoundTitle")}
         description={t("profileNotLoaded")}
-        back={{ href: "/users", label: t("peopleTab") }}
+        back={{ href: "/users", label: t("users") }}
       />
     );
 
@@ -459,7 +451,7 @@ function DeskRecord({
       backdrop={personBackdrop(userId, desk.data?.image)}
       header={
         <PageHeader
-          context={<BackLink href="/users" label={t("peopleTab")} />}
+          context={<BackLink href="/users" label={t("users")} />}
           leading={
             <UserAvatar
               name={name}
@@ -482,18 +474,7 @@ function DeskRecord({
             </KeyFacts>
           }
           primaryAction={badge.primary}
-          secondaryActions={
-            badge.menuItems ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">{badge.menuItems}</DropdownMenuContent>
-              </DropdownMenu>
-            ) : undefined
-          }
+          secondaryActions={badge.menuItems ? <MoreMenu>{badge.menuItems}</MoreMenu> : undefined}
         />
       }
       aside={readsAttendance ? properties : undefined}

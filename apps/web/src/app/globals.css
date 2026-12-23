@@ -4,12 +4,15 @@
 @import "../styles/buttons.css";
 @import "../styles/surfaces.css";
 @import "../styles/journey.css";
+@import "../styles/card-handover.css";
+@import "../styles/auth-cast.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --radius-*: initial;
   --shadow-*: initial;
+  --text-*: initial;
 
   --radius-button: var(--hackos-radius-button);
   --radius-frame: var(--hackos-radius-frame);
@@ -17,6 +20,26 @@
   --radius-control: var(--hackos-radius-control);
   --radius-surface: var(--hackos-radius-surface);
   --radius-overlay: var(--hackos-radius-overlay);
+
+  --text-xs: var(--font-size-small);
+  --text-xs--line-height: var(--line-height-small);
+  --text-sm: var(--font-size-body);
+  --text-sm--line-height: var(--line-height-body);
+  --text-base: var(--font-size-section-title);
+  --text-base--line-height: var(--line-height-section-title);
+  --text-2xl: var(--font-size-page-title);
+  --text-2xl--line-height: var(--line-height-page-title);
+  --text-4xl: var(--font-size-figure);
+  --text-4xl--line-height: var(--line-height-figure);
+  /* Posters: the public landing's title and the Home countdown, nothing else. */
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1;
+
+  --container-prose: var(--line-length);
 
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
@@ -28,19 +51,14 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-row-hover: var(--row-hover);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-schedule-activity: var(--schedule-activity);
   --color-schedule-meal: var(--schedule-meal);
   --color-schedule-games: var(--schedule-games);
@@ -48,12 +66,9 @@
   --color-schedule-talk: var(--schedule-talk);
   --color-schedule-ceremony: var(--schedule-ceremony);
   --color-schedule-deadline: var(--schedule-deadline);
-  --color-schedule-other: var(--schedule-other);
   --color-info: var(--info);
   --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -63,24 +78,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-rest: var(--chart-rest);
 
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-shell: var(--hackos-shell);
-  --color-surface-canvas: var(--surface-canvas);
-  --color-surface-1: var(--surface-1);
-  --color-surface-2: var(--surface-2);
-  --color-surface-overlay: var(--surface-overlay);
-  --color-surface-inset: var(--surface-inset);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
-  --color-print-ink: var(--print-ink);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
 
@@ -183,13 +184,64 @@
 @utility z-1 {
   z-index: 1;
 }
+/* A mask fades the content itself, so it suits any surface. `useEdgeFade` sets the attributes. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-mask {
+  syntax: "*";
+  inherits: false;
+}
+@utility edge-fade {
+  --edge-fade: 1.5rem;
+  scroll-padding-inline: var(--edge-fade);
+  mask-image: var(--fade-mask, none);
+}
 @utility z-2 {
   z-index: 2;
 }
 
-@utility text-meta {
-  font-size: var(--font-size-meta);
-  line-height: var(--line-height-meta);
+/* The two focus lines of the app; fields draw the halo of `focusRing` instead. A row draws its line
+   inside, where a scrolling list cannot cut it, and wins over the outer one of PlainButton. */
+@utility focus-outline {
+  outline-style: none;
+}
+@utility focus-inset {
+  outline-style: none;
+}
+
+@layer utilities {
+  [data-fade-start] {
+    --fade-start: var(--edge-fade);
+  }
+  [data-fade-end] {
+    --fade-end: var(--edge-fade);
+  }
+  :is([data-fade-start], [data-fade-end]) {
+    --fade-mask: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+  .focus-outline:is(:focus-visible, :has(> input:focus-visible)) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .focus-outline.focus-inset:is(:focus-visible, :has(> input:focus-visible)),
+  .focus-inset:is(:focus-visible, :has(> input:focus-visible)) {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
 }
 
 @layer base {
@@ -199,6 +251,19 @@
   ::selection {
     background: var(--primary);
     color: var(--primary-foreground);
+  }
+  /* A text link or anything else that takes the focus draws the same line as `focus-outline`. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Fields that open and fields that toggle answer the pointer like every button. */
+  :where(button, summary, [role="menuitem"], [role="option"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+    cursor: pointer;
   }
   /* WCAG 2.2 AA target size (2.5.8). */
   input[type="checkbox"],
@@ -256,16 +321,36 @@
     line-height: var(--line-height-body);
   }
 
-  .type-label {
-    font-size: var(--font-size-label);
+  .type-row-title {
+    font-size: var(--font-size-body);
     font-weight: 500;
-    line-height: var(--line-height-label);
+    line-height: var(--line-height-body);
+  }
+
+  .type-label {
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    line-height: var(--line-height-small);
   }
 
   .type-meta {
     color: var(--muted-foreground);
-    font-size: var(--font-size-meta);
-    line-height: var(--line-height-meta);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-small);
+  }
+
+  .type-figure {
+    font-size: var(--font-size-page-title);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: var(--line-height-page-title);
+  }
+
+  .type-prose {
+    max-width: var(--line-length);
+    color: var(--foreground);
+    font-size: var(--font-size-section-title);
+    line-height: var(--line-height-section-title);
   }
 
   .heading-row {
@@ -296,11 +381,54 @@
   }
 
   /*
-   * Aligns the digits' centre (0.3635 of 12 px Inter) with the title's lowercase band (0.506 / 2 of
-   * its size, Arvo).
+   * A count's digits centre on the title's lowercase letters: half the x-height of its face (Arvo
+   * 0.506, Inter 0.546) against half the digit height of the chip (Inter 0.727).
    */
-  .heading-pair-count {
-    translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
+  .heading-pair {
+    --title-x-centre: calc(0.253 * var(--font-size-page-title));
+  }
+
+  .heading-pair.type-section-title {
+    --title-x-centre: calc(0.273 * var(--font-size-section-title));
+  }
+
+  .heading-pair.type-subheading {
+    --title-x-centre: calc(0.273 * var(--font-size-body));
+  }
+
+  .heading-pair.type-label {
+    --title-x-centre: calc(0.273 * var(--font-size-small));
+  }
+
+  /* The pill hangs below, so it never makes the row taller than the title. */
+  .heading-pair > [data-slot="count-chip"] {
+    margin-block-end: -0.375rem;
+    translate: 0 calc(0.3635 * var(--font-size-small) - var(--title-x-centre));
+  }
+
+  /*
+   * docs/ui-standard.md §3: a status follows the last word of its title. The gap is a real space, so
+   * it disappears where the line breaks.
+   */
+  .title-gap {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--font-size-small);
+    line-height: 0;
+    word-spacing: 0.75rem;
+  }
+
+  [data-slot="title-line"] {
+    --title-x-centre: calc(0.253 * var(--font-size-page-title));
+  }
+
+  [data-slot="title-line"] :is([data-slot="count-chip"], [data-slot="status-badge"]) {
+    margin-block: -0.375rem;
+    vertical-align: baseline;
+    translate: 0 calc(0.3635 * var(--font-size-small) - var(--title-x-centre));
+  }
+
+  [data-slot="page-status"] > * + * {
+    margin-inline-start: var(--space-related);
   }
 
   .heading-pair > :is(h1, h2) {
@@ -358,7 +486,7 @@
 }
 
 /* docs/ui-standard.md §2. Unlayered so it beats the button's radius utility. */
-:is([data-slot="list-toolbar"], [data-slot="page-toolbar"]) :is(.button, [data-slot="tabs-list"]) {
+[data-slot="list-toolbar"] :is(.button, [data-slot="tabs-list"]) {
   border-radius: var(--hackos-radius-control);
 }
 
@@ -380,26 +508,18 @@ html[data-locale-ready="false"] body {
   }
 }
 
-/* Sileo inverts its surface against the theme, so page tokens would look washed out. */
-[data-sileo-viewport][data-position][data-theme="dark"] {
-  --sileo-state-success: oklch(0.48 0.14 155);
-  --sileo-state-loading: oklch(0.43 0.01 286);
-  --sileo-state-error: oklch(0.52 0.19 25);
-  --sileo-state-warning: oklch(0.55 0.14 70);
-  --sileo-state-info: oklch(0.51 0.14 240);
-  --sileo-state-action: oklch(0.5 0.16 260);
+[data-sileo-viewport][data-position] {
+  --sileo-state-success: var(--success);
+  --sileo-state-loading: var(--muted-foreground);
+  --sileo-state-error: var(--destructive);
+  --sileo-state-warning: var(--warning);
+  --sileo-state-info: var(--info);
+  --sileo-state-action: var(--primary);
 }
 
-[data-sileo-viewport][data-position][data-theme="light"] {
-  --sileo-state-success: oklch(0.723 0.219 142.136);
-  --sileo-state-loading: oklch(0.72 0.01 286);
-  --sileo-state-error: oklch(0.7 0.19 25.331);
-  --sileo-state-warning: oklch(0.795 0.184 86.047);
-  --sileo-state-info: oklch(0.685 0.169 237.323);
-  --sileo-state-action: oklch(0.7 0.18 260);
-}
-
+/* The icon and its circle carry the tone; the text stays text, as in StatusBadge. */
 [data-sileo-viewport][data-position] [data-sileo-title] {
+  color: var(--foreground);
   font-family: inherit;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -417,6 +537,10 @@ html[data-locale-ready="false"] body {
 [data-size][data-icon-only] > :not(svg) {
   display: none;
 }
+/* A button that hides its own icon at some widths would be left blank. */
+[data-size][data-icon-only]:not([data-loading]) > svg {
+  display: block;
+}
 
 /* Shares the toast's corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
@@ -430,8 +554,8 @@ html[data-locale-ready="false"] body {
   min-height: var(--control-height-default);
   border-radius: var(--hackos-toast-radius);
   font-family: inherit;
-  font-size: var(--font-size-label);
-  line-height: var(--line-height-label);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   text-align: center;
 }
 
@@ -445,13 +569,8 @@ html[data-locale-ready="false"] body {
   text-wrap: pretty;
 }
 
-/* Sileo's 50% default is too faint on the inverse surface. */
-[data-sileo-viewport][data-position][data-theme="dark"] [data-sileo-description] {
-  color: oklch(0.34 0 0);
-}
-
-[data-sileo-viewport][data-position][data-theme="light"] [data-sileo-description] {
-  color: oklch(0.86 0 0);
+[data-sileo-viewport][data-position][data-theme] [data-sileo-description] {
+  color: var(--foreground);
 }
 
 [data-hackos-toast-boundary] [data-sileo-header] {
@@ -477,33 +596,21 @@ html[data-locale-ready="false"] body {
   z-index: var(--z-toast);
 }
 
-[data-hackos-toast-close][data-theme="dark"] {
-  --hackos-toast-close-color: oklch(0.42 0.01 286);
-  --hackos-toast-close-color-active: oklch(0.2 0.005 286);
-  --hackos-toast-close-background-active: oklch(0.141 0.005 285.823 / 12%);
-}
-
-[data-hackos-toast-close][data-theme="light"] {
-  --hackos-toast-close-color: oklch(0.78 0.01 286);
-  --hackos-toast-close-color-active: oklch(0.98 0 0);
-  --hackos-toast-close-background-active: oklch(1 0 0 / 14%);
-}
-
 [data-hackos-toast-close] {
   position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 0.5rem;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
   z-index: var(--z-pinned);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-default);
-  height: var(--control-height-default);
+  width: var(--control-height-inline);
+  height: var(--control-height-inline);
   padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--hackos-toast-close-color);
+  color: var(--muted-foreground);
   cursor: pointer;
   pointer-events: auto;
   opacity: 1;
@@ -514,7 +621,7 @@ html[data-locale-ready="false"] body {
 
 [data-sileo-viewport][data-position^="bottom"] [data-sileo-toast] [data-hackos-toast-close] {
   inset-block-start: auto;
-  inset-block-end: 4px;
+  inset-block-end: 6px;
 }
 
 [data-hackos-toast-close] svg {
@@ -524,8 +631,8 @@ html[data-locale-ready="false"] body {
 }
 
 [data-hackos-toast-close]:hover {
-  color: var(--hackos-toast-close-color-active);
-  background: var(--hackos-toast-close-background-active);
+  color: var(--foreground);
+  background: var(--accent);
 }
 
 /* docs/ui-standard.md §5 */
@@ -652,7 +759,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value,
 input[type="time"]::-webkit-date-and-time-value {
   min-width: 0;
   text-align: left;
-  color: var(--field-foreground);
+  color: var(--foreground);
 }
 
 /* Native picker icons default to the far edge, away from the value. */
@@ -672,9 +779,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
-/*
- * Unlayered so it beats utilities. Spinners stay visible because the icon still signals loading.
- */
+/* Unlayered so it beats utilities. */
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-in"],
   [class*="animate-out"],
@@ -685,6 +790,18 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
   [data-slot="tabs-content"] {
     animation: none;
+  }
+
+  /* A still spinner reads as a frozen page, so it fades slowly instead of turning. */
+  svg[class*="animate-spin"],
+  [data-sileo-viewport] [data-sileo-icon="spin"] {
+    animation: spinner-fade 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes spinner-fade {
+  50% {
+    opacity: 0.35;
   }
 }
 
@@ -1401,4 +1518,20 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   100% {
     transform: translateY(0);
   }
+}
+
+/* H1, H10: marking every field of an account card says nothing, so the mark shows only next to an
+   optional one. The browser decides, so no mark flashes before hydration, and hidden steps do not
+   count. */
+[data-auth-card]:not(
+    :has(
+      :is(
+          [data-slot="label"]:not([data-required]),
+          [data-slot="form-label"]:not([data-required]),
+          [role="radiogroup"]:not([aria-required="true"])
+        ):not([hidden] *)
+    )
+  )
+  [data-slot="required-mark"] {
+  display: none;
 }

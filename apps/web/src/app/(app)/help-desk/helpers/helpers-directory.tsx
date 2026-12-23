@@ -7,12 +7,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
+import { PersonCell } from "@/components/common/person-cell";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { scheduleDays } from "@/components/help-desk/schedule";
 import { useDayLabel, useIntervalLabel } from "@/components/help-desk/schedule-view";
 import { loadHelpers, useHelpdesk } from "@/components/help-desk/shared";
@@ -131,22 +131,13 @@ export function HelpersDirectory({
     return null;
   };
   const identity = (helper: HelperCard) => (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar
-        userId={helper.userId}
-        name={helper.displayName}
-        image={helper.photoUrl}
-        decorative
-        className="size-8 shrink-0"
-        presenceLabel={helper.present ? t("helpDeskPresent") : undefined}
-      />
-      <div className="min-w-0">
-        <p className="truncate font-medium">{helper.displayName}</p>
-        {(helper.affiliation || helper.headline) && (
-          <p {...ROW_META}>{helper.affiliation || helper.headline}</p>
-        )}
-      </div>
-    </div>
+    <PersonCell
+      userId={helper.userId}
+      name={helper.displayName}
+      image={helper.photoUrl}
+      meta={helper.affiliation || helper.headline}
+      presenceLabel={helper.present ? t("helpDeskPresent") : undefined}
+    />
   );
   const columns: Column<HelperCard>[] = [
     {
@@ -195,6 +186,7 @@ export function HelpersDirectory({
           <StaleDataNotice error={helpers.staleError} onRetry={helpers.refetch} />
         ) : null}
         <DataTable
+          label={t("helpDeskHelpers")}
           data={rows}
           columns={columns}
           getRowId={(helper) => String(helper.userId)}
@@ -221,10 +213,7 @@ export function HelpersDirectory({
             },
           }}
           renderMobileRow={(helper) => (
-            <Link
-              href={helperHref(helper)}
-              className="focus-visible:ring-ring block space-y-2 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-            >
+            <Link href={helperHref(helper)} className="focus-inset block space-y-2 px-2 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 {identity(helper)}
                 {helper.visibleRoleName ? (
@@ -234,9 +223,7 @@ export function HelpersDirectory({
               <p className="text-sm wrap-anywhere">
                 {helper.topics.map((topic) => topic.name).join(", ")}
               </p>
-              <p className="text-muted-foreground text-xs tabular-nums">
-                {nextAvailability(helper)}
-              </p>
+              <p className="type-meta tabular-nums">{nextAvailability(helper)}</p>
             </Link>
           )}
         />

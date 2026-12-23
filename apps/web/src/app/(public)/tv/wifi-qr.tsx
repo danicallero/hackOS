@@ -26,8 +26,8 @@ export function WifiQr({
         // Lowest error correction: fewer, larger modules scan from farther away.
         level="L"
         marginSize={0}
-        bgColor="#ffffff"
-        fgColor="#000000"
+        bgColor="var(--print)"
+        fgColor="var(--print-dark)"
         title={t("wifiQrTitle")}
         style={{ width: size, height: size }}
       />

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // H72: a shared component is covered when a documentation file renders it (`<Name`) or it is listed
@@ -8,23 +8,34 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",
   FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
+  AuthFrame: "owns the window with its header and footer; the sign-in pattern shows it in a frame",
+  FooterMascot: "stands on the AuthFrame footer; the sign-in pattern shows it",
+  CardMascot: "looks over the card on a phone; AuthFrame places it",
+  AuthLoading: "placeholder card while an invitation or link is checked",
+  AuthCardFooter: "link to another card's route; the AuthCard page changes cards in place",
+  AuthTextField: "plain field behind AuthEmailField and AuthNameFields",
+  AuthFormError: "ContextualError inside AuthForm",
   AppShell: "authenticated shell: wraps every page, shown whole by the patterns",
   AuthGuard: "redirect gate with no markup of its own",
   MaintenanceGate: "swaps the whole app for the maintenance screen",
   RouteFocus: "moves focus after navigation; renders nothing",
   InAppHistoryTracker: "records navigation for back links; renders nothing",
   UnsavedChangesProvider: "context provider for the leave-page guard",
-  PageTitle: "sets document.title; renders nothing",
   SkipLink: "first tab stop of AppShell; the accessibility notes describe it",
   Toaster: "mounted once in the root layout; the Toast page fires toasts through it",
   PendingRemovalScreen: "whole-screen route for accounts pending removal; reads the session",
   PublicContentShell: "public route frame; reads the session and pathname",
-  AppSidebar: "session-bound navigation; part of AppShell",
+  AppSidebar: "session-bound navigation; its page shows the same parts with fixed data",
   NotificationSidebarTrigger: "session-bound control inside AppSidebar",
   UserMenu: "session and edition bound; part of AppSidebar",
   QuickArrival: "capability-bound arrivals launcher; part of AppShell",
   CommandPalette: "capability-bound global palette; part of AppShell",
+  ShellNotice: "chooses the session's shell banner; the Banner page gives its order",
+  RetryButton:
+    "the Retry of StaleDataNotice, LoadFailure and ContextualError, shown on their pages",
+  ToastUndoLabel: "the Undo button of a toast; the Toast page shows it",
   VerificationBanner: "session-bound shell banner; the Banner page shows ShellBanner",
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
@@ -37,22 +48,21 @@ const INTERNAL: Record<string, string> = {
   HelpDeskSectionHeader: "session-bound section header; documented as UnderlineNav",
   ToolbarSortProvider: "the page layout's side of the toolbar order, set by DataTable",
   ToolbarSortSlot: "the list toolbar's side of the toolbar order, set by DataTable",
-  ComboboxShell: "popover frame of the pickers; shown through TimezonePicker and MultiSelect",
-  ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
+  ComboboxTrigger: "trigger slot of ComboboxShell; shown through MultiSelect",
   ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",
-  ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
   FieldTrigger: "field of the pickers; shown through TimezonePicker and MultiSelect",
   Confetti: "decorative pieces of the onboarding completion",
-  FormColumns: "page frame of the long forms; the application and project forms are its only use",
-  SectionProgress: "marks inside the FormColumns index",
-  DraftSubmitBar: "bound to a form draft; the application and project forms are its only use",
   ConfettiBurst: "decorative pieces; shown through Celebration",
   OptionBox: "check box of a multiple choice; shown through MultiSelect and DropdownMenu",
-  LimitedList: "body of LimitedSection; shown through it",
+  InlineCellEditor: "frame and error of an open cell; shown through InlineTextCell",
   InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
-  Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
-  DegreePicker: "loads the degree list for the session's university",
-  UniversityPicker: "loads the university list from the API",
+  Sketch: "hand-drawn frame of EmptyArt and the footer mascot; shown on the drawings page",
+  RowLabel: "label side of a form row; shown through FieldRow",
+  Pager: "range and arrows shared by RangePager and DataTable; shown through them",
+  FullPageSpinner: "fills the whole window while the session loads",
+  Dot: "bare tone marker inside StatusBadge; shown on its page",
+  DirectoryPicker:
+    "reads the session and loads universities and degrees from the API; ComboboxShell shows its parts",
   CityPicker: "searches cities through the API",
   LibraryPicker: "loads an event library through the API",
   LibraryManager: "edits an event library through the API",
@@ -60,26 +70,10 @@ const INTERNAL: Record<string, string> = {
   TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
-  FileUploadField: "uploads to the API",
-  ProjectImagesField: "uploads project images to the API",
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
-  PrizeBuilder: "judging setup builder bound to the judging model",
-  TryJudgingForm: "judging setup preview bound to the judging model",
-  SortableOverlay: "drag copy of a sortable item; exists only during a drag",
-  BuilderList:
-    "frame of the question builders; shown through JudgingPanelBuilder and QuestionsCard",
-  BuilderRow: "question of the builders; shown through JudgingPanelBuilder and QuestionsCard",
   BuilderRowMenu: "question actions of the builders; shown through JudgingPanelBuilder",
   BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",
-  JudgingPanelBuilder: "judging setup builder bound to the judging model",
-  PublicationControls: "publication editor bound to the content model",
-  PublicationFormFields: "publication editor bound to the content model",
   FaqItemsDisplay: "sponsor FAQ model",
-  TimeGridRows: "rows of TimeGrid",
-  TimeGrid: "planner canvas (T7 in docs/ui-standard.md), fed by schedule data",
-  TemplateFieldControl:
-    "needs an application template field definition; the application forms are its only use",
-  QuestionField: "needs a judging question definition; the judging console is its only use",
   Dialog: "banned outside Modal and AlertModal, which wrap it and are documented",
   DataTableRow: "alias of TableRow, documented with the table",
   CookieNotice: "mounted once in the root layout; it is visible on every page",
@@ -87,11 +81,8 @@ const INTERNAL: Record<string, string> = {
   BrandMark: "brand artwork is not open-licensed; surfaces consume it through tokens",
   EventLockup: "brand artwork is not open-licensed; surfaces consume it through tokens",
   PublicFooter: "carries the brand mascot and is mounted once by the public shell",
-  FileLink: "builds API download URLs and needs a stored file",
-  GuestSpeakersField: "domain form bound to the speakers API",
-  HeaderActions: "portals into the shell header, which the docs page does not have",
-  SettingsLayout: "page-level layout with routing; the settings pattern shows it",
-  DayHeading: "heading of TimeGrid",
+  HeaderActions: "places page actions in the shell header; draws no markup of its own",
+  SettingsLayout: "ties SettingsNav to the route; the settings pattern shows its nav and sections",
   FullPageError: "fills the whole window; rendered by the error routes",
   HeroBackdrop: "fixed to the window top behind a record hero",
   AmbientBackdrop: "fixed to the window top behind a record hero",
@@ -126,6 +117,10 @@ function componentExports(file: string): string[] {
   return [...new Set([...direct, ...listed])].filter((name) => !name.endsWith("Context"));
 }
 
+/** Subfolders of a shared folder hold shared components too. */
+const files = (dir: string) =>
+  sources(join(SRC, dir)).map((path) => relative(join(SRC, dir), path));
+
 const documentation = sources(DOCS)
   .map((file) => readFileSync(file, "utf8"))
   .join("\n");
@@ -133,11 +128,12 @@ const rendered = (name: string) => new RegExp(`<${name}[\\s/>.]`).test(documenta
 
 describe("design-system coverage", () => {
   const modules = [
-    ...["components/ui", "components/common", "components/layout"].flatMap((dir) =>
-      readdirSync(join(SRC, dir))
-        .filter((file) => file.endsWith(".tsx"))
-        .map((file) => ({ dir, file, names: componentExports(join(SRC, dir, file)) }))
-        .filter((module) => module.names.length > 0),
+    ...["components/ui", "components/common", "components/layout", "components/auth"].flatMap(
+      (dir) =>
+        files(dir)
+          .filter((file) => file.endsWith(".tsx"))
+          .map((file) => ({ dir, file, names: componentExports(join(SRC, dir, file)) }))
+          .filter((module) => module.names.length > 0),
     ),
     ...[
       ["components/forms", "questionnaire-builder.tsx"],

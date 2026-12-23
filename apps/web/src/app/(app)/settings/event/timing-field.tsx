@@ -46,11 +46,12 @@ export function TimingField({
     <FieldRow
       id={id}
       label={label}
+      required
       hint={hint}
       error={invalid ? t("timingRangeError", { min, max }) : undefined}
     >
       {defaultValue !== undefined && value !== defaultValue && (
-        <Button type="button" variant="ghost" onClick={() => onChange(defaultValue)}>
+        <Button type="button" variant="outline" onClick={() => onChange(defaultValue)}>
           {t("liveActivitiesLeadReset", { minutes: defaultValue })}
         </Button>
       )}

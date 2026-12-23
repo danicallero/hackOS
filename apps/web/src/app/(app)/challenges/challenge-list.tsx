@@ -14,6 +14,7 @@ import { VisibilityBadge } from "@/components/common/publication-status";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,7 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -48,7 +48,6 @@ export function StaffChallengeList({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
-  const _isMobile = useIsMobile();
   const resource = challengesResource(true);
   const { data, error, loading, stale, staleError, refetch } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
@@ -98,7 +97,7 @@ export function StaffChallengeList({
       sortValue: (row) => title(row).toLowerCase(),
       cell: (row) => (
         <span className="block min-w-0">
-          <span className="block truncate font-medium">{title(row)}</span>
+          <span className="block truncate type-row-title">{title(row)}</span>
           {description(row) && <span {...ROW_META}>{description(row)}</span>}
         </span>
       ),
@@ -124,7 +123,7 @@ export function StaffChallengeList({
   const create = canCreate && (
     <Button onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
-      {t("newChallenge")}
+      {t("createChallenge")}
     </Button>
   );
   const filtered = query.trim().length > 0 || companies.length > 0;
@@ -165,6 +164,7 @@ export function StaffChallengeList({
           ]}
         />
         <DataTable
+          label={t("challenges")}
           columns={columns}
           data={shown}
           getRowId={(row) => String(row.id)}
@@ -227,7 +227,13 @@ function NewChallengeModal({
   const [company, setCompany] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [companyMissing, setCompanyMissing] = useState(false);
   const submit = async () => {
+    if (!company) {
+      setCompanyMissing(true);
+      document.getElementById("new-challenge-company")?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const title = name.trim();
@@ -240,7 +246,7 @@ function NewChallengeModal({
       setName("");
       onCreated(created.id);
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("sponsorPageSaveError")), t("newChallenge"));
+      toast.error(apiErrorText(err, t, t("sponsorPageSaveError")), t("createChallenge"));
     } finally {
       setBusy(false);
     }
@@ -248,25 +254,40 @@ function NewChallengeModal({
   return (
     <Modal
       open={open}
+      pending={busy}
       onOpenChange={onOpenChange}
-      title={t("newChallenge")}
+      title={t("createChallenge")}
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <Button disabled={!company || busy} onClick={() => void submit()}>
-            {t("newChallenge")}
+          <Button loading={busy} onClick={() => void submit()}>
+            {t("createChallenge")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="new-challenge-company">{t("colEnterprise")}</Label>
-          <Select value={company} onValueChange={setCompany}>
-            <SelectTrigger id="new-challenge-company" className="w-full">
+          <Label htmlFor="new-challenge-company" required>
+            {t("colEnterprise")}
+          </Label>
+          <Select
+            value={company}
+            onValueChange={(value) => {
+              setCompany(value);
+              setCompanyMissing(false);
+            }}
+          >
+            <SelectTrigger
+              id="new-challenge-company"
+              aria-required
+              className="w-full"
+              aria-invalid={companyMissing}
+              aria-describedby={companyMissing ? "new-challenge-company-error" : undefined}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -277,6 +298,9 @@ function NewChallengeModal({
               ))}
             </SelectContent>
           </Select>
+          {companyMissing && (
+            <FieldError id="new-challenge-company-error">{t("companyRequired")}</FieldError>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="new-challenge-title">{t("titleLabel")}</Label>

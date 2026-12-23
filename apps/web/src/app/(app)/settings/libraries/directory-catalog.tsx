@@ -131,6 +131,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
 
       <Form {...form}>
         <LibraryTable
+          label={t(copy.list)}
           columns={columns}
           entries={held.items}
           getName={(row) => row.name}

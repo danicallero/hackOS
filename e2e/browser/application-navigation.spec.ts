@@ -117,27 +117,23 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(firstRow).toContainText("Grace");
   const waveOne = page.locator('[data-segment="wave-1"]');
   const waveTwo = page.locator('[data-segment="wave-2"]');
-  await expect(waveOne).toBeVisible();
-  await expect(waveTwo).toBeVisible();
+  await expect(waveOne).toBeVisible({ visible: !isMobile });
+  await expect(waveTwo).toBeVisible({ visible: !isMobile });
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
-  const acceptedTotal = page
-    .locator("dl > div")
-    .filter({ has: page.getByText("Accepted", { exact: true }) });
-  const unsentLine = acceptedTotal.getByText("24 unsent", { exact: true });
-  const awaitingLine = acceptedTotal.getByText("14 awaiting reply", { exact: true });
-  const pendingSwatches = unsentLine.locator('[data-slot="funnel-swatches"] > span');
-  await expect(pendingSwatches).toHaveCount(2);
-  await expect(awaitingLine.locator('[data-slot="funnel-swatches"] > span')).toHaveCount(1);
-  const unsentBox = await unsentLine.boundingBox();
-  const awaitingBox = await awaitingLine.boundingBox();
-  const swatchBox = await pendingSwatches.last().boundingBox();
-  expect(unsentBox!.x).toBeCloseTo(awaitingBox!.x, 0);
-  expect(swatchBox!.x + swatchBox!.width).toBeLessThan(unsentBox!.x);
+  for (const figure of ["Submitted", "In review", "Accepted", "Confirmed", "Places"])
+    await expect(page.locator("dt").getByText(figure, { exact: true })).toBeVisible();
+  const swatchesOf = (text: string) =>
+    page
+      .locator("span", { hasText: text })
+      .filter({ has: page.locator('[data-slot="funnel-swatches"]') })
+      .last()
+      .locator('[data-slot="funnel-swatches"] > span');
+  await expect(swatchesOf("Accepted, 24 unsent")).toHaveCount(2);
+  await expect(swatchesOf("14 unanswered")).toHaveCount(1);
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
     await page.screenshot({ path: "/tmp/hackos-wave-swatch-stats.png", animations: "disabled" });
-  const tooltip = page.getByRole("tooltip");
   for (const { outcome, unsent, counts, excluded } of [
     {
       outcome: "Accepted",
@@ -149,7 +145,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
   ]) {
     const info = page.getByRole("button", {
-      name: `${outcome}, Pending decisions by wave`,
+      name: `Help with ${outcome}, Pending decisions by wave`,
       exact: true,
     });
     const subtotal = info.locator("..");
@@ -157,11 +153,15 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (outcome !== "Accepted")
       await expect(subtotal.locator('[data-slot="funnel-swatches"]')).toHaveCount(0);
     if (isMobile) await info.tap();
-    else await info.hover();
+    else await info.click();
+    const help = page.getByRole("dialog", {
+      name: `${outcome}, Pending decisions by wave`,
+      exact: true,
+    });
     for (const count of counts)
-      await expect(tooltip).toContainText(new RegExp(count.split(" ").join("\\s*")));
+      await expect(help).toContainText(new RegExp(count.split(" ").join("\\s*")));
     for (const value of excluded)
-      await expect(tooltip).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
+      await expect(help).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
     if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile) {
       await page.screenshot({
         path: `/tmp/hackos-wave-stats-${outcome.toLowerCase().replaceAll(" ", "-")}.png`,
@@ -169,7 +169,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
       });
     }
     await page.keyboard.press("Escape");
-    await expect(tooltip).toBeHidden();
+    await expect(help).toBeHidden();
   }
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
@@ -184,7 +184,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
-  await page.getByRole("link", { name: "Directory", exact: true }).click();
+  await page.getByRole("link", { name: "People", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
   await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   expect(queryCount).toBeGreaterThan(0);
@@ -256,6 +256,7 @@ for (const isSponsorRep of [false, true]) {
     await expect(details.locator("dt")).toHaveText([
       "First name",
       "Surname(s)",
+      "Email",
       "ID number",
       "Shirt size",
       "Language",
@@ -335,6 +336,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
   await expect(details.locator("dt")).toHaveText([
     "First name",
     "Surname(s)",
+    "Email",
     "ID number",
     "Shirt size",
     "Language",

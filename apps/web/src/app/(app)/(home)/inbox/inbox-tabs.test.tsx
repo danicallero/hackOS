@@ -86,11 +86,8 @@ describe("Unread inbox (H50)", () => {
     const user = userEvent.setup();
     await render(true);
     await act(async () => user.click(button("Kickoff moved")));
+    await act(async () => user.click(button("toastDeleteMessage")));
     await act(async () => user.click(button("deleteAction")));
-    const confirm = [...document.body.querySelectorAll("button")].filter(
-      (b) => b.textContent === "deleteAction",
-    );
-    await act(async () => user.click(confirm.at(-1) as HTMLButtonElement));
     expect(subjects()).toEqual(["Lunch is ready"]);
   });
 });

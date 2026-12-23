@@ -151,9 +151,9 @@ describe("MentorProfileEditor", () => {
     mocks.read.mockResolvedValue(profile());
     mocks.save.mockResolvedValue(profile({ published: true }));
     const onSaved = await mount();
-    expect(container.querySelectorAll("button[role=switch]")).toHaveLength(1);
+    expect(container.querySelectorAll("button[role=checkbox]")).toHaveLength(1);
     await act(async () =>
-      (container.querySelector("button[role=switch]") as HTMLButtonElement).click(),
+      (container.querySelector("button[role=checkbox]") as HTMLButtonElement).click(),
     );
     await click("add-rust");
     await submit();
@@ -187,7 +187,7 @@ describe("MentorProfileEditor", () => {
     mocks.helper = helperProfile({ published: true });
     await act(async () => root.render(<MentorProfileEditor subjectId={42} />));
     await act(async () => undefined);
-    const toggle = container.querySelector("button[role=switch]") as HTMLButtonElement;
+    const toggle = container.querySelector("button[role=checkbox]") as HTMLButtonElement;
     expect(toggle.disabled).toBe(false);
     await act(async () => toggle.click());
     await submit();
@@ -199,7 +199,9 @@ describe("MentorProfileEditor", () => {
     mocks.read.mockResolvedValue(profile());
     await act(async () => root.render(<MentorProfileEditor subjectId={42} />));
     await act(async () => undefined);
-    expect(container.querySelector<HTMLButtonElement>("button[role=switch]")?.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>("button[role=checkbox]")?.disabled).toBe(
+      true,
+    );
     expect(container.textContent).toContain("mentorPublishOwnConsent");
   });
 

@@ -163,9 +163,8 @@ export function ConnectionsView({
               failed ? (
                 <TvEmpty text={t("connectionsUnavailable")} />
               ) : (
-                <div className="grid size-full place-items-center" role="status" aria-busy="true">
-                  <Spinner className="size-10" />
-                  <span className="sr-only">{t("loadingTvDisplay")}</span>
+                <div className="grid size-full place-items-center">
+                  <Spinner className="size-10" label={t("loadingTvDisplay")} />
                 </div>
               )
             ) : empty ? (

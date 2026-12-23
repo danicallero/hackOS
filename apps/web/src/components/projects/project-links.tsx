@@ -35,7 +35,7 @@ export function ProjectLinks({ links }: { links: { label: string; href: string }
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium wrap-anywhere">{label}</span>
-                <span className="block truncate text-meta text-muted-foreground">{host}</span>
+                <span className="type-meta block truncate">{host}</span>
               </span>
               <ArrowSquareOutIcon
                 aria-hidden="true"

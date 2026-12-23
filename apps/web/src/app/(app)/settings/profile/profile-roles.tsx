@@ -25,13 +25,11 @@ export function ProfileRoles({ me }: { me: Me }) {
     <div className="@container space-y-(--page-section-gap)">
       <section className="space-y-2">
         <h3 className="type-label text-muted-foreground">{t("assignedRoles")}</h3>
-        <ul className="flex flex-wrap gap-x-(--page-section-gap) gap-y-1 text-sm">
+        <ul className="flex flex-wrap gap-x-(--space-within-section) gap-y-1 text-sm">
           {me.roles.map((role) => (
             <li key={role.id} className="flex min-w-0 items-baseline gap-2">
-              <span className="min-w-0 wrap-anywhere font-medium">{role.name}</span>
-              {role.id === visibleRoleId && (
-                <span className="text-muted-foreground text-xs">{t("visibleRole")}</span>
-              )}
+              <span className="min-w-0 wrap-anywhere type-row-title">{role.name}</span>
+              {role.id === visibleRoleId && <span className="type-meta">{t("visibleRole")}</span>}
             </li>
           ))}
         </ul>
@@ -43,7 +41,7 @@ export function ProfileRoles({ me }: { me: Me }) {
         ) : heldGroups.length === 0 ? (
           <EmptyState art="shield" inline title={t("noCapabilities")} />
         ) : (
-          <dl className="grid gap-x-(--page-section-gap) gap-y-4 @xl:grid-cols-2">
+          <dl className="grid gap-x-(--space-within-section) gap-y-4 @xl:grid-cols-2">
             {heldGroups.map((group) => (
               <div key={group.label} className="min-w-0 space-y-0.5">
                 <dt className="type-label">{t(group.label)}</dt>

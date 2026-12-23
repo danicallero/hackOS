@@ -36,7 +36,7 @@ const FULL_SWIPE = 72;
 let openRow: SwipeableMethods | null = null;
 
 /**
- * Admin-only swipe actions on a Horario row (H59 3c), behaving like Mail: the whole row slides,
+ * Admin-only swipe actions on a schedule row (H59 3c), behaving like Mail: the whole row slides,
  * each action grows in as space opens, and dragging further stretches the primary one (edit)
  * until releasing runs it.
  */

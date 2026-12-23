@@ -112,7 +112,7 @@ describe("badge corrections (H22, H23)", () => {
     const onChanged = vi.fn();
     await render(<BadgeActions person={person} onChanged={onChanged} />);
     await user.click(button("assignBadgeAction"));
-    await user.type(screen.getByLabelText("badgeIdLabel"), " B-1 {Enter}");
+    await user.type(screen.getByLabelText(/^badgeIdLabel/), " B-1 {Enter}");
     expect(api.checkInUser).toHaveBeenCalledWith({ userId: 7, badgeId: "B-1", method: "manual" });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
@@ -122,7 +122,7 @@ describe("badge corrections (H22, H23)", () => {
     await render(<BadgeActions person={accredited} onChanged={vi.fn()} />);
     await user.click(button("badge"));
     await user.click(screen.getByRole("menuitem", { name: "rotateBadge" }));
-    await user.type(screen.getByLabelText("badgeIdLabel"), "B-2{Enter}");
+    await user.type(screen.getByLabelText(/^badgeIdLabel/), "B-2{Enter}");
     expect(api.rotate).toHaveBeenCalledWith({
       userId: 7,
       currentBadgeId: accredited.currentBadge,
@@ -136,7 +136,7 @@ describe("pending-exit record (H24, H54)", () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
     await render(<RecordExitModal open onClose={vi.fn()} onSaved={onSaved} />);
-    await user.type(screen.getByLabelText("badgeIdLabel"), "B-9");
+    await user.type(screen.getByLabelText(/^badgeIdLabel/), "B-9");
     await user.click(button("registerExit"));
     return onSaved;
   };

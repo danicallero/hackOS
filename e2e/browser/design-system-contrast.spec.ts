@@ -20,13 +20,17 @@ for (const theme of ["light", "dark"] as const) {
       test(`${entry.id} has no contrast violations`, async ({ page }) => {
         await page.goto(`/design-system?view=${entry.id}`);
         await expect(page.getByRole("main")).toBeVisible();
-        const { violations } = await new AxeBuilder({ page })
-          .include("main")
-          .withRules(["color-contrast"])
-          .analyze();
-        expect(
-          violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" "))),
-        ).toEqual([]);
+        const parts = page.getByRole("tablist", { name: "Parts of the page" }).getByRole("tab");
+        for (let part = 0; part < Math.max(1, await parts.count()); part += 1) {
+          if (part > 0) await parts.nth(part).click();
+          const { violations } = await new AxeBuilder({ page })
+            .include("main")
+            .withRules(["color-contrast"])
+            .analyze();
+          expect(
+            violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" "))),
+          ).toEqual([]);
+        }
       });
     }
   });

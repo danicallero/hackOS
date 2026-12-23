@@ -115,21 +115,24 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   const manager = page.getByRole("region", { name: /Library/ });
   await manager.getByRole("checkbox", { name: "Select: React.js", exact: true }).check();
   await manager.getByRole("checkbox", { name: "Select: Rust", exact: true }).check();
-  await manager.getByRole("combobox", { name: "Keep this value", exact: true }).click();
+  await manager.getByRole("combobox", { name: "Keep this value (Required)", exact: true }).click();
   await page.getByRole("option", { name: "Postgres", exact: true }).click();
-  await manager.getByRole("button", { name: "Merge selected", exact: true }).click();
+  await manager.getByRole("button", { name: "Merge values", exact: true }).click();
   await expect(manager.getByRole("textbox", { name: "Rename: React.js", exact: true })).toHaveCount(
     0,
   );
   await manager.getByRole("checkbox", { name: "Select: Postgres", exact: true }).check();
-  await manager.getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await manager.getByRole("button", { name: "Delete values", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete values", exact: true })
+    .click();
   await expect(manager.getByRole("textbox", { name: "Rename: Postgres", exact: true })).toHaveCount(
     0,
   );
   const removeQuestion = async () => {
-    await page.getByRole("button", { name: "More options: Technologies", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Actions for Technologies", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete question", exact: true }).click();
   };
   await removeQuestion();
   const dialog = page.getByRole("alertdialog");
@@ -139,9 +142,9 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
     fullPage: true,
   });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Search values", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search values", exact: true })).toBeVisible();
   await removeQuestion();
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Save questions", exact: true }).click();
   await expect.poll(() => fields.length).toBe(0);
   expect(deleted).toEqual([libraryId]);

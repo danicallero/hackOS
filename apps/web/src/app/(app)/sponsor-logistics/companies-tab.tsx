@@ -14,11 +14,8 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
-import { ApiError } from "@/lib/api";
 import { type Enterprise, websiteLabel } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
@@ -34,7 +31,6 @@ export default function CompaniesTab() {
   const requestedCompanyId = Number(params.get("company")) || undefined;
   const { can, me } = useSessionContext();
   const canManage = can(CAPABILITIES.SPONSORS_MANAGE);
-  const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -65,16 +61,10 @@ export default function CompaniesTab() {
   const openCreate = () => setCreateOpen(true);
   const createAction = canManage ? (
     <HeaderActions>
-      {isMobile ? (
-        <IconButton label={t("newEnterprise")} onClick={openCreate}>
-          <PlusIcon aria-hidden="true" />
-        </IconButton>
-      ) : (
-        <Button onClick={openCreate}>
-          <PlusIcon aria-hidden="true" className="size-4" />
-          {t("newEnterprise")}
-        </Button>
-      )}
+      <Button onClick={openCreate}>
+        <PlusIcon aria-hidden="true" />
+        {t("createEnterprise")}
+      </Button>
     </HeaderActions>
   ) : null;
 
@@ -104,20 +94,13 @@ export default function CompaniesTab() {
     );
   }
 
-  const _errorIsTransient =
-    !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-
   return (
     <>
       {createAction}
       {!data && !error ? (
         <SkeletonRows rows={3} meta />
       ) : error && !data ? (
-        <LoadFailure
-          title={t("couldNotLoadEnterprises")}
-          error={error}
-          onRetry={() => void refetch()}
-        />
+        <LoadFailure title={t("couldNotLoadEnterprises")} error={error} onRetry={() => refetch()} />
       ) : companies.length === 0 ? (
         <EmptyState
           art="shop"
@@ -136,6 +119,7 @@ export default function CompaniesTab() {
             }}
           />
           <DataTable
+            label={t("enterprises")}
             data={visible}
             getRowId={(company) => String(company.id)}
             getRowHref={(company) => sponsorLogisticsHref("company", company.id)}
@@ -150,7 +134,7 @@ export default function CompaniesTab() {
                       logoUrl={company.logo_url}
                       logoNegativeUrl={company.logo_negative_url}
                     />
-                    <span className="min-w-0 font-medium wrap-anywhere">{company.name}</span>
+                    <span className="min-w-0 type-row-title wrap-anywhere">{company.name}</span>
                   </span>
                 ),
               },
