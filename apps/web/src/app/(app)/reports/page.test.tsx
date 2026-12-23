@@ -18,7 +18,12 @@ vi.stubGlobal("matchMedia", () => ({
 }));
 
 const session = vi.hoisted(() => ({ caps: new Set<string>() }));
-const resource = vi.hoisted(() => ({ data: null as unknown, reload: vi.fn() }));
+const resource = vi.hoisted(() => ({
+  data: null as unknown,
+  reload: vi.fn(),
+  keys: [] as unknown[],
+}));
+const address = vi.hoisted(() => ({ search: "" }));
 
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -28,7 +33,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/reports",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ can: (capability: string) => session.caps.has(capability) }),
@@ -40,12 +45,10 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 vi.mock("@/hooks/use-server-resource", () => ({
-  useServerResource: () => ({
-    data: resource.data,
-    error: null,
-    loading: false,
-    reload: resource.reload,
-  }),
+  useServerResource: (key: unknown) => {
+    resource.keys.push(key);
+    return { data: resource.data, error: null, loading: false, reload: resource.reload };
+  },
 }));
 vi.mock("@/components/common/page-layout", () => ({
   PageLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -95,6 +98,15 @@ describe("Reports inbox (H18)", () => {
   const render = () => act(async () => root.render(<ReportsPage />));
   const button = (label: string) =>
     [...container.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLElement;
+
+  it("opens on the status of its link, and on the open ones without it", async () => {
+    await render();
+    expect(resource.keys.at(-1)).toEqual(["content-reports", "open"]);
+    address.search = "status=dismissed";
+    await render();
+    expect(resource.keys.at(-1)).toEqual(["content-reports", "dismissed"]);
+    address.search = "";
+  });
 
   it("shows who reported which content and why", async () => {
     await render();

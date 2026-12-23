@@ -206,6 +206,17 @@ describe("ActivityRow cells edited in place (H59)", () => {
     unmount();
   });
 
+  it("saves who sees it at once, without Undo", async () => {
+    const { unmount } = await edit(makeItem(false), "status");
+    const hidden = [...document.querySelectorAll('[role="menuitemradio"]')].find(
+      (option) => option.textContent === "hiddenOption",
+    )!;
+    await act(async () => user.click(hidden));
+    expect(logisticsApi.updateSchedule).toHaveBeenLastCalledWith(1, { visibility: "hidden" });
+    expect(toast.success).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("keeps the time of a publish date when the focus goes between its two inputs", async () => {
     const item = {
       ...makeItem(false),

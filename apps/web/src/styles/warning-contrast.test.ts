@@ -9,7 +9,7 @@ type Rgb = readonly [number, number, number];
 const styles = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
 
 function themeBlock(selector: string) {
-  const match = styles.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
+  const match = styles.match(new RegExp(`(?<!,\\s*)${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
   if (!match) throw new Error(`Missing ${selector} theme block`);
   return match[1];
 }
@@ -95,6 +95,13 @@ describe("edition theme contrast", () => {
       for (const fill of ["--primary", "--destructive"]) {
         expectAa(tokenColor(theme, "--primary-foreground"), tokenColor(theme, fill));
       }
+      const destructive = tokenColor(theme, "--destructive");
+      expectAa(destructive, tokenColor(theme, "--accent"));
+      // The chosen row of a menu that deletes: its own wash over the menu.
+      expectAa(
+        destructive,
+        blend(destructive, tokenColor(theme, "--popover"), selector === LIGHT ? 0.1 : 0.2),
+      );
       for (const surface of ["--background", "--card", "--muted"]) {
         const background = tokenColor(theme, surface);
         expectAa(tokenColor(theme, "--muted-foreground"), background);

@@ -13,6 +13,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldControlContext } from "@/components/ui/field-context";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -159,11 +160,7 @@ export function FieldRow({
             {label}
           </Label>
           <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
-          {hint && (
-            <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
-              {hint}
-            </p>
-          )}
+          {hint && <Hint id={`${id}-hint`}>{hint}</Hint>}
           {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
         </div>
       ) : (
@@ -271,16 +268,12 @@ export function SwitchRow({
           name
         )}
         {hint && (
-          <p
+          <Hint
             id={`${switchId}-hint`}
-            className={cn(
-              "text-muted-foreground text-pretty",
-              !plain && "pb-2",
-              plain || settings ? "mt-1 text-sm" : "text-xs",
-            )}
+            className={cn(!plain && "pb-2", (plain || settings) && "mt-1")}
           >
             {hint}
-          </p>
+          </Hint>
         )}
       </div>
       <Switch
@@ -341,11 +334,7 @@ export function CheckboxRow({
           </Label>
           {aside}
         </div>
-        {hint && (
-          <p id={`${boxId}-hint`} className="text-muted-foreground text-sm text-pretty">
-            {hint}
-          </p>
-        )}
+        {hint && <Hint id={`${boxId}-hint`}>{hint}</Hint>}
       </div>
     </div>
   );
