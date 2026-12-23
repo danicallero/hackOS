@@ -3,7 +3,7 @@
 import { isSimpleEmail } from "@hackos/shared/forms";
 import { useEffect, useId, useState } from "react";
 import { CharacterCount, overLimit } from "@/components/common/character-count";
-import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { Row, RowGroup } from "@/components/common/form-rows";
 import { SaveStatus } from "@/components/common/save-status";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -496,7 +496,10 @@ function SelectInRow({ bare = false }: { bare?: boolean }) {
   return (
     <div className="w-full">
       <RowGroup>
-        <FieldRow id={id} label={t("colRole")}>
+        <Row className="justify-between">
+          <Label htmlFor={id} className="font-normal">
+            {t("colRole")}
+          </Label>
           <Select bare={bare} defaultValue="mentor">
             <SelectTrigger id={id}>
               <SelectValue />
@@ -505,7 +508,7 @@ function SelectInRow({ bare = false }: { bare?: boolean }) {
               <RoleItems />
             </SelectContent>
           </Select>
-        </FieldRow>
+        </Row>
       </RowGroup>
     </div>
   );
