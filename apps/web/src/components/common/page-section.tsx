@@ -40,7 +40,7 @@ export function PageSection({
   children: ReactNode;
 }) {
   const id = useId();
-  const actionRow = useCompactActions<HTMLDivElement>();
+  const actionRow = useCompactActions<HTMLDivElement>({ everywhere: true });
   const hidden = namedBy && NAMED_BY[namedBy];
   const name = (
     <h2 id={id} className={cn(prominent ? "type-section-title" : "type-subheading", hidden)}>
@@ -61,15 +61,22 @@ export function PageSection({
       tabIndex={anchor ? -1 : undefined}
       aria-labelledby={id}
       data-enter=""
+      data-page-section=""
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
       {action || prominent ? (
         // The height sits inside the rule, so headings with and without an action keep hairlines
         // level across columns.
-        <div className={cn(prominent && "mb-2 border-b pb-2", !action && !count && hidden)}>
+        <div
+          className={cn(
+            // Rows already pad their text.
+            prominent && "mb-2 border-b pb-2 has-[+[data-slot=row-list]]:mb-0",
+            !action && !count && hidden,
+          )}
+        >
           <div
             ref={actionRow}
-            className="flex min-h-control items-center justify-between gap-x-3 gap-y-2 max-md:data-stacked:flex-wrap md:flex-wrap"
+            className="flex min-h-control items-center justify-between gap-x-3 gap-y-2 data-stacked:flex-wrap"
           >
             {heading}
             {action && (
@@ -92,7 +99,7 @@ export function PageSection({
 
 export function RowList({ children }: { children: ReactNode }) {
   return (
-    <ul className="divide-y divide-border">
+    <ul data-slot="row-list" className="divide-y divide-border">
       {Children.toArray(children).map((child, index) => (
         <li key={isValidElement(child) ? child.key : index} className="min-w-0">
           {child}

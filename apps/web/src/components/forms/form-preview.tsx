@@ -81,7 +81,7 @@ function FormPreviewPanel({
   const { t } = useLocale();
   const groups = groupApplicationFields(fields, sections);
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="space-y-3">
           {group.section && (

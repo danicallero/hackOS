@@ -223,3 +223,25 @@ test("a message keeps its icon, first line, action and dismiss level, and the ac
   expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(1);
   expect(height).toBe(lines + 24);
 });
+
+test("columns sit 32 px apart and a list 16 below its filters", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/design-system?view=record");
+  const main = page.locator("aside + div:has([data-page-section])").last();
+  await expect(main).toBeVisible();
+  const columns = await main.evaluate((column) => {
+    const aside = column.previousElementSibling as HTMLElement;
+    return Math.round(aside.getBoundingClientRect().left - column.getBoundingClientRect().right);
+  });
+  expect(columns).toBe(32);
+  await page.goto("/design-system?view=index");
+  const toolbar = page.locator('[data-slot="list-toolbar"]').first();
+  await expect(toolbar).toBeVisible();
+  const below = await toolbar.evaluate((bar) =>
+    Math.round(
+      (bar.nextElementSibling as HTMLElement).getBoundingClientRect().top -
+        bar.getBoundingClientRect().bottom,
+    ),
+  );
+  expect(below).toBe(16);
+});

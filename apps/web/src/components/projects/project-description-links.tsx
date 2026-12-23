@@ -32,7 +32,7 @@ export function ProjectDescriptionLinks({
         </div>
       )}
       {externalLinks.length > 0 ? (
-        <div className="flex flex-wrap gap-x-(--page-section-gap) gap-y-3">
+        <div className="flex flex-wrap gap-x-(--space-within-section) gap-y-3">
           {externalLinks.map((link) => (
             <a
               key={link.label}

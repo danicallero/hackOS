@@ -151,7 +151,7 @@ function DuplicateInner() {
       <AuthCard
         title={t("duplicateChoiceTitle")}
         description={view.application_name}
-        contentClassName="space-y-(--page-section-gap)"
+        contentClassName="space-y-(--space-within-section)"
       >
         <AccountChoice accounts={view.accounts} keep={keep} onKeep={setKeep} />
         <Answer
@@ -170,7 +170,7 @@ function DuplicateInner() {
       <AuthCard
         title={t("duplicateRemovalTitle")}
         description={view.application_name}
-        contentClassName="space-y-(--page-section-gap)"
+        contentClassName="space-y-(--space-within-section)"
       >
         <ul className="divide-border divide-y border-y">
           {view.accounts.map((account) => (
@@ -218,7 +218,7 @@ function DuplicateInner() {
           )}
         </>
       }
-      contentClassName="space-y-(--page-section-gap)"
+      contentClassName="space-y-(--space-within-section)"
     >
       <div className="space-y-4">
         {groupApplicationFields(fields, view.sections)

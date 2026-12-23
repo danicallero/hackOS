@@ -188,7 +188,7 @@ export function ReviewList({
           renderDetail={(row) => {
             const target = href(row);
             return (
-              <div className="space-y-(--page-section-gap)">
+              <div className="space-y-(--space-within-section)">
                 <SplitViewHeader
                   headingLevel={3}
                   title={row.name || t("diaryPersonUnavailable")}

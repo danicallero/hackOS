@@ -259,7 +259,7 @@ export default function ApplicationDetailPage() {
 
   return (
     <PageLayout width="workspace">
-      <Tabs value={tab} onValueChange={changeTab} className="block space-y-(--page-section-gap)">
+      <Tabs value={tab} onValueChange={changeTab}>
         <PageHeader
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
@@ -351,7 +351,7 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="grid min-w-0 gap-(--page-section-gap) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+                <div className="grid min-w-0 gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
                   <SettingsNav
                     label={t("formSettingsView")}
                     current={selectedSettings ?? null}

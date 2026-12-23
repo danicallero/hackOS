@@ -125,7 +125,7 @@ export function RequestForm({
     <form
       id={formId}
       noValidate
-      className="space-y-(--page-section-gap)"
+      className="space-y-(--space-within-section)"
       onSubmit={(event) => {
         event.preventDefault();
         if (pending || blocked || (request && !dirty)) return;
@@ -137,7 +137,7 @@ export function RequestForm({
         void save();
       }}
     >
-      <fieldset className="space-y-(--page-section-gap)" disabled={pending}>
+      <fieldset className="space-y-(--space-within-section)" disabled={pending}>
         <div className="space-y-2">
           <Label htmlFor={`${id}-topics`}>{t("helpDeskCategories")}</Label>
           <TopicsPicker

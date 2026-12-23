@@ -218,9 +218,9 @@ export function SettingsSpecimen() {
     router.push(`${link.pathname}${link.search}`);
   };
   return (
-    <div data-app-main="" className="space-y-(--page-section-gap)">
+    <div data-app-main="" className="space-y-(--space-within-section)">
       <PageHeader headingLevel={2} reserveNavigation={false} title={t("eventSettings")} />
-      <div className="grid min-w-0 gap-8 lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
         <div onClickCapture={leave} className="lg:sticky lg:top-6 lg:self-start">
           <SettingsNav
             label={t("sections")}
@@ -287,7 +287,7 @@ function SettingsForm({
       <form noValidate onSubmit={save}>
         <FormRowsVariant value="settings">
           <h3 className="type-section-title mb-6 lg:sr-only">{t(section.label)}</h3>
-          <fieldset disabled={pending} className="space-y-(--page-section-gap)">
+          <fieldset disabled={pending} className="space-y-(--space-within-section)">
             {section.groups.map((group) => (
               <AnnotatedSection
                 key={group.title}

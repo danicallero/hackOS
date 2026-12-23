@@ -277,7 +277,7 @@ export function JudgingLiveBar({
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}

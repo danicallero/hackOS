@@ -62,7 +62,7 @@ export function HomeOverview({
           </div>
         </PageSection>
       )}
-      <div className="grid items-start gap-(--page-section-gap) 2xl:grid-cols-2">
+      <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) 2xl:grid-cols-2">
         <PageSection prominent title={t("challengesAndPrizes")}>
           {challenges.length ? (
             <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-2">

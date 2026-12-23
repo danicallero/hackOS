@@ -97,7 +97,7 @@ function ViewFrame({
 }) {
   return (
     <PageLayout width="workspace">
-      <div className="flex flex-col gap-(--page-section-gap)">
+      <div className="flex flex-col gap-(--space-within-section)">
         <PeopleHeader nav={nav} actions={actions} />
         {children}
       </div>

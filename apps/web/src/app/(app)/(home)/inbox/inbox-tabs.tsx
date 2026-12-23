@@ -294,10 +294,13 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                 </PlainButton>
 
                 {isOpen && (
-                  <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
+                  <div
+                    id={`message-${item.id}`}
+                    className="mx-3 space-y-(--space-within-section) pb-4"
+                  >
                     {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
                     {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="grid max-w-xl gap-x-(--space-within-section) gap-y-2 border-t border-border pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
                           <div key={d.key} className="contents">
                             <dt className="text-muted-foreground">{d.key}</dt>

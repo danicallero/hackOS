@@ -54,7 +54,7 @@ export function DashboardSpecimen() {
         }
       />
       {PHASES.map((item) => (
-        <TabsContent key={item.id} value={item.id} className="space-y-(--page-section-gap)">
+        <TabsContent key={item.id} value={item.id} className="space-y-(--space-within-section)">
           <KpiStrip
             label={t(item.label)}
             items={[
@@ -118,7 +118,7 @@ export function ConsoleSpecimen() {
     setEvaluated((count) => count + 1);
   };
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader headingLevel={2} reserveNavigation={false} title={t("judging")} />
       <div>
         <LiveBar
@@ -141,7 +141,7 @@ export function ConsoleSpecimen() {
             </div>
           </dl>
         </LiveBar>
-        <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-10">
+        <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-x-(--column-gap)">
           <LaneSection title={t("designSystemSampleAtDoor")} count={door.length}>
             {door.length === 0 && (
               <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />

@@ -125,7 +125,10 @@ export function CertificatePolicyForm({
         error={saveError}
         onDiscard={() => form.reset(fromSettings(settings))}
       >
-        <fieldset disabled={form.formState.isSubmitting} className="space-y-(--page-section-gap)">
+        <fieldset
+          disabled={form.formState.isSubmitting}
+          className="space-y-(--space-within-section)"
+        >
           <FormField
             control={form.control}
             name="automatic"

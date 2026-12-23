@@ -362,7 +362,7 @@ export function TimeGridRows({
         return (
           <section
             key={resource.key}
-            className="grid min-w-0 items-center gap-x-(--page-section-gap) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+            className="grid min-w-0 items-center gap-x-(--space-within-section) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
           >
             <div className="flex items-center justify-between gap-2">{resource.label}</div>
             <div className="min-w-0 space-y-1">

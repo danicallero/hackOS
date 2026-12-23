@@ -215,7 +215,7 @@ export function MentorProfileEditor({
         event.preventDefault();
         void save();
       }}
-      className="space-y-(--page-section-gap)"
+      className="space-y-(--space-within-section)"
       aria-label={t("mentorProfileTitle")}
     >
       {!guidedPhase &&
@@ -225,7 +225,7 @@ export function MentorProfileEditor({
           <CheckboxRow {...publishing} />
         ))}
       {(saveBar || controller) && viewPublished && <div>{viewPublished}</div>}
-      <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
+      <div hidden={guidedPhase === "when"} className="space-y-(--space-within-section)">
         {helper && (
           <div className="space-y-2">
             <div className="flex items-center gap-1">

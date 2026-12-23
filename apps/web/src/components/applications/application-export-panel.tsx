@@ -422,7 +422,7 @@ export function ApplicationExportPanel({
         noValidate
         id="application-export-form"
         onSubmit={handleExport}
-        className="space-y-(--page-section-gap)"
+        className="space-y-(--space-within-section)"
       >
         {catalogLoading && (
           <SkeletonRegion>

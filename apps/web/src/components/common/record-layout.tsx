@@ -74,7 +74,7 @@ export function RecordLayout({
       <div className={cn("relative z-raised min-w-0", aside && !wide && "@container/record")}>
         <div
           className={cn(
-            "grid min-w-0 items-start gap-(--page-section-gap)",
+            "grid min-w-0 items-start gap-x-(--column-gap) gap-y-(--page-section-gap)",
             aside &&
               (wide
                 ? "lg:grid-cols-[minmax(0,1fr)_360px]"

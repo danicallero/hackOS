@@ -96,7 +96,7 @@ export function JourneyStage<Id extends string>({
         <StepSymbol key={wash} weight="fill" className="journey-symbol" />
       </div>
       <div className="journey-body">
-        <header className="journey-header space-y-(--page-section-gap)">
+        <header className="journey-header space-y-(--space-within-section)">
           <EventLockup className="h-6 lg:mb-8 lg:h-7" />
           <h1
             ref={heading}
@@ -214,7 +214,7 @@ export function JourneyPoints({
 }) {
   return (
     <JourneyCard>
-      <ul className="space-y-(--page-section-gap)">
+      <ul className="space-y-(--space-within-section)">
         {points.map(({ id, icon: PointIcon, title, body }) => (
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />

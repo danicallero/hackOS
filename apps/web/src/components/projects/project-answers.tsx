@@ -68,14 +68,14 @@ export function ProjectAnswers({
       {groupApplicationFields(visible, project.sections).map((group) => {
         const key = group.section?.key ?? group.fields[0]?.key;
         const answers = (
-          <div key={key} className="space-y-(--page-section-gap) pt-2">
+          <div key={key} className="space-y-(--space-within-section) pt-2">
             {hasI18nText(group.section?.description) && (
               <LinkifiedText
                 text={textForDisplay(group.section?.description, language)}
                 className="block text-sm text-muted-foreground"
               />
             )}
-            <dl className="space-y-(--page-section-gap)">
+            <dl className="space-y-(--space-within-section)">
               {group.fields.map((field) => {
                 const value = project.responses[field.key];
                 const label = textForDisplay(field.label, language);

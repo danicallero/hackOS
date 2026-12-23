@@ -25,7 +25,7 @@ export function StaffMentoring({
   return (
     <section
       aria-labelledby="staff-mentoring"
-      className="max-w-4xl space-y-4 border-t pt-(--page-section-gap)"
+      className="max-w-4xl space-y-4 border-t pt-(--space-within-section)"
     >
       <h2 id="staff-mentoring" className="type-section-title">
         {t("profileMentoringTitle")}

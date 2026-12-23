@@ -291,7 +291,7 @@ export function AnnouncementFormModal({
         </SubmitButton>
       }
     >
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         <RowGroup>
           <div className="pr-2 pl-4">
             <div className="flex items-center gap-2">

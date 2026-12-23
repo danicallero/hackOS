@@ -41,7 +41,7 @@ export function AuthCard({
       data-auth-card=""
       padding="none"
       className={cn(
-        "shadow-floating flex w-full flex-col gap-(--page-section-gap) py-6",
+        "shadow-floating flex w-full flex-col gap-(--space-within-section) py-6",
         wide ? "max-w-3xl" : "max-w-md",
       )}
     >

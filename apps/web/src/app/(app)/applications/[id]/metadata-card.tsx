@@ -62,7 +62,7 @@ export function MetadataCard({
   return (
     <PageSection prominent namedBy="index" title={t("builderBasics")}>
       <ApplicationProperties form={form} onSaved={onSaved} />
-      <form noValidate className="space-y-2 pt-(--page-section-gap)" onSubmit={submit}>
+      <form noValidate className="space-y-2 pt-(--space-within-section)" onSubmit={submit}>
         <Label htmlFor={id}>{t("descriptionLabel")}</Label>
         <Hint id={`${id}-hint`}>{t("shownToApplicants")}</Hint>
         <Textarea

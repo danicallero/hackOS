@@ -349,7 +349,7 @@ export function TranslationReview({
         </>
       }
     >
-      <div className="@container space-y-(--page-section-gap)">
+      <div className="@container space-y-(--space-within-section)">
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}

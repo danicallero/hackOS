@@ -217,7 +217,7 @@ export default function ReportsPage() {
             />
           )}
           renderDetail={(r) => (
-            <div className="space-y-(--page-section-gap)">
+            <div className="space-y-(--space-within-section)">
               <SplitViewHeader
                 title={<ReportedLink report={r} />}
                 facts={

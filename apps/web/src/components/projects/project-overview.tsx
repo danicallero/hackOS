@@ -99,7 +99,7 @@ export function ProjectRecord({
       header={header}
       aside={
         // Levels the panel with the main column: RecordLayout pulls property rows up.
-        <div className="space-y-(--page-section-gap) lg:ps-6 lg:pt-1.5">
+        <div className="space-y-(--page-section-gap) lg:pt-1.5">
           {showQueue && project.isMember ? (
             <MyQueue projectId={project.id}>{status}</MyQueue>
           ) : (

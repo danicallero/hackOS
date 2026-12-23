@@ -124,7 +124,7 @@ export function RoomFormPanel({
       <form
         id="room-form"
         noValidate
-        className="space-y-(--page-section-gap)"
+        className="space-y-(--space-within-section)"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();

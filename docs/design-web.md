@@ -134,8 +134,9 @@ a role written by hand and a `leading-*` beside a size.
 ### Spacing, targets and tokens
 
 - **Spacing.** 4, 8, 12, 16, 24, 32, 48 px. `--space-related` (8) between related
-  controls, `--space-within-section` (16) inside a section, `--page-section-gap`
-  (16, `surfaces.css`) between sections. `PageLayout`, `RecordLayout` and
+  controls, `--space-within-section` (16) between the fields or blocks of a section,
+  `--page-section-gap` (24, `surfaces.css`) between sections and `--column-gap` (32)
+  between columns. `PageLayout`, `RecordLayout` and
   `SettingsLayout` own the stack, so pages add no `space-y-*`. Component-internal
   rhythm may use `gap-1/2/3/4` and `space-y-1/2/3/4`.
 - **Targets.** Use component `size` variants, never one-off heights. `Textarea`
@@ -492,10 +493,10 @@ marketing surfaces may use more whitespace but keep the same radius and color
 tokens; auth screens use `AuthCard`.
 
 The shell supplies horizontal margins (16 px, 32 px from `md`) and top clearance
-(12 px, 24 px from `md`). Page blocks share `--page-section-gap`: rows and
-headings carry their own padding, so sections are not spaced further apart.
-Within a block use `--space-within-section`, between closely related controls
-`--space-related`. Don't add a second inset wrapper around a `PageLayout` or
+(12 px, 24 px from `md`). `PageLayout` puts `--page-section-gap` around each
+`PageSection` and `--space-within-section` between the rest, such as the filters
+and their table. A wrapper that stacks sections uses `--page-section-gap`, side by
+side columns `--column-gap`, and forms, panels and dialogs `--space-within-section`. Don't add a second inset wrapper around a `PageLayout` or
 override its width by eye, and check a table's last column is visible at normal
 desktop widths.
 

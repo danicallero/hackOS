@@ -373,7 +373,7 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              <div className="space-y-(--page-section-gap)">
+              <div className="space-y-(--space-within-section)">
                 <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
@@ -461,7 +461,7 @@ export function PublicProfileCard({
               className={cn(
                 "min-w-0 space-y-(--space-within-section) transition-opacity",
                 !onboarding &&
-                  "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-(--page-section-gap) @4xl:space-y-0",
+                  "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-(--column-gap) @4xl:space-y-0",
                 !fieldsOpen && "opacity-55",
               )}
             >

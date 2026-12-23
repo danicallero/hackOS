@@ -167,10 +167,10 @@ export function CreateProjectPanel({
       <form
         id="staff-create-project"
         onSubmit={create}
-        className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
+        className="grid items-start gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
         noValidate
       >
-        <div className="min-w-0 space-y-(--page-section-gap)">
+        <div className="min-w-0 space-y-(--space-within-section)">
           <div className="space-y-2">
             <Label htmlFor="staff-project-name" required>
               {t("projectNameLabel")}
@@ -199,7 +199,7 @@ export function CreateProjectPanel({
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
-              className="space-y-(--page-section-gap) border-t border-border pt-(--page-section-gap)"
+              className="space-y-(--space-within-section) border-t border-border pt-(--space-within-section)"
             >
               {group.section && (
                 <h2 className="type-section-title text-balance">
@@ -237,7 +237,7 @@ export function CreateProjectPanel({
             (field) => field.kind === "file" || field.kind === "images",
           ) && <p className="text-sm text-muted-foreground">{t("projectFilesAfterCreation")}</p>}
         </div>
-        <div className="min-w-0 space-y-(--page-section-gap)">
+        <div className="min-w-0 space-y-(--space-within-section)">
           <section className="space-y-3">
             <Label htmlFor="staff-project-member">{t("surfaceTeam")}</Label>
             <ul className="divide-y divide-border">

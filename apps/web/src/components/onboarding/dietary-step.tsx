@@ -32,7 +32,7 @@ export function DietaryStep(props: StepProps) {
           onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <DietarySummary />
           {me.dietaryLocked && (
             <p className="text-muted-foreground flex items-start gap-(--space-related) text-sm text-pretty">

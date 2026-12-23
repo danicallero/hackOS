@@ -211,7 +211,7 @@ export function MentorStep(props: StepProps) {
     else props.decide("complete");
   }
   return (
-    <div ref={root} className="space-y-(--page-section-gap)">
+    <div ref={root} className="space-y-(--space-within-section)">
       {phase === "ask" && (
         <section aria-labelledby="onboarding-mentor-question" className="space-y-3">
           <h2
@@ -511,7 +511,7 @@ export function CompletionStep({
   const company = companyHome(me, state.companies);
   const open = stillOpen(state);
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {open.length === 0 && <Confetti />}
       <div
         className={cn(

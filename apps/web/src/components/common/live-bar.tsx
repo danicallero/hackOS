@@ -31,7 +31,7 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-background sticky top-0 z-sticky flex min-h-14 flex-wrap items-center gap-x-(--page-section-gap) gap-y-2 border-b py-2",
+        "bg-background sticky top-0 z-sticky flex min-h-14 flex-wrap items-center gap-x-(--space-within-section) gap-y-2 border-b py-2",
         className,
       )}
     >
@@ -81,7 +81,7 @@ export function Lane({ children, className, ...props }: React.ComponentProps<"di
     <div
       {...props}
       data-slot="lane"
-      className={cn("flex min-h-0 flex-col gap-(--page-section-gap)", className)}
+      className={cn("flex min-h-0 flex-col gap-(--space-within-section)", className)}
     >
       {children}
     </div>

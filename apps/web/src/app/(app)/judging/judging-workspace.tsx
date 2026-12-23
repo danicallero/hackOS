@@ -392,12 +392,12 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const queueCount = view?.next.length ?? 0;
   const stage = !view ? null : active ? (
     focusing && formEntry ? (
-      <div className="grid min-h-0 gap-(--page-section-gap) xl:h-full xl:grid-cols-2">
+      <div className="grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2">
         <div className="relative min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
         <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
       </div>
     ) : (
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         {projectPanel}
         {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
       </div>
@@ -502,7 +502,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           <div
             role="tablist"
             aria-label={t("judging")}
-            className="flex h-10 gap-(--page-section-gap) border-b lg:hidden"
+            className="flex h-10 gap-(--space-within-section) border-b lg:hidden"
           >
             {(["queue", "stage"] as const).map((tab) => (
               <PlainButton
@@ -525,7 +525,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           </div>
           <div
             className={cn(
-              "grid min-h-0 gap-(--page-section-gap) xl:h-0 xl:flex-1",
+              "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-0 xl:flex-1",
               focusing ? "lg:grid-cols-1" : "lg:grid-cols-[22.5rem_minmax(0,1fr)]",
             )}
           >

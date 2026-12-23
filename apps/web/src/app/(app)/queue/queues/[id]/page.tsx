@@ -290,7 +290,7 @@ export default function QueueDetailPage() {
         meta={queue.group.enterprise_name}
       />
 
-      <div className="grid gap-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
         <PageSection prominent title={t("queueTeams")} count={queue.entries.length}>
           {queue.entries.length > 0 && (
             <SearchField

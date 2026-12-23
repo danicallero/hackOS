@@ -240,7 +240,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     </DropdownMenu>
   );
 
-  const frameClass = "flex min-w-0 items-stretch gap-(--page-section-gap)";
+  const frameClass = "flex min-w-0 items-stretch gap-(--space-within-section)";
   const rowClass = cn(
     frameClass,
     "max-md:edge-fade overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",

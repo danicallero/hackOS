@@ -84,9 +84,9 @@ export default function ActivityStatisticsPage() {
   if (!stats.data && !stats.error)
     return (
       <PageLayout width="workspace">
-        <SkeletonRegion className="space-y-(--page-section-gap)">
+        <SkeletonRegion className="space-y-(--space-within-section)">
           <SkeletonPageHeader context />
-          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
+          <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
             <SkeletonChartPanel />
             <SkeletonChartPanel />
           </div>

@@ -484,7 +484,7 @@ export function ReviewForm({
         ) : panel.length === 0 ? (
           <EmptyState inline art="list" title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-(--page-section-gap)">
+          <div className="space-y-(--space-within-section)">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border divide-y">
               {panel.map((question) => (
                 <QuestionField

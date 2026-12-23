@@ -145,7 +145,7 @@ function ReviewAccounts() {
 
   return (
     <PageLayout width="workspace">
-      <div className="flex flex-col gap-(--page-section-gap)">
+      <div className="flex flex-col gap-(--space-within-section)">
         <PageHeader
           title={t("reviewFixturesTitle")}
           context={<BackLink href="/users" label={t("users")} />}

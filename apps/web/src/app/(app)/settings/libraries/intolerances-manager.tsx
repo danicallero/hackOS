@@ -306,7 +306,7 @@ export function IntolerancesManager() {
             noValidate
             id={FORM_ID}
             onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-(--page-section-gap)"
+            className="space-y-(--space-within-section)"
           >
             {(["label", "description"] as const).map((name) => (
               <FormField

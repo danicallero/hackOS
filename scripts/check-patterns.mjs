@@ -76,6 +76,10 @@ const tokenRules = [
     /^(?:space-[xy]|gap(?:-[xy])?)-(?:5|6|8|10|12|1\.5|2\.5|\[.+\])$/,
     "section-sized or off-grid spacing (space-y-/gap-: use --page-section-gap between sections, --space-within-section inside one, --space-related between related controls, or gap-1/2/3/4)",
   ],
+  [
+    /^gap(?:-x)?-\(--page-section-gap\)$/,
+    "page section gap beside content (--column-gap between columns, --space-within-section between fields or facts)",
+  ],
   [/^h-\[var\(--control-height-.+\)\]$/, "control height (h-control/-xs/-lg)"],
   [
     /^(?:bg|text|border|ring|fill|stroke)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?:\/\d+)?$/,
@@ -955,6 +959,13 @@ function scan(file) {
       /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
     )
       report(node, "motion utility");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "className" &&
+      /^(?:fieldset|dl|FormItem|ModalForm)$/.test(node.parent.parent.tagName.getText(source)) &&
+      node.getText(source).includes("(--page-section-gap)")
+    )
+      report(node, "page section gap between fields (--space-within-section)");
     if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       (ts.isStringLiteral(node) ||

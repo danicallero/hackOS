@@ -109,7 +109,7 @@ export function ChallengeAlertDialog({
           noValidate
           id="challenge-alert-form"
           onSubmit={send}
-          className="space-y-(--page-section-gap)"
+          className="space-y-(--space-within-section)"
         >
           {canTargetParticipants && (
             <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">

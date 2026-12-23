@@ -13,7 +13,7 @@ export function PublicFooter({ mascot }: { mascot?: ReactNode }) {
       {mascot}
       <nav
         aria-label={t("legalLinksLabel")}
-        className="mx-auto flex w-full max-w-7xl flex-wrap justify-center gap-x-(--page-section-gap) gap-y-1 px-4 py-6 sm:px-6"
+        className="mx-auto flex w-full max-w-7xl flex-wrap justify-center gap-x-(--space-within-section) gap-y-1 px-4 py-6 sm:px-6"
       >
         <Link
           className="inline-flex min-h-(--target-min) items-center underline underline-offset-4 hover:text-foreground"

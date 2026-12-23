@@ -77,7 +77,7 @@ export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         title={t("home")}
         tabTitle={t(
@@ -107,7 +107,7 @@ export function ProjectsSectionHeader({
   const title = status === "authenticated" ? "projects" : "projectGallery";
   const managed = managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT));
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         title={t(title)}
         tabTitle={management ? t(managed) : undefined}

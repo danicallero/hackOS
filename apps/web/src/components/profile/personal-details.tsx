@@ -221,7 +221,7 @@ function PersonalDetailsForm({
         className="@container min-w-0"
         onSubmit={form.handleSubmit(onSubmit)}
       >
-        <div className="min-w-0 space-y-(--page-section-gap)">
+        <div className="min-w-0 space-y-(--space-within-section)">
           {saveError && submitLabel && <ContextualError message={saveError} />}
           {SHOWS[part].who && (
             <>

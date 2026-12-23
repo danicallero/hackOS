@@ -60,7 +60,7 @@ export function ActivityStatisticsDetail({
     : [];
 
   return (
-    <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
+    <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
       <StatsSection title={t("currentPresenceCoverage")} data={coverage} />
       <StatsSection
         title={t(meal ? "mealServingBreakdown" : "activityScanBreakdown")}

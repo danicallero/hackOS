@@ -94,7 +94,7 @@ function SettingsForm({
   const patch = (next: Partial<RsvpSettingsDraft>) => setDraft((d) => ({ ...d, ...next }));
 
   return (
-    <div className="min-w-0 space-y-(--page-section-gap)">
+    <div className="min-w-0 space-y-(--space-within-section)">
       <RowGroup>
         <ChoiceRow
           id={`${baseId}-enabled`}
@@ -118,7 +118,7 @@ function SettingsForm({
 
       {draft.enabled && (
         <Disclosure label={t("rsvpCustomize")}>
-          <div className="space-y-(--page-section-gap)">
+          <div className="space-y-(--space-within-section)">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -169,7 +169,7 @@ export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   return (
     <FigureList
       size="sm"
-      className="grid-cols-2 gap-x-(--page-section-gap) text-muted-foreground sm:grid-cols-4"
+      className="grid-cols-2 gap-x-(--space-within-section) text-muted-foreground sm:grid-cols-4"
       items={[
         { label: t("rsvpYes"), value: counts.attending },
         { label: t("rsvpNo"), value: counts.notAttending },

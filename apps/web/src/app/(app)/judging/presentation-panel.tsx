@@ -279,7 +279,7 @@ function ProjectInfo({
       )}
       <nav
         aria-label={t("projectLinks")}
-        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border pt-4 text-sm"
+        className="flex flex-wrap items-center gap-x-(--space-within-section) gap-y-1 border-t border-border pt-4 text-sm"
       >
         {[projectLink, ...links].map((link) => (
           <a

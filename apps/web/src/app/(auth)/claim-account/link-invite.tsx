@@ -121,7 +121,7 @@ export function LinkInvite({
           : lookup.roleNames.length > 0 &&
             t("inviteLinkAddsRoles", { roles: lookup.roleNames.join(", ") })
       }
-      contentClassName="space-y-(--page-section-gap)"
+      contentClassName="space-y-(--space-within-section)"
     >
       <Surface padding="compact" className="flex items-center gap-3">
         <UserAvatar userId={me.id} decorative name={name} image={me.image} className="size-10" />

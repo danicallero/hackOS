@@ -129,7 +129,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           <SkeletonForm fields={3} />
         </SkeletonRegion>
       ) : (
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <RowGroup>
             <FieldRow
               id="slot-claim-limit"

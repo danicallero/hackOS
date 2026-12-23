@@ -142,7 +142,7 @@ export function SharedQueueEditor({
         </SubmitButton>
       }
     >
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         <div className="space-y-2">
           <Label htmlFor={`queue-name-${enterprise.id}`} required>
             {t("queueName")}

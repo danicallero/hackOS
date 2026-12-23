@@ -903,7 +903,7 @@ export function ReviewModal({
               <PreviousRejections rejections={response.previous_rejections ?? []} />
 
               {files.length > 0 && (
-                <div className="grid gap-(--page-section-gap) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                <div className="grid gap-x-(--column-gap) gap-y-(--space-within-section) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                   <section
                     className={cn(
                       "hidden min-w-0 space-y-4 lg:-ml-1 lg:block lg:max-h-[68vh] lg:overflow-y-auto lg:px-1",

@@ -424,7 +424,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         >
           <button type="submit" hidden />
           <fieldset disabled={submitting}>
-            <div className="space-y-(--space-within-section) pt-4">
+            <div className="space-y-(--space-within-section)">
               <div className="space-y-2">
                 <p className="type-label">{t("passFrontFieldsLabel")}</p>
                 <PassFrontFieldsEditor
