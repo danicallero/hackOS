@@ -5933,7 +5933,7 @@
   "designSystemParts": "Parts of the page",
   "dsDocLinkButtonPurpose": "LinkButton looks like a button but goes to a page or downloads a file.",
   "dsDocLinkButtonUsage": "Use it for a way out that must be seen. Inside a paragraph, use a plain link. If pressing it changes something, use Button.",
-  "dsDocLinkButtonA11y": "It is a real link: Enter opens it, the browser menu works and it is announced as a link. With newTab, the name says it opens in another tab.",
+  "dsDocLinkButtonA11y": "It is a real link: Enter opens it, the browser menu works and it is announced as a link. With newTab, the name says it opens in another tab. A link inside a text says it with NewTabNote.",
   "dsVariantLinkButtonOutline": "The usual one: a way out beside other content.",
   "dsVariantLinkButtonDefault": "Only when going there is the main thing the page asks for.",
   "dsVariantLinkButtonLink": "When a box would weigh too much, such as “View all”.",

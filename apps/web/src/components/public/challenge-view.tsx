@@ -6,6 +6,7 @@ import { CompanyMark } from "@/components/common/company-mark";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { KeyFacts } from "@/components/common/record-layout";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import type { PublicChallenge } from "./public-types";
 
@@ -115,7 +116,6 @@ export function PrizeList({
   prizes: ChallengePrize[];
   compact?: boolean;
 }) {
-  const { t } = useLocale();
   return (
     <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border"}>
       {prizes.map((prize, index) => (
@@ -133,7 +133,7 @@ export function PrizeList({
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="sr-only"> {t("opensInNewTab")}</span>
+              <NewTabNote />
             </a>
           ) : (
             <span className="wrap-anywhere">{prize.name}</span>

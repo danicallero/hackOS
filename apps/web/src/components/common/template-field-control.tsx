@@ -25,6 +25,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Select,
@@ -190,6 +191,7 @@ export function TemplateFieldControl({
           onClick={onExternalLinkClick}
         >
           {externalUrl}
+          <NewTabNote />
         </a>
       ) : (
         <Textarea
@@ -501,6 +503,7 @@ export function TemplateFieldControl({
           onClick={onExternalLinkClick}
         >
           {externalUrl}
+          <NewTabNote />
         </a>
       ) : (
         <Input

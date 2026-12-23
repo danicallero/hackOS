@@ -1025,6 +1025,20 @@ function scan(file) {
     )
       report(node, "hand-picked row hover (hover:bg-row-hover)");
     if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(source) === "a" &&
+      node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) &&
+          attribute.name.getText(source) === "target" &&
+          attribute.initializer?.getText(source).includes("_blank"),
+      ) &&
+      !/NewTabNote|opens?InNewTab/.test(
+        (ts.isJsxOpeningElement(node) ? node.parent : node).getText(source),
+      )
+    )
+      report(node, "a link that opens a new tab without saying so (NewTabNote)");
+    if (
       ts.isJsxOpeningElement(node) &&
       node.tagName.getText(source) === "fieldset" &&
       /["'\s]m-0\b/.test(node.getText(source))

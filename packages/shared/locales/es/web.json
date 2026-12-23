@@ -5933,7 +5933,7 @@
   "designSystemParts": "Partes de la página",
   "dsDocLinkButtonPurpose": "LinkButton parece un botón, pero lleva a una página o descarga un archivo.",
   "dsDocLinkButtonUsage": "Úsalo para una salida que tiene que verse. Dentro de un párrafo, usa un enlace normal. Si al pulsarlo cambia algo, usa Button.",
-  "dsDocLinkButtonA11y": "Es un enlace de verdad: se abre con Intro, funciona el menú del navegador y se anuncia como enlace. Con newTab, el nombre dice que se abre en otra pestaña.",
+  "dsDocLinkButtonA11y": "Es un enlace de verdad: se abre con Intro, funciona el menú del navegador y se anuncia como enlace. Con newTab, el nombre dice que se abre en otra pestaña. Un enlace dentro de un texto lo dice con NewTabNote.",
   "dsVariantLinkButtonOutline": "La habitual: una salida junto a otro contenido.",
   "dsVariantLinkButtonDefault": "Solo cuando ir allí es lo principal que pide la página.",
   "dsVariantLinkButtonLink": "Cuando una caja pesaría demasiado, como en «Ver todo».",
