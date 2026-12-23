@@ -26,15 +26,11 @@ describe("scheduling an email (H52, H53, #1420)", () => {
   it("keeps the instant and the zone apart from the approval and the send", async () => {
     const { sender, senderHeaders, headers, path, deliveryId, id } = await ready(2);
     expect(await detail(headers, path)).toMatchObject({ scheduledSend: null });
-    const at = new Date(Date.now() + DAY).toISOString();
-    const local = `${instantToWallClock(at, "Atlantic/Canary", true)}.${at.slice(20, 23)}`;
-    const offset = wallClockToInstant(local.slice(0, 19), "Atlantic/Canary")?.startsWith(
-      `${local.slice(0, 19)}`,
-    )
-      ? "+00:00"
-      : "+01:00";
+    const time = Date.now() + DAY;
+    const at = new Date(time).toISOString();
+    const withOffset = new Date(time + 3 * 60 * MINUTE).toISOString().replace("Z", "+03:00");
     const res = await schedule(senderHeaders, path, {
-      ...{ recipients: 2, schedule: { at: `${local}${offset}`, timeZone: "Atlantic/Canary" } },
+      ...{ recipients: 2, schedule: { at: withOffset, timeZone: "Atlantic/Canary" } },
     });
     expect(res.statusCode, res.body).toBe(201);
     const saved = res.json();
