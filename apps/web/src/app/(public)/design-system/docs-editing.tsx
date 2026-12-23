@@ -105,6 +105,26 @@ function InlineTextDemo({
 
 const NAMES = people.map((person) => person.name);
 
+function PillInRow() {
+  const { t } = useLocale();
+  return (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("name")}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow className="bg-row-hover">
+          <TableCell>
+            <span className="bg-accent rounded-control -mx-1 block px-1">{ADA.name}</span>
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
+}
+
 function LongTextDemo({ grid, multiline }: { grid: string; multiline: boolean }) {
   const { t, language } = useLocale();
   return (
@@ -118,9 +138,7 @@ function LongTextDemo({ grid, multiline }: { grid: string; multiline: boolean })
   );
 }
 
-type SelectCellProps = Partial<
-  Pick<React.ComponentProps<typeof InlineSelectCell>, "wrap" | "framed">
-> & {
+type SelectCellProps = {
   grid: string;
   clearable?: boolean;
   badges?: boolean;
@@ -132,7 +150,6 @@ function InlineSelectDemo({
   clearable = false,
   badges = false,
   empty = false,
-  ...cell
 }: SelectCellProps) {
   const { t } = useLocale();
   const [roles, setRoles] = useState<Record<string, string | null>>(
@@ -152,7 +169,6 @@ function InlineSelectDemo({
             <TableCell className="truncate">{person.name}</TableCell>
             <TableCell {...editableTableCellProps(grid, person.id, "role")}>
               <InlineSelectCell
-                {...cell}
                 grid={grid}
                 fieldLabel={t("colRole")}
                 value={roles[person.id]}
@@ -180,26 +196,58 @@ function InlineSelectDemo({
   );
 }
 
+function PanelSelectDemo() {
+  const { t } = useLocale();
+  const [role, setRole] = useState<string>(ADA.role);
+  return (
+    <div className="max-w-xs space-y-1 px-1.5">
+      <p className="type-meta">{t("colRole")}</p>
+      <InlineSelectCell
+        framed
+        grid="ds-inline-framed"
+        fieldLabel={t("colRole")}
+        value={role}
+        options={ROLES}
+        labelForOption={(option) => t(SAMPLE_ROLE_LABELS[option])}
+        errorMessage={t("designSystemSampleSaveError")}
+        errorTitle={ADA.name}
+        onSave={async (next) => {
+          setRole(next ?? role);
+          return true;
+        }}
+      />
+    </div>
+  );
+}
+
 function WrappingSelectDemo() {
   const { t } = useLocale();
   const options = ["designSystemSampleRestoreWarning", "designSystemSampleInfoBody"] as const;
   const [value, setValue] = useState<string>(options[0]);
   return (
     <div className="w-56">
-      <InlineSelectCell
-        wrap
-        grid="ds-inline-wrap"
-        fieldLabel={t("designSystemSampleDescription")}
-        value={value}
-        options={[...options]}
-        labelForOption={(option) => t(option as MessageKey)}
-        errorMessage={t("designSystemSampleSaveError")}
-        errorTitle={t("designSystemSampleDescription")}
-        onSave={async (next) => {
-          setValue(next ?? options[0]);
-          return true;
-        }}
-      />
+      <Table className="table-fixed">
+        <TableBody>
+          <TableRow>
+            <TableCell>
+              <InlineSelectCell
+                wrap
+                grid="ds-inline-wrap"
+                fieldLabel={t("designSystemSampleDescription")}
+                value={value}
+                options={[...options]}
+                labelForOption={(option) => t(option as MessageKey)}
+                errorMessage={t("designSystemSampleSaveError")}
+                errorTitle={t("designSystemSampleDescription")}
+                onSave={async (next) => {
+                  setValue(next ?? options[0]);
+                  return true;
+                }}
+              />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -395,13 +443,21 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
     prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
     prop("inputPlaceholder", "string", "dsPropInlineInputPlaceholder"),
     prop("inputMode", "string", "dsPropInlineInputMode"),
-    prop("minWidth", "string", "dsPropInlineMinWidth", '"12rem"'),
     booleanProp("multiline", "dsPropInlineMultiline"),
     booleanProp("framed", "dsPropInlineFramed"),
     prop("maxLength", "number", "dsPropInlineMaxLength"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
+    {
+      rule: "dsRuleCellStates",
+      why: "dsRuleCellStatesWhy",
+      do: {
+        text: "dsRuleCellStatesDo",
+        demo: <InlineTextDemo grid="ds-inline-box" field="name" values={NAMES.slice(0, 1)} />,
+      },
+      dont: { text: "dsRuleCellStatesDont", demo: <PillInRow /> },
+    },
     {
       do: {
         text: "dsDocInlineTextDo1",
@@ -474,7 +530,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
       </div>
       <div className="space-y-2">
         <p className="type-meta">framed</p>
-        <InlineSelectDemo grid="ds-inline-framed" framed />
+        <PanelSelectDemo />
       </div>
       <div className="space-y-2">
         <p className="type-meta">wrap</p>

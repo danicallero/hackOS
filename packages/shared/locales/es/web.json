@@ -5794,7 +5794,7 @@
   "dsDocVersionHistoryDont1": "«¿Seguro?» no explica ninguna consecuencia.",
   "dsPropInlineErrorTitle": "Título del toast si falla el guardado, normalmente la ficha.",
   "dsPropInlineErrorMessage": "Texto del toast cuando el servidor no da un motivo.",
-  "dsPropInlineSelectFramed": "Dibuja el borde del campo, para un panel en vez de una tabla.",
+  "dsPropInlineSelectFramed": "Para un panel en vez de una tabla: se ve como una fila de propiedades.",
   "dsPropSortableAttributes": "Atributos ARIA que SortableItem da a su contenido.",
   "dsPropSortableListeners": "Eventos de puntero y teclado que SortableItem da a su contenido.",
   "dsPropSortableHandleDisabled": "Atenúa el asa y la bloquea.",
@@ -6885,8 +6885,7 @@
   "dsPropInlineInvalidMessage": "Se muestra bajo el campo cuando parse devuelve null.",
   "dsPropInlineInputPlaceholder": "Un ejemplo del formato, dentro del campo abierto.",
   "dsPropInlineInputMode": "Teclado que se muestra en el móvil.",
-  "dsPropInlineMinWidth": "Ancho del campo abierto cuando la columna es más estrecha.",
-  "dsPropInlineFramed": "Para un panel en vez de una tabla: el error ocupa su propia línea.",
+  "dsPropInlineFramed": "Para un panel en vez de una tabla: se ve como una fila de propiedades y el error ocupa su propia línea.",
   "dsRuleDateNone": "Di qué significa no poner fecha",
   "dsRuleDateNoneWhy": "Una fecha vacía puede ser un olvido o una decisión. Solo un nombre las distingue.",
   "dsRuleDateNoneDo": "nullOption, con su nombre.",
@@ -7236,7 +7235,7 @@
   "dsDocSidePanelEditorUsage": "Úsalo para una ficha con varios campos. Para una decisión usa Modal. Si la ficha tiene vistas propias, dale una página.",
   "dsDocEmptyStateUsage": "Úsalo en lugar de una lista sin filas. Nombra lo que falta: «Sin usuarios», nunca «Nada que mostrar». Si todavía no hay nada, ofrece crearlo; si un filtro lo esconde todo, Borrar filtros. Si el contenido no se ha podido cargar usa LoadFailure.",
   "dsDocSkeletonUsage": "Úsalo para listas y fichas. Si no hay forma que copiar usa Spinner, y si la carga falla LoadFailure.",
-  "dsDocTooltipUsage": "Úsalo para algo de lo que se puede prescindir. IconButton ya muestra su nombre y ShortcutTooltip añade el atajo. Para una explicación, usa InfoHint.",
+  "dsDocTooltipUsage": "Úsalo para algo de lo que se puede prescindir. IconButton ya muestra su nombre y ShortcutTooltip añade el atajo. Para una explicación, usa InfoHint. Un texto que cabe entero no lo necesita.",
   "dsDocToastUsage": "Nombra la acción en el título, y añade Deshacer solo si de verdad se puede deshacer. Para un fallo que la persona tiene que arreglar usa ContextualError, para un mensaje que tiene que quedarse Alert, y para preguntar antes de la acción AlertModal.",
   "dsDocPageSectionUsage": "Úsala para dividir una página o una ficha. Con prominent es una sección de la página; sin él, un grupo menor dentro de otra. Para ajustes usa AnnotatedSection, y para algo independiente, Surface.",
   "dsDocSurfaceUsage": "Úsala para un objeto delimitado, como una tarjeta en una cuadrícula. Para listas de filas usa PageSection. Las tablas van abiertas en la página. Cuando la caja es un enlace o un botón, dale surfaceVariants.",
@@ -7769,5 +7768,9 @@
   "translationTypeSchedule": "Actividad",
   "translationTypeSponsorActivity": "Actividad de empresa",
   "translationTypeSponsorPage": "Instrucciones para empresas",
-  "translationsTitle": "Traducciones"
+  "translationsTitle": "Traducciones",
+  "dsRuleCellStates": "Una celda dibuja sus estados en su propia caja",
+  "dsRuleCellStatesWhy": "La fila ya se tiñe bajo el puntero, así que la celda solo añade una línea. Abierto, el campo llena la celda y el texto sigue donde estaba.",
+  "dsRuleCellStatesDo": "Una línea alrededor de toda la celda, que se puede pulsar entera.",
+  "dsRuleCellStatesDont": "Una píldora de color dentro de la fila teñida: dos avisos para un clic."
 }
