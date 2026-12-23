@@ -414,6 +414,7 @@ export function InlineSelectCell({
   labelForOption,
   renderValue,
   emptyLabel,
+  required = false,
   fieldLabel,
   errorMessage,
   errorTitle,
@@ -432,6 +433,8 @@ export function InlineSelectCell({
   renderValue?: (value: string) => React.ReactNode;
   /** The empty choice saves `null`. */
   emptyLabel?: string;
+  /** `emptyLabel` only names a blank value: once there is one, it cannot be cleared. */
+  required?: boolean;
   onSave: (next: string | null) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
@@ -452,7 +455,7 @@ export function InlineSelectCell({
 
   return (
     <Select
-      value={value ?? NO_VALUE}
+      value={value ?? (required ? "" : NO_VALUE)}
       open={open}
       onOpenChange={(next) => {
         if (!saving) setOpen(next);
@@ -483,7 +486,9 @@ export function InlineSelectCell({
         </SelectValue>
       </SelectTrigger>
       <SelectContent attached={framed} sideOffset={cellListOffset(trigger.current)}>
-        {emptyLabel !== undefined && <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>}
+        {emptyLabel !== undefined && !required && (
+          <SelectItem value={NO_VALUE}>{emptyLabel}</SelectItem>
+        )}
         {options.map((option) => (
           <SelectItem key={option} value={option}>
             {labelForOption(option)}

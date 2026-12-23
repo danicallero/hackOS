@@ -7,6 +7,8 @@ import { requireAuth, requireCapability } from "../../../lib/capabilities.js";
 import { assertFixtureSubjectScope } from "../../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { rsvpItemSchema } from "../../rsvps/routes.js";
+import { getRsvps } from "../../rsvps/service.js";
 import { getMealPlan, replaceMealPlan } from "../meal-plan.js";
 
 /** #933: self-service edits are not audited; staff corrections are. */
@@ -99,14 +101,17 @@ export function registerMealPlanRoutes(app: FastifyInstance): void {
         params: userParams,
         summary: "Get a user's meal plan",
         description:
-          "Staff view of a user's meal plan, same shape as GET /api/me/meal-plan. " +
+          "Staff view of a user's meal plan, same shape as GET /api/me/meal-plan plus `rsvps`: every " +
+          "RSVP offered to the user, meals or not, as in GET /api/me/rsvps (`unsure` kept apart from " +
+          "unanswered) and named in the reader's language. " +
           "403 `meal_plan_not_eligible` when the user is a participant or has no attendance kind.",
-        response: { 200: mealPlanResponseSchema },
+        response: { 200: mealPlanResponseSchema.extend({ rsvps: z.array(rsvpItemSchema) }) },
       },
     },
     async (req) => {
       await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
-      return getMealPlan(pool, req.params.id);
+      const plan = await getMealPlan(pool, req.params.id);
+      return { ...plan, rsvps: await getRsvps(pool, req.params.id, req.userId as number) };
     },
   );
 

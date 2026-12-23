@@ -46,9 +46,11 @@ import { RevokeCertificateDialog } from "./revoke-certificate-dialog";
 /** #1083: download issues the document the first time and then always returns that stored copy. */
 export function CertificatesPanel({
   staffUserId,
+  namedBy,
   onChanged,
 }: {
   staffUserId?: number;
+  namedBy?: React.ComponentProps<typeof PageSection>["namedBy"];
   onChanged?: () => void;
 }) {
   const { t, language } = useLocale();
@@ -386,7 +388,7 @@ export function CertificatesPanel({
                   <FieldError id="certificate-override-error">{t("fieldRequired")}</FieldError>
                 )}
               </div>
-              <div className="@lg:pt-5.5">
+              <div className="@lg:pt-7">
                 <SubmitButton
                   variant="outline"
                   pending={pending === "approve"}
@@ -414,7 +416,7 @@ export function CertificatesPanel({
   return (
     <>
       {staff ? (
-        <PageSection prominent title={t("certificates")}>
+        <PageSection prominent title={t("certificates")} namedBy={namedBy}>
           {body}
         </PageSection>
       ) : (
