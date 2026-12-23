@@ -4,7 +4,6 @@ import type { MultipartFile } from "@fastify/multipart";
 import { CAMPAIGN_VIDEO_MAX_MB, type CampaignAsset } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import sharp from "sharp";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { isMp4, Mp4Reader } from "../../lib/mp4.js";
 import {
@@ -26,6 +25,7 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from "../../runtime/errors.js";
+import { withoutMetadata } from "./image-metadata.js";
 
 const VIDEO_MAX_BYTES = CAMPAIGN_VIDEO_MAX_MB * 1024 * 1024;
 /** Enough for the whole `ftyp` box of an MP4. */
@@ -70,25 +70,36 @@ async function takeHead(chunks: AsyncGenerator<Buffer>): Promise<Buffer> {
   return Buffer.concat(taken);
 }
 
+async function* upTo(
+  maxBytes: number,
+  head: Buffer,
+  rest: AsyncIterable<Buffer>,
+): AsyncGenerator<Buffer> {
+  let received = 0;
+  const count = (chunk: Buffer) => {
+    received += chunk.length;
+    if (received > maxBytes) throw new FileTooLargeError(maxBytes);
+    return chunk;
+  };
+  yield count(head);
+  for await (const chunk of rest) yield count(chunk);
+}
+
+/** Of the stored bytes, which are not the received ones when an image is cleaned. */
 interface Measured {
   sizeBytes: number;
   hash: Hash;
 }
 
 async function* measuring(
-  head: Buffer,
-  rest: AsyncIterable<Buffer>,
-  maxBytes: number,
+  chunks: AsyncIterable<Buffer>,
   measured: Measured,
 ): AsyncGenerator<Buffer> {
-  const measure = (chunk: Buffer) => {
+  for await (const chunk of chunks) {
     measured.sizeBytes += chunk.length;
-    if (measured.sizeBytes > maxBytes) throw new FileTooLargeError(maxBytes);
     measured.hash.update(chunk);
-    return chunk;
-  };
-  yield measure(head);
-  for await (const chunk of rest) yield measure(chunk);
+    yield chunk;
+  }
 }
 
 type Contents = Pick<FileFacts, "width" | "height" | "durationMs">;
@@ -101,16 +112,13 @@ type Receive = (
 const receiveImage: Receive = async (chunks, stage) => {
   const parts: Buffer[] = [];
   for await (const chunk of chunks) parts.push(chunk);
-  const bytes = Buffer.concat(parts);
-  const { autoOrient } = await sharp(bytes)
-    .metadata()
-    .catch(() => {
-      throw unsupported();
-    });
+  const { bytes, width, height } = await withoutMetadata(Buffer.concat(parts)).catch(() => {
+    throw unsupported();
+  });
   async function* whole() {
     yield bytes;
   }
-  return { contents: { ...autoOrient, durationMs: null }, staged: await stage(whole()) };
+  return { contents: { width, height, durationMs: null }, staged: await stage(whole()) };
 };
 
 const receiveVideo: Receive = async (chunks, stage) => {
@@ -165,9 +173,8 @@ async function receive(file: MultipartFile, storageKey: string): Promise<Receive
   const head = await takeHead(rest);
   const { kind, mimeType, extension, maxBytes, receive: receiveContents } = typeOf(head);
   const measured: Measured = { sizeBytes: 0, hash: createHash("sha256") };
-  const { contents, staged } = await receiveContents(
-    measuring(head, rest, maxBytes, measured),
-    (chunks) => stageObject(storageKey, mimeType, chunks),
+  const { contents, staged } = await receiveContents(upTo(maxBytes, head, rest), (chunks) =>
+    stageObject(storageKey, mimeType, measuring(chunks, measured)),
   );
   const stem = safeFileStem(file.filename ?? "", /\.[a-z][a-z0-9]{0,4}$/i) || kind;
   return {
