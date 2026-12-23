@@ -10,12 +10,13 @@ import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { BARE_FIELD, ChoiceRow, FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
+import { Form, FormField } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
@@ -106,24 +107,28 @@ function RuleSelectField({
   options: readonly { value: string; label: string }[];
   emptyLabel?: string;
 }) {
+  const { t } = useLocale();
+  const id = `grant-rule-${name}`;
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
+      render={({ field, fieldState }) => (
+        <FieldRow
+          id={id}
+          label={label}
+          required={!emptyLabel}
+          error={fieldState.error ? t("fieldRequired") : undefined}
+        >
           <Select
             value={emptyLabel && field.value === "" ? EMPTY_VALUE : field.value}
             onValueChange={(value) =>
               field.onChange(emptyLabel && value === EMPTY_VALUE ? "" : value)
             }
           >
-            <FormControl>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-            </FormControl>
+            <SelectTrigger id={id} className={BARE_FIELD}>
+              <SelectValue placeholder={t("selectPlaceholder")} />
+            </SelectTrigger>
             <SelectContent>
               {emptyLabel && <SelectItem value={EMPTY_VALUE}>{emptyLabel}</SelectItem>}
               {options.map((option) => (
@@ -133,7 +138,7 @@ function RuleSelectField({
               ))}
             </SelectContent>
           </Select>
-        </FormItem>
+        </FieldRow>
       )}
     />
   );
@@ -278,11 +283,9 @@ export function GrantRulesPanel({
   return (
     <div className="space-y-4">
       {!disabled && (
-        <div className="flex justify-end">
-          <Button onClick={openCreate}>
-            <PlusIcon aria-hidden="true" /> {t("newGrantRule")}
-          </Button>
-        </div>
+        <Button onClick={openCreate}>
+          <PlusIcon aria-hidden="true" /> {t("createGrantRule")}
+        </Button>
       )}
 
       <div>
@@ -303,7 +306,7 @@ export function GrantRulesPanel({
         ) : rules.length === 0 ? (
           <EmptyState art="shield" title={t("noGrantRulesYetTitle")} />
         ) : (
-          <ul className="divide-border/60 border-border/60 divide-y border-y">
+          <ul className="divide-border border-border divide-y border-y">
             {rules.map((rule) => (
               <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <PlainButton
@@ -313,7 +316,7 @@ export function GrantRulesPanel({
                   onClick={() => openEdit(rule)}
                 >
                   <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <p className="truncate type-meta">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
                     {scopedRole ? "" : `, ${rule.roleName}`}
                     {rule.enterpriseName ? `, ${rule.enterpriseName}` : ""}
@@ -328,7 +331,7 @@ export function GrantRulesPanel({
                     />
                     <IconButton
                       variant="ghost"
-                      className="text-muted-foreground hover:text-destructive"
+                      size="icon-xs"
                       onClick={() => setDeleteTarget(rule)}
                       label={t("deleteGrantRuleAria", {
                         role: rule.roleName,
@@ -347,97 +350,91 @@ export function GrantRulesPanel({
 
       <SidePanelEditor
         open={modalOpen}
-        onOpenChange={(open) => {
-          if (!form.formState.isSubmitting) setModalOpen(open);
-        }}
+        pending={form.formState.isSubmitting}
+        dirty={form.formState.isDirty}
+        onOpenChange={setModalOpen}
         icon={LightningIcon}
-        title={editing ? t("grantRulesTitle") : t("newGrantRule")}
+        title={t(editing ? "editGrantRule" : "createGrantRule")}
         footer={
-          <>
-            <Button
-              variant="outline"
-              disabled={form.formState.isSubmitting}
-              onClick={() => setModalOpen(false)}
-            >
-              {t("cancel")}
-            </Button>
-            <SubmitButton form="grant-rule-form" pending={form.formState.isSubmitting}>
-              {editing ? t("save") : t("createGrantRule")}
-            </SubmitButton>
-          </>
+          <SubmitButton form="grant-rule-form" pending={form.formState.isSubmitting}>
+            {editing ? t("save") : t("createGrantRule")}
+          </SubmitButton>
         }
       >
         <Form {...form}>
           <form
+            noValidate
             id="grant-rule-form"
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
           >
-            <RuleSelectField
-              control={form.control}
-              name="triggerMode"
-              label={t("grantRuleTriggerModeLabel")}
-              options={[
-                { value: "event", label: t("grantRuleTriggerModeEvent") },
-                { value: "role", label: t("grantRuleTriggerModeRole") },
-              ]}
-            />
-            {form.watch("triggerMode") === "event" ? (
+            <RowGroup>
               <RuleSelectField
                 control={form.control}
-                name="triggerEvent"
-                label={t("grantRuleTriggerLabel")}
-                options={ALL_TRIGGER_EVENTS.map((event) => ({
-                  value: event,
-                  label: triggerEventLabel(event, t),
-                }))}
+                name="triggerMode"
+                label={t("grantRuleTriggerModeLabel")}
+                options={[
+                  { value: "event", label: t("grantRuleTriggerModeEvent") },
+                  { value: "role", label: t("grantRuleTriggerModeRole") },
+                ]}
               />
-            ) : (
-              <RuleSelectField
-                control={form.control}
-                name="sourceRoleId"
-                label={t("grantRuleSourceRoleLabel")}
-                options={namedOptions(sourceRoleOptions)}
-              />
-            )}
-            <RuleSelectField
-              control={form.control}
-              name="action"
-              label={t("grantRuleActionLabel")}
-              options={[
-                { value: "grant", label: t("grantActionGrant") },
-                { value: "revoke", label: t("grantActionRevoke") },
-              ]}
-            />
-            {!scopedRole && (
-              <RuleSelectField
-                control={form.control}
-                name="roleId"
-                label={t("grantRuleRoleLabel")}
-                options={namedOptions(assignableRoles)}
-              />
-            )}
-            {form.watch("triggerMode") === "event" && (
-              <RuleSelectField
-                control={form.control}
-                name="enterpriseId"
-                label={t("grantRuleEnterpriseLabel")}
-                emptyLabel={t("anyEnterpriseOption")}
-                options={namedOptions(enterprises)}
-              />
-            )}
-            <FormField
-              control={form.control}
-              name="enabled"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("grantRuleEnabledLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </FormItem>
+              {form.watch("triggerMode") === "event" ? (
+                <RuleSelectField
+                  control={form.control}
+                  name="triggerEvent"
+                  label={t("grantRuleTriggerLabel")}
+                  options={ALL_TRIGGER_EVENTS.map((event) => ({
+                    value: event,
+                    label: triggerEventLabel(event, t),
+                  }))}
+                />
+              ) : (
+                <RuleSelectField
+                  control={form.control}
+                  name="sourceRoleId"
+                  label={t("grantRuleSourceRoleLabel")}
+                  options={namedOptions(sourceRoleOptions)}
+                />
               )}
-            />
+              <RuleSelectField
+                control={form.control}
+                name="action"
+                label={t("grantRuleActionLabel")}
+                options={[
+                  { value: "grant", label: t("grantActionGrant") },
+                  { value: "revoke", label: t("grantActionRevoke") },
+                ]}
+              />
+              {!scopedRole && (
+                <RuleSelectField
+                  control={form.control}
+                  name="roleId"
+                  label={t("grantRuleRoleLabel")}
+                  options={namedOptions(assignableRoles)}
+                />
+              )}
+              {form.watch("triggerMode") === "event" && (
+                <RuleSelectField
+                  control={form.control}
+                  name="enterpriseId"
+                  label={t("grantRuleEnterpriseLabel")}
+                  emptyLabel={t("anyEnterpriseOption")}
+                  options={namedOptions(enterprises)}
+                />
+              )}
+              <FormField
+                control={form.control}
+                name="enabled"
+                render={({ field }) => (
+                  <ChoiceRow
+                    type="checkbox"
+                    label={t("grantRuleEnabledLabel")}
+                    checked={field.value}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                  />
+                )}
+              />
+            </RowGroup>
           </form>
         </Form>
       </SidePanelEditor>

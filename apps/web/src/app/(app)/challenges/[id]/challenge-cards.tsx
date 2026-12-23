@@ -1,64 +1,47 @@
 "use client";
 
 import type { I18nText, Question } from "@hackos/shared/questions";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
+import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
-import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { MultilingualInput } from "@/components/common/multilingual-input";
+import { PageRow, RowList } from "@/components/common/page-section";
 import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TranslateButton } from "@/components/common/translation-review";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import {
-  MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
   PrizeBuilder,
 } from "@/components/forms/questionnaire-builder";
 import { ProjectPicker } from "@/components/projects/project-picker";
-import { TrackTiming } from "@/components/projects/track-timing";
 import {
   asPrizes as asChallengePrizes,
   ChallengeContent,
 } from "@/components/public/challenge-view";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
-import {
-  asI18n,
-  type Challenge,
-  isScheduled,
-  type Prize,
-  textForDisplay,
-  trimmedI18n,
-} from "@/lib/challenges";
-import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
+import { asI18n, type Challenge, type Prize, textForDisplay, trimmedI18n } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
@@ -67,34 +50,52 @@ import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
-import { MandatoryField } from "../mandatory-field";
 import { ChallengeQueueSection, ChallengeReviewsSection } from "./challenge-judging-record";
 import { ChallengePreview } from "./challenge-preview";
+import { ChallengeProperties } from "./challenge-properties";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
 
-const optionalPositiveInt = z
-  .string()
-  .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) > 0), "Must be a positive number");
+const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners"] as const;
+const CHALLENGE_TAB_ALIASES = {
+  prizes: "content",
+  history: "content",
+  publish: "content",
+} as const;
 
-const editSchema = z.object({
-  maxInWaitingArea: optionalPositiveInt,
-  visibility: z.enum(["visible", "hidden"]),
-  availableFrom: z.string(),
-  mandatory: z.boolean(),
-});
-type EditValues = z.infer<typeof editSchema>;
-const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-(--page-section-gap)";
-const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
-const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
-
-function toFormValues(challenge: Challenge): EditValues {
+/** An untouched field follows the record, so saving a property keeps what is typed elsewhere. */
+function useDraft<T>(saved: T) {
+  const [edit, setEdit] = useState<T | null>(null);
   return {
-    maxInWaitingArea:
-      challenge.max_in_waiting_area != null ? String(challenge.max_in_waiting_area) : "",
-    visibility: challenge.visibility,
-    availableFrom: toDatetimeLocal(challenge.available_from),
-    mandatory: challenge.mandatory ?? false,
+    value: edit ?? saved,
+    set: setEdit,
+    reset: () => setEdit(null),
+    dirty: edit !== null && JSON.stringify(edit) !== JSON.stringify(saved),
+  };
+}
+
+function useChallengeDrafts(challenge: Challenge) {
+  const saved = useMemo(
+    () => ({
+      description: asI18n(
+        challenge.description_i18n ?? challenge.description,
+        textForDisplay(challenge.description),
+      ),
+      criteria: asI18n(
+        challenge.criteria_i18n ?? challenge.criteria,
+        textForDisplay(challenge.criteria),
+      ),
+      prizes: asPrizes(challenge.prizes),
+      questions: asQuestions(challenge.judging_panel_criteria),
+    }),
+    [challenge],
+  );
+  return {
+    description: useDraft<I18nText>(saved.description),
+    criteria: useDraft<I18nText>(saved.criteria),
+    prizes: useDraft(saved.prizes),
+    questions: useDraft(saved.questions),
+    observations: useDraft(challenge.observations ?? ""),
   };
 }
 
@@ -113,7 +114,6 @@ export function EditCard({
   showJudgingRecord,
   onSaved,
   renderHeader,
-  aside,
 }: {
   challenge: Challenge;
   /** H40, H46 */
@@ -123,7 +123,6 @@ export function EditCard({
     preview: React.ReactNode;
     menuItems: React.ReactNode;
   }) => React.ReactNode;
-  aside?: React.ReactNode;
   canAdmin: boolean;
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
@@ -132,6 +131,7 @@ export function EditCard({
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [enrolling, setEnrolling] = useState<"add" | "remove" | null>(null);
   const { tab: requestedTab, hrefFor } = useUrlTab({
     values: CHALLENGE_TABS,
     defaultValue: "content",
@@ -143,142 +143,83 @@ export function EditCard({
     ((requestedTab === "queue" || requestedTab === "reviews") && !showJudgingRecord);
   const tab = hiddenTab ? "content" : requestedTab;
   const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
-  const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
-  const [questions, setQuestions] = useState<Question[]>(
-    asQuestions(challenge.judging_panel_criteria),
+  const drafts = useChallengeDrafts(challenge);
+  const { description, criteria, prizes, questions, observations } = drafts;
+  const [saving, setSaving] = useState(false);
+  const { saveError, failSave, clearSaveError } = useSaveError(
+    JSON.stringify(Object.values(drafts).map((draft) => draft.value)),
   );
-  const [titleI18n, setTitleI18n] = useState<I18nText>(
-    asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)),
-  );
-  const [descriptionI18n, setDescriptionI18n] = useState<I18nText>(
-    asI18n(
-      challenge.description_i18n ?? challenge.description,
-      textForDisplay(challenge.description),
-    ),
-  );
-  const [criteriaI18n, setCriteriaI18n] = useState<I18nText>(
-    asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
-  );
-  const [observations, setObservations] = useState(challenge.observations ?? "");
-  const form = useForm<EditValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(editSchema),
-    defaultValues: toFormValues(challenge),
-  });
-  const [scheduledPublish, setScheduledPublish] = useState(
-    challenge.visibility === "hidden" && Boolean(challenge.available_from),
-  );
-  const { reset } = form;
-  const _visibility = form.watch("visibility");
+  const discard = () => {
+    for (const draft of Object.values(drafts)) draft.reset();
+  };
 
-  const resetEdits = useCallback(() => {
-    reset(toFormValues(challenge));
-    setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
-    setPrizes(asPrizes(challenge.prizes));
-    setObservations(challenge.observations ?? "");
-    setQuestions(asQuestions(challenge.judging_panel_criteria));
-    setTitleI18n(asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)));
-    setDescriptionI18n(
-      asI18n(
-        challenge.description_i18n ?? challenge.description,
-        textForDisplay(challenge.description),
-      ),
-    );
-    setCriteriaI18n(
-      asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
-    );
-  }, [challenge, reset]);
-  useEffect(resetEdits, [resetEdits]);
-
-  async function onSubmit(values: EditValues) {
-    const canEditGeneral = canAdmin || challenge.visibility !== "visible";
-    if (!hasI18nText(titleI18n)) {
-      toast.error(t("challengeTitleRequired"), t("toastSaveChallenge"));
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (overLimit(observations.value, NOTES_MAX)) {
+      failSave(t("challengeNotesTooLong"));
       return;
     }
+    clearSaveError();
+    setSaving(true);
     try {
-      const originalQuestions = asQuestions(challenge.judging_panel_criteria);
-      const questionsChanged = JSON.stringify(questions) !== JSON.stringify(originalQuestions);
       await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
-        ...(canEditGeneral
-          ? {
-              titleI18n: trimmedI18n(titleI18n),
-              ...(hasI18nText(descriptionI18n)
-                ? { descriptionI18n: trimmedI18n(descriptionI18n) }
-                : { description: "", descriptionI18n: null }),
-              ...(hasI18nText(criteriaI18n)
-                ? { criteriaI18n: trimmedI18n(criteriaI18n) }
-                : { criteria: null, criteriaI18n: null }),
-              prizes: normalizePrizes(prizes),
-            }
-          : {}),
-        observations,
+        ...(description.dirty &&
+          (hasI18nText(description.value)
+            ? { descriptionI18n: trimmedI18n(description.value) }
+            : { description: "", descriptionI18n: null })),
+        ...(criteria.dirty &&
+          (hasI18nText(criteria.value)
+            ? { criteriaI18n: trimmedI18n(criteria.value) }
+            : { criteria: null, criteriaI18n: null })),
+        ...(prizes.dirty && { prizes: normalizePrizes(prizes.value) }),
+        ...(observations.dirty && { observations: observations.value }),
         // The API rejects any patch that touches the criteria once judging has started (H44, #423).
-        ...(questionsChanged ? { judgingPanelCriteria: normalizeQuestions(questions) } : {}),
-        maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
-        ...(canAdmin
-          ? {
-              visibility: values.visibility,
-              availableFrom: fromDatetimeLocal(values.availableFrom),
-              mandatory: values.mandatory,
-            }
-          : {}),
+        ...(questions.dirty && { judgingPanelCriteria: normalizeQuestions(questions.value) }),
       });
       await onSaved();
+      discard();
       toast.success(t("challengeUpdated"), { compactTitle: t("toastSaveChallenge") });
     } catch (err) {
-      toast.error(errorText(err, t, t("checkBuilderFields")), t("toastSaveChallenge"));
+      failSave(errorText(err, t, t("checkBuilderFields")));
+    } finally {
+      setSaving(false);
     }
   }
 
   const contentTexts = (content: object) => reviewTextsOf(content, t);
   function applyTexts(approved: ReviewedText[]) {
     const next = applyReviewedTexts(
-      { title: titleI18n, description: descriptionI18n, criteria: criteriaI18n },
+      { description: description.value, criteria: criteria.value },
       approved,
     );
-    setTitleI18n(next.title);
-    setDescriptionI18n(next.description);
-    setCriteriaI18n(next.criteria);
+    description.set(next.description);
+    criteria.set(next.criteria);
   }
 
   const generalDisabled = !canAdmin && challenge.visibility === "visible";
-  const initial = (i18n: unknown, plain: unknown) =>
-    JSON.stringify(asI18n(i18n ?? plain, textForDisplay(plain as never)));
-  const { dirtyFields } = form.formState;
+  const title = asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title));
   const dirtyTabs = {
-    content:
-      JSON.stringify(titleI18n) !== initial(challenge.title_i18n, challenge.title) ||
-      JSON.stringify(descriptionI18n) !==
-        initial(challenge.description_i18n, challenge.description) ||
-      JSON.stringify(criteriaI18n) !== initial(challenge.criteria_i18n, challenge.criteria) ||
-      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)) ||
-      observations !== (challenge.observations ?? ""),
-    judging:
-      Boolean(dirtyFields.maxInWaitingArea) ||
-      JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria)),
-    publish: Boolean(dirtyFields.visibility || dirtyFields.availableFrom || dirtyFields.mandatory),
+    content: description.dirty || criteria.dirty || prizes.dirty || observations.dirty,
+    judging: questions.dirty,
   };
-  const hasUnsavedChanges =
-    form.formState.isDirty || dirtyTabs.content || dirtyTabs.judging || dirtyTabs.publish;
+  useUnsavedChangesGuard(dirtyTabs.content || dirtyTabs.judging);
 
   const notes = (
     <NotesField
       id="challenge-observations"
       label={t("challengeObservations")}
-      value={observations}
-      onChange={setObservations}
+      value={observations.value}
+      onChange={observations.set}
     />
   );
 
   const preview = challenge.enterprise && (
     <ChallengePreview
       enterprise={challenge.enterprise}
-      title={titleI18n}
-      description={descriptionI18n}
-      criteria={criteriaI18n}
-      prizes={normalizePrizes(prizes) ?? []}
+      title={title}
+      description={description.value}
+      criteria={criteria.value}
+      prizes={normalizePrizes(prizes.value) ?? []}
     />
   );
 
@@ -295,39 +236,65 @@ export function EditCard({
             ]
           : []),
         ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
-        { value: "publish" as const, label: t("publishTabLabel"), unsaved: dirtyTabs.publish },
       ].map(({ value, ...item }) => ({ ...item, href: hrefFor(value), current: tab === value }))}
     />
   );
 
   const menuItems = canAdmin && (
-    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-      <TrashIcon aria-hidden="true" />
-      {t("deleteChallenge")}
-    </DropdownMenuItem>
+    <>
+      <DropdownMenuItem onSelect={() => setEnrolling("add")}>
+        <PlusIcon aria-hidden="true" />
+        {t("bulkAddAllProjects")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setEnrolling("remove")}>
+        <MinusIcon aria-hidden="true" />
+        {t("bulkRemoveAllProjects")}
+      </DropdownMenuItem>
+      <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+        <TrashIcon aria-hidden="true" />
+        {t("deleteChallenge")}
+      </DropdownMenuItem>
+    </>
+  );
+  const history = (
+    <VersionHistory
+      challengeId={challenge.id}
+      challengeName={textForDisplay(challenge.title, language)}
+      onRestored={async () => {
+        await onSaved();
+        discard();
+      }}
+    />
   );
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <RecordLayout
-          wide
-          header={renderHeader({ preview, menuItems })}
-          views={views}
-          aside={aside}
-        >
+    <>
+      <RecordLayout
+        wide
+        header={renderHeader({ preview, menuItems })}
+        views={views}
+        aside={
+          <ChallengeProperties
+            challenge={challenge}
+            canAdmin={canAdmin}
+            canEditTiming={canEditTiming}
+            onSaved={onSaved}
+          />
+        }
+      >
+        <form noValidate onSubmit={(event) => void onSubmit(event)}>
           {tab === "content" && (
             <div>
               {generalDisabled ? (
                 <div className="space-y-(--page-section-gap) py-6">
-                  <Alert>
-                    <InfoIcon aria-hidden="true" />
-                    <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
-                  </Alert>
+                  <div className="flex items-start gap-3">
+                    <Alert className="min-w-0 flex-1">{t("publicContentFrozenDesc")}</Alert>
+                    {history}
+                  </div>
                   <ChallengeContent
-                    description={textForDisplay(descriptionI18n, language)}
-                    criteria={textForDisplay(criteriaI18n, language)}
-                    prizes={asChallengePrizes(prizes)}
+                    description={textForDisplay(description.value, language)}
+                    criteria={textForDisplay(criteria.value, language)}
+                    prizes={asChallengePrizes(prizes.value)}
                   />
                   {notes}
                 </div>
@@ -336,45 +303,40 @@ export function EditCard({
                   <EditorSection
                     title={t("challengeTextsTitle")}
                     action={
-                      <TranslateButton
-                        texts={contentTexts({
-                          title: titleI18n,
-                          description: descriptionI18n,
-                          criteria: criteriaI18n,
-                        })}
-                        onApply={applyTexts}
-                      />
+                      <>
+                        <TranslateButton
+                          texts={contentTexts({
+                            description: description.value,
+                            criteria: criteria.value,
+                          })}
+                          onApply={applyTexts}
+                        />
+                        {history}
+                      </>
                     }
                   >
                     <div className="space-y-(--page-section-gap)">
                       <MultilingualInput
-                        label={t("titleLabel")}
-                        value={titleI18n}
-                        onChange={setTitleI18n}
-                      />
-                      <MultilingualInput
                         label={t("descriptionLabel")}
-                        optional
                         textarea
-                        value={descriptionI18n}
-                        onChange={setDescriptionI18n}
+                        value={description.value}
+                        onChange={description.set}
                       />
                       <MultilingualInput
                         label={t("publicCriteria")}
                         hint={
                           <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
                         }
-                        optional
                         textarea
-                        value={criteriaI18n}
-                        onChange={setCriteriaI18n}
+                        value={criteria.value}
+                        onChange={criteria.set}
                       />
                     </div>
                     {notes}
                   </EditorSection>
 
                   <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
-                    <PrizeBuilder value={prizes} onChange={setPrizes} />
+                    <PrizeBuilder value={prizes.value} onChange={prizes.set} />
                   </EditorSection>
                 </>
               )}
@@ -382,59 +344,11 @@ export function EditCard({
           )}
 
           {tab === "judging" && (
-            <div>
-              <JudgingPanelSection
-                title={titleI18n}
-                questions={questions}
-                onChange={setQuestions}
-              />
-              <EditorSection title={t("judgingTimingTitle")}>
-                <div className="grid gap-(--page-section-gap) sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-1">
-                      <p className="type-label">{t("presentationTimePerTeam")}</p>
-                      <InfoHint label={t("presentationTimePerTeam")}>
-                        {t("hintPresentationTime")}
-                      </InfoHint>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm tabular-nums">
-                        {t("judgingMinutes", {
-                          // 480 s is the queue's default for an unset track (H39).
-                          minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
-                        })}
-                      </span>
-                      {canEditTiming && (
-                        <TrackTiming iconOnly challengeId={challenge.id} onSaved={onSaved} />
-                      )}
-                    </div>
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name="maxInWaitingArea"
-                    render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center gap-1">
-                          <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
-                          <InfoHint label={t("waitingRoomCapacity")}>
-                            {t("hintWaitingCapacity")}
-                          </InfoHint>
-                        </div>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            min={0}
-                            value={field.value}
-                            onChange={(e) => field.onChange(e.target.value)}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </EditorSection>
-            </div>
+            <JudgingPanelSection
+              title={title}
+              questions={questions.value}
+              onChange={questions.set}
+            />
           )}
 
           {tab === "queue" && <ChallengeQueueSection challengeId={challenge.id} />}
@@ -448,80 +362,50 @@ export function EditCard({
             </div>
           )}
 
-          {tab === "publish" && (
-            <div>
-              {canAdmin ? (
-                <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-                  <div className="space-y-(--page-section-gap)">
-                    <PublicationFormFields
-                      id="challenge-publication"
-                      form={form}
-                      scheduled={scheduledPublish}
-                      setScheduled={setScheduledPublish}
-                    />
-                  </div>
-                </EditorSection>
-              ) : challenge.visibility === "hidden" ? (
-                <EditorSection title={t("publicationTitle")}>
-                  <RevealNotice challenge={challenge} />
-                </EditorSection>
-              ) : null}
-              {canAdmin && (
-                <EditorSection title={t("participationTitle")}>
-                  <MandatoryField control={form.control} />
-                  <BulkEnrollment challengeId={challenge.id} />
-                </EditorSection>
-              )}
-              <EditorSection
-                title={t("historyTabLabel")}
-                action={
-                  <VersionHistory
-                    challengeId={challenge.id}
-                    challengeName={textForDisplay(challenge.title, language)}
-                    onRestored={onSaved}
-                  />
-                }
-              >
-                {null}
-              </EditorSection>
-            </div>
+          {!ownsData && (
+            <ContextualSaveBar
+              dirty={dirtyTabs.content || dirtyTabs.judging}
+              pending={saving}
+              error={saveError}
+              onDiscard={discard}
+            />
           )}
-        </RecordLayout>
-        {!ownsData && (
-          <ContextualSaveBar
-            dirty={hasUnsavedChanges}
-            pending={form.formState.isSubmitting}
-            onDiscard={resetEdits}
-          />
-        )}
-        <AlertModal
-          open={deleteOpen}
-          onOpenChange={setDeleteOpen}
-          title={t("deleteChallengeConfirmTitle", {
-            name: textForDisplay(challenge.title, language),
-          })}
-          description={t("deleteChallengeConfirmDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("deleteChallenge")}
-          destructive
-          pending={deleting}
-          onConfirm={async () => {
-            setDeleting(true);
-            try {
-              await api.delete(`/api/challenges/${challenge.id}`);
-              toast.success(t("challengeDeleted"), { compactTitle: t("deleteChallenge") });
-              router.push("/challenges");
-            } catch (err) {
-              toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
-            } finally {
-              setDeleting(false);
-            }
-          }}
-        />
-      </form>
-    </Form>
+        </form>
+      </RecordLayout>
+      <BulkEnrollment
+        challengeId={challenge.id}
+        confirming={enrolling}
+        onClose={() => setEnrolling(null)}
+      />
+      <AlertModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t("deleteChallengeConfirmTitle", {
+          name: textForDisplay(challenge.title, language),
+        })}
+        description={t("deleteChallengeConfirmDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("deleteChallenge")}
+        destructive
+        pending={deleting}
+        onConfirm={async () => {
+          setDeleting(true);
+          try {
+            await api.delete(`/api/challenges/${challenge.id}`);
+            toast.success(t("challengeDeleted"), { compactTitle: t("deleteChallenge") });
+            router.push("/challenges");
+          } catch (err) {
+            toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
+    </>
   );
 }
+
+const NOTES_MAX = 5000;
 
 /** Never public, so editable after the reveal (H71). */
 function NotesField({
@@ -541,10 +425,12 @@ function NotesField({
       <Textarea
         id={id}
         rows={3}
-        maxLength={5000}
+        aria-invalid={overLimit(value, NOTES_MAX) || undefined}
+        aria-describedby={`${id}-count`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      <CharacterCount id={`${id}-count`} value={value} max={NOTES_MAX} />
     </div>
   );
 }
@@ -559,14 +445,21 @@ interface BulkChallengeResponse {
   alreadySkipped?: number;
 }
 
-function BulkEnrollment({ challengeId }: { challengeId: number }) {
+function BulkEnrollment({
+  challengeId,
+  confirming,
+  onClose,
+}: {
+  challengeId: number;
+  confirming: "add" | "remove" | null;
+  onClose: () => void;
+}) {
   const { t } = useLocale();
-  const [busy, setBusy] = useState<"add" | "remove" | null>(null);
-  const [confirming, setConfirming] = useState<"add" | "remove" | null>(null);
+  const [busy, setBusy] = useState(false);
   const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
 
   async function run(kind: "add" | "remove") {
-    setBusy(kind);
+    setBusy(true);
     try {
       const result = await api.post<BulkChallengeResponse>(
         `/api/challenges/${challengeId}/repos/bulk-${kind}`,
@@ -580,48 +473,27 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
     } catch (err) {
       toast.error(apiErrorText(err, t, t("bulkActionFailed")), t("toastChallengeEntries"));
     } finally {
-      setBusy(null);
-      setConfirming(null);
+      setBusy(false);
+      onClose();
     }
   }
 
   const confirmingRemove = confirmed === "remove";
 
+  if (!confirmed) return null;
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => setConfirming("add")}
-        >
-          {t("bulkAddAllProjects")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => setConfirming("remove")}
-        >
-          {t("bulkRemoveAllProjects")}
-        </Button>
-      </div>
-      {confirmed && (
-        <AlertModal
-          key={confirmKey}
-          open={confirmOpen}
-          onOpenChange={(open) => !open && busy === null && setConfirming(null)}
-          title={t(confirmingRemove ? "bulkRemoveQuestion" : "bulkAddQuestion")}
-          description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}
-          pending={busy !== null}
-          destructive={confirmingRemove}
-          onConfirm={() => void run(confirmed)}
-        />
-      )}
-    </>
+    <AlertModal
+      key={confirmKey}
+      open={confirmOpen}
+      onOpenChange={(open) => !open && !busy && onClose()}
+      title={t(confirmingRemove ? "bulkRemoveQuestion" : "bulkAddQuestion")}
+      description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
+      cancelLabel={t("cancel")}
+      confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}
+      pending={busy}
+      destructive={confirmingRemove}
+      onConfirm={() => void run(confirmed)}
+    />
   );
 }
 
@@ -636,6 +508,7 @@ interface Winner {
 function WinnersCard({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<number | null>(null);
 
   const {
     data,
@@ -666,6 +539,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
 
   async function removeWinner(rank: number) {
     setBusy(true);
+    setRemoving(rank);
     try {
       await api.delete(`/api/challenges/${challengeId}/winners/${rank}`);
       toast.success(t("winnerRemoved"), { compactTitle: t("toastRemoveWinner") });
@@ -674,6 +548,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveWinner")), t("toastRemoveWinner"));
     } finally {
       setBusy(false);
+      setRemoving(null);
     }
   }
 
@@ -690,28 +565,33 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
           {winners.length === 0 ? (
             <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
-            <ul className="divide-border divide-y">
+            <RowList>
               {winners.map((winner) => (
-                <li key={winner.rank} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="flex items-center gap-3">
+                <PageRow
+                  key={winner.rank}
+                  href={null}
+                  leading={
                     <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
                       {t("rankLabel", { rank: winner.rank })}
                     </StatusBadge>
-                    <span className="font-medium">{winner.repoName}</span>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => removeWinner(winner.rank)}
-                    loading={busy}
-                  >
-                    <TrashIcon aria-hidden="true" className="size-4" />
-                    {t("remove")}
-                  </Button>
-                </li>
+                  }
+                  title={winner.repoName}
+                  actions={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => removeWinner(winner.rank)}
+                      loading={removing === winner.rank}
+                    >
+                      <TrashIcon aria-hidden="true" className="size-4" />
+                      {t("toastRemoveWinner")}
+                      <span className="sr-only">: {winner.repoName}</span>
+                    </Button>
+                  }
+                />
               ))}
-            </ul>
+            </RowList>
           )}
 
           <div>
@@ -747,17 +627,4 @@ function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
   );
   if (canAdmin) return true;
   return (winners.data?.winners.length ?? 0) > 0 || (submitted.data ?? 0) > 0;
-}
-
-/** H45 */
-function RevealNotice({ challenge }: { challenge: Challenge }) {
-  const { t, language } = useLocale();
-  const scheduled = isScheduled(challenge.available_from) && challenge.available_from;
-  return (
-    <p className="text-sm">
-      {scheduled
-        ? `${t("dataStatusScheduled")}: ${formatEventDate(scheduled, language, "dateTime")}`
-        : t("challengeRevealedByOrganisation")}
-    </p>
-  );
 }

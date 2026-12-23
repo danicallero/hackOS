@@ -1,21 +1,18 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useId } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
+import { MoreMenu } from "@/components/common/more-menu";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
+import { saveBlob } from "@/lib/download";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +26,7 @@ const TONE_BORDER: Record<PanelTone, string> = {
   info: "border-info/30",
 };
 
-export interface ChartPanelType {
+interface ChartPanelType {
   value: string;
   label: string;
 }
@@ -82,58 +79,49 @@ export function ChartPanel({
     >
       <div className={CHART_TITLE_ROW}>
         <div className="flex min-w-0 items-center gap-2">
-          <h3 id={titleId} className="truncate text-sm leading-5 font-semibold">
+          <h3 id={titleId} className="truncate type-subheading">
             {title}
           </h3>
           {state && <div className="shrink-0">{state}</div>}
         </div>
         {(canSwitch || canExport || canFilter) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                variant="ghost"
-                size="icon-xs"
-                label={t("chartOptionsFor", { title })}
-                className="-mr-1"
-              >
-                <DotsThreeIcon aria-hidden="true" weight="bold" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {canSwitch && types && (
-                <>
-                  <DropdownMenuLabel>{t("chartType")}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={type} onValueChange={onTypeChange}>
-                    {types.map((option) => (
-                      <DropdownMenuRadioItem key={option.value} value={option.value}>
-                        {option.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </>
-              )}
-              {canFilter && series && (
-                <>
-                  {canSwitch && <DropdownMenuSeparator />}
-                  <DropdownMenuLabel>{t("chartSeries")}</DropdownMenuLabel>
-                  {series.map((entry) => (
-                    <DropdownMenuCheckboxItem
-                      key={entry.name}
-                      checked={entry.shown}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={entry.toggle}
-                    >
-                      {entry.name}
-                    </DropdownMenuCheckboxItem>
+          <MoreMenu
+            variant="ghost"
+            size="icon-xs"
+            label={t("chartOptionsFor", { title })}
+            className="-mr-1"
+          >
+            {canSwitch && types && (
+              <>
+                <DropdownMenuLabel>{t("chartType")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={type} onValueChange={onTypeChange}>
+                  {types.map((option) => (
+                    <DropdownMenuRadioItem key={option.value} value={option.value}>
+                      {option.label}
+                    </DropdownMenuRadioItem>
                   ))}
-                </>
-              )}
-              {(canSwitch || canFilter) && canExport && <DropdownMenuSeparator />}
-              {canExport && (
-                <DropdownMenuItem onSelect={onExport}>{t("exportCsv")}</DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                </DropdownMenuRadioGroup>
+              </>
+            )}
+            {canFilter && series && (
+              <>
+                {canSwitch && <DropdownMenuSeparator />}
+                <DropdownMenuLabel>{t("chartSeries")}</DropdownMenuLabel>
+                {series.map((entry) => (
+                  <DropdownMenuCheckboxItem
+                    key={entry.name}
+                    checked={entry.shown}
+                    onSelect={(event) => event.preventDefault()}
+                    onCheckedChange={entry.toggle}
+                  >
+                    {entry.name}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </>
+            )}
+            {(canSwitch || canFilter) && canExport && <DropdownMenuSeparator />}
+            {canExport && <DropdownMenuItem onSelect={onExport}>{t("exportCsv")}</DropdownMenuItem>}
+          </MoreMenu>
         )}
       </div>
       {empty ? (
@@ -156,11 +144,8 @@ export function downloadChartCsv(
   const lines = rows.map((row) =>
     [...(withSeries ? [row.series ?? ""] : []), row.label, row.n].map(quote).join(","),
   );
-  const blob = new Blob([`\uFEFF${lines.join("\n")}\n`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${title.replace(/[\\/:*?"<>|]+/g, "-")}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveBlob(
+    new Blob([`\uFEFF${lines.join("\n")}\n`], { type: "text/csv;charset=utf-8" }),
+    `${title.replace(/[\\/:*?"<>|]+/g, "-")}.csv`,
+  );
 }

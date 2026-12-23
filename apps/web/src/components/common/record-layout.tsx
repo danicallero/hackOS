@@ -25,12 +25,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   const facts = Children.toArray(children).filter((fact) => fact !== "");
   if (facts.length === 0) return null;
   return (
-    <ul
-      className={cn(
-        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-meta leading-5",
-        className,
-      )}
-    >
+    <ul className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 type-meta", className)}>
       {facts.map((fact) => (
         <li
           key={isValidElement(fact) ? fact.key : String(fact)}

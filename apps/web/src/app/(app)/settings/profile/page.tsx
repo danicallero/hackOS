@@ -76,7 +76,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
         return <CertificatesPanel />;
       case "security":
         return (
-          <ul className="divide-y divide-border/60 border-y border-border/60">
+          <ul className="divide-y divide-border border-y border-border">
             <EmailRow />
             <PasswordRow />
             <GithubRow />
@@ -171,7 +171,7 @@ function ProfilePart({
       }
     >
       {title && (
-        <h3 id={id} className="font-semibold text-sm">
+        <h3 id={id} className="type-subheading">
           {title}
         </h3>
       )}

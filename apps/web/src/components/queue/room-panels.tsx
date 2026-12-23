@@ -5,11 +5,12 @@
 import { useEffect, useState } from "react";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { RoomAssignments } from "@/lib/queue";
-import { toast } from "@/lib/toast";
+import { showErrorToast, toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
 
 /**
@@ -36,6 +37,7 @@ export function AssignmentsEditor({
 
   const [enterpriseId, setEnterpriseId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [companyMissing, setCompanyMissing] = useState(false);
   const assignedEnterpriseId = assignments?.enterprise?.enterprise_id ?? 0;
 
   useEffect(() => {
@@ -47,19 +49,27 @@ export function AssignmentsEditor({
   return (
     <div className="space-y-(--page-section-gap)">
       <div className="space-y-2">
-        <Label id={`room-enterprise-label-${roomId}`}>{t("roomEnterpriseLabel")}</Label>
+        <Label id={`room-enterprise-label-${roomId}`} required={canPickEnterprise}>
+          {t("roomEnterpriseLabel")}
+        </Label>
         {canPickEnterprise ? (
           <EntityCombobox
             id={`room-enterprise-${roomId}`}
             options={enterprises}
             value={enterpriseId}
-            onChange={setEnterpriseId}
+            onChange={(value) => {
+              setEnterpriseId(value);
+              setCompanyMissing(false);
+            }}
             getId={(enterprise) => enterprise.id}
             getLabel={(enterprise) => enterprise.name}
             placeholder={t("noEnterpriseAssigned")}
             searchPlaceholder={t("searchEnterprisesPlaceholder")}
             emptyText={t("noMatchingResultsPeriod")}
             aria-labelledby={`room-enterprise-label-${roomId}`}
+            aria-required
+            aria-invalid={companyMissing || undefined}
+            aria-describedby={companyMissing ? `room-enterprise-error-${roomId}` : undefined}
             disabled={busy !== null}
           />
         ) : (
@@ -67,15 +77,24 @@ export function AssignmentsEditor({
             {assigned?.enterprise_name ?? t("noEnterpriseAssigned")}
           </p>
         )}
+        {companyMissing && (
+          <FieldError id={`room-enterprise-error-${roomId}`}>{t("companyRequired")}</FieldError>
+        )}
         <div className="flex flex-wrap gap-2">
           {canPickEnterprise && (
             <Button
               type="button"
               variant="outline"
               disabled={
-                busy !== null || !enterpriseId || Number(enterpriseId) === assignedEnterpriseId
+                busy !== null ||
+                (assignedEnterpriseId > 0 && Number(enterpriseId) === assignedEnterpriseId)
               }
               onClick={async () => {
+                if (!enterpriseId) {
+                  setCompanyMissing(true);
+                  document.getElementById(`room-enterprise-${roomId}`)?.focus();
+                  return;
+                }
                 setBusy("enterprise");
                 try {
                   await onSetEnterprise(Number(enterpriseId));
@@ -107,6 +126,15 @@ export function AssignmentsEditor({
                   await onClearEnterprise();
                   toast.success(t("enterpriseCleared"), {
                     compactTitle: t("toastUnassignCompany"),
+                    position: "bottom-center",
+                    // Leaving the company also stops the room serving its queue, which assigning
+                    // the company again may not restore.
+                    undo: serving
+                      ? undefined
+                      : () =>
+                          void onSetEnterprise(assigned.enterprise_id).catch((err) =>
+                            showErrorToast(err, t("toastUnassignCompany")),
+                          ),
                   });
                 } catch (err) {
                   toast.error(
@@ -124,7 +152,7 @@ export function AssignmentsEditor({
           )}
         </div>
         {assigned && (
-          <p className="text-muted-foreground text-xs">
+          <p className="type-meta">
             {serving
               ? t("roomServingQueue", { queue: serving.display_name })
               : t("manageFromQueuePage")}

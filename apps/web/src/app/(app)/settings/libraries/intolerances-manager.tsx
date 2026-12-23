@@ -4,20 +4,18 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
-import { LocalizedField } from "@/components/common/localized-field";
 import { MobileRow } from "@/components/common/mobile-row";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { TranslateButton } from "@/components/common/translation-review";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Form, FormField, FormItem } from "@/components/ui/form";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -86,7 +84,7 @@ export function filterIntolerancesBySearch(entries: Intolerance[], search: strin
 
 function OtherLabels({ row }: { row: Intolerance }) {
   return (
-    <p className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+    <p className="flex flex-wrap gap-x-3 type-meta">
       <span>EN {row.label.en}</span>
       <span>GL {row.label.gl}</span>
     </p>
@@ -175,7 +173,7 @@ export function IntolerancesManager() {
       sortValue: (row) => pickText(row.label, "es").toLowerCase(),
       cell: (row) => (
         <div>
-          <p className="font-medium">{pickText(row.label, "es")}</p>
+          <p className="type-row-title">{pickText(row.label, "es")}</p>
           <OtherLabels row={row} />
         </div>
       ),
@@ -208,6 +206,7 @@ export function IntolerancesManager() {
       />
       <Form {...form}>
         <LibraryTable
+          label={t("foodIntolerances")}
           columns={columns}
           entries={filteredEntries}
           getName={(row) => pickText(row.label, "es")}
@@ -233,22 +232,23 @@ export function IntolerancesManager() {
                       control={form.control}
                       name={column}
                       render={({ field, fieldState }) => {
-                        const name = t(
-                          column === "label" ? "labelField" : "descriptionOptionalLabel",
-                        );
+                        const name = t(column === "label" ? "labelField" : "descriptionLabel");
+                        const errorId = `intolerance-${column}-error`;
                         return (
                           <FormItem>
-                            <LocalizedField
+                            <MultilingualInput
                               label={name}
-                              aria-label={name}
-                              placeholder={name}
+                              hideLabel
+                              required={column === "label"}
+                              initialLanguage="es"
+                              placeholder={column === "label" ? `${name} *` : name}
                               autoFocus={column === "label"}
                               value={field.value}
                               onChange={field.onChange}
-                              invalid={fieldState.invalid}
+                              errorId={fieldState.invalid ? errorId : undefined}
                             />
                             {fieldState.invalid && (
-                              <FieldError>{t("allLanguagesRequired")}</FieldError>
+                              <FieldError id={errorId}>{t("allLanguagesRequired")}</FieldError>
                             )}
                           </FormItem>
                         );
@@ -274,7 +274,7 @@ export function IntolerancesManager() {
                 {
                   id: "edit",
                   label: t("edit"),
-                  icon: <PencilIcon aria-hidden="true" />,
+                  icon: <PencilSimpleIcon aria-hidden="true" />,
                   onSelect: () => setEditing(row),
                 },
                 ...menuActions(row),
@@ -289,23 +289,21 @@ export function IntolerancesManager() {
 
       <SidePanelEditor
         open={formOpen}
+        pending={form.formState.isSubmitting}
+        dirty={form.formState.isDirty}
         onOpenChange={(o) => !o && setEditing(undefined)}
         icon={ForkKnifeIcon}
-        title={editing ? t("editIntoleranceTitle") : t("newIntoleranceTitle")}
+        title={editing ? t("editIntoleranceTitle") : t("addIntolerance")}
         description={t("provideLabelEveryLocaleDesc")}
         footer={
-          <>
-            <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
-              {editing ? t("saveChanges") : t("addIntolerance")}
-            </SubmitButton>
-          </>
+          <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
+            {editing ? t("saveChanges") : t("addIntolerance")}
+          </SubmitButton>
         }
       >
         <Form {...form}>
           <form
+            noValidate
             id={FORM_ID}
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
@@ -318,11 +316,17 @@ export function IntolerancesManager() {
                 render={({ field, fieldState }) => (
                   <FormItem>
                     <MultilingualInput
-                      label={t(name === "label" ? "labelField" : "descriptionOptionalLabel")}
+                      label={t(name === "label" ? "labelField" : "descriptionLabel")}
+                      required={name === "label"}
                       value={field.value}
                       onChange={field.onChange}
+                      errorId={fieldState.invalid ? `intolerance-${name}-error` : undefined}
                     />
-                    {fieldState.invalid && <FieldError>{t("allLanguagesRequired")}</FieldError>}
+                    {fieldState.invalid && (
+                      <FieldError id={`intolerance-${name}-error`}>
+                        {t("allLanguagesRequired")}
+                      </FieldError>
+                    )}
                   </FormItem>
                 )}
               />

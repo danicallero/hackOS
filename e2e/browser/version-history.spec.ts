@@ -159,14 +159,10 @@ test("challenge history side panel compares snapshots and offers one restore (H7
     capabilities: [CAPABILITIES.CHALLENGES_MANAGE],
   });
   await page.goto("/challenges/17");
-  await page
-    .getByRole("navigation", { name: "Challenge sections" })
-    .getByRole("link", { name: "Publish" })
-    .click();
   await page.getByRole("button", { name: "Version history" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByText("Previous description", { exact: true })).toBeVisible();
-  const restoreActions = page.getByRole("button", { name: /Restore Demo Challenge/ });
+  const restoreActions = page.getByRole("button", { name: /Restore version Demo Challenge/ });
   await expect(restoreActions).toHaveCount(2);
   await expect(restoreActions.nth(0)).toBeDisabled();
   await expect(restoreActions.nth(1)).toBeEnabled();

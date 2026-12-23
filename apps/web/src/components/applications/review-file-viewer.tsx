@@ -3,15 +3,16 @@
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsInSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsInSimple";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { dialogIconButtonClass } from "@/components/common/modal";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -84,12 +85,10 @@ export function ApplicationFileViewer({
   }
 
   return (
-    <section
+    <Surface
+      as="section"
       aria-label={t("applicationFilesLabel")}
-      className={cn(
-        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-surface border p-4 sm:p-5",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-col space-y-3 overflow-hidden", className)}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="type-section-title min-w-0 truncate text-balance" title={file.label}>
@@ -98,16 +97,15 @@ export function ApplicationFileViewer({
         <div className="flex shrink-0 items-center gap-1">
           {file.href && (
             <>
-              <a
+              <LinkIconButton
                 href={file.href}
-                target="_blank"
-                rel="noreferrer"
-                className={dialogIconButtonClass}
-                aria-label={t("viewFileLabel")}
-                title={t("viewFileLabel")}
+                newTab
+                variant="ghost"
+                className="text-muted-foreground"
+                label={t("viewFileLabel")}
               >
                 <ArrowSquareOutIcon aria-hidden="true" />
-              </a>
+              </LinkIconButton>
               <IconButton
                 type="button"
                 variant="ghost"
@@ -134,7 +132,7 @@ export function ApplicationFileViewer({
                 side: t(nextSide === "left" ? "leftSide" : "rightSide"),
               })}
             >
-              <DotsSixVerticalIcon aria-hidden="true" />
+              <ArrowsLeftRightIcon aria-hidden="true" />
             </IconButton>
           )}
           {files.length > 1 && (
@@ -149,10 +147,7 @@ export function ApplicationFileViewer({
               >
                 <CaretLeftIcon aria-hidden="true" />
               </IconButton>
-              <span
-                className="text-muted-foreground min-w-14 text-center text-xs tabular-nums"
-                aria-live="polite"
-              >
+              <span className="min-w-14 text-center type-meta tabular-nums" aria-live="polite">
                 {t("filePosition", { current: activeIndex + 1, total: files.length })}
               </span>
               <IconButton
@@ -218,7 +213,7 @@ export function ApplicationFileViewer({
           />
         )}
       </div>
-    </section>
+    </Surface>
   );
 }
 

@@ -10,7 +10,7 @@ import {
   useOverlayPortalState,
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
-import { floatingLayer } from "@/components/ui/surface"
+import { floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 function Popover({
   modal,
@@ -41,12 +41,19 @@ const PopoverTrigger = React.forwardRef<
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} ref={triggerRef} />
 })
 
+/** The panel is a dialog to a screen reader, so it needs a name unless it takes another role. */
+type PopoverName =
+  | { "aria-label": string }
+  | { "aria-labelledby": string }
+  | { role: Exclude<React.AriaRole, "dialog"> }
+
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  collisionPadding = WINDOW_MARGIN,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & PopoverName) {
   const { container } = useOverlayPortalContext() ?? {}
 
   return (
@@ -55,6 +62,7 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
           "w-72 max-w-(--radix-popover-content-available-width) p-4",

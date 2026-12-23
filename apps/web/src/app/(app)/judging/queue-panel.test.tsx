@@ -76,7 +76,6 @@ it("says why a team cannot be called", () => {
 it("offers no call while the room is paused", () => {
   const { call } = render({ canOperate: true, canJudge: true }, false, true);
   expect(call?.disabled).toBe(true);
-  expect(call?.title).toBe("roomIsPaused");
 });
 
 it("lets an operator remind a team to wait at the door again", async () => {

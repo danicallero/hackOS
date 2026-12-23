@@ -12,7 +12,7 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/ui/spinner";
+import { FullPageSpinner } from "@/components/layout/full-page-spinner";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
@@ -95,11 +95,7 @@ function ReviewPopupInner() {
   );
 
   if (loading && !applicant) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <FullPageSpinner />;
   }
   if (loadError || !applicant) {
     return (
@@ -125,9 +121,7 @@ function ReviewPopupInner() {
         <p className="truncate type-label" title={applicant.name ?? applicant.email}>
           {applicant.name ?? applicant.email}
         </p>
-        {applicant.name && (
-          <p className="text-muted-foreground truncate text-xs">{applicant.email}</p>
-        )}
+        {applicant.name && <p className="truncate type-meta">{applicant.email}</p>}
       </div>
       {canScore ? (
         <ReviewPanelCard {...composerProps} />

@@ -105,7 +105,7 @@ function FormPreviewPanel({
 
 function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale: Language }) {
   return (
-    <div className="bg-muted/20 space-y-4 rounded-surface border p-4">
+    <div className="space-y-4">
       {fields.map((f) => (
         <FieldPreviewRow key={f.key} field={f} locale={locale} />
       ))}
@@ -120,9 +120,26 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   const fieldId = `preview-${f.key}`;
   const customPlaceholder = f.placeholder ? pickText(f.placeholder, locale) : "";
   if (f.kind === "library")
-    return <MultiSelect id={fieldId} options={[]} value={[]} onChange={() => {}} disabled />;
+    return (
+      <MultiSelect
+        id={fieldId}
+        aria-required={f.required}
+        options={[]}
+        value={[]}
+        onChange={() => {}}
+        disabled
+      />
+    );
   if (f.kind === "textarea") {
-    return <Textarea id={fieldId} disabled rows={2} placeholder={customPlaceholder || undefined} />;
+    return (
+      <Textarea
+        id={fieldId}
+        aria-required={f.required}
+        disabled
+        rows={2}
+        placeholder={customPlaceholder || undefined}
+      />
+    );
   }
   if (f.kind === "checkbox") {
     return (
@@ -145,7 +162,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
           ))
         )}
         {f.kind === "multiselect" && opts.length > 0 && (
-          <span className="text-muted-foreground text-xs">{t("chooseAnyHint")}</span>
+          <span className="type-meta">{t("chooseAnyHint")}</span>
         )}
       </div>
     );
@@ -153,6 +170,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   return (
     <Input
       id={fieldId}
+      aria-required={f.required}
       disabled
       type={
         f.kind === "number" || f.kind === "birth_year"
@@ -185,19 +203,15 @@ function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: L
   return (
     <div className="space-y-(--space-related)">
       {isChoice ? (
-        <p className="type-label">
-          {label}
-          {f.required && <span className="text-destructive"> *</span>}
-        </p>
+        <p className="type-label">{label}</p>
       ) : (
-        <Label htmlFor={fieldId}>
+        <Label htmlFor={fieldId} required={f.required}>
           {f.kind === "checkbox" ? <LinkifiedText text={label} /> : label}
-          {f.required && <span className="text-destructive"> *</span>}
         </Label>
       )}
       <AnswerPreviewControl field={f} locale={locale} />
       {f.help_text && pickText(f.help_text, locale) && (
-        <p className="text-muted-foreground text-xs">
+        <p className="type-meta">
           <LinkifiedText text={pickText(f.help_text, locale)} />
         </p>
       )}

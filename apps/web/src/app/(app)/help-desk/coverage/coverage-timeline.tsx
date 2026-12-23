@@ -30,7 +30,7 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 text-xs">
+      <figcaption className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 type-meta">
         <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
@@ -45,7 +45,7 @@ export function CoverageTimeline({
         </span>
         <span className="tabular-nums">{t("helpDeskScaleMax", { count: max })}</span>
       </figcaption>
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         {days.map((day, index) => (
           <DayRow
             key={day.day}
@@ -130,13 +130,13 @@ function DayRow({
     >
       <div className="min-w-0">
         <h3 className="type-subheading">{label}</h3>
-        <p className="text-muted-foreground text-xs tabular-nums">{summary}</p>
+        <p className="type-meta tabular-nums">{summary}</p>
       </div>
       <div className="min-w-0 space-y-1">
         <div ref={group} className={cn("relative border-b border-border", BAR_AREA)}>
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 border-t border-dashed border-border/70"
+            className="absolute inset-x-0 top-0 border-t border-dashed border-border"
           />
           {day.slots.map((slot, index) => {
             const isSelected = slot.startsAt === selected;
@@ -152,15 +152,15 @@ function DayRow({
                 onKeyDown={(event) => move(event, index)}
                 className={cn(
                   "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
-                  "hover:bg-muted/70 focus-visible:ring-ring focus-visible:ring-2",
-                  isSelected && "bg-muted",
+                  "hover:bg-row-hover focus-inset",
+                  isSelected && "bg-accent hover:bg-accent",
                 )}
                 style={{ left: `${(slot.minute / DAY_MINUTES) * 100}%`, width: `${width}%` }}
               >
                 {slot.scheduled > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums group-hover:opacity-80"
+                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 type-label leading-none text-primary-foreground tabular-nums group-hover:opacity-80"
                     style={{ height: `${(slot.scheduled / max) * 100}%` }}
                   >
                     {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}

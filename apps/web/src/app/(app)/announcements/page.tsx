@@ -5,9 +5,8 @@
 import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -99,14 +98,12 @@ function Delivery({ announcement }: { announcement: Announcement }) {
   // docs/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
   return (
-    <span className="inline-flex items-center gap-(--space-related)">
-      {state === "delivered" ? (
-        <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
-      ) : (
-        <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-      )}
+    <StatusBadge
+      tone={state === "delivered" ? "success" : "neutral"}
+      icon={state === "delivered" ? undefined : <ClockIcon aria-hidden="true" />}
+    >
       {deliveryLabel(state, t)}
-    </span>
+    </StatusBadge>
   );
 }
 
@@ -188,7 +185,7 @@ export default function AnnouncementsPage() {
       sortValue: (a) => a.title.toLowerCase(),
       cell: (a) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{a.title}</p>
+          <p className="truncate type-row-title">{a.title}</p>
           <p {...ROW_META}>{a.body}</p>
         </div>
       ),
@@ -250,7 +247,7 @@ export default function AnnouncementsPage() {
         primaryAction={
           <Button onClick={openCreate}>
             <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newAnnouncement")}
+            {t("toastCreateAnnouncement")}
           </Button>
         }
         secondaryActions={canSendEmail ? <SendEmailPanel /> : undefined}
@@ -265,6 +262,7 @@ export default function AnnouncementsPage() {
           }}
         />
         <DataTable
+          label={t("announcements")}
           tableClassName="min-w-[40rem]"
           columns={columns}
           data={held.items}
@@ -287,7 +285,7 @@ export default function AnnouncementsPage() {
                     {
                       id: "edit",
                       label: t("editAnnouncement"),
-                      icon: <PencilIcon aria-hidden="true" />,
+                      icon: <PencilSimpleIcon aria-hidden="true" />,
                       onSelect: edit,
                     },
                   ]
@@ -307,7 +305,7 @@ export default function AnnouncementsPage() {
                         {
                           id: "edit",
                           label: t("editAnnouncement"),
-                          icon: <PencilIcon aria-hidden="true" />,
+                          icon: <PencilSimpleIcon aria-hidden="true" />,
                           onSelect: edit,
                         },
                       ]
@@ -362,9 +360,9 @@ export default function AnnouncementsPage() {
         key="create"
         open={createOpen}
         onOpenChange={setCreateOpen}
-        title={t("newAnnouncement")}
+        title={t("toastCreateAnnouncement")}
         initial={EMPTY_ANNOUNCEMENT_FORM}
-        submitLabel={t("publishAnnouncement")}
+        submitLabel={t("toastCreateAnnouncement")}
         onSubmit={async (values: AnnouncementInput) => {
           await notificationsApi.createAnnouncement(values);
           toast.success(t("announcementCreated"), { compactTitle: t("toastCreateAnnouncement") });

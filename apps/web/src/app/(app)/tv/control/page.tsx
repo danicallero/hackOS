@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
@@ -27,6 +27,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { isLanguage, languageName, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import {
@@ -200,7 +201,7 @@ export default function TvControlPage() {
       />
 
       <div className="flex flex-col gap-(--page-section-gap)">
-        <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
+        <LiveBar connected={connected} hasConnected={hasConnected}>
           {current && (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
@@ -257,7 +258,7 @@ export default function TvControlPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="default">{t("tvDisplayLanguageDefault")}</SelectItem>
-                    {(["es", "gl", "en"] as const).map((item) => (
+                    {LANGS.map((item) => (
                       <SelectItem key={item} value={item}>
                         {languageName(item)}
                       </SelectItem>
@@ -275,11 +276,15 @@ export default function TvControlPage() {
             <LaneSection
               title={t("currentBroadcast")}
               action={
-                <IconButton asChild variant="ghost" size="icon-xs" label={t("openTvDisplay")}>
-                  <a href="/tv" target="_blank" rel="noreferrer">
-                    <EyeIcon aria-hidden="true" />
-                  </a>
-                </IconButton>
+                <LinkIconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  label={t("openTvDisplay")}
+                  href="/tv"
+                  newTab
+                >
+                  <EyeIcon aria-hidden="true" />
+                </LinkIconButton>
               }
             >
               <div className="pt-3">
@@ -287,10 +292,10 @@ export default function TvControlPage() {
                   <LoadFailure
                     title={t("couldNotLoadTvMode")}
                     error={loadError}
-                    onRetry={() => void load()}
+                    onRetry={() => load()}
                   />
                 ) : (
-                  <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
+                  <div className="aspect-video w-full overflow-hidden rounded-frame border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}

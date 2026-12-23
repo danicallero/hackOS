@@ -555,6 +555,8 @@ export interface JudgingSession {
   ended_at: string | null;
   name?: string;
   surname?: string;
+  /** Null without a photo this reader may see. */
+  photoUrl: string | null;
 }
 
 export interface ReviewFieldLease {
@@ -582,7 +584,7 @@ export const saveReview = (entryId: number, body: Record<string, unknown>) =>
 export const getReviewVersions = (entryId: number) =>
   api.get<AttemptReviewVersion[]>(`/api/queue/entries/${entryId}/review/versions`);
 export const openSession = (entryId: number, roomId?: number) =>
-  api.post<JudgingSession>(`/api/queue/entries/${entryId}/session`, { roomId });
+  api.post<Omit<JudgingSession, "photoUrl">>(`/api/queue/entries/${entryId}/session`, { roomId });
 export const closeSession = (entryId: number) =>
   api.delete(`/api/queue/entries/${entryId}/session`);
 export const getSessions = (entryId: number) =>

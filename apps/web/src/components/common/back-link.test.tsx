@@ -109,6 +109,16 @@ describe("BackLink (record back navigation)", () => {
     main.remove();
   });
 
+  it("names the view it came from when several share one title", () => {
+    const main = document.createElement("main");
+    main.innerHTML = '<h1 data-view-title="Manage projects">Projects</h1>';
+    document.body.append(main);
+    window.history.replaceState(null, "", "/projects");
+    window.history.pushState(null, "", "/projects/7");
+    expect(render("/projects").getAttribute("title")).toBe("Manage projects");
+    main.remove();
+  });
+
   it("never names an immersive detour such as the onboarding intro", () => {
     const main = document.createElement("main");
     main.innerHTML = '<div data-immersive-page=""><h1>Welcome to the event</h1></div>';

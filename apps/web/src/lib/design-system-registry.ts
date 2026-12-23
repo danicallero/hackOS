@@ -18,28 +18,156 @@ export interface DesignSystemEntry {
   label?: MessageKey;
   name?: string;
   anatomy?: MessageKey;
+  /** The entry that lists it; the navigation nests it there. */
+  family?: string;
+  /** Other names people search for. */
+  keywords?: string;
 }
 
-const foundation = (id: string, label: MessageKey): DesignSystemEntry => ({
+/** Other names people search a component by. */
+const SEARCH_WORDS: Record<string, string> = {
+  "auth-fields":
+    "AuthEmailField AuthNameFields AuthLanguageSelect CredentialFields password email sign in",
+  "avatar-stack": "speakers judges group faces overlap",
+  "auth-card": "AuthForm AuthCardFooter login sign up view transition",
+  "form-steps": "useFormSteps StepBack wizard progress sign up",
+  "split-button": "dropdown arrow combo",
+  "link-button": "navigation anchor download",
+  "more-menu": "ellipsis kebab overflow dots",
+  "star-button": "favourite favorite",
+  "form-actions": "save submit footer",
+  "disclosure-button": "expand add",
+  "field-error": "validation message",
+  hint: "help text description",
+  "combobox-shell": "picker autocomplete",
+  "radio-group": "choice card option",
+  "template-field-control": "application question",
+  "question-field": "judging evaluation",
+  "builder-row": "JudgingPanelBuilder PrizeBuilder form editor",
+  "publication-fields": "schedule visibility",
+  "file-upload-field": "FileLink ProjectImagesField photo",
+  "back-link": "arrow",
+  "status-badge":
+    "QueueStatusBadge ReviewStatusBadge VisibilityBadge PublicationCell RowStatus lozenge pill dot",
+  toast: "sileo notification",
+  "form-columns": "SectionProgress index long form",
+  meter: "bar capacity",
+  modal: "dialog",
+  "alert-modal": "dialog confirm",
+  "inline-confirm": "delete confirmation",
+  sheet: "drawer",
+  disclosure: "collapse",
+  "data-table": "list grid sort selection column",
+  "kpi-strip": "figure metric statistic",
+  "chart-panel": "StatsChart",
+  "copy-value": "clipboard code",
+  "sponsor-sheet": "company table",
+  "inline-text-form": "rename",
+  "time-grid": "TimeGridRows calendar planner schedule",
+  "page-row": "RowList list item",
+  "record-layout": "KeyFacts CountFacts detail",
+  "split-view": "inbox master detail",
+  sidebar: "SidebarNavGroup navigation menu collapse",
+  "live-bar": "Lane LaneSection console",
+  "annotated-section": "SettingsNav settings",
+  "contextual-save-bar": "unsaved changes",
+};
+
+const foundation = (id: string, label: MessageKey, keywords?: string): DesignSystemEntry => ({
   id,
   group: "foundations",
   label,
+  keywords,
 });
-const component = (
-  group: Exclude<DesignSystemGroup, "foundations" | "patterns">,
+/** One family a line, its lead first: `id Name, id Name`. */
+const COMPONENT_FAMILIES = {
+  actions: [
+    "button Button, icon-button IconButton, link-button LinkButton, link-icon-button LinkIconButton, split-button SplitButton, submit-button SubmitButton, more-menu MoreMenu, disclosure-button DisclosureButton, star-button StarButton, plain-button PlainButton, theme-toggle ThemeToggle, action-group ActionGroup",
+  ],
+  inputs: [
+    "input Input, textarea Textarea, multilingual-input MultilingualInput, writing-language-menu WritingLanguageMenu, markdown-field MarkdownField, password-input PasswordInput, phone-input PhoneInput, search-field SearchField, auth-fields AuthPasswordField, field-action FieldAction",
+    "select Select, multi-select MultiSelect, entity-combobox EntityCombobox, user-picker UserPicker, combobox-shell ComboboxShell, language-select LanguageSelect",
+    "datetime-input DateTimeInput, timezone-picker TimezonePicker",
+    "checkbox Checkbox",
+    "radio-group RadioGroup, scale-buttons ScaleButtons, permission-state-control PermissionStateControl",
+    "switch Switch",
+    "file-upload-field FileUploadField",
+    "form Form, label Label, field-error FieldError, hint Hint, form-rows FormRows, form-columns FormColumns, form-steps FormSteps, form-actions FormActions, draft-submit-bar DraftSubmitBar, contextual-save-bar ContextualSaveBar, publication-fields PublicationFormFields",
+    "question-field QuestionField, template-field-control TemplateFieldControl, builder-row BuilderRow",
+  ],
+  navigation: [
+    "sidebar AppSidebar",
+    "underline-nav UnderlineNav, segmented-control SegmentedControl, tabs Tabs",
+    "list-toolbar ListToolbar, filter-menu FilterMenu",
+    "range-pager RangePager",
+  ],
+  feedback: [
+    "status-badge StatusBadge, count-chip CountChip, save-status SaveStatus, connection-indicator ConnectionIndicator",
+    "alert Alert, contextual-error ContextualError, load-failure LoadFailure, stale-data-notice StaleDataNotice, shell-banner ShellBanner",
+    "toast Toast",
+    "empty-state EmptyState, outcome-panel OutcomePanel, celebration Celebration",
+    "spinner Spinner, skeleton Skeleton, progress Progress, meter Meter",
+  ],
+  overlays: [
+    "modal Modal, alert-modal AlertModal, inline-confirm InlineConfirm",
+    "sheet Sheet, side-panel-editor SidePanelEditor",
+    "dropdown-menu DropdownMenu",
+    "popover Popover",
+    "tooltip Tooltip, info-hint InfoHint",
+    "command Command, shortcut-hint ShortcutKbd",
+    "disclosure Accordion, collapsible Collapsible",
+  ],
+  data: [
+    "data-table DataTable, mobile-row MobileRow, mobile-facts MobileFacts, row-actions RowActions, table-add-row TableAddRow, sponsor-sheet SponsorSheet",
+    "inline-text-cell InlineTextCell, inline-select-cell InlineSelectCell, inline-text-form InlineTextForm, editable-row-actions EditableRowActions",
+    "user-avatar UserAvatar, avatar-stack AvatarStack, person-cell PersonCell, avatar Avatar",
+    "company-mark CompanyMark, sponsor-logo SponsorLogo",
+    "kpi-strip KpiStrip, figure-list FigureList, chart-panel ChartPanel",
+    "property-list PropertyList, copy-value CopyValue, qr-code QrCode",
+    "markdown Markdown, expandable-text ExpandableText",
+    "section-records SectionRecords, version-history VersionHistoryPanel",
+    "sortable-item SortableItem",
+    "time-grid TimeGrid",
+  ],
+  layout: [
+    "page-layout PageLayout, record-layout RecordLayout, split-view SplitView, live-bar LiveBar",
+    "page-header PageHeader, back-link BackLink",
+    "page-section PageSection, page-row PageRow, annotated-section AnnotatedSection, limited-section LimitedSection",
+    "surface Surface",
+    "auth-card AuthCard",
+  ],
+} satisfies Record<Exclude<DesignSystemGroup, "foundations" | "patterns">, readonly string[]>;
+
+const COMPONENTS = Object.entries(COMPONENT_FAMILIES).flatMap(([group, families]) =>
+  families.flatMap((line): DesignSystemEntry[] => {
+    const members = line.split(", ").map((member) => member.split(" "));
+    const [[lead]] = members;
+    return members.map(([id, name]) => ({
+      id,
+      group: group as DesignSystemGroup,
+      name,
+      family: id === lead ? undefined : lead,
+      keywords: SEARCH_WORDS[id],
+    }));
+  }),
+);
+const pattern = (
   id: string,
-  name: string,
-): DesignSystemEntry => ({ id, group, name });
-const pattern = (id: string, label: MessageKey, anatomy: MessageKey): DesignSystemEntry => ({
+  label: MessageKey,
+  anatomy: MessageKey,
+  keywords?: string,
+): DesignSystemEntry => ({
   id,
   group: "patterns",
   label,
   anatomy,
+  keywords,
 });
 
 export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("principles", "designSystemFoundationPrinciples"),
-  foundation("colour", "designSystemFoundationColour"),
+  foundation("writing", "designSystemFoundationWriting", "copy words vocabulary terms"),
+  foundation("colour", "designSystemFoundationColour", "color"),
   foundation("spacing", "designSystemFoundationSpacing"),
   foundation("radius", "designSystemFoundationRadius"),
   foundation("shadow", "designSystemFoundationShadow"),
@@ -47,105 +175,24 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("typography", "designSystemFoundationTypography"),
   foundation("opacity", "designSystemFoundationOpacity"),
   foundation("motion", "designSystemFoundationMotion"),
+  foundation("icons", "designSystemFoundationIcons", "phosphor glyph"),
   foundation("illustrations", "designSystemFoundationArt"),
-  component("actions", "button", "Button"),
-  component("actions", "icon-button", "IconButton"),
-  component("actions", "plain-button", "PlainButton"),
-  component("actions", "submit-button", "SubmitButton"),
-  component("actions", "theme-toggle", "ThemeToggle"),
-  component("actions", "scale-buttons", "ScaleButtons"),
-  component("actions", "info-hint", "InfoHint"),
-  component("actions", "shortcut-hint", "ShortcutKbd"),
-  component("actions", "permission-state-control", "PermissionStateControl"),
-  component("actions", "writing-language-menu", "WritingLanguageMenu"),
-  component("inputs", "input", "Input"),
-  component("inputs", "textarea", "Textarea"),
-  component("inputs", "localized-field", "LocalizedField"),
-  component("inputs", "label", "Label"),
-  component("inputs", "user-picker", "UserPicker"),
-  component("inputs", "entity-combobox", "EntityCombobox"),
-  component("inputs", "multilingual-input", "MultilingualInput"),
-  component("inputs", "select", "Select"),
-  component("inputs", "checkbox", "Checkbox"),
-  component("inputs", "switch", "Switch"),
-  component("inputs", "password-input", "PasswordInput"),
-  component("inputs", "phone-input", "PhoneInput"),
-  component("inputs", "search-field", "SearchField"),
-  component("inputs", "datetime-input", "DateTimeInput"),
-  component("inputs", "multi-select", "MultiSelect"),
-  component("inputs", "language-select", "LanguageSelect"),
-  component("inputs", "timezone-picker", "TimezonePicker"),
-  component("inputs", "choice-card", "ChoiceCard"),
-  component("inputs", "radio-group", "RadioGroup"),
-  component("inputs", "markdown-field", "MarkdownField"),
-  component("inputs", "form-rows", "FormRows"),
-  component("inputs", "form", "Form"),
-  component("navigation", "underline-nav", "UnderlineNav"),
-  component("navigation", "segmented-control", "SegmentedControl"),
-  component("navigation", "tabs", "Tabs"),
-  component("navigation", "list-toolbar", "ListToolbar"),
-  component("navigation", "filter-menu", "FilterMenu"),
-  component("navigation", "range-pager", "RangePager"),
-  component("feedback", "status-badge", "StatusBadge"),
-  component("feedback", "count-chip", "CountChip"),
-  component("feedback", "alert", "Alert"),
-  component("feedback", "empty-state", "EmptyState"),
-  component("feedback", "outcome-panel", "OutcomePanel"),
-  component("feedback", "celebration", "Celebration"),
-  component("feedback", "skeleton", "Skeleton"),
-  component("feedback", "toast", "Toast"),
-  component("feedback", "status-dot", "StatusDot"),
-  component("feedback", "queue-status-badge", "QueueStatusBadge"),
-  component("feedback", "review-status-badge", "ReviewStatusBadge"),
-  component("feedback", "publication-status", "VisibilityBadge"),
-  component("feedback", "stale-data-notice", "StaleDataNotice"),
-  component("feedback", "contextual-error", "ContextualError"),
-  component("feedback", "load-failure", "LoadFailure"),
-  component("feedback", "save-status", "SaveStatus"),
-  component("feedback", "spinner", "Spinner"),
-  component("feedback", "progress", "Progress"),
-  component("feedback", "connection-indicator", "ConnectionIndicator"),
-  component("overlays", "modal", "Modal"),
-  component("overlays", "alert-modal", "AlertModal"),
-  component("overlays", "side-panel-editor", "SidePanelEditor"),
-  component("overlays", "tooltip", "Tooltip"),
-  component("overlays", "sheet", "Sheet"),
-  component("overlays", "popover", "Popover"),
-  component("overlays", "dropdown-menu", "DropdownMenu"),
-  component("overlays", "command", "Command"),
-  component("overlays", "disclosure", "Accordion"),
-  component("overlays", "collapsible", "Collapsible"),
-  component("data", "user-avatar", "UserAvatar"),
-  component("data", "company-mark", "CompanyMark"),
-  component("data", "sponsor-logo", "SponsorLogo"),
-  component("data", "avatar", "Avatar"),
-  component("data", "mobile-row", "MobileRow"),
-  component("data", "version-history", "VersionHistoryPanel"),
-  component("data", "qr-code", "QrCode"),
-  component("data", "row-actions", "RowActions"),
-  component("data", "table-add-row", "TableAddRow"),
-  component("data", "chart-panel", "ChartPanel"),
-  component("data", "property-list", "PropertyList"),
-  component("data", "inline-text-cell", "InlineTextCell"),
-  component("data", "inline-select-cell", "InlineSelectCell"),
-  component("data", "editable-row-actions", "EditableRowActions"),
-  component("data", "sortable-item", "SortableItem"),
-  component("data", "markdown", "Markdown"),
-  component("data", "section-records", "SectionRecords"),
-  component("layout", "page-header", "PageHeader"),
-  component("layout", "page-section", "PageSection"),
-  component("layout", "separator", "Separator"),
-  component("layout", "surface", "Surface"),
-  component("layout", "page-toolbar", "PageToolbar"),
-  component("layout", "page-layout", "PageLayout"),
-  component("layout", "limited-section", "LimitedSection"),
-  component("layout", "shell-banner", "ShellBanner"),
+  ...COMPONENTS,
   pattern("index", "designSystemViewIndex", "designSystemAnatomyIndex"),
+  pattern("short-index", "designSystemViewShortIndex", "designSystemAnatomyShortIndex"),
   pattern("record", "designSystemViewRecord", "designSystemAnatomyRecord"),
   pattern("inbox", "designSystemViewInbox", "designSystemAnatomyInbox"),
   pattern("settings", "designSystemViewSettings", "designSystemAnatomySettings"),
   pattern("dashboard", "designSystemViewDashboard", "designSystemAnatomyDashboard"),
   pattern("console", "designSystemViewConsole", "designSystemAnatomyConsole"),
+  pattern("planner", "designSystemViewPlanner", "designSystemAnatomyPlanner"),
+  pattern("auth", "designSystemViewAuth", "designSystemAnatomyAuth"),
+  pattern(
+    "messages",
+    "designSystemViewMessages",
+    "designSystemAnatomyMessages",
+    "notification error warning banner feedback",
+  ),
 ];
 
 export const DESIGN_SYSTEM_GROUPS: readonly { id: DesignSystemGroup; title: MessageKey }[] = [
@@ -161,3 +208,12 @@ export const DESIGN_SYSTEM_GROUPS: readonly { id: DesignSystemGroup; title: Mess
 ];
 
 export const DEFAULT_ENTRY = "principles";
+
+/** The lead and its members, or nothing when the entry stands alone. */
+export const familyOf = (entry: DesignSystemEntry) => {
+  const lead = entry.family ?? entry.id;
+  const members = DESIGN_SYSTEM_ENTRIES.filter((other) => other.family === lead);
+  return members.length > 0
+    ? DESIGN_SYSTEM_ENTRIES.filter((other) => other.id === lead).concat(members)
+    : [];
+};

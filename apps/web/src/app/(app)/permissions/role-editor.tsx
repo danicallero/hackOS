@@ -1,16 +1,17 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
+import { InfoHint } from "@/components/common/info-hint";
+import { SelectionStatus } from "@/components/common/list-toolbar";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import {
@@ -19,22 +20,20 @@ import {
 } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
-import { RecordLayout } from "@/components/common/record-layout";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { RowActions } from "@/components/common/row-actions";
 import { SearchField } from "@/components/common/search-field";
-import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
+import { Surface } from "@/components/ui/surface";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
+import { useSaveError } from "@/hooks/use-save-error";
+import { apiErrorText } from "@/lib/api-error-text";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
@@ -100,6 +99,7 @@ export function RoleEditor({
     setCaps(toStateMap(role));
   }, [role]);
   const [savingCaps, setSavingCaps] = useState(false);
+  const { saveError, failSave, clearSaveError } = useSaveError(caps);
   const [capQuery, setCapQuery] = useState("");
   const capsDirty = JSON.stringify(caps) !== JSON.stringify(toStateMap(role));
 
@@ -166,32 +166,26 @@ export function RoleEditor({
   );
 
   /** H8 */
-  function inheritedFrom(cap: string): InheritSources | undefined {
+  function inheritedFrom(cap: string): string | undefined {
     const deciding = lowerRoles.flatMap((r) => {
       const state = r.capabilities.find((c) => c.capability === cap)?.state;
       if (state !== "allow" && state !== "deny") return [];
       const key = state === "allow" ? "capabilityInheritAllows" : "capabilityInheritDenies";
-      return [{ name: r.name, detail: t(key, { role: r.name }) }];
+      return [t(key, { role: r.name })];
     });
     if (deciding.length === 0) return undefined;
-    const shown = deciding.slice(0, 2).map((r) => r.name);
-    const rest = deciding.length - shown.length;
-    return {
-      summary: t("capabilityInheritAlso", {
-        roles: rest > 0 ? `${shown.join(", ")} +${rest}` : shown.join(", "),
-      }),
-      detail: t("capabilityInheritedFrom", {
-        sources: deciding.map((r) => r.detail).join(", "),
-      }),
-    };
+    return t("capabilityInheritedFrom", { sources: deciding.join(", ") });
   }
 
   async function submitCaps() {
     setSavingCaps(true);
+    clearSaveError();
     try {
       await onSaveCapabilities(
         Object.entries(caps).map(([capability, state]) => ({ capability, state })),
       );
+    } catch (err) {
+      failSave(apiErrorText(err, t, t("couldNotSaveCapabilities")));
     } finally {
       setSavingCaps(false);
     }
@@ -242,7 +236,7 @@ export function RoleEditor({
             }
           />
         ) : (
-          <div className="divide-border/60 divide-y border-y">
+          <div className="divide-border divide-y border-y">
             {groups.map((group) => (
               <CapabilityGroup
                 key={group.label}
@@ -258,6 +252,7 @@ export function RoleEditor({
         )}
         {!isProtected && (
           <form
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void submitCaps();
@@ -266,6 +261,7 @@ export function RoleEditor({
             <ContextualSaveBar
               dirty={capsDirty}
               pending={savingCaps}
+              error={saveError}
               onDiscard={() => setCaps(toStateMap(role))}
             />
           </form>
@@ -311,24 +307,27 @@ export function RoleEditor({
       description={t("resetToDefaultDescription")}
       cancelLabel={t("cancel")}
       confirmLabel={t("resetToDefault")}
+      warning
       pending={resetting}
       onConfirm={confirmReset}
     >
       {seedDiff && seedDiff.diff.length > 0 && (
-        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
-          {seedDiff.diff.map((entry) => (
-            <li
-              key={entry.capability}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-            >
-              <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {t(permissionStateMessageKey(entry.current))} →{" "}
-                {t(permissionStateMessageKey(entry.default))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Surface padding="none" className="relative max-h-64 overflow-y-auto text-sm">
+          <ul className="divide-y">
+            {seedDiff.diff.map((entry) => (
+              <li
+                key={entry.capability}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              >
+                <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
+                <span className="shrink-0 type-meta">
+                  {t(permissionStateMessageKey(entry.current))} →{" "}
+                  {t(permissionStateMessageKey(entry.default))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Surface>
       )}
     </AlertModal>
   );
@@ -344,37 +343,21 @@ export function RoleEditor({
         <PageHeader
           context={<BackLink href="/permissions" label={t("rolesTitle")} />}
           title={role.name}
-          state={
-            isProtected ? (
-              <StatusBadge
-                icon={<LockIcon aria-hidden="true" />}
-                className="text-muted-foreground font-normal"
-              >
-                {t("systemRoleBadge")}
-              </StatusBadge>
-            ) : undefined
-          }
+          meta={isProtected ? <KeyFacts>{t("systemRoleBadge")}</KeyFacts> : undefined}
           secondaryActions={
             isProtected ? undefined : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={deleting}
-                    onSelect={() =>
-                      deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
-                    }
-                  >
-                    <TrashIcon aria-hidden="true" />
-                    {t("deleteRole")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <MoreMenu>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={deleting}
+                  onSelect={() =>
+                    deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
+                  }
+                >
+                  <TrashIcon aria-hidden="true" />
+                  {t("deleteRole")}
+                </DropdownMenuItem>
+              </MoreMenu>
             )
           }
         />
@@ -403,9 +386,8 @@ export function RoleEditor({
             value={role.name}
             maxLength={200}
             disabled={isProtected}
-            onSave={async (name) => {
-              if (name) await onSaveDetails({ name });
-            }}
+            required
+            onSave={(name) => onSaveDetails({ name })}
           />
           <SelectProperty
             label={t("roleVisibleProperty")}
@@ -433,11 +415,6 @@ export function RoleEditor({
   );
 }
 
-interface InheritSources {
-  summary: string;
-  detail: string;
-}
-
 function CapabilityGroup({
   label,
   capabilities,
@@ -449,19 +426,19 @@ function CapabilityGroup({
   label: string;
   capabilities: string[];
   caps: CapabilityStateMap;
-  inheritedFrom?: (cap: string) => InheritSources | undefined;
+  inheritedFrom?: (cap: string) => string | undefined;
   disabled: boolean;
   onChange: (cap: string, state: PermissionState) => void;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
   return (
-    <TooltipProvider>
-      <Collapsible open={open} onOpenChange={setOpen}>
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <div className="flex items-center gap-1">
         <CollapsibleTrigger asChild>
           <PlainButton
             type="button"
-            className="button-interaction hover:bg-muted/50 flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left"
+            className="button-interaction hover:bg-row-hover flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 px-1 text-left"
           >
             <span className="type-label text-muted-foreground">{label}</span>
             <CaretDownIcon
@@ -473,42 +450,32 @@ function CapabilityGroup({
             />
           </PlainButton>
         </CollapsibleTrigger>
-        <CollapsibleContent className="divide-border/60 divide-y border-t border-border/60">
-          {capabilities.map((cap) => {
-            const state = caps[cap] ?? "inherit";
-            const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
-            return (
-              <div
-                key={cap}
-                className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
-              >
-                <div className="min-w-0 flex-1 sm:basis-60">
-                  <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
-                  {source && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <PlainButton className="text-muted-foreground block w-fit cursor-default text-left text-xs">
-                          {source.summary}
-                        </PlainButton>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-80 text-pretty">
-                        {source.detail}
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                </div>
-                <PermissionStateControl
-                  state={state}
-                  disabled={disabled}
-                  hints={{ inherit: t("capabilityInheritRule") }}
-                  onChange={(next) => onChange(cap, next)}
-                />
+        <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+      </div>
+      <CollapsibleContent className="divide-border divide-y border-t border-border">
+        {capabilities.map((cap) => {
+          const state = caps[cap] ?? "inherit";
+          const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
+          return (
+            <div
+              key={cap}
+              className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
+            >
+              <div className="min-w-0 flex-1 sm:basis-60">
+                <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
+                {source && <p className="text-pretty type-meta">{source}</p>}
               </div>
-            );
-          })}
-        </CollapsibleContent>
-      </Collapsible>
-    </TooltipProvider>
+              <PermissionStateControl
+                label={capabilityTitle(cap, t)}
+                state={state}
+                disabled={disabled}
+                onChange={(next) => onChange(cap, next)}
+              />
+            </div>
+          );
+        })}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -533,6 +500,7 @@ function MembersPanel({
   const [pickedId, setPickedId] = useState("");
   const [pickedUser, setPickedUser] = useState<UserListItem | null>(null);
   const [adding, setAdding] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkRemoving, setBulkRemoving] = useState(false);
 
@@ -551,7 +519,7 @@ function MembersPanel({
   }, [existingSet]);
 
   async function handleAdd() {
-    if (!pickedId) return;
+    if (!pickedId) return setMissing(true);
     setAdding(true);
     try {
       await onAdd(Number(pickedId), pickedUser ?? undefined);
@@ -583,57 +551,66 @@ function MembersPanel({
     }
   }
 
+  const listRef = useRef<HTMLDivElement>(null);
+  useRowFocusRecovery(listRef, role.memberIds.map(String), true);
+
   const allSelected =
     role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
 
   return (
-    <div className="space-y-3">
+    <div ref={listRef} className="space-y-3">
+      <SelectionStatus count={selectedIds.size} />
       {disabled && (
         <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
       )}
       {!disabled && (
-        <div className="flex max-w-xl flex-wrap items-center gap-2">
-          <UserPicker
-            value={pickedId}
-            onChange={(value, user) => {
-              setPickedId(value);
-              setPickedUser((user as UserListItem | null) ?? null);
-            }}
-            search={searchExcludingMembers}
-            className="min-w-56 flex-1"
-          />
-          <Button disabled={!pickedId || adding} onClick={handleAdd} loading={adding}>
-            <UserPlusIcon aria-hidden="true" /> {t("addAction")}
+        <div className="flex max-w-xl flex-wrap items-start gap-2">
+          <div className="min-w-56 flex-1 space-y-1">
+            <UserPicker
+              value={pickedId}
+              onChange={(value, user) => {
+                setPickedId(value);
+                setPickedUser((user as UserListItem | null) ?? null);
+                setMissing(false);
+              }}
+              search={searchExcludingMembers}
+              className="w-full"
+              aria-invalid={missing || undefined}
+              aria-describedby={missing ? "add-role-member-error" : undefined}
+            />
+            {missing && <FieldError id="add-role-member-error">{t("fieldRequired")}</FieldError>}
+          </div>
+          <Button onClick={handleAdd} loading={adding}>
+            <UserPlusIcon aria-hidden="true" /> {t("addMemberLabel")}
           </Button>
         </div>
       )}
       {role.memberIds.length === 0 ? (
         <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y border-border/60">
+        <ul
+          data-rows=""
+          aria-label={t("membersLabel")}
+          className="divide-border divide-y border-y border-border"
+        >
           {!disabled && role.memberIds.length > 1 && (
             <li className="flex min-h-10 items-center justify-between gap-3 pl-1">
               <span className="flex items-center gap-3">
                 <Checkbox
-                  checked={allSelected}
+                  checked={allSelected || (selectedIds.size > 0 && "indeterminate")}
                   onCheckedChange={(checked) =>
-                    setSelectedIds(checked ? new Set(role.memberIds) : new Set())
+                    setSelectedIds(checked === true ? new Set(role.memberIds) : new Set())
                   }
                   aria-label={t("selectAll")}
                 />
                 {selectedIds.size > 0 && (
-                  <span className="text-muted-foreground text-xs">
+                  <span aria-hidden="true" className="type-meta">
                     {t("selectedCount", { count: selectedIds.size })}
                   </span>
                 )}
               </span>
               {selectedIds.size > 0 && (
-                <Button
-                  variant="destructive"
-                  disabled={bulkRemoving}
-                  onClick={handleBulkRemove}
-                  loading={bulkRemoving}
-                >
+                <Button variant="outline" onClick={handleBulkRemove} loading={bulkRemoving}>
                   <TrashIcon aria-hidden="true" />
                   {selectedIds.size === 1
                     ? t("removeRoleFromMembersOne", { count: selectedIds.size })
@@ -644,14 +621,20 @@ function MembersPanel({
           )}
           {role.memberIds.map((id) => {
             const user = users.get(id);
+            const name = user ? userDisplayName(user, t) : t("userNumberFallback", { id });
             return (
-              <li key={id} className="flex min-h-14 items-center justify-between gap-3 py-2 pl-1">
+              <li
+                key={id}
+                data-row=""
+                data-state={selectedIds.has(id) ? "selected" : undefined}
+                className="flex min-h-14 items-center justify-between gap-3 py-2 pl-1 data-[state=selected]:bg-accent"
+              >
                 <div className="flex min-w-0 items-center gap-3">
                   {!disabled && (
                     <Checkbox
                       checked={selectedIds.has(id)}
                       onCheckedChange={(checked) => toggleOne(id, Boolean(checked))}
-                      aria-label={t("selectRow")}
+                      aria-label={t("selectRowNamed", { name })}
                     />
                   )}
                   <div className="min-w-0">
@@ -659,22 +642,24 @@ function MembersPanel({
                       href={`/users/${id}`}
                       className="block truncate type-label hover:underline"
                     >
-                      {user ? userDisplayName(user, t) : t("userNumberFallback", { id })}
+                      {name}
                     </Link>
-                    {user?.email && (
-                      <p className="text-muted-foreground truncate text-xs">{user.email}</p>
-                    )}
+                    {user?.email && <p className="truncate type-meta">{user.email}</p>}
                   </div>
                 </div>
                 {!disabled && (
-                  <IconButton
-                    variant="ghost"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => onRemove(id)}
-                    label={t("removeMemberAria", { id })}
-                  >
-                    <TrashIcon aria-hidden="true" />
-                  </IconButton>
+                  <RowActions
+                    menuLabel={t("rowActionsAria", { name })}
+                    actions={[
+                      {
+                        id: "remove",
+                        label: t("toastRemoveRole"),
+                        icon: <TrashIcon aria-hidden="true" />,
+                        destructive: true,
+                        onSelect: () => void onRemove(id),
+                      },
+                    ]}
+                  />
                 )}
               </li>
             );

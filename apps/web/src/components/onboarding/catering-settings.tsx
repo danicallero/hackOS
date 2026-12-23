@@ -1,15 +1,14 @@
 "use client";
 
-import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
-import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { FigureList } from "@/components/common/figure-list";
+import { ChoiceRow, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { useRsvpSettings } from "@/hooks/use-rsvp-settings";
@@ -97,12 +96,12 @@ function SettingsForm({
   return (
     <div className="min-w-0 space-y-(--page-section-gap)">
       <RowGroup>
-        <SwitchRow
+        <ChoiceRow
           id={`${baseId}-enabled`}
-          icon={UserCheckIcon}
+          type="checkbox"
           label={t("rsvpEnabled")}
           checked={draft.enabled}
-          onCheckedChange={(enabled) => patch({ enabled })}
+          onChange={(event) => patch({ enabled: event.target.checked })}
         />
         {draft.enabled && (
           <RsvpAudienceRows
@@ -118,13 +117,8 @@ function SettingsForm({
       {invalid && <FieldError>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" className="-ml-2">
-              {t("rsvpCustomize")}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-(--page-section-gap) pt-3">
+        <Disclosure label={t("rsvpCustomize")}>
+          <div className="space-y-(--page-section-gap)">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -161,8 +155,8 @@ function SettingsForm({
               placeholder={settings.defaults.description ?? ""}
               onChange={(descriptionI18n) => patch({ descriptionI18n })}
             />
-          </CollapsibleContent>
-        </Collapsible>
+          </div>
+        </Disclosure>
       )}
 
       {settings.counts && <RsvpCounts counts={settings.counts} />}
@@ -173,20 +167,15 @@ function SettingsForm({
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (
-    <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-1 text-sm sm:grid-cols-4">
-      <Count label={t("rsvpYes")} value={counts.attending} />
-      <Count label={t("rsvpNo")} value={counts.notAttending} />
-      <Count label={t("rsvpUnsure")} value={counts.unsure} />
-      <Count label={t("rsvpUnanswered")} value={counts.unanswered} />
-    </dl>
-  );
-}
-
-function Count({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <dt className="text-muted-foreground wrap-anywhere">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
+    <FigureList
+      size="sm"
+      className="grid-cols-2 gap-x-(--page-section-gap) text-muted-foreground sm:grid-cols-4"
+      items={[
+        { label: t("rsvpYes"), value: counts.attending },
+        { label: t("rsvpNo"), value: counts.notAttending },
+        { label: t("rsvpUnsure"), value: counts.unsure },
+        { label: t("rsvpUnanswered"), value: counts.unanswered },
+      ]}
+    />
   );
 }

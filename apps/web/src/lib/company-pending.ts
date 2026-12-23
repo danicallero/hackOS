@@ -31,7 +31,6 @@ export const CHALLENGE_STEP_COPY: Record<ChallengeStep, MessageKey> = {
 
 const CHALLENGE_STEP_TAB: Partial<Record<ChallengeStep, string>> = {
   addJudgingCriterion: "judging",
-  schedulePublish: "publish",
 };
 
 /** H45: for a representative a finished challenge is simply ready. */

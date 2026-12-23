@@ -565,6 +565,7 @@ export class JudgingDemoEngine {
       ended_at: null,
       name: this.judge.name ?? undefined,
       surname: this.judge.surname ?? undefined,
+      photoUrl: null,
     };
     this.sessions.set(entryId, session);
     return session;

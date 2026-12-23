@@ -34,7 +34,7 @@ export function ActivityRecords() {
     {
       id: "name",
       header: t("columnActivity"),
-      className: "font-medium",
+      className: "type-row-title",
       sortValue: (row) => row.name.toLowerCase(),
       cell: (row) => row.name,
     },
@@ -59,6 +59,7 @@ export function ActivityRecords() {
 
   return (
     <DataTable
+      label={t("activities")}
       hideConstantColumns
       columns={columns}
       data={activities.data?.items ?? []}
@@ -88,7 +89,7 @@ export function ActivityRecords() {
         art: "calendar",
         action: canManageSchedule ? (
           <Link href="/schedule" className={buttonVariants({ variant: "outline" })}>
-            {t("workspaceProgramme")}
+            {t("schedule")}
           </Link>
         ) : undefined,
       }}

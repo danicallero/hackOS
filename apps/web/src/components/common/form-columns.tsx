@@ -85,10 +85,7 @@ export function SectionProgress({
         <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-primary" weight="bold" />
       ) : (
         total > 0 && (
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-meta text-muted-foreground tabular-nums"
-          >
+          <span aria-hidden="true" className="type-meta shrink-0 tabular-nums">
             {done}/{total}
           </span>
         )

@@ -9,6 +9,7 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
+import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */
@@ -23,6 +24,7 @@ export function DragHandle({
   label: string;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <IconButton
       variant="ghost"
@@ -30,9 +32,10 @@ export function DragHandle({
       className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 cursor-grab touch-none active:cursor-grabbing"
       {...attributes}
       {...listeners}
+      aria-roledescription={attributes && t("sortableRole")}
       disabled={disabled}
     >
-      <DotsSixVerticalIcon className="size-4" aria-hidden="true" />
+      <DotsSixVerticalIcon aria-hidden="true" />
     </IconButton>
   );
 }
@@ -54,9 +57,11 @@ export function sortableRowStyle({
   };
 }
 
+/** What the pointer carries, over whatever is under it. */
+export const LIFTED = "shadow-overlay outline-2 outline-primary";
+
 /** The row in hand of a list without an overlay. Opaque, so the rows below do not show through. */
-export const LIFTED_ROW =
-  "relative z-raised rounded-control bg-card shadow-overlay outline-2 outline-primary";
+export const LIFTED_ROW = `relative z-raised rounded-control bg-card ${LIFTED}`;
 
 /** #849: with an overlay, the active item keeps its dimensions and marks the destination. */
 export function SortableItem({

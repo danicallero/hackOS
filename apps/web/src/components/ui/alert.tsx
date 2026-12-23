@@ -1,72 +1,111 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+"use client";
 
-import { cn } from "@/lib/utils"
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { ExclamationMarkIcon } from "@phosphor-icons/react/dist/csr/ExclamationMark";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import type * as React from "react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
-const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-surface border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
-  {
-    variants: {
-      variant: {
-        default: "bg-card text-card-foreground",
-        destructive:
-          "border-destructive/40 bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-destructive [&>svg]:text-current",
-        warning:
-          "border-warning/40 bg-warning/10 text-warning-foreground *:data-[slot=alert-description]:text-warning-foreground [&>svg]:text-current",
-        success:
-          "border-success/40 bg-success/10 text-success *:data-[slot=alert-description]:text-success [&>svg]:text-current",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
+const VARIANTS = {
+  default: { tone: "text-info", icon: <ExclamationMarkIcon weight="bold" className="rotate-180" /> },
+  destructive: { tone: "text-destructive", icon: <ExclamationMarkIcon weight="bold" /> },
+  warning: { tone: "text-warning", icon: <WarningIcon weight="bold" /> },
+  success: { tone: "text-success", icon: <CheckIcon weight="bold" /> },
+};
 
-function Alert({
+/**
+ * Icon, first line, action and dismiss share one axis: each trailing control gives back the height
+ * it has over a line of text, so it never makes the message taller.
+ */
+export function Alert({
+  variant = "default",
+  icon,
+  title,
+  action,
+  onDismiss,
   className,
-  variant,
+  children,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: Omit<React.ComponentProps<"div">, "title"> & {
+  variant?: keyof typeof VARIANTS;
+  /** Replaces the icon of the variant; its circle and colour stay. */
+  icon?: React.ReactNode;
+  title?: React.ReactNode;
+  /** `AlertAction`, or a `LinkButton` with `ALERT_ACTION`. */
+  action?: React.ReactNode;
+  onDismiss?: () => void;
+}) {
+  const { t } = useLocale();
   // Only failures and cautions may interrupt a screen reader.
-  const role = variant === "destructive" || variant === "warning" ? "alert" : "status"
+  const role = variant === "destructive" || variant === "warning" ? "alert" : "status";
+  const { tone, icon: mark } = VARIANTS[variant];
   return (
     <div
       data-slot="alert"
+      data-variant={variant}
       role={role}
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
-    />
-  )
-}
-
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-title"
       className={cn(
-        "col-start-2 min-h-4 font-medium",
-        className
+        "flex w-full min-w-0 items-start gap-3 rounded-surface bg-foreground/5 p-3 text-left text-sm text-foreground [--control-height-inline:--spacing(7)] forced-colors:border",
+        className,
       )}
       {...props}
-    />
-  )
-}
-
-function AlertDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-description"
-      className={cn(
-        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
-        className
+    >
+      <span
+        data-slot="alert-icon"
+        aria-hidden="true"
+        className={cn(
+          "-my-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-current/20 [&>svg]:size-3.5",
+          tone,
+        )}
+      >
+        {icon ?? mark}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-[1_1_var(--message-measure,14rem)] wrap-break-word text-pretty">
+          {title && (
+            <div data-slot="alert-title" className="font-medium">
+              {title}
+            </div>
+          )}
+          {children && (
+            <div data-slot="alert-description" className={cn(title && "text-muted-foreground")}>
+              {children}
+            </div>
+          )}
+        </div>
+        {action && (
+          <div data-slot="alert-action" className="-my-1 flex flex-wrap gap-2">
+            {action}
+          </div>
+        )}
+      </div>
+      {onDismiss && (
+        <IconButton
+          variant="ghost"
+          size="icon-xs"
+          label={t(variant === "destructive" ? "dismissError" : "dismissNotice")}
+          onClick={onDismiss}
+          className="touch-target -my-1 -mr-1"
+        >
+          <XIcon aria-hidden="true" />
+        </IconButton>
       )}
-      {...props}
-    />
-  )
+    </div>
+  );
 }
 
-export { Alert, AlertTitle, AlertDescription }
+export const ALERT_ACTION = {
+  variant: "outline",
+  size: "xs",
+  className: "touch-target",
+} as const satisfies React.ComponentProps<typeof Button>;
+
+export function AlertAction(
+  props: Omit<React.ComponentProps<typeof Button>, "variant" | "size" | "className">,
+) {
+  return <Button type="button" {...props} {...ALERT_ACTION} />;
+}

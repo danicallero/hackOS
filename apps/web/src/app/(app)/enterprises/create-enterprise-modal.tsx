@@ -101,9 +101,10 @@ export function CreateEnterpriseModal({
   return (
     <SidePanelEditor
       open={open}
+      pending={form.formState.isSubmitting}
       onOpenChange={onOpenChange}
       icon={BuildingsIcon}
-      title={t("newEnterprise")}
+      title={t("createEnterprise")}
       footer={
         <SubmitButton form="create-enterprise-form" pending={form.formState.isSubmitting}>
           {t("createEnterprise")}
@@ -112,14 +113,15 @@ export function CreateEnterpriseModal({
     >
       <Form {...form}>
         <form
+          noValidate
           id="create-enterprise-form"
           onSubmit={form.handleSubmit(onSubmit)}
           className="space-y-(--page-section-gap)"
         >
           <EnterpriseProfileFields form={form} />
-          <div className="grid items-start gap-(--page-section-gap) border-t pt-5 sm:grid-cols-2">
+          <div className="grid items-start gap-(--page-section-gap) border-t pt-5">
             <LogoSlot
-              form={form}
+              control={form.control}
               variant="default"
               preview={defaultPreview}
               hasLogo={defaultLogo !== null}
@@ -128,7 +130,7 @@ export function CreateEnterpriseModal({
               onRemove={() => setDefaultLogo(null)}
             />
             <LogoSlot
-              form={form}
+              control={form.control}
               variant="negative"
               preview={darkPreview ?? defaultPreview}
               hasLogo={darkLogo !== null}

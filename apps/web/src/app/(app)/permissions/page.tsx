@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -19,7 +20,6 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -36,7 +36,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
@@ -169,17 +168,19 @@ function PermissionsPageContent() {
       ) : deletedRoles.length === 0 ? (
         <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y">
+        <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (
             <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
               <span className="truncate type-label">{r.name}</span>
               <Button
                 variant="outline"
+                size="xs"
                 disabled={restoringId === r.id}
                 onClick={() => restoreRole(r.id)}
                 loading={restoringId === r.id}
               >
                 <ArrowUUpLeftIcon aria-hidden="true" /> {t("restoreRole")}
+                <span className="sr-only"> {r.name}</span>
               </Button>
             </li>
           ))}
@@ -194,14 +195,14 @@ function PermissionsPageContent() {
         title={t("rolesTitle")}
         primaryAction={
           <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon aria-hidden="true" /> {t("newRole")}
+            <PlusIcon aria-hidden="true" /> {t("createRole")}
           </Button>
         }
         nav={
           <UnderlineNav
             label={t("rolesTitle")}
             items={[
-              navItem("roles", t("rolesTitle")),
+              navItem("roles", t("rolesActiveView")),
               navItem("rules", t("grantRulesTitle")),
               navItem("deleted", t("deletedRolesView")),
             ]}
@@ -211,7 +212,7 @@ function PermissionsPageContent() {
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (
-        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => void load()} />
+        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => load()} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={5} meta trailing framed />
@@ -221,7 +222,7 @@ function PermissionsPageContent() {
           art="people"
           title={t("noRolesYetTitle")}
           action={
-            <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
               <PlusIcon aria-hidden="true" />
               {t("createRole")}
             </Button>
@@ -232,22 +233,20 @@ function PermissionsPageContent() {
       )}
       <SidePanelEditor
         open={createOpen}
+        pending={form.formState.isSubmitting}
+        dirty={form.formState.isDirty}
         onOpenChange={setCreateOpen}
         icon={KeyIcon}
-        title={t("newRole")}
+        title={t("createRole")}
         footer={
-          <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form="create-role-form" pending={form.formState.isSubmitting}>
-              {t("createRole")}
-            </SubmitButton>
-          </>
+          <SubmitButton form="create-role-form" pending={form.formState.isSubmitting}>
+            {t("createRole")}
+          </SubmitButton>
         }
       >
         <Form {...form}>
           <form
+            noValidate
             id="create-role-form"
             onSubmit={form.handleSubmit(onCreate)}
             className="space-y-(--page-section-gap)"
@@ -257,7 +256,7 @@ function PermissionsPageContent() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
+                  <FormLabel required>{t("name")}</FormLabel>
                   <FormControl>
                     <Input placeholder={`${t("egPrefix")} Judges`} {...field} />
                   </FormControl>
@@ -270,7 +269,7 @@ function PermissionsPageContent() {
               name="position"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("positionLabel")}</FormLabel>
+                  <FormLabel required>{t("positionLabel")}</FormLabel>
                   <FormControl>
                     <Input type="number" {...field} />
                   </FormControl>
@@ -282,24 +281,22 @@ function PermissionsPageContent() {
               control={form.control}
               name="isVisible"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                  <FormControl>
-                    <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                  <FormLabel className="font-normal">{t("isVisibleLabel")}</FormLabel>
-                </FormItem>
+                <CheckboxRow
+                  label={t("isVisibleLabel")}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
               )}
             />
             <FormField
               control={form.control}
               name="eventAccess"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("roleEventAccessLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </FormItem>
+                <CheckboxRow
+                  label={t("roleEventAccessLabel")}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
               )}
             />
             {templates.length > 0 && (

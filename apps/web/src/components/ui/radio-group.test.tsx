@@ -1,7 +1,13 @@
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { getByRole } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RadioGroup, RadioOption } from "./radio-group";
+
+// jsdom lacks it; user-event finds the rest of a radio group with it.
+globalThis.CSS ??= { escape: (value: string) => value } as typeof CSS;
 
 function Harness() {
   const [value, setValue] = useState<number | null>(1);
@@ -11,6 +17,27 @@ function Harness() {
       <RadioOption value={2} label="Second" />
       <RadioOption value={3} label="Third" disabled />
     </RadioGroup>
+  );
+}
+
+function Cards() {
+  const [value, setValue] = useState<string | null>(null);
+  return (
+    <>
+      <RadioGroup label="Join?" value={value} onValueChange={setValue} variant="card" size="lg">
+        {["Yes", "Never", "Later"].map((answer) => (
+          <RadioOption
+            key={answer}
+            value={answer}
+            icon={CheckIcon}
+            label={answer}
+            description={`Body of ${answer}`}
+            disabled={answer === "Never"}
+          />
+        ))}
+      </RadioGroup>
+      <button type="button">Continue</button>
+    </>
   );
 }
 
@@ -43,5 +70,27 @@ describe("RadioGroup", () => {
     expect(radios()[2].disabled).toBe(true);
     act(() => radios()[2].click());
     expect(radios()[2].checked).toBe(false);
+  });
+
+  it("names each option by its label and describes it with the consequence", () => {
+    const first = getByRole(container, "radio", { name: "First", description: "Kept" });
+    expect(first).toBe(radios()[0]);
+  });
+
+  it("is one Tab stop whose arrow keys move the answer past disabled cards", async () => {
+    act(() => root.render(<Cards />));
+    const user = userEvent.setup();
+    const radio = (name: string) => getByRole<HTMLInputElement>(container, "radio", { name });
+    const press = (key: string) => act(async () => user.keyboard(`{${key}}`));
+
+    act(() => radio("Yes").focus());
+    await press("ArrowDown");
+    expect(document.activeElement).toBe(radio("Later"));
+    expect(radio("Later").checked).toBe(true);
+    await press("ArrowRight");
+    expect(radio("Yes").checked).toBe(true);
+
+    await act(async () => user.tab());
+    expect(document.activeElement?.textContent).toBe("Continue");
   });
 });

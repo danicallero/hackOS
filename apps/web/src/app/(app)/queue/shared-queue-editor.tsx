@@ -12,11 +12,12 @@ import {
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/forms/questionnaire-builder";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -53,6 +54,8 @@ export function SharedQueueEditor({
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const nameMissing = checked && !name.trim();
   const request = useRef(0);
 
   const key = selectionKey(picked);
@@ -91,12 +94,13 @@ export function SharedQueueEditor({
     void loadPreview(key.split(",").map(Number));
   }, [open, enough, edited, preview?.key, key, loadPreview]);
 
-  function close() {
-    if (!busy) onClose();
-  }
-
   async function create() {
-    if (!preview || outdated) return;
+    setChecked(true);
+    if (!name.trim()) {
+      document.getElementById(`queue-name-${enterprise.id}`)?.focus();
+      return;
+    }
+    if (!enough || !preview || outdated) return;
     setBusy(true);
     try {
       const merged = await mergeQueueGroups(enterprise.id, {
@@ -126,42 +130,45 @@ export function SharedQueueEditor({
     <SidePanelEditor
       size="expanded"
       open={open}
+      pending={busy}
       onOpenChange={(next) => {
-        if (!next) close();
+        if (!next) onClose();
       }}
       icon={StackIcon}
       title={t("addSharedQueue")}
       footer={
-        <>
-          <Button variant="outline" disabled={busy} onClick={close}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton
-            pending={busy}
-            disabled={!enough || !name.trim() || !preview || outdated || loadingPreview}
-            onClick={() => void create()}
-          >
-            {t("createSharedQueue")}
-          </SubmitButton>
-        </>
+        <SubmitButton pending={busy} disabled={loadingPreview} onClick={() => void create()}>
+          {t("addSharedQueue")}
+        </SubmitButton>
       }
     >
       <div className="space-y-(--page-section-gap)">
         <div className="space-y-2">
-          <Label htmlFor={`queue-name-${enterprise.id}`}>{t("queueName")}</Label>
+          <Label htmlFor={`queue-name-${enterprise.id}`} required>
+            {t("queueName")}
+          </Label>
           <Input
             id={`queue-name-${enterprise.id}`}
+            aria-required
             value={name}
             disabled={busy}
             onChange={(e) => setName(e.target.value)}
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? `queue-name-${enterprise.id}-error` : undefined}
           />
+          {nameMissing && (
+            <FieldError id={`queue-name-${enterprise.id}-error`}>{t("nameRequired")}</FieldError>
+          )}
         </div>
         <fieldset className="space-y-2">
-          <legend className="type-label">{t("challengesInThisQueue")}</legend>
-          <p className="text-muted-foreground text-sm">{t("sharedQueueChallengeDescription")}</p>
-          <ul className="divide-border divide-y rounded-control border">
+          <legend className="type-label">
+            {t("challengesInThisQueue")}
+            <RequiredMark />
+          </legend>
+          <Hint>{t("sharedQueueChallengeDescription")}</Hint>
+          <ul className="divide-y border-y">
             {challenges.map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-3 px-3 py-2.5">
+              <li key={challenge.id} className="flex items-center gap-3 py-2.5">
                 <Checkbox
                   id={`queue-challenge-${challenge.id}`}
                   checked={picked.includes(challenge.id)}
@@ -181,6 +188,7 @@ export function SharedQueueEditor({
               </li>
             ))}
           </ul>
+          {checked && !enough && <FieldError>{t("sharedQueueNeedsChallenges")}</FieldError>}
         </fieldset>
         {enough && (
           <section className="space-y-3" aria-labelledby={`merged-form-${enterprise.id}`}>
@@ -191,24 +199,23 @@ export function SharedQueueEditor({
               <TryJudgingForm title={name} questions={questions} />
             </div>
             {outdated && edited && (
-              <Alert variant="warning" role="status">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{t("sharedQueueFormOutdated")}</span>
-                  <Button
-                    variant="outline"
-                    loading={loadingPreview}
-                    onClick={() => void loadPreview(picked)}
-                  >
+              <Alert
+                variant="warning"
+                role="status"
+                action={
+                  <AlertAction loading={loadingPreview} onClick={() => void loadPreview(picked)}>
                     {t("sharedQueueRebuildForm")}
-                  </Button>
-                </AlertDescription>
+                  </AlertAction>
+                }
+              >
+                {t("sharedQueueFormOutdated")}
               </Alert>
             )}
             {previewError ? (
               <LoadFailure
                 title={t("couldNotLoadQueues")}
                 error={previewError}
-                onRetry={() => void loadPreview(picked)}
+                onRetry={() => loadPreview(picked)}
               />
             ) : !preview ? (
               <SkeletonRegion>
@@ -218,7 +225,7 @@ export function SharedQueueEditor({
               <>
                 <JudgingPanelBuilder value={questions} onChange={setQuestions} disabled={busy} />
                 {preview.value.renamedKeys.length > 0 && (
-                  <ul className="text-muted-foreground space-y-1 text-xs">
+                  <ul className="space-y-1 type-meta">
                     {preview.value.renamedKeys.map((renamed) => (
                       <li key={`${renamed.from}-${renamed.to}`}>
                         {t("questionKeyRenamed", { key: renamed.to })}

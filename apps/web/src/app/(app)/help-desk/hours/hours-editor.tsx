@@ -93,6 +93,11 @@ export function HoursEditor({
             {schedule.configured && change ? (
               <span className="block text-muted-foreground">{change}</span>
             ) : null}
+            {schedule.windows.length >= MAX_AVAILABILITY_INTERVALS ? (
+              <span className="block text-muted-foreground">
+                {t("helpDeskIntervalLimit", { count: MAX_AVAILABILITY_INTERVALS })}
+              </span>
+            ) : null}
           </p>
           <Button
             type="button"
@@ -200,6 +205,7 @@ function WindowDialog({
     <IntervalDialog
       title={t(editing ? "helpDeskHoursEditTitle" : "helpDeskHoursAdd")}
       submitLabel={t(editing ? "saveChanges" : "helpDeskHoursAdd")}
+      removeLabel={t("helpDeskHoursRemove")}
       initial={suggested}
       incompleteMessage={t("helpDeskHoursIncomplete")}
       validate={(window) =>

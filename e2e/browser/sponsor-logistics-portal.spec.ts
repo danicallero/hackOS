@@ -88,7 +88,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   const websitePosition = await website.boundingBox();
   const statePosition = await visibleState.boundingBox();
   if (!websitePosition || !statePosition) throw new Error("Company identity has no geometry");
-  expect(websitePosition.y + websitePosition.height).toBeLessThanOrEqual(statePosition.y);
+  expect(statePosition.y + statePosition.height).toBeLessThanOrEqual(websitePosition.y);
   await expect(
     companyData.getByRole("link", { name: /acmeexamplelabs\.example\.com/ }),
   ).toBeVisible();
@@ -116,11 +116,11 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   const headingBox = await companyHeading.boundingBox();
   if (!tabsBox || !headingBox) throw new Error("Portal tabs or company heading has no geometry");
   expect(tabsBox.y + tabsBox.height).toBeLessThan(headingBox.y);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const detailsDialog = page.getByRole("dialog");
-  await expect(detailsDialog.getByLabel("Visibility")).toBeVisible();
-  await expect(detailsDialog.getByLabel("Category")).toBeVisible();
-  await expect(detailsDialog.getByLabel("Representative limit")).toBeVisible();
+  const details = page.getByRole("region", { name: "Company details" });
+  await expect(details.getByRole("combobox", { name: /^Visibility/ })).toBeVisible();
+  await expect(details.getByRole("combobox", { name: /^Category/ })).toBeVisible();
+  await expect(details.getByRole("button", { name: /^Representative limit/ })).toBeVisible();
+  await details.getByRole("button", { name: /^Name/ }).click();
   const detailsAudit = await new AxeBuilder({ page }).analyze();
   expect(detailsAudit.violations.map(({ id }) => id)).toEqual([]);
   await page.screenshot({
@@ -128,7 +128,7 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
     fullPage: true,
   });
   await page.keyboard.press("Escape");
-  await expect(detailsDialog).toBeHidden();
+  await expect(details.getByRole("textbox")).toHaveCount(0);
 
   const memberHeading = page.getByRole("heading", { name: "Members" });
   const tagsHeading = page.getByRole("heading", { name: "Tags" });
@@ -184,7 +184,9 @@ test("opening a company keeps it below the portal tabs", async ({ page }, testIn
   await expect(page.locator("header").getByRole("button", { name: "Add item" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("company-portal-merch.png"), fullPage: true });
   await tabs.getByRole("link", { name: "Challenges" }).click();
-  await expect(page.locator("header").getByRole("button", { name: "New challenge" })).toBeVisible();
+  await expect(
+    page.locator("header").getByRole("button", { name: "Create challenge" }),
+  ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("company-portal-challenges.png"),
     fullPage: true,

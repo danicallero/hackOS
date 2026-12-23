@@ -12,19 +12,18 @@ import {
   resolvePassFieldLabels,
   resolvePassFieldVisibility,
 } from "@hackos/shared/wallet-pass-labels";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { Disclosure } from "@/components/common/disclosure-button";
+import { SwitchRow } from "@/components/common/form-rows";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Surface } from "@/components/ui/surface";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
@@ -82,27 +81,20 @@ function PassFrontFieldsEditor({
       {FRONT_FIELDS.map(({ key, titleKey }) => {
         const shown = visibility[key] !== false;
         return (
-          <div key={key} className="space-y-3 border-b border-border/60 py-4 last:border-b-0">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor={`pass-visible-${key}`}>{t(titleKey)}</Label>
-                {key === "university" && (
-                  <p className="text-muted-foreground mt-1 text-sm">{t("passFillUniversity")}</p>
-                )}
-              </div>
-              <Switch
-                id={`pass-visible-${key}`}
-                checked={shown}
-                onCheckedChange={(checked) => onVisibilityChange({ ...visibility, [key]: checked })}
-              />
-            </div>
+          <div key={key} className="space-y-3 border-b border-border py-4 last:border-b-0">
+            <SwitchRow
+              plain
+              id={`pass-visible-${key}`}
+              label={t(titleKey)}
+              labelClassName="font-medium"
+              hint={key === "university" ? t("passFillUniversity") : undefined}
+              checked={shown}
+              onCheckedChange={(checked) => onVisibilityChange({ ...visibility, [key]: checked })}
+            />
             {shown && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-(--space-related)">
-                  <Label
-                    htmlFor={`pass-label-${key}`}
-                    className="text-muted-foreground text-xs font-normal"
-                  >
+                  <Label htmlFor={`pass-label-${key}`} className="type-meta font-normal">
                     {t("captionOnPassLabel")}
                   </Label>
                   <Input
@@ -114,10 +106,7 @@ function PassFrontFieldsEditor({
                 {key === "passType" && (
                   <>
                     <div className="space-y-(--space-related)">
-                      <Label
-                        htmlFor="pass-label-ticketValue"
-                        className="text-muted-foreground text-xs font-normal"
-                      >
+                      <Label htmlFor="pass-label-ticketValue" className="type-meta font-normal">
                         {t("passTicketValueText")}
                       </Label>
                       <Input
@@ -127,10 +116,7 @@ function PassFrontFieldsEditor({
                       />
                     </div>
                     <div className="space-y-(--space-related)">
-                      <Label
-                        htmlFor="pass-label-badgeValue"
-                        className="text-muted-foreground text-xs font-normal"
-                      >
+                      <Label htmlFor="pass-label-badgeValue" className="type-meta font-normal">
                         {t("passBadgeValueText")}
                       </Label>
                       <Input
@@ -171,7 +157,7 @@ function BuiltinBackFieldRow({
         <Label htmlFor={id}>{title}</Label>
         <Input id={id} value={caption} onChange={(event) => onCaptionChange(event.target.value)} />
       </div>
-      <div className="text-muted-foreground flex min-h-control items-center rounded-control border border-dashed px-3 text-sm">
+      <div className="text-muted-foreground flex min-h-control items-center text-sm">
         {value || <span>{t("notSetYet")}</span>}
         {value && note && <span className="ml-2 text-xs">({note})</span>}
       </div>
@@ -232,7 +218,7 @@ function CustomFieldBuilder({
             label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
-            <TrashIcon aria-hidden="true" className="size-4" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -245,7 +231,7 @@ function CustomFieldBuilder({
   );
 }
 
-function CustomPreviewRows({ fields }: { fields: PassBackField[] }) {
+function PreviewRows({ fields }: { fields: PassBackField[] }) {
   const { t } = useLocale();
   return fields.map((f, index) => (
     <div
@@ -288,57 +274,30 @@ function PassPreview({
     university: t("passSampleUniversity"),
     email: t("passSampleEmail"),
   };
-  const visibleFronts = FRONT_FIELDS.filter(({ key }) => visibility[key] !== false);
-  const builtinBack: { caption: string; value: string }[] = [
-    { caption: labels.event || t("eventTitle"), value: eventName || t("notSetYet") },
-    { caption: labels.location || t("venueSectionTitle"), value: venueName || t("notSetYet") },
-    {
-      caption: labels.organizedBy || t("passFillOrganizer"),
-      value: organizerName || t("notSetYet"),
-    },
+  const visibleFronts: PassBackField[] = FRONT_FIELDS.filter(
+    ({ key }) => visibility[key] !== false,
+  ).map(({ key, titleKey }) => ({ label: labels[key] || t(titleKey), value: sample[key] }));
+  const builtinBack: PassBackField[] = [
+    { label: labels.event || t("eventTitle"), value: eventName },
+    { label: labels.location || t("venueSectionTitle"), value: venueName },
+    { label: labels.organizedBy || t("passFillOrganizer"), value: organizerName },
   ];
 
   return (
     <div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-control border p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium">
-            {t("passFrontFieldsLabel")}
-          </p>
+        <Surface padding="compact">
+          <p className="text-muted-foreground mb-2 type-label">{t("passFrontFieldsLabel")}</p>
           <dl className="space-y-(--space-related)">
-            {visibleFronts.map(({ key, titleKey }) => (
-              <div
-                key={key}
-                className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-2 text-sm"
-              >
-                <dt className="text-muted-foreground min-w-0 wrap-break-word text-pretty">
-                  {labels[key] || t(titleKey)}
-                </dt>
-                <dd className="min-w-0 wrap-break-word text-pretty font-medium">{sample[key]}</dd>
-              </div>
-            ))}
-            <CustomPreviewRows fields={frontFields} />
+            <PreviewRows fields={[...visibleFronts, ...frontFields]} />
           </dl>
-        </div>
-        <div className="rounded-control border p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium">
-            {t("passBackBuiltinLabel")}
-          </p>
+        </Surface>
+        <Surface padding="compact">
+          <p className="text-muted-foreground mb-2 type-label">{t("passBackBuiltinLabel")}</p>
           <dl className="space-y-(--space-related)">
-            {builtinBack.map((f) => (
-              <div
-                key={f.caption}
-                className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-2 text-sm"
-              >
-                <dt className="text-muted-foreground min-w-0 wrap-break-word text-pretty">
-                  {f.caption}
-                </dt>
-                <dd className="min-w-0 wrap-break-word text-pretty font-medium">{f.value}</dd>
-              </div>
-            ))}
-            <CustomPreviewRows fields={backFields} />
+            <PreviewRows fields={[...builtinBack, ...backFields]} />
           </dl>
-        </div>
+        </Surface>
       </div>
     </div>
   );
@@ -376,7 +335,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   });
   const [passFieldVisibility, setPassFieldVisibility] = useState<PassFieldVisibility>({});
   const [dirty, setDirty] = useState(false);
-  const [saveError, setSaveError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [runtimeDirty, setRuntimeDirty] = useState(false);
   const runtimeSave = useRef<(() => Promise<void>) | null>(null);
@@ -426,8 +385,11 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       toast.success(t("saved"), { compactTitle: t("toastWalletSettings") });
     } catch (err) {
       setSaveState("error");
-      setSaveError(err);
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastWalletSettings"));
+      setSaveError(
+        err instanceof SyntaxError
+          ? t("walletInvalidOptions")
+          : apiErrorText(err, t, t("couldNotSaveEventSettings")),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -454,6 +416,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       />
       <TabsContent value="fields" forceMount hidden={view !== "fields"}>
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void handleSave();
@@ -490,14 +453,8 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 backFields={passBackFields}
               />
 
-              <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
-                    <CaretDownIcon aria-hidden="true" className="size-4" />
-                    {t("walletAdvancedFieldsToggle")}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="space-y-4 pt-3">
+              <Disclosure label={t("walletAdvancedFieldsToggle")}>
+                <div className="space-y-4">
                   <div className="space-y-2">
                     <p className="type-label">{t("passBackBuiltinLabel")}</p>
                     {/* Same order as on the pass. */}
@@ -535,8 +492,8 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                       limits={BACK_FIELD_LIMITS}
                     />
                   </div>
-                </CollapsibleContent>
-              </Collapsible>
+                </div>
+              </Disclosure>
             </div>
           </fieldset>
         </form>
@@ -544,22 +501,14 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       <WalletRuntimeEditor
         key={runtimeKey}
         onSave={() => void handleSave()}
+        onInvalid={() => changeView("appearance")}
         registerSave={registerSave}
         onDirtyChange={setRuntimeDirty}
         pending={submitting}
         view={view}
       />
-      {Boolean(saveError) &&
-        (saveError instanceof SyntaxError ? (
-          <ContextualError message={t("walletInvalidOptions")} />
-        ) : (
-          <ContextualError
-            message={apiErrorText(saveError, t, t("couldNotSaveEventSettings"))}
-            error={saveError}
-            onRetry={() => void handleSave()}
-          />
-        ))}
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void handleSave();
@@ -568,7 +517,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         <ContextualSaveBar
           dirty={dirty || runtimeDirty}
           pending={submitting}
+          error={saveError}
           onDiscard={() => {
+            setSaveError(null);
             applyFromConfig(config);
             setRuntimeDirty(false);
             setRuntimeKey((key) => key + 1);

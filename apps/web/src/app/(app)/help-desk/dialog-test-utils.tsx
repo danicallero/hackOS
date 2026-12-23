@@ -25,7 +25,7 @@ export function setupMountedRoot(onMount: (root: Root, container: HTMLDivElement
 export const dialog = () => getByRole(document.body, "dialog");
 
 export async function typeInto(label: string, value: string) {
-  const input = getByLabelText(dialog(), label) as HTMLInputElement;
+  const input = getByLabelText(dialog(), new RegExp(`^${label}`)) as HTMLInputElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

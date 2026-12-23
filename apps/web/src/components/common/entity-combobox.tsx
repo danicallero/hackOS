@@ -21,6 +21,8 @@ export function EntityCombobox<T>({
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
 }: {
   options: T[];
   /** "" when unset. */
@@ -36,6 +38,8 @@ export function EntityCombobox<T>({
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -55,6 +59,8 @@ export function EntityCombobox<T>({
       id={id}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
+      aria-required={ariaRequired}
     >
       <CommandGroup>
         {options.map((option) => {

@@ -7,7 +7,10 @@ import { ApiError, api } from "@/lib/api";
 import type { HelpRequest } from "@/lib/help-desk";
 import { RequestDetail, RequestTable } from "./request-list";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/components/common/user-avatar", () => ({
   UserAvatar: ({ image }: { image: string }) => <span data-photo={image} />,
 }));
@@ -186,7 +189,7 @@ describe("claiming help (H66)", () => {
       userEvent.click(getByRole(document.body, "radio", { name: "helpDeskMeetAt" })),
     );
     await act(async () =>
-      userEvent.type(getByLabelText(document.body, "helpDeskDestination"), "  Sponsor stand  "),
+      userEvent.type(getByLabelText(document.body, /^helpDeskDestination/), "  Sponsor stand  "),
     );
     await act(async () =>
       userEvent.click(
@@ -366,6 +369,51 @@ describe("claiming help (H66)", () => {
     expect(container.textContent).toContain("helpDeskQueuePosition");
     await act(async () => root.render(<RequestDetail request={request} reload={vi.fn()} />));
     expect(labels()).not.toContain("helpDeskEdit");
+  });
+  describe("request footer (H65, H66)", () => {
+    const footer = (viewer: Partial<HelpRequest["viewer"]>) =>
+      act(async () =>
+        root.render(
+          <RequestDetail
+            request={{
+              ...request,
+              status: "claimed",
+              viewer: { ...request.viewer, canClaim: false, canResolve: true, ...viewer },
+            }}
+            reload={vi.fn()}
+          />,
+        ),
+      );
+    const names = () =>
+      [...container.querySelectorAll("button")].map(
+        (b) => b.textContent || b.getAttribute("aria-label"),
+      );
+
+    it("keeps resolving first and releasing beside it, and moves the rest to the menu", async () => {
+      vi.mocked(api.post).mockResolvedValue({});
+      await footer({ canRelease: true, canEdit: true, canCancel: true });
+      expect(names()).toEqual(["helpDeskResolve", "helpDeskRelease", "moreActions"]);
+      await act(async () =>
+        userEvent.click(getByRole(container, "button", { name: "moreActions" })),
+      );
+      expect(
+        [...document.querySelectorAll("[role=menuitem]")].map((item) => item.textContent),
+      ).toEqual(["helpDeskEdit", "helpDeskCancel"]);
+      await act(async () =>
+        userEvent.click(getByRole(document.body, "menuitem", { name: "helpDeskCancel" })),
+      );
+      expect(api.post).not.toHaveBeenCalled();
+      const confirmation = getByRole(document.body, "alertdialog");
+      await act(async () =>
+        userEvent.click(getByRole(confirmation, "button", { name: "helpDeskCancel" })),
+      );
+      expect(api.post).toHaveBeenCalledExactlyOnceWith("/api/helpdesk/requests/9/cancel");
+    });
+
+    it("keeps two secondary actions in view without a menu", async () => {
+      await footer({ canEdit: true, canCancel: true });
+      expect(names()).toEqual(["helpDeskResolve", "helpDeskEdit", "helpDeskCancel"]);
+    });
   });
 });
 

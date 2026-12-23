@@ -180,10 +180,13 @@ function JourneyProgress<Id extends string>({
 
 /** The stage before the journey is known: its tint alone, so nothing flashes or moves. */
 export function JourneyLoading() {
+  const { t } = useLocale();
   return (
     <div className="journey" data-wash="talk">
       <div aria-hidden="true" className="journey-backdrop" />
-      <Spinner className="m-auto size-6" />
+      <div className="m-auto">
+        <Spinner className="size-6" label={t("loading")} />
+      </div>
     </div>
   );
 }
@@ -216,7 +219,7 @@ export function JourneyPoints({
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
             <div className="min-w-0">
-              <p className="text-base font-semibold">{title}</p>
+              <p className="type-section-title">{title}</p>
               {body && <p className="text-muted-foreground text-pretty">{body}</p>}
             </div>
           </li>

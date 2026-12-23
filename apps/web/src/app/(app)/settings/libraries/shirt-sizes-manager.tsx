@@ -3,25 +3,26 @@
 // H12: people store the size as text, so renaming one would orphan its holders; the API refuses to
 // drop a size in use.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
+import { FieldError } from "@/components/ui/field-error";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useSaveError } from "@/hooks/use-save-error";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
 import { useEventSettingsResource } from "../event/event-config-context";
 import { LibraryAddButton } from "./library-add-button";
@@ -48,8 +49,8 @@ export function ShirtSizesManager() {
     defaultValues: { shirtSizes: [] },
   });
   const { reset, formState, control } = form;
+  const { saveError, failSave, clearSaveError } = useSaveError(useWatch({ control }));
   const shirtSizeFields = useFieldArray({ control, name: "shirtSizes" });
-  const sensors = useSortableSensors();
 
   useEffect(() => {
     if (config) {
@@ -68,6 +69,7 @@ export function ShirtSizesManager() {
   }
 
   async function onSubmit(values: Values) {
+    clearSaveError();
     try {
       const next = await api.put<EventConfig>("/api/event", {
         shirtSizes: values.shirtSizes.map((s) => s.value.trim()),
@@ -80,13 +82,12 @@ export function ShirtSizesManager() {
           ? (err.details as { shirtSizesInUse?: { value: string; count: number }[] } | undefined)
               ?.shirtSizesInUse
           : undefined;
-      toast.error(
+      failSave(
         inUse
           ? t("shirtSizesInUseError", {
               sizes: inUse.map((s) => `${s.value} (${s.count})`).join(", "),
             })
           : apiErrorText(err, t, t("couldNotSaveEventSettings")),
-        t("toastShirtSizes"),
       );
     }
   }
@@ -104,13 +105,13 @@ export function ShirtSizesManager() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
+        <SortableArea onDragEnd={handleDragEnd}>
           <SortableContext
             items={shirtSizeFields.fields.map((f) => f.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="divide-y divide-border/60 border-y border-border/60">
+            <div className="divide-y divide-border border-y border-border">
               {shirtSizeFields.fields.map((item, index) => (
                 <SortableItem key={item.id} id={item.id}>
                   {({ attributes, listeners }) => (
@@ -161,17 +162,18 @@ export function ShirtSizesManager() {
               ))}
             </div>
           </SortableContext>
-        </DndContext>
+        </SortableArea>
         <LibraryAddButton
           label={t("addSize")}
           onClick={() => shirtSizeFields.append({ value: "", saved: false })}
         />
         {form.formState.errors.shirtSizes?.root?.message && (
-          <p className="text-destructive text-sm">{t("shirtSizesDuplicateError")}</p>
+          <FieldError>{t("shirtSizesDuplicateError")}</FieldError>
         )}
         <ContextualSaveBar
           dirty={formState.isDirty}
           pending={formState.isSubmitting}
+          error={saveError}
           onDiscard={() =>
             reset({ shirtSizes: config.shirtSizes.map((value) => ({ value, saved: true })) })
           }

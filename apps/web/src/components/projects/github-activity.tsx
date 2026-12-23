@@ -62,7 +62,7 @@ export function GithubActivity({ projectId }: { projectId: number }) {
               key={person?.login ?? "total"}
               className={cn(
                 "col-span-3 grid grid-cols-subgrid items-baseline border-t py-2",
-                person ? "border-border/60" : "border-border font-medium",
+                person ? "border-border" : "border-border font-medium",
               )}
             >
               <span

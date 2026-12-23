@@ -8,13 +8,17 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { resolveLocation } from "@hackos/shared/localized-text";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
+import { LIFTED_ROW } from "@/components/common/drag-handle";
+import { CELL_TRIGGER, type CellSaveResult } from "@/components/common/editable-cells";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
@@ -34,7 +38,7 @@ import {
   EditableStatusCell,
   EditableTextCell,
   EditableTimeCell,
-  StatusPill,
+  ScheduleStatusBadge,
 } from "./schedule-cells";
 import { handleScheduleGridKeyDown } from "./schedule-grid";
 import {
@@ -83,133 +87,75 @@ export function ActivityRow({
   const audienceRoles = useAudienceRoles();
   const location = resolveLocation(item, language);
 
-  async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<boolean> {
+  type Patch = Parameters<typeof logisticsApi.updateSchedule>[1];
+
+  async function save(patch: Patch, errorTitle: string): Promise<boolean> {
+    try {
+      onUpdate(await logisticsApi.updateSchedule(item.id, patch));
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), errorTitle);
+      return false;
+    }
+  }
+
+  /** Undo sends back only the fields this edit changed, as they were. */
+  async function saveWithUndo(patch: Patch, before: Patch, errorTitle: string) {
+    if (!(await save(patch, errorTitle))) return false;
+    return {
+      undo: async () => onUpdate(await logisticsApi.updateSchedule(item.id, before)),
+    };
+  }
+
+  async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<CellSaveResult> {
     // H59: both ends go up together because the edit may roll the other one a day.
     const next = withTimeOfDayAcrossMidnight(item.startsAt, item.endsAt, field, hhmm);
     if (!next.ok) {
-      if (next.reason === "rolledWindowTooLong") {
-        toast.error(
-          t("inlineTimeRollTooLong", { hours: MAX_INLINE_ROLLED_HOURS }),
-          t("toastActivityTime"),
-        );
-        return false;
-      }
-      return true;
+      return {
+        error:
+          next.reason === "rolledWindowTooLong"
+            ? t("inlineTimeRollTooLong", { hours: MAX_INLINE_ROLLED_HOURS })
+            : t("timeOfDayInvalid"),
+      };
     }
-    if (next.startsAt === item.startsAt && next.endsAt === item.endsAt) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, {
-        startsAt: next.startsAt,
-        endsAt: next.endsAt,
-      });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityTime"));
-      return false;
-    }
+    return saveWithUndo(
+      { startsAt: next.startsAt, endsAt: next.endsAt },
+      {
+        ...(next.startsAt !== item.startsAt && { startsAt: item.startsAt }),
+        ...(next.endsAt !== item.endsAt && { endsAt: item.endsAt }),
+      },
+      t("toastActivityTime"),
+    );
   }
 
-  async function saveLocation(next: string): Promise<boolean> {
-    const trimmed = next.trim();
-    if (trimmed === (location ?? "")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { location: trimmed || null });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityLocation"));
-      return false;
-    }
-  }
+  const saveLocation = (next: string) =>
+    saveWithUndo(
+      { location: next || null },
+      item.locationI18n ? { locationI18n: item.locationI18n } : { location: item.location },
+      t("toastActivityLocation"),
+    );
 
-  async function saveNotes(next: string): Promise<boolean> {
-    const trimmed = next.trim();
-    if (trimmed === (item.notes ?? "")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { notes: trimmed || null });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("saveNotes"));
-      return false;
-    }
-  }
+  const saveNotes = (next: string) =>
+    saveWithUndo({ notes: next || null }, { notes: item.notes ?? null }, t("saveNotes"));
+
+  const savePublishAt = (next: string | null) =>
+    saveWithUndo({ publishAt: next }, { publishAt: item.publishAt }, t("toastPublishSchedule"));
 
   async function saveType(next: string | null): Promise<boolean> {
     if (next === (item.type ?? null)) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { type: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityType"));
-      return false;
-    }
-  }
-
-  async function saveAudiences(next: ScheduleAudience[]): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { audiences: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityAudience"));
-      return false;
-    }
-  }
-
-  async function saveScannable(next: boolean): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { requiresScan: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityScanning"));
-      return false;
-    }
-  }
-
-  async function saveLiveActivity(next: boolean): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { liveActivityAudience: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        t("toastActivityLiveActivity"),
-      );
-      return false;
-    }
+    return save({ type: next }, t("toastActivityType"));
   }
 
   async function saveVisibility(next: "shown" | "hidden"): Promise<boolean> {
     if (next === (item.visibility ?? "hidden")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { visibility: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        t("toastActivityVisibility"),
-      );
-      return false;
-    }
+    return save({ visibility: next }, t("toastActivityVisibility"));
   }
 
-  async function savePublishAt(next: string | null): Promise<boolean> {
-    if (next === item.publishAt) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { publishAt: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastPublishSchedule"));
-      return false;
-    }
-  }
+  const saveAudiences = (next: ScheduleAudience[]) =>
+    save({ audiences: next }, t("toastActivityAudience"));
+  const saveScannable = (next: boolean) => save({ requiresScan: next }, t("toastActivityScanning"));
+  const saveLiveActivity = (next: boolean) =>
+    save({ liveActivityAudience: next }, t("toastActivityLiveActivity"));
 
   const status = scheduleStatus(item);
   const sponsorship = sponsorshipStates(item);
@@ -227,7 +173,7 @@ export function ActivityRow({
   const { setNodeRef: setDropNodeRef, isOver } = useDroppable({
     id: `row-drop-${item.id}`,
     disabled: !canEdit,
-    data: { date: dayKey },
+    data: { date: dayKey, label: item.title },
   });
 
   const setRowNodeRef = useCallback(
@@ -249,7 +195,7 @@ export function ActivityRow({
             onSave={saveVisibility}
           />
         ) : (
-          <StatusPill item={item} status={status} />
+          <ScheduleStatusBadge item={item} status={status} />
         );
       case "starts":
         return canEdit ? (
@@ -352,7 +298,6 @@ export function ActivityRow({
           <EditableTextCell
             fieldLabel={t("locationLabel")}
             value={location ?? ""}
-            placeholder={t("locationLabel")}
             onSave={saveLocation}
           />
         ) : location ? (
@@ -367,23 +312,21 @@ export function ActivityRow({
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
             className={cn(
-              "button-interaction",
-              canEdit
-                ? "hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left disabled:cursor-default"
-                : "-mx-1 w-full px-1 py-0.5 text-left",
+              "w-full",
+              canEdit ? CELL_TRIGGER : "button-interaction -mx-1 px-1 py-0.5 text-left",
             )}
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
-            <p className="truncate font-medium">{item.title}</p>
+            <p className="truncate type-row-title">{item.title}</p>
             <ScheduleLinks item={links} className="mt-1" />
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                 {sponsorship.map((state) => (
-                  <StatusDot key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
+                  <StatusBadge key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
                     <span className="truncate">
                       {state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state])}
                     </span>
-                  </StatusDot>
+                  </StatusBadge>
                 ))}
               </span>
             )}
@@ -418,6 +361,7 @@ export function ActivityRow({
     <TableRow
       data-item-row=""
       ref={setRowNodeRef}
+      data-row=""
       data-state={selected ? "selected" : undefined}
       style={
         transform
@@ -427,10 +371,7 @@ export function ActivityRow({
             }
           : undefined
       }
-      className={cn(
-        isDragging && "z-raised opacity-60 shadow-overlay",
-        isOver && !isDragging && "bg-muted/50",
-      )}
+      className={cn(isDragging && LIFTED_ROW, isOver && !isDragging && "bg-muted/50")}
     >
       {canEdit && (
         // H59: the checkbox is a grid cell so selection works from the keyboard; the drag handle is
@@ -443,16 +384,16 @@ export function ActivityRow({
           <div className="flex items-center gap-0.5">
             <IconButton
               variant="ghost"
-              label={t("dragItemAria")}
+              label={`${t("dragItemAria")}: ${item.title}`}
               className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
               {...listeners}
             >
-              <DotsSixVerticalIcon className="size-4" aria-hidden="true" />
+              <DotsSixVerticalIcon aria-hidden="true" />
             </IconButton>
             <Checkbox
               checked={selected}
-              aria-label={t("selectRowAria")}
+              aria-label={t("selectRowNamed", { name: item.title })}
               onKeyDown={handleScheduleGridKeyDown}
               data-schedule-focusable="true"
               onCheckedChange={(checked) => onToggleSelected(checked === true)}
@@ -483,7 +424,8 @@ export function ActivityRow({
           <div className="flex justify-end gap-0.5">
             <IconButton
               variant="ghost"
-              label={t("editItemAria")}
+              size="icon-xs"
+              label={t("editRowAria", { name: item.title })}
               data-schedule-focusable="true"
               onKeyDown={(event) => {
                 if (event.key === "Tab") return;
@@ -491,19 +433,22 @@ export function ActivityRow({
               }}
               onClick={onOpenEdit}
             >
-              <PencilIcon className="size-4" aria-hidden="true" />
+              <PencilSimpleIcon aria-hidden="true" />
             </IconButton>
-            <IconButton variant="ghost" label={t("duplicate")} onClick={onDuplicate}>
-              <CopyIcon className="size-4" aria-hidden="true" />
-            </IconButton>
-            <IconButton
+            <MoreMenu
               variant="ghost"
-              label={t("deleteItemAria")}
-              className="text-destructive"
-              onClick={onDelete}
+              size="icon-xs"
+              label={t("rowActionsAria", { name: item.title })}
             >
-              <TrashIcon className="size-4" aria-hidden="true" />
-            </IconButton>
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <CopyIcon aria-hidden="true" />
+                {t("scheduleDuplicateItem")}
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <TrashIcon aria-hidden="true" />
+                {t("deleteItemAria")}
+              </DropdownMenuItem>
+            </MoreMenu>
           </div>
         </TableCell>
       )}

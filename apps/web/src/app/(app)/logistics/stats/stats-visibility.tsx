@@ -3,13 +3,14 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
-import { FieldError } from "@/components/ui/field-error";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
@@ -23,6 +24,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { PermissionState } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type State = PermissionState;
 type Access = {
@@ -214,9 +216,8 @@ export function StatsVisibility({
       forgetRole(role.id);
       toast.success(t("statisticsRoleRemoved", { name: role.name }), {
         compactTitle: t("panelVisibility"),
-        duration: 6_000,
         position: "bottom-center",
-        action: { label: t("undo"), onClick: () => void restoreRoleAccess(removed) },
+        undo: () => void restoreRoleAccess(removed),
       });
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotRemoveStatisticsRole")));
@@ -243,25 +244,25 @@ export function StatsVisibility({
           <SkeletonRows rows={3} compact />
         </SkeletonRegion>
       ) : error && roles.length === 0 ? (
-        <FieldError className="pb-0">{error}</FieldError>
+        <LoadFailure title={error} />
       ) : (
         <div className="space-y-4">
-          {error && <FieldError className="pb-0">{error}</FieldError>}
+          {error && <ContextualError message={error} />}
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
-          <div className="space-y-2">
+          <div className={cn(managedRoles.length > 0 && "divide-y border-y")}>
             {managedRoles.length === 0 ? (
               <EmptyState inline art="shield" title={t("noStatisticsRoles")} />
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
                 return (
-                  <div key={role.id} className="overflow-hidden rounded-surface border">
+                  <div key={role.id}>
                     <div className="flex min-h-12 items-center">
                       <PlainButton
                         type="button"
-                        className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
+                        className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-1 py-3 text-left hover:bg-row-hover"
                         aria-expanded={expanded}
                         aria-controls={`statistics-role-${role.id}`}
                         onClick={() =>
@@ -277,29 +278,29 @@ export function StatsVisibility({
                           className={`text-muted-foreground size-4 shrink-0 ${expanded ? "rotate-180" : ""}`}
                           aria-hidden="true"
                         />
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {role.name}
-                        </span>
-                        <StatusBadge
-                          tone={
-                            role.general_state === "allow"
-                              ? "success"
-                              : role.general_state === "deny"
-                                ? "danger"
-                                : "neutral"
-                          }
-                        >
-                          {t(
-                            role.general_state === "allow"
-                              ? "statisticsGeneralAllowed"
-                              : role.general_state === "deny"
-                                ? "statisticsGeneralDenied"
-                                : "statisticsGeneralInherited",
-                          )}
-                        </StatusBadge>
+                        <span className="min-w-0 flex-1 truncate type-subheading">{role.name}</span>
+                        <RowStatus className="sm:w-52">
+                          <StatusBadge
+                            tone={
+                              role.general_state === "allow"
+                                ? "success"
+                                : role.general_state === "deny"
+                                  ? "danger"
+                                  : "neutral"
+                            }
+                          >
+                            {t(
+                              role.general_state === "allow"
+                                ? "statisticsGeneralAllowed"
+                                : role.general_state === "deny"
+                                  ? "statisticsGeneralDenied"
+                                  : "statisticsGeneralInherited",
+                            )}
+                          </StatusBadge>
+                        </RowStatus>
                       </PlainButton>
-                      {/* The slot stays so every row's status ends at the same edge. */}
-                      <div className="mr-3 flex size-control shrink-0 items-center justify-center">
+                      {/* The slot stays so every row's status starts at the same edge. */}
+                      <div className="flex size-control shrink-0 items-center justify-center">
                         {role.general_state !== "allow" && (
                           <IconButton
                             label={t("removeStatisticsRole", { name: role.name })}
@@ -316,12 +317,12 @@ export function StatsVisibility({
                     {expanded && (
                       <div
                         id={`statistics-role-${role.id}`}
-                        className="space-y-4 border-t px-4 py-4"
+                        className="space-y-4 border-t py-4 pl-8"
                       >
-                        <p className="text-muted-foreground text-xs">
+                        <p className="type-meta">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>
-                        <div className="divide-border/60 divide-y">
+                        <div className="divide-border divide-y">
                           {panels.map((panel) => {
                             const state =
                               access.find(
@@ -337,16 +338,19 @@ export function StatsVisibility({
                                   {panelLabel(panel, panelLabels, language, t)}
                                 </span>
                                 <div className="flex flex-wrap items-center justify-end gap-2">
-                                  {state === "inherit" && (
-                                    <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
-                                      {t(
-                                        inheritedAllow
-                                          ? "statisticsInheritedAllow"
-                                          : "statisticsInheritedDeny",
-                                      )}
-                                    </StatusBadge>
-                                  )}
+                                  <RowStatus className="sm:w-52">
+                                    {state === "inherit" && (
+                                      <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
+                                        {t(
+                                          inheritedAllow
+                                            ? "statisticsInheritedAllow"
+                                            : "statisticsInheritedDeny",
+                                        )}
+                                      </StatusBadge>
+                                    )}
+                                  </RowStatus>
                                   <PermissionStateControl
+                                    label={panelLabel(panel, panelLabels, language, t)}
                                     state={state}
                                     disabled={pending !== null}
                                     onChange={(next) => void setPanelState(panel, role.id, next)}
@@ -364,7 +368,7 @@ export function StatsVisibility({
             )}
           </div>
           {addableRoles.length > 0 && (
-            <div className="bg-muted/30 flex flex-wrap items-center gap-3 rounded-surface border p-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Select value={additionalRoleId} onValueChange={addRole}>
                 <SelectTrigger className="min-w-52" aria-label={t("addStatisticsRole")}>
                   <SelectValue placeholder={t("selectRoleToAdd")} />
@@ -377,7 +381,7 @@ export function StatsVisibility({
                   ))}
                 </SelectContent>
               </Select>
-              <span className="text-muted-foreground text-xs">{t("addStatisticsRoleHint")}</span>
+              <span className="type-meta">{t("addStatisticsRoleHint")}</span>
             </div>
           )}
         </div>

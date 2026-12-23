@@ -72,9 +72,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
       onChange={instructions.refetch}
     />
   );
-  const header = (
-    <PageHeader title={t("workspaceProgramme")} nav={nav} secondaryActions={settings} />
-  );
+  const header = <PageHeader title={t("schedule")} nav={nav} secondaryActions={settings} />;
 
   if (!data || !instructions.settled) {
     const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
@@ -188,17 +186,18 @@ function AssignSlotModal({
   return (
     <Modal
       open={open}
-      onOpenChange={(open) => !open && !saving && onClose()}
+      pending={saving}
+      onOpenChange={(open) => !open && onClose()}
       title={t("toastAssignSlot")}
       description={[when, resolveLocation(slot, language)].filter(Boolean).join(", ")}
       size="sm"
       footer={
         <>
-          <Button variant="ghost" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={saving} onClick={onClose}>
             {t("cancel")}
           </Button>
           <Button
-            variant={takeaway ? "destructive" : "default"}
+            variant={takeaway ? "warning" : "default"}
             loading={saving}
             disabled={!assignment.dirty}
             onClick={() => void save()}

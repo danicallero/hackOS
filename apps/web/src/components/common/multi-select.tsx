@@ -46,6 +46,7 @@ export function MultiSelect({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
   maxVisibleBadges,
   plain = false,
 }: {
@@ -70,6 +71,7 @@ export function MultiSelect({
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
+  "aria-required"?: React.AriaAttributes["aria-required"];
   /** The trigger still announces the full count. */
   maxVisibleBadges?: number;
   /** Reads as wrapping text without a frame and joins its list; `className` styles the trigger. */
@@ -107,6 +109,7 @@ export function MultiSelect({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
+      aria-required={ariaRequired}
       renderTrigger={({ ref, ...triggerProps }) =>
         plain ? (
           <ComboboxTrigger asChild>
@@ -152,7 +155,7 @@ export function MultiSelect({
                       key={v}
                       data-slot="multi-select-value"
                       // The pill takes the pointer so the row scrolls under it.
-                      className="pointer-events-auto bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                      className="pointer-events-auto bg-muted text-foreground inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 type-label whitespace-nowrap"
                     >
                       {labelOf(v)}
                       <IconButton
@@ -163,7 +166,7 @@ export function MultiSelect({
                         onClick={() => toggle(v)}
                         className="text-muted-foreground hover:text-foreground pointer-events-auto rounded-full"
                       >
-                        <XIcon aria-hidden="true" className="size-3" />
+                        <XIcon aria-hidden="true" />
                       </IconButton>
                     </span>
                   ))}
@@ -210,9 +213,7 @@ export function MultiSelect({
             <OptionBox checked={selected.has(opt.value)} />
             <div className="flex flex-col">
               <span>{opt.label}</span>
-              {opt.description && (
-                <span className="text-muted-foreground text-xs">{opt.description}</span>
-              )}
+              {opt.description && <span className="type-meta">{opt.description}</span>}
             </div>
           </CommandItem>
         ))}

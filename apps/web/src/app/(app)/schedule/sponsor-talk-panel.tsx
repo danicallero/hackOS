@@ -114,7 +114,8 @@ export function SponsorTalkPanel({
   return (
     <SidePanelEditor
       open={open}
-      openHeader
+      pending={pending !== null}
+      dirty={dirty}
       icon={CalendarDotsIcon}
       title={t(
         activity?.scheduleId
@@ -167,7 +168,7 @@ export function SponsorTalkPanel({
 
         <RowGroup>
           <Row icon={ClockIcon} className="justify-between">
-            <Label htmlFor="talk-hour" className="font-normal">
+            <Label htmlFor="talk-hour" required className="font-normal">
               {t("sponsorHour")}
             </Label>
             <Select
@@ -180,6 +181,7 @@ export function SponsorTalkPanel({
             >
               <SelectTrigger
                 id="talk-hour"
+                aria-required
                 className={BARE_FIELD}
                 aria-invalid={checked && !slot}
                 aria-describedby={checked && !slot ? "talk-hour-error" : undefined}
@@ -254,7 +256,9 @@ export function SponsorTalkPanel({
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="talk-title">{t("titleLabel")}</Label>
+          <Label htmlFor="talk-title" required>
+            {t("titleLabel")}
+          </Label>
           <Input
             id="talk-title"
             value={values.title}
@@ -277,11 +281,11 @@ export function SponsorTalkPanel({
 
         <RowGroup>
           <Row icon={SparkleIcon} className="justify-between">
-            <Label htmlFor="talk-type" className="font-normal">
+            <Label htmlFor="talk-type" required className="font-normal">
               {t("colType")}
             </Label>
             <Select value={values.type} onValueChange={(type) => set({ type })}>
-              <SelectTrigger id="talk-type" className={BARE_FIELD}>
+              <SelectTrigger id="talk-type" aria-required className={BARE_FIELD}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

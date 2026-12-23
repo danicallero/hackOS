@@ -8,7 +8,7 @@ import { useId } from "react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Surface } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
@@ -43,7 +43,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-outline"
         >
           {project.name}
         </Link>
@@ -72,7 +72,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                   {index > 0 && ", "}
                   <Link
                     href={`/challenge/${challenge.id}`}
-                    className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="hover:underline focus-outline"
                   >
                     {challenge.title}
                   </Link>
@@ -90,18 +90,20 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
+                  aria-label={t("challenges")}
                   className="max-h-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
                 >
-                  <h3 className="type-subheading mb-3">{t("challenges")}</h3>
                   <ul className="space-y-3">
                     {challenges.map((challenge) => (
                       <li key={challenge.id} className="flex items-start justify-between gap-3">
                         <span className="min-w-0 wrap-anywhere text-sm">{challenge.title}</span>
-                        <IconButton asChild variant="ghost" label={challenge.title}>
-                          <Link href={`/challenge/${challenge.id}`} aria-label={challenge.title}>
-                            <ArrowRightIcon aria-hidden="true" />
-                          </Link>
-                        </IconButton>
+                        <LinkIconButton
+                          variant="ghost"
+                          label={challenge.title}
+                          href={`/challenge/${challenge.id}`}
+                        >
+                          <ArrowRightIcon aria-hidden="true" />
+                        </LinkIconButton>
                       </li>
                     ))}
                   </ul>
@@ -142,12 +144,13 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
               .join(", ")}
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href={`/gallery/${project.id}`} aria-label={`${t("openProject")}: ${project.name}`}>
-            {t("openProject")}
-            <ArrowRightIcon aria-hidden="true" />
-          </Link>
-        </Button>
+        <LinkButton
+          variant="outline"
+          href={`/gallery/${project.id}`}
+          aria-label={`${t("projectPage")}: ${project.name}`}
+        >
+          {t("projectPage")}
+        </LinkButton>
       </div>
     </Surface>
   );
