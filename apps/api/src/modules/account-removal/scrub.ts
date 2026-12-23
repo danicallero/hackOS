@@ -414,7 +414,8 @@ export async function scrubRelationships(
   // Sends before recipients: whoever stops a send locks them in that order.
   await client.query(`UPDATE campaign_sends SET created_by = NULL WHERE created_by = $1`, [userId]);
   await client.query(
-    `UPDATE campaign_send_recipients SET user_id = NULL,
+    `UPDATE campaign_send_recipients SET user_id = NULL, message_key = NULL,
+            provider_message_id = NULL,
             reason = CASE WHEN status = 'waiting' THEN 'account_closed' ELSE reason END,
             status = CASE WHEN status = 'waiting' THEN 'left_out' ELSE status END
       WHERE user_id = $1`,

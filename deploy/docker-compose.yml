@@ -125,6 +125,10 @@ x-mail-sender-env: &mail-sender-env
   MAIL_AUTH_FROM_ADDRESS: "${MAIL_AUTH_FROM_ADDRESS:-}"
   MAIL_AUTH_FROM_NAME: "${MAIL_AUTH_FROM_NAME:-}"
 
+# The API receives what SES reports, and the worker marks the messages it will report on (#1420).
+x-mail-events-env: &mail-events-env
+  MAIL_SES_EVENTS_TOPIC_ARN: "${MAIL_SES_EVENTS_TOPIC_ARN:-}"
+
 x-mail-env: &mail-env
   <<: *mail-sender-env
   MAIL_PROVIDER: "${MAIL_PROVIDER:-smtp}"
@@ -139,7 +143,7 @@ x-mail-env: &mail-env
   SMTP_REQUIRE_TLS: "${SMTP_REQUIRE_TLS:-true}"
 
 x-api-env: &api-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env, *render-caller-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env, *mail-events-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   CORS_ORIGINS: "${CORS_ORIGINS}"
@@ -182,7 +186,7 @@ x-api-env: &api-env
   REVIEW_FIXTURE_DELETION_PIN: "${REVIEW_FIXTURE_DELETION_PIN:-}"
 
 x-worker-env: &worker-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env, *render-caller-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env, *mail-events-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
