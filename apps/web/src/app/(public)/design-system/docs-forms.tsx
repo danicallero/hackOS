@@ -649,7 +649,7 @@ function AnswerGuideline({ ticked }: { ticked: boolean }) {
   return (
     <dl className="flex flex-wrap gap-x-4 text-sm">
       <dt>{t("designSystemSampleMeal")}</dt>
-      <dd className="text-muted-foreground">{t("mealWillAttend")}</dd>
+      <dd className="text-muted-foreground">{t("rsvpWillAttend")}</dd>
     </dl>
   );
 }

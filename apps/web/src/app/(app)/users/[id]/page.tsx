@@ -46,7 +46,6 @@ import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
 import { CertificateEvidence, useCertificateEvidence } from "./certificate-evidence";
 import { useChangeEmail } from "./change-email";
 import { LogsTab } from "./logs-tab";
-import { MealPlanSection } from "./meal-plan-section";
 import { PermissionsTab } from "./permissions-tab";
 import { PhysicalActivity } from "./physical-activity";
 import { PresenceSection } from "./presence-tab";
@@ -54,6 +53,7 @@ import { ProfileHeader } from "./profile-header";
 import { ProjectsTab } from "./projects-tab";
 import { PublicProfileTab } from "./public-profile-tab";
 import { QrTab } from "./qr-tab";
+import { RsvpSection } from "./rsvp-section";
 
 const USER_TABS = [
   "attendance",
@@ -152,7 +152,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
   return (
     <>
       {user && <QrTab user={user} />}
-      {user?.isSponsorRep && <MealPlanSection userId={userId} />}
+      {user && <RsvpSection userId={userId} />}
       {/* Whoever can only issue certificates reads the presence beside them. */}
       {(canReadPresence || !canCertificates) && <PresenceSection userId={userId} />}
       {user && (

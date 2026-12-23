@@ -2,15 +2,16 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-const meal = (activityId: number, name: string, attending: boolean | null, locked = false) => ({
+const rsvp = (activityId: number, name: string, answer: string | null, locked = false) => ({
   activityId,
   name,
-  nameI18n: null,
-  startsAt: `2026-11-1${activityId}T12:00:00Z`,
-  endsAt: `2026-11-1${activityId}T13:00:00Z`,
+  description: null,
+  date: `2026-11-1${activityId}T12:00:00Z`,
+  closesAt: `2026-11-1${activityId}T10:00:00Z`,
   location: null,
-  attending,
+  answer,
   locked,
+  isMeal: !name.startsWith("Company"),
 });
 
 const TICKET = "hackos-ticket-4f9a1c7e5b2d4830a6c1e2f7";
@@ -21,10 +22,11 @@ async function openPerson(
   search = "",
 ) {
   const sent: unknown[] = [];
-  let meals = [
-    meal(1, "Friday dinner", true, true),
-    meal(2, "Saturday lunch", false),
-    meal(3, "Sunday lunch", null),
+  let items = [
+    rsvp(1, "Friday dinner", "yes", true),
+    rsvp(2, "Company visit", "unsure"),
+    rsvp(3, "Saturday lunch", "no"),
+    rsvp(4, "Sunday lunch", null),
   ];
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
@@ -82,18 +84,18 @@ async function openPerson(
         notes: null,
       };
     if (path === "/api/users/20/ticket") json = codes;
-    if (path === "/api/users/20/meal-plan") {
+    if (path === "/api/users/20/rsvps") {
       if (route.request().method() === "PUT") {
         const body = route.request().postDataJSON() as {
-          meals: { activityId: number; attending: boolean }[];
+          answers: { activityId: number; answer: string }[];
         };
         sent.push(body);
-        meals = meals.map((item) => ({
+        items = items.map((item) => ({
           ...item,
-          ...body.meals.find((next) => next.activityId === item.activityId),
+          ...body.answers.find((next) => next.activityId === item.activityId),
         }));
       }
-      json = { confirmedAt: null, cutoffHours: 24, meals };
+      json = { items };
     }
     if (path === "/api/presence/timeline/20" || path === "/api/users/20/certificate-evidence")
       json = {
@@ -157,23 +159,24 @@ for (const [state, codes] of [
   });
 }
 
-test("a meal plan states its answers and saves only the one chosen (#933)", async ({ page }) => {
+test("RSVP states every answer and saves only the one chosen (#933)", async ({ page }) => {
   const sent = await openPerson(page, { ticketToken: TICKET, badgeId: null });
-  const plan = page.getByRole("region", { name: webEn.mealPlanTitle });
-  await expect(plan.getByRole("checkbox")).toHaveCount(0);
-  await expect(plan.getByRole("button", { name: webEn.saveChanges })).toHaveCount(0);
-  await expect(plan.getByText(webEn.mealWillAttend, { exact: true })).toBeVisible();
-  await expect(plan.getByText(webEn.mealWillNotAttend, { exact: true })).toBeVisible();
-  const sunday = plan.getByRole("combobox", { name: /Sunday lunch/ });
-  await expect(sunday).toContainText(webEn.columnUnanswered);
+  const answers = page.getByRole("region", { name: webEn.profileRsvpTitle });
+  await expect(answers.getByRole("checkbox")).toHaveCount(0);
+  await expect(answers.getByRole("button", { name: webEn.saveChanges })).toHaveCount(0);
+  await expect(answers.getByText(webEn.rsvpWillAttend, { exact: true })).toBeVisible();
+  await expect(answers.getByText(webEn.rsvpWillNotAttend, { exact: true })).toBeVisible();
+  const sunday = answers.getByRole("combobox", { name: /Sunday lunch/ });
+  await expect(sunday).toContainText(webEn.rsvpUnanswered);
   await sunday.click();
   await expect(page.getByRole("option")).toHaveText([
-    webEn.mealWillAttend,
-    webEn.mealWillNotAttend,
+    webEn.rsvpWillAttend,
+    webEn.rsvpWillNotAttend,
+    webEn.rsvpUnsure,
   ]);
-  await page.getByRole("option", { name: webEn.mealWillAttend, exact: true }).click();
-  await expect.poll(() => sent).toEqual([{ meals: [{ activityId: 3, attending: true }] }]);
-  await expect(sunday).toContainText(webEn.mealWillAttend);
+  await page.getByRole("option", { name: webEn.rsvpWillAttend, exact: true }).click();
+  await expect.poll(() => sent).toEqual([{ answers: [{ activityId: 4, answer: "yes" }] }]);
+  await expect(sunday).toContainText(webEn.rsvpWillAttend);
 });
 
 test("certificates open in their own view (#1083)", async ({ page }) => {
