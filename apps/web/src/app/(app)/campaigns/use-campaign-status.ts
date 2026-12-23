@@ -1,28 +1,33 @@
 "use client";
 
-import type { Campaign, CampaignStatus } from "@hackos/shared/campaigns";
+import type { Campaign, CampaignPiece, CampaignStatus } from "@hackos/shared/campaigns";
 import { useState } from "react";
 import { apiErrorText } from "@/lib/api-error-text";
+import { piecesApi, storePiece } from "@/lib/campaign-pieces";
 import { campaignsApi, storeCampaign } from "@/lib/campaigns";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 const UNDO_MS = 6_000;
 
 /** docs/ui-standard.md §4: reversible, so it runs at once and offers Undo. */
-export function useCampaignStatus(onChanged?: () => void) {
+function useArchiving<T extends { id: number; status: CampaignStatus }>({
+  request,
+  copy,
+}: {
+  request: (record: T, status: CampaignStatus) => Promise<T>;
+  copy: { archived: MessageKey; restored: MessageKey; failed: MessageKey };
+}) {
   const { t } = useLocale();
   const [pendingId, setPendingId] = useState<number | null>(null);
 
-  async function change({ id }: Campaign, status: CampaignStatus, undoable = true) {
+  async function change(record: T, status: CampaignStatus, undoable = true) {
     const archiving = status === "archived";
     const action = t(archiving ? "archive" : "restore");
-    setPendingId(id);
+    setPendingId(record.id);
     try {
-      const changed = await campaignsApi.setStatus(id, status);
-      storeCampaign(changed);
-      onChanged?.();
-      toast.success(t(archiving ? "campaignWasArchived" : "campaignWasRestored"), {
+      const changed = await request(record, status);
+      toast.success(t(archiving ? copy.archived : copy.restored), {
         compactTitle: action,
         ...(undoable && {
           duration: UNDO_MS,
@@ -33,7 +38,7 @@ export function useCampaignStatus(onChanged?: () => void) {
         }),
       });
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotUpdateCampaign")), action);
+      toast.error(apiErrorText(err, t, t(copy.failed)), action);
     } finally {
       setPendingId(null);
     }
@@ -41,7 +46,38 @@ export function useCampaignStatus(onChanged?: () => void) {
 
   return {
     pendingId,
-    toggle: (campaign: Campaign) =>
-      change(campaign, campaign.status === "archived" ? "active" : "archived"),
+    toggle: (record: T) => change(record, record.status === "archived" ? "active" : "archived"),
   };
+}
+
+export function useCampaignStatus(onChanged?: () => void) {
+  return useArchiving<Campaign>({
+    request: async ({ id }, status) => {
+      const changed = await campaignsApi.setStatus(id, status);
+      storeCampaign(changed);
+      onChanged?.();
+      return changed;
+    },
+    copy: {
+      archived: "campaignWasArchived",
+      restored: "campaignWasRestored",
+      failed: "couldNotUpdateCampaign",
+    },
+  });
+}
+
+export function usePieceStatus(onChanged?: () => void) {
+  return useArchiving<CampaignPiece>({
+    request: async ({ campaignId, id }, status) => {
+      const changed = await piecesApi.setStatus(campaignId, id, status);
+      storePiece(changed);
+      onChanged?.();
+      return changed;
+    },
+    copy: {
+      archived: "campaignPieceWasArchived",
+      restored: "campaignPieceWasRestored",
+      failed: "couldNotUpdateCampaignPiece",
+    },
+  });
 }

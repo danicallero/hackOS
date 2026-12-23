@@ -30,6 +30,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useCampaignStatus } from "../use-campaign-status";
+import { PiecesSection } from "./pieces-section";
 
 export default function CampaignPage() {
   const { t } = useLocale();
@@ -140,6 +141,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
           />
         </PropertyList>
       )}
+      <PiecesSection campaign={campaign} />
     </RecordLayout>
   );
 }

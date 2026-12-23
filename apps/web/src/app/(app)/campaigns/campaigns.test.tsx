@@ -247,7 +247,8 @@ describe("campaign page (#1420)", () => {
     await render(<CampaignPage />);
     expect(getByText(dom.container, "Fill 200 places")).toBeTruthy();
     expect(getByText(dom.container, "campaignActive")).toBeTruthy();
-    expect(queryByRole(dom.container, "button")).toBeNull();
+    expect(queryByRole(dom.container, "button", { name: "archive" })).toBeNull();
+    expect(queryByRole(dom.container, "button", { name: /^(name|campaignObjective)/ })).toBeNull();
   });
 
   it("an archived campaign can only be restored", async () => {
