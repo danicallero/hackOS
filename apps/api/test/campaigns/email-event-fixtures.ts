@@ -16,7 +16,7 @@ export function testSigner() {
   const [key, cert] = [join(dir, "key.pem"), join(dir, "cert.pem")];
   try {
     execFileSync(
-      "openssl",
+      "/usr/bin/openssl",
       [
         ...["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2"],
         ...["-subj", "/CN=sns.example.com", "-keyout", key, "-out", cert],
