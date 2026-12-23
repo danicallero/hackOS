@@ -896,11 +896,7 @@ export function DataTable<T>({
                                 col.className,
                               );
                               return col.editable ? (
-                                <TableCell
-                                  key={col.id}
-                                  className={cn("relative", cellClass)}
-                                  {...gridCell(col.id)}
-                                >
+                                <TableCell key={col.id} className={cellClass} {...gridCell(col.id)}>
                                   {col.cell(row)}
                                 </TableCell>
                               ) : (

@@ -5,6 +5,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { cn } from "@/lib/utils";
 import { ProjectAsideBlock } from "./project-aside-block";
 
@@ -67,7 +68,7 @@ export function GithubActivity({ projectId }: { projectId: number }) {
             >
               <span
                 className="min-w-0 truncate"
-                title={person ? (person.name ?? person.login) : undefined}
+                {...titleWhenCut(person ? (person.name ?? person.login) : undefined)}
               >
                 {person ? (person.name ?? person.login) : ""}
               </span>

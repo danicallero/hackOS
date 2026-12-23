@@ -298,8 +298,8 @@ another action. Keep labels specific to the action rather than replacing them
 with generic “Loading”. Icon-only actions use `IconButton` with a localized
 `label`; loading replaces the glyph without changing the accessible name.
 
-Native composite controls (editable cells, row disclosures, sort headings,
-picker options) use `button-interaction`. Official Apple/Google Wallet artwork
+Native composite controls (row disclosures, sort headings, picker options) use
+`button-interaction`; editable cells use `cell-control` (`styles/cells.css`). Official Apple/Google Wallet artwork
 stays intact, never a generic pill button.
 
 A whole list row that navigates (a challenge, person, company, repository or
@@ -679,9 +679,10 @@ scroll because the dialog is short.
 - `ComboboxShell` is the reference look, and `listField` (`ui/field-styles.ts`),
   `optionRow`, `OptionBox` and `listSearch` (`ui/option-row.tsx`) hold it. An open
   field keeps the `--ring` border, and its options' text sits under its value.
-- A `Select` inside a row that already has its frame (`FieldRow`, a table cell)
-  takes `bare`: text until pointed at, focused or open, then `--row-hover`. Never
-  remove the frame with classes on `SelectTrigger`.
+- A `Select` inside a row that already has its frame (`FieldRow`) takes `bare`:
+  text until pointed at, focused or open, then `--row-hover`. Never remove the
+  frame with classes on `SelectTrigger`. A table cell draws its own box
+  (`cell-control`) and its list starts at the cell's edge.
 - `MultiSelect` keeps `h-control` with any number of values: they stay on one line
   that scrolls sideways and fades at the edge.
 - An icon-only trigger is an `IconButton` with a menu, not a `Select`.
