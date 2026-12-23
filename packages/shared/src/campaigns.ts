@@ -170,6 +170,74 @@ export interface CampaignRenderChange {
   renders: Pick<CampaignRender, "id" | "pieceId" | "status" | "progress" | "error" | "assetId">[];
 }
 
+/** Where a delivery goes. Each kind adds its own content and destination to the same record. */
+export const CAMPAIGN_DELIVERY_KINDS = ["email", "social"] as const;
+
+export type CampaignDeliveryKind = (typeof CAMPAIGN_DELIVERY_KINDS)[number];
+
+/** Whether it may go out, never whether it has: scheduling and sending are other records. */
+export const CAMPAIGN_DELIVERY_STATUSES = ["draft", "approved", "canceled"] as const;
+
+export type CampaignDeliveryStatus = (typeof CAMPAIGN_DELIVERY_STATUSES)[number];
+
+/** The longest carousel a social network takes. */
+export const CAMPAIGN_DELIVERY_MAX_ITEMS = 20;
+
+export interface CampaignDelivery {
+  id: number;
+  campaignId: number;
+  kind: CampaignDeliveryKind;
+  name: string;
+  status: CampaignDeliveryStatus;
+  /** Raised by every change. Editing and approving say which one they saw. */
+  revision: number;
+  author: CampaignAuthor | null;
+  /** Null unless it is approved; `by` is null once that account is removed (H54). */
+  approval: { by: CampaignAuthor | null; at: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignDeliveryPage {
+  items: CampaignDelivery[];
+  total: number;
+}
+
+/** One exact file. Rendering or editing its piece later makes other files and versions. */
+export interface CampaignDeliveryItem {
+  asset: CampaignAsset;
+  /** What it was rendered from; null for an uploaded file. */
+  source: {
+    pieceId: number;
+    pieceName: string;
+    pieceStatus: CampaignStatus;
+    version: number;
+    language: Language;
+    format: CampaignFormatId;
+  } | null;
+}
+
+/** What stops a delivery from being approved, or from going out once approved. */
+export interface CampaignDeliveryProblem {
+  /** Null when it is about the whole delivery. */
+  assetId: number | null;
+  reason: /** It has nothing to send. */
+    | "empty"
+    | "file_archived"
+    | "piece_archived"
+    /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
+    | "source_unknown"
+    /** It shows a result or a name that is not public (H18, H60). */
+    | "not_public";
+}
+
+export interface CampaignDeliveryDetail extends CampaignDelivery {
+  /** In the order they go out. */
+  items: CampaignDeliveryItem[];
+  /** As of now, approved or not: an approved delivery with problems cannot go out. */
+  problems: CampaignDeliveryProblem[];
+}
+
 /** Why a version cannot be rendered in a language (`details.problems`). */
 export interface CampaignRenderProblem {
   language: Language;

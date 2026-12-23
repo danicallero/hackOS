@@ -173,7 +173,7 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
   /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
-  /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
+  /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
   /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
@@ -196,6 +196,16 @@ export const ERROR_REASONS = {
   CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
   CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
   CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
+  /** 404: no such delivery in this campaign (#1420). */
+  CAMPAIGN_DELIVERY_NOT_FOUND: "campaign_delivery_not_found",
+  /** 409: it changed since the caller read it; `details.revision` is the current one (#1420). */
+  CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
+  /** 409: a canceled delivery is final (#1420). */
+  CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: only an approved delivery can go out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
+  /** 409: `details.problems` says what stops it from going out, by file (#1420). */
+  CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

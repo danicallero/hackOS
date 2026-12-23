@@ -1,5 +1,8 @@
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
+  CAMPAIGN_DELIVERY_KINDS,
+  CAMPAIGN_DELIVERY_MAX_ITEMS,
+  CAMPAIGN_DELIVERY_STATUSES,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_RENDER_STATUSES,
@@ -144,3 +147,36 @@ export const renderListQuery = campaignListQuery.extend({
   pieceId: campaignParams.shape.id.optional(),
 });
 export type RenderListQuery = z.infer<typeof renderListQuery>;
+
+export const deliveryParams = campaignParams.extend({ deliveryId: campaignParams.shape.id });
+export type DeliveryParams = z.infer<typeof deliveryParams>;
+
+export const deliveryListQuery = campaignListQuery.extend({
+  status: z.enum(CAMPAIGN_DELIVERY_STATUSES).optional(),
+  kind: z.enum(CAMPAIGN_DELIVERY_KINDS).optional(),
+});
+export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
+
+const deliveryItems = z
+  .array(z.object({ assetId: z.number().int().positive().max(MAX_INT4) }).strict())
+  .max(CAMPAIGN_DELIVERY_MAX_ITEMS)
+  .refine((items) => new Set(items.map(({ assetId }) => assetId)).size === items.length, {
+    message: "Must not repeat a file",
+  });
+
+const revision = z.number().int().positive().max(MAX_INT4);
+
+export const createDeliveryBody = z
+  .object({ kind: z.enum(CAMPAIGN_DELIVERY_KINDS), name, items: deliveryItems.optional() })
+  .strict();
+export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
+
+export const updateDeliveryBody = z
+  .object({ basedOn: revision, name: name.optional(), items: deliveryItems.optional() })
+  .strict()
+  .refine((body) => body.name !== undefined || body.items !== undefined, {
+    message: "Nothing to update",
+  });
+export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
+
+export const approveDeliveryBody = z.object({ revision }).strict();

@@ -470,6 +470,43 @@ Table campaign_assets {
   storage_key text [unique, not null]
   updated_at "timestamp with time zone" [not null, default: `now()`]
   width integer [not null]
+
+  indexes {
+  (id, campaign_id) [unique]
+  }
+}
+
+Table campaign_deliveries {
+  approved_at "timestamp with time zone"
+  approved_by integer
+  campaign_id integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  kind text [not null]
+  name text [not null]
+  revision integer [not null, default: `1`]
+  status text [not null, default: `'draft'::text`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+  (id, campaign_id) [unique]
+  }
+}
+
+Table campaign_delivery_items {
+  asset_id integer [not null]
+  campaign_id integer [not null]
+  delivery_id integer [not null]
+  event_key text [not null, default: `current_edition()`]
+  position integer [not null]
+  version_id integer
+
+  indexes {
+  (delivery_id, asset_id) [unique]
+  (delivery_id, position) [pk]
+  }
 }
 
 Table campaign_piece_versions {
@@ -2131,6 +2168,17 @@ Ref: badge_id_history.user_id > users.id
 Ref: campaign_assets.campaign_id > campaigns.id
 Ref: campaign_assets.created_by > users.id
 Ref: campaign_assets.event_key > editions.event_key
+Ref: campaign_deliveries.approved_by > users.id
+Ref: campaign_deliveries.campaign_id > campaigns.id
+Ref: campaign_deliveries.created_by > users.id
+Ref: campaign_deliveries.event_key > editions.event_key
+Ref: campaign_delivery_items.asset_id > campaign_assets.id
+Ref: campaign_delivery_items.campaign_id > campaign_assets.campaign_id
+Ref: campaign_delivery_items.campaign_id > campaign_deliveries.campaign_id
+Ref: campaign_delivery_items.campaign_id > campaigns.id
+Ref: campaign_delivery_items.delivery_id > campaign_deliveries.id
+Ref: campaign_delivery_items.event_key > editions.event_key
+Ref: campaign_delivery_items.version_id > campaign_piece_versions.id
 Ref: campaign_piece_versions.created_by > users.id
 Ref: campaign_piece_versions.event_key > editions.event_key
 Ref: campaign_piece_versions.piece_id > campaign_pieces.id

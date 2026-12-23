@@ -99,6 +99,18 @@ export async function listAssets(
   return { items: rows.map(present), total: counted[0]?.total ?? 0 };
 }
 
+export async function findAssets(
+  db: Queryable,
+  campaignId: number,
+  assetIds: readonly number[],
+): Promise<Map<number, CampaignAsset>> {
+  const { rows } = await db.query<AssetRow>(`${SELECT_ASSET} AND a.id = ANY($2::int[])`, [
+    campaignId,
+    assetIds,
+  ]);
+  return new Map(rows.map((row) => [row.id, present(row)]));
+}
+
 export async function getStoredAsset(actorId: number, params: AssetParams): Promise<StoredAsset> {
   await getCampaign(actorId, params.id);
   return findAsset(pool, params);
@@ -218,18 +230,24 @@ export async function setAssetStatus(
   });
 }
 
-/** Any version counts, not only the latest: it must render the same later. */
+/**
+ * Any version counts, not only the latest: it must render the same later. So does any delivery
+ * that can still go out; a canceled one never will, so it does not hold a private file.
+ */
 async function assertUnused(client: PoolClient, { id, assetId }: AssetParams): Promise<void> {
   const { rowCount } = await client.query(
     `SELECT 1 FROM campaign_piece_versions v JOIN campaign_pieces p ON p.id = v.piece_id
       WHERE p.campaign_id = $1
         AND jsonb_path_exists(v.content, '$.*.images.* ? (@ == $asset)',
                               jsonb_build_object('asset', $2::int))
+     UNION ALL
+     SELECT 1 FROM campaign_delivery_items i JOIN campaign_deliveries d ON d.id = i.delivery_id
+      WHERE i.asset_id = $2 AND d.status <> 'canceled'
       LIMIT 1`,
     [id, assetId],
   );
   if (rowCount) {
-    throw new ConflictError("A version of a piece uses this file", {
+    throw new ConflictError("A version of a piece or a delivery uses this file", {
       code: ERROR_REASONS.CAMPAIGN_ASSET_IN_USE,
     });
   }
@@ -241,6 +259,8 @@ export async function deleteAsset(actorId: number, params: AssetParams): Promise
     await lockActiveCampaign(client, actorId, params.id);
     const { asset, storageKey } = await findAsset(client, params);
     await assertUnused(client, params);
+    // Only canceled deliveries are left with it.
+    await client.query("DELETE FROM campaign_delivery_items WHERE asset_id = $1", [params.assetId]);
     await client.query("DELETE FROM campaign_assets WHERE id = $1", [params.assetId]);
     await audit(client, {
       actorId,
