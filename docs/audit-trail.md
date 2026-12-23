@@ -23,7 +23,7 @@ withdrawing from the waitlist. Those change what organizers act on.
 
 Consent is the other exception. A person's own change is audited when it grants or
 withdraws consent to share their data: directory visibility, sharing their CV,
-publishing as a helper or mentor, and declining networking in onboarding
+publishing as a helper or mentor, allowing or stopping promotional email, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 

@@ -5786,5 +5786,16 @@
   "translationTypeSponsorActivity": "Company activity",
   "translationTypeSponsorPage": "Company instructions",
   "dsPropLocalizedFieldLabel": "Name of the field in the translation panel.",
-  "translationsTitle": "Translations"
+  "translationsTitle": "Translations",
+  "unsubscribeTitle": "Stop promotional email?",
+  "unsubscribeDesc": "You will still get email about your account, your application and the event.",
+  "unsubscribeAction": "Unsubscribe",
+  "unsubscribedTitle": "You are unsubscribed",
+  "unsubscribeFailed": "Could not unsubscribe you.",
+  "unsubscribeUndoFailed": "Could not undo this.",
+  "unsubscribeUndoClosed": "This can no longer be undone here. You can turn promotional email on in your notification settings.",
+  "resubscribedTitle": "You will get promotional email again",
+  "unsubscribeLinkProblemTitle": "This link does not work",
+  "auditEventPromotionalMailAllowed": "Promotional email allowed",
+  "auditEventPromotionalMailStopped": "Promotional email stopped"
 }

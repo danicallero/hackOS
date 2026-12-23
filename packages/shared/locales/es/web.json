@@ -5786,5 +5786,16 @@
   "translationTypeSponsorActivity": "Actividad de empresa",
   "translationTypeSponsorPage": "Instrucciones para empresas",
   "dsPropLocalizedFieldLabel": "Nombre del campo en el panel de traducción.",
-  "translationsTitle": "Traducciones"
+  "translationsTitle": "Traducciones",
+  "unsubscribeTitle": "¿Dejar de recibir correo promocional?",
+  "unsubscribeDesc": "Seguirás recibiendo los correos sobre tu cuenta, tu solicitud y el evento.",
+  "unsubscribeAction": "Darme de baja",
+  "unsubscribedTitle": "Te has dado de baja",
+  "unsubscribeFailed": "No se ha podido tramitar la baja.",
+  "unsubscribeUndoFailed": "No se ha podido deshacer.",
+  "unsubscribeUndoClosed": "Ya no se puede deshacer desde aquí. Puedes activar el correo promocional en tus ajustes de notificaciones.",
+  "resubscribedTitle": "Volverás a recibir correo promocional",
+  "unsubscribeLinkProblemTitle": "Este enlace no funciona",
+  "auditEventPromotionalMailAllowed": "Correo promocional permitido",
+  "auditEventPromotionalMailStopped": "Correo promocional desactivado"
 }

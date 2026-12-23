@@ -149,6 +149,8 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 404: the unsubscribe link was not issued by hackOS (H51). */
+  UNSUBSCRIBE_LINK_INVALID: "unsubscribe_link_invalid",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
   /** 403: a company cannot change the public content of a visible challenge (H44). */

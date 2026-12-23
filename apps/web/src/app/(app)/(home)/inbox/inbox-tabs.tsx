@@ -8,7 +8,11 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
+import {
+  channelEnabled,
+  emailLocked,
+  PROMOTIONAL_CATEGORY,
+} from "@hackos/shared/notification-channels";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -54,6 +58,7 @@ import {
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
+import { PromotionalMailSection } from "./promotional-mail-section";
 
 const LIMIT = 20;
 const PERSONAL_STREAM = REALTIME_SCOPES.PERSONAL;
@@ -632,6 +637,12 @@ export function PreferencesTab() {
           })}
         </div>
       </PageSection>
+
+      <PromotionalMailSection
+        enabled={enabledFor(PROMOTIONAL_CATEGORY, "email")}
+        disabled={busy || pendingRemovalCount > 0}
+        onChange={(enabled) => void toggle(PROMOTIONAL_CATEGORY, "email", enabled)}
+      />
 
       <PageSection
         prominent
