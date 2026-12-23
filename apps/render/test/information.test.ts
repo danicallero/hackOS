@@ -56,6 +56,8 @@ const TEXTS: Record<string, Record<string, string>> = {
   "no address": noAddress,
   "only the label": { ...noAddress, infoLabel: "Máis info en Instagram" },
   "a drawing": { ...longest, illustration: "crab" },
+  "a wide speaker": { ...fields, speaker: "crab" },
+  "a tall speaker": { ...longest, speaker: "octopus" },
 };
 const PHOTOS = { "no photo": null, "a photo": [1200, 800], "a tall photo": [500, 1500] } as const;
 const LINK: CampaignFormat = {
@@ -114,7 +116,7 @@ const inside = (box: Box, area: Box) =>
   box.left + box.width <= area.left + area.width + 0.5 &&
   box.top + box.height <= area.top + area.height + 0.5;
 
-// The cast stands on the cornice and Emilia on the address card: two units is touching.
+// The cast stands on the cornice and the speaker on the address card: two units is touching.
 const overlap = (a: Box, b: Box) =>
   a.left < b.left + b.width - 2.5 &&
   b.left < a.left + a.width - 2.5 &&
@@ -129,7 +131,7 @@ function blocks(layout: InformationLayout, input: Record<string, string>): [stri
     ["facade", facade.box],
     ["photo", scene.photo],
     ["illustration", scene.illustration],
-    ["emilia", scene.emilia],
+    ["speaker", scene.speaker],
     ["gull", scene.gull],
     ["tag", Boolean(input.edition) && tag],
     ["lead", Boolean(input.lead) && lead],
@@ -303,6 +305,34 @@ describe("information template", () => {
       expect(compose({ ...fields, illustration: name }).html).toContain(`class="hop ${name}"`);
     }
     expect(compose().html).toContain('class="hop lighthouse"');
+  });
+
+  it("lets another of the cast say the headline, from a closed list", () => {
+    const names = informationTemplate.fieldValues?.speaker ?? [];
+    expect(names).toEqual(["emilia", "crab", "shrimp", "octopus", "scallop"]);
+    for (const name of names) {
+      const { html, brand } = compose({ ...fields, speaker: name });
+      expect(html).toContain(`class="hop by-${name}"`);
+      const emilia = brand.sources().includes("brand-dir:characters/emilia-wave.png");
+      expect(emilia).toBe(name === "emilia");
+    }
+    expect(compose().html).toContain('class="hop by-emilia"');
+  });
+
+  it.each([
+    "instagram-post",
+    "story",
+    "screen-vertical",
+  ] as const)("sets four usual points of %s at 30 px or more", (id) => {
+    const points = Object.fromEntries(
+      [1, 2, 3, 4].flatMap((number) => [
+        [`item${number}`, "Segundo premio"],
+        [`item${number}Detail`, "Para o segundo proxecto"],
+        [`item${number}Figure`, "900 €"],
+      ]),
+    );
+    const layout = informationLayout(CAMPAIGN_FORMATS[id], { ...fields, ...points });
+    expect(layout.facade.grid.size * layout.scale).toBeGreaterThanOrEqual(30);
   });
 
   it.each(

@@ -19,6 +19,7 @@ import {
   ARCH,
   ARCH_PAD,
   DEFAULT_ILLUSTRATION,
+  DEFAULT_SPEAKER,
   GALLERY,
   type Grid,
   type InformationLayout,
@@ -48,6 +49,15 @@ const ILLUSTRATIONS: Readonly<Record<string, (library: BrandLibrary) => BrandAss
   seagull: (library) => need(library.illustrations, "seagullWingsUp", library),
 };
 
+/** Who can say the headline. */
+const SPEAKERS: Readonly<Record<string, string>> = {
+  emilia: "emiliaWave",
+  crab: "crab",
+  shrimp: "shrimp",
+  octopus: "octopus",
+  scallop: "scallop",
+};
+
 const numbers = Array.from({ length: MAX_ITEMS }, (_, index) => index + 1);
 const everyItem = (suffix: string, value: number) =>
   Object.fromEntries(numbers.map((number) => [`item${number}${suffix}`, value]));
@@ -55,7 +65,7 @@ const everyItem = (suffix: string, value: number) =>
 /**
  * #1420: an informative post with 2 to 6 numbered points (mentors, prizes, how to get
  * there, where people come from). Each point is a window of one of A Coruña's galleries,
- * drawn with the edition's own art; Emilia tells it and the chosen drawing stands on the
+ * drawn with the edition's own art; one of the cast tells it and the chosen drawing stands on the
  * cornice, beside a photo when there is one.
  */
 export const informationTemplate: CampaignTemplate = {
@@ -70,6 +80,7 @@ export const informationTemplate: CampaignTemplate = {
     ...numbers.map((number) => `item${number}Detail`),
     ...numbers.map((number) => `item${number}Figure`),
     "illustration",
+    "speaker",
     "edition",
     "infoLabel",
     "cta",
@@ -87,7 +98,7 @@ export const informationTemplate: CampaignTemplate = {
     cta: 24,
     qr: 80,
   },
-  fieldValues: { illustration: Object.keys(ILLUSTRATIONS) },
+  fieldValues: { illustration: Object.keys(ILLUSTRATIONS), speaker: Object.keys(SPEAKERS) },
   compose: composeInformation,
 };
 
@@ -134,6 +145,7 @@ function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
   const { brand, fields, images } = input;
   const { library } = brand;
   const name = fields.illustration ?? DEFAULT_ILLUSTRATION;
+  const speaker = fields.speaker ?? DEFAULT_SPEAKER;
   const drawing = (ILLUSTRATIONS[name] as (library: BrandLibrary) => BrandAsset)(library);
   const whole = ({ width, height }: Box): Box => ({ left: 0, top: 0, width, height });
   const actor = (id: string, box: Box | null, asset: BrandAsset, kind = "") =>
@@ -147,7 +159,7 @@ function scene(input: TemplateInput, { scene: s }: InformationLayout): string {
   return `${photo}
       ${actor("gull", s.gull, need(library.illustrations, "seagullWingsUp", library))}
       ${actor("illustration", s.illustration, drawing, name)}
-      ${actor("emilia", s.emilia, need(library.characters, "emiliaWave", library))}`;
+      ${actor("speaker", s.speaker, need(library.characters, SPEAKERS[speaker] as string, library), `by-${speaker}`)}`;
 }
 
 function styles(input: TemplateInput, layout: InformationLayout): string {
@@ -197,8 +209,9 @@ function styles(input: TemplateInput, layout: InformationLayout): string {
       .rise { animation: rise 700ms ${EASE_OUT} 900ms both, leave 400ms linear 9s forwards; }
       .slide { animation: slide 700ms ${EASE_OUT} 1s both, leave 400ms linear 9s forwards; }
       .hop { animation: up 700ms ${POP} 500ms both, down 400ms ${EASE_IN} 9s forwards; }
-      #emilia { animation-delay: 300ms, 9s; }
-      #emilia img { transform-origin: 34% 100%; animation: sway 2s ease-in-out 2s 3; }
+      #speaker { animation-delay: 300ms, 9s; }
+      #speaker img { transform-origin: 50% 100%; animation: sway 2s ease-in-out 2s 3; }
+      #speaker.by-emilia img { transform-origin: 34% 100%; }
       #gull img, .crab img, .shrimp img, .seagull img { transform-origin: 50% 100%; animation: sway 2.4s ease-in-out 2.4s 2; }
       .compass img { animation: needle 3s ${EASE_OUT} 700ms both; }
       @keyframes light { from { opacity: 0; } to { opacity: 1; } }

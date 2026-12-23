@@ -21,6 +21,7 @@ import { fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 
 export const MAX_ITEMS = 6;
 export const DEFAULT_ILLUSTRATION = "lighthouse";
+export const DEFAULT_SPEAKER = "emilia";
 
 export interface Item {
   heading: string;
@@ -43,7 +44,7 @@ const DISC = 1.9;
 const FIGURE = { beside: 1.9, above: 2.4, line: 1.05 } as const;
 /** Detail sizes in pixels: comfortable to read, more so in the wide pieces, which are shown
  * smaller or seen from farther away; and the most a window asks for. */
-const COMFORTABLE = { wide: 28, beside: 23, stack: 23 } as const;
+const COMFORTABLE = { wide: 28, beside: 28, stack: 32 } as const;
 const LARGEST = 42;
 /** No text goes under this many pixels in the 1080 px formats. */
 const SMALLEST = 20;
@@ -183,21 +184,24 @@ function facadeIn(items: Item[], box: Box, max: number, ornate: boolean): Facade
 
 export type Arrangement = "wide" | "beside" | "stack";
 
+type Drawings = "tall" | "low" | "lowest";
+
 /** One way of laying the piece out: how large its fixed parts are, and what it leaves out. */
 interface Way {
   arrangement: Arrangement;
   /** Of the scale at which the poster's parts have their usual size. */
   shrink: number;
   ornate: boolean;
-  /** Whether the drawings over the cornice get their full height. */
-  tall: boolean;
+  /** How much height the drawings over the cornice get. */
+  drawings: Drawings;
 }
 
 /** What stands over the cornice; null for what this piece leaves out. */
 export interface Scene {
   photo: Box | null;
   illustration: Box | null;
-  emilia: Box | null;
+  /** Whoever says the headline. */
+  speaker: Box | null;
   /** A gull that flies in the sky left between the others. */
   gull: Box | null;
 }
@@ -231,7 +235,15 @@ export const RATIOS: Readonly<Record<string, number>> = {
   shrimp: 642 / 359,
   seagull: 430.29 / 395.3,
 };
-const EMILIA_RATIO = 700 / 821;
+export const SPEAKER_RATIOS: Readonly<Record<string, number>> = {
+  emilia: 700 / 821,
+  crab: 1145 / 554,
+  shrimp: 642 / 359,
+  octopus: 946 / 996,
+  scallop: 531 / 486,
+};
+const speakerRatio = (fields: Record<string, string>) =>
+  SPEAKER_RATIOS[fields.speaker ?? DEFAULT_SPEAKER] ?? 1;
 export const LEAD_LINE = 1.36;
 const PILL_HEIGHT = 107;
 const MARGIN = 36;
@@ -253,11 +265,14 @@ function castHeights(height: number, { fields, photo }: Given, arrangement: Arra
   const drawing = Math.min(photo ? height * 0.7 : height, 520, 420 / ratio);
   // Beside the bubble there is only room for the photo and one more.
   const narrow = photo !== null && arrangement === "beside";
-  const emilia = arrangement === "wide" || (narrow && asked) ? 0 : Math.min(height - 40, 330);
+  const speaker =
+    arrangement === "wide" || (narrow && asked)
+      ? 0
+      : Math.min(height - 40, 330, 330 / speakerRatio(fields));
   return {
     photo: photo ? height - 14 : 0,
     illustration: photo && !asked ? 0 : drawing,
-    emilia,
+    speaker,
   };
 }
 
@@ -275,7 +290,7 @@ function flyingGull(place: Box, given: Given, left: number, right: number): Box 
 }
 
 /**
- * Photo, drawing and Emilia in a row, standing on the cornice. All of them shrink together
+ * Photo, drawing and speaker in a row, standing on the cornice. All of them shrink together
  * when the row is wider than its place.
  */
 function sceneIn(place: Box, given: Given, arrangement: Arrangement): Scene {
@@ -286,7 +301,7 @@ function sceneIn(place: Box, given: Given, arrangement: Arrangement): Scene {
       height: heights.illustration,
       ratio: RATIOS[given.fields.illustration ?? DEFAULT_ILLUSTRATION] ?? 1,
     },
-    { height: heights.emilia, ratio: EMILIA_RATIO },
+    { height: heights.speaker, ratio: speakerRatio(given.fields) },
   ];
   const drawn = cast.filter(({ height }) => height > 0);
   const total = drawn.reduce((sum, { height, ratio }) => sum + height * ratio, 0);
@@ -297,7 +312,7 @@ function sceneIn(place: Box, given: Given, arrangement: Arrangement): Scene {
   let left = place.left;
   if (drawn.length === 1) left += given.photo ? free / 2 : free;
   const alone = left;
-  const [photo, illustration, emilia] = cast.map(({ height: full, ratio }) => {
+  const [photo, illustration, speaker] = cast.map(({ height: full, ratio }) => {
     if (full <= 0) return null;
     const height = full * shrink;
     const box = { left, top: place.top + place.height - height, width: height * ratio, height };
@@ -305,9 +320,9 @@ function sceneIn(place: Box, given: Given, arrangement: Arrangement): Scene {
     return box;
   }) as [Box | null, Box | null, Box | null];
   if (photo) photo.top -= 10;
-  const from = emilia && illustration ? illustration.left + illustration.width : place.left;
-  const gull = flyingGull(place, given, from, emilia?.left ?? alone);
-  return { photo, illustration, emilia, gull };
+  const from = speaker && illustration ? illustration.left + illustration.width : place.left;
+  const gull = flyingGull(place, given, from, speaker?.left ?? alone);
+  return { photo, illustration, speaker, gull };
 }
 
 function headlineBubble(fields: Record<string, string>, at: Omit<Box, "height">) {
@@ -399,7 +414,7 @@ const frameOf = (safe: Box): Box => ({
   height: safe.height - 68,
 });
 
-/** Text on the left with Emilia on the address card; the gallery takes the right. */
+/** Text on the left with the speaker on the address card; the gallery takes the right. */
 function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { fields } = given;
   const right = safe.left + safe.width;
@@ -427,19 +442,20 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     width: Math.min(480, textRight - pillLeft),
     height: pillHeight,
   };
-  const emiliaBottom = pill.top + (pillHeight ? 2 : 0);
-  const emiliaHeight = Math.min(400, emiliaBottom - under - 44);
-  const emilia = {
-    left: textRight - 14 - emiliaHeight * EMILIA_RATIO,
-    top: emiliaBottom - emiliaHeight,
-    width: emiliaHeight * EMILIA_RATIO,
-    height: emiliaHeight,
+  const ratio = speakerRatio(fields);
+  const speakerBottom = pill.top + (pillHeight ? 2 : 0);
+  const speakerHeight = Math.min(400, 350 / ratio, speakerBottom - under - 44);
+  const speaker = {
+    left: textRight - 14 - speakerHeight * ratio,
+    top: speakerBottom - speakerHeight,
+    width: speakerHeight * ratio,
+    height: speakerHeight,
   };
   const leadTop = under + 40;
   const lead = {
     left,
     top: leadTop,
-    width: emilia.left - 20 - left,
+    width: speaker.left - 20 - left,
     height: (side ? qr.top - 24 : pill.top - 24) - leadTop,
   };
   const area = {
@@ -451,7 +467,7 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
   const { facade, scene } = split(given, area, {
     scale,
     ornate: way.ornate,
-    least: way.tall ? 310 : 190,
+    least: way.drawings === "tall" ? 310 : 190,
     most: 440,
   });
   const place = { left: area.left + 50, top: area.top, width: area.width - 100, height: scene };
@@ -461,9 +477,9 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     tag: editionTag(fields.edition, lockup, right - 60),
     bubble,
     headline,
-    tailInset: bubble.left + bubble.width - emilia.left - emilia.width * 0.05 + 40,
+    tailInset: bubble.left + bubble.width - speaker.left - speaker.width * 0.05 + 40,
     facade,
-    scene: { ...sceneIn(place, given, "wide"), emilia },
+    scene: { ...sceneIn(place, given, "wide"), speaker },
     lead: leadIn(fields.lead ?? "", lead),
     pill,
     qr,
@@ -471,9 +487,9 @@ function wideBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
 }
 
 /** Beside the bubble the drawings already have its height; under it they need their own. */
-function tallScene({ arrangement, tall }: Way): number {
+function tallScene({ arrangement, drawings }: Way): number {
   if (arrangement === "beside") return 0;
-  return tall ? 350 : 230;
+  return { tall: 350, low: 230, lowest: 150 }[drawings];
 }
 
 /** Bubble, drawings and gallery one under the other; in shorter pieces, bubble and drawings share a row. */
@@ -517,7 +533,7 @@ function tallBlocks(given: Given, safe: Box, scale: number, way: Way): Blocks {
     tag: editionTag(fields.edition, lockup, right),
     bubble,
     headline,
-    tailInset: beside ? 95 : bubble.left + bubble.width - (drawn.emilia?.left ?? 0) + 60,
+    tailInset: beside ? 95 : bubble.left + bubble.width - (drawn.speaker?.left ?? 0) + 60,
     facade,
     scene: drawn,
     lead: foot.lead,
@@ -530,16 +546,16 @@ const SHRINKS = [1, 0.92, 0.85, 0.74];
 
 /** From the roomiest to the densest. A photo keeps its height for as long as it can. */
 function waysFor(ratio: number, photo: boolean): Way[] {
-  const all = (arrangement: Arrangement, heights: boolean[]) =>
+  const all = (arrangement: Arrangement, heights: Drawings[]) =>
     SHRINKS.flatMap((shrink) =>
-      heights.flatMap((tall) =>
-        [true, false].map((ornate): Way => ({ arrangement, shrink, ornate, tall })),
+      heights.flatMap((drawings) =>
+        [true, false].map((ornate): Way => ({ arrangement, shrink, ornate, drawings })),
       ),
     );
   const way = (arrangement: Arrangement) =>
     photo
-      ? [...all(arrangement, [true]), ...all(arrangement, [false])]
-      : all(arrangement, [true, false]);
+      ? [...all(arrangement, ["tall"]), ...all(arrangement, ["low", "lowest"])]
+      : all(arrangement, ["tall", "low", "lowest"]);
   if (ratio > 1.5) return way("wide");
   return ratio > 0.9 ? way("beside") : [...way("stack"), ...way("beside")];
 }
