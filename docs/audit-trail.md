@@ -101,7 +101,8 @@ fields. The name and objective are never stored: they can announce something tha
 is not public yet. Piece changes (`campaign_piece`) keep the campaign, the status
 and the version numbers; the content stays in the version history. File changes
 (`campaign_asset`) keep the campaign, the status, the kind and the size, never the
-file name.
+file name. Render requests and cancels (`campaign_render`) keep the campaign, the
+piece, the version, the language, the format and the output.
 
 ## Related actions and editing noise
 

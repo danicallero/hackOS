@@ -63,6 +63,12 @@ code when there is no reason.
 | `campaign_piece_archived` / `campaign_piece_changed` | 409 | The piece is read-only until restored / someone saved another version first; `details.latestVersion` is the current one (#1420) |
 | `campaign_asset_not_found` / `campaign_asset_in_use` | 404/409 | No such image or video in this campaign / a version of a piece uses it, so it can only be archived (#1420) |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420) |
+| `campaign_render_not_configured` | 503 | This deployment has no render worker; `details.missing` names the variables (#1420) |
+| `campaign_render_invalid` | 400 | The version cannot be drawn as it is; `details.problems` lists each problem by language and field or image (#1420) |
+| `campaign_template_unknown` / `campaign_template_changed` | 400/409 | The piece's template does not exist / it has another version since the piece was saved, `details.currentVersion` (#1420) |
+| `campaign_render_not_found` / `campaign_render_finished` / `campaign_render_limit` | 404/409/409 | No such render in this campaign / it can no longer be canceled / the person has `details.limit` pending (#1420) |
+| `campaign_result_not_public` | 409 | A rendered file shows a result (H60) or a name (H18) that is not public now (#1420) |
+| `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")
