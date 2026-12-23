@@ -418,7 +418,9 @@ a new template, update the record in the same commit:
 
 `renderRichEmail({ subject, preheader, body }, language)` in
 `notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
-template, inside the same wrapper. Nothing sends it yet.
+template, inside the same wrapper. Nothing sends it yet. Two optional parts belong
+to one person: `greeting`, a line before the body, and `unsubscribeUrl`, a link in
+the footer that only promotional mail may have (H51).
 
 `body` is an `EmailDocument` (`packages/shared/src/email-document.ts`): blocks
 with meaning and no HTML, classes or styles. The renderer validates it again and
@@ -450,8 +452,9 @@ Text holds no line breaks, tabs or other control characters.
 
 `parseEmailContent(source, "markdown" | "html")` in
 `notifications/email-content/` turns what an organizer wrote into the
-`EmailDocument` above, and returns `{ document, warnings }`. Nothing calls it
-yet. It runs in the API, which stores and renders the content and cannot trust a
+`EmailDocument` above, and returns `{ document, warnings }`.
+[Campaign emails](./campaigns.md#email-content) use it, with a third argument that
+turns what the source calls an image into its address, or refuses it. It runs in the API, which stores and renders the content and cannot trust a
 document built by a browser. The limits and warning codes are in
 `packages/shared/src/email-content.ts`, for the editor.
 

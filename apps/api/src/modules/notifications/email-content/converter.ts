@@ -12,6 +12,7 @@ import { type Context, DocumentSink, type EmailImage, ItemSink, type Sink } from
 import { writtenStyle } from "./style.js";
 import { oneLine, Warnings } from "./warnings.js";
 
+export type ImageAddress = (written: string) => string | null;
 type Visit = (element: HtmlElement, sink: Sink, context: Context) => void;
 
 /** Left out with everything inside: their text is code, a control's value or a fallback. */
@@ -77,7 +78,10 @@ class Converter {
     ]),
   ]);
 
-  constructor(private readonly format: EmailContentFormat) {}
+  constructor(
+    private readonly format: EmailContentFormat,
+    private readonly imageAddress: ImageAddress,
+  ) {}
 
   convert(page: HtmlElement) {
     const sink = new DocumentSink(this.warnings, this.format === "html");
@@ -184,14 +188,15 @@ class Converter {
   }
 
   private visitImage(element: HtmlElement, sink: Sink, context: Context): void {
-    const src = element.attributes.src?.trim() ?? "";
+    const written = element.attributes.src?.trim() ?? "";
     const alt = oneLine(element.attributes.alt ?? "").trim();
     if (alt === "") {
-      this.warnings.add(W.IMAGE_WITHOUT_ALT, src);
+      this.warnings.add(W.IMAGE_WITHOUT_ALT, written);
       return;
     }
-    if (!emailImageUrlSchema.safeParse(src).success) {
-      this.warnings.add(W.IMAGE_ADDRESS_UNSUPPORTED, src);
+    const src = this.imageAddress(written);
+    if (src === null || !emailImageUrlSchema.safeParse(src).success) {
+      this.warnings.add(W.IMAGE_ADDRESS_UNSUPPORTED, written);
       return;
     }
     const shortAlt = cut(alt, EMAIL_DOCUMENT_LIMITS.altLength);
@@ -245,5 +250,8 @@ function hasOwnNumbers(list: HtmlElement): boolean {
   );
 }
 
-export const convertHtml = (page: HtmlElement, format: EmailContentFormat) =>
-  new Converter(format).convert(page);
+export const convertHtml = (
+  page: HtmlElement,
+  format: EmailContentFormat,
+  imageAddress: ImageAddress,
+) => new Converter(format, imageAddress).convert(page);

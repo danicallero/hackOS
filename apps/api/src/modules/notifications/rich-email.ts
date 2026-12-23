@@ -8,6 +8,8 @@ import {
   emailDocumentSchema,
 } from "@hackos/shared/email-document";
 import type { Language } from "@hackos/shared/locale";
+import { translateEmail } from "../../lib/i18n.js";
+import { oneLine } from "./email-content/warnings.js";
 import {
   brandWrapHtml,
   ctaButton,
@@ -47,10 +49,12 @@ function listHtml(list: EmailList, margin = "0 0 18px 24px"): string {
   return `<${tag} style="margin:${margin};padding:0;">${items.join("")}</${tag}>`;
 }
 
+const paragraphHtml = (html: string) => `<p style="margin:0 0 18px;">${html}</p>`;
+
 function blockHtml(block: EmailBlock): string {
   switch (block.type) {
     case "paragraph":
-      return `<p style="margin:0 0 18px;">${contentHtml(block.content)}</p>`;
+      return paragraphHtml(contentHtml(block.content));
     case "heading":
       return `<h${block.level} style="${HEADING_STYLES[block.level]}">${contentHtml(block.content)}</h${block.level}>`;
     case "list":
@@ -58,7 +62,9 @@ function blockHtml(block: EmailBlock): string {
     case "image": {
       // Outlook reads the width attribute and ignores max-width; every other client scales down.
       const width = block.width ?? EMAIL_COLUMN_WIDTH;
-      return `<p style="margin:0 0 18px;"><img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;outline:none;" /></p>`;
+      return paragraphHtml(
+        `<img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;outline:none;" />`,
+      );
     }
     case "button":
       return ctaButton(block.href, block.label);
@@ -98,7 +104,15 @@ function blockText(block: EmailBlock): string {
   }
 }
 
-export interface RichEmail {
+/** What only one person's copy of an email has. */
+export interface PersonalParts {
+  /** A line before the body, such as "Hi Noa,". */
+  greeting?: string;
+  /** H51: only in promotional email, never in mail about an account or the event. */
+  unsubscribeUrl?: string;
+}
+
+export interface RichEmail extends PersonalParts {
   subject: string;
   /** Inbox preview line; the start of the text when absent. */
   preheader?: string;
@@ -112,13 +126,21 @@ export interface RichEmail {
  */
 export function renderRichEmail(email: RichEmail, language: Language): RenderedEmail {
   const { blocks } = emailDocumentSchema.parse(email.body);
-  const text = blocks.map(blockText).join("\n\n");
+  const body = blocks.map(blockText).join("\n\n");
+  const greeting = oneLine(email.greeting ?? "").trim();
+  const { unsubscribeUrl } = email;
+  const unsubscribe = translateEmail("mail.unsubscribe", language, {});
   const html = brandWrapHtml(
     email.subject,
-    blocks.map(blockHtml).join("\n"),
-    email.preheader ?? derivePreheader(text),
+    [...(greeting ? [paragraphHtml(escapeHtml(greeting))] : []), ...blocks.map(blockHtml)].join(
+      "\n",
+    ),
+    email.preheader ?? derivePreheader(body),
     language,
     email.subject,
+    unsubscribeUrl &&
+      `<div style="margin-top:12px;"><a href="${escapeHtml(unsubscribeUrl)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">${escapeHtml(unsubscribe)}</a></div>`,
   );
-  return { subject: email.subject, html, text };
+  const text = [greeting, body, unsubscribeUrl && `${unsubscribe}: ${unsubscribeUrl}`];
+  return { subject: email.subject, html, text: text.filter(Boolean).join("\n\n") };
 }

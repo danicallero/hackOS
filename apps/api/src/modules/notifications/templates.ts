@@ -107,6 +107,7 @@ export function brandWrapHtml(
   preheader: string,
   language: Language,
   heading: string,
+  footerLinkHtml = "",
 ): string {
   return `<!doctype html>
 <html lang="${language}">
@@ -167,7 +168,7 @@ export function brandWrapHtml(
             <tr>
               <td class="email-rule email-muted" style="padding:24px 0 0;border-top:1px solid ${EMAIL_HAIRLINE};color:${EMAIL_MUTED_TEXT};font-size:13px;line-height:1.6;text-align:left;">
                 <div style="font-weight:600;margin-bottom:4px;">${EMAIL_BRAND_NAME}</div>
-                <div>${footerTextToHtml(renderEmailFooter(language))}</div>
+                <div>${footerTextToHtml(renderEmailFooter(language))}</div>${footerLinkHtml}
               </td>
             </tr>
           </table>

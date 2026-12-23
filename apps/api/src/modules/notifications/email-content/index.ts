@@ -4,7 +4,7 @@ import {
   type EmailContentFormat,
 } from "@hackos/shared/email-content";
 import { type EmailBlock, emailDocumentSchema } from "@hackos/shared/email-document";
-import { convertHtml } from "./converter.js";
+import { convertHtml, type ImageAddress } from "./converter.js";
 import { contentEmpty, contentTooLong } from "./errors.js";
 import { parseHtml } from "./html.js";
 import { markdownToHtml } from "./markdown.js";
@@ -12,12 +12,17 @@ import { markdownToHtml } from "./markdown.js";
 /**
  * H52, #1420: turns what an organizer wrote into the document `renderRichEmail` takes, with a
  * warning for everything the email does not keep. Throws `BadRequestError` when nothing is left to
- * send or a limit is passed; the content is never cut.
+ * send or a limit is passed; the content is never cut. `imageAddress` gives the address of an image
+ * from what the source calls it, or null to leave the image out.
  */
-export function parseEmailContent(source: string, format: EmailContentFormat): EmailContent {
+export function parseEmailContent(
+  source: string,
+  format: EmailContentFormat,
+  imageAddress: ImageAddress = (written) => written,
+): EmailContent {
   if (source.length > EMAIL_CONTENT_LENGTH[format]) throw contentTooLong();
   const html = format === "markdown" ? markdownToHtml(source) : source;
-  const { blocks, warnings } = convertHtml(parseHtml(html), format);
+  const { blocks, warnings } = convertHtml(parseHtml(html), format, imageAddress);
   if (blocks.length === 0) throw contentEmpty();
   return { document: withinLimits(blocks), warnings };
 }
