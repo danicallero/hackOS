@@ -91,6 +91,14 @@ export const noticeTemplate: CampaignTemplate = {
     qr: 120,
   },
   fieldValues: { level: NOTICE_LEVELS },
+  sampleFields: {
+    headline: "El taller de Rust cambia de aula",
+    level: "change",
+    label: "Cambio de aula",
+    detail: "Empieza a la misma hora y no hace falta volver a apuntarse.",
+    place: "Aula 2.1",
+    time: "17:30",
+  },
   compose: composeNotice,
 };
 

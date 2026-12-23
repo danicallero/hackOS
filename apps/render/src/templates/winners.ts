@@ -57,6 +57,15 @@ export const winnersTemplate: CampaignTemplate = {
     edition: 14,
   },
   fieldValues: { position: ["1", "2", "3"] },
+  sampleFields: {
+    prize: "Premio del público",
+    project: "Marea",
+    position: "1",
+    team: "Os Percebes",
+    sponsorLabel: "Premio de",
+    sponsor: "Nimbora",
+    edition: "5ª edición",
+  },
   compose: composeWinners,
 };
 

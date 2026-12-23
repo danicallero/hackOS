@@ -15,6 +15,10 @@ export const sampleTemplate: CampaignTemplate = {
   stillAtSeconds: 2,
   requiredFields: ["title"],
   optionalFields: ["subtitle"],
+  sampleFields: {
+    title: "Inscripciones abiertas",
+    subtitle: "Del 12 al 14 de marzo",
+  },
   compose: composeSample,
 };
 

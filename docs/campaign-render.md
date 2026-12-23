@@ -16,6 +16,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
+| `apps/render/src/lab/` | The template lab: a local server and its page; `lab.ts` is its command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
 `mp4`) and the template's text fields. The result repeats the request and adds the template
@@ -358,6 +359,42 @@ template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
 `exportBatch(request, options)` does the same from code: it takes the engine, an
 `AbortSignal` and an `onEvent` callback, and returns the manifest.
 
+## Template lab
+
+A page to design a template or fill one in, and see the piece change while typing:
+
+```sh
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render lab
+```
+
+It prints its address, http://127.0.0.1:4180/ (`--port` changes it), and needs neither FFmpeg
+nor HyperFrames' own Chrome: the browser it is opened in draws the piece. Restart it after
+changing the code of a template.
+
+- **The form** comes from what each template declares: its fields with their maximum or their
+  set values, its images and what it reveals. A template added to `TEMPLATES` appears by itself.
+  `sampleFields` holds the made-up values it opens with; without them, each required field
+  gets its first set value or its own name. An image a template needs starts as a gray card
+  with its name.
+- **The preview** is what `composePiece` returns, the same function a render calls, in a frame
+  of the format's real size scaled to fit. The page holds every animation at `stillAtSeconds`
+  and sets `text-rendering: geometricPrecision`, as HyperFrames does. With the same Chromium,
+  the preview at 100% and the PNG differ in the rounding of gradients and shape edges; another
+  browser draws letters its own way.
+- **A request that is not valid** shows the renderer's reason beside the field, image or
+  statement it is about, and fades the last piece. `RenderRequestError.parts` carries the names;
+  a check that leaves them out has its message over the preview instead.
+- **What a piece reveals** has to be confirmed by hand, off at the start and again when the field
+  is emptied. As in the command, it is a statement, not a check.
+- **Safe area** marks the format's safe zone over the piece.
+
+It is a tool for one person's computer, not a service. It listens on 127.0.0.1 only and
+refuses any other `Host` or `Origin`. It serves its page and, for each of the last 12 previews,
+the files that composition links, looked up by name and never as a path. The frame runs no
+scripts, and the content security policy leaves both pages without network. Picked images (25 MB
+each, the last 20 used) go to a temporary folder that is removed when the lab stops; a lab
+killed by force leaves it to the system. No image or app imports `src/lab`, and nothing should.
+
 ## Constraints
 
 - **One Chrome worker per render** and outside files refused: the composition can only
@@ -376,7 +413,7 @@ template takes, from the folder of the JSON file. A batch takes up to 50 pieces.
   staging host belong to the second milestone, after the question on where it runs.
 - The places-left counter and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
-- A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
-  PRs; today the PNG is the still at 4 s.
+- The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
+  the page come in the next lab PR.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   local folder.

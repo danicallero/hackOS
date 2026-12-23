@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { findWorkspaceRoot } from "../src/brand/library.js";
 import type { EngineJob, RenderEngine } from "../src/engine.js";
 import { RenderRequestError, renderCampaign } from "../src/render.js";
+import { writeStandInArt } from "./stand-in-art.js";
 
 // #1420: the contract around the engine. The engine itself is a stand-in that writes the
 // composition it was given, so these tests run without Chrome or FFmpeg; the real
@@ -179,18 +180,9 @@ describe("what a piece reveals", () => {
 
   const winner = { prize: "Mellor proxecto", project: "Marea" };
   const render = async (template: string, fields: Record<string, string>, confirmed?: string[]) => {
-    // Stand-in art: what matters here is whether the engine starts.
+    // What matters here is whether the engine starts.
     const art = join(dir, "art");
-    const paths = [
-      ...Object.values(HACKUDC_2027.characters),
-      ...Object.values(HACKUDC_2027.illustrations),
-      ...Object.values(HACKUDC_2027.logos),
-    ];
-    for (const { source } of paths) {
-      if (source.from !== "brand-dir") continue;
-      await mkdir(dirname(join(art, source.path)), { recursive: true });
-      await writeFile(join(art, source.path), "art");
-    }
+    await writeStandInArt(art);
     return renderCampaign(
       {
         template,
