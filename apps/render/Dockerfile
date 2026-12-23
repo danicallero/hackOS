@@ -29,17 +29,20 @@ RUN pnpm --config.allow-unused-patches=true --filter @hackos/render deploy --pro
 
 FROM base AS deploy
 # Debian's own packages at one date, so a rebuild gets the same versions. Raise the date to
-# take the security updates of Chromium and FFmpeg. Plain HTTP: apt checks the signatures.
+# take the security updates of Chromium and FFmpeg. The base image brings no certificates
+# for apt, so it borrows the ones inside Node.
 ARG DEBIAN_SNAPSHOT=20261222T000000Z
 RUN rm -f /etc/apt/sources.list.d/* \
   && for source in "debian trixie" "debian trixie-updates" "debian-security trixie-security"; do \
     set -- $source; \
-    echo "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg check-valid-until=no] http://snapshot.debian.org/archive/$1/${DEBIAN_SNAPSHOT} $2 main"; \
+    echo "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg check-valid-until=no] https://snapshot.debian.org/archive/$1/${DEBIAN_SNAPSHOT} $2 main"; \
   done > /etc/apt/sources.list \
-  && apt-get -o Acquire::Retries=5 update \
-  && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+  && node -p "tls.rootCertificates.join('\n')" > /tmp/ca.pem \
+  && printf 'Acquire::Retries "5";\nAcquire::https::CAInfo "/tmp/ca.pem";\n' > /etc/apt/apt.conf.d/99snapshot \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends \
     chromium-headless-shell ffmpeg fonts-dejavu-core fonts-noto-color-emoji tini \
-  && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
+  && rm -rf /tmp/ca.pem /etc/apt/apt.conf.d/99snapshot /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
 
 WORKDIR /app
 COPY --from=build /app/package.json ./
