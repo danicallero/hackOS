@@ -192,5 +192,7 @@
   "translateAgain": "Translate again",
   "translationReplaces": "Replaces",
   "translationOriginal": "{language}, original",
-  "couldNotApproveTranslation": "Could not approve the translation."
+  "couldNotApproveTranslation": "Could not approve the translation.",
+  "apiError_library_value_not_found": "One of these values no longer exists.",
+  "apiError_library_merge_target_selected": "Choose one value to keep and at least one other to merge into it."
 }

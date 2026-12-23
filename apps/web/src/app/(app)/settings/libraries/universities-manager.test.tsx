@@ -53,7 +53,12 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
-  vi.mocked(api.get).mockResolvedValue({ universities: [{ id: 3, name: "Alpha" }] });
+  vi.mocked(api.get).mockResolvedValue({
+    universities: [
+      { id: 3, name: "Alpha", usage: 2 },
+      { id: 4, name: "Gamma", usage: 9 },
+    ],
+  });
   vi.mocked(api.patch).mockResolvedValue({});
   container = document.createElement("div");
   document.body.append(container);
@@ -108,5 +113,23 @@ describe("renaming a university in its row", () => {
     expect(container.querySelector("textarea")?.value).toBe("Beta");
     await act(async () => userEvent.keyboard("{Escape}"));
     expect(nameCell("Alpha")).toBeDefined();
+  });
+});
+
+describe("merging universities", () => {
+  const button = (scope: ParentNode, name: string) =>
+    [...scope.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLElement;
+
+  it("merges the picked rows into the most used one and clears the selection", async () => {
+    vi.mocked(api.post).mockResolvedValue({});
+    const user = userEvent.setup();
+    for (const box of container.querySelectorAll<HTMLElement>("tbody [role=checkbox]"))
+      await act(async () => user.click(box));
+    await act(async () => user.click(button(container, "mergeAction")));
+    const dialog = document.querySelector("[role=alertdialog]") as HTMLElement;
+    await act(async () => user.click(button(dialog, "mergeAction")));
+    expect(api.post).toHaveBeenCalledWith("/api/universities/4/merge", { sourceIds: [3] });
+    expect(container.querySelector("[data-selection-bar]")).toBeNull();
+    expect(api.get).toHaveBeenCalledTimes(2);
   });
 });

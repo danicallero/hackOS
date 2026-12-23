@@ -12,14 +12,13 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
       let body: unknown = { items: [], total: 0 };
       if (url.pathname === "/api/me")
         body = { ...shellUser, capabilities: [CAPABILITIES.ADMIN_ALL] };
-      if (["/api/public/universities", "/api/public/degrees"].includes(url.pathname)) {
+      if (["/api/universities", "/api/degrees"].includes(url.pathname)) {
         const key = url.pathname.endsWith("degrees") ? "degrees" : "universities";
         const entries = [
-          { id: 1, name: "Alpha" },
-          { id: 2, name: "Beta" },
+          { id: 1, name: "Alpha", usage: 3 },
+          { id: 2, name: "Beta", usage: 0 },
         ];
-        const query = url.searchParams.get("q")?.toLowerCase() ?? "";
-        body = { [key]: entries.filter((entry) => entry.name.toLowerCase().includes(query)) };
+        body = { [key]: entries };
       }
       if (url.pathname === "/api/public/food-intolerances")
         body = {

@@ -103,6 +103,7 @@ import {
 } from "./docs-layout";
 import { PROGRESS_DOC, SKELETON_DOC, SPINNER_DOC } from "./docs-loading";
 import { DRAFT_SUBMIT_BAR_DOC, FORM_COLUMNS_DOC } from "./docs-long-form";
+import { MERGE_DIALOG_DOC } from "./docs-merge";
 import {
   FILTER_MENU_DOC,
   LIST_TOOLBAR_DOC,
@@ -170,6 +171,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "segmented-control": SEGMENTED_DOC,
   modal: MODAL_DOC,
   "alert-modal": ALERT_MODAL_DOC,
+  "merge-dialog": MERGE_DIALOG_DOC,
   "side-panel-editor": SIDE_PANEL_DOC,
   "empty-state": EMPTY_STATE_DOC,
   "outcome-panel": OUTCOME_PANEL_DOC,
