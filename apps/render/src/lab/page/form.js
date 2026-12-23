@@ -27,7 +27,7 @@ const ONE_LINE = 48;
  * @param {Record<string, unknown>} [properties]
  * @param {(Node | string)[]} children
  */
-function element(tag, properties = {}, ...children) {
+export function element(tag, properties = {}, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
   node.append(...children);
   return node;

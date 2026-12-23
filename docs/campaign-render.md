@@ -368,8 +368,8 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render lab
 ```
 
 It prints its address, http://127.0.0.1:4180/ (`--port` changes it), and needs neither FFmpeg
-nor HyperFrames' own Chrome: the browser it is opened in draws the piece. Restart it after
-changing the code of a template.
+nor HyperFrames' own Chrome until something is exported: the browser it is opened in draws the
+piece. Restart it after changing the code of a template.
 
 - **The form** comes from what each template declares: its fields with their maximum or their
   set values, its images and what it reveals. A template added to `TEMPLATES` appears by itself.
@@ -377,7 +377,7 @@ changing the code of a template.
   gets its first set value or its own name. An image a template needs starts as a gray card
   with its name.
 - **The preview** is what `composePiece` returns, the same function a render calls, in a frame
-  of the format's real size scaled to fit. The page holds every animation at `stillAtSeconds`
+  of the format's real size scaled to fit. The page holds every animation at one moment
   and sets `text-rendering: geometricPrecision`, as HyperFrames does. With the same Chromium,
   the preview at 100% and the PNG differ in the rounding of gradients and shape edges; another
   browser draws letters its own way.
@@ -387,13 +387,42 @@ changing the code of a template.
 - **What a piece reveals** has to be confirmed by hand, off at the start and again when the field
   is emptied. As in the command, it is a statement, not a check.
 - **Safe area** marks the format's safe zone over the piece.
+- **The timeline** opens held at `stillAtSeconds`, which has a mark and a button to go back to
+  it. It plays in a loop at the 30 frames per second of the MP4 (`VIDEO_FPS`), and each step of
+  the slider is one of its frames; the arrow keys move one at a time. The page sets the time of
+  each animation, so the piece still runs no script. Changing a field, the format or the
+  language keeps the moment; another template starts over. A template with no animation has no
+  timeline, and the page says so.
+- **Reduced motion** shows what someone who avoids motion should get; see below. It starts on
+  when the system of whoever uses the lab asks for it, and turning it off allows playing.
+- **Export** renders what the form holds, in the language chosen and the formats and kinds of
+  file checked, through `exportBatch`: the same checks, names, retry and timeout as the `batch`
+  command, one file at a time. It shows the progress and the reason of a failure for each file,
+  and links the finished ones to download. They are in a private folder inside the system's
+  temporary one (`TMPDIR` moves it) until the next export starts or the lab stops. There is one export
+  at a time for the whole lab. Canceling it, closing its page or stopping the lab ends its
+  processes; what was already finished stays until then.
 
 It is a tool for one person's computer, not a service. It listens on 127.0.0.1 only and
 refuses any other `Host` or `Origin`. It serves its page and, for each of the last 12 previews,
 the files that composition links, looked up by name and never as a path. The frame runs no
 scripts, and the content security policy leaves both pages without network. Picked images (25 MB
 each, the last 20 used) go to a temporary folder that is removed when the lab stops; a lab
-killed by force leaves it to the system. No image or app imports `src/lab`, and nothing should.
+killed by force leaves it, and an export in course, to the system. No image or app imports `src/lab`, and nothing should.
+
+## People who avoid motion
+
+The templates have no version with less motion, and the renderer does not look for one: no
+template uses `prefers-reduced-motion`, and an MP4 cannot know who is watching, so it plays the
+same for everyone. The equivalent is the PNG, taken once every entrance has settled, with every
+word of the piece. So:
+
+- Publish the PNG wherever only one file fits and the words matter, and as the still beside a
+  video, in the same post or as its cover.
+- On a page of our own, show the PNG under `prefers-reduced-motion: reduce` and do not start the
+  MP4 by itself; give it controls.
+- On a venue screen everyone sees the same, so a video there must be calm by design, as `notice`
+  is (see its motion rules).
 
 ## Constraints
 
@@ -405,7 +434,8 @@ killed by force leaves it to the system. No image or app imports `src/lab`, and 
   HyperFrames binary is found through package resolution, so the same code runs from `tsx`,
   a bundle or a container (#1258, #1561).
 - **Work folder next to the output**, removed afterwards, never the system temp folder:
-  renders write many frames and the hosts keep `/tmp` small.
+  renders write many frames and the hosts keep `/tmp` small. The lab, which runs on a personal
+  computer, is the exception.
 
 ## Not done yet
 
@@ -413,7 +443,5 @@ killed by force leaves it to the system. No image or app imports `src/lab`, and 
   staging host belong to the second milestone, after the question on where it runs.
 - The places-left counter and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
-- The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
-  the page come in the next lab PR.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   local folder.

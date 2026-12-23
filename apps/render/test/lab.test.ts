@@ -29,6 +29,7 @@ beforeAll(async () => {
   await mkdir(join(dir, "tmp"));
   for (const name of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(name, join(dir, "tmp"));
   options = {
+    engine: { name: "none", version: "0", render: () => Promise.reject(new Error("no engine")) },
     brand: HACKUDC_2027,
     brandRoots: { repo: findWorkspaceRoot(process.cwd()), brandDir: join(dir, "art") },
     port: 0,
