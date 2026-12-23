@@ -11,12 +11,12 @@ import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { Button } from "@/components/ui/button";
 import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 type State =
   | { kind: "loading" }

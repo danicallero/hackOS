@@ -189,7 +189,7 @@ describe("ActivityRow cells edited in place (H59)", () => {
   });
 
   it("undoes a location with its translations", async () => {
-    const locationI18n = { en: "Hall", es: "Sala" };
+    const locationI18n = { en: "Hall", es: "Sala", gl: "Sala" };
     const { field, unmount } = await edit(
       { ...makeItem(false), location: "Hall", locationI18n },
       "location",
@@ -220,22 +220,24 @@ describe("ActivityRow cells edited in place (H59)", () => {
     unmount();
   });
 
-  it.each(["status", "audience", "owners", "publishAt"] as const)(
-    "arrives at %s without opening it, and names its field",
-    async (column) => {
-      stubRadixPointerMethods();
-      const item = { ...makeItem(false), visibility: "hidden" as const, notes: "Bring cables" };
-      const view = mount(item, true, vi.fn(), ["notes", column]);
-      const button = (id: string) =>
-        view.container.querySelector<HTMLElement>(`[data-schedule-column="${id}"] button`)!;
-      button("notes").focus();
-      await press("{ArrowRight}");
-      await vi.waitFor(() => expect(document.activeElement).toBe(button(column)));
-      expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).toBeNull();
-      expect(button(column).textContent).toMatch(/^editScheduleFieldAria: ./);
-      await press("a");
-      expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).not.toBeNull();
-      view.unmount();
-    },
-  );
+  it.each([
+    "status",
+    "audience",
+    "owners",
+    "publishAt",
+  ] as const)("arrives at %s without opening it, and names its field", async (column) => {
+    stubRadixPointerMethods();
+    const item = { ...makeItem(false), visibility: "hidden" as const, notes: "Bring cables" };
+    const view = mount(item, true, vi.fn(), ["notes", column]);
+    const button = (id: string) =>
+      view.container.querySelector<HTMLElement>(`[data-schedule-column="${id}"] button`)!;
+    button("notes").focus();
+    await press("{ArrowRight}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(button(column)));
+    expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).toBeNull();
+    expect(button(column).textContent).toMatch(/^editScheduleFieldAria: ./);
+    await press("a");
+    expect(document.querySelector("[role=menu], [role=dialog], input[type=date]")).not.toBeNull();
+    view.unmount();
+  });
 });

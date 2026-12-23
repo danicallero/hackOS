@@ -17,7 +17,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScheduleOwner } from "@/lib/logistics";
-import { toast } from "@/lib/toast";
+import { showErrorToast, toast } from "@/lib/toast";
 
 /** H59: a name with no login covers external vendors and volunteers. */
 export type PendingOwner = { kind: "user"; user: UserOption } | { kind: "freeText"; name: string };
@@ -69,13 +69,32 @@ export function useCoordinators(scheduleId: number | undefined) {
     }
   }
 
-  async function removeSaved(ownerId: number) {
+  async function restore(owner: ScheduleOwner) {
+    if (scheduleId === undefined) return;
+    try {
+      await logisticsApi.addScheduleOwner(
+        scheduleId,
+        owner.userId === null
+          ? { freeTextName: owner.freeTextName ?? "" }
+          : { userId: owner.userId },
+      );
+      await load();
+    } catch (err) {
+      showErrorToast(err, t("toastRemoveOwner"));
+    }
+  }
+
+  async function removeSaved(owner: ScheduleOwner) {
     if (scheduleId === undefined) return;
     setBusy(true);
     try {
-      await logisticsApi.removeScheduleOwner(scheduleId, ownerId);
+      await logisticsApi.removeScheduleOwner(scheduleId, owner.id);
       await load();
-      toast.success(t("affiliationRemoved"), { compactTitle: t("toastRemoveOwner") });
+      toast.success(t("affiliationRemoved"), {
+        compactTitle: t("toastRemoveOwner"),
+        position: "bottom-center",
+        undo: () => void restore(owner),
+      });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveUser")), t("toastRemoveOwner"));
     } finally {
@@ -118,7 +137,7 @@ export function useCoordinators(scheduleId: number | undefined) {
     },
     remove(index: number) {
       if (scheduleId === undefined) setPending((list) => list.filter((_, i) => i !== index));
-      else if (saved) void removeSaved(saved[index].id);
+      else if (saved) void removeSaved(saved[index]);
     },
   };
 }
@@ -198,7 +217,7 @@ function OwnerList({
             disabled={busy}
             onClick={() => onRemove(index)}
           >
-            <XIcon className="size-4" />
+            <XIcon />
           </IconButton>
         </Row>
       ))}

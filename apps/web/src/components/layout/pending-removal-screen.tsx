@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
+import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api } from "@/lib/api";
 import { errorText } from "@/lib/api-error-text";
@@ -114,9 +115,11 @@ export function PendingRemovalScreen({
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <section
+      <Surface
+        as="section"
+        padding="spacious"
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-(--page-section-gap) shadow-floating"
       >
         <div className="space-y-2">
           <p className="text-primary type-subheading">hackOS</p>
@@ -145,7 +148,7 @@ export function PendingRemovalScreen({
         )}
 
         {(error || refreshError || refreshFailure) && (
-          <FieldError>{error ?? t("accountRemovalRefreshError")}</FieldError>
+          <ContextualError message={error ?? t("accountRemovalRefreshError")} />
         )}
 
         {(refreshError || refreshFailure) && (
@@ -187,7 +190,7 @@ export function PendingRemovalScreen({
             {t("signOut")}
           </Button>
         </div>
-      </section>
+      </Surface>
 
       <AlertModal
         open={cancelOpen}

@@ -158,11 +158,11 @@ export function CateringRsvpForm({
   }
 
   const rows = (
-    <div ref={list} className="divide-y divide-border/60">
+    <div ref={list} className="divide-y divide-border">
       {byDay(items, language).map(({ day, label, items: dayItems }) => (
         <section key={day} className="py-3 first:pt-1 last:pb-1">
           <h3 className="type-label text-muted-foreground first-letter:uppercase">{label}</h3>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {dayItems.map((item) => (
               <RsvpRow
                 key={item.activityId}

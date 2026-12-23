@@ -9,7 +9,6 @@ import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { LinkButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
@@ -329,7 +328,7 @@ function Answer({
   const { t } = useLocale();
   return (
     <>
-      {error && <FieldError>{error}</FieldError>}
+      {error && <ContextualError message={error} />}
       <div className="flex flex-col gap-2">
         <Button
           disabled={pending !== null}

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { RoomAssignments } from "@/lib/queue";
-import { toast } from "@/lib/toast";
+import { showErrorToast, toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
 
 /**
@@ -126,6 +126,15 @@ export function AssignmentsEditor({
                   await onClearEnterprise();
                   toast.success(t("enterpriseCleared"), {
                     compactTitle: t("toastUnassignCompany"),
+                    position: "bottom-center",
+                    // Leaving the company also stops the room serving its queue, which assigning
+                    // the company again may not restore.
+                    undo: serving
+                      ? undefined
+                      : () =>
+                          void onSetEnterprise(assigned.enterprise_id).catch((err) =>
+                            showErrorToast(err, t("toastUnassignCompany")),
+                          ),
                   });
                 } catch (err) {
                   toast.error(

@@ -782,7 +782,7 @@
   "presenceDateField": "Data",
   "presenceTimeField": "Hora",
   "presenceNotes": "Notas",
-  "presenceNotesPlaceholder": "Motivo da corrección manual (opcional)",
+  "presenceNotesPlaceholder": "Motivo da corrección manual",
   "badgeReplacementReason": "Substitución desde a app de operacións",
   "badgeRemovalReason": "Retirada desde a app de operacións",
   "confirm": "Confirmar",

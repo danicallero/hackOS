@@ -28,10 +28,13 @@ test("invitation settings support radio arrow keys and named fields", async ({ p
   await expect(page.getByText(webEn.noActiveInvitations, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: webEn.inviteUser, exact: true }).click();
   const dialog = page.getByRole("dialog");
-  const method = dialog.getByRole("button", { name: webEn.inviteLink, exact: true });
-  await method.focus();
-  await page.keyboard.press("Enter");
-  await expect(method).toHaveAttribute("aria-pressed", "true");
+  const method = dialog.getByRole("radio", { name: webEn.inviteLink, exact: true });
+  const choice = await dialog.getByRole("radiogroup").first().boundingBox();
+  const next = await dialog.locator("label[for='invite-email']").boundingBox();
+  expect((next?.y ?? 0) - ((choice?.y ?? 0) + (choice?.height ?? 0))).toBeGreaterThanOrEqual(12);
+  await dialog.getByRole("radio", { name: webEn.emailInvitation, exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(method).toBeChecked();
   const unlimited = dialog.getByRole("radio", { name: webEn.unlimitedRedeems, exact: true });
   await unlimited.focus();
   await page.keyboard.press("ArrowRight");

@@ -261,7 +261,7 @@ export function CreateAccount({
                 <section className="space-y-4 pt-2">
                   <h3 className="type-label text-muted-foreground flex items-center gap-3">
                     {t("dietaryRestrictions")}
-                    <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
+                    <span aria-hidden="true" className="bg-border h-px flex-1" />
                   </h3>
                   <DietaryFields note={t("dietaryDataHandlingNote")} />
                 </section>

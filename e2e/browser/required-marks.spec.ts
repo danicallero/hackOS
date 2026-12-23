@@ -64,3 +64,12 @@ test("an optional answer brings the marks back in its step only (H10)", async ({
   await expect(page.getByRole("checkbox")).toBeVisible();
   await expect(marks(page)).toHaveCount(1);
 });
+
+test("the mark takes no room, so a field can become required in place", async ({ page }) => {
+  await page.goto("/design-system?view=label");
+  const label = page.locator("[data-slot=label][data-required] > span").first();
+  const width = () => label.evaluate((element) => element.getBoundingClientRect().width);
+  const marked = await width();
+  await label.locator("[data-slot=required-mark]").evaluate((mark) => mark.parentElement?.remove());
+  expect(await width()).toBeCloseTo(marked, 1);
+});

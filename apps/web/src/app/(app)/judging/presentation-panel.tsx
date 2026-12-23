@@ -106,7 +106,7 @@ export function PresentationPanel({
       }
     >
       <div data-enter key={entry.status} className="flex flex-col gap-4 pt-4">
-        <h2 className="text-2xl font-semibold text-balance">{entryLabel(entry, t)}</h2>
+        <h2 className="type-section-title text-balance">{entryLabel(entry, t)}</h2>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)} className="min-w-0 flex-1">
             {isPresenting ? (
@@ -278,7 +278,7 @@ function ProjectInfo({
       )}
       <nav
         aria-label={t("projectLinks")}
-        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border/60 pt-4 text-sm"
+        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border pt-4 text-sm"
       >
         {[projectLink, ...links].map((link) => (
           <a
@@ -350,7 +350,7 @@ function ProjectInfo({
       </PropertyList>
 
       {detailsOpen && project && (
-        <div className="space-y-4 border-t border-border/60 pt-4">{projectAnswers}</div>
+        <div className="space-y-4 border-t border-border pt-4">{projectAnswers}</div>
       )}
     </div>
   );
@@ -419,11 +419,8 @@ function PresentationTimer({
       <Progress
         aria-label={t("presentationTimerProgress")}
         value={progressValue}
-        className={cn(
-          "h-1",
-          timerTone === "warning" && "**:data-[slot=progress-indicator]:bg-warning",
-          timerTone === "danger" && "**:data-[slot=progress-indicator]:bg-destructive",
-        )}
+        size="thin"
+        tone={timerTone === "warning" || timerTone === "danger" ? timerTone : "default"}
       />
     </div>
   );

@@ -57,6 +57,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-row-hover: var(--row-hover);
   --color-destructive: var(--destructive);
   --color-schedule-activity: var(--schedule-activity);
   --color-schedule-meal: var(--schedule-meal);
@@ -209,6 +210,23 @@
   z-index: 2;
 }
 
+/* The two focus lines of the app; fields draw the halo of `focusRing` instead. A row draws its line
+   inside, where a scrolling list cannot cut it, and wins over the outer one of PlainButton. */
+@utility focus-outline {
+  outline-style: none;
+  &:is(:focus-visible, :has(> input:focus-visible)) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+@utility focus-inset {
+  outline-style: none;
+  &&:is(:focus-visible, :has(> input:focus-visible)) {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -216,6 +234,19 @@
   ::selection {
     background: var(--primary);
     color: var(--primary-foreground);
+  }
+  /* A text link or anything else that takes the focus draws the same line as `focus-outline`. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Fields that open and fields that toggle answer the pointer like every button. */
+  :where(button, summary, [role="menuitem"], [role="option"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+    cursor: pointer;
   }
   /* WCAG 2.2 AA target size (2.5.8). */
   input[type="checkbox"],

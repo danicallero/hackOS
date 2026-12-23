@@ -51,7 +51,7 @@ export function DeleteProjectAction({
     }
   }
   return (
-    <div className="flex flex-col items-start gap-2 border-t border-border/60 pt-4">
+    <div className="flex flex-col items-start gap-2 border-t border-border pt-4">
       <Button
         variant="outline"
         disabled={disabled}

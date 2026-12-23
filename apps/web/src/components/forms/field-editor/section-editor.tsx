@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { BuilderRowMenu } from "@/components/common/builder-row";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCALES } from "@/lib/application-form";
@@ -72,9 +73,8 @@ export function SectionEditor({
           className={cn(QUIET_INPUT, "text-muted-foreground")}
         />
 
-        <details className="px-2 pt-1">
-          <summary className="cursor-pointer type-meta">{t("translationsAndSettings")}</summary>
-          <div className="mt-4 space-y-4">
+        <Disclosure label={t("translationsAndSettings")} className="px-2 pt-1">
+          <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
                 <div key={loc} className="space-y-(--space-related)">
@@ -115,7 +115,7 @@ export function SectionEditor({
               />
             </div>
           </div>
-        </details>
+        </Disclosure>
       </div>
       <BuilderRowMenu
         name={section.title[primaryLocale] || section.key}

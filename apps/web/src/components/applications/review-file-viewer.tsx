@@ -12,6 +12,7 @@ import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkIconButton } from "@/components/ui/link-button";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -84,12 +85,10 @@ export function ApplicationFileViewer({
   }
 
   return (
-    <section
+    <Surface
+      as="section"
       aria-label={t("applicationFilesLabel")}
-      className={cn(
-        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-surface border p-4 sm:p-5",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-col space-y-3 overflow-hidden", className)}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="type-section-title min-w-0 truncate text-balance" title={file.label}>
@@ -214,7 +213,7 @@ export function ApplicationFileViewer({
           />
         )}
       </div>
-    </section>
+    </Surface>
   );
 }
 

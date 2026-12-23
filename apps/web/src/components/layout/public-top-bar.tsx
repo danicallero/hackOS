@@ -59,7 +59,7 @@ export function PublicTopBar({
     <header
       ref={header}
       data-public-top-bar
-      className="bg-background/50 sticky top-0 z-nav shrink-0 border-b border-border/40 backdrop-blur-xl supports-[backdrop-filter]:bg-background/40"
+      className="bg-background/50 sticky top-0 z-nav shrink-0 border-b border-border backdrop-blur-xl supports-[backdrop-filter]:bg-background/40"
     >
       <SkipLink />
       <div
@@ -71,7 +71,7 @@ export function PublicTopBar({
         <Link
           href="/"
           aria-label={`hackOS — ${t("backHome")}`}
-          className="focus-visible:ring-ring/50 max-w-full rounded-control outline-none focus-visible:ring-[3px]"
+          className="focus-outline max-w-full rounded-control"
         >
           <Brand className="max-w-full flex-wrap" />
         </Link>

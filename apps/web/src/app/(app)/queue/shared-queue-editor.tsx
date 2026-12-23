@@ -13,9 +13,9 @@ import {
   TryJudgingForm,
 } from "@/components/forms/questionnaire-builder";
 import { Alert, AlertAction } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
@@ -137,14 +137,9 @@ export function SharedQueueEditor({
       icon={StackIcon}
       title={t("addSharedQueue")}
       footer={
-        <>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton pending={busy} disabled={loadingPreview} onClick={() => void create()}>
-            {t("addSharedQueue")}
-          </SubmitButton>
-        </>
+        <SubmitButton pending={busy} disabled={loadingPreview} onClick={() => void create()}>
+          {t("addSharedQueue")}
+        </SubmitButton>
       }
     >
       <div className="space-y-(--page-section-gap)">
@@ -170,10 +165,10 @@ export function SharedQueueEditor({
             {t("challengesInThisQueue")}
             <RequiredMark />
           </legend>
-          <p className="text-muted-foreground text-sm">{t("sharedQueueChallengeDescription")}</p>
-          <ul className="divide-border divide-y rounded-control border">
+          <Hint>{t("sharedQueueChallengeDescription")}</Hint>
+          <ul className="divide-y border-y">
             {challenges.map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-3 px-3 py-2.5">
+              <li key={challenge.id} className="flex items-center gap-3 py-2.5">
                 <Checkbox
                   id={`queue-challenge-${challenge.id}`}
                   checked={picked.includes(challenge.id)}

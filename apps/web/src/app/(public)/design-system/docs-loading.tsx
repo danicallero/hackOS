@@ -355,6 +355,17 @@ function RoomLevel() {
   );
 }
 
+function BarHeights({ byHand = false }: { byHand?: boolean }) {
+  const { t } = useLocale();
+  const label = t("designSystemSampleAccountSetup");
+  return (
+    <div className="w-full space-y-4">
+      <Progress value={40} aria-label={label} className={byHand ? "h-4" : undefined} />
+      <Progress value={40} size="thin" aria-label={label} />
+    </div>
+  );
+}
+
 export const PROGRESS_DOC: ComponentDoc = {
   purpose: "dsDocProgressPurpose",
   usage: "dsDocProgressUsage",
@@ -388,6 +399,8 @@ export const PROGRESS_DOC: ComponentDoc = {
       default: "100",
       description: "dsPropProgressMax",
     },
+    prop("size", '"default" | "thin"', "dsPropBarSize", '"default"'),
+    prop("tone", '"default" | "warning" | "danger"', "dsPropProgressTone", '"default"'),
     prop("aria-label", "string", "dsPropProgressLabel"),
     prop("aria-labelledby", "string", "dsPropProgressLabelledby"),
     prop("className", "string", "dsPropClassName"),
@@ -396,6 +409,12 @@ export const PROGRESS_DOC: ComponentDoc = {
     {
       do: { text: "dsDocProgressDo1", demo: <SetupProgress value={2} max={5} /> },
       dont: { text: "dsDocProgressDont1", demo: <RoomLevel /> },
+    },
+    {
+      rule: "dsRuleBarHeight",
+      why: "dsRuleBarHeightWhy",
+      do: { text: "dsRuleBarHeightDo", demo: <BarHeights /> },
+      dont: { text: "dsRuleBarHeightDont", demo: <BarHeights byHand /> },
     },
   ],
   related: ["meter", "spinner", "skeleton"],

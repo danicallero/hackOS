@@ -1,9 +1,8 @@
 "use client";
 
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
-import { createElement, type ReactNode } from "react";
+import { type ComponentType, createElement, type ReactNode } from "react";
 import { type SileoOptions, type SileoPosition, sileo } from "sileo";
-import { ToastUndoLabel } from "@/components/ui/toast-undo-label";
 import { ApiError } from "./api";
 import { apiErrorCopy, canRetry } from "./api-error-text";
 import { isLanguage, translateMessage } from "./i18n";
@@ -232,9 +231,16 @@ function nextToastId() {
   return `hackos-toast-${Date.now()}-${toastSequence}`;
 }
 
+let UndoLabel: ComponentType<{ label: string }> | null = null;
+
+/** `Providers` gives the drawing of the Undo button, so this module imports no component. */
+export function setUndoLabel(component: ComponentType<{ label: string }>) {
+  UndoLabel = component;
+}
+
 /** Sileo renders the title as children, but types it as text. */
 function undoLabel(label: string) {
-  return createElement(ToastUndoLabel, { label }) as unknown as string;
+  return UndoLabel ? (createElement(UndoLabel, { label }) as unknown as string) : label;
 }
 
 function withButton(options: ToastOptions, id: string): Omit<SileoOptions, "type"> {

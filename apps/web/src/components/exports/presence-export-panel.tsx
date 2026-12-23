@@ -49,7 +49,6 @@ export function PresenceExportPanel({
             ))
       }
       title={t("presenceExportTitle")}
-      footer={null}
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-32 space-y-(--space-related)">

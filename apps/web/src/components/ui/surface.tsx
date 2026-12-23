@@ -74,7 +74,7 @@ const attachedTrigger = "data-[state=open]:bg-background data-[state=open]:hover
 type SurfaceProps = React.ComponentProps<"div"> &
   VariantProps<typeof surfaceVariants> & {
     /** `section` is for a labelled landmark of the page. */
-    as?: "div" | "section";
+    as?: "div" | "section" | "article";
   };
 
 function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps) {
@@ -88,4 +88,12 @@ function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps
   );
 }
 
-export { attachedList, attachedTrigger, floatingLayer, Surface, overlayVariants, WINDOW_MARGIN };
+export {
+  attachedList,
+  attachedTrigger,
+  floatingLayer,
+  overlayVariants,
+  Surface,
+  surfaceVariants,
+  WINDOW_MARGIN,
+};

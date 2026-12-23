@@ -1,7 +1,14 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
+import { DoorIcon } from "@phosphor-icons/react/dist/csr/Door";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import { useId } from "react";
+import { RowGroup, SummaryRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
@@ -15,7 +22,7 @@ import {
   RenameModal,
   SendConfirmation,
 } from "./overlay-demos";
-import { DrawnDialog, DrawnTooltip } from "./overlay-samples";
+import { DrawnDialog, DrawnPanel, DrawnTooltip } from "./overlay-samples";
 
 function ModalSample({
   title = "designSystemSampleRename",
@@ -175,6 +182,56 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   ],
 };
 
+const PANEL_OPTIONS = [
+  ["rooms", "Aula 1.1", DoorIcon],
+  ["designSystemSampleTeam", "Ada Lovelace", UsersIcon],
+] as const satisfies readonly (readonly [MessageKey, string, Icon])[];
+
+function PanelOptions({ rows = false }: { rows?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  const options = PANEL_OPTIONS.map(([label, value, icon]) => ({
+    icon,
+    id: `${id}-${label}`,
+    label: t(label),
+    value,
+  }));
+  return (
+    <DrawnPanel title={t("editProject")} confirm={t("save")}>
+      {rows ? (
+        <RowGroup>
+          {options.map((option) => (
+            <SummaryRow
+              key={option.id}
+              id={option.id}
+              icon={option.icon}
+              label={option.label}
+              value={option.value}
+              onOpen={() => {}}
+            />
+          ))}
+        </RowGroup>
+      ) : (
+        options.map((option) => (
+          <div key={option.id} className="space-y-2">
+            <Label htmlFor={option.id}>{option.label}</Label>
+            <Input id={option.id} readOnly value={option.value} />
+          </div>
+        ))
+      )}
+    </DrawnPanel>
+  );
+}
+
+function PanelFooter({ cancel }: { cancel?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <DrawnPanel title={t("editProject")} confirm={t("save")} cancel={cancel}>
+      <p className="text-sm">{t("designSystemSampleTeam")}</p>
+    </DrawnPanel>
+  );
+}
+
 export const SIDE_PANEL_DOC: ComponentDoc = {
   purpose: "dsDocSidePanelEditorPurpose",
   usage: "dsDocSidePanelEditorUsage",
@@ -198,11 +255,12 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     prop("onOpenChange", "(open: boolean) => void", "dsPropOverlayOnOpenChange"),
     prop("trigger", "ReactNode", "dsPropSidePanelTriggerOnly"),
     prop("footer", "ReactNode", "dsPropSidePanelFooter"),
+    prop("footerNote", "ReactNode", "dsPropSidePanelFooterNote"),
+    prop("cancel", "boolean", "dsPropSidePanelCancel", "true"),
     booleanProp("pending", "dsPropOverlayPending"),
     prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropSidePanelDescription"),
     prop("icon", "Icon", "dsPropSidePanelIcon"),
-    booleanProp("openHeader", "dsPropSidePanelOpenHeader"),
     prop("back", "{ onClick; label }", "dsPropSidePanelBack"),
     booleanProp("fitContent", "dsPropSidePanelFitContent"),
     prop("bodyRef", "Ref<HTMLDivElement>", "dsPropSidePanelBodyRef"),
@@ -225,6 +283,18 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
       why: "dsRuleOverlayTypedWhy",
       do: { text: "dsRuleOverlayTypedDo", demo: <EditorTrigger /> },
       dont: { text: "dsRuleOverlayTypedDont" },
+    },
+    {
+      rule: "dsRulePanelCancel",
+      why: "dsRulePanelCancelWhy",
+      do: { text: "dsRulePanelCancelDo", demo: <PanelFooter /> },
+      dont: { text: "dsRulePanelCancelDont", demo: <PanelFooter cancel={false} /> },
+    },
+    {
+      rule: "dsRulePanelForm",
+      why: "dsRulePanelFormWhy",
+      do: { text: "dsRulePanelFormDo", demo: <PanelOptions rows /> },
+      dont: { text: "dsRulePanelFormDont", demo: <PanelOptions /> },
     },
   ],
 };

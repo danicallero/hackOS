@@ -91,6 +91,7 @@ const twinIcons = {
   DotsThreeVertical: "MoreMenu",
   Export: "DownloadSimpleIcon",
   Gear: "GearSixIcon",
+  Pencil: "PencilSimpleIcon",
 };
 const vagueLabel = "button that answers instead of naming its action (verb and object)";
 const vagueWords = new Set(["yes", "no", "ok", "okay", "confirm"]);
@@ -130,6 +131,23 @@ const floatingAlert = "apps/web/src/components/common/stale-data-notice.tsx";
 const readDown = /^(?:PageLayout|PageSection|EditorSection|SettingsSection|article)$/;
 const boundedTask =
   /(?:Modal|Dialog|Sheet|Popover|Panel|Row|Cell|Toolbar|Bar|Dock)\w*$|^(?:li|td|tr)$/;
+// docs/design-web.md § Elevation ladder: what stops the page, and the item in the hand.
+const strongShadow = [
+  "apps/web/src/components/ui/",
+  "apps/web/src/components/common/drag-handle.tsx",
+  floatingAlert,
+  docSite,
+];
+/** Hour and half-hour lines differ in weight on purpose. */
+const timeGrid = "apps/web/src/components/common/time-grid.tsx";
+// The mark sits beside normal text, so it takes the size of an icon in a sentence. The last one is
+// a row editor whose buttons are drawn at their own size.
+const ownGlyphSize = new Set([
+  "apps/web/src/components/common/info-hint.tsx",
+  "apps/web/src/components/common/copy-value.tsx",
+  "apps/web/src/components/common/inline-text-form.tsx",
+]);
+const hintOwners = ["apps/web/src/components/ui/", "apps/web/src/components/common/form-rows.tsx"];
 const violations = [];
 // docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
 // included, so a subset tab row under a tabbed section fails here.
@@ -219,6 +237,138 @@ function listWidth(file) {
   };
   visit(source);
 }
+// /design-system, Principles, "Each thing once". Compares the English text, so two keys with the
+// same words count as one.
+const webCopy = JSON.parse(readFileSync("packages/shared/locales/en/web.json", "utf8"));
+const wordsOf = (key) =>
+  typeof webCopy[key] === "string" ? webCopy[key].replace(/[\s:.]+$/, "").toLowerCase() : null;
+const titledTag =
+  /^(?:PageSection|EditorSection|AnnotatedSection|LimitedSection|LaneSection|PageHeader)$/;
+const drawsViews = /<(?:UnderlineNav|SettingsNav|SettingsLayout)\b/;
+const namingAttributes = {
+  CountFacts: "items",
+  EmptyState: "title",
+  FieldRow: "label",
+  Property: "label",
+  SelectProperty: "label",
+  SwitchRow: "label",
+  TextProperty: "label",
+};
+const namingElement = /^(?:h[1-6]|dt|legend|Label|FormLabel)$/;
+const attributeOf = (tag, name) =>
+  tag.attributes.properties.find(
+    (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === name,
+  );
+/** Every text the node can show, one per branch of a choice. */
+function textsOf(node) {
+  const texts = new Set();
+  const visit = (child) => {
+    if (ts.isCallExpression(child) && child.expression.getText() === "t") {
+      const keys = (argument) => {
+        if (ts.isStringLiteral(argument)) texts.add(wordsOf(argument.text));
+        else if (ts.isConditionalExpression(argument)) {
+          keys(argument.whenTrue);
+          keys(argument.whenFalse);
+        }
+      };
+      if (child.arguments[0]) keys(child.arguments[0]);
+    } else ts.forEachChild(child, visit);
+  };
+  visit(node);
+  texts.delete(null);
+  return texts;
+}
+const inFunction = (node) => {
+  let current = node;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+};
+const said = new Map();
+function saidIn(file) {
+  if (said.has(file)) return said.get(file);
+  const { source } = moduleOf(file);
+  const found = { views: new Set(), titles: [] };
+  said.set(file, found);
+  const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+  const repeats = [];
+  const hasViews = drawsViews.test(source.text);
+  const visit = (node) => {
+    // An entry of the view row: `{ value, label, … }`, or the `navItem("id", t("label"))` helper.
+    if (hasViews && ts.isObjectLiteralExpression(node)) {
+      const names = node.properties.map((property) => property.name?.getText(source));
+      const label = node.properties.find((property) => property.name?.getText(source) === "label");
+      if (
+        label &&
+        names.some((name) => /^(?:id|value|href)$/.test(name ?? "")) &&
+        !names.some((name) => /^(?:type|options|icon|onSelect|onChange|header|items)$/.test(name))
+      )
+        for (const text of textsOf(label)) found.views.add(text);
+    }
+    if (hasViews && ts.isCallExpression(node) && node.expression.getText(source) === "navItem")
+      for (const text of textsOf(node)) found.views.add(text);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      const title = titledTag.test(tag) && attributeOf(node, "title");
+      if (title && !attributeOf(node, "namedBy"))
+        found.titles.push({ texts: textsOf(title), line: lineOf(node), node, tag });
+      const naming = namingAttributes[tag] && attributeOf(node, namingAttributes[tag]);
+      if (naming) repeats.push({ texts: textsOf(naming), node });
+    }
+    if (
+      ts.isJsxElement(node) &&
+      namingElement.test(node.openingElement.tagName.getText(source)) &&
+      !node.openingElement.attributes.getText(source).includes("sr-only")
+    )
+      repeats.push({
+        texts: new Set(node.children.flatMap((child) => [...textsOf(child)])),
+        node,
+      });
+    // The first column names each row, so it is the one that reads as a second title.
+    if (
+      ts.isArrayLiteralExpression(node) &&
+      node.elements[0] &&
+      ts.isObjectLiteralExpression(node.elements[0])
+    ) {
+      const header = node.elements[0].properties.find(
+        (property) => property.name?.getText(source) === "header",
+      );
+      if (header) repeats.push({ texts: textsOf(header), node, column: true });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  for (const { texts, line, node, tag } of found.titles) {
+    if (tag === "PageHeader") continue;
+    const section = ts.isJsxOpeningElement(node) ? node.parent : node;
+    for (const other of repeats) {
+      const beside =
+        other.node.getStart(source) >= section.getStart(source) && other.node.end <= section.end;
+      const summary =
+        ts.isJsxSelfClosingElement(other.node) &&
+        other.node.tagName.getText(source) === "CountFacts";
+      if (
+        (beside || ((summary || other.column) && inFunction(other.node) === inFunction(node))) &&
+        [...texts].some((text) => other.texts.has(text))
+      )
+        violations.push(
+          `${file}:${lineOf(other.node)}: says the title of its section again (line ${line}; a number goes in count)`,
+        );
+    }
+  }
+  return found;
+}
+function saysOnce(files) {
+  const views = new Set(files.flatMap((file) => [...saidIn(file).views]));
+  for (const file of files)
+    for (const { texts, line, tag } of saidIn(file).titles) {
+      // A page title sits over the views of its own file; another file's header is another page.
+      const beside = tag === "PageHeader" ? saidIn(file).views : views;
+      if ([...texts].some((text) => beside.has(text)))
+        violations.push(
+          `${file}:${line}: title repeats the view that opens it ('namedBy', or a name of its own)`,
+        );
+    }
+}
 function routes(dir, layouts) {
   const layout = join(dir, "layout.tsx");
   const chain = existsSync(layout) ? [...layouts, layout] : layouts;
@@ -239,6 +389,7 @@ function checkRoute(page, layouts) {
     found.imports.forEach(follow);
   };
   [...layouts, page].forEach(follow);
+  saysOnce([...seen]);
   // The Home layout hides its views on these routes, and a challenge renders without them.
   const hidden = /\/inbox\/preferences\/|\/\(home\)\/challenge\//.test(page);
   const shown = hidden ? drawing.filter((file) => !file.endsWith("(home)/layout.tsx")) : drawing;
@@ -364,7 +515,62 @@ function scan(file) {
     }
     return false;
   };
+  /** A box, a line or a shadow that a shared component already draws. */
+  const handMade = (text) => {
+    const has = (pattern) => new RegExp(`(?:^|\\s)(?:${pattern})(?=\\s|$)`).test(text);
+    if (
+      !file.startsWith("apps/web/src/components/ui/") &&
+      has("border") &&
+      !has("border-dashed") &&
+      (has("rounded-surface") || (has("rounded-control") && has("p-[345]")))
+    )
+      return "hand-made box (Surface or surfaceVariants, or rows with a line between them)";
+    if (file !== timeGrid && /(?:^|[\s:])(?:divide|border|bg)-border\/\d/.test(text))
+      return "second divider tone (border-border, divide-border)";
+    if (!strongShadow.some((path) => file.startsWith(path)) && has("shadow-overlay"))
+      return "dialog shadow on something that floats (shadow-floating; LIFTED for a drag)";
+    return null;
+  };
+  /** One drawing each for folds, bars, field help, panel footers and the icon of a button. */
+  const sharedPiece = (node) => {
+    const tag = node.tagName.getText(source);
+    const attribute = (name) =>
+      node.attributes.properties
+        .find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name)
+        ?.getText(source) ?? "";
+    const className = attribute("className");
+    if (tag === "details") report(node, "native details (Disclosure)");
+    if (/^(?:Meter|Progress)$/.test(tag) && /(?<![\w-])h-/.test(className))
+      report(node, "bar height by hand (size)");
+    if (
+      /^(?:p|span|div)$/.test(tag) &&
+      /(?:hint|help|description|reason)/i.test(attribute("id")) &&
+      /(?:type-meta|text-muted-foreground)/.test(className) &&
+      !hintOwners.some((path) => file.startsWith(path))
+    )
+      report(node, "hand-made field help (Hint)");
+    if (
+      tag === "SidePanelEditor" &&
+      !/cancel=\{false\}/.test(attribute("cancel")) &&
+      /\bt\("cancel"\)/.test(attribute("footer"))
+    )
+      report(node, "Cancel in a side panel footer (the panel draws it; cancel={false} removes it)");
+    if (/Icon$/.test(tag) && !ownGlyphSize.has(file) && /(?<![\w-])size-\d/.test(className))
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if (ts.isJsxAttribute(parent)) break;
+        if (!ts.isJsxElement(parent) || parent.openingElement === node) continue;
+        if (/^(?:Link)?IconButton$/.test(parent.openingElement.tagName.getText(source)))
+          report(node, "icon sized inside an IconButton (the button sets it)");
+      }
+  };
   function visit(node) {
+    if (!file.startsWith(docSite)) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) sharedPiece(node);
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        const rule = handMade(node.text);
+        if (rule) report(node, rule);
+      }
+    }
     // /design-system?view=button#position: a form read down a page ends on the left, Save first.
     if (
       ts.isJsxElement(node) &&
@@ -675,6 +881,42 @@ function scan(file) {
     )
       report(node, "FormItem laid out as a row without flex-row (it stacks by default)");
     if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)outline-none\b/.test(node.text) &&
+      /(?:^|\s)focus-visible:outline-\d/.test(node.text) &&
+      !/(?:^|\s)focus-visible:outline-solid\b/.test(node.text)
+    )
+      report(node, "outline-none hides this focus outline (add focus-visible:outline-solid)");
+    if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)hover:bg-(?:muted|accent)\/\d+/.test(node.text) &&
+      !/(?:^|\s)bg-(?:muted|accent)\/\d+/.test(node.text)
+    )
+      report(node, "hand-picked row hover (hover:bg-row-hover)");
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText(source) === "fieldset" &&
+      /["'\s]m-0\b/.test(node.getText(source))
+    )
+      report(node, "m-0 on a fieldset cancels the space its form gives it (the reset is global)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)(?:focus-visible|has-focus-visible|has-\[:focus-visible\]):(?:ring-2|outline-2|ring-inset)(?:\s|$)/.test(
+        node.text,
+      )
+    )
+      report(node, "hand-drawn focus (focus-outline for actions, focus-inset for rows)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      /(?:^|\s)(?:duration-\d+|ease-linear|cursor-default)(?:\s|$)/.test(node.text)
+    )
+      report(
+        node,
+        "hand-picked motion or cursor (duration-(--motion-*), ease-(--ease-*), base cursor)",
+      );
+    if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       !nativeAllowed.has(file) &&
       (ts.isStringLiteral(node) ||
@@ -853,6 +1095,10 @@ for (const root of roots) walk(root);
 colours("apps/web/src");
 colours("packages/shared/src");
 routes(appRoot, []);
+// The page patterns are the copied model; the entries beside them show the mistake on purpose.
+for (const name of readdirSync(docSite))
+  if (name.endsWith("-specimens.tsx") || name.endsWith("-specimen.tsx"))
+    saysOnce([`${docSite}${name}`]);
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

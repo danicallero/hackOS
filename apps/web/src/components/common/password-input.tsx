@@ -18,7 +18,6 @@ export function PasswordInput({ className, ...props }: React.ComponentProps<type
         onClick={() => setVisible((v) => !v)}
         label={visible ? t("hidePassword") : t("showPassword")}
         disabled={props.disabled}
-        aria-pressed={visible}
       >
         {visible ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
       </FieldAction>

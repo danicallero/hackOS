@@ -3,6 +3,8 @@
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type Ref, useId, useImperativeHandle, useRef, useState } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +24,7 @@ export interface InlineTextFormHandle {
   closeIfUnchanged: () => void;
 }
 
-/** docs/ui-standard.md §3: one text value edited where it is read. */
+/** docs/ui-standard.md §3: one text, number or date edited where it is read. */
 export function InlineTextForm({
   ref,
   id,
@@ -32,8 +34,12 @@ export function InlineTextForm({
   onClose,
   multiline = false,
   required = false,
+  date = false,
+  numeric = false,
+  validate,
   maxLength,
   placeholder,
+  closesOnLeave = false,
   className,
   actionsClassName,
 }: {
@@ -49,21 +55,35 @@ export function InlineTextForm({
   multiline?: boolean;
   /** A blank value is explained under the field and never reaches `onSave`. */
   required?: boolean;
+  /** `value` is the event's wall clock, as `DateTimeInput` takes it. */
+  date?: boolean;
+  /** Asks a phone for its number keys; the value stays text. */
+  numeric?: boolean;
+  /** Why a filled value cannot be saved, shown under the field. Null when it can. */
+  validate?: (next: string) => string | null;
   maxLength?: number;
   placeholder?: string;
+  /** Closes on leaving with nothing changed; a changed draft always stays open. */
+  closesOnLeave?: boolean;
   className?: string;
   actionsClassName?: string;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState(value ?? "");
   const errorId = useId();
-  const [blankTried, setBlankTried] = useState(false);
+  const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const focusWhenSettled = useFocusWhenSettled(pending);
   const next = draft.trim() || null;
   const changed = next !== (value || null);
-  const invalid = required && blankTried && !next;
+  // One line is cut at its limit, a pasted text of several lines would lose its end in silence.
+  const counted = multiline && maxLength !== undefined;
+  const over = counted && overLimit(draft, maxLength);
+  const problem = next ? (validate?.(next) ?? null) : required ? t("fieldRequired") : null;
+  const error = tried ? problem : null;
+  const invalid = Boolean(error) || over;
+  const countId = `${errorId}-count`;
   useUnsavedChangesGuard(changed);
 
   function hasFocus() {
@@ -82,8 +102,9 @@ export function InlineTextForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (pending) return;
-    if (required && !next) {
-      setBlankTried(true);
+    if (problem || over) {
+      setTried(true);
+      document.getElementById(id)?.focus();
       return;
     }
     setPending(true);
@@ -104,14 +125,17 @@ export function InlineTextForm({
   const control = {
     id,
     value: draft,
-    maxLength,
-    placeholder,
     "aria-label": label,
     "aria-required": required || undefined,
     "aria-invalid": invalid || undefined,
-    "aria-describedby": invalid ? errorId : undefined,
+    "aria-describedby":
+      [error && errorId, counted && countId].filter(Boolean).join(" ") || undefined,
     autoFocus: true,
     disabled: pending,
+  };
+  const typed = {
+    maxLength: counted ? undefined : maxLength,
+    placeholder,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setDraft(event.target.value),
     onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -125,25 +149,34 @@ export function InlineTextForm({
       noValidate
       ref={form}
       data-inline-editor=""
-      className={cn("relative flex items-start gap-1", className)}
+      className={cn("relative flex items-start gap-1", date && "flex-wrap justify-end", className)}
       onSubmit={(event) => void submit(event)}
+      onBlur={(event) => {
+        if (!closesOnLeave || changed || pending) return;
+        if (!event.currentTarget.contains(event.relatedTarget)) onClose(false);
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || pending) return;
         event.preventDefault();
         close();
       }}
     >
-      <div className="min-w-0 flex-1 space-y-1">
-        {multiline ? (
-          <Textarea {...control} rows={1} className={cn(FIELD, "resize-none")} />
+      <div className={cn("min-w-0 flex-1 space-y-1", date && "basis-full")}>
+        {date ? (
+          <DateTimeInput {...control} onChange={setDraft} />
+        ) : multiline ? (
+          <Textarea {...control} {...typed} rows={1} className={cn(FIELD, "resize-none")} />
         ) : (
           <Input
             {...control}
+            {...typed}
+            inputMode={numeric ? "numeric" : undefined}
             autoComplete="off"
             className={cn(FIELD, "data-[size=default]:h-auto")}
           />
         )}
-        {invalid && <FieldError id={errorId}>{t("fieldRequired")}</FieldError>}
+        {counted && <CharacterCount id={countId} value={draft} max={maxLength} />}
+        {error && <FieldError id={errorId}>{error}</FieldError>}
       </div>
       <div className={cn("flex h-8 shrink-0 items-center gap-1", actionsClassName)}>
         <IconButton

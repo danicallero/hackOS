@@ -6,12 +6,12 @@
     padding-inline: 0.625rem;
     border-radius: var(--radius-control);
     cursor: pointer;
-    transition: background-color var(--button-feedback-duration) ease-out;
+    transition: background-color var(--button-feedback-duration) var(--ease-out);
   }
 
   @media (hover: hover) {
     .row-link:hover {
-      background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+      background-color: var(--row-hover);
     }
   }
 
@@ -21,7 +21,7 @@
   }
 
   .row-link:active {
-    background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+    background-color: var(--row-pressed);
   }
 
   /* Rows, editable cells and official badge actions keep their own geometry. */
@@ -29,7 +29,7 @@
     cursor: pointer;
     transition-property: background-color, color;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: ease-out;
+    transition-timing-function: var(--ease-out);
   }
 
   .button-interaction:focus-visible {
@@ -57,7 +57,7 @@
         [aria-pressed="true"],
         [aria-selected="true"]
       ):hover {
-      background-color: var(--accent);
+      background-color: var(--row-hover);
     }
   }
 
@@ -74,7 +74,7 @@
     cursor: pointer;
     transition-property: background-color, border-color, color, box-shadow, transform;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: ease-out;
+    transition-timing-function: var(--ease-out);
   }
 
   .button-primary {
@@ -183,7 +183,7 @@
   .button[data-focus-visible]:focus,
   .button[data-preview-state="focus"] {
     outline: 2px solid var(--ring);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   .button:disabled,

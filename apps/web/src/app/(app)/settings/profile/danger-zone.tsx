@@ -6,6 +6,8 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -196,7 +198,9 @@ export function DangerZone() {
         <div className="space-y-2">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
-            <FieldError>{t("accountRemovalExitRequired")}</FieldError>
+            <Alert variant="warning" role="status">
+              {t("accountRemovalExitRequired")}
+            </Alert>
           )}
           <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("deleteMyAccount")}
@@ -208,17 +212,21 @@ export function DangerZone() {
             {t("accountAnonymizeDescription")}
           </p>
           {eligibility.activeEventConsequences && (
-            <FieldError>{t("accountAnonymizeActiveEvent")}</FieldError>
+            <Alert variant="warning" role="status">
+              {t("accountAnonymizeActiveEvent")}
+            </Alert>
           )}
           {eligibility.requiresVenueExit && (
-            <FieldError>{t("accountAnonymizeExitRequired")}</FieldError>
+            <Alert variant="warning" role="status">
+              {t("accountAnonymizeExitRequired")}
+            </Alert>
           )}
           <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("accountAnonymizeAction")}
           </Button>
         </div>
       ) : (
-        <FieldError>{t("removalEligibilityUnavailable")}</FieldError>
+        <ContextualError message={t("removalEligibilityUnavailable")} />
       )}
       {eligibility && (
         <AlertModal

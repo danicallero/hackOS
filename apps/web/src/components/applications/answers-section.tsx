@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -239,9 +240,7 @@ export function RejectionReasonCard({
       <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
-      <p id="rejection-reason-help" className="type-meta">
-        {t("rejectionReasonLanguage", { language: t(tag) })}
-      </p>
+      <Hint id="rejection-reason-help">{t("rejectionReasonLanguage", { language: t(tag) })}</Hint>
       <Textarea
         id="rejection-reason"
         rows={2}
@@ -282,9 +281,7 @@ export function StaffNotesCard({
       <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
-      <p id="review-internal-notes-help" className="type-meta">
-        {t("visibleToAllReviewers")}
-      </p>
+      <Hint id="review-internal-notes-help">{t("visibleToAllReviewers")}</Hint>
       <Textarea
         id="review-internal-notes"
         rows={2}
@@ -336,7 +333,7 @@ export function ReviewsPage({
         </div>
       </div>
       {reviews.length > 0 ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="divide-y">
           {reviews.map((review) => (
             <ReviewBubble key={review.author_id} review={review} />
           ))}
@@ -351,7 +348,7 @@ export function ReviewsPage({
 function ReviewBubble({ review }: { review: ReviewEntry }) {
   const { t, language } = useLocale();
   return (
-    <li className="border-border bg-muted/20 space-y-2 rounded-surface border p-4">
+    <li className="space-y-2 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="type-label">{review.author_name ?? t("unknownReviewer")}</p>
         <div className="flex items-center gap-2">

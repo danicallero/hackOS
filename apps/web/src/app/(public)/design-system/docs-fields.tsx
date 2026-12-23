@@ -3,7 +3,7 @@
 import { isSimpleEmail } from "@hackos/shared/forms";
 import type { AnswerValue, Question } from "@hackos/shared/questions";
 import { ChatTextIcon } from "@phosphor-icons/react/dist/csr/ChatText";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { BuilderList, BuilderRow } from "@/components/common/builder-row";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
@@ -23,7 +23,9 @@ import {
 } from "@/components/forms/questionnaire-builder";
 import { CommandGroup } from "@/components/ui/command";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -32,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Prize, Visibility } from "@/lib/challenges";
-import { type I18nText, type MessageKey, useLocale } from "@/lib/i18n";
+import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
 import { Field, Held } from "./doc-field";
 import {
   booleanProp,
@@ -104,7 +106,42 @@ export const FIELD_ERROR_DOC: ComponentDoc = {
       },
     },
   ],
-  related: ["input", "form", "form-rows", "contextual-error"],
+  related: ["hint", "input", "form", "form-rows", "contextual-error"],
+};
+
+function HintDemo({ text = "designSystemSampleEmailHint" }: { text?: MessageKey }) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div className="w-full max-w-sm space-y-2">
+      <Label htmlFor={id}>{t("email")}</Label>
+      <Input id={id} type="email" aria-describedby={`${id}-hint`} />
+      <Hint id={`${id}-hint`}>{t(text)}</Hint>
+    </div>
+  );
+}
+
+export const HINT_DOC: ComponentDoc = {
+  purpose: "dsDocHintPurpose",
+  usage: "dsDocHintUsage",
+  accessibility: "dsDocHintA11y",
+  preview: (
+    <Preview>
+      <HintDemo />
+    </Preview>
+  ),
+  props: [
+    prop("children", "ReactNode", "dsPropHintChildren"),
+    prop("id", "string", "dsPropHintId"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocHintDo1", demo: <HintDemo /> },
+      dont: { text: "dsDocHintDont1", demo: <HintDemo text="dsSampleHintEcho" /> },
+    },
+  ],
+  related: ["field-error", "label", "form-rows", "form"],
 };
 
 const ROOMS = [
@@ -639,6 +676,18 @@ function QuestionPlayground({ values }: { values: PlaygroundValues }) {
   );
 }
 
+function ScaleQuestion({ explained }: { explained: boolean }) {
+  const { t } = useLocale();
+  const { scale } = useQuestions();
+  return (
+    <QuestionSample
+      question={
+        explained ? { ...scale, description: everywhere(t("designSystemSampleScaleHelp")) } : scale
+      }
+    />
+  );
+}
+
 export const QUESTION_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocQuestionFieldPurpose",
   usage: "dsDocQuestionFieldUsage",
@@ -667,6 +716,14 @@ export const QUESTION_FIELD_DOC: ComponentDoc = {
     prop("error", "string", "dsPropQuestionFieldError"),
     prop("framed", "boolean", "dsPropQuestionFieldFramed", "true"),
     prop("onFocus / onBlur", "() => void", "dsPropQuestionFieldFocus"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleQuestionScale",
+      why: "dsRuleQuestionScaleWhy",
+      do: { text: "dsRuleQuestionScaleDo", demo: <ScaleQuestion explained /> },
+      dont: { text: "dsRuleQuestionScaleDont", demo: <ScaleQuestion explained={false} /> },
+    },
   ],
   related: ["template-field-control", "scale-buttons", "builder-row", "form-rows"],
 };
@@ -724,6 +781,28 @@ function RowPlayground({ values }: { values: PlaygroundValues }) {
   );
 }
 
+function ClosedRows({ titled }: { titled: boolean }) {
+  const { t, language } = useLocale();
+  const { short_text, long_text } = useQuestions();
+  return (
+    <BuilderList className="w-full">
+      {[short_text, long_text].map((question, index) => (
+        <BuilderRow
+          key={question.kind}
+          icon={<ChatTextIcon aria-hidden="true" className="size-5" />}
+          title={
+            titled
+              ? pickText(question.label, language)
+              : t("designSystemSampleQuestionNumber", { n: index + 1 })
+          }
+          meta={t(question.kind === "long_text" ? "fieldKindTextarea" : "fieldKindText")}
+          dragHandle={<DragHandle label={t("dragToReorder")} disabled />}
+        />
+      ))}
+    </BuilderList>
+  );
+}
+
 export const BUILDER_ROW_DOC: ComponentDoc = {
   purpose: "dsDocBuilderRowPurpose",
   usage: "dsDocBuilderRowUsage",
@@ -770,6 +849,14 @@ export const BUILDER_ROW_DOC: ComponentDoc = {
     prop("BuilderRowMenu onDuplicate", "() => void", "dsPropBuilderMenuDuplicate"),
     { ...booleanProp("BuilderRowMenu disabled", "dsPropDisabled"), fixed: true },
     prop("BuilderRowMenu children", "ReactNode", "dsPropBuilderMenuChildren"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleBuilderTitle",
+      why: "dsRuleBuilderTitleWhy",
+      do: { text: "dsRuleBuilderTitleDo", demo: <ClosedRows titled /> },
+      dont: { text: "dsRuleBuilderTitleDont", demo: <ClosedRows titled={false} /> },
+    },
   ],
   related: ["question-field", "sortable-item", "more-menu", "multilingual-input"],
 };

@@ -1,7 +1,8 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useEffect, useId, useState } from "react";
+import { type Ref, useEffect, useId, useImperativeHandle, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
 import { CheckboxRow, SwitchRow } from "@/components/common/form-rows";
@@ -9,7 +10,6 @@ import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { TopicsPicker } from "@/components/help-desk/shared";
-import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { LinkButton } from "@/components/ui/link-button";
 import {
@@ -39,6 +39,12 @@ import { toast } from "@/lib/toast";
  */
 type AlertScope = "all" | "own" | "some";
 
+export interface MentorProfileHandle {
+  /** Resolves to why it failed, or null. */
+  save: () => Promise<string | null>;
+  discard: () => void;
+}
+
 export function MentorProfileEditor({
   onSaved,
   onDirtyChange,
@@ -49,6 +55,7 @@ export function MentorProfileEditor({
   guidedPhase,
   publishOnSave = false,
   saveBar = false,
+  controller,
 }: {
   onSaved?: (profile: MentorProfile) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -63,6 +70,8 @@ export function MentorProfileEditor({
   publishOnSave?: boolean;
   /** On a settings page (docs/ui-standard.md T4) Save lives in the contextual save bar. */
   saveBar?: boolean;
+  /** The page saves this form together with its own, from one save bar. */
+  controller?: Ref<MentorProfileHandle>;
 }) {
   const { t } = useLocale();
   const labelId = useId();
@@ -96,6 +105,13 @@ export function MentorProfileEditor({
       shownChallenges.join() !== (helper?.challengeIds ?? []).join());
   useUnsavedChangesGuard(dirty);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useImperativeHandle(controller, () => ({
+    save,
+    discard: () => {
+      setError(null);
+      resetDraft();
+    },
+  }));
 
   if (profile.error)
     return (
@@ -142,8 +158,7 @@ export function MentorProfileEditor({
     </LinkButton>
   );
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(): Promise<string | null> {
     setPending(true);
     setError(null);
     try {
@@ -176,8 +191,11 @@ export function MentorProfileEditor({
       resetDraft();
       toast.success(t("mentorProfileSaved"));
       onSaved?.(saved);
+      return null;
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveMentorProfile")));
+      const message = apiErrorText(cause, t, t("couldNotSaveMentorProfile"));
+      setError(message);
+      return message;
     } finally {
       setPending(false);
     }
@@ -193,7 +211,10 @@ export function MentorProfileEditor({
   return (
     <form
       noValidate
-      onSubmit={save}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
       className="space-y-(--page-section-gap)"
       aria-label={t("mentorProfileTitle")}
     >
@@ -203,7 +224,7 @@ export function MentorProfileEditor({
         ) : (
           <CheckboxRow {...publishing} />
         ))}
-      {saveBar && viewPublished && <div>{viewPublished}</div>}
+      {(saveBar || controller) && viewPublished && <div>{viewPublished}</div>}
       <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
         {helper && (
           <div className="space-y-2">
@@ -270,8 +291,9 @@ export function MentorProfileEditor({
         )}
       </div>
       <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && (guidedPhase || !saveBar) && <FieldError>{error}</FieldError>}
+      {error && !controller && (guidedPhase || !saveBar) && <ContextualError message={error} />}
       {!guidedPhase &&
+        !controller &&
         (saveBar ? (
           <ContextualSaveBar
             dirty={dirty}

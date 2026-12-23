@@ -211,10 +211,7 @@ export function HelpersDirectory({
             },
           }}
           renderMobileRow={(helper) => (
-            <Link
-              href={helperHref(helper)}
-              className="focus-visible:ring-ring block space-y-2 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-            >
+            <Link href={helperHref(helper)} className="focus-inset block space-y-2 px-2 py-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 {identity(helper)}
                 {helper.visibleRoleName ? (

@@ -168,7 +168,7 @@ export function CvViewer({
             role="status"
             aria-busy="true"
             aria-label={t("loading")}
-            className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-control border border-border/60 p-4 sm:p-8"
+            className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-frame border p-4 sm:p-8"
           >
             {/* One page outline, the shape the PDF will take. */}
             <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-control max-sm:h-auto max-sm:w-full max-sm:self-start" />
@@ -178,7 +178,7 @@ export function CvViewer({
             <iframe
               src={state.url}
               title={title}
-              className="min-h-0 w-full flex-1 rounded-control border border-border/60 bg-background"
+              className="min-h-0 w-full flex-1 rounded-frame border bg-background"
             />
           ) : (
             // Browsers without an inline PDF viewer (Chrome on Android) get the file itself.

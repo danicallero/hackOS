@@ -179,7 +179,7 @@ export function FileUploadField({
                 onChange("");
               }}
             >
-              <TrashIcon aria-hidden="true" className="size-4" />
+              <TrashIcon aria-hidden="true" />
             </IconButton>
           )}
         </div>

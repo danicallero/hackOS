@@ -274,7 +274,9 @@ it("ignores a late review response for a previous entry (#1014)", async () => {
   await show(503);
   await act(async () => second.resolve({ scores: {}, notes: "Team B", status: "draft" }));
   await act(async () => first.resolve({ scores: { score: 9 }, notes: "Team A", status: "draft" }));
-  expect((getByLabelText(document.body, "privateNotesLabel") as HTMLTextAreaElement).value).toBe("Team B");
+  expect((getByLabelText(document.body, "privateNotesLabel") as HTMLTextAreaElement).value).toBe(
+    "Team B",
+  );
   await submitAnyway();
   expect(queue.saveReview).toHaveBeenCalledWith(503, { scores: {}, submit: true });
 });

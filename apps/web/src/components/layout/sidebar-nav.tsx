@@ -60,7 +60,6 @@ function NavLink({
         isActive={active}
         size="nav"
         tooltip={t(item.navTitle ?? item.title)}
-        className="focus-visible:ring-inset"
       >
         <Link
           href={item.href}

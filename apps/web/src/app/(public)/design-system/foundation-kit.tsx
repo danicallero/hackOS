@@ -90,7 +90,7 @@ export function TokenExample({
 }
 
 export function TokenExamples({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-border/60 border-b border-border/60">{children}</ul>;
+  return <ul className="divide-y divide-border border-b border-border">{children}</ul>;
 }
 
 /** For a drawing that shows several tokens together, with their values. */

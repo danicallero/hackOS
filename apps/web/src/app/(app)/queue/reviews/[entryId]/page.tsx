@@ -267,7 +267,7 @@ export default function ReviewDetailPage() {
                   : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
               </p>
             )}
-            <div className="divide-border/60 divide-y">
+            <div className="divide-border divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}

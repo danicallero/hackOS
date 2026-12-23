@@ -109,6 +109,9 @@ it("keeps an option's value and translations when the one above is removed or it
   await act(async () =>
     user.click(getAllByRole(container, "button", { name: "removeOptionAria" })[0] as HTMLElement),
   );
+  await act(async () =>
+    user.click(getByRole(container, "button", { name: "optionTranslationsAndValues" })),
+  );
   expect(getByDisplayValue(container, "second-es")).toBeTruthy();
   const name = getByRole(container, "textbox", { name: "optionApplicantLabel 1" });
   await act(async () => fireEvent.change(name, { target: { value: "Renamed" } }));

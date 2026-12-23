@@ -2,14 +2,13 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { FigureList } from "@/components/common/figure-list";
 import { ChoiceRow, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { useRsvpSettings } from "@/hooks/use-rsvp-settings";
@@ -118,13 +117,8 @@ function SettingsForm({
       {invalid && <FieldError>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" className="-ml-2">
-              {t("rsvpCustomize")}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-(--page-section-gap) pt-3">
+        <Disclosure label={t("rsvpCustomize")}>
+          <div className="space-y-(--page-section-gap)">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -161,8 +155,8 @@ function SettingsForm({
               placeholder={settings.defaults.description ?? ""}
               onChange={(descriptionI18n) => patch({ descriptionI18n })}
             />
-          </CollapsibleContent>
-        </Collapsible>
+          </div>
+        </Disclosure>
       )}
 
       {settings.counts && <RsvpCounts counts={settings.counts} />}

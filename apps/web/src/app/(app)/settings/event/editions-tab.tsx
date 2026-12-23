@@ -9,6 +9,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -75,14 +76,20 @@ export function EditionsTab() {
   }
 
   if (error && !data) {
-    return <FieldError>{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>;
+    return (
+      <LoadFailure
+        title={t("couldNotLoadEventSettings")}
+        error={error}
+        onRetry={async () => reload()}
+      />
+    );
   }
 
   const items = data?.items ?? [];
 
   return (
     <div className="space-y-2">
-      <ul className="divide-y divide-border/60 border-y border-border/60 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-4">
+      <ul className="divide-y divide-border border-y border-border sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-4">
         {items.map((edition) => {
           const dates = [edition.startsAt, edition.endsAt]
             .filter((value): value is string => !!value)

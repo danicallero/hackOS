@@ -154,7 +154,7 @@ export function NextStepsSection({
       ) : null}
       {rows.length > 0 && (
         <PageSection prominent title={t("homeForYou")}>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {rows.map((row, index) => (
               <li
                 key={row.key}

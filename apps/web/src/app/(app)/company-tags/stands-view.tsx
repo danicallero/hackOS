@@ -11,7 +11,6 @@ import { FileCsvIcon } from "@phosphor-icons/react/dist/csr/FileCsv";
 import { FileZipIcon } from "@phosphor-icons/react/dist/csr/FileZip";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -27,9 +26,9 @@ import { VisibilityBadge } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -191,10 +190,7 @@ function StandMobileRow({
         />
       }
       title={
-        <Link
-          href={standHref(stand)}
-          className="focus-visible:ring-ring rounded-control outline-none focus-visible:ring-2"
-        >
+        <Link href={standHref(stand)} className="focus-outline rounded-control">
           {stand.name}
         </Link>
       }
@@ -515,33 +511,27 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
 
       <div className="space-y-4">
         {generated && (
-          <div
-            role="status"
-            className="bg-card flex items-start gap-3 rounded-surface border px-4 py-3 text-sm"
-          >
-            <QrCodeIcon aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="font-medium">
-                {generated.length === 1
-                  ? t("standsGeneratedOne")
-                  : t("standsGeneratedOther", { count: generated.length })}
-              </p>
-              <p className="text-muted-foreground wrap-break-word">{generated.join(", ")}</p>
-              <Button
-                variant="outline"
-                className="mt-2"
+          <Alert
+            variant="success"
+            title={
+              generated.length === 1
+                ? t("standsGeneratedOne")
+                : t("standsGeneratedOther", { count: generated.length })
+            }
+            onDismiss={() => setGenerated(null)}
+            action={
+              <AlertAction
                 disabled={bulkBusy !== null}
                 loading={bulkBusy === "zip"}
                 onClick={() => void download("zip")}
               >
-                <FileZipIcon aria-hidden="true" className="size-4" />
+                <FileZipIcon aria-hidden="true" />
                 {t("standsDownloadAllQr")}
-              </Button>
-            </div>
-            <IconButton variant="ghost" label={t("dismiss")} onClick={() => setGenerated(null)}>
-              <XIcon aria-hidden="true" className="size-4" />
-            </IconButton>
-          </div>
+              </AlertAction>
+            }
+          >
+            {generated.join(", ")}
+          </Alert>
         )}
 
         <ListToolbar

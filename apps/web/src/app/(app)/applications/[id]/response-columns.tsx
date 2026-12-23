@@ -85,8 +85,10 @@ export function buildResponseColumns({
           {r.reviews.some((review) => review.author_id === meId && review.score != null) && (
             <CheckCircleIcon className="text-success size-3.5" aria-label={t("reviewedByYou")} />
           )}
-          {fmtScore(r.avg_score)}
-          {r.review_count > 0 && <span className="type-meta">, {r.review_count}</span>}
+          <span>
+            {fmtScore(r.avg_score)}
+            {r.review_count > 0 && <span className="type-meta">, {r.review_count}</span>}
+          </span>
         </span>
       ),
     },

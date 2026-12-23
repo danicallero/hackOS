@@ -9,15 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { Code, DocSection, useComputedValue } from "./doc-kit";
+import { Code, DocSection, DoDont, useComputedValue } from "./doc-kit";
 import { Note, TokenExample, TokenExamples, TokenValue } from "./foundation-kit";
 import { DrawnDialog, DrawnMenu, DrawnMenuItem } from "./overlay-samples";
 import { SAMPLE_PEOPLE } from "./samples";
 
-function MenuSample() {
+function MenuSample({ elevation }: { elevation?: "floating" | "modal" }) {
   const { t } = useLocale();
   return (
-    <DrawnMenu>
+    <DrawnMenu elevation={elevation}>
       <DrawnMenuItem>{t("designSystemSampleEdit")}</DrawnMenuItem>
       <DrawnMenuItem>{t("duplicate")}</DrawnMenuItem>
     </DrawnMenu>
@@ -162,6 +162,16 @@ export function ShadowPage() {
           <div className="px-2">{RADIUS_SAMPLES["--radius-surface"]}</div>
         </TokenExample>
       </TokenExamples>
+      <DoDont
+        items={[
+          {
+            rule: "dsRuleShadowNotice",
+            why: "dsRuleShadowNoticeWhy",
+            do: { text: "dsRuleShadowNoticeDo", demo: <MenuSample /> },
+            dont: { text: "dsRuleShadowNoticeDont", demo: <MenuSample elevation="modal" /> },
+          },
+        ]}
+      />
     </DocSection>
   );
 }

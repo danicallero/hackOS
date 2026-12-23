@@ -282,7 +282,7 @@ describe("EventDiary (#935)", () => {
     await act(async () => user.click(menuItem("diaryAddNote")));
     expect(navigation.push).not.toHaveBeenCalled();
     const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note-1")!;
-    expect(textarea.maxLength).toBe(500);
+    expect(document.querySelector('[id$="-count"]')).not.toBeNull();
     await act(async () => user.type(textarea, "Met at lunch"));
     // A click elsewhere, or a search that no longer matches, keeps what is being written.
     await act(async () => user.click(document.body));

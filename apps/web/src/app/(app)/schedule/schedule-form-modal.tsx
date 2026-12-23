@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
 import { LANGS } from "@/lib/locale";
 import { cn } from "@/lib/utils";
@@ -212,6 +213,9 @@ export function mergeScheduleTranslationsRefresh(
   }
   return merged;
 }
+
+/** The API's limit. */
+const NOTES_MAX = 4000;
 
 type Section =
   | "description"
@@ -529,6 +533,8 @@ export function ScheduleFormModal({
           ? t("scheduleEndBeforeStart")
           : undefined,
     attendance: rsvpInvalid ? t("rsvpKindsRequired") : undefined,
+    // Its counter says it under the field.
+    notes: overLimit(values.notes ?? "", NOTES_MAX),
   };
   const shown = attempted ? errors : { title: undefined, time: undefined, attendance: undefined };
 
@@ -545,7 +551,9 @@ export function ScheduleFormModal({
               section: "attendance" as const,
               selector: '[id$="-audience"] input, [id$="-audience"]:not(fieldset)',
             }
-          : null;
+          : errors.notes
+            ? { section: "staff" as const, selector: "#schedule-notes" }
+            : null;
     setAttempted(Boolean(target));
     if (!target) return false;
     if (target.section) openSection(target.section);
@@ -692,28 +700,23 @@ export function ScheduleFormModal({
       icon={section ? SECTION_GLYPHS[section] : CalendarDotsIcon}
       back={section ? { onClick: closeSection, label: t("back") } : undefined}
       bodyRef={body}
-      openHeader
       onEscapeKeyDown={(event) => {
         if (!latest.current.section) return;
         event.preventDefault();
         closeSection();
       }}
+      cancel={!section}
       footer={
         section ? (
           <Button onClick={closeSection}>{t("done")}</Button>
         ) : (
-          <>
-            <Button variant="outline" onClick={() => void requestClose(false)} disabled={pending}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton
-              variant={takeaway ? "warning" : "default"}
-              pending={pending}
-              onClick={() => void submit()}
-            >
-              {takeaway ? t(takeaway) : (submitLabel ?? t("save"))}
-            </SubmitButton>
-          </>
+          <SubmitButton
+            variant={takeaway ? "warning" : "default"}
+            pending={pending}
+            onClick={() => void submit()}
+          >
+            {takeaway ? t(takeaway) : (submitLabel ?? t("save"))}
+          </SubmitButton>
         )
       }
     >
@@ -1033,6 +1036,7 @@ export function ScheduleFormModal({
               </Label>
               <Input
                 id="schedule-contact-note"
+                maxLength={300}
                 value={values.contactNote ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, contactNote: e.target.value }))}
                 className={cn(BARE_FIELD, "text-right")}
@@ -1046,7 +1050,14 @@ export function ScheduleFormModal({
                 id="schedule-notes"
                 value={values.notes ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, notes: e.target.value }))}
+                aria-invalid={errors.notes || undefined}
+                aria-describedby="schedule-notes-count"
                 className={`${BARE_FIELD} min-h-24 py-2`}
+              />
+              <CharacterCount
+                id="schedule-notes-count"
+                value={values.notes ?? ""}
+                max={NOTES_MAX}
               />
             </Row>
           </RowGroup>

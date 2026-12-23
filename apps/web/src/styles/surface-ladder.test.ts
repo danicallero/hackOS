@@ -84,11 +84,10 @@ describe.each([
     }
   });
 
-  it("keeps the warning tone at 3:1 on every surface, and at AA as text on the canvas", () => {
+  it("keeps the warning tone at AA as text on every surface", () => {
     for (const surface of surfaces) {
-      expect(contrast(color("--warning"), color(surface)), surface).toBeGreaterThanOrEqual(3);
+      expect(contrast(color("--warning"), color(surface)), surface).toBeGreaterThanOrEqual(4.5);
     }
-    expect(contrast(color("--warning"), color("--background"))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("keeps every chart colour at 3:1 on every surface, and no two alike", () => {

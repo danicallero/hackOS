@@ -377,7 +377,9 @@ export function EditablePublishDateCell({
   draft.current = editor.draft;
 
   useEffect(() => {
-    if (editor.editing) fields.current?.querySelector("input")?.focus();
+    if (!editor.editing) return;
+    fields.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    fields.current?.querySelector("input")?.focus();
   }, [editor.editing]);
 
   function change(next: string) {
@@ -600,7 +602,7 @@ export function EditableOwnersCell({
                   onClick={() => remove(owner.id)}
                   loading={pending === owner.id}
                 >
-                  <XIcon aria-hidden="true" className="size-3.5" />
+                  <XIcon aria-hidden="true" />
                 </IconButton>
               </li>
             ))}

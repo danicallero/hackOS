@@ -4,6 +4,7 @@ import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -75,7 +76,7 @@ export function OptionsEditor({
             onClick={() => remove(i)}
             label={t("removeOptionAria", { index: i + 1 })}
           >
-            <TrashIcon className="size-4" aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -90,9 +91,8 @@ export function OptionsEditor({
         {t("addOption")}
       </Button>
       {options.length > 0 && (
-        <details>
-          <summary className="cursor-pointer type-meta">{t("optionTranslationsAndValues")}</summary>
-          <div className="divide-border/60 mt-2 divide-y">
+        <Disclosure label={t("optionTranslationsAndValues")}>
+          <div className="divide-border divide-y">
             {options.map((opt, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: options are positional
               <fieldset key={i} className="grid gap-3 py-3 @lg:grid-cols-3">
@@ -125,7 +125,7 @@ export function OptionsEditor({
               </fieldset>
             ))}
           </div>
-        </details>
+        </Disclosure>
       )}
     </div>
   );

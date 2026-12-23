@@ -4,12 +4,13 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
+import { SelectionStatus } from "@/components/common/list-toolbar";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
@@ -29,6 +30,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
+import { Surface } from "@/components/ui/surface";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { useSaveError } from "@/hooks/use-save-error";
 import { apiErrorText } from "@/lib/api-error-text";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
@@ -233,7 +236,7 @@ export function RoleEditor({
             }
           />
         ) : (
-          <div className="divide-border/60 divide-y border-y">
+          <div className="divide-border divide-y border-y">
             {groups.map((group) => (
               <CapabilityGroup
                 key={group.label}
@@ -309,20 +312,22 @@ export function RoleEditor({
       onConfirm={confirmReset}
     >
       {seedDiff && seedDiff.diff.length > 0 && (
-        <ul className="relative divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
-          {seedDiff.diff.map((entry) => (
-            <li
-              key={entry.capability}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-            >
-              <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
-              <span className="shrink-0 type-meta">
-                {t(permissionStateMessageKey(entry.current))} →{" "}
-                {t(permissionStateMessageKey(entry.default))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Surface padding="none" className="relative max-h-64 overflow-y-auto text-sm">
+          <ul className="divide-y">
+            {seedDiff.diff.map((entry) => (
+              <li
+                key={entry.capability}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              >
+                <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
+                <span className="shrink-0 type-meta">
+                  {t(permissionStateMessageKey(entry.current))} →{" "}
+                  {t(permissionStateMessageKey(entry.default))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Surface>
       )}
     </AlertModal>
   );
@@ -433,7 +438,7 @@ function CapabilityGroup({
         <CollapsibleTrigger asChild>
           <PlainButton
             type="button"
-            className="button-interaction hover:bg-muted/50 flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 px-1 text-left"
+            className="button-interaction hover:bg-row-hover flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 px-1 text-left"
           >
             <span className="type-label text-muted-foreground">{label}</span>
             <CaretDownIcon
@@ -447,7 +452,7 @@ function CapabilityGroup({
         </CollapsibleTrigger>
         <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
       </div>
-      <CollapsibleContent className="divide-border/60 divide-y border-t border-border/60">
+      <CollapsibleContent className="divide-border divide-y border-t border-border">
         {capabilities.map((cap) => {
           const state = caps[cap] ?? "inherit";
           const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
@@ -546,11 +551,15 @@ function MembersPanel({
     }
   }
 
+  const listRef = useRef<HTMLDivElement>(null);
+  useRowFocusRecovery(listRef, role.memberIds.map(String), true);
+
   const allSelected =
     role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
 
   return (
-    <div className="space-y-3">
+    <div ref={listRef} className="space-y-3">
+      <SelectionStatus count={selectedIds.size} />
       {disabled && (
         <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
       )}
@@ -579,19 +588,23 @@ function MembersPanel({
       {role.memberIds.length === 0 ? (
         <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y border-border/60">
+        <ul
+          data-rows=""
+          aria-label={t("membersLabel")}
+          className="divide-border divide-y border-y border-border"
+        >
           {!disabled && role.memberIds.length > 1 && (
             <li className="flex min-h-10 items-center justify-between gap-3 pl-1">
               <span className="flex items-center gap-3">
                 <Checkbox
-                  checked={allSelected}
+                  checked={allSelected || (selectedIds.size > 0 && "indeterminate")}
                   onCheckedChange={(checked) =>
-                    setSelectedIds(checked ? new Set(role.memberIds) : new Set())
+                    setSelectedIds(checked === true ? new Set(role.memberIds) : new Set())
                   }
                   aria-label={t("selectAll")}
                 />
                 {selectedIds.size > 0 && (
-                  <span className="type-meta">
+                  <span aria-hidden="true" className="type-meta">
                     {t("selectedCount", { count: selectedIds.size })}
                   </span>
                 )}
@@ -610,13 +623,18 @@ function MembersPanel({
             const user = users.get(id);
             const name = user ? userDisplayName(user, t) : t("userNumberFallback", { id });
             return (
-              <li key={id} className="flex min-h-14 items-center justify-between gap-3 py-2 pl-1">
+              <li
+                key={id}
+                data-row=""
+                data-state={selectedIds.has(id) ? "selected" : undefined}
+                className="flex min-h-14 items-center justify-between gap-3 py-2 pl-1 data-[state=selected]:bg-accent"
+              >
                 <div className="flex min-w-0 items-center gap-3">
                   {!disabled && (
                     <Checkbox
                       checked={selectedIds.has(id)}
                       onCheckedChange={(checked) => toggleOne(id, Boolean(checked))}
-                      aria-label={t("selectRow")}
+                      aria-label={t("selectRowNamed", { name })}
                     />
                   )}
                   <div className="min-w-0">

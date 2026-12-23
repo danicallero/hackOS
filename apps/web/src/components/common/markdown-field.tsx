@@ -16,7 +16,7 @@ import { TextHIcon } from "@phosphor-icons/react/dist/csr/TextH";
 import { TextItalicIcon } from "@phosphor-icons/react/dist/csr/TextItalic";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/common/markdown";
-import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -97,23 +97,19 @@ export function MarkdownField({
               disabled={preview}
               onClick={() => apply(edit(value, selection()))}
             >
-              <Icon className="size-4" />
+              <Icon />
             </IconButton>
           ))}
         </div>
-        <fieldset className="flex gap-1">
-          {[false, true].map((mode) => (
-            <Button
-              key={String(mode)}
-              type="button"
-              variant="ghost"
-              aria-pressed={preview === mode}
-              onClick={() => setPreview(mode)}
-            >
-              {t(mode ? "preview" : "markdownWrite")}
-            </Button>
-          ))}
-        </fieldset>
+        <SegmentedControl
+          label={t("markdownMode")}
+          value={preview ? "preview" : "write"}
+          onValueChange={(mode) => setPreview(mode === "preview")}
+          items={[
+            { value: "write", label: t("markdownWrite") },
+            { value: "preview", label: t("preview") },
+          ]}
+        />
         {bare && action}
       </div>
       {preview ? (

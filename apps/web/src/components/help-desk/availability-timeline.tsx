@@ -230,7 +230,7 @@ export function AvailabilityTimeline({
         ref={pickUp.surface}
         aria-label={label ?? t("helpDeskPlanTitle")}
         className={cn(
-          "divide-y divide-border/60 border-y border-border/60 m-0 min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
+          "divide-y divide-border border-y border-border min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
           disabled && !readOnly && "opacity-60",
         )}
         onPointerDown={(event) => {
@@ -334,7 +334,7 @@ export function AvailabilityTimeline({
                           })}
                           className={cn(
                             shared,
-                            "hover:bg-chart-1/80 focus-visible:ring-ring cursor-grab touch-manipulation outline-none [-webkit-touch-callout:none] focus-visible:ring-2",
+                            "hover:bg-chart-1/80 focus-inset cursor-grab touch-manipulation [-webkit-touch-callout:none]",
                             live && "cursor-grabbing",
                           )}
                           style={style}

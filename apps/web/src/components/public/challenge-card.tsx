@@ -3,7 +3,9 @@
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { CompanyMark } from "@/components/common/company-mark";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { prizeNames } from "./challenge-view";
 import { displayText, type PublicChallenge } from "./public-types";
 
@@ -15,7 +17,10 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
   return (
     <Link
       href={`/challenge/${challenge.id}`}
-      className="button-interaction group flex h-full flex-col gap-3 rounded-surface border border-border/60 bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        surfaceVariants({ padding: "compact" }),
+        "button-interaction group flex h-full flex-col gap-3 transition-colors hover:bg-row-hover focus-outline",
+      )}
     >
       <span className="flex items-center gap-3">
         <CompanyMark

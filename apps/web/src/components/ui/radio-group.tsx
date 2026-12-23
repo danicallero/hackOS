@@ -1,10 +1,11 @@
 "use client";
 
 import type { Icon } from "@phosphor-icons/react";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { RadioButtonIcon } from "@phosphor-icons/react/dist/csr/RadioButton";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { createContext, useContext, useId } from "react";
 import { FieldError } from "@/components/ui/field-error";
+import { chosenCard } from "@/components/ui/field-styles";
 import { RequiredMark } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +81,7 @@ export function RadioGroup<V extends RadioValue>({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${generated}-error` : undefined}
         disabled={disabled}
-        className="m-0 min-w-0 space-y-2 border-0 p-0"
+        className="min-w-0 space-y-2 border-0 p-0"
       >
         <legend
           id={`${generated}-legend`}
@@ -126,16 +127,16 @@ export function RadioOption<V extends RadioValue>({
   if (!group) throw new Error("RadioOption belongs inside a RadioGroup");
   const id = useId();
   const checked = group.value === value;
-  const Mark = icon ?? (checked ? CheckCircleIcon : CircleIcon);
+  const Mark = icon ?? (checked ? RadioButtonIcon : CircleIcon);
   return (
     <label
       className={cn(
         "flex min-w-0 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50",
         group.large
           ? cn(
-              "items-center gap-4 rounded-surface border bg-card p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+              "items-center gap-4 rounded-surface border bg-card p-4 transition-colors focus-outline",
               checked
-                ? "border-primary bg-primary/10 ring-1 ring-primary"
+                ? chosenCard
                 : "not-has-disabled:hover:border-primary/50 not-has-disabled:hover:bg-accent",
               group.invalid && "border-destructive",
             )
@@ -144,7 +145,7 @@ export function RadioOption<V extends RadioValue>({
               group.card
                 ? cn(
                     "rounded-control border p-3",
-                    checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+                    checked ? chosenCard : "border-border hover:bg-row-hover",
                     group.invalid && "border-destructive",
                   )
                 : "py-1.5",

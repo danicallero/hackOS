@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/icon-button";
+import { overlayVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "hackos.cookie-notice.dismissed";
 const NOTICE_MARGIN_PX = 16;
@@ -68,7 +70,10 @@ export function CookieNotice() {
     <aside
       ref={asideRef}
       aria-labelledby="cookie-notice-title"
-      className="bg-card text-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
+      className={cn(
+        overlayVariants({ elevation: "floating" }),
+        "fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden",
+      )}
       style={{
         bottom: "max(1rem, env(safe-area-inset-bottom))",
         right: "max(1rem, env(safe-area-inset-right))",
@@ -106,7 +111,7 @@ export function CookieNotice() {
           type="button"
           variant="ghost"
         >
-          <XIcon className="size-4" aria-hidden="true" />
+          <XIcon aria-hidden="true" />
         </IconButton>
 
         <Image

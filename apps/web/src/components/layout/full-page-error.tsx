@@ -4,9 +4,9 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { RetryButton } from "@/components/common/retry-button";
 import { StateColumn } from "@/components/common/state-column";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 /** `onRetry` only where a retry can help. */
 export function FullPageError({

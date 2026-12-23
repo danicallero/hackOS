@@ -3,9 +3,10 @@ import { QuickArrival } from "@/components/common/quick-arrival";
 import { AppSidebar, NotificationSidebarTrigger } from "@/components/layout/app-sidebar";
 import { AuthGuard } from "@/components/layout/auth-guard";
 import { ShellNotice } from "@/components/layout/shell-notice";
-import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
+import { SkipLink } from "@/components/layout/skip-link";
 import { OnboardingSettled } from "@/components/onboarding/onboarding-banner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 /**
  * The skip link before the sidebar is the first tab stop and moves focus to the page's only

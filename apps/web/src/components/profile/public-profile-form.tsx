@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -120,7 +121,7 @@ export function ProfileVisibilityFields({
   if (participant) items.push({ key: "showProject", label: t("publicProfileShowProject") });
   if (rows) {
     return (
-      <ul className={cn("divide-y divide-border/60 border-y border-border/60", className)}>
+      <ul className={cn("divide-y divide-border border-y border-border", className)}>
         {items.map(({ key, label }) => (
           <li key={key}>
             <SwitchRow
@@ -303,7 +304,7 @@ function GithubAccountRow({
   const visibilityId = useId();
   const login = status.login;
   return (
-    <div className="rounded-surface flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border px-4 py-2">
+    <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-y py-2">
       <SOCIAL_ICON.github aria-hidden="true" className="size-5 shrink-0" />
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium">{t("socialGithub")}</p>
@@ -430,7 +431,7 @@ function LinksEditor({
                   label={`${t("publicProfileRemoveLink")}: ${t(SOCIAL_LABEL[link.kind])}`}
                   onClick={() => onChange(links.filter((other) => other.id !== link.id))}
                 >
-                  <TrashIcon aria-hidden="true" className="size-4" />
+                  <TrashIcon aria-hidden="true" />
                 </IconButton>
               </li>
             );
@@ -490,7 +491,7 @@ function nextKind(links: EditableLink[]): SocialKind {
 export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
   const { t } = useLocale();
   return (
-    <article className="flex min-w-0 gap-3 rounded-surface border border-border/60 p-4">
+    <Surface as="article" padding="compact" className="flex min-w-0 gap-3">
       <UserAvatar
         userId={entry.userId}
         name={entry.displayName}
@@ -544,6 +545,6 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           />
         )}
       </div>
-    </article>
+    </Surface>
   );
 }

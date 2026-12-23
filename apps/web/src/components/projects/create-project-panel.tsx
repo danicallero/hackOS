@@ -140,23 +140,18 @@ export function CreateProjectPanel({
       title={t("staffCreateProject")}
       description={t("staffCreateProjectNotice")}
       footer={
-        <>
-          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <Button
-            form="staff-create-project"
-            type="submit"
-            loading={busy}
-            disabled={
-              definition.loading ||
-              challenges.loading ||
-              Boolean(definition.error || challenges.error)
-            }
-          >
-            {t("staffCreateProject")}
-          </Button>
-        </>
+        <Button
+          form="staff-create-project"
+          type="submit"
+          loading={busy}
+          disabled={
+            definition.loading ||
+            challenges.loading ||
+            Boolean(definition.error || challenges.error)
+          }
+        >
+          {t("staffCreateProject")}
+        </Button>
       }
     >
       {Boolean(error || definition.error || challenges.error || existing.error) && (
@@ -207,7 +202,7 @@ export function CreateProjectPanel({
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
-              className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
+              className="space-y-(--page-section-gap) border-t border-border pt-(--page-section-gap)"
             >
               {group.section && (
                 <h2 className="type-section-title text-balance">
@@ -248,7 +243,7 @@ export function CreateProjectPanel({
         <div className="min-w-0 space-y-(--page-section-gap)">
           <section className="space-y-3">
             <Label htmlFor="staff-project-member">{t("surfaceTeam")}</Label>
-            <ul className="divide-y divide-border/60">
+            <ul className="divide-y divide-border">
               {members.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0 space-y-1">

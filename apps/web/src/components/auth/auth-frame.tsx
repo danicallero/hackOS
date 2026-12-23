@@ -3,7 +3,7 @@
 import { CardMascot, FooterMascot } from "@/components/auth/footer-mascot";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { cn } from "@/lib/utils";
 
 /**

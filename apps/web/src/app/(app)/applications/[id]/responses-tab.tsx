@@ -526,7 +526,7 @@ export function ResponsesTab({
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-muted p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-muted p-1 type-label focus-outline disabled:opacity-50"
                 >
                   <span className="inline-flex h-full items-center gap-(--space-related) rounded-control bg-background px-2 text-foreground shadow-floating">
                     {/* Stacked invisible labels keep the width fixed. */}

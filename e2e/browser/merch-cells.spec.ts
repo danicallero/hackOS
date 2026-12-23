@@ -67,7 +67,10 @@ test("merchandising cells keep the keyboard, explain a blank and undo one value"
 test("Escape in the phone panel cancels the edit before it closes the panel", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const server = await openCells(page, merch);
-  await page.getByRole("button", { name: /Tote bag/ }).first().click();
+  await page
+    .getByRole("button", { name: /Tote bag/ })
+    .first()
+    .click();
   const panel = page.getByRole("dialog");
   const value = panel.getByRole("button", { name: "Edit Item: Tote bag" });
   await value.click();

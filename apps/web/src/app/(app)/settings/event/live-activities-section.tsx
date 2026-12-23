@@ -328,7 +328,7 @@ function KindRow({
               onClick={onToggleOpen}
               aria-expanded={open}
               aria-controls={open ? `${id}-editor` : undefined}
-              className="flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+              className="flex min-h-13 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-control py-2 text-left focus-inset"
             >
               <span className="min-w-0">
                 <span

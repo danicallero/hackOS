@@ -214,3 +214,40 @@ test("a dialog field shows its whole focus ring", async ({ page }, info) => {
   expect(room.scrolls).toBe(false);
   await page.screenshot({ path: info.outputPath("dialog-focus.png") });
 });
+
+test("the required mark appears without moving the value column", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "es");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.goto("/design-system?view=record");
+  const email = page.getByRole("button", { name: /^Correo electrónico: / });
+  const team = page.getByRole("button", { name: /^Equipo: / });
+  const before = await box(team);
+  // The page is prerendered: a click before hydration opens nothing.
+  await expect(async () => {
+    await email.click({ timeout: 1000 });
+    await expect(page.getByRole("textbox", { name: /^Correo electrónico/ })).toBeFocused({
+      timeout: 1000,
+    });
+  }).toPass();
+  expect(await box(team)).toEqual(before);
+});
+
+test("the keyboard focus is drawn on a view tab and on an editable value", async ({ page }) => {
+  await page.goto("/design-system?view=record");
+  for (const control of [
+    page.getByRole("tab").last(),
+    page.getByRole("button", { name: /^Team: / }),
+  ]) {
+    await control.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    const ring = await control.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { line: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow };
+    });
+    expect(ring.line === "solid" || ring.shadow !== "none").toBe(true);
+  }
+});

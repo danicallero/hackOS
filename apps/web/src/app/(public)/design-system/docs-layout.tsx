@@ -18,7 +18,7 @@ import {
   PageSection,
   RowList,
 } from "@/components/common/page-section";
-import { KeyFacts } from "@/components/common/record-layout";
+import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -256,6 +256,20 @@ function HeaderGuideline({ split = false }: { split?: boolean }) {
   );
 }
 
+function HeaderCountGuideline({ repeated = false }: { repeated?: boolean }) {
+  const { t } = useLocale();
+  const title = t("designSystemSamplePeople");
+  return (
+    <PageHeader
+      headingLevel={2}
+      reserveNavigation={false}
+      title={title}
+      count={repeated ? undefined : SAMPLE_PEOPLE.length}
+      meta={repeated && <CountFacts items={[{ label: title, count: SAMPLE_PEOPLE.length }]} />}
+    />
+  );
+}
+
 export const PAGE_HEADER_DOC: ComponentDoc = {
   purpose: "dsDocPageHeaderPurpose",
   usage: "dsDocPageHeaderUsage",
@@ -297,6 +311,10 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
     {
       do: { text: "dsDocStatusBadgeDoPlace", demo: <StatusPlacement /> },
       dont: { text: "dsDocStatusBadgeDontPlace", demo: <StatusPlacement misplaced /> },
+    },
+    {
+      do: { text: "dsDocPageHeaderDo3", demo: <HeaderCountGuideline /> },
+      dont: { text: "dsDocPageHeaderDont3", demo: <HeaderCountGuideline repeated /> },
     },
   ],
   related: [
@@ -391,6 +409,24 @@ function SectionsGuideline({ cards = false }: { cards?: boolean }) {
   );
 }
 
+export function SectionCountGuideline({ repeated = false }: { repeated?: boolean }) {
+  const { t } = useLocale();
+  const title = t("projects");
+  const projects = ["Open Campus", "LocalLens"];
+  return (
+    <div className="w-full space-y-3">
+      {repeated && <CountFacts items={[{ label: title, count: projects.length }]} />}
+      <PageSection prominent title={title} count={repeated ? undefined : projects.length}>
+        <RowList>
+          {projects.map((project) => (
+            <PageRow key={project} href={null} compact title={project} />
+          ))}
+        </RowList>
+      </PageSection>
+    </div>
+  );
+}
+
 export const PAGE_SECTION_DOC: ComponentDoc = {
   purpose: "dsDocPageSectionPurpose",
   usage: "dsDocPageSectionUsage",
@@ -407,6 +443,8 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("title", "string", "dsPropTitle"),
+    prop("count", "number", "dsPropPageSectionCount"),
+    prop("namedBy", '"view" | "index"', "dsPropPageSectionNamedBy"),
     requiredProp("children", "ReactNode", "dsPropPageSectionChildren"),
     prop("action", "ReactNode", "dsPropPageSectionAction"),
     booleanProp("prominent", "dsPropPageSectionProminent"),
@@ -416,6 +454,10 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageSectionDo1", demo: <SectionsGuideline /> },
       dont: { text: "dsDocPageSectionDont1", demo: <SectionsGuideline cards /> },
+    },
+    {
+      do: { text: "dsDocPageSectionDo2", demo: <SectionCountGuideline /> },
+      dont: { text: "dsDocPageSectionDont2", demo: <SectionCountGuideline repeated /> },
     },
   ],
   related: [
@@ -446,6 +488,24 @@ function TicketUnit({ nested = false }: { nested?: boolean }) {
   );
 }
 
+function NameList({ boxed = false }: { boxed?: boolean }) {
+  return (
+    <ul className={boxed ? "w-full space-y-2" : "w-full divide-y divide-border"}>
+      {SAMPLE_PEOPLE.slice(0, 3).map(({ name }) => (
+        <li key={name} className={boxed ? undefined : "py-2 text-sm"}>
+          {boxed ? (
+            <Surface padding="compact" className="text-sm">
+              {name}
+            </Surface>
+          ) : (
+            name
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export const SURFACE_DOC: ComponentDoc = {
   purpose: "dsDocSurfacePurpose",
   usage: "dsDocSurfaceUsage",
@@ -468,13 +528,19 @@ export const SURFACE_DOC: ComponentDoc = {
       values: SURFACE_PADDINGS,
       description: "dsPropSurfacePadding",
     },
-    prop("as", '"div" | "section"', "dsPropSurfaceAs", '"div"'),
+    prop("as", '"div" | "section" | "article"', "dsPropSurfaceAs", '"div"'),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
     {
       do: { text: "dsDocSurfaceDo1", demo: <TicketUnit /> },
       dont: { text: "dsDocSurfaceDont1", demo: <TicketUnit nested /> },
+    },
+    {
+      rule: "dsRuleSurfaceList",
+      why: "dsRuleSurfaceListWhy",
+      do: { text: "dsRuleSurfaceListDo", demo: <NameList /> },
+      dont: { text: "dsRuleSurfaceListDont", demo: <NameList boxed /> },
     },
   ],
   related: ["page-section", "page-layout", "chart-panel"],

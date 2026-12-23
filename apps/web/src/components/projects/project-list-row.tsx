@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { StatusBadge } from "@/components/common/status-badge";
+import { surfaceVariants } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -46,8 +47,8 @@ export function ProjectListRow({
     <Link
       href={href}
       className={cn(
-        "hover:bg-muted/50 flex min-w-0 items-start gap-4 px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        variant === "surface" && "rounded-surface border",
+        "hover:bg-row-hover flex min-w-0 items-start gap-4 px-4 py-3 transition-colors focus-inset",
+        variant === "surface" && surfaceVariants({ padding: "none" }),
       )}
     >
       {cover && (

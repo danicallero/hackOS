@@ -45,7 +45,7 @@ export function CoverageTimeline({
         </span>
         <span className="tabular-nums">{t("helpDeskScaleMax", { count: max })}</span>
       </figcaption>
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         {days.map((day, index) => (
           <DayRow
             key={day.day}
@@ -136,7 +136,7 @@ function DayRow({
         <div ref={group} className={cn("relative border-b border-border", BAR_AREA)}>
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 border-t border-dashed border-border/70"
+            className="absolute inset-x-0 top-0 border-t border-dashed border-border"
           />
           {day.slots.map((slot, index) => {
             const isSelected = slot.startsAt === selected;
@@ -152,8 +152,8 @@ function DayRow({
                 onKeyDown={(event) => move(event, index)}
                 className={cn(
                   "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
-                  "hover:bg-muted/70 focus-visible:ring-ring focus-visible:ring-2",
-                  isSelected && "bg-muted",
+                  "hover:bg-row-hover focus-inset",
+                  isSelected && "bg-accent hover:bg-accent",
                 )}
                 style={{ left: `${(slot.minute / DAY_MINUTES) * 100}%`, width: `${width}%` }}
               >

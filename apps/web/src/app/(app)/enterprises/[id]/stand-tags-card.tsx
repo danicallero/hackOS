@@ -18,6 +18,7 @@ import { InlineTextForm } from "@/components/common/inline-text-form";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -271,18 +272,21 @@ export function StandTagsCard({
         )}
       </SectionRecords>
       {!scannable && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
-          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy !== null}
-            loading={busy === "scannable"}
-            onClick={() => void enableScanning()}
-          >
-            {t("standTurnOnScanning")}
-          </Button>
-        </div>
+        <Alert
+          variant="warning"
+          role="status"
+          action={
+            <AlertAction
+              disabled={busy !== null}
+              loading={busy === "scannable"}
+              onClick={() => void enableScanning()}
+            >
+              {t("standTurnOnScanning")}
+            </AlertAction>
+          }
+        >
+          {t("standNotScannableNotice")}
+        </Alert>
       )}
       <LinkNfcDialog
         stand={linking}

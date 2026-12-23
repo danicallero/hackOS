@@ -109,7 +109,7 @@ function ZoneGlance() {
 
 function ScaleGlance() {
   const [value, setValue] = useState<number | null>(2);
-  return <ScaleButtons min={1} max={3} value={value} onChange={setValue} />;
+  return <ScaleButtons min={1} max={3} value={value} onChange={setValue} clearSize="xs" />;
 }
 
 function StatusGlance() {

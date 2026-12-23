@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageTitle } from "@/components/common/page-title";
 import { SearchField } from "@/components/common/search-field";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkButton } from "@/components/ui/link-button";
@@ -20,6 +19,7 @@ import {
   type DesignSystemEntry,
 } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { matchesSearch } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 import { entryName, hasParts, partOf, useDocPart } from "./doc-kit";

@@ -167,14 +167,14 @@ test("a field's error never shifts the field beside it (H3)", async ({ page }) =
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
   await page.getByRole("button", { name: "Change password", exact: true }).click();
-  await page.getByLabel("New password", { exact: true }).fill("first-secret");
-  await page.getByLabel("Confirm password", { exact: true }).fill("other-secret");
-  await page.getByLabel("Confirm password", { exact: true }).blur();
+  await page.getByLabel(/^New password/).fill("first-secret");
+  await page.getByLabel(/^Confirm password/).fill("other-secret");
+  await page.getByLabel(/^Confirm password/).blur();
   await expect(page.getByText(webEn.passwordsDontMatch)).toBeVisible();
   const tops = await Promise.all(
     ["New password", "Confirm password"].map(async (label) => ({
-      label: (await page.getByText(label, { exact: true }).boundingBox())?.y,
-      input: (await page.getByLabel(label, { exact: true }).boundingBox())?.y,
+      label: (await page.locator("label").filter({ hasText: label }).boundingBox())?.y,
+      input: (await page.getByLabel(new RegExp(`^${label}`)).boundingBox())?.y,
     })),
   );
   // The dialog's entry zoom can leave sub-pixel differences between the two columns.
@@ -193,13 +193,13 @@ test("opens password fields on demand and clears dismissed secrets", async ({ pa
     .getByRole("navigation", { name: webEn.sections, exact: true })
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
-  await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(/^Current password/)).toHaveCount(0);
   await page.getByRole("button", { name: "Change password", exact: true }).click();
-  await page.getByLabel("Current password", { exact: true }).fill("discard-this-secret");
+  await page.getByLabel(/^Current password/).fill("discard-this-secret");
   await page.screenshot({ path: `artifacts/settings/password-${test.info().project.name}.png` });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Change password", exact: true }).click();
-  await expect(page.getByLabel("Current password", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel(/^Current password/)).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.screenshot({
@@ -580,7 +580,7 @@ test("queue administrator edits judging timings without reading private event se
   expect(eventReads).toBe(0);
 });
 
-test("Wallet keeps edits and shows a retry after a partial save failure", async ({ page }) => {
+test("Wallet keeps edits and saves again after a partial save failure", async ({ page }) => {
   let fail = true;
   await page.route("**/api/event", async (route) => {
     if (route.request().method() !== "PUT" || !fail) return route.fallback();
@@ -595,7 +595,7 @@ test("Wallet keeps edits and shows a retry after a partial save failure", async 
   const caption = page.getByLabel("Caption on the pass", { exact: true }).first();
   await caption.fill("Unsaved attendee caption");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const website = page.getByLabel("Website link", { exact: true });
+  const website = page.getByRole("textbox", { name: /^Website link/ });
   await website.fill("https://example.com/changed");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(website).toBeDisabled();
@@ -603,7 +603,7 @@ test("Wallet keeps edits and shows a retry after a partial save failure", async 
   await page.getByRole("tab", { name: "Fields", exact: true }).click();
   await expect(caption).toHaveValue("Unsaved attendee caption");
   fail = false;
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("main").last().getByRole("alert")).toHaveCount(0);
   await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(webEn.saved);
   await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);

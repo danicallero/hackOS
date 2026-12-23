@@ -435,7 +435,7 @@ export function RequestDetail({
           {helper ? (
             <Link
               href={helperHref}
-              className="focus-visible:ring-ring block min-w-0 rounded-control py-2 outline-none hover:underline focus-visible:ring-2"
+              className="focus-inset block min-w-0 rounded-control py-2 hover:underline"
             >
               <PersonCell
                 size="lg"
@@ -451,7 +451,7 @@ export function RequestDetail({
           )}
         </section>
       ) : null}
-      <dl className="divide-y divide-border/60 border-y border-border/60">
+      <dl className="divide-y divide-border border-y border-border">
         {rows.map((row) => (
           <div
             key={row.id}

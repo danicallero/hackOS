@@ -116,7 +116,6 @@ export function SponsorTalkPanel({
       open={open}
       pending={pending !== null}
       dirty={dirty}
-      openHeader
       icon={CalendarDotsIcon}
       title={t(
         activity?.scheduleId

@@ -68,7 +68,7 @@ function BadgeVariants() {
         </MatrixRow>
       ))}
       <MatrixRow label="RowStatus">
-        <ul className="w-full divide-y divide-border/60">
+        <ul className="w-full divide-y divide-border">
           {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
             <li key={person.id} className="flex min-h-control items-center gap-3 text-sm">
               <span className="min-w-0 flex-1 truncate">{person.name}</span>

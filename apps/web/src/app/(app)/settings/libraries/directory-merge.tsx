@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DirectoryPicker } from "@/components/common/directory-picker";
-import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -80,7 +80,7 @@ export function useDirectoryMerge(
               setError(null);
             }}
           />
-          {error && <FieldError>{error}</FieldError>}
+          {error && <ContextualError message={error} />}
         </div>
       </AlertModal>
     ),

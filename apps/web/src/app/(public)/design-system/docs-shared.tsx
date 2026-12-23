@@ -365,6 +365,7 @@ export const METER_DOC: ComponentDoc = {
       values: ["0.64", "0", "0.25", "1"],
     },
     prop("label", "string", "dsPropMeterLabel"),
+    prop("size", '"default" | "thin"', "dsPropBarSize", '"thin"'),
   ],
   guidelines: [
     {
@@ -469,7 +470,9 @@ function SheetExample({ id, inlineEditing = false, loading = false, none }: Shee
           errorTitle={row.item}
           errorMessage={t("designSystemSampleSaveError")}
           required
-          parse={(units) => (Number.isInteger(Number(units)) && Number(units) > 0 ? units.trim() : null)}
+          parse={(units) =>
+            Number.isInteger(Number(units)) && Number(units) > 0 ? units.trim() : null
+          }
           invalidMessage={t("wholeNumberRequired")}
           inputMode="numeric"
           onSave={async (units) => {

@@ -251,7 +251,7 @@ function ReaderGuideline({ inside = false }: { inside?: boolean }) {
   const reader = t("shownToApplicants");
   return (
     <div className="w-full space-y-2">
-      <Label htmlFor={id}>{t("rejectionReason")}</Label>
+      <Label htmlFor={id}>{t("designSystemSampleDescription")}</Label>
       {!inside && (
         <p id={`${id}-reader`} className="type-meta">
           {reader}
@@ -268,7 +268,12 @@ function ReaderGuideline({ inside = false }: { inside?: boolean }) {
 
 const SAMPLE_LIMIT = 60;
 
-function LimitedText({ cut = false }: { cut?: boolean }) {
+function LimitedText(props: { cut?: boolean }) {
+  const { language } = useLocale();
+  return <LimitedTextField key={language} {...props} />;
+}
+
+function LimitedTextField({ cut = false }: { cut?: boolean }) {
   const { t } = useLocale();
   const id = useId();
   const [value, setValue] = useState(() => {

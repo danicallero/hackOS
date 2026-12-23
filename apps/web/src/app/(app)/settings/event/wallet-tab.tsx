@@ -12,18 +12,18 @@ import {
   resolvePassFieldLabels,
   resolvePassFieldVisibility,
 } from "@hackos/shared/wallet-pass-labels";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { SwitchRow } from "@/components/common/form-rows";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Surface } from "@/components/ui/surface";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
@@ -81,7 +81,7 @@ function PassFrontFieldsEditor({
       {FRONT_FIELDS.map(({ key, titleKey }) => {
         const shown = visibility[key] !== false;
         return (
-          <div key={key} className="space-y-3 border-b border-border/60 py-4 last:border-b-0">
+          <div key={key} className="space-y-3 border-b border-border py-4 last:border-b-0">
             <SwitchRow
               plain
               id={`pass-visible-${key}`}
@@ -157,7 +157,7 @@ function BuiltinBackFieldRow({
         <Label htmlFor={id}>{title}</Label>
         <Input id={id} value={caption} onChange={(event) => onCaptionChange(event.target.value)} />
       </div>
-      <div className="text-muted-foreground flex min-h-control items-center rounded-control border border-dashed px-3 text-sm">
+      <div className="text-muted-foreground flex min-h-control items-center text-sm">
         {value || <span>{t("notSetYet")}</span>}
         {value && note && <span className="ml-2 text-xs">({note})</span>}
       </div>
@@ -218,7 +218,7 @@ function CustomFieldBuilder({
             label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
-            <TrashIcon aria-hidden="true" className="size-4" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -286,18 +286,18 @@ function PassPreview({
   return (
     <div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-control border p-3">
+        <Surface padding="compact">
           <p className="text-muted-foreground mb-2 type-label">{t("passFrontFieldsLabel")}</p>
           <dl className="space-y-(--space-related)">
             <PreviewRows fields={[...visibleFronts, ...frontFields]} />
           </dl>
-        </div>
-        <div className="rounded-control border p-3">
+        </Surface>
+        <Surface padding="compact">
           <p className="text-muted-foreground mb-2 type-label">{t("passBackBuiltinLabel")}</p>
           <dl className="space-y-(--space-related)">
             <PreviewRows fields={[...builtinBack, ...backFields]} />
           </dl>
-        </div>
+        </Surface>
       </div>
     </div>
   );
@@ -453,14 +453,8 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 backFields={passBackFields}
               />
 
-              <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button type="button" variant="outline">
-                    <CaretDownIcon aria-hidden="true" className="size-4" />
-                    {t("walletAdvancedFieldsToggle")}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="space-y-4 pt-3">
+              <Disclosure label={t("walletAdvancedFieldsToggle")}>
+                <div className="space-y-4">
                   <div className="space-y-2">
                     <p className="type-label">{t("passBackBuiltinLabel")}</p>
                     {/* Same order as on the pass. */}
@@ -498,8 +492,8 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                       limits={BACK_FIELD_LIMITS}
                     />
                   </div>
-                </CollapsibleContent>
-              </Collapsible>
+                </div>
+              </Disclosure>
             </div>
           </fieldset>
         </form>

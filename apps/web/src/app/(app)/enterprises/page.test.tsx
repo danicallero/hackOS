@@ -7,7 +7,10 @@ import { api } from "@/lib/api";
 import type { Enterprise } from "@/lib/enterprises";
 import { invalidateServerState } from "@/lib/server-state";
 
-const toastError = vi.hoisted(() => vi.fn());
+const { toastError, toastSuccess } = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+}));
 
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -25,7 +28,7 @@ vi.mock("@/lib/session", () => ({
   useMe: () => null,
   useSessionContext: () => ({ canAny: () => true }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: toastSuccess } }));
 const t = (key: string, values: Record<string, string | number> = {}) =>
   [key, ...Object.values(values)].join(" ");
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
@@ -59,7 +62,7 @@ describe("enterprises table (H43, H44, H45)", () => {
   beforeEach(async () => {
     window.sessionStorage.clear();
     invalidateServerState(["enterprises", "list"]);
-    for (const mock of [patch, post, toastError]) mock.mockReset();
+    for (const mock of [patch, post, toastError, toastSuccess]) mock.mockReset();
     rows = [enterprise({}), enterprise({ id: 2, name: "Globex", visibility: "visible" })];
     vi.mocked(api.get).mockImplementation((async () => ({ enterprises: rows })) as typeof api.get);
     patch.mockImplementation((async (path: string, body: Partial<Enterprise>) => ({
@@ -124,6 +127,30 @@ describe("enterprises table (H43, H44, H45)", () => {
       user.click(getByRole(document.body, "menuitem", { name: "makeVisible" })),
     );
     expect(post).toHaveBeenCalledWith("/api/enterprises/visibility", { ids: [1], visible: true });
+  });
+
+  it("undoes a visibility change only for the companies it changed", async () => {
+    const user = userEvent.setup();
+    for (const name of ["Acme", "Globex"]) {
+      await act(async () => user.click(getAllByRole(row(name), "checkbox")[0]));
+    }
+    await act(async () => user.click(getByRole(container, "button", { name: "makeVisible" })));
+    await act(async () => toastSuccess.mock.calls[0][1].undo());
+    expect(post).toHaveBeenLastCalledWith("/api/enterprises/visibility", {
+      ids: [1],
+      visible: false,
+    });
+  });
+
+  it("offers no Undo when the change clears a scheduled publication", async () => {
+    rows = [enterprise({ available_from: "2027-01-01T00:00:00.000Z" })];
+    invalidateServerState(["enterprises", "list"]);
+    const { default: EnterprisesPage } = await import("./page");
+    await act(async () => root.render(<EnterprisesPage key="scheduled" />));
+    const user = userEvent.setup();
+    await act(async () => user.click(getAllByRole(row("Acme"), "checkbox")[0]));
+    await act(async () => user.click(getByRole(container, "button", { name: "makeVisible" })));
+    expect(toastSuccess.mock.calls[0][1].undo).toBeUndefined();
   });
 
   it("offers to clear a search without results", async () => {

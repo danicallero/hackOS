@@ -36,17 +36,17 @@ test("application settings protect a draft when switching sections", async ({ pa
     await route.fulfill({ json: data });
   });
   await page.goto("/applications/1?tab=settings");
-  const name = page.getByRole("textbox", { name: "Name", exact: true });
-  await expect(name).toHaveValue("Participant form");
+  await expect(page.getByRole("button", { name: "Name: Participant form" })).toBeVisible();
+  const description = page.getByRole("textbox", { name: "Description", exact: true });
   await page.screenshot({ path: ".screenshots/application-settings-full.png", fullPage: true });
-  await name.fill("Draft name");
+  await description.fill("Draft text");
   await page
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: "Late submissions" })
     .click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.getByRole("button", { name: "Keep editing" }).click();
-  await expect(name).toHaveValue("Draft name");
+  await expect(description).toHaveValue("Draft text");
   await page.screenshot({ path: ".screenshots/application-settings.png" });
   await page
     .getByRole("navigation", { name: "Settings" })

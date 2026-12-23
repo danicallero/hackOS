@@ -2,20 +2,28 @@
 
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
+import { Modal } from "@/components/common/modal";
 import {
+  DateProperty,
+  DialogProperty,
   MultiSelectProperty,
+  NumberProperty,
   Property,
   PropertyList,
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
+import { PublicationProperties } from "@/components/common/publication-properties";
 import { SortableArea } from "@/components/common/sortable-area";
 import { StatusBadge } from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -24,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { Visibility } from "@/lib/challenges";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useDemoRows } from "./demo-rows";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
@@ -690,6 +699,100 @@ function BlankProperty({ dash = false }: { dash?: boolean }) {
   );
 }
 
+function DialogPropertyDemo() {
+  const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState(ADA.email);
+  const [draft, setDraft] = useState(ADA.email);
+  return (
+    <>
+      <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+        <DialogProperty
+          label={t("email")}
+          value={email}
+          onOpen={() => {
+            setDraft(email);
+            setOpen(true);
+          }}
+        />
+      </PropertyList>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title={t("changePrimaryEmailTitle")}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button
+              onClick={() => {
+                setEmail(draft);
+                setOpen(false);
+              }}
+            >
+              {t("changeEmailAction")}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <Label htmlFor={id} required>
+            {t("changePrimaryEmailLabel")}
+          </Label>
+          <Input
+            id={id}
+            type="email"
+            aria-required
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+function RecordFieldsDemo() {
+  const { t } = useLocale();
+  const [name, setName] = useState("Open Campus");
+  const [capacity, setCapacity] = useState<number | null>(null);
+  const [closes, setCloses] = useState<string | null>("2027-02-20T22:00:00.000Z");
+  const [publication, setPublication] = useState<{
+    visibility: Visibility;
+    availableFrom: string | null;
+  }>({ visibility: "hidden", availableFrom: "2027-02-12T09:00:00.000Z" });
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+      <TextProperty
+        label={t("name")}
+        value={name}
+        required
+        onSave={async (next) => setName(next)}
+      />
+      <NumberProperty
+        label={t("colQuota")}
+        value={capacity}
+        emptyLabel={t("unlimitedPlaceholder")}
+        onSave={async (next) => setCapacity(next)}
+      />
+      <DateProperty
+        label={t("colCloses")}
+        value={closes}
+        emptyLabel={t("neverCloses")}
+        onSave={async (next) => setCloses(next)}
+      />
+      <PublicationProperties
+        {...publication}
+        hint={t("hintPublication")}
+        onSave={async (next) => setPublication(next)}
+      />
+    </PropertyList>
+  );
+}
+
 function CompactPropertyListDemo() {
   const { t } = useLocale();
   return (
@@ -750,9 +853,17 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     </Preview>
   ),
   variants: (
-    <MatrixRow label="compact">
-      <CompactPropertyListDemo />
-    </MatrixRow>
+    <>
+      <MatrixRow label="compact">
+        <CompactPropertyListDemo />
+      </MatrixRow>
+      <MatrixRow label="NumberProperty, DateProperty, PublicationProperties">
+        <RecordFieldsDemo />
+      </MatrixRow>
+      <MatrixRow label="DialogProperty">
+        <DialogPropertyDemo />
+      </MatrixRow>
+    </>
   ),
   states: (
     <Preview className="block">
@@ -769,6 +880,8 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     prop("className", "string", "dsPropClassName"),
     requiredProp("Property label", "string", "dsPropPropertyListLabel"),
     prop("Property children", "ReactNode", "dsPropPropertyListValue"),
+    prop("Property hint", "ReactNode", "dsPropPropertyHint"),
+    requiredProp("DialogProperty onOpen", "() => void", "dsPropDialogPropertyOpen"),
     requiredProp("TextProperty label", "string", "dsPropPropertyListLabel"),
     requiredProp("TextProperty value", "string | null", "dsPropPropertyListText"),
     requiredProp(
@@ -785,12 +898,21 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       fixed: true,
     },
     prop("TextProperty maxLength", "number", "dsPropInlineMaxLength"),
+    prop("TextProperty validate", "(next: string) => string | null", "dsPropPropertyValidate"),
+    prop("TextProperty emptyLabel", "string", "dsPropPropertyEmptyLabel"),
     {
       name: "TextProperty disabled",
       type: "boolean",
       fixed: true,
       description: "dsPropPropertyListDisabled",
     },
+    requiredProp("NumberProperty value", "number | null", "dsPropPropertyNumber"),
+    requiredProp("DateProperty value", "string | null", "dsPropPropertyDate"),
+    requiredProp(
+      "PublicationProperties onSave",
+      "(next: { visibility, availableFrom }) => Promise<unknown>",
+      "dsPropPublicationPropertiesSave",
+    ),
     requiredProp("SelectProperty label", "string", "dsPropPropertyListLabel"),
     requiredProp("SelectProperty value", "string | null", "dsPropPropertyListText"),
     requiredProp("SelectProperty options", "{ value, label }[]", "dsPropPropertyListOptions"),
@@ -821,6 +943,12 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     },
   ],
   guidelines: [
+    {
+      rule: "dsRulePropertyHome",
+      why: "dsRulePropertyHomeWhy",
+      do: { text: "dsRulePropertyHomeDo", demo: <RecordFieldsDemo /> },
+      dont: { text: "dsRulePropertyHomeDont" },
+    },
     {
       rule: "dsRulePropertyGlyph",
       why: "dsRulePropertyGlyphWhy",

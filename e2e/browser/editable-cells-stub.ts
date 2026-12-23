@@ -9,7 +9,12 @@ interface CellRow {
 /** Serves one editable table and applies its edits, so a reload or an Undo sees what was saved. */
 export async function openCells<Row extends CellRow>(
   page: Page,
-  { url, list, item, rows }: {
+  {
+    url,
+    list,
+    item,
+    rows,
+  }: {
     url: string;
     list: { path: string; body: (rows: Row[]) => unknown };
     /** Matches the path of one row's PATCH and captures its id. */

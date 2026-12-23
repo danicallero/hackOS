@@ -157,7 +157,7 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
 
 test("short decisions fit and actionable feedback is available without hover", async ({ page }) => {
   await page.goto("/design-system?view=modal");
-  await page.getByRole("button", { name: "Rename room", exact: true }).click();
+  await page.getByRole("button", { name: "Rename room", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   const width = await dialog.evaluate((element) => element.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(384);
@@ -177,7 +177,7 @@ test("outside dismisses both a regular decision and an alert without confirming"
   page,
 }) => {
   await page.goto("/design-system?view=modal");
-  await page.getByRole("button", { name: "Rename room", exact: true }).click();
+  await page.getByRole("button", { name: "Rename room", exact: true }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 2, y: 2 } });
   await expect(page.getByRole("dialog")).toBeHidden();

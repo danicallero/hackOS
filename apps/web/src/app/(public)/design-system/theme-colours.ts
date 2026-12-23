@@ -57,6 +57,8 @@ export const COLOUR_USES: Readonly<Record<string, MessageKey>> = {
   "--popover": "dsColourUsePopover",
   "--muted": "dsColourUseMuted",
   "--accent": "dsColourUseAccent",
+  "--row-hover": "dsColourUseRowHover",
+  "--row-pressed": "dsColourUseRowPressed",
   "--foreground": "dsColourUseForeground",
   "--muted-foreground": "dsColourUseMutedForeground",
   "--primary": "dsColourUsePrimary",
@@ -90,7 +92,7 @@ export const COLOUR_GROUPS: readonly {
   {
     id: "surfaces",
     title: "designSystemColorSurfaces",
-    match: /^--(?:background|card|popover|muted|accent)$/,
+    match: /^--(?:background|card|popover|muted|accent|row-(?:hover|pressed))$/,
   },
   {
     id: "text",

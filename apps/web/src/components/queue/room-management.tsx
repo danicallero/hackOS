@@ -10,12 +10,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
 import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
@@ -276,7 +276,7 @@ export function RoomManagement({
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && <FieldError>{deleteError}</FieldError>}
+        {deleteError && <ContextualError message={deleteError} />}
       </AlertModal>
 
       {panel.value && (

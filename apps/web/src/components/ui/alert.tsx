@@ -65,7 +65,7 @@ export function Alert({
         {icon ?? mark}
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-[1_1_14rem] wrap-break-word text-pretty">
+        <div className="min-w-0 flex-[1_1_var(--message-measure,14rem)] wrap-break-word text-pretty">
           {title && (
             <div data-slot="alert-title" className="font-medium">
               {title}

@@ -129,7 +129,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {user.roles.length === 0 ? (
           <EmptyState art="shield" inline title={t("noRolesForUser")} />
         ) : (
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {user.roles.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-2">
                 <Link
@@ -277,7 +277,7 @@ function EnterpriseMemberships({
       ) : enterprises.length === 0 ? (
         <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {enterprises.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 py-2">
               <Link

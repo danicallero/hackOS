@@ -2,12 +2,12 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
+import { DialogProperty } from "@/components/common/property-list";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -42,12 +42,13 @@ function inRange(value: string, min: number, max: number) {
 export function TrackTiming({
   challengeId,
   onSaved,
-  iconOnly = false,
+  property,
   source = liveTrackTiming,
 }: {
   challengeId: number;
   onSaved?: () => void;
-  iconOnly?: boolean;
+  /** Opens from a row of the record's property list instead of a button. */
+  property?: { label: string; value: string; hint: string };
   /** Where the timing is stored; the judging demo keeps its own (H39). */
   source?: TrackTimingSource;
 }) {
@@ -80,7 +81,9 @@ export function TrackTiming({
   }, [load, open]);
   return (
     <>
-      {iconOnly ? (
+      {property ? (
+        <DialogProperty {...property} ref={triggerRef} onOpen={() => setOpen(true)} />
+      ) : (
         <IconButton
           type="button"
           ref={triggerRef}
@@ -88,13 +91,8 @@ export function TrackTiming({
           variant="ghost"
           onClick={() => setOpen(true)}
         >
-          <PencilSimpleIcon aria-hidden="true" className="size-4" />
+          <PencilSimpleIcon aria-hidden="true" />
         </IconButton>
-      ) : (
-        <Button type="button" ref={triggerRef} variant="outline" onClick={() => setOpen(true)}>
-          <PencilSimpleIcon aria-hidden="true" className="size-4" />
-          {t("judgingTrackTiming")}
-        </Button>
       )}
       <SidePanelEditor
         open={open}
@@ -107,41 +105,36 @@ export function TrackTiming({
         }}
         title={t("judgingTrackTiming")}
         footer={
-          <>
-            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              loading={busy}
-              disabled={!timing}
-              onClick={async () => {
-                if (targetInvalid || preparationInvalid) {
-                  setAttempted(true);
-                  document
-                    .getElementById(targetInvalid ? "track-target" : "track-preparation")
-                    ?.focus();
-                  return;
-                }
-                setBusy(true);
-                setError(null);
-                try {
-                  await source.update(challengeId, {
-                    targetSeconds: Math.round(Number(target) * 60),
-                    preparationSeconds: Math.round(Number(preparation) * 60),
-                  });
-                  await load();
-                  onSaved?.();
-                  setOpen(false);
-                } catch (e) {
-                  setError(apiErrorText(e, t, t("couldNotSaveProject")));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {t("saveTrackTiming")}
-            </Button>
-          </>
+          <Button
+            loading={busy}
+            disabled={!timing}
+            onClick={async () => {
+              if (targetInvalid || preparationInvalid) {
+                setAttempted(true);
+                document
+                  .getElementById(targetInvalid ? "track-target" : "track-preparation")
+                  ?.focus();
+                return;
+              }
+              setBusy(true);
+              setError(null);
+              try {
+                await source.update(challengeId, {
+                  targetSeconds: Math.round(Number(target) * 60),
+                  preparationSeconds: Math.round(Number(preparation) * 60),
+                });
+                await load();
+                onSaved?.();
+                setOpen(false);
+              } catch (e) {
+                setError(apiErrorText(e, t, t("couldNotSaveProject")));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t("saveTrackTiming")}
+          </Button>
         }
       >
         <div className="space-y-(--page-section-gap)">
@@ -152,54 +145,50 @@ export function TrackTiming({
                 {t("judgingTimingShared")}
               </p>
             </div>
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="track-target" required>
-                  {t("judgingTargetMinutes")}
-                </Label>
+            <RowGroup>
+              <FieldRow
+                id="track-target"
+                label={t("judgingTargetMinutes")}
+                required
+                error={
+                  attempted && targetInvalid
+                    ? t("timingRangeError", { min: 0.5, max: 120 })
+                    : undefined
+                }
+              >
                 <Input
                   id="track-target"
-                  aria-required
                   type="number"
                   min={0.5}
                   max={120}
                   step={0.5}
                   value={target}
+                  className="w-20"
                   onChange={(e) => setTarget(e.target.value)}
-                  aria-invalid={attempted && targetInvalid}
-                  aria-describedby={attempted && targetInvalid ? "track-target-error" : undefined}
                 />
-                {attempted && targetInvalid && (
-                  <FieldError id="track-target-error">
-                    {t("timingRangeError", { min: 0.5, max: 120 })}
-                  </FieldError>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="track-preparation" required>
-                  {t("judgingPreparationMinutes")}
-                </Label>
+              </FieldRow>
+              <FieldRow
+                id="track-preparation"
+                label={t("judgingPreparationMinutes")}
+                required
+                error={
+                  attempted && preparationInvalid
+                    ? t("timingRangeError", { min: 0, max: 30 })
+                    : undefined
+                }
+              >
                 <Input
                   id="track-preparation"
-                  aria-required
                   type="number"
                   min={0}
                   max={30}
                   step={0.5}
                   value={preparation}
+                  className="w-20"
                   onChange={(e) => setPreparation(e.target.value)}
-                  aria-invalid={attempted && preparationInvalid}
-                  aria-describedby={
-                    attempted && preparationInvalid ? "track-preparation-error" : undefined
-                  }
                 />
-                {attempted && preparationInvalid && (
-                  <FieldError id="track-preparation-error">
-                    {t("timingRangeError", { min: 0, max: 30 })}
-                  </FieldError>
-                )}
-              </div>
-            </div>
+              </FieldRow>
+            </RowGroup>
           </section>
           {timing && (
             <section className="space-y-3 border-t pt-4">

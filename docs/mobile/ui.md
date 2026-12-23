@@ -48,7 +48,8 @@ centered title or none (sheets, onboarding) pass `centered` so the column center
 Load failures render through one component (`components/status-notice.tsx`): a full-width
 capsule with a short message and a trailing action. No connection is `OfflineNotice` (gray,
 "Offline mode", Reconnect), shown once per visible screen however many requests failed and
-also used by the scanners; a real server error is `ErrorNotice` (red, Retry). The action
+also used by the scanners; a real server error is `ErrorNotice` (same gray surface and text
+colour, only the icon red, Retry). `ActionErrorNotice` is the same line for a failed action. The action
 swaps in place between its label, a spinner (at least 500 ms) and a red cross, and survives
 the notice remounting on a repeated failure. `RequestFeedback` and `StaleDataBanner` are
 thin wrappers over it.

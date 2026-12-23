@@ -100,14 +100,15 @@ export function MultilingualInput({
     );
   return (
     <div className="space-y-2">
-      <div className="flex min-h-control items-center gap-2">
+      <div className="flex items-center gap-2">
         <div className="flex items-center gap-1">
           <Label htmlFor={id} required={required}>
             {label}
           </Label>
           {hint}
         </div>
-        {menu}
+        {/* The button is taller than the label; it must not push the field away. */}
+        <div className="-my-2 flex items-center">{menu}</div>
       </div>
       {control}
       {counted !== undefined && (

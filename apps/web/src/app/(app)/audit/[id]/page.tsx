@@ -78,6 +78,7 @@ export default function AuditEntryPage() {
     (field) => !diff?.some(({ key }) => key === field || key.endsWith(`.${field}`)),
   );
   const lastEditedAt = row.last_edited_at ?? auditLastEditedAt(row.after);
+  const rawSnapshot = !diff && (row.before != null || row.after != null);
   const hasContext = Boolean(row.reason || row.ip || row.user_agent);
 
   return (
@@ -98,7 +99,7 @@ export default function AuditEntryPage() {
         description={summary}
       />
 
-      <PageSection prominent title={t("colEntity")}>
+      <PageSection prominent title={t("auditDetailsTitle")}>
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="type-meta">{t("colEntity")}</dt>
@@ -183,7 +184,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
 
-      {(changedFields.length > 0 || (diff && diff.length > 0)) && (
+      {(changedFields.length > 0 || (diff && diff.length > 0) || rawSnapshot) && (
         <PageSection prominent title={t("auditChangedFieldsTitle")}>
           <div className="space-y-3">
             {omittedFields.length > 0 && (
@@ -247,34 +248,31 @@ export default function AuditEntryPage() {
                 )}
               />
             )}
+            {rawSnapshot && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {row.before != null && (
+                  <div className="space-y-1">
+                    <p className="type-meta">{t("beforeLabel")}</p>
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
+                      {JSON.stringify(row.before, null, 2)}
+                    </pre>
+                  </div>
+                )}
+                {row.after != null && (
+                  <div className="space-y-1">
+                    <p className="type-meta">{t("afterLabel")}</p>
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
+                      {JSON.stringify(row.after, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
         <EmptyState art="history" inline title={t("auditNoChangeDetails")} />
-      )}
-
-      {!diff && (row.before != null || row.after != null) && (
-        <PageSection prominent title={t("auditChangedFieldsTitle")}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {row.before != null && (
-              <div className="space-y-1">
-                <p className="type-meta">{t("beforeLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
-                  {JSON.stringify(row.before, null, 2)}
-                </pre>
-              </div>
-            )}
-            {row.after != null && (
-              <div className="space-y-1">
-                <p className="type-meta">{t("afterLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
-                  {JSON.stringify(row.after, null, 2)}
-                </pre>
-              </div>
-            )}
-          </div>
-        </PageSection>
       )}
     </PageLayout>
   );

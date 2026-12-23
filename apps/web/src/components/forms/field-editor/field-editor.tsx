@@ -5,6 +5,7 @@
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
 import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { SwitchRow } from "@/components/common/form-rows";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
@@ -17,6 +18,7 @@ import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { ValidationEditor } from "@/components/forms/field-editor/validation-editor";
 import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -339,9 +341,8 @@ export function FieldEditor({
           />
         )}
 
-        <details className="border-t pt-4">
-          <summary className="cursor-pointer type-label">{t("advancedFieldSettings")}</summary>
-          <div className="mt-4 space-y-4">
+        <Disclosure label={t("advancedFieldSettings")} className="border-t pt-4">
+          <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
                 <div key={loc} className="space-y-(--space-related)">
@@ -400,9 +401,7 @@ export function FieldEditor({
                 onChange={(e) => onChange({ key: e.target.value })}
                 aria-describedby={`field-key-hint-${uid}`}
               />
-              <p id={`field-key-hint-${uid}`} className="type-meta">
-                {t("generatedAutomatically")}
-              </p>
+              <Hint id={`field-key-hint-${uid}`}>{t("generatedAutomatically")}</Hint>
             </div>
           </div>
           <div className="mt-4 space-y-4 border-t pt-4">
@@ -456,9 +455,9 @@ export function FieldEditor({
                         placeholder={t("anonymousAuditDimensionPlaceholder")}
                         aria-describedby={`audit-dimension-hint-${uid}`}
                       />
-                      <p id={`audit-dimension-hint-${uid}`} className="type-meta">
+                      <Hint id={`audit-dimension-hint-${uid}`}>
                         {t("anonymousAuditDimensionHint")}
-                      </p>
+                      </Hint>
                     </div>
                   </>
                 )}
@@ -605,7 +604,7 @@ export function FieldEditor({
               </div>
             </div>
           )}
-        </details>
+        </Disclosure>
       </div>
     </div>
   );

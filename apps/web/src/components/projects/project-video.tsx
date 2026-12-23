@@ -16,7 +16,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
   const id = src.split("/").at(-1);
   return (
     <div className="w-full min-w-0 space-y-2">
-      <div className="aspect-video overflow-hidden rounded-frame border border-border/60 bg-muted">
+      <div className="aspect-video overflow-hidden rounded-frame border border-border bg-muted">
         {loaded ? (
           <iframe
             src={src}
@@ -29,7 +29,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
         ) : (
           <PlainButton
             type="button"
-            className="group relative flex size-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group relative flex size-full items-center justify-center focus-outline"
             onClick={() => setLoaded(true)}
             aria-label={`${t("playVideo")}: ${title}`}
           >

@@ -383,7 +383,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           title={table.rowName(detailRow)}
           size="wide"
         >
-          <dl className="divide-y divide-border/60">
+          <dl className="divide-y divide-border">
             <div className={DETAIL_ROW}>
               <dt className="text-muted-foreground type-meta">{table.companyLabel}</dt>
               <dd className="relative min-w-0 wrap-anywhere">
@@ -440,14 +440,9 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           onOpenChange={(open) => !open && setDraft(null)}
           title={add.label}
           footer={
-            <>
-              <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
-                {t("cancel")}
-              </Button>
-              <Button loading={saving} onClick={() => void create()}>
-                {add.label}
-              </Button>
-            </>
+            <Button loading={saving} onClick={() => void create()}>
+              {add.label}
+            </Button>
           }
         >
           <div className="space-y-4">

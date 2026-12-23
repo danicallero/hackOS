@@ -26,13 +26,6 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectDraft } from "@/hooks/use-project-draft";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -55,6 +48,7 @@ import { GithubLink } from "./github-link";
 import { MyQueue } from "./my-queue";
 import { ProjectChallenges } from "./project-challenges";
 import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
+import { ProjectProperties } from "./project-properties";
 import { ProjectStatus } from "./project-status";
 import { ProjectVideo } from "./project-video";
 
@@ -75,7 +69,6 @@ export function ProjectEditor({
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
   const [reasonMissing, setReasonMissing] = useState(false);
-  const [repoUrl, setRepoUrl] = useState(initialProject.githubUrl ?? "");
   const router = useRouter();
   const searchParams = useSearchParams();
   const [editing, setEditing] = useState(
@@ -92,10 +85,7 @@ export function ProjectEditor({
   const [removeUser, setRemoveUser] = useState<number | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const draft = useProjectDraft(project, t, staff);
-  const [name, setName] = useState(project.name);
-  const [savedName, setSavedName] = useState(project.name);
-  useUnsavedChangesGuard(draft.state !== "saved" || name.trim() !== savedName);
-  const [timing, setTiming] = useState(project.presentationTimingPreference);
+  useUnsavedChangesGuard(draft.state !== "saved");
   const [status, setStatus] = useState(project.submissionStatus);
   const [email, setEmail] = useState("");
   const [members, setMembers] = useState(project.members);
@@ -103,8 +93,6 @@ export function ProjectEditor({
   const [busy, setBusy] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [nameMissing, setNameMissing] = useState(false);
   const [emailError, setEmailError] = useState<MessageKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   async function submit() {
@@ -190,21 +178,6 @@ export function ProjectEditor({
       setBusy(false);
     }
   }
-  async function saveRepoUrl() {
-    const next = repoUrl.trim();
-    if (next === (project.githubUrl ?? "")) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.patch(`/api/repos/${project.id}`, { githubUrl: next || null });
-      invalidateProjectReads(project.id);
-      setProject({ ...project, githubUrl: next || null });
-    } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveProject")));
-    } finally {
-      setBusy(false);
-    }
-  }
   async function invite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isSimpleEmail(email.trim())) {
@@ -221,48 +194,6 @@ export function ProjectEditor({
       setMembers((await nativeProjects.get(project.id)).members);
     } catch (cause) {
       setError(apiErrorText(cause, t, t("couldNotLoadProject")));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function saveName() {
-    if (!project.canEdit || busy) return;
-    const next = name.trim();
-    if (!next) {
-      setNameError(null);
-      setNameMissing(true);
-      return;
-    }
-    if (next === savedName) {
-      setName(next);
-      return;
-    }
-    setBusy(true);
-    setNameError(null);
-    try {
-      if (staff) await api.patch(`/api/repos/${project.id}`, { name: next });
-      else await nativeProjects.update(project.id, { name: next });
-      invalidateProjectReads(project.id);
-      setSavedName(next);
-      setName(next);
-    } catch (cause) {
-      // The edit stays dirty (guarded) so it is not silently lost; blurring again retries.
-      setNameError(apiErrorText(cause, t, t("couldNotSaveProject")));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function saveTiming(value: NativeProject["presentationTimingPreference"]) {
-    setBusy(true);
-    setError(null);
-    try {
-      if (staff)
-        await api.patch(`/api/repos/${project.id}`, { presentationTimingPreference: value });
-      else await nativeProjects.update(project.id, { presentationTimingPreference: value });
-      invalidateProjectReads(project.id);
-      setTiming(value);
-    } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveProject")));
     } finally {
       setBusy(false);
     }
@@ -339,7 +270,7 @@ export function ProjectEditor({
   );
   const header = (
     <ProjectRecordHeader
-      name={name || project.name}
+      name={project.name}
       image={projectCoverUrl(project.files)}
       back={
         staff
@@ -362,6 +293,12 @@ export function ProjectEditor({
       }
     />
   );
+  const properties = {
+    project,
+    staff,
+    onSaved: (changes: Partial<NativeProject>) =>
+      setProject((current) => ({ ...current, ...changes })),
+  };
   const progress = requiredProgress(project.template, draft.values);
   const statusPanel = (
     // Remounted when the celebration leaves, so the boat still sails for whoever just submitted.
@@ -383,7 +320,7 @@ export function ProjectEditor({
   }));
   const deleteAction = (
     <DeleteProjectAction
-      project={{ ...project, name: name || project.name, members }}
+      project={{ ...project, members }}
       staff={staff}
       canManage={can(CAPABILITIES.PROJECTS_EDIT)}
       disabled={busy || draft.state === "saving"}
@@ -457,11 +394,14 @@ export function ProjectEditor({
           {header}
           <FormColumns
             aside={
-              project.isMember ? (
-                <MyQueue projectId={project.id}>{statusPanel}</MyQueue>
-              ) : (
-                statusPanel
-              )
+              <>
+                {project.isMember ? (
+                  <MyQueue projectId={project.id}>{statusPanel}</MyQueue>
+                ) : (
+                  statusPanel
+                )}
+                <ProjectProperties {...properties} stacked />
+              </>
             }
             index={[
               ...groups.flatMap(({ anchor, title, fields }) =>
@@ -486,32 +426,6 @@ export function ProjectEditor({
           >
             {draft.error && <ContextualError message={draft.error} onRetry={() => draft.save()} />}
             {error && <ContextualError message={error} />}
-            {project.canEdit && (
-              <div className="space-y-2">
-                <Label htmlFor="project-edit-name" required>
-                  {t("projectNameLabel")}
-                </Label>
-                <Input
-                  id="project-edit-name"
-                  aria-required
-                  value={name}
-                  maxLength={200}
-                  disabled={busy}
-                  aria-invalid={nameError || nameMissing ? true : undefined}
-                  aria-describedby={nameMissing ? "project-edit-name-error" : undefined}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setNameError(null);
-                    setNameMissing(false);
-                  }}
-                  onBlur={() => void saveName()}
-                />
-                {nameMissing && (
-                  <FieldError id="project-edit-name-error">{t("fieldRequired")}</FieldError>
-                )}
-                {nameError && <ContextualError message={nameError} onRetry={() => saveName()} />}
-              </div>
-            )}
             {groups.map(({ section, fields, anchor, title }) => {
               const description = section?.description && pickText(section.description, language);
               const body = (
@@ -593,7 +507,7 @@ export function ProjectEditor({
                 )
               }
             >
-              <ul className="divide-y divide-border/60">
+              <ul className="divide-y divide-border">
                 {members
                   .filter((member) => member.status !== "declined")
                   .map((member) => (
@@ -698,45 +612,7 @@ export function ProjectEditor({
               onChange={setChallenges}
               staff={staff}
               anchor="project-challenges"
-            >
-              {editing && (
-                <div className="space-y-2 pt-3">
-                  <Label htmlFor="project-timing" required>
-                    {t("workGroupTiming")}
-                  </Label>
-                  <Select
-                    value={timing}
-                    onValueChange={(value) =>
-                      void saveTiming(value as NativeProject["presentationTimingPreference"])
-                    }
-                    disabled={busy || !project.canEdit}
-                  >
-                    <SelectTrigger id="project-timing" aria-required className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="no_preference">{t("workGroupTimingNone")}</SelectItem>
-                      <SelectItem value="early">{t("workGroupTimingEarly")}</SelectItem>
-                      <SelectItem value="middle">{t("workGroupTimingMiddle")}</SelectItem>
-                      <SelectItem value="late">{t("workGroupTimingLate")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </ProjectChallenges>
-            {staff && project.canEdit && (
-              <div className="space-y-2">
-                <Label htmlFor="staff-project-repo">{t("projectGithubUrlField")}</Label>
-                <Input
-                  id="staff-project-repo"
-                  type="url"
-                  value={repoUrl}
-                  disabled={busy}
-                  onChange={(event) => setRepoUrl(event.target.value)}
-                  onBlur={() => void saveRepoUrl()}
-                />
-              </div>
-            )}
+            />
             {!staff && project.isMember && (
               <GithubLink projectId={project.id} variant="plain" locked={status === "submitted"} />
             )}
@@ -759,6 +635,7 @@ export function ProjectEditor({
           showQueue
           header={header}
           status={statusPanel}
+          properties={<ProjectProperties {...properties} />}
           asideExtra={
             !staff && project.isMember ? (
               <GithubLink projectId={project.id} variant="aside" locked={status === "submitted"} />
@@ -788,7 +665,6 @@ export function ProjectEditor({
           }
           project={{
             ...project,
-            name,
             submissionStatus: status,
             responses: draft.values,
             members,

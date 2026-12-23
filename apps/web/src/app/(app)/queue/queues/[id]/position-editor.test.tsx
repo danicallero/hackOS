@@ -6,6 +6,15 @@ import { PositionEditor } from "./position-editor";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const dom = setupReactRoot();
 const moved = vi.fn<(position: number) => Promise<void>>();
 
@@ -42,13 +51,13 @@ it("explains an impossible position and returns the focus on Escape (H30)", asyn
   await press("0{Enter}");
   expect(moved).not.toHaveBeenCalled();
   expect(field().getAttribute("aria-invalid")).toBe("true");
-  expect(dom.container.querySelector("[role=alert]")?.textContent).toBe("wholeNumberRequired");
+  expect(document.querySelector("[role=alert]")?.textContent).toBe("wholeNumberRequired");
   await press("{Escape}");
   expect(document.activeElement).toBe(button());
-  expect(button()?.getAttribute("aria-label")).toBe("editScheduleFieldAria: #2");
+  expect(button()?.textContent).toBe("editScheduleFieldAria: #2");
 });
 
-it("moves only on Enter, then returns the focus to the button (H30)", async () => {
+it("does not move on leaving the field; Enter moves, then returns the focus to the button (H30)", async () => {
   await press("4");
   await act(async () => user.click(document.body));
   expect(moved).not.toHaveBeenCalled();
@@ -57,4 +66,18 @@ it("moves only on Enter, then returns the focus to the button (H30)", async () =
   await press("{Enter}");
   expect(moved).toHaveBeenCalledExactlyOnceWith(4);
   await vi.waitFor(() => expect(document.activeElement).toBe(button()));
+});
+
+it("saves and cancels with the buttons a number keypad has no key for (H30)", async () => {
+  const press = (label: string) =>
+    act(async () => user.click(dom.container.querySelector(`button[aria-label="${label}"]`)!));
+  await act(async () => user.keyboard("4"));
+  await press("cancelEditing");
+  expect(moved).not.toHaveBeenCalled();
+  expect(button()?.textContent).toBe("editScheduleFieldAria: #2");
+  await act(async () => user.click(button()!));
+  await act(async () => user.clear(field()));
+  await act(async () => user.keyboard("5"));
+  await press("saveChanges");
+  expect(moved).toHaveBeenCalledExactlyOnceWith(5);
 });

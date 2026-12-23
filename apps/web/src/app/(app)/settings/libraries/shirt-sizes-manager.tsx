@@ -111,7 +111,7 @@ export function ShirtSizesManager() {
             items={shirtSizeFields.fields.map((f) => f.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="divide-y divide-border/60 border-y border-border/60">
+            <div className="divide-y divide-border border-y border-border">
               {shirtSizeFields.fields.map((item, index) => (
                 <SortableItem key={item.id} id={item.id}>
                   {({ attributes, listeners }) => (

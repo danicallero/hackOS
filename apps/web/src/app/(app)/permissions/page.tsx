@@ -168,7 +168,7 @@ function PermissionsPageContent() {
       ) : deletedRoles.length === 0 ? (
         <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y">
+        <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (
             <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
               <span className="truncate type-label">{r.name}</span>
@@ -202,7 +202,7 @@ function PermissionsPageContent() {
           <UnderlineNav
             label={t("rolesTitle")}
             items={[
-              navItem("roles", t("rolesTitle")),
+              navItem("roles", t("rolesActiveView")),
               navItem("rules", t("grantRulesTitle")),
               navItem("deleted", t("deletedRolesView")),
             ]}
@@ -234,22 +234,14 @@ function PermissionsPageContent() {
       <SidePanelEditor
         open={createOpen}
         pending={form.formState.isSubmitting}
+        dirty={form.formState.isDirty}
         onOpenChange={setCreateOpen}
         icon={KeyIcon}
         title={t("createRole")}
         footer={
-          <>
-            <Button
-              variant="outline"
-              disabled={form.formState.isSubmitting}
-              onClick={() => setCreateOpen(false)}
-            >
-              {t("cancel")}
-            </Button>
-            <SubmitButton form="create-role-form" pending={form.formState.isSubmitting}>
-              {t("createRole")}
-            </SubmitButton>
-          </>
+          <SubmitButton form="create-role-form" pending={form.formState.isSubmitting}>
+            {t("createRole")}
+          </SubmitButton>
         }
       >
         <Form {...form}>

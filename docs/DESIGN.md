@@ -142,61 +142,20 @@ canonical runtime JSON and must be edited directly. The four namespaces are
 `common.json`, `web.json`, `mobile.json`, and `email.json`; `check-copy.mjs`
 validates their locale coverage and copy rules.
 
-Which word names each thing is in `/design-system`, Writing.
+How to write is in `/design-system`: Writing (voice, words, errors, empty
+places, confirmations, numbers, dates and people), `button#writing` for what a
+button says and Messages for which message to use. Read them with
+`pnpm design-system writing messages button`. Each entry also says what its own
+text needs.
 
-Writing rules:
+Three rules have no page there:
 
-1. Titles name the object or task.
-   Do not add an eyebrow that repeats the title or labels an obvious preview.
-   Keep a short label when it distinguishes a real state or identifies a metric;
-   use normal capitalization and spacing rather than all caps or tracking.
-2. Buttons use a verb + concrete object where ambiguity exists.
-3. Descriptions explain only risk, consequence, policy, or an unfamiliar
-   state.
-   Toast headings name the action/event in two or three words (for example,
-   “Añadir reto”). Use a single line for simple actions, confirmations and brief
-   errors. Reserve title + expanded body for long messages or specific failures
-   needing an explanation, and define a contextual heading for long
-   feedback in all three languages. Never use a generic failure as a substitute
-   for reviewing the operation's copy.
-4. Placeholders contain examples, not instructions.
-5. Avoid "below", "navigate", "manage", "seamlessly", "get started", and
-   enumerations of visible content.
-6. Never expose story numbers, capability keys, API concepts, or internal
-   state names to ordinary users. Capability-denied states say "Ask the
-   organization for access to …", not the capability key.
-7. A count earns its place only when it changes what the reader does: progress
-   against a quota ("1 of 3"), pending items that need action (including tab and
-   filter counts), or the size of a result while a search or filter is active.
-   Never total the rows of a short list already on screen; the size of a
-   paginated population organizers track stays under the page title. A count is
-   a chip, not a sentence.
-8. Preserve deliberate brand personality when it is specific and human — the
-   cookie notice's political/Ursula joke is explicitly retained (localized and
-   tokenized, but not sanitized).
-
-Calibration examples:
-
-| Instead of | Write / do |
-| --- | --- |
-| "Sign in to hackOS." | Omit — title and fields suffice |
-| "Venue preview", "Pass preview" above an obvious configuration preview | Omit the eyebrow; retain labels that distinguish front/back or real/draft state |
-| "Upload a standard logo and, optionally, an alternate logo…" above upload buttons | Omit; the upload buttons and fallback hint explain the choice |
-| "No applications yet" + "This user hasn’t started any application form" | Keep only the empty-state title |
-| "Choose a mode" below "Display mode" | Keep a screen-reader legend; omit the repeated visible heading |
-| "Create rooms in Administration to start building queue views." | Empty state "No rooms yet" + **Create room** |
-| "The accreditation scan capability is required." | "Ask the organization for access to accreditation." |
-| "H19: lets each participant create…" | "Participants can create their own projects." |
-| Generic "Pending" on an offline scan | "Saved on this device" |
-| "Nothing to show" | Contextual: "No users", "No applications", "No results" |
-| "Turn off" on mandatory queue alerts | Locked "Always on" row |
-| "Waiting room (2)", "Teams in queue: 4" as headings | Title plus a `CountChip` |
-| "Showing the first 511, refine your search" under a list title | Pagination footer "1–50 of 574" |
-| "Notes about this user…" as the placeholder of a field labelled Notes | No placeholder; placeholders only give an example |
-| "Use these when the participant does not want a Wallet pass" under a QR section | Omit; the section title says what it is |
-| "No passes yet" + "No meal or workshop passes scanned" | Keep only the empty-state title |
-| A danger zone line repeating the confirmation's consequence | The consequence lives only in the `AlertModal` |
-| An API message shown as the error text ("At most 500 slots…") | A translated cause; no Retry for a 4xx (R038) |
+- The cookie notice keeps its political joke on purpose. It is translated, never
+  softened.
+- An API message is never shown as the error text. Translate the cause, and offer
+  no Retry for a 4xx (R038).
+- The consequence of a dangerous action is said once, in its `AlertModal`, not
+  also beside the button.
 
 ### Event time
 

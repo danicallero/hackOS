@@ -71,14 +71,9 @@ export function SendEmailPanel() {
         title={t("sendEmail")}
         icon={EnvelopeSimpleIcon}
         footer={
-          <>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={formId} pending={pending}>
-              {t("sendEmail")}
-            </SubmitButton>
-          </>
+          <SubmitButton form={formId} pending={pending}>
+            {t("sendEmail")}
+          </SubmitButton>
         }
       >
         <form

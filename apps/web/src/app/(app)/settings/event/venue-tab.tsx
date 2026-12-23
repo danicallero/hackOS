@@ -8,6 +8,7 @@ import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { Input } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
@@ -55,7 +56,7 @@ function VenuePreview({
   const hasPin = lat !== null && lon !== null;
 
   return (
-    <div className="rounded-surface border bg-card p-4">
+    <Surface padding="compact">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -78,7 +79,7 @@ function VenuePreview({
           </a>
         )}
       </div>
-    </div>
+    </Surface>
   );
 }
 

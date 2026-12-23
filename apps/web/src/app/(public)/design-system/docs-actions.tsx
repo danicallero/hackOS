@@ -340,6 +340,20 @@ function GlyphGuideline({ rare }: { rare?: boolean }) {
   );
 }
 
+function GlyphSize({ byHand = false }: { byHand?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <>
+      <IconButton label={t("addAction")} variant="outline">
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton label={t("deleteAction")} variant="outline">
+        <TrashIcon aria-hidden="true" className={byHand ? "size-6" : undefined} />
+      </IconButton>
+    </>
+  );
+}
+
 export const ICON_BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocIconButtonPurpose",
   usage: "dsDocIconButtonUsage",
@@ -413,6 +427,12 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
       why: "dsIconButtonRuleKnownWhy",
       do: { text: "dsDocIconButtonDo1", demo: <GlyphGuideline /> },
       dont: { text: "dsDocIconButtonDont1", demo: <GlyphGuideline rare /> },
+    },
+    {
+      rule: "dsRuleIconButtonSize",
+      why: "dsRuleIconButtonSizeWhy",
+      do: { text: "dsRuleIconButtonSizeDo", demo: <GlyphSize /> },
+      dont: { text: "dsRuleIconButtonSizeDont", demo: <GlyphSize byHand /> },
     },
     ICON_MAIN_ACTION,
     ...ICON_RULES,

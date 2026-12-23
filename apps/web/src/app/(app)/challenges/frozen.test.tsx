@@ -121,10 +121,57 @@ describe("the challenge editor for a representative (H44, H45, H46)", () => {
     expect(tabs()).toContain("winnersTabLabel");
   });
 
+  const property = (label: string) =>
+    [...container.querySelectorAll("dt")].find((dt) => dt.textContent?.startsWith(label))
+      ?.nextElementSibling;
+
   it("explains the reveal instead of showing publication controls it cannot use", async () => {
-    search = new URLSearchParams("tab=publish");
     await render("hidden");
-    expect(container.textContent).toContain("challengeRevealedByOrganisation");
-    expect(container.querySelector("#challenge-publication")).toBeNull();
+    expect(property("publishAtLabel")?.textContent).toBe("challengeRevealedByOrganisation");
+    expect(property("colVisibility")).toBeUndefined();
+    expect(property("mandatoryChallengeProperty")).toBeUndefined();
+  });
+
+  it("freezes the title with the rest of the published text", async () => {
+    await render("hidden");
+    expect(property("titleLabel")?.querySelector("button")).not.toBeNull();
+    await render("visible");
+    expect(property("titleLabel")?.querySelector("button")).toBeNull();
+  });
+});
+
+describe("the challenge editor for staff (H44, H45)", () => {
+  const press = (label: string, scope: ParentNode = document) =>
+    act(async () =>
+      [...scope.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => b.textContent === label || b.getAttribute("aria-label") === label)
+        ?.click(),
+    );
+
+  it("asks before entering every project, and sends only that", async () => {
+    vi.mocked(api.patch).mockResolvedValue({});
+    await render("hidden", true);
+    await press("mandatoryChallengeProperty: booleanNo");
+    expect(api.patch).not.toHaveBeenCalled();
+    const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
+    expect(dialog.textContent).toContain("hintMandatoryChallenge");
+    await press("mandatoryOnAction", dialog);
+    expect(api.patch).toHaveBeenCalledWith("/api/challenges/1", { mandatory: true });
+  });
+
+  it("keeps the notes being written when the record is read again", async () => {
+    await render("hidden", true);
+    const notes = () => container.querySelector("#challenge-observations") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        notes(),
+        "Half a note",
+      );
+      notes().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(saveBar()).not.toBeNull();
+    // A new object, as after saving a property.
+    await render("hidden", true);
+    expect(notes().value).toBe("Half a note");
   });
 });

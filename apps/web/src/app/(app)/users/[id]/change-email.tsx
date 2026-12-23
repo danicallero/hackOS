@@ -47,8 +47,9 @@ export function useChangeEmail(
     }
   }
 
-  if (!canWrite || !user) return { menuItem: null, dialog: null };
+  if (!canWrite || !user) return { open: null, menuItem: null, dialog: null };
   return {
+    open: () => setOpen(true),
     menuItem: (
       <DropdownMenuItem onSelect={() => setOpen(true)}>
         <EnvelopeSimpleIcon aria-hidden="true" />

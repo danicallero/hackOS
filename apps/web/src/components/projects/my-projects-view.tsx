@@ -132,7 +132,7 @@ export function MyProjectsView() {
       )}
       {invites.length > 0 && (
         <PageSection prominent title={t("pendingInvitesTitle")}>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {invites.map((invite) => (
               <li
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -182,14 +182,9 @@ export function MyProjectsView() {
         onOpenChange={setOpen}
         title={t("createMyProjectCta")}
         footer={
-          <>
-            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="submit" form="create-project" loading={busy}>
-              {t("createMyProjectCta")}
-            </Button>
-          </>
+          <Button type="submit" form="create-project" loading={busy}>
+            {t("createMyProjectCta")}
+          </Button>
         }
       >
         <form id="create-project" onSubmit={create} className="space-y-2" noValidate>

@@ -9,7 +9,7 @@ import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -412,7 +412,7 @@ function DoorCapacity({
     >
       <PopoverTrigger asChild>
         <IconButton variant="ghost" size="icon-xs" label={t("roomCapacityChange")}>
-          <PencilIcon aria-hidden="true" />
+          <PencilSimpleIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" aria-label={t("roomCapacityChange")} className="w-56 space-y-3">
@@ -480,7 +480,7 @@ function QueueList({
       {entries.length === 0 ? (
         <EmptyState inline art={numbered ? "people" : "hand"} title={t("judgingNoTeams")} />
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {entries.map((entry, index) => {
             const meta = renderMeta?.(entry);
             return (

@@ -90,7 +90,7 @@ export function AlertModal({
           data-slot="alert-dialog-content"
           className={cn(
             overlayVariants({ elevation: "modal" }),
-            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
+            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border sm:max-w-(--modal-width-md)",
           )}
         >
           <div

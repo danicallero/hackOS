@@ -47,7 +47,7 @@ export function GuestSpeakersField({
             variant="ghost"
             onClick={() => onChange(value.filter((x) => x !== guest))}
           >
-            <TrashIcon aria-hidden="true" className="size-4" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </Row>
       ))}

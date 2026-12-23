@@ -9,6 +9,7 @@ import { StatisticsScopeFilterMenu } from "@/components/statistics/statistics-sc
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { LinkButton } from "@/components/ui/link-button";
+import { Surface } from "@/components/ui/surface";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
@@ -119,7 +120,7 @@ export function StatisticsExportPanel({
           </h3>
         </div>
         {scopes.length > 0 && (
-          <div className="relative max-h-52 overflow-y-auto rounded-control border border-border bg-muted/20 p-3">
+          <Surface padding="compact" className="relative max-h-52 overflow-y-auto">
             <StatisticsScopeFilterMenu
               scopes={scopes}
               selectedScopeKeys={selectedScopes}
@@ -134,7 +135,7 @@ export function StatisticsExportPanel({
               className="w-full items-start"
               chipsClassName="flex flex-wrap gap-2"
             />
-          </div>
+          </Surface>
         )}
         <p className="type-meta" role="status" aria-live="polite">
           {t("statisticsScopesSelected", { count: selectedScopes.length })}

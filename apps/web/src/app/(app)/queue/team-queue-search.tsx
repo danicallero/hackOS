@@ -218,7 +218,7 @@ export function TeamQueueSearch({
       <div className="flex items-start justify-between gap-3">
         <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
         <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>
-          <XIcon aria-hidden="true" className="size-4" />
+          <XIcon aria-hidden="true" />
         </IconButton>
       </div>
 

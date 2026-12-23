@@ -9,7 +9,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useRef, useState } from "react";
 import { exportAnswers } from "@/components/applications/answers-export";
 import {
@@ -758,7 +758,7 @@ export function ReviewModal({
               </DropdownMenuItem>
               {showEditAction && !editing && (
                 <DropdownMenuItem onSelect={startEdit}>
-                  <PencilIcon aria-hidden="true" />
+                  <PencilSimpleIcon aria-hidden="true" />
                   {t("editAnswers")}
                 </DropdownMenuItem>
               )}

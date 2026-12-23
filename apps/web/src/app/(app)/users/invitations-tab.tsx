@@ -382,6 +382,7 @@ export function InvitationsScreen({
         icon={selected?.source === "email" ? EnvelopeSimpleIcon : LinkIcon}
         title={selected?.source === "email" ? labelOf(selected) : t("inviteLink")}
         className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
+        cancel={false}
         footer={
           selected && confirmingExpire === rowKey(selected) ? (
             <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-3">

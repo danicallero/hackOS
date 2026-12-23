@@ -33,7 +33,7 @@ import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { allowedViews, COMPANY_VIEWS, resolveView } from "@/lib/object-views";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan, useMe, useSessionContext } from "@/lib/session";
-import { toast } from "@/lib/toast";
+import { showErrorToast, toast } from "@/lib/toast";
 import { StandsView } from "../company-tags/stands-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
 import { CreateEnterpriseModal } from "./create-enterprise-modal";
@@ -196,6 +196,22 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       setBulkBusy(visible ? "show" : "hide");
       try {
         await api.post("/api/enterprises/visibility", { ids, visible });
+        const target = visible ? "visible" : "hidden";
+        const selected = enterprises.filter((enterprise) => ids.includes(enterprise.id));
+        const changed = selected.filter((enterprise) => enterprise.visibility !== target);
+        // Either change clears a scheduled publication, which this call cannot give back.
+        const reversible =
+          changed.length > 0 && selected.every((enterprise) => !enterprise.available_from);
+        const restore = () =>
+          api
+            .post("/api/enterprises/visibility", {
+              ids: changed.map((enterprise) => enterprise.id),
+              visible: !visible,
+            })
+            .then(
+              () => load(),
+              (err) => showErrorToast(err, t("toastCompanyVisibility")),
+            );
         toast.success(
           visible
             ? ids.length === 1
@@ -204,7 +220,10 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             : ids.length === 1
               ? t("hidEnterpriseOne", { count: ids.length })
               : t("hidEnterpriseOther", { count: ids.length }),
-          { compactTitle: t("toastCompanyVisibility") },
+          {
+            compactTitle: t("toastCompanyVisibility"),
+            undo: reversible ? () => void restore() : undefined,
+          },
         );
         load();
         return true;
@@ -218,7 +237,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         setBulkBusy(null);
       }
     },
-    [load, t],
+    [enterprises, load, t],
   );
   const bulkVisibility = async (visible: boolean) => {
     if (await setVisibility([...selectedIds].map(Number), visible)) setSelectedIds(new Set());

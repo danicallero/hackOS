@@ -474,6 +474,30 @@ function DateTimeDemo() {
   );
 }
 
+function ClosingDate({ named }: { named: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Field label={t("colCloses")}>
+      {(field) => (
+        <Held initial="">
+          {(value, setValue) => (
+            <DateTimeInput
+              {...field}
+              value={value}
+              onChange={setValue}
+              nullOption={
+                named
+                  ? { label: t("neverCloses"), defaultValue: () => "2027-02-14T18:00" }
+                  : undefined
+              }
+            />
+          )}
+        </Held>
+      )}
+    </Field>
+  );
+}
+
 function DateTimePlayground({ values }: { values: PlaygroundValues }) {
   const { t } = useLocale();
   const type = values.type as "date" | "datetime-local";
@@ -601,6 +625,14 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     booleanProp("disabled", "dsPropDateTimeInputDisabled"),
     ARIA_REQUIRED,
     ...FIELD_ID_PROPS,
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleDateNone",
+      why: "dsRuleDateNoneWhy",
+      do: { text: "dsRuleDateNoneDo", demo: <ClosingDate named /> },
+      dont: { text: "dsRuleDateNoneDont", demo: <ClosingDate named={false} /> },
+    },
   ],
   related: ["input", "timezone-picker", "label"],
 };
@@ -1575,8 +1607,10 @@ function ErrorPlace({ onTop = false }: { onTop?: boolean }) {
   return (
     <div className="w-full space-y-4 pb-3">
       {onTop && <ContextualError message={t("invalidEmail")} />}
-      <Field label={t("name")}>{(field) => <Input {...field} defaultValue="Ada Lovelace" />}</Field>
-      <Field label={t("email")} error={onTop ? undefined : t("invalidEmail")}>
+      <Field label={t("name")} required>
+        {(field) => <Input {...field} defaultValue="Ada Lovelace" />}
+      </Field>
+      <Field label={t("email")} required error={onTop ? undefined : t("invalidEmail")}>
         {(field) => <Input {...field} type="email" aria-invalid={!onTop} defaultValue="ada@" />}
       </Field>
     </div>

@@ -146,7 +146,7 @@ export function ProjectImagesField({
           >
             <PlainButton
               type="button"
-              className="focus-visible:ring-ring size-full cursor-zoom-in focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-inset size-full cursor-zoom-in"
               aria-label={photo.fileName}
               onClick={() => setViewing(index)}
             >
@@ -169,7 +169,7 @@ export function ProjectImagesField({
                   onChange(value.filter((key) => key !== photo.objectKey));
                 }}
               >
-                <TrashIcon aria-hidden="true" className="size-4" />
+                <TrashIcon aria-hidden="true" />
               </IconButton>
             )}
           </figure>
@@ -186,7 +186,7 @@ export function ProjectImagesField({
             aria-label={t("addPhotos")}
             title={t("addPhotos")}
             onClick={() => inputRef.current?.click()}
-            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-inset flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors disabled:opacity-60"
           >
             {uploading ? (
               <Spinner className="size-5" />

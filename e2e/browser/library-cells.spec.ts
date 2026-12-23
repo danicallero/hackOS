@@ -38,7 +38,7 @@ test("a catalogue name is edited, explained, undone and guarded in its cell", as
   await field.fill("Alpha One");
   await field.press("Tab");
   await expect(cell("Alpha One")).toBeVisible();
-  await cell("Beta").press("Enter");
+  await expect(field).toHaveValue("Beta");
   await field.fill("Beta Two");
   await field.press("Enter");
   await expect(cell("Beta Two")).toBeFocused();

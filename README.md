@@ -177,6 +177,7 @@ pnpm typecheck                        # API, web and mobile
 
 pnpm lint                             # Biome and repository guards
 pnpm design-system [entry…]            # print /design-system, the interface docs, as text
+pnpm design-system --search <text>     # list the entries that mention a text (in English)
 pnpm check:patterns                   # UI pattern guard
 pnpm check:architecture               # import cycles and layer order
 pnpm check:mocks                      # test mocks that point at missing files

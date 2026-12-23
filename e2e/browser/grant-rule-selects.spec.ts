@@ -45,7 +45,9 @@ for (const width of [390, 1440]) {
 
     const dialogElement = await dialog.elementHandle();
     async function choose(label: string, name: string, keyboard = false) {
-      const trigger = dialog.getByRole("combobox", { name: label, exact: true });
+      const trigger = dialog.getByRole("combobox", {
+        name: new RegExp(`^${label}(?: \\(Required\\))?$`),
+      });
       const triggerElement = await trigger.elementHandle();
       const before = await triggerElement?.boundingBox();
       if (keyboard) {

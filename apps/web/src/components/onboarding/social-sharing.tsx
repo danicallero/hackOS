@@ -1022,7 +1022,7 @@ export function SocialSharing({
   const figureEl = (
     <figure
       className={cn(
-        "w-full overflow-hidden rounded-surface border",
+        "w-full overflow-hidden rounded-frame border",
         // docs/ui-standard.md §1: nothing is centred; only the guided step's column centres its pass.
         guided && "mx-auto",
         format === "square" && "max-w-sm",

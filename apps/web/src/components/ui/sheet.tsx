@@ -24,6 +24,10 @@ function SheetTrigger({
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
 }
 
+function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>) {
+  return <SheetPrimitive.Close data-slot="sheet-dismiss" {...props} />
+}
+
 function SheetPortal({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
@@ -83,7 +87,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed z-overlay flex flex-col gap-4 border-border/60 bg-popover shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
+          "fixed z-overlay flex flex-col gap-4 border-border bg-popover shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
           side === "right" &&
             "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&
@@ -133,7 +137,7 @@ function SheetTitle({
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-semibold text-foreground", className)}
+      className={cn("type-section-title text-foreground", className)}
       {...props}
     />
   )
@@ -154,6 +158,7 @@ function SheetDescription({
 
 export {
   Sheet,
+  SheetClose,
   SheetTrigger,
   SheetContent,
   SheetHeader,

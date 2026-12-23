@@ -75,7 +75,7 @@ export function ScheduleExportDialog({
           <label
             key={id}
             htmlFor={`export-col-${id}`}
-            className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-muted/50"
+            className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-row-hover"
           >
             <Checkbox
               id={`export-col-${id}`}

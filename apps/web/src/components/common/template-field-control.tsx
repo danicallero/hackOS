@@ -22,6 +22,7 @@ import {
 } from "@/components/common/project-images-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -528,9 +529,9 @@ export function TemplateFieldControl({
       )}
       {control}
       {helpText && (
-        <p id={helpId} className="type-meta">
+        <Hint id={helpId}>
           <LinkifiedText text={helpText} />
-        </p>
+        </Hint>
       )}
       {limit != null && <CharacterCount id={countId} value={text} max={limit} />}
       {shownError && <FieldError id={errorId}>{shownError}</FieldError>}

@@ -9,6 +9,7 @@ import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
 import { SkeletonRegion } from "@/components/common/skeletons";
 import { WalletButtons, type WalletPurpose } from "@/components/common/wallet-buttons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Surface } from "@/components/ui/surface";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
@@ -45,14 +46,14 @@ export function WalletSection() {
 
 function SkeletonPass() {
   return (
-    <div className="rounded-surface border bg-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+    <Surface className="flex min-w-0 flex-col gap-4">
       <div className="type-subheading">
         <Skeleton className="h-[1lh] w-32" />
       </div>
       <div className="flex justify-center">
         <SkeletonQrCode />
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -68,10 +69,7 @@ function Pass({
   const { t } = useLocale();
   const title = purpose === "ticket" ? t("entranceTicket") : t("badge");
   return (
-    <section
-      aria-label={title}
-      className="rounded-surface border bg-card flex min-w-0 flex-col gap-4 p-4 sm:p-5"
-    >
+    <Surface as="section" aria-label={title} className="flex min-w-0 flex-col gap-4">
       <h3 className="type-subheading flex items-center gap-2">
         <Icon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
         {title}
@@ -96,6 +94,6 @@ function Pass({
           description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
         />
       )}
-    </section>
+    </Surface>
   );
 }

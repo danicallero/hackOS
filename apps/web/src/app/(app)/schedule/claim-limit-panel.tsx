@@ -1,14 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   confirmDiscardUnsavedChanges,
   useUnsavedChangesGuard,
@@ -119,14 +117,9 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
       title={t("slotClaimLimit")}
       fitContent
       footer={
-        <>
-          <Button variant="outline" disabled={saving} onClick={() => void requestClose()}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton pending={saving} disabled={!dirty} onClick={() => void save()}>
-            {t("save")}
-          </SubmitButton>
-        </>
+        <SubmitButton pending={saving} disabled={!dirty} onClick={() => void save()}>
+          {t("save")}
+        </SubmitButton>
       }
     >
       {loadError && !saved ? (
@@ -136,72 +129,54 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           <SkeletonForm fields={3} />
         </SkeletonRegion>
       ) : (
-        <div className="grid grid-cols-[minmax(0,max-content)_5rem] items-center gap-x-4 gap-y-2">
-          <Label htmlFor="slot-claim-limit" required>
-            {t("slotClaimLimitPerCompany")}
-          </Label>
-          <Input
-            id="slot-claim-limit"
-            aria-required
-            type="number"
-            min={1}
-            max={50}
-            value={limit}
-            aria-invalid={!validLimit(limit)}
-            aria-describedby={validLimit(limit) ? undefined : "slot-claim-limit-error"}
-            onChange={(e) => setLimit(e.target.value)}
-          />
-          {!validLimit(limit) && (
-            <FieldError id="slot-claim-limit-error" className="col-span-2">
-              {t("timingRangeError", { min: 1, max: 50 })}
-            </FieldError>
-          )}
+        <div className="space-y-(--page-section-gap)">
+          <RowGroup>
+            <FieldRow
+              id="slot-claim-limit"
+              label={t("slotClaimLimitPerCompany")}
+              required
+              error={validLimit(limit) ? undefined : t("timingRangeError", { min: 1, max: 50 })}
+            >
+              <Input
+                id="slot-claim-limit"
+                type="number"
+                min={1}
+                max={50}
+                value={limit}
+                className="w-20"
+                onChange={(e) => setLimit(e.target.value)}
+              />
+            </FieldRow>
+          </RowGroup>
           {saved.companies.length > 0 && (
-            <>
-              <h3
-                id="slot-claim-limit-companies"
-                className="type-label col-span-2 pt-(--space-related)"
-              >
-                {t("slotClaimLimitByCompany")}
-              </h3>
-              <ul
-                aria-labelledby="slot-claim-limit-companies"
-                className="col-span-2 grid grid-cols-subgrid gap-y-2"
-              >
-                {saved.companies.map((company) => {
-                  const raw = companyLimits[company.id] ?? "";
-                  const invalid = raw.trim() !== "" && !validLimit(raw);
-                  return (
-                    <li key={company.id} className="col-span-2 grid grid-cols-subgrid items-center">
-                      <Label
-                        htmlFor={`company-limit-${company.id}`}
-                        className="min-w-0 truncate font-normal"
-                      >
-                        {company.name}
-                      </Label>
-                      <Input
-                        id={`company-limit-${company.id}`}
-                        type="number"
-                        min={1}
-                        max={50}
-                        placeholder={limit}
-                        value={raw}
-                        aria-invalid={invalid}
-                        aria-describedby={invalid ? `company-limit-${company.id}-error` : undefined}
-                        onChange={(e) =>
-                          setCompanyLimits((all) => ({ ...all, [company.id]: e.target.value }))
-                        }
-                      />
-                      {invalid && (
-                        <FieldError id={`company-limit-${company.id}-error`} className="col-span-2">
-                          {t("timingRangeError", { min: 1, max: 50 })}
-                        </FieldError>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+            <RowGroup title={t("slotClaimLimitByCompany")}>
+              {saved.companies.map((company) => {
+                const id = `company-limit-${company.id}`;
+                const raw = companyLimits[company.id] ?? "";
+                const invalid = raw.trim() !== "" && !validLimit(raw);
+                return (
+                  <FieldRow
+                    key={company.id}
+                    id={id}
+                    label={company.name}
+                    error={invalid ? t("timingRangeError", { min: 1, max: 50 }) : undefined}
+                  >
+                    <Input
+                      id={id}
+                      type="number"
+                      min={1}
+                      max={50}
+                      placeholder={limit}
+                      value={raw}
+                      className="w-20"
+                      onChange={(e) =>
+                        setCompanyLimits((all) => ({ ...all, [company.id]: e.target.value }))
+                      }
+                    />
+                  </FieldRow>
+                );
+              })}
+            </RowGroup>
           )}
         </div>
       )}

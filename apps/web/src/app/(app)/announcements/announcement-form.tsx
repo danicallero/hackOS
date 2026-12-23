@@ -24,7 +24,6 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { useFormTranslation } from "@/components/common/translation-review";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
@@ -276,27 +275,20 @@ export function AnnouncementFormModal({
   return (
     <SidePanelEditor
       size="wide"
-      openHeader
       open={open}
       pending={pending}
       onOpenChange={onOpenChange}
       title={title}
       icon={MegaphoneIcon}
+      footerNote={
+        <p aria-live="polite" className={cn(destinationProblem && "text-destructive")}>
+          {destinationText}
+        </p>
+      }
       footer={
-        <>
-          <p
-            aria-live="polite"
-            className={cn("w-full text-sm text-pretty", destinationProblem && "text-destructive")}
-          >
-            {destinationText}
-          </p>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton pending={pending} onClick={submit}>
-            {submitLabel}
-          </SubmitButton>
-        </>
+        <SubmitButton pending={pending} onClick={submit}>
+          {submitLabel}
+        </SubmitButton>
       }
     >
       <div className="space-y-(--page-section-gap)">

@@ -166,7 +166,7 @@ export function MultiSelect({
                         onClick={() => toggle(v)}
                         className="text-muted-foreground hover:text-foreground pointer-events-auto rounded-full"
                       >
-                        <XIcon aria-hidden="true" className="size-3" />
+                        <XIcon aria-hidden="true" />
                       </IconButton>
                     </span>
                   ))}

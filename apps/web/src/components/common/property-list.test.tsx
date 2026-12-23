@@ -267,6 +267,18 @@ describe("PropertyList (H55 T2)", () => {
     expect(dom.container.querySelector("dl")?.textContent).toBe("ShirtSBadgeB-1");
   });
 
+  it("says a read-only value is missing, but not while it loads", async () => {
+    await act(async () =>
+      dom.root.render(
+        <PropertyList title="Details">
+          <Property label="Badge">{null}</Property>
+          <Property label="Diet">{undefined}</Property>
+        </PropertyList>,
+      ),
+    );
+    expect(dom.container.querySelector("dl")?.textContent).toBe("BadgenotSetDiet");
+  });
+
   it("keeps a row's state when a row appears above it", async () => {
     const render = (badge: boolean) =>
       act(async () =>

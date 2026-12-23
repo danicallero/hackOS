@@ -2,6 +2,7 @@
 
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { LinkButton } from "@/components/ui/link-button";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
@@ -51,7 +52,7 @@ export function SponsorGrid({
         return (
           <li
             key={sponsor.enterpriseId}
-            className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
+            className={cn(boxed && surfaceVariants({ padding: "none" }))}
           >
             {signedIn ? (
               <LinkButton

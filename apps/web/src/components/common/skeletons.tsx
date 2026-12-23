@@ -81,9 +81,7 @@ export function SkeletonRows({
   className?: string;
 }) {
   return (
-    <div
-      className={cn("divide-y divide-border/60", framed && "border-y border-border/60", className)}
-    >
+    <div className={cn("divide-y divide-border", framed && "border-y border-border", className)}>
       {keys("row", rows).map((key) => (
         <div
           key={key}

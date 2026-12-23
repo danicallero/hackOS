@@ -115,7 +115,7 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   const manager = page.getByRole("region", { name: /Library/ });
   await manager.getByRole("checkbox", { name: "Select: React.js", exact: true }).check();
   await manager.getByRole("checkbox", { name: "Select: Rust", exact: true }).check();
-  await manager.getByRole("combobox", { name: "Keep this value", exact: true }).click();
+  await manager.getByRole("combobox", { name: "Keep this value (Required)", exact: true }).click();
   await page.getByRole("option", { name: "Postgres", exact: true }).click();
   await manager.getByRole("button", { name: "Merge values", exact: true }).click();
   await expect(manager.getByRole("textbox", { name: "Rename: React.js", exact: true })).toHaveCount(

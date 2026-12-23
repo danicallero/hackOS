@@ -147,7 +147,7 @@ export function PersonMobileRow({
     <div
       className={cn(
         "relative min-w-0 space-y-2 px-2 py-3 transition-colors",
-        href && "hover:bg-muted/50 has-[a:active]:bg-muted",
+        href && "hover:bg-row-hover has-[a:active]:bg-muted",
       )}
     >
       <div className="flex items-start justify-between gap-3">

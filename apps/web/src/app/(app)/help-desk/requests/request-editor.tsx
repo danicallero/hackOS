@@ -34,17 +34,11 @@ export function RequestEditor({
         if (!next && !(await confirmDiscardUnsavedChanges(dirty))) return;
         onOpenChange(next);
       }}
+      footerNote={request ? t("helpDeskEditConfirm") : undefined}
       footer={
-        <>
-          {request ? (
-            <p className="mr-auto min-w-0 flex-1 text-muted-foreground text-sm text-pretty">
-              {t("helpDeskEditConfirm")}
-            </p>
-          ) : null}
-          <SubmitButton form={formId} pending={pending} disabled={blocked || (!!request && !dirty)}>
-            {t(request ? "saveChanges" : "helpDeskSend")}
-          </SubmitButton>
-        </>
+        <SubmitButton form={formId} pending={pending} disabled={blocked || (!!request && !dirty)}>
+          {t(request ? "saveChanges" : "helpDeskSend")}
+        </SubmitButton>
       }
     >
       <RequestForm

@@ -263,6 +263,7 @@ export function InviteUserDialog({
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
       icon={method === "email" ? EnvelopeSimpleIcon : LinkIcon}
       title={method === "email" ? t("inviteUser") : t("createLink")}
+      cancel={!result}
       footer={
         result ? (
           <div className="flex gap-2">
@@ -304,24 +305,16 @@ export function InviteUserDialog({
       ) : (
         <div ref={body} className="space-y-(--page-section-gap)">
           {!sponsorOnly && (
-            <fieldset className="grid min-w-0 grid-cols-2 gap-2" aria-label={t("inviteUser")}>
-              <Button
-                type="button"
-                variant="outline"
-                aria-pressed={method === "email"}
-                onClick={() => setMethod("email")}
-              >
-                <EnvelopeSimpleIcon className="size-4" aria-hidden="true" /> {t("emailInvitation")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                aria-pressed={method === "link"}
-                onClick={() => setMethod("link")}
-              >
-                <LinkIcon className="size-4" aria-hidden="true" /> {t("inviteLink")}
-              </Button>
-            </fieldset>
+            <RadioGroup
+              label={t("inviteUser")}
+              variant="card"
+              layout="grid"
+              value={method}
+              onValueChange={setMethod}
+            >
+              <RadioOption value="email" label={t("emailInvitation")} icon={EnvelopeSimpleIcon} />
+              <RadioOption value="link" label={t("inviteLink")} icon={LinkIcon} />
+            </RadioGroup>
           )}
           {method === "email" && (
             <div className={fieldClass}>
@@ -490,7 +483,7 @@ export function InviteUserDialog({
               </div>
             </section>
           )}
-          {error && <FieldError>{error}</FieldError>}
+          {error && <ContextualError message={error} />}
         </div>
       )}
     </SidePanelEditor>

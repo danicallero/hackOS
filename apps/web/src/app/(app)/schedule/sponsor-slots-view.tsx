@@ -184,7 +184,11 @@ export function SponsorScheduleTab({
     <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
       {talks.length > 0 && (
-        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
+        <PageSection
+          prominent
+          title={t("sponsorYourTalks", { count: talks.length })}
+          count={talks.length}
+        >
           <SponsorTalks
             talks={talks}
             actions={(next) => {

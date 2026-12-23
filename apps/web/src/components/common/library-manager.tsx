@@ -147,7 +147,7 @@ export function LibraryManager({
             {t("addLibraryValue", { name: query.trim() })}
           </Button>
         )}
-      <div className="relative max-h-80 divide-y divide-border/60 overflow-y-auto border-y">
+      <div className="relative max-h-80 divide-y divide-border overflow-y-auto border-y">
         <div className="flex items-center gap-3 bg-muted/40 px-3 py-2">
           <Checkbox
             aria-label={t("selectAll")}

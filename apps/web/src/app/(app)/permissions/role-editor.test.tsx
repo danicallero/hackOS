@@ -144,7 +144,9 @@ describe("RoleEditor record (T2)", () => {
     const usersReadRow = [...container.querySelectorAll("p")].find(
       (p) => p.textContent === "capabilityDescriptionUsersRead",
     )?.parentElement?.parentElement as HTMLElement;
-    await act(async () => user.click(buttonWithText(usersReadRow, "capabilityStateDeny")));
+    await act(async () =>
+      user.click(usersReadRow.querySelector('input[value="deny"]') as HTMLInputElement),
+    );
     await act(async () => user.click(buttonWithText(container, "saveChanges")));
     expect(onSaveCapabilities.mock.calls[0][0]).toEqual(
       expect.arrayContaining([{ capability: "users:read", state: "deny" }]),

@@ -235,7 +235,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       ) : items.length === 0 ? (
         <EmptyState art="inbox" title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
-        <ul className="-mx-3 divide-y divide-border/60">
+        <ul className="-mx-3 divide-y divide-border">
           {items.map((item) => {
             const unread = !item.read_at;
             const subject = messageSubject(item, t);
@@ -259,7 +259,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                   onClick={() => toggleExpanded(item)}
                   aria-expanded={isOpen}
                   aria-controls={`message-${item.id}`}
-                  className="button-interaction flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="button-interaction flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-row-hover focus-inset"
                 >
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
@@ -297,7 +297,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                   <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
                     {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
                     {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
                           <div key={d.key} className="contents">
                             <dt className="text-muted-foreground">{d.key}</dt>
@@ -553,7 +553,7 @@ export function PreferencesTab() {
   return (
     <div className="space-y-(--page-section-gap)">
       <PageSection prominent title={t("notificationChannels")}>
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {rows.map((row) => {
             const enabledChannels = prefs.channels.filter((channel) =>
               enabledFor(row.category, channel),

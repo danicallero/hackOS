@@ -45,10 +45,13 @@ function toMarkdown(root) {
     if (node.nodeType !== Node.ELEMENT_NODE || isHidden(node)) return "";
     if (node.matches("svg")) return " [icon] ";
     if (isField(node)) {
-      if (node.type === "hidden") return "";
+      if (node.type === "hidden" || node.getAttribute("aria-hidden") === "true") return "";
       const label = node.labels?.[0]?.textContent ?? (nameOf(node) || node.placeholder);
       return ` [field: ${clean(label ?? "")}${node.value ? ` = ${clean(node.value)}` : ""}] `;
     }
+    const checked = node.getAttribute("aria-checked");
+    if (checked)
+      return ` [${node.getAttribute("role")}: ${clean(node.labels?.[0]?.textContent ?? nameOf(node))}, ${checked === "true" ? "on" : "off"}] `;
     const content = [...node.childNodes].map(inline).join("");
     if (!node.matches("button, a")) return ` ${content} `;
     const text = clean(content.replaceAll("[icon]", ""));

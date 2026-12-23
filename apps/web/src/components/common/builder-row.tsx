@@ -7,7 +7,7 @@ import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { flushSync } from "react-dom";
-import { DragHandle } from "@/components/common/drag-handle";
+import { DragHandle, LIFTED } from "@/components/common/drag-handle";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -64,7 +64,7 @@ export function BuilderList({ className, ...props }: React.ComponentProps<"div">
   return (
     <Surface
       padding="none"
-      className={cn("divide-border/60 @container divide-y", className)}
+      className={cn("divide-border @container divide-y", className)}
       {...props}
     />
   );
@@ -98,7 +98,7 @@ export function BuilderRow({
     <div
       className={cn(
         "flex min-h-14 items-center gap-1 rounded-surface px-3",
-        open ? "bg-background sticky top-0 z-raised" : "hover:bg-muted/40",
+        open ? "bg-background sticky top-0 z-raised" : "hover:bg-row-hover",
       )}
     >
       {dragHandle}
@@ -130,7 +130,7 @@ export function BuilderRow({
           label={t("collapseQuestion")}
           onClick={onToggle}
         >
-          <CaretUpIcon className="size-4" aria-hidden="true" />
+          <CaretUpIcon aria-hidden="true" />
         </IconButton>
       )}
     </div>
@@ -197,11 +197,7 @@ export function BuilderRowMenu({
 /** The dragged copy: the row itself, at its own size. */
 export function BuilderRowPreview(props: { icon: React.ReactNode; title: string; meta: string }) {
   return (
-    <div
-      inert
-      aria-hidden="true"
-      className="bg-card rounded-surface shadow-overlay outline-2 outline-primary h-full"
-    >
+    <div inert aria-hidden="true" className={cn("bg-card rounded-surface h-full", LIFTED)}>
       <BuilderRow {...props} dragHandle={<DragHandle label="" />} />
     </div>
   );

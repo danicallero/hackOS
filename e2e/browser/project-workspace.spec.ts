@@ -158,7 +158,9 @@ for (const editable of [true, false]) {
     await page.getByRole("link", { name: "Back to Manage projects", exact: true }).click();
     await page.getByRole("button", { name: "Create project", exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByRole("textbox", { name: "Name", exact: true }).fill("Created for Alex");
+    await panel
+      .getByRole("textbox", { name: "Name (Required)", exact: true })
+      .fill("Created for Alex");
     await panel.getByRole("combobox", { name: "Team" }).click();
     await page.keyboard.press("Escape");
     await expect(
@@ -172,7 +174,7 @@ for (const editable of [true, false]) {
       .getByRole("textbox", { name: "What did you build?" })
       .fill("Created on behalf of the selected team.");
     await page.evaluate(() => document.fonts.ready);
-    await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    await expect(panel.getByRole("textbox", { name: "Name (Required)", exact: true })).toHaveValue(
       "Created for Alex",
     );
     await page.screenshot({

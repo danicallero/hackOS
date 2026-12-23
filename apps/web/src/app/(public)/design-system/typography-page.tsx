@@ -161,7 +161,7 @@ export function TypographyPage() {
         <Together />
       </DocSection>
       <DocSection id="styles" title="designSystemTypeTitle">
-        <ul className="divide-y divide-border/60 border-b border-border/60">
+        <ul className="divide-y divide-border border-b border-border">
           {STYLES.map(({ name, use, sample }) => (
             <StyleRow key={name} name={name} use={use}>
               {typeof sample === "string" ? t(sample) : sample.text}

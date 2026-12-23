@@ -11,6 +11,7 @@ import { NO_SHIRT_SIZE, ShirtSizeSelect } from "@/components/profile/shirt-size-
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { Surface } from "@/components/ui/surface";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
@@ -122,13 +123,13 @@ export function LinkInvite({
       }
       contentClassName="space-y-(--page-section-gap)"
     >
-      <div className="bg-background flex items-center gap-3 rounded-control border p-3">
+      <Surface padding="compact" className="flex items-center gap-3">
         <UserAvatar userId={me.id} decorative name={name} image={me.image} className="size-10" />
         <div className="min-w-0">
           <p className="truncate type-label">{name}</p>
           {name !== me.email && <p className="type-meta break-all">{me.email}</p>}
         </div>
-      </div>
+      </Surface>
       {!wrongAccount && needsShirtSize && (
         <div className="space-y-2">
           <Label htmlFor="link-shirt-size" required>

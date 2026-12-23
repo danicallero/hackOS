@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const BADGE = cn(
   "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-floating outline-none",
-  "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "hover:bg-muted focus-outline",
   "disabled:cursor-progress disabled:opacity-70",
 );
 
@@ -80,7 +80,7 @@ export function ProfilePhoto({
           <label
             className={cn(
               triggerClass,
-              "cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background",
+              "cursor-pointer focus-outline",
               pending !== null && "cursor-progress opacity-70",
             )}
           >

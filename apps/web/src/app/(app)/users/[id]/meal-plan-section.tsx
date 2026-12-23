@@ -78,7 +78,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
 
   return (
     <PageSection prominent title={t("meals")}>
-      <ul className="divide-y divide-border/60">
+      <ul className="divide-y divide-border">
         {plan.meals.map((meal) => {
           const id = `meal-plan-${meal.activityId}`;
           return (

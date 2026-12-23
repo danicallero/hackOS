@@ -90,7 +90,7 @@ export function WritingLanguageMenu({
           disabled={disabled}
           onClick={onTranslate}
         >
-          <SparkleIcon aria-hidden="true" className="size-4" />
+          <SparkleIcon aria-hidden="true" />
         </IconButton>
       ) : null}
       {menu}

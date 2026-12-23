@@ -251,7 +251,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
   const columns: Column<TopicCoverage>[] = [
     {
       id: "topic",
-      header: t("helpDeskCategory"),
+      header: t("name"),
       cell: (topic) => <span className="type-row-title">{topic.name}</span>,
       sortValue: (topic) => topic.name,
     },

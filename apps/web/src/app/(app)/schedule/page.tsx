@@ -10,7 +10,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
 import { redirect, useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
@@ -77,6 +78,7 @@ import {
   sheetFrame,
   useScheduleTableConfig,
 } from "./schedule-table-config";
+import { useBulkVisibility } from "./use-bulk-visibility";
 import { useScheduleList } from "./use-schedule-list";
 import { useScheduleLoader } from "./use-schedule-loader";
 
@@ -118,7 +120,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   const [deletingItem, setDeletingItem] = useState<PublicScheduleItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [changing, setChanging] = useState<"shown" | "hidden" | null>(null);
   const [tableConfig, setTableConfig] = useScheduleTableConfig();
   const [audienceFilter, setAudienceFilter] = useState<Set<ScheduleAudience>>(new Set());
   const [everyoneFilter, setEveryoneFilter] = useState(false);
@@ -154,6 +155,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setSelectedIds,
     setEditingItem,
   });
+  const { changing, bulkVisibility } = useBulkVisibility({ items, selectedIds, load, setBusy });
 
   const updateItem = useCallback((id: number, patch: Partial<PublicScheduleItem>) => {
     setItems((prev) => prev?.map((it) => (it.id === id ? { ...it, ...patch } : it)) ?? prev);
@@ -217,6 +219,11 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   // Counted over the whole programme: a filtered-out item still runs at that time.
 
   const groups = useMemo(() => groupByDay(listed, language), [listed, language]);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const shownRows = groups.flatMap((group) =>
+    collapsedDays.has(group.date) ? [] : group.items.map((item) => String(item.id)),
+  );
+  useRowFocusRecovery(sheetRef, shownRows, items !== null);
   const visibleColumns = tableConfig.order.filter(
     (id) => REQUIRED_COLUMNS.includes(id) || !tableConfig.hidden.includes(id),
   );
@@ -301,27 +308,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       toast.error(apiErrorText(err, t, t("couldNotDeleteScheduleItem")), t("toastDeleteActivity"));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function bulkVisibility(visibility: "shown" | "hidden") {
-    if (selectedIds.size === 0) return;
-    setBusy(true);
-    setChanging(visibility);
-    try {
-      await logisticsApi.setScheduleVisibility([...selectedIds], visibility);
-      toast.success(visibility === "shown" ? t("itemsShown") : t("itemsHidden"), {
-        compactTitle: t("toastActivityVisibility"),
-      });
-      load();
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotUpdateVisibility")),
-        t("toastActivityVisibility"),
-      );
-    } finally {
-      setBusy(false);
-      setChanging(null);
     }
   }
 
@@ -433,7 +419,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           }
         />
 
-        <div className="space-y-4">
+        <div ref={sheetRef} className="space-y-4">
           {view === "calendar" && !error && items !== null && (
             <ScheduleCalendar
               items={listed}
@@ -460,7 +446,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
               <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
             ) : (
               <SortableArea onDragEnd={onRowDragEnd}>
-                <Table className="table-fixed" style={{ minWidth }}>
+                <Table aria-label={t("schedule")} className="table-fixed" style={{ minWidth }}>
                   <colgroup>
                     {canEdit && <col style={{ width: 64 }} />}
                     {visibleColumns.map((id) => (
@@ -473,7 +459,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                       {canEdit && (
                         <TableHead>
                           <Checkbox
-                            checked={allSelected}
+                            checked={allSelected || (selectedIds.size > 0 && "indeterminate")}
                             aria-label={t("selectAllAria")}
                             onCheckedChange={(checked) =>
                               setSelectedIds(
@@ -499,7 +485,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                       )}
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody data-rows="">
                     {items === null
                       ? Array.from({ length: 6 }, (_, i) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder rows.

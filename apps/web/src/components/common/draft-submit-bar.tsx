@@ -48,7 +48,8 @@ export function DraftSubmitBar({
           value={progress.total ? progress.done : 1}
           max={progress.total || 1}
           aria-label={t("requiredAnswersProgress", progress)}
-          className="absolute inset-x-0 top-0 h-0.5"
+          size="thin"
+          className="absolute inset-x-0 top-0 rounded-none"
         />
         {error}
         <ActionGroup>

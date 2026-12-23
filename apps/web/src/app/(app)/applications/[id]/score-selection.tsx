@@ -63,7 +63,7 @@ export function ScoreSelection({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <IconButton variant="ghost" label={t("selectByScore")} disabled={disabled}>
-          <CaretDownIcon aria-hidden="true" className="size-3.5" />
+          <CaretDownIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={t("selectByScore")}>

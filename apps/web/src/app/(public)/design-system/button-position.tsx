@@ -86,7 +86,7 @@ function Step({ swapped }: { swapped?: boolean }) {
   const next = <Act label="continue" />;
   return (
     <Frame>
-      <Progress className="h-1" value={50} aria-label="1 / 2" />
+      <Progress size="thin" value={50} aria-label="1 / 2" />
       <SampleField label="name" />
       <ActionGroup className="justify-end">
         {swapped ? next : back}

@@ -4,7 +4,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -16,7 +16,6 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { TranslateButton } from "@/components/common/translation-review";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Form, FormField, FormItem } from "@/components/ui/form";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -278,7 +277,7 @@ export function IntolerancesManager() {
                 {
                   id: "edit",
                   label: t("edit"),
-                  icon: <PencilIcon aria-hidden="true" />,
+                  icon: <PencilSimpleIcon aria-hidden="true" />,
                   onSelect: () => setEditing(row),
                 },
                 ...menuActions(row),
@@ -294,24 +293,15 @@ export function IntolerancesManager() {
       <SidePanelEditor
         open={formOpen}
         pending={form.formState.isSubmitting}
+        dirty={form.formState.isDirty}
         onOpenChange={(o) => !o && setEditing(undefined)}
         icon={ForkKnifeIcon}
         title={editing ? t("editIntoleranceTitle") : t("addIntolerance")}
         description={t("provideLabelEveryLocaleDesc")}
         footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={form.formState.isSubmitting}
-              onClick={() => setEditing(undefined)}
-            >
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
-              {editing ? t("saveChanges") : t("addIntolerance")}
-            </SubmitButton>
-          </>
+          <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
+            {editing ? t("saveChanges") : t("addIntolerance")}
+          </SubmitButton>
         }
       >
         <Form {...form}>

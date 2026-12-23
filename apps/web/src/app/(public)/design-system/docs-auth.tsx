@@ -242,7 +242,7 @@ function StepError({ late = false }: { late?: boolean }) {
     <StillCard
       title={t(late ? "signUpNameTitle" : "createYourAccount")}
       header={
-        <Progress className="h-1" value={late ? 100 : 50} aria-label={late ? "2 / 2" : "1 / 2"} />
+        <Progress size="thin" value={late ? 100 : 50} aria-label={late ? "2 / 2" : "1 / 2"} />
       }
     >
       {late ? (
@@ -258,7 +258,7 @@ function StepError({ late = false }: { late?: boolean }) {
 }
 
 function CardHeader() {
-  return <StillCard header={<Progress className="h-1" value={50} aria-label="1 / 2" />} />;
+  return <StillCard header={<Progress size="thin" value={50} aria-label="1 / 2" />} />;
 }
 
 function CardDescription() {
@@ -269,8 +269,11 @@ function CardDescription() {
 function CardWide() {
   const { t } = useLocale();
   return (
-    <StillCard wide title={t("createYourAccount")}>
-      <SampleNames />
+    <StillCard wide title={t("placeConfirmed")}>
+      <div className="space-y-2">
+        <h3 className="type-section-title">{t("walletAddTicket")}</h3>
+        <p className="text-muted-foreground text-sm">{t("confirmTicketAtDoor")}</p>
+      </div>
     </StillCard>
   );
 }

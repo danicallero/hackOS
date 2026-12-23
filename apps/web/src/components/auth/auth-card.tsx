@@ -69,9 +69,9 @@ export function OrDivider({ className }: { className?: string }) {
   const { t } = useLocale();
   return (
     <div className={cn("text-muted-foreground flex items-center gap-3 text-sm", className)}>
-      <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
+      <span aria-hidden="true" className="bg-border h-px flex-1" />
       {t("orSeparator")}
-      <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
+      <span aria-hidden="true" className="bg-border h-px flex-1" />
     </div>
   );
 }

@@ -276,7 +276,7 @@ export function SplitView<T>({
           <ul
             ref={listRef}
             aria-label={label}
-            className="relative divide-border/60 divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
+            className="relative divide-border divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
           >
             {items.map((item) => {
               const key = getKey(item);
@@ -290,9 +290,8 @@ export function SplitView<T>({
                     onClick={() => select(key)}
                     className={cn(
                       "relative block min-h-16 w-full min-w-0 px-3 py-2.5 text-left outline-none",
-                      "hover:bg-muted/50 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset",
-                      active &&
-                        "bg-muted/60 before:bg-foreground before:absolute before:inset-y-0 before:left-0 before:w-[3px]",
+                      "hover:bg-row-hover focus-inset",
+                      active && "bg-accent hover:bg-accent",
                     )}
                   >
                     {renderItem(item, active)}

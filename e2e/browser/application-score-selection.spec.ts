@@ -108,11 +108,10 @@ for (const manager of [true, false]) {
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     const apply = page.getByRole("button", { name: "Select 0 matches", exact: true });
     await apply.click();
-    await expect(page.getByRole("spinbutton", { name: "Score", exact: true })).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    await page.getByRole("spinbutton", { name: "Score", exact: true }).fill("5");
+    await expect(
+      page.getByRole("spinbutton", { name: "Score (Required)", exact: true }),
+    ).toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("spinbutton", { name: "Score (Required)", exact: true }).fill("5");
     await page.screenshot({
       path: testInfo.outputPath("score-selection-desktop.png"),
       animations: "disabled",
@@ -134,7 +133,7 @@ for (const manager of [true, false]) {
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     await page.getByRole("combobox", { name: "Average score" }).click();
     await page.getByRole("option", { name: "Equal to", exact: true }).click();
-    await page.getByRole("spinbutton", { name: "Score", exact: true }).fill("7.5");
+    await page.getByRole("spinbutton", { name: "Score (Required)", exact: true }).fill("7.5");
     await page.getByRole("button", { name: "Select 1 match", exact: true }).click();
     await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
     await page.screenshot({
@@ -152,6 +151,8 @@ for (const manager of [true, false]) {
       path: testInfo.outputPath("score-selection-mobile.png"),
       animations: "disabled",
     });
-    await expect(page.getByRole("spinbutton", { name: "Score", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("spinbutton", { name: "Score (Required)", exact: true }),
+    ).toBeVisible();
   });
 }

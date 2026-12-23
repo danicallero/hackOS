@@ -43,7 +43,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-outline"
         >
           {project.name}
         </Link>
@@ -72,7 +72,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                   {index > 0 && ", "}
                   <Link
                     href={`/challenge/${challenge.id}`}
-                    className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="hover:underline focus-outline"
                   >
                     {challenge.title}
                   </Link>
@@ -93,7 +93,6 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                   aria-label={t("challenges")}
                   className="max-h-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
                 >
-                  <h3 className="type-subheading mb-3">{t("challenges")}</h3>
                   <ul className="space-y-3">
                     {challenges.map((challenge) => (
                       <li key={challenge.id} className="flex items-start justify-between gap-3">

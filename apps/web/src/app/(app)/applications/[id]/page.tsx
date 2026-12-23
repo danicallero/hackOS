@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
 import { SettingsNav } from "@/components/common/settings-layout";
-import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
+import { SkeletonKpiStrip, SkeletonRecord, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
@@ -39,7 +39,7 @@ import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { applicationFunnel } from "../../logistics/stats/funnel";
-import { FunnelSummary } from "../../logistics/stats/funnel-summary";
+import { FunnelFigures } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
 import { LateGrantsTab } from "./late-grants-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
@@ -94,14 +94,7 @@ export default function ApplicationDetailPage() {
   const searchParams = useSearchParams();
   const responseRequested = searchParams.has("response");
   const settingsSections = [
-    ...(canManage
-      ? [
-          { id: "basics", label: t("builderBasics") },
-          { id: "dates", label: t("datesSettingsTitle") },
-          { id: "admission", label: t("applicationAdmissionSettings") },
-          { id: "logistics", label: t("builderLogistics") },
-        ]
-      : []),
+    ...(canManage ? [{ id: "basics", label: t("builderBasics") }] : []),
     ...(canDecide ? [{ id: "late", label: t("lateGrantsTab") }] : []),
     ...(canManage ? [{ id: "danger", label: t("dangerZone") }] : []),
   ];
@@ -325,9 +318,13 @@ export default function ApplicationDetailPage() {
           />
         )}
         {canStats && responseView && !stats?.counts_by_status && !statsError && (
-          <StatsStripSkeleton />
+          <SkeletonRegion>
+            <SkeletonKpiStrip />
+          </SkeletonRegion>
         )}
-        {canStats && responseView && stats?.counts_by_status && <StatsStrip stats={stats} />}
+        {canStats && responseView && stats?.counts_by_status && (
+          <FunnelFigures split funnel={applicationFunnel(stats)} />
+        )}
 
         {applicationTabs.length > 0 && (
           <>
@@ -369,24 +366,10 @@ export default function ApplicationDetailPage() {
                   <div className="@container/settings min-w-0 max-w-200">
                     <FormRowsVariant value="settings">
                       {canManage && (
-                        <div
-                          hidden={
-                            !["basics", "dates", "admission", "logistics"].includes(
-                              selectedSettings ?? "",
-                            )
-                          }
-                        >
+                        <div hidden={selectedSettings !== "basics"}>
                           {form ? (
                             <MetadataCard
-                              key={selectedSettings}
                               form={form}
-                              section={
-                                selectedSettings === "dates" ||
-                                selectedSettings === "admission" ||
-                                selectedSettings === "logistics"
-                                  ? selectedSettings
-                                  : "basics"
-                              }
                               onSaved={loadForm}
                               onDirtyChange={setMetadataDirty}
                             />
@@ -484,27 +467,5 @@ export default function ApplicationDetailPage() {
         )}
       </Tabs>
     </PageLayout>
-  );
-}
-
-function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
-}
-
-// Same frame as the funnel summary so the tabs do not move when statistics arrive (H72).
-function StatsStripSkeleton() {
-  return (
-    <div aria-hidden="true" className="space-y-(--page-section-gap) rounded-surface border p-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
-        <SkeletonInline className="block h-14 w-40" />
-        <SkeletonInline className="block h-14 w-32" />
-      </div>
-      <SkeletonInline className="block h-3 w-full rounded-full" />
-      <div className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-3 lg:grid-cols-6">
-        {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
-          <SkeletonInline key={key} className="block h-14 w-full" />
-        ))}
-      </div>
-    </div>
   );
 }

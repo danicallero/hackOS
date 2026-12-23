@@ -16,101 +16,75 @@ const WORDS = [
   ["dsWordEmail", "dsWordEmailUse", "dsWordEmailAvoid"],
 ] as const satisfies readonly (readonly [MessageKey, MessageKey, MessageKey])[];
 
-interface WritingRule {
-  id: string;
-  title: MessageKey;
-  rule: MessageKey;
-  why?: MessageKey;
-  do: MessageKey;
-  dont: MessageKey;
-}
+type WritingRule = readonly [
+  id: string,
+  title: MessageKey,
+  rule: MessageKey,
+  right: MessageKey,
+  wrong: MessageKey,
+  why?: MessageKey,
+];
 
 const RULES: readonly WritingRule[] = [
-  {
-    id: "voice",
-    title: "dsWriteVoiceTitle",
-    rule: "dsWriteVoice",
-    why: "dsWriteVoiceWhy",
-    do: "dsWriteVoiceDo",
-    dont: "dsWriteVoiceDont",
-  },
-  {
-    id: "tone",
-    title: "dsWriteToneTitle",
-    rule: "dsWriteTone",
-    why: "dsWriteToneWhy",
-    do: "dsWriteToneDo",
-    dont: "dsWriteToneDont",
-  },
-  {
-    id: "less",
-    title: "dsWriteLessTitle",
-    rule: "dsWriteLess",
-    why: "dsWriteLessWhy",
-    do: "dsWriteLessDo",
-    dont: "dsWriteLessDont",
-  },
-  {
-    id: "errors",
-    title: "dsWriteErrorTitle",
-    rule: "dsWriteError",
-    why: "dsWriteErrorWhy",
-    do: "dsWriteErrorDo",
-    dont: "dsWriteErrorDont",
-  },
-  {
-    id: "empty",
-    title: "dsWriteEmptyTitle",
-    rule: "dsWriteEmpty",
-    why: "dsWriteEmptyWhy",
-    do: "dsWriteEmptyDo",
-    dont: "dsWriteEmptyDont",
-  },
-  {
-    id: "confirmations",
-    title: "dsWriteConfirmTitle",
-    rule: "dsWriteConfirm",
-    do: "dsWriteConfirmDo",
-    dont: "dsWriteConfirmDont",
-  },
-  {
-    id: "results",
-    title: "dsWriteResultTitle",
-    rule: "dsWriteResult",
-    do: "dsWriteResultDo",
-    dont: "dsWriteResultDont",
-  },
-  {
-    id: "numbers",
-    title: "dsWriteNumbersTitle",
-    rule: "dsWriteNumbers",
-    why: "dsWriteNumbersWhy",
-    do: "dsWriteNumbersDo",
-    dont: "dsWriteNumbersDont",
-  },
-  {
-    id: "dates",
-    title: "dsWriteDatesTitle",
-    rule: "dsWriteDates",
-    why: "dsWriteDatesWhy",
-    do: "dsWriteDatesDo",
-    dont: "dsWriteDatesDont",
-  },
-  {
-    id: "people",
-    title: "dsWritePeopleTitle",
-    rule: "dsWritePeople",
-    why: "dsWritePeopleWhy",
-    do: "dsWritePeopleDo",
-    dont: "dsWritePeopleDont",
-  },
-  {
-    id: "signs",
-    title: "dsWriteSignsTitle",
-    rule: "dsWriteSigns",
-    do: "dsWriteSignsDo",
-    dont: "dsWriteSignsDont",
-  },
+  [
+    "voice",
+    "dsWriteVoiceTitle",
+    "dsWriteVoice",
+    "dsWriteVoiceDo",
+    "dsWriteVoiceDont",
+    "dsWriteVoiceWhy",
+  ],
+  ["tone", "dsWriteToneTitle", "dsWriteTone", "dsWriteToneDo", "dsWriteToneDont", "dsWriteToneWhy"],
+  ["less", "dsWriteLessTitle", "dsWriteLess", "dsWriteLessDo", "dsWriteLessDont", "dsWriteLessWhy"],
+  [
+    "errors",
+    "dsWriteErrorTitle",
+    "dsWriteError",
+    "dsWriteErrorDo",
+    "dsWriteErrorDont",
+    "dsWriteErrorWhy",
+  ],
+  [
+    "empty",
+    "dsWriteEmptyTitle",
+    "dsWriteEmpty",
+    "dsWriteEmptyDo",
+    "dsWriteEmptyDont",
+    "dsWriteEmptyWhy",
+  ],
+  [
+    "confirmations",
+    "dsWriteConfirmTitle",
+    "dsWriteConfirm",
+    "dsWriteConfirmDo",
+    "dsWriteConfirmDont",
+  ],
+  ["results", "dsWriteResultTitle", "dsWriteResult", "dsWriteResultDo", "dsWriteResultDont"],
+  [
+    "numbers",
+    "dsWriteNumbersTitle",
+    "dsWriteNumbers",
+    "dsWriteNumbersDo",
+    "dsWriteNumbersDont",
+    "dsWriteNumbersWhy",
+  ],
+  [
+    "dates",
+    "dsWriteDatesTitle",
+    "dsWriteDates",
+    "dsWriteDatesDo",
+    "dsWriteDatesDont",
+    "dsWriteDatesWhy",
+  ],
+  [
+    "people",
+    "dsWritePeopleTitle",
+    "dsWritePeople",
+    "dsWritePeopleDo",
+    "dsWritePeopleDont",
+    "dsWritePeopleWhy",
+  ],
+  ["signs", "dsWriteSignsTitle", "dsWriteSigns", "dsWriteSignsDo", "dsWriteSignsDont"],
 ];
 
 const ELSEWHERE = [
@@ -120,7 +94,7 @@ const ELSEWHERE = [
 
 export const WRITING_SECTIONS: readonly { id: string; title: MessageKey }[] = [
   { id: "words", title: "designSystemWordsTitle" },
-  ...RULES.map(({ id, title }) => ({ id, title })),
+  ...RULES.map(([id, title]) => ({ id, title })),
   { id: "access", title: "designSystemWordsAccessTitle" },
   { id: "elsewhere", title: "dsWriteMoreTitle" },
 ];
@@ -140,11 +114,11 @@ export function WritingPage() {
           ))}
         </TokenTable>
       </DocSection>
-      {RULES.map((item) => (
-        <DocSection key={item.id} id={item.id} title={item.title}>
-          <p className="max-w-prose text-pretty">{t(item.rule)}</p>
-          {item.why && <p className="max-w-prose text-pretty">{t(item.why)}</p>}
-          <DoDont items={[{ do: { text: item.do }, dont: { text: item.dont } }]} />
+      {RULES.map(([id, title, rule, right, wrong, why]) => (
+        <DocSection key={id} id={id} title={title}>
+          <p className="max-w-prose text-pretty">{t(rule)}</p>
+          {why && <p className="max-w-prose text-pretty">{t(why)}</p>}
+          <DoDont items={[{ do: { text: right }, dont: { text: wrong } }]} />
         </DocSection>
       ))}
       <DocSection id="access" title="designSystemWordsAccessTitle">

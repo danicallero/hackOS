@@ -6,6 +6,8 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -125,13 +127,11 @@ export function IntervalDialog({
               aria-describedby={`${id}-status`}
             />
           </div>
-          <p
-            id={`${id}-status`}
-            role={message ? "alert" : undefined}
-            className={message ? "text-destructive text-sm" : "text-muted-foreground text-sm"}
-          >
-            {message ?? note}
-          </p>
+          {message ? (
+            <FieldError id={`${id}-status`}>{message}</FieldError>
+          ) : (
+            <Hint id={`${id}-status`}>{note}</Hint>
+          )}
         </fieldset>
         {error ? (
           <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />

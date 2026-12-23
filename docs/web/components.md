@@ -38,7 +38,7 @@ Entries with a `family` nest under its lead, whose page opens with the table tha
 them. Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
-components and follow the Primer-style page anatomy in `docs/design-web.md`
+components and follow the page anatomy in `docs/design-web.md`
 § Design-system reference.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the

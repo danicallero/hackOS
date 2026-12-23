@@ -3,6 +3,7 @@
 import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { useLocale } from "@/lib/i18n";
 
 export function GenerateQueuesAction({
@@ -28,9 +29,9 @@ export function GenerateQueuesAction({
         {t("generateQueues")}
       </Button>
       {busy && (
-        <span id={statusId} role="status" className="type-meta text-pretty">
+        <Hint id={statusId} role="status">
           {t("generatingQueues")}
-        </span>
+        </Hint>
       )}
     </>
   );

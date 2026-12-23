@@ -286,7 +286,7 @@ export function CertificatesPanel({
           <h3 className="type-subheading text-muted-foreground">
             {t("certificateOtherDocuments")}
           </h3>
-          <ul className="divide-border/60 divide-y sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3">
+          <ul className="divide-border divide-y sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3">
             {others.map((cert) => (
               <li
                 key={cert.id}

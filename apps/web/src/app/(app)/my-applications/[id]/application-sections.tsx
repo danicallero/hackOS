@@ -104,7 +104,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
     return <EmptyState art="document" inline title={t("noAnswersSaved")} />;
   }
   return (
-    <dl className="divide-y divide-border/60">
+    <dl className="divide-y divide-border">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
           <dt className="type-meta">{t("savedAnswerLabel", { number: index + 1 })}</dt>
@@ -141,7 +141,7 @@ export function ApplicationAnswers({
   return (
     <ApplicationSectionList template={answered} sections={sections} untitled={title}>
       {(fields) => (
-        <dl className="divide-y divide-border/60">
+        <dl className="divide-y divide-border">
           {fields.map((field) => (
             <div
               key={field.key}

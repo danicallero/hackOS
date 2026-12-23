@@ -89,6 +89,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
   ];
   return (
     <PageSection
+      namedBy="view"
       title={t("navReviews")}
       action={
         <Link

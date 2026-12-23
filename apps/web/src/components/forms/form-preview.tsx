@@ -105,7 +105,7 @@ function FormPreviewPanel({
 
 function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale: Language }) {
   return (
-    <div className="bg-muted/20 space-y-4 rounded-surface border p-4">
+    <div className="space-y-4">
       {fields.map((f) => (
         <FieldPreviewRow key={f.key} field={f} locale={locale} />
       ))}

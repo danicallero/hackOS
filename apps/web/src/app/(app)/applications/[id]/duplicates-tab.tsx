@@ -19,6 +19,7 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
@@ -247,6 +248,11 @@ export function DuplicatesTab({
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
+            rowName={(row) =>
+              [row.first_response_id, row.second_response_id]
+                .flatMap((id) => (id === null ? [] : (byId.get(id)?.name ?? [])))
+                .join(", ")
+            }
             empty={{ title: t("noResultsLabel"), art: "search" }}
             rowActions={(row) => {
               if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
@@ -459,6 +465,7 @@ function ComparePanel({
       onOpenChange={(open) => !open && onClose()}
       title={t("duplicateCompareTitle")}
       size="expanded"
+      cancel={false}
       footer={
         // One shared cell, so opening the confirmation cannot resize the footer (H13).
         <div className="grid w-full">
@@ -602,8 +609,9 @@ function ChoiceRow({
               <div
                 key={option.id}
                 className={cn(
-                  "flex min-w-0 items-baseline gap-2 rounded-control border p-2.5 text-sm",
-                  selected === option.id ? "border-primary bg-primary/5" : "border-border",
+                  surfaceVariants({ padding: "compact" }),
+                  "flex min-w-0 items-baseline gap-2 text-sm",
+                  selected === option.id && "border-primary bg-primary/5",
                   option.disabled && "text-muted-foreground",
                 )}
               >

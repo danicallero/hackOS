@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -73,7 +74,7 @@ export function RepresentativeInvites({
       {error ? (
         <LoadFailure title={t("couldNotLoadInvitations")} error={error} onRetry={() => refresh()} />
       ) : links?.length ? (
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {links.map((link) => (
             <div key={link.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
               <p className="break-all text-sm">{`${window.location.origin}/claim-account?token=${link.token}`}</p>
@@ -129,11 +130,7 @@ export function RepresentativeInvites({
         >
           {t("createLink")}
         </Button>
-        {atLimit && (
-          <p id="representative-limit-reason" className="text-muted-foreground text-sm">
-            {t("representativeLimitReached")}
-          </p>
-        )}
+        {atLimit && <Hint id="representative-limit-reason">{t("representativeLimitReached")}</Hint>}
       </div>
     </div>
   );

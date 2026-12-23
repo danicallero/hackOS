@@ -32,7 +32,7 @@ export function useFormSteps<S extends string>(steps: readonly [S, ...S[]]) {
     restart: () => goTo(0),
     progress: (
       <Progress
-        className="h-1"
+        size="thin"
         value={((index + 1) / steps.length) * 100}
         aria-label={t("stepOfSteps", { current: index + 1, total: steps.length })}
       />

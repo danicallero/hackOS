@@ -10,12 +10,17 @@ import { cn } from "@/lib/utils"
 function RequiredMark() {
   const { t } = useLocale()
   return (
-    <>
-      <span aria-hidden="true" data-slot="required-mark" className="ml-0.5 text-destructive">
+    // Out of the flow: some fields become compulsory while the form is open, and nothing may move.
+    <span className="relative">
+      <span
+        aria-hidden="true"
+        data-slot="required-mark"
+        className="absolute left-0 ml-0.5 text-destructive"
+      >
         *
       </span>
       <span className="sr-only"> ({t("required")})</span>
-    </>
+    </span>
   )
 }
 

@@ -65,6 +65,7 @@ export function ProjectRecord({
   project,
   header,
   status,
+  properties,
   review,
   showQueue = false,
   asideExtra,
@@ -74,6 +75,8 @@ export function ProjectRecord({
   header: React.ReactNode;
   /** Opens the side column, and the page on a phone. */
   status?: React.ReactNode;
+  /** What the viewer can change without opening the editor. */
+  properties?: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
   asideExtra?: React.ReactNode;
@@ -102,6 +105,7 @@ export function ProjectRecord({
           ) : (
             status
           )}
+          {properties}
           <ProjectFacts
             project={project}
             links={links}

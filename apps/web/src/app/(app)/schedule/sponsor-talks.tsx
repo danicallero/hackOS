@@ -18,7 +18,7 @@ export function SponsorTalks({
 }) {
   const { t, language } = useLocale();
   return (
-    <ul className="divide-y divide-border/60">
+    <ul className="divide-y divide-border">
       {talks.map((talk) => {
         const { company, slot, activity } = talk;
         const title = activity && resolveScheduleText(activity, language).title;

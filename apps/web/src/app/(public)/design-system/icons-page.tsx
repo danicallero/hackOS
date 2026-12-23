@@ -21,6 +21,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -74,7 +75,14 @@ export function IconsPage() {
               </TableCell>
               <TableCell className="whitespace-normal">{t(use)}</TableCell>
               <TableCell className="whitespace-normal">
-                <Code>{name}</Code>
+                <Code>
+                  {name.split(/(?=[A-Z])/).map((part) => (
+                    <Fragment key={part}>
+                      {part}
+                      <wbr />
+                    </Fragment>
+                  ))}
+                </Code>
               </TableCell>
             </TableRow>
           ))}

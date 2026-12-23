@@ -237,7 +237,7 @@ function FaqItemBuilder({
                 disabled={index === 0}
                 onClick={() => swap(index, index - 1)}
               >
-                <ArrowUpIcon aria-hidden="true" className="size-4" />
+                <ArrowUpIcon aria-hidden="true" />
               </IconButton>
               <IconButton
                 type="button"
@@ -246,7 +246,7 @@ function FaqItemBuilder({
                 disabled={index === items.length - 1}
                 onClick={() => swap(index, index + 1)}
               >
-                <ArrowDownIcon aria-hidden="true" className="size-4" />
+                <ArrowDownIcon aria-hidden="true" />
               </IconButton>
               <IconButton
                 type="button"
@@ -257,7 +257,7 @@ function FaqItemBuilder({
                   onChange(items.filter((_, i) => i !== index));
                 }}
               >
-                <TrashIcon aria-hidden="true" className="size-4" />
+                <TrashIcon aria-hidden="true" />
               </IconButton>
             </div>
           </div>

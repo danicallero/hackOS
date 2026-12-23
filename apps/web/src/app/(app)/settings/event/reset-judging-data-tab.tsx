@@ -65,11 +65,7 @@ export function ResetJudgingDataTab() {
           <Alert variant="destructive" role="none" title={t("resetJudgingDataWarning")}>
             {t("resetJudgingDataUseOnlyWhenNeeded")}
           </Alert>
-          {resetComplete && (
-            <p role="status" className="text-success text-sm">
-              {t("judgingDataReset")}
-            </p>
-          )}
+          {resetComplete && <Alert variant="success">{t("judgingDataReset")}</Alert>}
           <Button type="button" variant="outline" onClick={openReview}>
             {t("wipeJudgingData")}
           </Button>

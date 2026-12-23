@@ -10,6 +10,8 @@ import { PersonCell } from "@/components/common/person-cell";
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
+import { chosenCard } from "@/components/ui/field-styles";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -97,9 +99,10 @@ export function DietTiles({
                 disabled={n === 0 && !pressed}
                 onClick={() => onToggle(value, label)}
                 className={cn(
-                  "button-interaction flex h-full w-full flex-col justify-between gap-2 rounded-surface border px-3 py-2 text-left @lg:p-3",
-                  "enabled:hover:bg-muted/50 disabled:text-muted-foreground",
-                  pressed && "border-primary bg-muted enabled:hover:bg-muted",
+                  surfaceVariants({ padding: "none" }),
+                  "button-interaction flex h-full w-full flex-col justify-between gap-2 px-3 py-2 text-left @lg:p-3",
+                  "enabled:hover:bg-row-hover disabled:text-muted-foreground",
+                  pressed && chosenCard,
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2 @lg:flex-col @lg:justify-start">
@@ -111,7 +114,7 @@ export function DietTiles({
                   </span>
                   <span className="type-figure text-base @lg:text-2xl">{n}</span>
                 </span>
-                <Meter share={n / max} className="h-1.5 bg-foreground/10" />
+                <Meter share={n / max} />
               </PlainButton>
             </li>
           );

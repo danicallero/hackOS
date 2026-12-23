@@ -53,7 +53,7 @@ export function NotificationChoices({
           : t("notificationOnboardingNoApp")}
       </p>
       {error && <ContextualError message={error} />}
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         {NOTIFICATION_CATEGORIES.map((category) => (
           <SwitchRow
             key={category}

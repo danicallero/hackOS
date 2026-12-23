@@ -33,7 +33,7 @@ export function FilterChip({
       {hidden > 0 && <span className="shrink-0 tabular-nums">+{hidden}</span>}
     </>
   );
-  const body = "flex h-full min-w-0 items-center gap-1.5 rounded-full pl-3 pr-1 text-xs";
+  const body = "flex h-full min-w-0 items-center gap-1 rounded-full pl-3 pr-1 text-xs";
   return (
     <span
       data-slot="filter-chip"
@@ -46,7 +46,7 @@ export function FilterChip({
         <PlainButton
           title={name}
           aria-label={t("editScheduleFieldAria", { field: name })}
-          className={cn(body, "button-interaction hover:bg-foreground/5")}
+          className={cn(body, "button-interaction hover:bg-row-hover")}
           onClick={onEdit}
         >
           {text}

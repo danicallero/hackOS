@@ -8,9 +8,10 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { resolveLocation } from "@hackos/shared/localized-text";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
+import { LIFTED_ROW } from "@/components/common/drag-handle";
 import { CELL_TRIGGER, type CellSaveResult } from "@/components/common/editable-cells";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
@@ -152,8 +153,7 @@ export function ActivityRow({
 
   const saveAudiences = (next: ScheduleAudience[]) =>
     save({ audiences: next }, t("toastActivityAudience"));
-  const saveScannable = (next: boolean) =>
-    save({ requiresScan: next }, t("toastActivityScanning"));
+  const saveScannable = (next: boolean) => save({ requiresScan: next }, t("toastActivityScanning"));
   const saveLiveActivity = (next: boolean) =>
     save({ liveActivityAudience: next }, t("toastActivityLiveActivity"));
 
@@ -361,6 +361,7 @@ export function ActivityRow({
     <TableRow
       data-item-row=""
       ref={setRowNodeRef}
+      data-row=""
       data-state={selected ? "selected" : undefined}
       style={
         transform
@@ -370,10 +371,7 @@ export function ActivityRow({
             }
           : undefined
       }
-      className={cn(
-        isDragging && "z-raised opacity-60 shadow-overlay",
-        isOver && !isDragging && "bg-muted/50",
-      )}
+      className={cn(isDragging && LIFTED_ROW, isOver && !isDragging && "bg-muted/50")}
     >
       {canEdit && (
         // H59: the checkbox is a grid cell so selection works from the keyboard; the drag handle is
@@ -391,11 +389,11 @@ export function ActivityRow({
               {...attributes}
               {...listeners}
             >
-              <DotsSixVerticalIcon className="size-4" aria-hidden="true" />
+              <DotsSixVerticalIcon aria-hidden="true" />
             </IconButton>
             <Checkbox
               checked={selected}
-              aria-label={t("selectRowAria")}
+              aria-label={t("selectRowNamed", { name: item.title })}
               onKeyDown={handleScheduleGridKeyDown}
               data-schedule-focusable="true"
               onCheckedChange={(checked) => onToggleSelected(checked === true)}
@@ -435,7 +433,7 @@ export function ActivityRow({
               }}
               onClick={onOpenEdit}
             >
-              <PencilIcon className="size-4" aria-hidden="true" />
+              <PencilSimpleIcon aria-hidden="true" />
             </IconButton>
             <MoreMenu
               variant="ghost"

@@ -3,7 +3,6 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { ActionGroup } from "@/components/common/action-group";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -27,13 +26,13 @@ export function EnterpriseOverview({
   canManage,
   members,
   tags,
-  onEdit,
+  onAddDescription,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   members: React.ReactNode;
   tags?: React.ReactNode;
-  onEdit: () => void;
+  onAddDescription: () => void;
 }) {
   const { t, language } = useLocale();
   const { challenges, merch, talks, items } = useCompanyPending(enterprise.id, canManage);
@@ -116,22 +115,13 @@ export function EnterpriseOverview({
             </SectionRecords>
           </PageSection>
         ) : null}
-        {(missingDescription || !enterprise.website || advice.length > 0) && (
+        {(missingDescription || advice.length > 0) && (
           <PageSection prominent title={t("companySuggestions")}>
             <div className="space-y-3">
-              {(missingDescription || !enterprise.website) && (
-                <ActionGroup>
-                  {missingDescription && (
-                    <Button variant="outline" onClick={onEdit}>
-                      {t("addDescriptionAction")}
-                    </Button>
-                  )}
-                  {!enterprise.website && (
-                    <Button variant="outline" onClick={onEdit}>
-                      {t("addWebsiteAction")}
-                    </Button>
-                  )}
-                </ActionGroup>
+              {missingDescription && (
+                <Button variant="outline" onClick={onAddDescription}>
+                  {t("addDescriptionAction")}
+                </Button>
               )}
               {advice.length > 0 && <FaqItemsDisplay items={advice} />}
             </div>

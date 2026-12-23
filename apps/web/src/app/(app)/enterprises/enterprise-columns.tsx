@@ -137,7 +137,7 @@ export function EnterpriseMobileRow({
       title={
         <Link
           href={enterpriseHref(enterprise)}
-          className="focus-visible:ring-ring block truncate rounded-control outline-none hover:underline focus-visible:ring-2"
+          className="focus-inset block truncate rounded-control hover:underline"
         >
           {enterprise.name}
         </Link>

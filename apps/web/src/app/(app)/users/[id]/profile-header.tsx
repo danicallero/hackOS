@@ -12,6 +12,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
+import { Alert } from "@/components/ui/alert";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -206,10 +207,14 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             <div className="text-muted-foreground space-y-2 text-pretty text-sm">
               <p>{t("accountAnonymizeConfirmBody")}</p>
               {eligibility.activeEventConsequences && (
-                <FieldError>{t("accountAnonymizeActiveEvent")}</FieldError>
+                <Alert variant="warning" role="status">
+                  {t("accountAnonymizeActiveEvent")}
+                </Alert>
               )}
               {eligibility.requiresVenueExit && (
-                <FieldError>{t("accountAnonymizeExitRequired")}</FieldError>
+                <Alert variant="warning" role="status">
+                  {t("accountAnonymizeExitRequired")}
+                </Alert>
               )}
               <p>
                 <Link href="/privacy" className="underline underline-offset-2">

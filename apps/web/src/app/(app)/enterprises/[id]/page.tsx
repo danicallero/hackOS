@@ -23,6 +23,7 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
 import { EnterpriseAbout, EnterpriseHeader } from "./enterprise-header";
 import { EnterpriseOverview } from "./enterprise-overview";
+import { EnterpriseProperties } from "./enterprise-properties";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
@@ -33,12 +34,7 @@ const TAB_ANCHORS: Record<string, string> = {
   stand: "enterprise-tags",
 };
 
-function useOldTabLinks(
-  loaded: boolean,
-  canManage: boolean,
-  openDetails: () => void,
-  enabled = true,
-) {
+function useOldTabLinks(loaded: boolean, canManage: boolean, enabled = true) {
   const router = useRouter();
   const tab = useSearchParams().get("tab");
   const handled = useRef(false);
@@ -49,7 +45,6 @@ function useOldTabLinks(
       router.replace("/users?view=invites");
       return;
     }
-    if (tab === "profile" || tab === "overview") openDetails();
     const anchor = TAB_ANCHORS[tab] && document.getElementById(TAB_ANCHORS[tab]);
     if (anchor) {
       anchor.scrollIntoView({ block: "start" });
@@ -58,7 +53,7 @@ function useOldTabLinks(
     const url = new URL(window.location.href);
     url.searchParams.delete("tab");
     window.history.replaceState(window.history.state, "", url);
-  }, [enabled, loaded, tab, canManage, openDetails, router]);
+  }, [enabled, loaded, tab, canManage, router]);
 }
 
 export default function EnterpriseDetailPage({
@@ -93,8 +88,7 @@ export default function EnterpriseDetailPage({
   const shownError = error && (enterprise === null || isNotFoundError(error)) ? error : null;
   const notFound = !validId || isNotFoundError(shownError);
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadEnterprise")) : "";
-  const [openDetails] = useState(() => () => setDialog("details"));
-  useOldTabLinks(Boolean(enterprise), canManage, openDetails, !embedded);
+  useOldTabLinks(Boolean(enterprise), canManage, !embedded);
 
   if (validId && !shownError && !enterprise) {
     return (
@@ -154,7 +148,6 @@ export default function EnterpriseDetailPage({
           open={dialogOpen}
           kind={displayedDialog}
           enterprise={enterprise}
-          canManage={canManage}
           onClose={() => setDialog(null)}
           onSaved={() => refetch()}
         />
@@ -199,7 +192,10 @@ function EnterpriseRecord({
           backHref={backHref}
           backLabel={backLabel}
           embedded={embedded}
-          about={<EnterpriseAbout enterprise={enterprise} />}
+          about={<EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />}
+          properties={
+            <EnterpriseProperties enterprise={enterprise} canManage={canManage} onSaved={refetch} />
+          }
         />
         {stale && <StaleDataNotice onRetry={() => refetch()} />}
       </HeroBackdrop>
@@ -207,7 +203,7 @@ function EnterpriseRecord({
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
-          onEdit={() => setDialog("details")}
+          onAddDescription={() => setDialog("description")}
           members={
             <MembersCard
               enterpriseId={enterprise.id}

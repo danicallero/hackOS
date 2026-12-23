@@ -17,7 +17,9 @@ import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inlin
 import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { PageHeader } from "@/components/common/page-header";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
 import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import {
   AnnotatedSection,
@@ -40,6 +42,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -457,6 +460,19 @@ export const DATA_TABLE_DOC: ComponentDoc = {
       do: { text: "dsRuleTableOpenDo", demo: <CutTable /> },
       dont: { text: "dsRuleTableOpenDont", demo: <CutTable linkOnly /> },
     },
+    {
+      rule: "dsRuleTableNoBox",
+      why: "dsRuleTableNoBoxWhy",
+      do: { text: "dsRuleTableNoBoxDo", demo: <CutTable /> },
+      dont: {
+        text: "dsRuleTableNoBoxDont",
+        demo: (
+          <Surface className="w-full">
+            <CutTable />
+          </Surface>
+        ),
+      },
+    },
   ],
   related: [
     "row-actions",
@@ -608,6 +624,12 @@ export const KPI_STRIP_DOC: ComponentDoc = {
       why: "dsRuleKpiNoDataWhy",
       do: { text: "dsDocKpiStripDo1", demo: <KpiFigure value={null} /> },
       dont: { text: "dsDocKpiStripDont1", demo: <KpiFigure value={0} /> },
+    },
+    {
+      rule: "dsRuleKpiSameWords",
+      why: "dsRuleKpiSameWordsWhy",
+      do: { text: "dsRuleKpiSameWordsDo" },
+      dont: { text: "dsRuleKpiSameWordsDont" },
     },
   ],
   related: ["chart-panel", "figure-list", "data-table", "meter"],
@@ -803,6 +825,48 @@ function FactsGuideline({ joined }: { joined: boolean }) {
   );
 }
 
+function RecordFieldsGuideline({ complete }: { complete: boolean }) {
+  const { t, language } = useLocale();
+  const [person, setPerson] = useState(SAMPLE_PEOPLE[1]);
+  return (
+    <div className="w-full space-y-3">
+      <PageHeader
+        headingLevel={2}
+        reserveNavigation={false}
+        title={person.name}
+        meta={
+          <KeyFacts>
+            <span key="email">{person.email}</span>
+          </KeyFacts>
+        }
+      />
+      <PropertyList title={t("designSystemSampleProperties")} fold={false}>
+        {complete && (
+          <TextProperty
+            label={t("name")}
+            value={person.name}
+            required
+            onSave={async (name) => setPerson({ ...person, name: name ?? person.name })}
+          />
+        )}
+        {complete && (
+          <TextProperty
+            label={t("email")}
+            value={person.email}
+            required
+            onSave={async (email) => setPerson({ ...person, email: email ?? person.email })}
+          />
+        )}
+        <Property label={t("designSystemSampleJoined")}>
+          {new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+            new Date(person.joined),
+          )}
+        </Property>
+      </PropertyList>
+    </div>
+  );
+}
+
 export const RECORD_LAYOUT_DOC: ComponentDoc = {
   purpose: "dsDocRecordLayoutPurpose",
   usage: "dsDocRecordLayoutUsage",
@@ -832,6 +896,10 @@ export const RECORD_LAYOUT_DOC: ComponentDoc = {
     {
       do: { text: "dsDocRecordLayoutDo1", demo: <FactsGuideline joined={false} /> },
       dont: { text: "dsDocRecordLayoutDont1", demo: <FactsGuideline joined /> },
+    },
+    {
+      do: { text: "dsDocRecordLayoutDo2", demo: <RecordFieldsGuideline complete /> },
+      dont: { text: "dsDocRecordLayoutDont2", demo: <RecordFieldsGuideline complete={false} /> },
     },
   ],
   related: [
@@ -1150,7 +1218,7 @@ function StillSaveBar({
   return (
     <WindowFrame className="overflow-hidden rounded-surface border bg-background p-4 max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]">
       <form noValidate onSubmit={(event) => event.preventDefault()}>
-        <Field label={t("name")}>
+        <Field label={t("name")} required>
           {(field) => (
             <Input
               {...field}
@@ -1209,6 +1277,7 @@ export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
     requiredProp("pending", "boolean", "dsPropSaveBarPending"),
     booleanProp("disabled", "dsPropSaveBarDisabled"),
     { ...prop("error", "ReactNode", "dsPropSaveBarError"), sample: "dsSampleSaveError" },
+    prop("form", "string", "dsPropSaveBarForm"),
     requiredProp("onDiscard", "() => void", "dsPropSaveBarDiscard"),
   ],
   guidelines: [
@@ -1716,11 +1785,14 @@ function InlineTextFormDemo({
   multiline = false,
   blank = false,
   required = false,
+  restoresBlank = false,
   failure,
 }: {
   multiline?: boolean;
   blank?: boolean;
   required?: boolean;
+  /** The mistake: a blank text is dropped without a word. */
+  restoresBlank?: boolean;
   /** What a failed save does with the draft. */
   failure?: "keep" | "lose";
 }) {
@@ -1802,6 +1874,7 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
     booleanProp("required", "dsPropTextFormRequired"),
     prop("maxLength", "number", "dsPropInlineMaxLength"),
     prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
+    prop("closesOnLeave", "boolean", "dsPropTextFormClosesOnLeave", "false"),
     prop("ref", "Ref<InlineTextFormHandle>", "dsPropTextFormRef"),
     prop("className", "string", "dsPropClassName"),
     prop("actionsClassName", "string", "dsPropTextFormActionsClass"),
@@ -1818,12 +1891,6 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
       why: "dsRuleInlineRequiredWhy",
       do: { text: "dsRuleInlineRequiredDo", demo: <InlineTextFormDemo required /> },
       dont: { text: "dsRuleInlineRequiredDont", demo: <InlineTextFormDemo restoresBlank /> },
-    },
-    {
-      rule: "dsRuleTextFormBlank",
-      why: "dsRuleTextFormBlankWhy",
-      do: { text: "dsRuleTextFormBlankDo", demo: <InlineTextFormDemo required /> },
-      dont: { text: "dsRuleTextFormBlankDont", demo: <InlineTextFormDemo /> },
     },
   ],
   related: ["inline-text-cell", "property-list", "side-panel-editor", "row-actions"],

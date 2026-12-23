@@ -9,7 +9,7 @@ import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { isScheduled, textForDisplay, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
@@ -24,6 +24,7 @@ export function EnterpriseHeader({
   canManage,
   onEdit,
   about,
+  properties,
   headingLevel = 1,
   backHref,
   backLabel,
@@ -33,6 +34,8 @@ export function EnterpriseHeader({
   canManage: boolean;
   onEdit: (kind: EnterpriseDialogKind) => void;
   about?: React.ReactNode;
+  /** Beside the name, and below it on a phone. */
+  properties?: React.ReactNode;
   headingLevel?: 1 | 2;
   backHref?: string;
   backLabel?: string;
@@ -87,19 +90,20 @@ export function EnterpriseHeader({
           </PlainButton>
         }
         state={canManage && state}
-        primaryAction={
-          <Button type="button" variant="outline" onClick={() => onEdit("details")}>
-            <PencilSimpleIcon aria-hidden="true" />
-            {t("editCompany")}
-          </Button>
-        }
       />
+      {properties && <div className="min-w-0 max-lg:mt-4">{properties}</div>}
     </div>
   );
 }
 
 /** H44, H73 */
-export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
+export function EnterpriseAbout({
+  enterprise,
+  onEdit,
+}: {
+  enterprise: Enterprise;
+  onEdit: (kind: EnterpriseDialogKind) => void;
+}) {
   const { t, language } = useLocale();
   const description = textForDisplay(
     enterprise.description_i18n ?? enterprise.description ?? "",
@@ -107,7 +111,19 @@ export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
   );
   if (!description) return null;
   return (
-    <PageSection prominent title={t("descriptionLabel")}>
+    <PageSection
+      prominent
+      title={t("descriptionLabel")}
+      action={
+        <IconButton
+          variant="ghost"
+          label={t("editDescription")}
+          onClick={() => onEdit("description")}
+        >
+          <PencilSimpleIcon aria-hidden="true" />
+        </IconButton>
+      }
+    >
       <ExpandableText text={description} />
     </PageSection>
   );

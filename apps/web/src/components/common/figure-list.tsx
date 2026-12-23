@@ -26,7 +26,7 @@ export function FigureList({
   return (
     <dl
       className={cn(
-        divided ? "divide-y divide-border/60" : "grid gap-y-1",
+        divided ? "divide-y divide-border" : "grid gap-y-1",
         small ? "text-sm" : "text-muted-foreground",
         className,
       )}

@@ -192,15 +192,15 @@ function EnterpriseQueuesCard({
         ) : undefined
       }
     >
-      <ul className="divide-border/60 divide-y">
+      <ul className="divide-border divide-y">
         {enterprise.queues.map((queue) => (
           <li
             key={queue.id}
-            className="group/row hover:bg-muted/50 flex min-h-14 items-center gap-3 px-2 transition-colors"
+            className="group/row hover:bg-row-hover flex min-h-14 items-center gap-3 px-2 transition-colors"
           >
             <Link
               href={`/queue/queues/${queue.id}`}
-              className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-2 outline-none focus-visible:ring-2"
+              className="focus-inset flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-2"
             >
               {queue.shared && (
                 <StackIcon

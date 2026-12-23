@@ -14,7 +14,6 @@ import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -117,14 +116,9 @@ export function RoomFormPanel({
       title={title}
       icon={BuildingsIcon}
       footer={
-        <>
-          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form="room-form" type="submit" pending={pending}>
-            {mode === "create" ? t("createRoom") : t("saveRoom")}
-          </SubmitButton>
-        </>
+        <SubmitButton form="room-form" type="submit" pending={pending}>
+          {mode === "create" ? t("createRoom") : t("saveRoom")}
+        </SubmitButton>
       }
     >
       <form

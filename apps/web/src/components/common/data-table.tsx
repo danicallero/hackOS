@@ -22,6 +22,7 @@ import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   Select,
@@ -342,8 +343,7 @@ export const ROW_META = {
   "data-row-meta": "",
   className: "block truncate type-meta",
 } as const;
-const ROW_LINK =
-  "block w-full min-w-0 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ROW_LINK = "block w-full min-w-0 rounded-control text-left focus-inset";
 const SKELETON_ROWS = 8;
 const INTERACTIVE =
   "a,button,input,select,textarea,label,[role=checkbox],[role=menuitem],[role=switch]";
@@ -600,17 +600,14 @@ export function DataTable<T>({
     col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id);
   // docs/ui-standard.md T1s: a short list is read whole, so without a toolbar it has no order control.
   const mobileControls = sortableColumns.length > 0 && (sortHost || sorted.length > SHORT_LIST) && (
-    <>
-      <SortMenu
-        columns={columns}
-        sort={sort}
-        onSortChange={(next) => {
-          setSort(next);
-          setPage(0);
-        }}
-      />
-      {selectable && selectionMenu}
-    </>
+    <SortMenu
+      columns={columns}
+      sort={sort}
+      onSortChange={(next) => {
+        setSort(next);
+        setPage(0);
+      }}
+    />
   );
 
   const toggleSort = (id: string, additive: boolean) => {
@@ -985,11 +982,23 @@ export function DataTable<T>({
                       {mobileControls}
                     </div>
                   ))}
+                {selectable && selectionMenu && (
+                  <div data-slot="list-select-all" className="flex items-center border-b px-2">
+                    <Label className="flex min-h-control items-center gap-3">
+                      <Checkbox
+                        checked={selectedRows > 0 && !allSelected ? "indeterminate" : allSelected}
+                        onCheckedChange={toggleAll}
+                      />
+                      {t("selectAll")}
+                    </Label>
+                    {selectionMenu}
+                  </div>
+                )}
                 <ul aria-label={label} data-rows="" className="divide-border divide-y">
                   {rows.map((row) => (
                     <li
                       key={getRowId(row)}
-                      className={cn(selectedIds?.has(getRowId(row)) && "bg-muted")}
+                      className={cn(selectedIds?.has(getRowId(row)) && "bg-accent")}
                     >
                       {renderMobileRow(row)}
                     </li>

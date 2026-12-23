@@ -4,7 +4,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, useContext, useId } from "react";
-import { Button } from "@/components/ui/button";
+import { AlertAction } from "@/components/ui/alert";
 import {
   Command,
   CommandEmpty,
@@ -229,14 +229,10 @@ export function ComboboxShell({
                 ) : error ? (
                   <div
                     role="alert"
-                    className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
+                    className="flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
                   >
                     {error}
-                    {onRetry && (
-                      <Button type="button" variant="outline" onClick={onRetry}>
-                        {t("retry")}
-                      </Button>
-                    )}
+                    {onRetry && <AlertAction onClick={onRetry}>{t("retry")}</AlertAction>}
                   </div>
                 ) : empty ? (
                   <CommandEmpty>{empty}</CommandEmpty>

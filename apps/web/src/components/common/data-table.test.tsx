@@ -703,6 +703,35 @@ describe("DataTable accessibility and interactions", () => {
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
 
+  it("keeps the selection menu beside Select all on phones, out of the toolbar (H13)", () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <PageLayout>
+        <div data-toolbar="">
+          <ToolbarSortSlot />
+        </div>
+        <DataTable
+          label="People"
+          empty={{ art: "list", title: "empty" }}
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.id}
+          selectable
+          selectedIds={new Set()}
+          onSelectionChange={onSelectionChange}
+          selectionMenu={<button type="button">By score</button>}
+          renderMobileRow={(row) => row.name}
+        />
+      </PageLayout>,
+    );
+    const header = container.querySelector('[data-slot="list-select-all"]');
+    expect(header?.textContent).toBe("Select allBy score");
+    expect(container.querySelector("[data-toolbar]")?.textContent).not.toContain("By score");
+    const all = header?.querySelector('[role="checkbox"]') as HTMLButtonElement;
+    act(() => all.click());
+    expect(onSelectionChange).toHaveBeenCalledWith(new Set(rows.map((row) => row.id)));
+  });
+
   it("names the table and its phone list (H55)", () => {
     render(
       <DataTable

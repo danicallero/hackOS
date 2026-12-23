@@ -19,11 +19,10 @@ import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
 import { Dot } from "@/components/common/dot";
-import { DragHandle, SortableOverlay } from "@/components/common/drag-handle";
+import { DragHandle, LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { KpiStrip } from "@/components/common/kpi-strip";
 import { LoadFailure } from "@/components/common/load-failure";
-import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import { KeyFacts } from "@/components/common/record-layout";
 import { RetryButton } from "@/components/common/retry-button";
 import {
   SkeletonChartPanel,
@@ -49,6 +48,7 @@ import { cn } from "@/lib/utils";
 import { ChartCard, chartEmptyReason, NoDataYet } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
+import { FunnelFigures } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
 import {
   defaultStatsChartType,
@@ -373,7 +373,7 @@ export function BeforePanels({
             <div
               inert
               aria-hidden="true"
-              className="bg-background overflow-hidden rounded-surface shadow-overlay outline-2 outline-primary"
+              className={cn("bg-background overflow-hidden rounded-surface", LIFTED)}
               style={activePanelSize ?? undefined}
             >
               {renderPanel(activePanel)}
@@ -683,7 +683,6 @@ function FunnelKpis({
         action={<RetryButton onRetry={onRetry} />}
       />
     );
-  const f = applicationFunnel(stats);
   const overview = stats.overview;
   const rate = overview?.confirmation_rate;
   const averageHours =
@@ -695,42 +694,7 @@ function FunnelKpis({
       : null,
   ].filter((part): part is string => part !== null);
   return (
-    <div className="space-y-2">
-      <KpiStrip
-        label={t("statisticsOverviewPanel")}
-        items={[
-          { id: "submitted", label: t("funnelSubmitted"), value: f.total },
-          { id: "review", label: t("funnelInReview"), value: f.inReview },
-          {
-            id: "accepted",
-            label: t("funnelAccepted"),
-            value: f.acceptedTotal,
-            context: f.acceptedSent > 0 ? t("funnelUnanswered", { count: f.acceptedSent }) : null,
-          },
-          { id: "confirmed", label: t("funnelConfirmed"), value: f.confirmed },
-          {
-            id: "places",
-            label: t("funnelPlacesShort"),
-            value:
-              f.capacity === null ? (
-                f.placesTaken
-              ) : (
-                <>
-                  {f.placesTaken}
-                  <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
-                </>
-              ),
-            meter: f.capacity ? f.placesTaken / f.capacity : undefined,
-          },
-        ]}
-      />
-      <CountFacts
-        items={[
-          { label: t("funnelRejected"), count: f.rejectedTotal },
-          { label: t("funnelDroppedOut"), count: f.declined + f.leftWaitlist + f.expired },
-          { label: t("waitlist"), count: f.waitlist },
-        ]}
-      />
+    <FunnelFigures funnel={applicationFunnel(stats)}>
       {details.length > 0 && (
         <KeyFacts>
           {details.map((detail) => (
@@ -738,7 +702,7 @@ function FunnelKpis({
           ))}
         </KeyFacts>
       )}
-    </div>
+    </FunnelFigures>
   );
 }
 

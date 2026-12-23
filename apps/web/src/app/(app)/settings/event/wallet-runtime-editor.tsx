@@ -14,6 +14,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { i18nOverLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -119,7 +120,7 @@ function ArtworkSlotEditor({
     }
   }
   return (
-    <div className="space-y-3 border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
+    <div className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="type-label">{t(assetLabels[slot])}</p>
         <p className="type-meta">
@@ -577,20 +578,21 @@ export function WalletRuntimeEditor({
                 onChange={(value) => changeOptions("appleOptions", value)}
               />
             </fieldset>
-            <details className="space-y-4">
-              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
-              <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
-              <Label htmlFor={`${id}-appleOptions`}>{t("walletAppleOptions")}</Label>
-              <Textarea
-                id={`${id}-appleOptions`}
-                value={optionText.appleOptions}
-                onChange={(event) =>
-                  setOptionText({ ...optionText, appleOptions: event.target.value })
-                }
-                className="min-h-40 font-mono text-sm"
-                spellCheck={false}
-              />
-            </details>
+            <Disclosure label={t("walletNativeOptions")}>
+              <div className="space-y-4">
+                <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
+                <Label htmlFor={`${id}-appleOptions`}>{t("walletAppleOptions")}</Label>
+                <Textarea
+                  id={`${id}-appleOptions`}
+                  value={optionText.appleOptions}
+                  onChange={(event) =>
+                    setOptionText({ ...optionText, appleOptions: event.target.value })
+                  }
+                  className="min-h-40 font-mono text-sm"
+                  spellCheck={false}
+                />
+              </div>
+            </Disclosure>
           </PageSection>
           <PageSection prominent title={t("walletGoogleDetailsTitle")}>
             <fieldset disabled={busy} className="space-y-(--page-section-gap)">
@@ -611,29 +613,30 @@ export function WalletRuntimeEditor({
                 onChange={(value) => changeOptions("googleClassOptions", value)}
               />
             </fieldset>
-            <details className="space-y-4">
-              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
-              <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
-              {(
-                [
-                  ["googleClassOptions", "walletGoogleClassOptions"],
-                  ["googleObjectOptions", "walletGoogleObjectOptions"],
-                ] as const
-              ).map(([key, label]) => (
-                <div key={key} className="space-y-2">
-                  <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                  <Textarea
-                    id={`${id}-${key}`}
-                    value={optionText[key]}
-                    onChange={(event) =>
-                      setOptionText({ ...optionText, [key]: event.target.value })
-                    }
-                    className="min-h-40 font-mono text-sm"
-                    spellCheck={false}
-                  />
-                </div>
-              ))}
-            </details>
+            <Disclosure label={t("walletNativeOptions")}>
+              <div className="space-y-4">
+                <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
+                {(
+                  [
+                    ["googleClassOptions", "walletGoogleClassOptions"],
+                    ["googleObjectOptions", "walletGoogleObjectOptions"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
+                    <Textarea
+                      id={`${id}-${key}`}
+                      value={optionText[key]}
+                      onChange={(event) =>
+                        setOptionText({ ...optionText, [key]: event.target.value })
+                      }
+                      className="min-h-40 font-mono text-sm"
+                      spellCheck={false}
+                    />
+                  </div>
+                ))}
+              </div>
+            </Disclosure>
           </PageSection>
         </form>
         <div hidden={view !== "appearance"} className="space-y-3">
@@ -672,7 +675,7 @@ export function WalletRuntimeEditor({
         ))}
       </TabsContent>
       <TabsContent value="delivery" forceMount hidden={view !== "delivery"}>
-        <PageSection prominent title={t("walletDeliveryTitle")}>
+        <PageSection prominent namedBy="view" title={t("walletDeliveryTitle")}>
           <p className="pb-3 text-muted-foreground text-sm">{t("walletDeliveryHelp")}</p>
           <Button
             type="button"

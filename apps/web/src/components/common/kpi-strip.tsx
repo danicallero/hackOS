@@ -19,15 +19,16 @@ export interface Kpi {
 }
 
 export const KPI_STRIP =
-  "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1";
-export const KPI_CELL = "relative flex flex-col gap-0.5 py-3 pr-4 sm:pl-4 sm:first:pl-0";
-export const KPI_LABEL = "min-h-9 sm:min-h-4.5";
-export const KPI_VALUE = "h-8";
-export const KPI_CONTEXT = "min-h-4.5";
+  "border-b max-sm:divide-y sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1";
+export const KPI_CELL =
+  "relative flex max-sm:items-center max-sm:gap-3 sm:flex-col sm:gap-0.5 sm:py-3 sm:pr-4 sm:pl-4 sm:first:pl-0";
+export const KPI_LABEL = "max-sm:flex-1 sm:min-h-4.5";
+export const KPI_VALUE = "h-8 max-sm:order-last";
+export const KPI_CONTEXT = "sm:min-h-4.5";
 
 /**
- * T5: draws only the closing hairline because the views above provide the top one. Labels reserve
- * two lines on phones so values stay level (R47, R57).
+ * T5: draws only the closing hairline because the views above provide the top one. On
+ * phones each figure is one row, so any number of them fills the width at one height (R47, R57).
  */
 export function KpiStrip({
   items,
@@ -46,7 +47,7 @@ export function KpiStrip({
             {item.href ? (
               <Link
                 href={item.href}
-                className="focus-visible:outline-ring rounded-control group-hover:text-foreground group-hover:underline after:absolute after:inset-0 focus-visible:outline-2"
+                className="focus-inset rounded-control group-hover:text-foreground group-hover:underline after:absolute after:inset-0"
               >
                 {item.label}
               </Link>
@@ -54,10 +55,14 @@ export function KpiStrip({
               item.label
             )}
           </dt>
-          {item.value === null ? <NoData /> : <dd className="type-figure">{item.value}</dd>}
+          {item.value === null ? (
+            <NoData />
+          ) : (
+            <dd className={cn("type-figure", KPI_VALUE)}>{item.value}</dd>
+          )}
           <dd className={cn("truncate type-meta", KPI_CONTEXT)}>
             {item.meter !== undefined ? (
-              <Meter share={item.meter} label={item.label} className="mt-1.5" />
+              <Meter share={item.meter} label={item.label} className="max-sm:w-20 sm:mt-1.5" />
             ) : (
               item.context
             )}
@@ -70,5 +75,9 @@ export function KpiStrip({
 
 function NoData() {
   const { t } = useLocale();
-  return <dd className="text-muted-foreground flex h-8 items-center text-sm">{t("kpiNoData")}</dd>;
+  return (
+    <dd className={cn("flex items-center text-muted-foreground text-sm", KPI_VALUE)}>
+      {t("kpiNoData")}
+    </dd>
+  );
 }

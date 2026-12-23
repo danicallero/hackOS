@@ -16,7 +16,7 @@ import {
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
-import { CountFacts, KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { AnnotatedSection, SettingsNav } from "@/components/common/settings-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -36,7 +36,9 @@ export function RecordSpecimen() {
   const requested = useSearchParams().get("person");
   const person = SAMPLE_PEOPLE.find((item) => item.id === requested) ?? SAMPLE_PEOPLE[0];
   const [view, setView] = useState<RecordView>("overview");
+  const [name, setName] = useState(person.name);
   const [status, setStatus] = useState<string | null>(person.confirmed ? "confirmed" : "waiting");
+  const [email, setEmail] = useState(person.email);
   const [team, setTeam] = useState<string | null>("Open Campus");
   const [notes, setNotes] = useState<string | null>(null);
   const joined = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
@@ -50,7 +52,7 @@ export function RecordSpecimen() {
             context={
               <BackLink href={designSystemHref("index")} label={t("designSystemSamplePeople")} />
             }
-            title={person.name}
+            title={name}
             state={
               <StatusBadge tone={status === "confirmed" ? "success" : "warning"}>
                 {t(status === "confirmed" ? "confirmed" : "designSystemSampleWaiting")}
@@ -58,7 +60,7 @@ export function RecordSpecimen() {
             }
             meta={
               <KeyFacts>
-                <span key="email">{person.email}</span>
+                <span key="email">{email}</span>
                 <span key="role">{t(SAMPLE_ROLE_LABELS[person.role])}</span>
               </KeyFacts>
             }
@@ -77,6 +79,18 @@ export function RecordSpecimen() {
         }
         aside={
           <PropertyList title={t("designSystemSampleProperties")}>
+            <TextProperty
+              label={t("name")}
+              value={name}
+              required
+              onSave={async (next) => setName(next)}
+            />
+            <TextProperty
+              label={t("email")}
+              value={email}
+              required
+              onSave={async (next) => setEmail(next)}
+            />
             <SelectProperty
               label={t("statusColumn")}
               value={status}
@@ -97,17 +111,14 @@ export function RecordSpecimen() {
               multiline
               onSave={async (next) => setNotes(next)}
             />
-            <Property label={t("email")}>{person.email}</Property>
-            <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[person.role])}</Property>
             <Property label={t("designSystemSampleJoined")}>
               {joined.format(new Date(person.joined))}
             </Property>
           </PropertyList>
         }
       >
-        <CountFacts items={[{ label: t("projects"), count: 2 }]} />
         <TabsContent value="overview">
-          <PageSection prominent title={t("projects")}>
+          <PageSection prominent title={t("projects")} count={2}>
             <RowList>
               <PageRow
                 href={null}
@@ -275,7 +286,7 @@ function SettingsForm({
     <div className="@container/settings min-w-0 max-w-200 space-y-6">
       <form noValidate onSubmit={save}>
         <FormRowsVariant value="settings">
-          <h3 className="type-section-title mb-6">{t(section.label)}</h3>
+          <h3 className="type-section-title mb-6 lg:sr-only">{t(section.label)}</h3>
           <fieldset disabled={pending} className="space-y-(--page-section-gap)">
             {section.groups.map((group) => (
               <AnnotatedSection

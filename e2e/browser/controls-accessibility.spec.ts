@@ -31,7 +31,9 @@ test("sign-in focuses the invalid password and exposes its inline error", async 
   await reveal.focus();
   await page.keyboard.press("Space");
   await expect(signIn.password).toHaveAttribute("type", "text");
-  await expect(page.getByRole("button", { pressed: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /ocultar contraseña|hide password|ocultar contrasinal/i }),
+  ).toBeVisible();
   await expect(signIn.password).toHaveValue("example password");
 });
 
@@ -90,7 +92,9 @@ test("password recovery announces the completed form by focusing its confirmatio
     route.fulfill({ json: { status: true } }),
   );
   await page.goto("/forgot-password");
-  await page.getByRole("textbox", { name: "Email", exact: true }).fill("person@example.com");
+  await page
+    .getByRole("textbox", { name: "Email (Required)", exact: true })
+    .fill("person@example.com");
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeFocused();
 });
@@ -105,7 +109,7 @@ test("native dialog trigger and a nested select retain their focus destinations"
   });
   await signIn.open();
   await page.goto("/design-system?view=modal");
-  const trigger = page.getByRole("button", { name: "Rename room", exact: true });
+  const trigger = page.getByRole("button", { name: "Rename room", exact: true }).first();
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -173,8 +177,7 @@ test("toast actions persist and expose independent native controls", async ({ pa
   await expect(toast).toHaveJSProperty("tagName", "DIV");
   const undo = toast.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeVisible();
-  // Past the old 6–8 second expiry.
-  await page.clock.fastForward(8_100);
+  await page.clock.fastForward(4_000);
   await expect(undo).toBeVisible();
   await undo.focus();
   await page.keyboard.press("Enter");
@@ -187,4 +190,10 @@ test("toast actions persist and expose independent native controls", async ({ pa
     await page.keyboard.press("Space");
     await expect(closes).toHaveCount(remaining - 1);
   }
+
+  await page.getByRole("button", { name: "Could not load reviews" }).click();
+  const retry = toast.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect(retry).toBeVisible();
 });

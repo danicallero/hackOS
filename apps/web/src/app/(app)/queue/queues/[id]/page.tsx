@@ -286,7 +286,7 @@ export default function QueueDetailPage() {
       />
 
       <div className="grid gap-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
-        <PageSection prominent title={t("queueTeams")}>
+        <PageSection prominent title={t("queueTeams")} count={queue.entries.length}>
           {queue.entries.length > 0 && (
             <SearchField
               id="queue-team-search"
@@ -484,9 +484,9 @@ export default function QueueDetailPage() {
               <p className="pb-2 text-sm text-muted-foreground text-pretty">
                 {t("queueCriteriaLocked")}
               </p>
-              <ul className="space-y-2">
+              <ul className="divide-y">
                 {criteria.map((question) => (
-                  <li key={question.key} className="rounded-control border px-3 py-2 text-sm">
+                  <li key={question.key} className="py-2.5 text-sm">
                     {textForDisplay(question.label, language) || question.key}
                   </li>
                 ))}

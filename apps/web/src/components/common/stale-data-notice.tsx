@@ -12,7 +12,7 @@ export function StaleDataNotice({
     <Alert
       variant="warning"
       role="status"
-      className="bg-popover z-overlay shadow-overlay fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 w-auto max-w-[calc(100vw-2rem)] border sm:max-w-md"
+      className="bg-popover z-overlay shadow-floating fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 w-auto max-w-[calc(100vw-2rem)] border sm:max-w-md"
       action={<RetryButton inMessage onRetry={onRetry} retrying={retrying} />}
     >
       {t("staleDataNotice")}

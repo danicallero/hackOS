@@ -308,12 +308,7 @@ export function JudgingLiveBar({
               {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
             </span>
             {challengeId && (
-              <TrackTiming
-                iconOnly
-                challengeId={challengeId}
-                onSaved={onTimingSaved}
-                source={api.timing}
-              />
+              <TrackTiming challengeId={challengeId} onSaved={onTimingSaved} source={api.timing} />
             )}
           </span>
         )}

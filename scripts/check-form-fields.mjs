@@ -147,8 +147,10 @@ for (const path of roots.flatMap(files)) {
       report(element, "a limited text of several lines takes CharacterCount, not maxLength");
 }
 
-for (const language of ["en", "es", "gl"]) {
-  const path = `packages/shared/locales/${language}/web.json`;
+const catalogs = ["en", "es", "gl"].flatMap((language) =>
+  ["web", "mobile"].map((app) => `packages/shared/locales/${language}/${app}.json`),
+);
+for (const path of catalogs) {
   for (const [key, value] of Object.entries(JSON.parse(readFileSync(path, "utf8"))))
     if (!key.startsWith("ds") && /\((?:optional|opcional)\)/i.test(value))
       problems.push(`${path} ${key}: only required fields are marked, drop "(optional)"`);

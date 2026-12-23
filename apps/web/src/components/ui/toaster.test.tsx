@@ -1,3 +1,4 @@
+import { getByRole } from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -73,6 +74,7 @@ const undoKey = (target: EventTarget = document.body) =>
 it("runs Undo with the shortcut, and not while the person types", async () => {
   const undo = vi.fn();
   await act(async () => void toast.success("Moved", { undo }));
+  await vi.waitFor(() => expect(getByRole(host, "button", { name: "Deshacer" })).toBeTruthy());
   const field = host.appendChild(document.createElement("input"));
   await undoKey(field);
   expect(undo).not.toHaveBeenCalled();

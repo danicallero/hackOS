@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { DocSection, DoDont } from "./doc-kit";
+import { SectionCountGuideline } from "./docs-layout";
 import { SAMPLE_PEOPLE } from "./samples";
 
 interface Principle {
@@ -29,9 +31,25 @@ export const PRINCIPLES: readonly Principle[] = [
     rules: ["dsPrincipleCopy1", "dsPrincipleCopy2", "dsPrincipleCopy3"],
   },
   {
+    id: "once",
+    title: "dsPrincipleOnceTitle",
+    rules: ["dsPrincipleOnce1", "dsPrincipleOnce2", "dsPrincipleOnce3", "dsPrincipleOnce4"],
+  },
+  {
     id: "actions",
     title: "dsPrincipleActionsTitle",
     rules: ["dsPrincipleActions1", "dsPrincipleActions2", "dsPrincipleActions3"],
+  },
+  {
+    id: "states",
+    title: "dsPrincipleStatesTitle",
+    rules: [
+      "dsPrincipleStates1",
+      "dsPrincipleStates2",
+      "dsPrincipleStates3",
+      "dsPrincipleStates4",
+      "dsPrincipleStates5",
+    ],
   },
   {
     id: "feedback",
@@ -117,6 +135,50 @@ function LayoutExamples() {
   );
 }
 
+function OnceExamples() {
+  return (
+    <DoDont
+      items={[
+        {
+          do: { text: "dsPrincipleOnceDo", demo: <SectionCountGuideline /> },
+          dont: { text: "dsPrincipleOnceDont", demo: <SectionCountGuideline repeated /> },
+        },
+      ]}
+    />
+  );
+}
+
+function OpenRow({ stripe = false }: { stripe?: boolean }) {
+  return (
+    <ul className="w-full divide-y text-sm">
+      {SAMPLE_PEOPLE.slice(0, 2).map((person, index) => (
+        <li
+          key={person.id}
+          className={cn(
+            "px-3 py-2.5",
+            index === 0 && (stripe ? "border-l-4 border-l-foreground bg-muted" : "bg-accent"),
+          )}
+        >
+          {person.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StatesExamples() {
+  return (
+    <DoDont
+      items={[
+        {
+          do: { text: "dsPrincipleStatesDo", demo: <OpenRow /> },
+          dont: { text: "dsPrincipleStatesDont", demo: <OpenRow stripe /> },
+        },
+      ]}
+    />
+  );
+}
+
 function FeedbackExamples() {
   const { t } = useLocale();
   return (
@@ -174,6 +236,8 @@ export function PrinciplesPage() {
         <DocSection key={principle.id} id={principle.id} title={principle.title}>
           <Rules rules={principle.rules} />
           {principle.id === "layout" && <LayoutExamples />}
+          {principle.id === "once" && <OnceExamples />}
+          {principle.id === "states" && <StatesExamples />}
           {principle.id === "feedback" && <FeedbackExamples />}
           {principle.id === "accessibility" && <AccessibilityExamples />}
         </DocSection>

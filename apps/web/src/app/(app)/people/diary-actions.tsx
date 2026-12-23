@@ -133,7 +133,7 @@ export function FavouritesToggle({
       <StarIcon
         aria-hidden="true"
         weight={pressed ? "fill" : "regular"}
-        className={cn("size-4", pressed && "text-warning")}
+        className={cn(pressed && "text-warning")}
       />
       {!compact && t("diaryFavourites")}
     </IconButton>

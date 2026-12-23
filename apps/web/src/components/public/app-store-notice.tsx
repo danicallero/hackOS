@@ -43,7 +43,7 @@ export function AppStoreNotice() {
             setVisible(false);
           }}
         >
-          <XIcon aria-hidden="true" className="size-4" />
+          <XIcon aria-hidden="true" />
         </IconButton>
       </div>
     </aside>

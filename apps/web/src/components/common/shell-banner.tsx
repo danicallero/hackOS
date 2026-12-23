@@ -1,6 +1,10 @@
 import { Alert } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 
-/** Stacks above a hero's tint, which runs up behind it to the window top. */
+/**
+ * Stacks above a hero's tint, which runs up behind it to the window top. Its one sentence keeps the
+ * action beside it on a phone, where a second row would push every page down.
+ */
 export function ShellBanner({
   tone,
   icon,
@@ -22,7 +26,7 @@ export function ShellBanner({
           role="none"
           icon={icon}
           action={action}
-          className={className}
+          className={cn("[--message-measure:8rem]", className)}
         >
           <p role="status">{children}</p>
         </Alert>

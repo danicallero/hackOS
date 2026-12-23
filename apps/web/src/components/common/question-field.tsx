@@ -8,6 +8,7 @@ import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ScaleButtons } from "@/components/common/scale-buttons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { surfaceVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -76,7 +78,7 @@ export function QuestionField({
     <fieldset
       aria-labelledby={labelId}
       data-question={question.key}
-      className={cn("min-w-0 space-y-2", framed ? "rounded-control border p-4" : "py-4")}
+      className={cn("min-w-0 space-y-2", framed ? surfaceVariants({ padding: "compact" }) : "py-4")}
     >
       <Label
         id={labelId}
@@ -91,15 +93,11 @@ export function QuestionField({
       >
         {label}
       </Label>
-      {description && (
-        <p id={descriptionId} className="text-muted-foreground text-sm text-pretty">
-          {description}
-        </p>
-      )}
+      {description && <Hint id={descriptionId}>{description}</Hint>}
       {lockedMessage && (
-        <p id={lockId} role="status" className="text-muted-foreground text-sm">
+        <Hint id={lockId} role="status">
           {lockedMessage}
-        </p>
+        </Hint>
       )}
       {question.kind === "scale" && question.max - question.min <= 10 ? (
         <ScaleButtons

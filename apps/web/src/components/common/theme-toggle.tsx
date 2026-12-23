@@ -51,11 +51,11 @@ export function ThemeToggle() {
         <IconButton variant="ghost" label={t("toggleTheme")}>
           <SunIcon
             aria-hidden="true"
-            className="size-4 scale-100 rotate-0 transition-[opacity,transform] dark:scale-0 dark:-rotate-90"
+            className="scale-100 rotate-0 transition-[opacity,transform] dark:scale-0 dark:-rotate-90"
           />
           <MoonIcon
             aria-hidden="true"
-            className="absolute size-4 scale-0 rotate-90 transition-[opacity,transform] dark:scale-100 dark:rotate-0"
+            className="absolute scale-0 rotate-90 transition-[opacity,transform] dark:scale-100 dark:rotate-0"
           />
         </IconButton>
       </DropdownMenuTrigger>

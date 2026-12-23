@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import {
+  DialogProperty,
   MultiSelectProperty,
   Property,
   PropertyList,
@@ -287,6 +288,12 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             disabled={!canWrite}
             required
             onSave={(surname) => patch({ surname })}
+          />
+          <DialogProperty
+            label={t("email")}
+            value={user.email}
+            disabled={!changeEmail.open}
+            onOpen={() => changeEmail.open?.()}
           />
           <TextProperty
             label={t("dniLabel")}

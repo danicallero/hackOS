@@ -296,7 +296,7 @@ export default function TvControlPage() {
                     onRetry={() => load()}
                   />
                 ) : (
-                  <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
+                  <div className="aspect-video w-full overflow-hidden rounded-frame border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}

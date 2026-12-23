@@ -282,7 +282,7 @@ function LaneRows({
     return <EmptyLine>{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
-    <ul className="divide-y divide-border/60">
+    <ul className="divide-y divide-border">
       {entries.map((entry, index) => {
         const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
         return (

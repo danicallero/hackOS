@@ -202,7 +202,7 @@ export function SummaryRow({
         id={id}
         onClick={onOpen}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control text-left focus-inset"
       >
         <span className={cn("shrink-0 text-sm", muted && "text-muted-foreground")}>{label}</span>
         {error ? (

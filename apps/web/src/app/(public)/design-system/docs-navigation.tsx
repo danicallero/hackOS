@@ -351,6 +351,7 @@ export const SEGMENTED_DOC: ComponentDoc = {
     requiredProp("value", "string", "dsPropSegmentedValueOnvaluechange"),
     requiredProp("onValueChange", "(value: string) => void", "dsPropOnChange"),
     requiredProp("items", "{ value, label, icon? }[]", "dsPropSegmentedItems"),
+    booleanProp("disabled", "dsPropDisabled"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [

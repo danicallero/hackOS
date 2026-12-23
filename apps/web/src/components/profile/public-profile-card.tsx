@@ -34,6 +34,8 @@ import {
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
@@ -704,13 +706,11 @@ function CvField({
           </Button>
         )}
       </div>
-      <p
-        id={hintId}
-        role={error ? "alert" : undefined}
-        className={error ? "text-destructive text-sm" : "type-meta"}
-      >
-        {error ?? t(locked ? "cvFromApplication" : "cvFileHint")}
-      </p>
+      {error ? (
+        <FieldError id={hintId}>{error}</FieldError>
+      ) : (
+        <Hint id={hintId}>{t(locked ? "cvFromApplication" : "cvFileHint")}</Hint>
+      )}
       {cv && (
         <SwitchRow
           plain

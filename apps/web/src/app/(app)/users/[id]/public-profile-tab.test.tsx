@@ -32,7 +32,26 @@ vi.mock("@/components/profile/cv-viewer", () => ({
 
 import { api } from "@/lib/api";
 
-vi.mock("./staff-mentoring", () => ({ StaffMentoring: () => null }));
+const mentoring = vi.hoisted(() => ({ save: vi.fn(), discard: vi.fn() }));
+vi.mock("./staff-mentoring", async () => {
+  const { useImperativeHandle } = await import("react");
+  return {
+    StaffMentoring: ({
+      controller,
+      onDirtyChange,
+    }: {
+      controller: React.Ref<typeof mentoring>;
+      onDirtyChange: (dirty: boolean) => void;
+    }) => {
+      useImperativeHandle(controller, () => mentoring);
+      return (
+        <button type="button" onClick={() => onDirtyChange(true)}>
+          change mentoring
+        </button>
+      );
+    },
+  };
+});
 
 import { PublicProfileTab } from "./public-profile-tab";
 
@@ -144,6 +163,29 @@ describe("staff public profile moderation (#935)", () => {
     });
     expect(api.delete).toHaveBeenCalledWith("/api/users/7/public-profile/cv");
     expect(textarea.value).toBe("Pending bio");
+  });
+
+  it("saves the profile and the mentoring from one bar", async () => {
+    vi.mocked(api.put).mockResolvedValue({ ...profile(), bio: "New bio" });
+    mentoring.save.mockResolvedValue("mentoring failed");
+    await render();
+    const saves = () =>
+      [...container.querySelectorAll("button")].filter((b) => b.textContent === "saveChanges");
+    expect(saves()).toHaveLength(0);
+    await act(async () => {
+      await userEvent.click(button("change mentoring", container));
+      await userEvent.type(container.querySelector("textarea")!, "!");
+    });
+    expect(saves()).toHaveLength(1);
+    await act(async () => {
+      await userEvent.click(saves()[0]);
+    });
+    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(mentoring.save).toHaveBeenCalledTimes(1);
+    // The part that failed keeps the bar, with its reason.
+    expect(container.querySelector("[data-contextual-save-bar]")?.textContent).toContain(
+      "mentoring failed",
+    );
   });
 
   it("stops sharing without erasing stored text", async () => {

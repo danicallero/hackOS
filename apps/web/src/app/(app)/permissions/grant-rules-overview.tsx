@@ -64,12 +64,12 @@ export function GrantRulesOverview() {
       ) : filtered.length === 0 ? (
         <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
       ) : (
-        <ul className="divide-border/60 divide-y border-y">
+        <ul className="divide-border divide-y border-y">
           {filtered.map((rule) => (
             <li key={rule.id}>
               <Link
                 href={`/permissions/${rule.roleId}?tab=grantRules`}
-                className="row-link hover:bg-muted/50 flex min-h-14 items-center justify-between gap-3 py-2 pl-1 pr-2 outline-none"
+                className="row-link hover:bg-row-hover flex min-h-14 items-center justify-between gap-3 py-2 pl-1 pr-2 outline-none"
               >
                 <span className="min-w-0">
                   <span className="block type-label text-pretty">{ruleTriggerLabel(rule, t)}</span>

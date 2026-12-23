@@ -40,7 +40,7 @@ type Props<V extends string> = { label: string; className?: string } & (
 );
 
 const ITEM =
-  "relative inline-flex h-control shrink-0 items-center justify-center gap-(--space-related) type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground pointer-coarse:min-w-control [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative inline-flex h-control shrink-0 items-center justify-center gap-(--space-related) type-label whitespace-nowrap text-muted-foreground transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-inset after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground pointer-coarse:min-w-control [&_svg]:size-4 [&_svg]:shrink-0";
 const NARROW = 768;
 
 function ItemContent({ item }: { item: ItemBase }) {

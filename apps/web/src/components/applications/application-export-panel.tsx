@@ -408,19 +408,14 @@ export function ApplicationExportPanel({
       icon={DownloadSimpleIcon}
       className="sm:max-w-2xl"
       footer={
-        <>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton
-            form="application-export-form"
-            pending={exporting}
-            disabled={catalogLoading || !catalog}
-          >
-            <DownloadSimpleIcon aria-hidden="true" />
-            {t("export")}
-          </SubmitButton>
-        </>
+        <SubmitButton
+          form="application-export-form"
+          pending={exporting}
+          disabled={catalogLoading || !catalog}
+        >
+          <DownloadSimpleIcon aria-hidden="true" />
+          {t("export")}
+        </SubmitButton>
       }
     >
       <form
@@ -549,7 +544,7 @@ export function ApplicationExportPanel({
                             <label
                               key={status}
                               htmlFor={`application-export-status-${status}`}
-                              className="flex min-h-9 items-center gap-2 rounded-control ps-8 pe-2 py-1.5 text-sm hover:bg-muted/50"
+                              className="flex min-h-9 items-center gap-2 rounded-control ps-8 pe-2 py-1.5 text-sm hover:bg-row-hover"
                             >
                               <Checkbox
                                 id={`application-export-status-${status}`}
@@ -570,7 +565,6 @@ export function ApplicationExportPanel({
             </fieldset>
 
             <CheckboxRow
-              className="rounded-control border border-border px-3 py-2.5"
               id="application-export-no-pii"
               label={t("applicationExportWithoutPersonalData")}
               hint={t("applicationExportWithoutPersonalDataDesc")}
@@ -630,7 +624,7 @@ export function ApplicationExportPanel({
                         <div className="flex items-center gap-2">
                           <label
                             htmlFor={`${groupId}-select`}
-                            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-control px-2 hover:bg-muted/50"
+                            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-control px-2 hover:bg-row-hover"
                           >
                             <span className="relative flex shrink-0 items-center justify-center">
                               <Checkbox
@@ -707,7 +701,7 @@ export function ApplicationExportPanel({
                             <label
                               key={option.id}
                               htmlFor={`application-export-field-${encodeURIComponent(option.id)}`}
-                              className="flex min-h-10 cursor-pointer items-start gap-3 rounded-control px-2 py-2 hover:bg-muted/50"
+                              className="flex min-h-10 cursor-pointer items-start gap-3 rounded-control px-2 py-2 hover:bg-row-hover"
                             >
                               <Checkbox
                                 id={`application-export-field-${encodeURIComponent(option.id)}`}

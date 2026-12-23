@@ -63,7 +63,7 @@ export function LiveSettings({
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <div className="divide-y divide-border/60">
+    <div className="divide-y divide-border">
       <BlockToggle
         id={id("timer")}
         label={t("liveBlockTimer")}

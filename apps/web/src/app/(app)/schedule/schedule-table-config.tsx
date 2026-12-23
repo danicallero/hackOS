@@ -372,6 +372,9 @@ const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-raised",
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-background",
+  "md:[&_[data-item-row][data-state=selected]>td:nth-child(-n+4)]:bg-accent",
+  // The hover tone is translucent, so it goes over the background that hides the scrolled columns.
+  "md:[&_[data-item-row]:not([data-state=selected]):hover>td:nth-child(-n+4)]:bg-[image:linear-gradient(var(--row-hover),var(--row-hover))]",
   // An open editor is wider than its column, so its cell goes over the frozen one beside it.
   "md:[&_[data-item-row]>td:nth-child(-n+4):has([data-inline-editor])]:z-sticky",
   "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
@@ -386,7 +389,7 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
   const frozen = lead > 0 && FROZEN_COLUMNS.every((id, index) => columns[index] === id);
   return {
     className: cn(
-      "table-scroll-cue overflow-hidden rounded-surface border",
+      "table-scroll-cue overflow-hidden",
       "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
       "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-background",
       frozen && FROZEN_CLASSES,

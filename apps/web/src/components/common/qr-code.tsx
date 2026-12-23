@@ -4,6 +4,7 @@ import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ export function QrCode({
       <div
         className={cn(
           "flex min-w-0 items-center justify-center",
-          variant === "card" && "rounded-surface border",
+          variant === "card" && surfaceVariants({ padding: "none" }),
           className,
         )}
       >
@@ -48,7 +49,7 @@ export function QrCode({
   }
 
   return (
-    <div className={cn(variant === "card" && "rounded-surface border p-4", className)}>
+    <div className={cn(variant === "card" && surfaceVariants({ padding: "compact" }), className)}>
       <div className="flex flex-col items-center gap-3">
         <QRCodeSVG
           value={value}

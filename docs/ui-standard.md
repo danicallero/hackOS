@@ -7,10 +7,8 @@ cross-surface ones (accessibility, copy) in [`DESIGN.md`](./DESIGN.md); where
 those two disagree about a component, this file wins. `pnpm check:patterns` enforces the
 bans in the last section.
 
-Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
-(DataTable, Button, SegmentedControl), IBM Carbon (data table, motion, loading),
-Shopify Polaris (IndexTable), NN/g (tabs, toggles, confirmation dialogs,
-skeletons), measured against 50 organiser screens on 2026-12-20.
+The numbers come from WCAG 2.2 (2.5.8 target size) and from measuring 50 organiser
+screens on 2026-12-20.
 
 When and how to use each component is in `/design-system`, which wins over this
 file (`pnpm design-system [entry…]`).
@@ -50,7 +48,7 @@ Common to all:
   without a `width`.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
-- Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
+- Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
   16 → content. Every gap between page sections is the one `--page-section-gap`
   (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
@@ -65,7 +63,7 @@ Common to all:
   13/18 muted, table head and view tab 13/18 medium muted, status text regular.
   Roles, sizes and exceptions:
   [`design-web.md`](./design-web.md#type).
-- Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
+- Sibling views: one `UnderlineNav` (36 px, hairline across the canvas)
   under the title. It is the ONLY view switcher. A segmented control only
   changes the representation of the same data (Table | Calendar) and sits at
   the toolbar's end.
@@ -114,7 +112,8 @@ view row, one row of controls. Below 768 px:
 | Radius | px | Used for |
 | --- | --- | --- |
 | control | 6 | Inputs, selects, search, filter and every toolbar button |
-| surface | 8 | `Surface`, menus, popovers |
+| surface | 8 | `Surface` |
+| overlay | 8 | Menus, popovers, dialogs, side panels |
 | full | pill | Chips, avatars, and the brand pill buttons in headers and form actions only; never mixed with control radius in one row |
 
 A control inside another keeps the same gap on every side it is near (4 px in a
@@ -138,7 +137,7 @@ toolbar filter or toggle (the URL may still say `?view=`). Never separate pages.
 An object's `?view=` set is `ObjectViewsNav`.
 
 **Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
-section it switches): 40 px row, hairline across the canvas, 2 px indicator
+section it switches): 36 px row, hairline across the canvas, 2 px indicator
 under the current view, optional count or unsaved dot. Views that do not fit
 fold into "More ▾" (the current view always stays in the row); below 768 px
 the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
@@ -178,6 +177,8 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   (`ROW_META`) makes the row 56 px.
 - Selection: a checkbox column only if bulk actions exist. Selecting replaces
   the toolbar with "N selected · actions · Clear" (`ListToolbar` `selection`).
+  A `selectionMenu` sits beside Select all: in the header on a table, in a row
+  above the list on phones, never in the toolbar.
 - Creating in an editable table (merchandising, catalogues) happens in the
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
@@ -201,7 +202,7 @@ set, goes to a `SidePanelEditor`.
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
 | `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
-| Record properties (`PropertyList`: person, role) | One property at a time | The reader changes what they are looking at |
+| Record properties (`PropertyList`: person, role, company, challenge, project, application form) | Every simple field, name included, one at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
 
 Text cells commit with Enter or blur, confirm with one toast and its Undo, and
@@ -229,7 +230,8 @@ rows 32; `compact` for read-only facts inside a list row or panel); main column
 sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
-`MultiSelectProperty`.
+`MultiSelectProperty`, `NumberProperty`, `DateProperty`, `DialogProperty` (the
+change warns or needs more than the value) and `PublicationProperties`.
 One record per object across audiences: `ProjectRecord` (gallery, team,
 staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 `ChallengeRecordHeader`.
@@ -246,6 +248,7 @@ entry, so the phone's back button returns to the list.
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
 **Sections.**
+- Each thing is said once (`/design-system`, Principles, "Each thing once").
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
   is the only titled section.
 - `Surface` is the only bordered box, for an independent object (a judging
@@ -432,4 +435,6 @@ In `apps/web/src/app` and domain components:
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.
 - Two view switcher rows on one route.
+- A section or page title with the same words as the view that opens it (`namedBy`), or
+  repeated by a `CountFacts`, a heading, a label or the first column of its section.
 - A list or table capped at the content width.

@@ -147,8 +147,8 @@ function activeLayer(doc: Document): ParentNode {
 function saveButtonFor(form: HTMLFormElement, doc: Document): HTMLButtonElement | null {
   const inside = form.querySelector<HTMLButtonElement>(SAVE_SELECTOR);
   if (inside) return inside;
-  if (!form.id) return null;
-  return doc.querySelector<HTMLButtonElement>(`${SAVE_SELECTOR}[form="${CSS.escape(form.id)}"]`);
+  const buttons = doc.querySelectorAll<HTMLButtonElement>(SAVE_SELECTOR);
+  return [...buttons].find((button) => button.form === form) ?? null;
 }
 
 interface SaveTarget {

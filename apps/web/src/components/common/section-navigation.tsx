@@ -6,8 +6,11 @@ import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
-import { projectsTitle } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
+
+/** H17: judges and representatives only see the projects entered in their challenges. */
+const managementTab = (manages: boolean) =>
+  manages ? "manageProjects" : "projectsFromMyChallenges";
 
 function ProjectsNavigation() {
   const { t } = useLocale();
@@ -31,7 +34,7 @@ function ProjectsNavigation() {
       ? [
           {
             href: "/projects",
-            label: t(projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
+            label: t(managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
             current: pathname.startsWith("/projects") || pathname.startsWith("/queue/reviews"),
           },
         ]
@@ -101,15 +104,13 @@ export function ProjectsSectionHeader({
 }) {
   const { t } = useLocale();
   const { status, canAny } = useSessionContext();
-  const title = management
-    ? projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))
-    : status === "authenticated"
-      ? "projects"
-      : "projectGallery";
+  const title = status === "authenticated" ? "projects" : "projectGallery";
+  const managed = managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT));
   return (
     <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={t(title)}
+        tabTitle={management ? t(managed) : undefined}
         primaryAction={primaryAction}
         secondaryActions={secondaryActions}
         nav={<ProjectsNavigation />}

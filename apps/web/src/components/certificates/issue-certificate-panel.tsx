@@ -7,6 +7,7 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UserPicker } from "@/components/common/user-picker";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
@@ -156,6 +157,7 @@ function IssueForm({
       onOpenChange={(next) => !next && onClose()}
       title={t("certificateIssueConfigured")}
       size="wide"
+      cancel={!issued}
       footer={
         issued ? (
           <>
@@ -165,22 +167,16 @@ function IssueForm({
             <Button onClick={onClose}>{t("close")}</Button>
           </>
         ) : (
-          <>
-            <Button variant="outline" onClick={onClose} disabled={pending}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={FORM_ID} pending={pending}>
-              {t("certificateIssueAction")}
-            </SubmitButton>
-          </>
+          <SubmitButton form={FORM_ID} pending={pending}>
+            {t("certificateIssueAction")}
+          </SubmitButton>
         )
       }
     >
       {issued ? (
-        <div className="space-y-2" role="status">
-          <p>{t("certificateIssuedToast")}</p>
-          <p className="text-sm text-muted-foreground">{t("certificateGuestRegisterHelp")}</p>
-        </div>
+        <Alert variant="success" title={t("certificateIssuedToast")}>
+          {t("certificateGuestRegisterHelp")}
+        </Alert>
       ) : (
         <form
           id={FORM_ID}

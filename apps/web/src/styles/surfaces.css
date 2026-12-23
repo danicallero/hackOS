@@ -72,9 +72,9 @@ body {
 /* Shadows show only toward the side that can still scroll (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
-    linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%
+    linear-gradient(to right, var(--background) 30%, transparent) left center / 1.5rem 100%
     no-repeat local,
-    linear-gradient(to left, var(--color-shell) 30%, transparent) right center / 1.5rem 100%
+    linear-gradient(to left, var(--background) 30%, transparent) right center / 1.5rem 100%
     no-repeat local,
     radial-gradient(
       farthest-side at 0 50%,
@@ -88,7 +88,7 @@ body {
       transparent
     )
     right center / 0.75rem 100% no-repeat scroll;
-  background-color: var(--color-shell);
+  background-color: var(--background);
 }
 
 /* Tinted heroes reach under the sidebar too (H47, H48). */

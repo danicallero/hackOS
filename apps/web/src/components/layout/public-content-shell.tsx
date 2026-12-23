@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { FullPageSpinner } from "@/components/layout/full-page-spinner";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
-import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 import { useSessionContext } from "@/lib/session";
 
 /** H18/H45: public records retain the app shell for signed-in viewers. */

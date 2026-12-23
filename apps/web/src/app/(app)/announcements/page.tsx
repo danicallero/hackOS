@@ -6,7 +6,7 @@ import { announcementLacksDestination, announcementToForm } from "@hackos/shared
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -284,7 +284,7 @@ export default function AnnouncementsPage() {
                     {
                       id: "edit",
                       label: t("editAnnouncement"),
-                      icon: <PencilIcon aria-hidden="true" />,
+                      icon: <PencilSimpleIcon aria-hidden="true" />,
                       onSelect: edit,
                     },
                   ]
@@ -304,7 +304,7 @@ export default function AnnouncementsPage() {
                         {
                           id: "edit",
                           label: t("editAnnouncement"),
-                          icon: <PencilIcon aria-hidden="true" />,
+                          icon: <PencilSimpleIcon aria-hidden="true" />,
                           onSelect: edit,
                         },
                       ]

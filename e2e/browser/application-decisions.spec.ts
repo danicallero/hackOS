@@ -55,6 +55,20 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=outbox");
   await expect(page.getByText("Blair Applicant", { exact: true })).toBeVisible();
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = page.locator("[data-slot=page-header] [data-slot=title-line]");
+  await expect
+    .poll(() =>
+      title.evaluate((line) => {
+        line.style.overflowWrap = "normal";
+        const wholeWords = line.scrollWidth <= line.clientWidth;
+        line.style.overflowWrap = "";
+        return wholeWords;
+      }),
+    )
+    .toBe(true);
+  await page.setViewportSize(desktop);
   await page.getByRole("button", { name: "Decision waves" }).click();
   await page.getByRole("menuitem", { name: /^Wave 1/ }).click();
   await expect(page.getByText("Avery Applicant", { exact: true })).toBeVisible();
@@ -101,10 +115,10 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-wave-send.png", animations: "disabled" });
   const send = dialog.getByRole("button", { name: "Send wave 1", exact: true });
-  await dialog.getByRole("switch", { name: "Accepted", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "Accepted", exact: true }).click();
   await send.click();
   await expect(dialog.getByText(webEn.sendDecisionsNoneChosen)).toBeVisible();
-  await dialog.getByRole("switch", { name: "Rejected", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "Rejected", exact: true }).click();
   const [request] = await Promise.all([
     page.waitForRequest(
       (request) => new URL(request.url()).pathname === "/api/applications/1/send-decisions",

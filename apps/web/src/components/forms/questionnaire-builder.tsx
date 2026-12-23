@@ -28,6 +28,7 @@ import {
   rowUnderPointer,
   toggleInPlace,
 } from "@/components/common/builder-row";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -201,7 +202,7 @@ export function PrizeBuilder({
             label={t("removePrizeAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
-            <TrashIcon aria-hidden="true" className="size-4" />
+            <TrashIcon aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -537,9 +538,8 @@ function JudgingQuestionRow({
           disabled={disabled}
         />
 
-        <details className="border-t pt-4">
-          <summary className="cursor-pointer type-label">{t("advancedFieldSettings")}</summary>
-          <div className="mt-4 space-y-4">
+        <Disclosure label={t("advancedFieldSettings")} className="border-t pt-4">
+          <div className="space-y-4">
             <Field id={`question-${index}-key`} label={t("fieldKeyLabel")} hint={t("fieldKeyHint")}>
               <Input
                 id={`question-${index}-key`}
@@ -552,7 +552,7 @@ function JudgingQuestionRow({
               />
             </Field>
           </div>
-        </details>
+        </Disclosure>
       </div>
     </div>
   );

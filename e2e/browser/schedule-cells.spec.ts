@@ -113,6 +113,7 @@ test("a publish date keeps its time and is not lost while half typed", async ({ 
   await cell.getByRole("button").click();
   const date = cell.locator('input[type="date"]');
   await expect(date).toBeFocused();
+  await expect(cell.locator('input[type="time"]')).toBeInViewport({ ratio: 1 });
   const time = await cell.locator('input[type="time"]').inputValue();
   await date.fill("2026-10-02");
   await cell.locator('input[type="time"]').click();

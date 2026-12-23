@@ -1,15 +1,14 @@
 "use client";
 
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
+import { ContextualError } from "@/components/common/contextual-error";
 import { ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import { useLocale } from "@/lib/i18n";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
 
 /** The bar spans the canvas and never the sidebar. */
 function useMainBounds(active: boolean) {
@@ -40,7 +39,7 @@ function useMainBounds(active: boolean) {
 
 /**
  * docs/ui-standard.md §1 T4: shown only with unsaved changes, so it never covers the rows it saves.
- * Render inside the `<form>` it submits. A failed save keeps the bar and says why in it: `useSaveError`
+ * Render inside the `<form>` it submits, or name it in `form` when the page has more below. A failed save keeps the bar and says why in it: `useSaveError`
  * holds the reason until the next edit.
  */
 export function ContextualSaveBar({
@@ -48,6 +47,7 @@ export function ContextualSaveBar({
   pending,
   disabled = false,
   error,
+  form,
   onDiscard,
 }: {
   dirty: boolean;
@@ -55,6 +55,7 @@ export function ContextualSaveBar({
   disabled?: boolean;
   /** Why the last save failed. */
   error?: React.ReactNode;
+  form?: string;
   onDiscard: () => void;
 }) {
   const { t } = useLocale();
@@ -77,7 +78,13 @@ export function ContextualSaveBar({
       {visible && (
         <>
           {/* Keeps the last field reachable above the pinned bar. */}
-          <div aria-hidden="true" className="h-16" />
+          <div aria-hidden="true" className="pb-16">
+            {failed && (
+              <div className="invisible px-4 pt-3 sm:px-6">
+                <Alert role="none">{error}</Alert>
+              </div>
+            )}
+          </div>
           <section
             data-contextual-save-bar=""
             aria-label={t("unsavedChanges")}
@@ -85,20 +92,13 @@ export function ContextualSaveBar({
             style={bounds ? { left: bounds.left, width: bounds.width, right: "auto" } : undefined}
           >
             {failed && (
-              <FieldError className="flex items-start gap-2 px-4 pt-3 text-sm sm:px-6">
-                <WarningCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <span className="min-w-0">{error}</span>
-              </FieldError>
+              <div className="px-4 pt-3 sm:px-6">
+                <ContextualError message={error} />
+              </div>
             )}
             <div className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">
               {/* A phone has room for the buttons only. */}
-              <p
-                aria-hidden="true"
-                className={cn(
-                  "min-w-0 flex-1 type-label max-sm:hidden",
-                  failed && "text-destructive",
-                )}
-              >
+              <p aria-hidden="true" className="min-w-0 flex-1 type-label max-sm:hidden">
                 {state}
               </p>
               <ActionGroup>
@@ -107,6 +107,7 @@ export function ContextualSaveBar({
                 </Button>
                 <ShortcutTooltip shortcut="save">
                   <SubmitButton
+                    form={form}
                     pending={pending}
                     disabled={disabled}
                     {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : "unsaved" }}

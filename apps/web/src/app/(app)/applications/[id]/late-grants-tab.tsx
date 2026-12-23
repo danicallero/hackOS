@@ -155,6 +155,7 @@ export function LateGrantsTab({ id }: { id: number }) {
   return (
     <PageSection
       prominent
+      namedBy="index"
       title={t("lateGrantsTab")}
       action={
         <Button variant="outline" onClick={() => setOpen(true)}>

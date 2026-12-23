@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { Dot } from "@/components/common/dot";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -209,7 +210,10 @@ export function TimeGrid({
     <div
       ref={scroller}
       data-time-grid=""
-      className={"relative min-h-80 overflow-auto rounded-surface border bg-background"}
+      className={cn(
+        surfaceVariants({ padding: "none" }),
+        "relative min-h-80 overflow-auto bg-background",
+      )}
     >
       {above}
       <div
@@ -352,10 +356,7 @@ export function TimeGridRows({
   );
   const unique = [...new Set(ticks)];
   return (
-    <div
-      data-time-grid=""
-      className={cn("divide-y divide-border/60 border-y border-border/60", className)}
-    >
+    <div data-time-grid="" className={cn("divide-y border-y", className)}>
       {resources.map((resource, index) => {
         const props = resourceProps?.(resource, index);
         return (

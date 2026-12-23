@@ -3,17 +3,18 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MoreMenu } from "@/components/common/more-menu";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
+import type { MentorProfileHandle } from "@/components/profile/mentor-profile-editor";
 import {
   BIO_MAX,
   DirectoryCard,
@@ -80,6 +81,25 @@ export function PublicProfileTab({
         JSON.stringify({ ...stored, socials: savedLinks(stored.socials) }),
   );
   useUnsavedChangesGuard(dirty);
+  const formId = useId();
+  const mentoring = useRef<MentorProfileHandle>(null);
+  const [mentoringDirty, setMentoringDirty] = useState(false);
+  const unsaved = dirty || mentoringDirty;
+
+  async function saveAll() {
+    // Each part keeps its own unsaved edits when it fails, so what did save is not sent again.
+    if (dirty) {
+      try {
+        await mutate("save");
+      } catch {
+        return;
+      }
+    }
+    if (!mentoringDirty) return;
+    setPending(true);
+    setError((await mentoring.current?.save()) ?? null);
+    setPending(false);
+  }
 
   function update(patch: Partial<Settings>) {
     setError(null);
@@ -146,6 +166,7 @@ export function PublicProfileTab({
   return (
     <>
       <form
+        id={formId}
         noValidate
         className="max-w-4xl"
         onSubmit={(event) => {
@@ -154,15 +175,14 @@ export function PublicProfileTab({
             focusFirstInvalid(event.currentTarget);
             return;
           }
-          // mutate() shows the failure in the form before rethrowing.
-          void mutate("save").catch(() => {});
+          void saveAll();
         }}
       >
         <div className="space-y-(--space-within-section) pt-4">
           <p className="text-muted-foreground text-sm">
             {t(profile.directoryVisible ? "publicProfileShared" : "publicProfileNotShared")}
           </p>
-          {error && <ContextualError message={error} />}
+          {error && !unsaved && <ContextualError message={error} />}
           <DirectoryCard entry={profile.preview} />
           {profile.cv && (
             <CvViewer
@@ -253,17 +273,27 @@ export function PublicProfileTab({
             </>
           )}
         </div>
-        {canEdit && (
-          <div className="pt-4">
-            <FormActions
-              pending={pending}
-              disabled={!dirty}
-              state={error ? "error" : dirty ? "unsaved" : "saved"}
-            />
-          </div>
-        )}
       </form>
-      {canEdit && <StaffMentoring userId={user.id} />}
+      {canEdit && (
+        <>
+          <StaffMentoring
+            userId={user.id}
+            controller={mentoring}
+            onDirtyChange={setMentoringDirty}
+          />
+          <ContextualSaveBar
+            form={formId}
+            dirty={unsaved}
+            pending={pending}
+            error={error}
+            onDiscard={() => {
+              setError(null);
+              setEdits(null);
+              mentoring.current?.discard();
+            }}
+          />
+        </>
+      )}
     </>
   );
 }

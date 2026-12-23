@@ -70,7 +70,7 @@ function SettingsNavSection({
           {label}
         </h2>
       )}
-      <ul className="max-lg:divide-y max-lg:divide-border/60 max-lg:border-y">
+      <ul className="max-lg:divide-y max-lg:divide-border max-lg:border-y">
         {items.map((item) => {
           const isCurrent = item.id === current;
           return (
@@ -79,7 +79,7 @@ function SettingsNavSection({
                 href={item.href}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
-                  "flex min-w-0 items-center gap-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  "flex min-w-0 items-center gap-3 text-sm focus-inset",
                   "max-lg:min-h-12",
                   "lg:min-h-8 lg:rounded-control lg:px-2 lg:hover:bg-accent",
                   isCurrent && "lg:bg-accent lg:font-medium",

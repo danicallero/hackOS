@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import type {
   PublicAnnouncement,
@@ -51,15 +52,12 @@ export function HomeOverview({
         <PageSection prominent title={t("publicAnnouncements")}>
           <div className="grid gap-4 md:grid-cols-2">
             {screenAnnouncements.map((item) => (
-              <article
-                key={item.id}
-                className="border-primary/30 bg-primary/5 rounded-surface border px-4 py-3"
-              >
+              <Surface as="article" padding="compact" key={item.id}>
                 <h3 className="type-subheading">{item.title}</h3>
                 <p className="mt-1 whitespace-pre-wrap text-pretty text-sm text-muted-foreground">
                   {item.body}
                 </p>
-              </article>
+              </Surface>
             ))}
           </div>
         </PageSection>

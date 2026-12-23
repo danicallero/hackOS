@@ -183,14 +183,9 @@ export function EditorPreview({
       onOpenChange={changeOpen}
       title={title ?? t("editProject")}
       footer={
-        <>
-          <Button variant="outline" disabled={state === "saving"} onClick={() => changeOpen(false)}>
-            {t("cancel")}
-          </Button>
-          <SubmitButton form={formId} pending={state === "saving"}>
-            {t("saveChanges")}
-          </SubmitButton>
-        </>
+        <SubmitButton form={formId} pending={state === "saving"}>
+          {t("saveChanges")}
+        </SubmitButton>
       }
     >
       {above}
@@ -305,7 +300,7 @@ export function EditorTrigger() {
 
 export function EditorVariants() {
   const { t } = useLocale();
-  const [open, setOpen] = useState<"openHeader" | "back" | "fitContent" | null>(null);
+  const [open, setOpen] = useState<"icon" | "back" | "fitContent" | null>(null);
   const [subview, setSubview] = useState(false);
   const panel = (id: typeof open) => ({
     open: open === id,
@@ -316,17 +311,12 @@ export function EditorVariants() {
   });
   return (
     <ActionGroup>
-      {(["openHeader", "back", "fitContent"] as const).map((id) => (
+      {(["icon", "back", "fitContent"] as const).map((id) => (
         <Button key={id} variant="outline" onClick={() => setOpen(id)}>
           {id}
         </Button>
       ))}
-      <SidePanelEditor
-        {...panel("openHeader")}
-        openHeader
-        icon={UsersIcon}
-        title={t("designSystemSampleTeam")}
-      >
+      <SidePanelEditor {...panel("icon")} icon={UsersIcon} title={t("designSystemSampleTeam")}>
         <PropertyList title={t("designSystemSampleProperties")} fold={false}>
           <Property label={t("name")}>Open Campus</Property>
           <Property label={t("designSystemSampleTeam")}>Ada Lovelace, Grace Hopper</Property>

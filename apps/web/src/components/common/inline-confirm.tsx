@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { surfaceVariants } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 const FOCUSABLE = "button:not(:disabled), a[href], input:not(:disabled)";
@@ -114,7 +115,7 @@ export function InlineConfirm({
       onPointerMove={() => setPointerMoved(true)}
       className={cn(
         "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
-        variant === "box" && "rounded-surface border border-border bg-muted p-4",
+        variant === "box" && [surfaceVariants({ padding: "compact" }), "bg-muted"],
         !active && "invisible",
         className,
       )}

@@ -156,8 +156,7 @@ function HourBlock({
     "absolute flex overflow-hidden rounded-control px-2 text-left text-xs",
     lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1",
     LOOKS[look?.state ?? "reference"],
-    look?.onPress &&
-      "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+    look?.onPress && "cursor-pointer focus-outline disabled:cursor-not-allowed disabled:opacity-50",
     look?.onPress && look.state === "free" && "hover:border-solid hover:bg-accent",
   );
   const body = (

@@ -36,7 +36,7 @@ export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: ()
         disabled={pending !== null}
         className={cn(
           "group/photo relative block rounded-full outline-none",
-          "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-outline",
           "disabled:cursor-progress",
         )}
       >

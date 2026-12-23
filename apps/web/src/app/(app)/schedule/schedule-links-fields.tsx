@@ -215,7 +215,7 @@ function SortableRows({
                         disabled={index === 0}
                         onClick={() => move(index, index - 1)}
                       >
-                        <ArrowUpIcon className="size-4" />
+                        <ArrowUpIcon />
                       </IconButton>
                       <IconButton
                         label={`${t("moveDown")}: ${name}`}
@@ -223,14 +223,14 @@ function SortableRows({
                         disabled={index === ids.length - 1}
                         onClick={() => move(index, index + 1)}
                       >
-                        <ArrowDownIcon className="size-4" />
+                        <ArrowDownIcon />
                       </IconButton>
                       <IconButton
                         label={`${removeLabel}: ${name}`}
                         variant="ghost"
                         onClick={() => onChange(ids.filter((x) => x !== id))}
                       >
-                        <XIcon className="size-4" />
+                        <XIcon />
                       </IconButton>
                     </div>
                   )}

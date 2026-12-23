@@ -10,10 +10,12 @@ import {
   scheduleDays,
 } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
+import { barTrack } from "@/components/ui/progress";
 import { formatEventClock, formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import type { AvailabilityInterval } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const TICKS = [0, 6, 12, 18, 24];
 
@@ -60,7 +62,7 @@ export function ScheduleDays({
   ].sort((a, b) => a.day.localeCompare(b.day));
   if (!days.length) return <EmptyState art="calendar" inline title={t("helpDeskNoSchedule")} />;
   return (
-    <div className="divide-y divide-border/60 border-y border-border/60">
+    <div className="divide-y divide-border border-y border-border">
       {days.map(({ day, intervals: list }, index) => (
         <section
           key={day}
@@ -134,7 +136,7 @@ export function ScheduleDays({
 function DayTrack({ intervals, labels }: { intervals: DayInterval[]; labels: boolean }) {
   return (
     <div aria-hidden="true" className="space-y-1">
-      <div className="bg-muted relative h-2 overflow-hidden rounded-full">
+      <div className={cn(barTrack(), "relative")}>
         {TICKS.slice(1, -1).map((hour) => (
           <span
             key={hour}

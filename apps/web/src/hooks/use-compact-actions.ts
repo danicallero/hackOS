@@ -14,7 +14,9 @@ export function useCompactActions<T extends HTMLElement>() {
     const group = row?.querySelector<HTMLElement>("[data-slot=action-group]");
     if (!row || !group) return;
     const phone = window.matchMedia(PHONE);
-    const title = row.querySelector<HTMLElement>("h1, h2");
+    const heading = row.querySelector<HTMLElement>("h1, h2");
+    // Beside a status the heading is inline, and an inline box always measures 0.
+    const title = heading?.closest<HTMLElement>("[data-slot=title-line]") ?? heading;
     const buttons = () => [...group.querySelectorAll<HTMLElement>("[data-variant][data-size]")];
 
     const compact = (include: (button: HTMLElement) => boolean) => {

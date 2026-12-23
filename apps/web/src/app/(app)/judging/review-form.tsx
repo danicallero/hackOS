@@ -11,6 +11,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { AlertModal } from "@/components/common/alert-modal";
 import { AvatarStack } from "@/components/common/avatar-stack";
 import { ContextualError } from "@/components/common/contextual-error";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -19,7 +20,7 @@ import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
-import { overlayVariants } from "@/components/ui/surface";
+import { overlayVariants, surfaceVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaveMade } from "@/hooks/use-save-made";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -426,13 +427,13 @@ export function ReviewForm({
         floating
           ? [
               overlayVariants({ elevation: "modal" }),
-              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-overlay w-[min(26rem,calc(50vw-12rem-1rem))] border border-border/60 bg-popover",
+              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-overlay w-[min(26rem,calc(50vw-12rem-1rem))] border border-border bg-popover",
             ]
           : fill
             ? "h-dvh"
             : column
               ? "h-full"
-              : "rounded-surface border border-border/60",
+              : surfaceVariants({ padding: "none" }),
         !floating && "relative",
         "flex min-h-0 flex-col",
         !column && "overflow-hidden",
@@ -484,7 +485,7 @@ export function ReviewForm({
           <EmptyState inline art="list" title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-(--page-section-gap)">
-            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
+            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
@@ -544,11 +545,8 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="border-t pt-3">
-                <summary className="cursor-pointer type-label">
-                  {t("evaluationVersionHistory")}
-                </summary>
-                <ol className="mt-3 space-y-2">
+              <Disclosure label={t("evaluationVersionHistory")} className="border-t pt-3">
+                <ol className="space-y-2">
                   {[...versions].reverse().map((version) => (
                     <li key={version.id} className="text-muted-foreground text-sm">
                       <span className="text-foreground font-medium">
@@ -559,7 +557,7 @@ export function ReviewForm({
                     </li>
                   ))}
                 </ol>
-              </details>
+              </Disclosure>
             )}
           </div>
         )}

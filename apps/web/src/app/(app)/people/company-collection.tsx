@@ -181,7 +181,7 @@ export function CompanyCollection() {
               <Link
                 href={`/companies/${item.enterpriseId}`}
                 aria-label={item.entry ? item.name : `${item.name}: ${t("diaryNotCollected")}`}
-                className="button-interaction hover:bg-muted/60 focus-visible:ring-ring flex w-full flex-col items-center gap-2 rounded-surface px-1 py-3 outline-none transition-colors focus-visible:ring-2 active:bg-muted"
+                className="button-interaction hover:bg-row-hover focus-outline flex w-full flex-col items-center gap-2 rounded-surface px-1 py-3 transition-colors active:bg-muted"
               >
                 <CompanyBadge item={item} />
                 <span

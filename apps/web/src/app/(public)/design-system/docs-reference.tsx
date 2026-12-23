@@ -1,11 +1,13 @@
 "use client";
 
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useId, useState } from "react";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultilingualInput } from "@/components/common/multilingual-input";
+import { PlainButton } from "@/components/common/plain-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
@@ -21,6 +23,7 @@ import {
 import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import type { Language } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Field, FieldStates, Held } from "./doc-field";
 import {
   booleanProp,
@@ -93,22 +96,25 @@ export const LABEL_DOC: ComponentDoc = {
   related: ["input", "form-rows", "form", "checkbox", "field-error"],
 };
 
+/** A heading that folds its group, as in the role editor. */
 function CollapsibleDemo({ disabled = false }: { disabled?: boolean }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      disabled={disabled}
-      className="w-full max-w-sm space-y-2"
-    >
+    <Collapsible open={open} onOpenChange={setOpen} disabled={disabled} className="w-full max-w-sm">
       <CollapsibleTrigger asChild>
-        <Button variant="outline">
-          {t(open ? "designSystemSampleHideDetails" : "designSystemSampleShowDetails")}
-        </Button>
+        <PlainButton className="button-interaction flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left hover:bg-row-hover">
+          <span className="type-label text-muted-foreground">{t("designSystemSamplePeople")}</span>
+          <CaretDownIcon
+            aria-hidden="true"
+            className={cn(
+              "size-4 text-muted-foreground transition-transform",
+              open && "rotate-180",
+            )}
+          />
+        </PlainButton>
       </CollapsibleTrigger>
-      <CollapsibleContent>
+      <CollapsibleContent className="border-t pt-2">
         <p className="text-sm">{t("designSystemSampleDetail")}</p>
       </CollapsibleContent>
     </Collapsible>
@@ -118,9 +124,9 @@ function CollapsibleDemo({ disabled = false }: { disabled?: boolean }) {
 function CollapsibleSample({ label }: { label: MessageKey }) {
   const { t } = useLocale();
   return (
-    <Button inert variant="outline">
-      {t(label)}
-    </Button>
+    <Disclosure label={t(label)} className="w-full max-w-sm">
+      <p className="text-sm">{t("designSystemSampleDetail")}</p>
+    </Disclosure>
   );
 }
 
@@ -130,11 +136,23 @@ export const COLLAPSIBLE_DOC: ComponentDoc = {
   accessibility: "dsDocCollapsibleA11y",
   preview: (
     <Preview>
-      <CollapsibleDemo />
+      <CollapsibleSample label="designSystemSampleShowDetails" />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block space-y-3">
+      <MatrixRow label="Disclosure">
+        <CollapsibleSample label="designSystemSampleShowDetails" />
+      </MatrixRow>
+      <MatrixRow label="CollapsibleTrigger">
+        <CollapsibleDemo />
+      </MatrixRow>
     </Preview>
   ),
   playground: ({ disabled }) => <CollapsibleDemo disabled={Boolean(disabled)} />,
   props: [
+    requiredProp("Disclosure label", "ReactNode", "dsPropDisclosureLabel"),
+    requiredProp("Disclosure children", "ReactNode", "dsPropDisclosureChildren"),
     { name: "open", type: "boolean", description: "dsPropOverlayOpen", fixed: true },
     prop("onOpenChange", "(open: boolean) => void", "dsPropOverlayOnOpenChange"),
     {

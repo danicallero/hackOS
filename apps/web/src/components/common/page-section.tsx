@@ -4,6 +4,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { Children, isValidElement, type ReactNode, useId, useState } from "react";
 import { flushSync } from "react-dom";
+import { CountChip } from "@/components/common/count-chip";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import { RowStatus } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -14,15 +15,24 @@ import { cn } from "@/lib/utils";
 export const ROW_CLASS = { regular: "min-h-12 py-2.5", compact: "min-h-10 py-1" } as const;
 export const SECTION_TITLE_ROW = "flex min-h-control items-center";
 
+/** The settings index only shows which entry is open from `lg`. */
+const NAMED_BY = { view: "sr-only", index: "lg:sr-only" } as const;
+
 /** docs/design-mobile.md, content pages: never a card. */
 export function PageSection({
   title,
+  namedBy,
+  count,
   action,
   anchor,
   prominent = false,
   children,
 }: {
   title: string;
+  /** The open view or settings entry has this same name, so the title is only read aloud. */
+  namedBy?: keyof typeof NAMED_BY;
+  /** Items the section lists. Zero shows nothing: its empty state already says it. */
+  count?: number;
   action?: ReactNode;
   /** Anchor for links into the page. */
   anchor?: string;
@@ -31,10 +41,19 @@ export function PageSection({
 }) {
   const id = useId();
   const actionRow = useCompactActions<HTMLDivElement>();
-  const heading = (
-    <h2 id={id} className={prominent ? "type-section-title" : "type-subheading"}>
+  const hidden = namedBy && NAMED_BY[namedBy];
+  const name = (
+    <h2 id={id} className={cn(prominent ? "type-section-title" : "type-subheading", hidden)}>
       {title}
     </h2>
+  );
+  const heading = count ? (
+    <div className="heading-pair">
+      {name}
+      <CountChip>{count}</CountChip>
+    </div>
+  ) : (
+    name
   );
   return (
     <section
@@ -47,14 +66,17 @@ export function PageSection({
       {action || prominent ? (
         // The height sits inside the rule, so headings with and without an action keep hairlines
         // level across columns.
-        <div className={cn(prominent && "mb-2 border-b pb-2")}>
+        <div className={cn(prominent && "mb-2 border-b pb-2", !action && !count && hidden)}>
           <div
             ref={actionRow}
             className="flex min-h-control items-center justify-between gap-x-3 gap-y-2 max-md:data-stacked:flex-wrap md:flex-wrap"
           >
             {heading}
             {action && (
-              <div data-slot="action-group" className="flex max-w-full shrink-0 items-center gap-1">
+              <div
+                data-slot="action-group"
+                className="ml-auto flex max-w-full shrink-0 items-center gap-1"
+              >
                 {action}
               </div>
             )}
@@ -70,7 +92,7 @@ export function PageSection({
 
 export function RowList({ children }: { children: ReactNode }) {
   return (
-    <ul className="divide-y divide-border/60">
+    <ul className="divide-y divide-border">
       {Children.toArray(children).map((child, index) => (
         <li key={isValidElement(child) ? child.key : index} className="min-w-0">
           {child}

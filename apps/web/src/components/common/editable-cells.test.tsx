@@ -73,9 +73,7 @@ function Table({ extra }: { extra: Extra }) {
 const user = userEvent.setup();
 const press = (keys: string) => act(async () => user.keyboard(keys));
 const button = (value: string) =>
-  dom.container.querySelector<HTMLButtonElement>(
-    `[aria-label="editScheduleFieldAria: ${value}"]`,
-  )!;
+  dom.container.querySelector<HTMLButtonElement>(`[aria-label="editScheduleFieldAria: ${value}"]`)!;
 const field = () => dom.container.querySelector<HTMLInputElement>("input, textarea")!;
 const errorOf = (input: HTMLElement) =>
   document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent;
@@ -184,9 +182,7 @@ it("shows a reason that comes back from the save at the field", async () => {
 });
 
 it("never reads its placeholder as the value", async () => {
-  await act(async () =>
-    dom.root.render(<Table extra={{ value: "", placeholder: "Location" }} />),
-  );
+  await act(async () => dom.root.render(<Table extra={{ value: "", placeholder: "Location" }} />));
   expect(button("notSet").textContent).toBe("Location");
 });
 

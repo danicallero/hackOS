@@ -177,7 +177,8 @@ white. Values are in `theme.css`.
 | `--background` | Page, fields, bars over the page | none |
 | `--card` | `Surface`, sidebar | `border` |
 | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
-| `--muted` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
+| `--muted` | Count chips, tracks and selected washes | `border` when it is a chip |
+| `--row-hover`, `--row-pressed` | The one wash of every row, editable value and option card under the pointer (`hover:bg-row-hover`) | none |
 
 `styles/surface-ladder.test.ts` fails when a rung stops stepping in its theme's
 direction, when `--foreground` or `--muted-foreground` drops under 4.5:1 on a
@@ -204,8 +205,8 @@ surface, or `--input` under 3:1.
   switch representation.
 - **Big numbers.** Dashboards use `KpiStrip`; a numeral inside a section is
   `type-figure`.
-- **Selected editor.** `border-primary/60` plus `ring-1 ring-primary/30`, never a
-  colored left stripe. Placeholders use `Skeleton`, never `animate-pulse` blocks.
+- **Selected.** Where you are is `bg-accent`; a chosen card is `chosenCard`
+  (`ui/field-styles.ts`); a short choice is a `SegmentedControl`. Never a colored left stripe. Placeholders use `Skeleton`, never `animate-pulse` blocks.
 
 ## Motion and system preferences
 
@@ -270,8 +271,9 @@ this contract; `/design-system` shows every variant, state and size
 - On, chosen or open is `aria-pressed`, `aria-checked` or `aria-expanded` on an
   `outline` or `ghost` button, which draws it. Never swap the variant: a primary
   look means the main action, not the current choice.
-- Focus is a solid 2 px `--ring` perimeter, inset on native rows and cells;
-  forced colors use `Highlight`. Never red.
+- Focus is `focus-outline` on actions, `focus-inset` on rows and `focusRing` on
+  fields (`globals.css`, `ui/field-styles.ts`), and links get the outer line from the base
+  layer. `check:patterns` rejects any other. Never red.
 - Reduced motion removes transitions and press scaling. Drag handles opt out of
   press scaling with `button-static`.
 
@@ -351,6 +353,9 @@ server substring searches use parameterized `unaccent(column) ILIKE unaccent($n)
 Form fields still use their appropriate `Select` or searchable entity picker.
 
 ## Web icon standard
+
+Which icon means what, and when to fill it, is in `/design-system`, Icons. This
+section covers imports and sizes in code.
 
 Use [Phosphor](https://github.com/phosphor-icons/react) via `@phosphor-icons/react`
 for navigation, actions, statuses and shadcn primitives. `components.json` sets
@@ -808,10 +813,8 @@ The `EmptyState` and `PageState` contract is in
   column or panel that holds it, smaller inside sections and overlays. Every
   kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `ship`, `blocks`, `queue`, the six `queueWaiting` to `queueDone` steps of a judging turn (H38) and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
-  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Illustrations foundation. Pick the
-  closest existing kind before drawing a new one; `search` is for a list emptied
-  by a search or filters, `done` for having nothing left to do, `clock` for something that has not
-  started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, `challenges` for no challenges yet (`trophy` is for winners), and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
+  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Illustrations foundation. That page says
+  which kind each situation takes; pick one before drawing a new one. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
   dashed outline. A section that is empty under its own heading (Home:

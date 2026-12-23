@@ -3,6 +3,7 @@
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -15,7 +16,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -141,7 +141,7 @@ export function SponsorPageSettings({
             />
           </div>
           {error ? (
-            <FieldError>{apiErrorText(error, t, t("sponsorPageSaveError"))}</FieldError>
+            <ContextualError message={apiErrorText(error, t, t("sponsorPageSaveError"))} />
           ) : null}
         </div>
       </Modal>

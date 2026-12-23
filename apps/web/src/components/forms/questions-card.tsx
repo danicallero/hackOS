@@ -11,7 +11,6 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { LOGISTICS_SECTION_KEY, RESERVED_FIELD_KEYS } from "@hackos/shared/applications";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +23,8 @@ import {
   closeForDrag,
   rowUnderPointer,
 } from "@/components/common/builder-row";
-import { SortableOverlay } from "@/components/common/drag-handle";
+import { Disclosure } from "@/components/common/disclosure-button";
+import { LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
@@ -44,7 +44,6 @@ import {
 } from "@/components/forms/questions-dnd";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Surface } from "@/components/ui/surface";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -858,10 +857,7 @@ export function QuestionsCard({
                   const section = sections.find((s) => s._id === dragActive.id);
                   return (
                     section && (
-                      <Surface
-                        padding="compact"
-                        className="shadow-overlay outline-2 outline-primary"
-                      >
+                      <Surface padding="compact" className={LIFTED}>
                         <div className="type-row-title">
                           {section.title[language] || section.key}
                         </div>
@@ -873,14 +869,8 @@ export function QuestionsCard({
           </SortableArea>
         )}
         {!saveDefinition && (
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
-                <CaretDownIcon aria-hidden="true" className="size-4" />
-                {t("reservedKeysToggle")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="text-muted-foreground space-y-2 pt-2 pb-2 text-sm text-pretty">
+          <Disclosure label={t("reservedKeysToggle")}>
+            <div className="text-muted-foreground space-y-2 pb-2 text-sm text-pretty">
               <p>{t("reservedKeysDesc")}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {RESERVED_FIELD_KEYS.map((r) => (
@@ -890,8 +880,8 @@ export function QuestionsCard({
                   </li>
                 ))}
               </ul>
-            </CollapsibleContent>
-          </Collapsible>
+            </div>
+          </Disclosure>
         )}
       </div>
       {missingReservedKeys.length > 0 && (
