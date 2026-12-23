@@ -40,6 +40,11 @@ afterEach(() => {
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 
+const confirmButton = () =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) =>
+    b.textContent?.includes("wipeJudgingData"),
+  );
+
 async function type(value: string) {
   const input = document.querySelector<HTMLInputElement>('[role="alertdialog"] input');
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -50,18 +55,22 @@ async function type(value: string) {
 }
 
 describe("ResetJudgingDataTab", () => {
-  it("opens a single confirmation that stays locked until the phrase is typed", async () => {
-    await act(async () => button("reviewJudgingDataReset")?.click());
+  it("opens a single confirmation that wipes nothing until the phrase is typed", async () => {
+    await act(async () => button("wipeJudgingData")?.click());
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
     expect(document.body.textContent).toContain("resetJudgingDataFinalDescription");
-    expect(button("wipeJudgingData")?.disabled).toBe(true);
+    await act(async () => confirmButton()?.click());
+    expect(document.body.textContent).toContain("resetJudgingDataPhraseError");
 
     await type("WIPE Q");
-    expect(button("wipeJudgingData")?.disabled).toBe(true);
+    expect(document.body.textContent).not.toContain("resetJudgingDataPhraseError");
+    await act(async () => confirmButton()?.click());
+    expect(document.body.textContent).toContain("resetJudgingDataPhraseError");
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
 
     await type("WIPE Q DATA");
-    expect(button("wipeJudgingData")?.disabled).toBe(false);
-    await act(async () => button("wipeJudgingData")?.click());
+    await act(async () => confirmButton()?.click());
     expect(api.post).toHaveBeenCalledWith("/api/queue/admin/reset", {
       confirmationPhrase: "WIPE_Q_DATA",
       acknowledgeIrreversible: true,
@@ -70,7 +79,7 @@ describe("ResetJudgingDataTab", () => {
   });
 
   it("reads Cancel then the destructive action at every width", async () => {
-    await act(async () => button("reviewJudgingDataReset")?.click());
+    await act(async () => button("wipeJudgingData")?.click());
     const actions = [...document.querySelectorAll('[role="alertdialog"] button')].map(
       (b) => b.textContent,
     );
@@ -81,9 +90,9 @@ describe("ResetJudgingDataTab", () => {
 
   it("keeps the dialog open when the reset fails", async () => {
     api.post.mockRejectedValueOnce(new Error("boom"));
-    await act(async () => button("reviewJudgingDataReset")?.click());
-    await type("WIPE Q DATA");
     await act(async () => button("wipeJudgingData")?.click());
+    await type("WIPE Q DATA");
+    await act(async () => confirmButton()?.click());
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
   });
 });

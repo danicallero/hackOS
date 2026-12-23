@@ -12,7 +12,7 @@ export function SettingsLoadState({
 }: {
   error: unknown;
   errorKey: MessageKey;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   children: React.ReactNode;
 }) {
   const { t } = useLocale();

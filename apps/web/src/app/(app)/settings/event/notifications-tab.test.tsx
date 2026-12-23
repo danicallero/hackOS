@@ -181,7 +181,10 @@ describe("judging alerts", () => {
     await act(async () => userEvent.click(button("saveChanges")));
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(updateQueueSettings).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("couldNotSaveJudgingAlerts", "judgingAlertsTitle");
+    expect(section.container.querySelector("[data-contextual-save-bar]")?.textContent).toContain(
+      "judgingAlertsTitle: couldNotSaveJudgingAlerts",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
     expect(section.container.querySelector("[data-contextual-save-bar]")).not.toBeNull();
     expect(field("judging-pre-call")?.value).toBe("20");
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(true);

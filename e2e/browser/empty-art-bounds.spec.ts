@@ -4,14 +4,14 @@ import { expect, test } from "@playwright/test";
 test("every empty-state drawing fits inside its filter regions", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
   await page.goto("/design-system?view=illustrations");
-  await expect(page.locator("#illustrations li").first()).toBeVisible();
+  await expect(page.locator("li[data-art]").first()).toBeVisible();
   const clippedAt = (time: number) =>
     page.evaluate((currentTime) => {
       for (const animation of document.getAnimations()) {
         animation.pause();
         animation.currentTime = currentTime;
       }
-      return [...document.querySelectorAll("#illustrations li")].flatMap((item) => {
+      return [...document.querySelectorAll("li[data-art]")].flatMap((item) => {
         const svg = item.querySelector("svg");
         const toCanvas = svg?.getScreenCTM()?.inverse();
         if (!svg || !toCanvas) return [];
@@ -65,9 +65,7 @@ test("a drawing plays again while the mouse is on it (H38)", async ({ page }) =>
         node.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
     );
   for (const kind of ["queueWaiting", "queueGetReady", "party"]) {
-    const item = page
-      .locator("#illustrations li")
-      .filter({ has: page.getByText(kind, { exact: true }) });
+    const item = page.locator(`li[data-art="${kind}"]`).first();
     await item.scrollIntoViewIfNeeded();
     await expect.poll(() => running(item), { timeout: 8000 }).toBe(0);
     await item.hover();

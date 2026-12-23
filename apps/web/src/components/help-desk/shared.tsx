@@ -59,7 +59,7 @@ export function useHelpdesk<T>(
   const liveRefetch = resource.refetch;
   const refetch = useCallback(() => {
     expireHelpdesk();
-    liveRefetch();
+    return liveRefetch();
   }, [liveRefetch]);
   return { ...resource, refetch };
 }
@@ -69,7 +69,7 @@ export function HelpdeskError({
   fallback = "helpDeskLoadError",
 }: {
   error: unknown;
-  retry?: () => void;
+  retry?: () => Promise<unknown>;
   fallback?: MessageKey;
 }) {
   const { t } = useLocale();

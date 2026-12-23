@@ -5,18 +5,11 @@ import { useEffect, useState } from "react";
 import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
-export function Brand({
-  className,
-  showText = true,
-}: {
-  className?: string;
-  /** Leaves only the mark, e.g. for a favicon-sized slot. */
-  showText?: boolean;
-}) {
+export function Brand({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-[0.2em] text-2xl font-bold", className)}>
       <BrandMark className="size-[1.3em]" />
-      {showText && <span className="tracking-tight">hackOS</span>}
+      <span className="tracking-tight">hackOS</span>
     </span>
   );
 }

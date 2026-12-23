@@ -2,6 +2,8 @@
 
 import { maintenanceBodyKey, pollMaintenance } from "@hackos/shared/maintenance";
 import { useEffect, useSyncExternalStore } from "react";
+import { Progress } from "@/components/ui/progress";
+import { Surface } from "@/components/ui/surface";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { maintenanceStore } from "@/lib/maintenance";
@@ -37,23 +39,21 @@ function MaintenanceScreen({ phase }: { phase: string }) {
   const bodyKey = maintenanceBodyKey(phase);
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <section
+      <Surface
+        as="section"
+        padding="spacious"
         aria-labelledby="maintenance-title"
-        className="w-full max-w-lg space-y-4 rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-4 shadow-floating"
       >
-        <p className="text-primary text-sm font-semibold">hackOS</p>
+        <p className="text-primary type-subheading">hackOS</p>
         <h1 id="maintenance-title" className="type-page-title text-balance">
           {t("maintenanceTitle")}
         </h1>
         <p role="status" className="text-muted-foreground text-pretty">
           {t(bodyKey)}
         </p>
-        {bodyKey === "maintenanceBody" && (
-          <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-muted">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-primary" />
-          </div>
-        )}
-      </section>
+        {bodyKey === "maintenanceBody" && <Progress aria-hidden="true" size="thin" />}
+      </Surface>
     </main>
   );
 }

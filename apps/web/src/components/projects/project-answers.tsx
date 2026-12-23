@@ -1,10 +1,9 @@
 import { projectDescriptionField } from "@hackos/shared/forms";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { FileIcon } from "@phosphor-icons/react/dist/ssr/File";
 import ReactMarkdown from "react-markdown";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { PageSection } from "@/components/common/page-section";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { hasI18nText } from "@/lib/application-field-serialize";
 import type { TemplateField } from "@/lib/applications";
@@ -19,7 +18,7 @@ import { ProjectVideo } from "./project-video";
 
 function ProjectText({ text, projectName }: { text: string; projectName: string }) {
   return (
-    <div className="space-y-3 text-base leading-relaxed [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h2]:mt-6 [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-4 [&_h3]:font-medium [&_a]:underline [&_a]:text-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
+    <div className="space-y-3 type-prose [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h2]:mt-6 [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-4 [&_h3]:font-medium [&_a]:underline [&_a]:text-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
       <ReactMarkdown>{normalizeProjectMarkdown(text, projectName)}</ReactMarkdown>
     </div>
   );
@@ -60,10 +59,8 @@ export function ProjectAnswers({
     <div className="min-w-0 space-y-(--page-section-gap)">
       {!description && project.description && (
         <div className="min-w-0 space-y-2">
-          {descriptionLabel && (
-            <h2 className="type-meta font-medium text-muted-foreground">{descriptionLabel}</h2>
-          )}
-          <div className="text-sm leading-relaxed wrap-anywhere text-pretty">
+          {descriptionLabel && <h2 className="type-subheading">{descriptionLabel}</h2>}
+          <div className="text-sm wrap-anywhere text-pretty">
             <ProjectText text={project.description} projectName={project.name} />
           </div>
         </div>
@@ -71,14 +68,14 @@ export function ProjectAnswers({
       {groupApplicationFields(visible, project.sections).map((group) => {
         const key = group.section?.key ?? group.fields[0]?.key;
         const answers = (
-          <div key={key} className="space-y-(--page-section-gap) pt-2">
+          <div key={key} className="space-y-(--space-within-section) pt-2">
             {hasI18nText(group.section?.description) && (
               <LinkifiedText
                 text={textForDisplay(group.section?.description, language)}
                 className="block text-sm text-muted-foreground"
               />
             )}
-            <dl className="space-y-(--page-section-gap)">
+            <dl className="space-y-(--space-within-section)">
               {group.fields.map((field) => {
                 const value = project.responses[field.key];
                 const label = textForDisplay(field.label, language);
@@ -89,10 +86,8 @@ export function ProjectAnswers({
                 const about = field.key === description?.key;
                 return (
                   <div key={field.key} className="min-w-0 space-y-2 pb-2">
-                    <dt className="type-meta font-medium text-balance text-muted-foreground">
-                      {label}
-                    </dt>
-                    <dd className="min-w-0 text-sm leading-relaxed wrap-anywhere text-pretty">
+                    <dt className="type-label text-balance text-muted-foreground">{label}</dt>
+                    <dd className="min-w-0 text-sm wrap-anywhere text-pretty">
                       {field.project_video ? (
                         <ProjectVideo value={value} title={label} />
                       ) : files.length ? (
@@ -107,27 +102,22 @@ export function ProjectAnswers({
                             {files
                               .filter((file) => !file.mimeType.startsWith("image/"))
                               .map((file) => (
-                                <Button key={file.objectKey} asChild variant="outline">
-                                  <a
-                                    href={projectAssetUrl(file.url)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    <FileIcon aria-hidden="true" />
-                                    <span className="truncate">{file.fileName}</span>
-                                    <ArrowSquareOutIcon aria-hidden="true" className="ml-auto" />
-                                  </a>
-                                </Button>
+                                <LinkButton
+                                  key={file.objectKey}
+                                  variant="outline"
+                                  href={projectAssetUrl(file.url)}
+                                  newTab
+                                >
+                                  <FileIcon aria-hidden="true" />
+                                  <span className="truncate">{file.fileName}</span>
+                                </LinkButton>
                               ))}
                           </div>
                         </div>
                       ) : Array.isArray(value) ? (
                         <ul className="flex flex-wrap gap-2">
                           {value.map((item) => (
-                            <li
-                              key={String(item)}
-                              className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground"
-                            >
+                            <li key={String(item)} className="rounded-full bg-muted px-3 py-1">
                               {optionText(field, item, language)}
                             </li>
                           ))}
@@ -135,12 +125,9 @@ export function ProjectAnswers({
                       ) : about ? (
                         <ProjectText text={text} projectName={project.name} />
                       ) : url ? (
-                        <Button asChild variant="outline">
-                          <a href={url} target="_blank" rel="noreferrer">
-                            {label}
-                            <ArrowSquareOutIcon aria-hidden="true" />
-                          </a>
-                        </Button>
+                        <LinkButton variant="outline" href={url} newTab>
+                          {label}
+                        </LinkButton>
                       ) : (
                         <LinkifiedText text={text} className="whitespace-pre-wrap" />
                       )}

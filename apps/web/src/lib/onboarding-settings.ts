@@ -7,6 +7,7 @@ import {
   type OnboardingStep,
 } from "@hackos/shared/onboarding";
 import { api } from "./api";
+import { LANGS } from "./locale";
 import type { Language } from "./types";
 
 export interface OnboardingSettingsResponse {
@@ -64,7 +65,7 @@ export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): O
     };
     if (step === "welcome") {
       const message = Object.fromEntries(
-        (["es", "gl", "en"] as const).flatMap((lang) =>
+        LANGS.flatMap((lang) =>
           form.welcomeMessage[lang].trim() ? [[lang, form.welcomeMessage[lang].trim()]] : [],
         ),
       );

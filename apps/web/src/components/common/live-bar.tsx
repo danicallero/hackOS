@@ -2,6 +2,7 @@
 
 import { CountChip } from "@/components/common/count-chip";
 import { InlineEmptyScope } from "@/components/common/empty-state";
+import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -30,12 +31,12 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-(--page-section-gap) gap-y-2 border-b py-2",
+        "bg-background sticky top-0 z-sticky flex min-h-14 flex-wrap items-center gap-x-(--space-within-section) gap-y-2 border-b py-2",
         className,
       )}
     >
       {scope && <div className="min-w-0 sm:w-56">{scope}</div>}
-      {children && <div className="min-w-0 flex-1">{children}</div>}
+      {children && <div className="min-w-0 flex-1 max-sm:min-w-28">{children}</div>}
       {connected !== undefined && hasConnected && <ConnectionIndicator connected={connected} />}
       {action && (
         <div className="ml-auto flex shrink-0 items-center gap-2 max-md:basis-full max-md:justify-between">
@@ -56,17 +57,20 @@ export function ConnectionIndicator({
   const { t } = useLocale();
   if (!hasConnected) return null;
   return (
-    <span
-      role="status"
-      title={t(connected ? "live" : "liveReconnecting")}
-      data-connected={connected}
-      className="text-muted-foreground inline-flex shrink-0 items-center gap-(--space-related) text-sm whitespace-nowrap"
-    >
-      <span
-        aria-hidden="true"
-        className={cn("size-2 rounded-full", connected ? "bg-success" : "bg-warning")}
-      />
-      <span className="max-sm:sr-only">{t(connected ? "live" : "liveReconnecting")}</span>
+    <span role="status" data-connected={connected} className="inline-grid shrink-0">
+      {/* Both words share a cell, so losing the connection never moves the bar. */}
+      {[true, false].map((state) => (
+        <StatusBadge
+          key={String(state)}
+          tone={state ? "success" : "warning"}
+          className={cn(
+            "col-start-1 row-start-1 whitespace-nowrap",
+            state !== connected && "invisible",
+          )}
+        >
+          {t(state ? "live" : "liveReconnecting")}
+        </StatusBadge>
+      ))}
     </span>
   );
 }
@@ -77,7 +81,7 @@ export function Lane({ children, className, ...props }: React.ComponentProps<"di
     <div
       {...props}
       data-slot="lane"
-      className={cn("flex min-h-0 flex-col gap-(--page-section-gap)", className)}
+      className={cn("flex min-h-0 flex-col gap-(--space-within-section)", className)}
     >
       {children}
     </div>
@@ -105,7 +109,7 @@ export function LaneSection({
   return (
     <section {...props} className={cn("flex min-h-0 flex-col", className)}>
       <div className="flex h-10 items-center justify-between gap-3 border-b">
-        <Heading className="flex items-center gap-2 text-sm leading-5 font-semibold">
+        <Heading className="heading-pair type-subheading">
           {title}
           {count !== undefined && <CountChip>{count}</CountChip>}
         </Heading>

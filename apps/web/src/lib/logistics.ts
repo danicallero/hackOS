@@ -137,6 +137,11 @@ export function personAttendanceHref(userId: number): string {
   return `/users/${userId}?tab=attendance`;
 }
 
+/** #1083. */
+export function personCertificatesHref(userId: number): string {
+  return `/users/${userId}?tab=certificates`;
+}
+
 export interface PresenceTimelineData {
   person: { name: string | null; surname: string | null };
   certaintyWindowMinutes: number;
@@ -252,6 +257,14 @@ export interface ScannableActivity {
   distinctPeople: number;
   /** Repeat servings or re-scans. */
   repeats: number;
+}
+
+/** H25-H27: people counted once across activities. */
+export interface ScannableSummary {
+  people: number;
+  activityPeople: number;
+  accredited: number;
+  accreditedPeople: number;
 }
 
 export type { ScheduleAudience };
@@ -432,9 +445,12 @@ export const logisticsApi = {
   staffScanRanking: () =>
     api.get<{ items: StaffScanRankingRow[] }>("/api/logistics/stats/by-staff"),
   scannableActivities: (category?: "meal" | "activity") =>
-    api.get<{ items: ScannableActivity[] }>("/api/activities/scannable", {
-      query: category ? { category } : undefined,
-    }),
+    api.get<{ items: ScannableActivity[]; summary: ScannableSummary }>(
+      "/api/activities/scannable",
+      {
+        query: category ? { category } : undefined,
+      },
+    ),
   /** Omits cookies to match the endpoint's `*` CORS contract. */
   publicSchedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/public/activities"),
   // H59: viewer's audience permissions; TV stays on the public projection.

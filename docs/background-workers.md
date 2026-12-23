@@ -171,8 +171,9 @@ the dead-letter queue.
   Pre-call discovery is also deliberately outside a transaction;
   `claimPreCallsForGroup` then opens ONE transaction per queue group that has a
   due team: it locks the group row, the serving room states and every entry (id
-  order), re-validates the fixture marker, recomputes the due set (true rank x
-  pace <= threshold, not yet warned), checks H30 eligibility/occupancy for all
+  order), re-validates the fixture marker, recomputes the due set (teams still to
+  be called up to and including this one, warned ones too, x pace <= threshold,
+  not yet warned), checks H30 eligibility/occupancy for all
   due repos in one pass (`findBusyMemberRepoIds`, repo locks then member locks
   in ascending order), claims every waiting sibling with one set-based UPDATE
   and enqueues all notifications with one `notifyMany`

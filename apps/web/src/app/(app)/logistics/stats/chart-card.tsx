@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/common/chart-panel";
 import { EmptyState } from "@/components/common/empty-state";
-import { type MessageKey, useLocale } from "@/lib/i18n";
-import { CityGlobe } from "./city-globe";
 import {
   type ChartLegend,
   StatsChart,
   type StatsChartDatum,
   type StatsChartType,
-} from "./stats-chart";
+} from "@/components/common/stats-chart";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { CityGlobe } from "./city-globe";
 
 const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
   { type: "bar", label: "chartTypeBar" },

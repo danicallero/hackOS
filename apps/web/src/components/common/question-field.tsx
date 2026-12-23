@@ -4,8 +4,11 @@
 
 import type { AnswerValue, Question } from "@hackos/shared/questions";
 import { useId } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ScaleButtons } from "@/components/common/scale-buttons";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { surfaceVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -29,6 +33,7 @@ export function QuestionField({
   onBlur,
   lockedMessage,
   framed = true,
+  error,
   onChange,
 }: {
   question: Question;
@@ -41,6 +46,8 @@ export function QuestionField({
   onBlur?: () => void;
   lockedMessage?: string | null;
   framed?: boolean;
+  /** `missingAnswerKey` gives the words for an unanswered question. */
+  error?: string;
   onChange: (value: AnswerValue) => void;
 }) {
   const { t, language } = useLocale();
@@ -51,18 +58,27 @@ export function QuestionField({
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
   const lockId = `${id}-lock`;
+  const errorId = `${id}-error`;
+  const countId = `${id}-count`;
+  const textValue = typeof value === "string" ? value : "";
+  const counted = question.kind === "long_text";
+  const invalid = Boolean(error) || (counted && overLimit(textValue, question.maxLength));
   const describedBy =
-    [description && descriptionId, lockedMessage && lockId].filter(Boolean).join(" ") || undefined;
+    [description && descriptionId, lockedMessage && lockId, counted && countId, error && errorId]
+      .filter(Boolean)
+      .join(" ") || undefined;
   const controlAria = {
     "aria-labelledby": labelId,
     "aria-describedby": describedBy,
     "aria-required": question.required || undefined,
+    "aria-invalid": invalid || undefined,
   };
 
   return (
     <fieldset
       aria-labelledby={labelId}
-      className={cn("min-w-0 space-y-2", framed ? "rounded-control border p-4" : "py-4")}
+      data-question={question.key}
+      className={cn("min-w-0 space-y-2", framed ? surfaceVariants() : "py-4")}
     >
       <Label
         id={labelId}
@@ -72,36 +88,22 @@ export function QuestionField({
             ? undefined
             : id
         }
+        required={question.required}
         className="type-label"
       >
         {label}
-        {question.required ? (
-          <>
-            <span aria-hidden="true" className="text-destructive">
-              {" "}
-              *
-            </span>
-            {(question.kind === "multi_choice" ||
-              (question.kind === "scale" && question.max - question.min <= 10)) && (
-              <span className="sr-only"> ({t("required")})</span>
-            )}
-          </>
-        ) : null}
       </Label>
-      {description && (
-        <p id={descriptionId} className="text-muted-foreground text-sm text-pretty">
-          {description}
-        </p>
-      )}
+      {description && <Hint id={descriptionId}>{description}</Hint>}
       {lockedMessage && (
-        <p id={lockId} role="status" className="text-muted-foreground text-sm">
+        <Hint id={lockId} role="status">
           {lockedMessage}
-        </p>
+        </Hint>
       )}
       {question.kind === "scale" && question.max - question.min <= 10 ? (
         <ScaleButtons
           aria-labelledby={labelId}
           aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
           min={question.min}
           max={question.max}
           value={typeof value === "number" ? value : null}
@@ -136,7 +138,7 @@ export function QuestionField({
             disabled={disabled}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
-          <Label htmlFor={id} className="font-normal">
+          <Label id={`${id}-yes`} htmlFor={id} className="font-normal">
             {t("yesLabel")}
           </Label>
         </div>
@@ -146,7 +148,7 @@ export function QuestionField({
           disabled={disabled}
           onValueChange={onChange}
         >
-          <SelectTrigger id={id} className="w-full">
+          <SelectTrigger id={id} {...controlAria} className="w-full">
             <SelectValue placeholder={t("selectOptionPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
@@ -166,6 +168,7 @@ export function QuestionField({
                 <Checkbox
                   id={`${id}-${option.value}`}
                   aria-describedby={describedBy}
+                  aria-invalid={invalid || undefined}
                   checked={selected}
                   disabled={disabled}
                   onCheckedChange={(checked) => {
@@ -185,17 +188,19 @@ export function QuestionField({
           })}
         </div>
       ) : question.kind === "long_text" ? (
-        <Textarea
-          id={id}
-          {...controlAria}
-          value={typeof value === "string" ? value : ""}
-          maxLength={question.maxLength}
-          disabled={disabled}
-          readOnly={readOnly}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <>
+          <Textarea
+            id={id}
+            {...controlAria}
+            value={textValue}
+            disabled={disabled}
+            readOnly={readOnly}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <CharacterCount id={countId} value={textValue} max={question.maxLength} />
+        </>
       ) : (
         <Input
           id={id}
@@ -209,6 +214,7 @@ export function QuestionField({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </fieldset>
   );
 }
