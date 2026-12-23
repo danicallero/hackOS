@@ -59,6 +59,7 @@ export function SponsorTalkPanel({
   booked,
   hours,
   drafts,
+  canAdd,
   company,
   companies,
   onCompany,
@@ -76,6 +77,8 @@ export function SponsorTalkPanel({
   hours: SponsorSlot[];
   /** The company's talks without an hour. */
   drafts: SponsorActivity[];
+  /** The company may have one more talk. */
+  canAdd: boolean;
   company: TalkCompany | null;
   /** Offered while the talk has no company yet. */
   companies: TalkCompany[];
@@ -248,7 +251,7 @@ export function SponsorTalkPanel({
                       {resolveScheduleText(option, language).title}
                     </SelectItem>
                   ))}
-                  <SelectItem value={NEW_TALK}>{t("sponsorTalkNew")}</SelectItem>
+                  {canAdd && <SelectItem value={NEW_TALK}>{t("sponsorTalkNew")}</SelectItem>}
                 </SelectContent>
               </Select>
             </Row>

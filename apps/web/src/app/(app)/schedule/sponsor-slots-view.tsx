@@ -61,8 +61,11 @@ export function SponsorScheduleTab({
   const arrived = Boolean(data) && data?.enterpriseId === company.id;
   const slots = data?.slots ?? [];
   const claimsLeft = data?.claimsLeft ?? 0;
+  const talksLeft = data?.talksLeft ?? 0;
   const editor = useTalkEditor({
-    companies: data ? [{ ...company, representatives: data.representatives, claimsLeft }] : [],
+    companies: data
+      ? [{ ...company, representatives: data.representatives, claimsLeft, talksLeft }]
+      : [],
     slots,
     activitiesOf: () => data?.activities ?? [],
     cancelConsequence: t("sponsorCancelConsequence"),
@@ -138,6 +141,11 @@ export function SponsorScheduleTab({
         prominent
         title={t("sponsorYourTalks", { count: talks.length })}
         count={talks.length}
+        action={
+          talksLeft === 0 && (
+            <span className="text-muted-foreground text-sm">{t("sponsorNoTalksLeft")}</span>
+          )
+        }
       >
         {editor.talks(talks)}
       </PageSection>
@@ -159,7 +167,6 @@ export function SponsorScheduleTab({
           <EmptyState art="clock" title={t("sponsorNoHours")} />
         ) : (
           <SponsorHours
-            companyKey={String(enterpriseId)}
             slots={slots}
             references={data.references}
             busy={editor.busy}

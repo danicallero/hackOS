@@ -58,6 +58,7 @@ export interface SponsorWorkspace {
   enterpriseId: number;
   representatives: Speaker[];
   claimsLeft: number;
+  talksLeft: number;
   references: SponsorReference[];
   slots: SponsorSlot[];
   activities: SponsorActivity[];
@@ -70,6 +71,8 @@ export interface TalkCompany {
   representatives: Speaker[];
   /** Null when the viewer assigns hours, which the cap does not bind (H68). */
   claimsLeft: number | null;
+  /** Drafts count: a company has no more talks than hours it can hold (H68). */
+  talksLeft: number;
 }
 
 // H68, H69
@@ -99,9 +102,12 @@ export interface SlotContent {
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {
   const base = `/api/enterprises/${id}`;
   const [slots, activities] = await Promise.all([
-    api.get<Pick<SponsorWorkspace, "representatives" | "claimsLeft" | "references" | "slots">>(
-      `${base}/slots`,
-    ),
+    api.get<
+      Pick<
+        SponsorWorkspace,
+        "representatives" | "claimsLeft" | "talksLeft" | "references" | "slots"
+      >
+    >(`${base}/slots`),
     api.get<{ activities: SponsorActivity[] }>(`${base}/activities`),
   ]);
   return { enterpriseId: id, ...slots, ...activities };

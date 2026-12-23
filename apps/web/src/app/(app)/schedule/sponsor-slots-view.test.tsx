@@ -20,19 +20,7 @@ vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
-vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-// T7: the grid sizes its viewport to the window.
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    disconnect() {}
-  },
-);
+vi.mock("@/hooks/use-live-reload", () => import("./live-query-mock"));
 
 const times = { startsAt: "2030-05-01T10:00:00.000Z", endsAt: "2030-05-01T11:00:00.000Z" };
 const text = {
@@ -46,6 +34,7 @@ const workspace: SponsorWorkspace = {
   enterpriseId: 1,
   representatives: [],
   claimsLeft: 1,
+  talksLeft: 1,
   references: [],
   activities: [],
   slots: [
@@ -141,6 +130,7 @@ describe("SponsorScheduleTab (H68)", () => {
   const held = (activity: boolean): SponsorWorkspace => ({
     ...workspace,
     claimsLeft: 0,
+    talksLeft: activity ? 0 : 1,
     activities: activity
       ? [
           {
@@ -350,7 +340,7 @@ describe("SponsorScheduleTab (H68)", () => {
 
   it.each([
     ["there are no hours", { slots: [] }],
-    ["the company has no bookings left", { claimsLeft: 0 }],
+    ["none is free", { slots: workspace.slots.slice(1) }],
   ])("saves a draft without an hour when %s", async (_, without) => {
     query.data = { ...workspace, ...without };
     act(() => root.render(view));
@@ -379,6 +369,15 @@ describe("SponsorScheduleTab (H68)", () => {
   it("asks which draft goes in the hour pressed", async () => {
     query.data = { ...workspace, activities: [draft(7, "Soldering"), draft(8, "Welding")] };
     act(() => root.render(view));
+    await pickHour();
+    expect(document.querySelector("#talk-choice")?.textContent).toBe("Soldering");
+  });
+
+  it("offers no new talk once the company has as many as it can book", async () => {
+    query.data = { ...workspace, talksLeft: 0, activities: [draft(7, "Soldering")] };
+    act(() => root.render(view));
+    expect(buttons("Nueva charla")).toHaveLength(0);
+    expect(container.textContent).toContain("No puedes añadir más charlas");
     await pickHour();
     expect(document.querySelector("#talk-choice")?.textContent).toBe("Soldering");
   });
@@ -451,57 +450,5 @@ describe("SponsorScheduleTab (H68)", () => {
     query.data = { ...workspace, enterpriseId: 2 };
     act(() => root.render(view));
     expect(hours("Reservar hora")).toHaveLength(0);
-  });
-
-  describe("where the hours open (H68)", () => {
-    const at = (hour: number) => ({
-      startsAt: `2030-05-01T${String(hour).padStart(2, "0")}:00:00.000Z`,
-      endsAt: `2030-05-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`,
-    });
-    const slot = (id: number, hour: number, claimedBy: { id: number; name: string } | null) => ({
-      ...workspace.slots[0],
-      id,
-      ...at(hour),
-      claimedBy,
-    });
-    const grid = () => container.querySelector<HTMLElement>("[data-time-grid]") as HTMLElement;
-    const mine = { id: 1, name: "Acme" };
-
-    it("opens at the company's booked hour, not the day's first", () => {
-      query.data = { ...workspace, slots: [slot(1, 9, null), slot(2, 19, mine)] };
-      act(() => root.render(view));
-      expect(grid().scrollTop).toBeGreaterThan(0);
-    });
-
-    it("opens at the first free hour when the company has none booked", () => {
-      query.data = {
-        ...workspace,
-        slots: [slot(1, 9, { id: 2, name: "Globex" }), slot(2, 18, null)],
-      };
-      act(() => root.render(view));
-      expect(grid().scrollTop).toBeGreaterThan(0);
-    });
-
-    it("stays at the top when nothing is bookable", () => {
-      query.data = {
-        ...workspace,
-        claimsLeft: 0,
-        slots: [slot(1, 9, { id: 2, name: "Globex" }), slot(2, 18, null)],
-      };
-      act(() => root.render(view));
-      expect(grid().scrollTop).toBe(0);
-    });
-
-    it("does not move a grid the person scrolled when the hours refresh", () => {
-      query.data = { ...workspace, slots: [slot(1, 9, null), slot(2, 19, mine)] };
-      act(() => root.render(view));
-      grid().scrollTop = 7;
-      query.data = {
-        ...workspace,
-        slots: [slot(1, 9, null), slot(2, 19, mine), slot(3, 14, null)],
-      };
-      act(() => root.render(view));
-      expect(grid().scrollTop).toBe(7);
-    });
   });
 });

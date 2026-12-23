@@ -165,7 +165,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List every company's slots and activities",
         description:
-          "The organisation's view of the viewed edition: every slot with its holder and content, every company's activities, placed or not, each with its `enterprise`, and the `references` companies see. `companies` lists those whose talks the caller may write (`sponsors:manage`; empty otherwise), with the representatives who can speak and `claimsLeft`, null when the caller also holds `schedule:manage` and so assigns slots outside the cap. For `schedule:manage`, which assigns the slots, or `sponsors:manage`, which can already open each company's (H68, H69). Within the review-fixture boundary.",
+          "The organisation's view of the viewed edition: every slot with its holder and content, every company's activities, placed or not, each with its `enterprise`, and the `references` companies see. `companies` lists those whose talks the caller may write (`sponsors:manage`; empty otherwise), with the representatives who can speak, `talksLeft` and `claimsLeft`, null when the caller also holds `schedule:manage` and so assigns slots outside the cap. For `schedule:manage`, which assigns the slots, or `sponsors:manage`, which can already open each company's (H68, H69). Within the review-fixture boundary.",
       },
     },
     async (req) => {
@@ -253,7 +253,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         params: enterpriseParams,
         summary: "List the slots as a company sees them",
         description:
-          "Free slots and the company's own with their content; other companies' only with time, place and holder. `claimsLeft` is how many more the company may claim. `references` are the items staff marked to show as context, such as meals (H68).",
+          "Free slots and the company's own with their content; other companies' only with time, place and holder. `claimsLeft` is how many more the company may claim and `talksLeft` how many more activities it may create. `references` are the items staff marked to show as context, such as meals (H68).",
       },
     },
     async (req) => listSlotsForEnterprise(req.params.id),
@@ -338,7 +338,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         body: activityBody,
         summary: "Create an activity",
         description:
-          "The company's talk or activity. Without `scheduleId` it is a draft: it takes no slot, spends no claim and only the company and the organisation read it. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). The limit does not bind a caller holding both `sponsors:manage` and `schedule:manage`. Speakers with an account must belong to the company.",
+          "The company's talk or activity. Without `scheduleId` it is a draft: it takes no slot, spends no claim and only the company and the organisation read it. Drafts included, a company has at most as many activities as slots it can hold, its claim limit plus those staff gave it: 409 `sponsor_activity_limit` past that, for staff too. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). The limit does not bind a caller holding both `sponsors:manage` and `schedule:manage`. Speakers with an account must belong to the company.",
       },
     },
     async (req) =>

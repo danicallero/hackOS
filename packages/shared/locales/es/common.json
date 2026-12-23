@@ -168,6 +168,7 @@
   "apiError_sponsor_slot_not_found": "Esta hora ya no existe.",
   "apiError_sponsor_slot_taken": "Otra empresa ya ha reservado esta hora. Elige otra.",
   "apiError_sponsor_slot_limit": "Tu empresa no puede reservar más horas.",
+  "apiError_sponsor_activity_limit": "No puede haber más charlas que horas para reservar.",
   "apiError_sponsor_slot_not_yours": "Tu empresa no tiene reservada esta hora.",
   "apiError_sponsor_slot_speaker_outside": "Los ponentes con cuenta deben ser de tu empresa.",
   "apiError_sponsor_slot_meal": "Una comida no puede ser un hueco para patrocinadores.",

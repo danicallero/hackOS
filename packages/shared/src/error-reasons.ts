@@ -71,6 +71,7 @@ export const ERROR_REASONS = {
   SPONSOR_SLOT_TAKEN: "sponsor_slot_taken",
   /** 409: the company already holds as many slots as it may (H68). */
   SPONSOR_SLOT_LIMIT: "sponsor_slot_limit",
+  SPONSOR_ACTIVITY_LIMIT: "sponsor_activity_limit",
   /** 403: the company does not hold the slot (H69). */
   SPONSOR_SLOT_NOT_YOURS: "sponsor_slot_not_yours",
   /** 403: a speaker account that does not belong to the company (H69). */

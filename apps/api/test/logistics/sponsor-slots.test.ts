@@ -221,6 +221,7 @@ describe("sponsor slots and activities", () => {
   it("swaps the activity and release restores the slot, keeping time, place and activities", async () => {
     const manager = await staff();
     const acme = await company("Acme");
+    await pool.query(`UPDATE enterprises SET slot_claim_limit = 2 WHERE id = $1`, [acme.id]);
     const slotId = await slot(manager);
     const first = await activity(acme);
     const second = await activity(acme, { title: "Zig for fun", type: "talk" });
@@ -843,6 +844,8 @@ describe("the organisation's view of slots and activities", () => {
 describe("talk drafts, before they have an hour", () => {
   const organiser = () =>
     createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.SCHEDULE_MANAGE]);
+  const limitTo = (id: number, limit: number) =>
+    pool.query(`UPDATE enterprises SET slot_claim_limit = $2 WHERE id = $1`, [id, limit]);
   const workspace = async (as: number, base: string) =>
     (await call(as, "GET", `${base}/slots`)).json();
 
@@ -867,12 +870,14 @@ describe("talk drafts, before they have an hour", () => {
     );
   });
 
-  it("does not count drafts against the cap, which still applies to their hour", async () => {
+  it("spends no booking on a draft, which still needs one for its hour", async () => {
     const manager = await staff();
     const acme = await company("Acme");
     const [first, second] = [await slot(manager), await slot(manager)];
-    const drafts = [await activity(acme), await activity(acme), await activity(acme)];
-    expect((await workspace(acme.rep, acme.base)).claimsLeft).toBe(1);
+    await limitTo(acme.id, 2);
+    const drafts = [await activity(acme), await activity(acme)];
+    expect(await workspace(acme.rep, acme.base)).toMatchObject({ claimsLeft: 2, talksLeft: 0 });
+    await limitTo(acme.id, 1);
 
     const book = (draft: number, scheduleId: number) =>
       call(acme.rep, "PATCH", `${acme.base}/activities/${draft}`, { scheduleId });
@@ -882,7 +887,29 @@ describe("talk drafts, before they have an hour", () => {
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.details.code).toBe("sponsor_slot_limit");
     expect((await stored(drafts[1]!)).schedule_id).toBeNull();
-    await activity(acme);
+  });
+
+  it("never lets a company have more talks than hours it can hold, drafts included", async () => {
+    const boss = await organiser();
+    const acme = await company("Acme");
+    const [own, given] = [await slot(boss), await slot(boss)];
+    const create = (as: number, payload: object = {}) =>
+      call(as, "POST", `${acme.base}/activities`, { title: "One more", ...payload });
+
+    const race = await Promise.all([create(acme.rep), create(acme.rep)]);
+    expect(race.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const refused = await create(boss);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.code).toBe("sponsor_activity_limit");
+    const draft = race.find((r) => r.statusCode === 200)!.json().id as number;
+    await claim(acme, own, draft);
+    expect((await create(acme.rep)).statusCode).toBe(409);
+    expect((await pool.query(`SELECT 1 FROM sponsor_activities`)).rowCount).toBe(1);
+
+    // An hour staff give brings room for its own talk.
+    expect((await create(boss, { scheduleId: given })).statusCode).toBe(200);
+    expect((await create(acme.rep)).statusCode).toBe(409);
+    expect((await workspace(acme.rep, acme.base)).talksLeft).toBe(0);
   });
 
   it("gives one winner when two companies place a draft in the same hour", async () => {
@@ -956,12 +983,14 @@ describe("talk drafts, before they have an hour", () => {
     const acme = await company("Acme");
     const [first, second, third] = [await slot(boss), await slot(boss), await slot(boss)];
     await activity(acme, { scheduleId: first });
+    await limitTo(acme.id, 2);
 
     const created = await call(boss, "POST", `${acme.base}/activities`, {
       title: "Written by the organisation",
       speakerUserIds: [acme.rep],
     });
     expect(created.statusCode).toBe(200);
+    await limitTo(acme.id, 1);
     const talk = created.json().id as number;
     const patch = (payload: object) =>
       call(boss, "PATCH", `${acme.base}/activities/${talk}`, payload);
@@ -1008,7 +1037,13 @@ describe("talk drafts, before they have an hour", () => {
       (await call(as, "GET", "/api/schedule/sponsor-slots")).json().companies;
 
     expect(await companies(sponsors)).toMatchObject([
-      { id: acme.id, name: "Acme", claimsLeft: 0, representatives: [{ userId: acme.rep }] },
+      {
+        id: acme.id,
+        name: "Acme",
+        claimsLeft: 0,
+        talksLeft: 0,
+        representatives: [{ userId: acme.rep }],
+      },
       { name: "Globex", claimsLeft: 1 },
     ]);
     expect(await companies(boss)).toMatchObject([{ claimsLeft: null }, { claimsLeft: null }]);

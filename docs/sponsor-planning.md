@@ -32,8 +32,11 @@ defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
   item keeps the activity.
 - An activity without a slot is a draft: only its company and the organisation
   read it. It reaches other companies (H71) and the public programme when it is
-  placed, and stops when its slot is released. It spends no claim, so there is no
-  limit on drafts.
+  placed, and stops when its slot is released. It spends no claim.
+- A company has at most as many activities, drafts included, as slots it can
+  hold: its cap plus the slots staff gave it. Creating one past that answers 409
+  `sponsor_activity_limit`, for staff too, who can raise the cap or give a slot
+  in the same request. Lowering the cap or taking a slot away deletes nothing.
 - Each company may claim `sponsor_slot_settings.claim_limit` slots per edition
   (default 1), unless staff gave it its own cap in `enterprises.slot_claim_limit`,
   which replaces the edition limit for that company; null goes back to it. Lowering it keeps existing claims.
@@ -47,7 +50,8 @@ defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
   slot staff gave stays outside the cap. If the new slot is taken nothing
   changes, the old slot included.
 - `claimsLeft` in the slot list is the cap minus the company's own claims;
-  slots staff gave do not count. A caller with `sponsors:manage` and
+  slots staff gave do not count. `talksLeft` is how many more activities it may
+  create. A caller with `sponsors:manage` and
   `schedule:manage` places a company's activity as staff: outside the cap, and
   the slot does not count towards it.
 
@@ -107,10 +111,11 @@ The representative's screen never says "slot" or "activity": a company books an 
 
 - **Talks** (`sponsor-talks.tsx`): title, day, time, place and speakers, with
   edit in view and cancel booking or delete behind "⋯". **New talk** is the
-  page's main action, or the empty state's while there are none. It also holds what is half done, an
+  page's main action, or the empty state's while there are none; once the company has as many
+  talks as it can book, the section says so instead. It also holds what is half done, an
   hour booked without a talk and a talk without an hour.
 - **Book** (`sponsor-hours.tsx`): one section per day with hours
-  running down (`calendar-day.tsx`). Hours at
+  running down, at full height: the page scrolls, not the calendar (`TimeGrid`'s `whole`). Hours at
   the same time sit side by side, a lone one takes the whole width and height is
   duration. A free block says Book and what the hour is for (talk, workshop…)
   and opens the panel for that hour. Its first field says which talk goes there:

@@ -288,6 +288,7 @@ interface TalkCompany {
   name: string;
   representatives: { userId: number; name: string }[];
   claimsLeft: number;
+  talksLeft: number;
 }
 
 async function readTalkCompanies(enterpriseIds: number[]): Promise<TalkCompany[]> {
@@ -297,6 +298,12 @@ async function readTalkCompanies(enterpriseIds: number[]): Promise<TalkCompany[]
               SELECT count(*) FROM schedule s
                WHERE s.claimed_enterprise_id = e.id AND s.event_key = current_edition()
                  AND ${COUNTS_AS_CLAIM}))::int AS "claimsLeft",
+            GREATEST(0, COALESCE(e.slot_claim_limit, $2) + (
+              SELECT count(*) FROM schedule s
+               WHERE s.claimed_enterprise_id = e.id AND s.event_key = current_edition()
+                 AND NOT (${COUNTS_AS_CLAIM})) - (
+              SELECT count(*) FROM sponsor_activities a
+               WHERE a.enterprise_id = e.id AND a.event_key = current_edition()))::int AS "talksLeft",
             COALESCE((
               SELECT jsonb_agg(jsonb_build_object('userId', r.id, 'name', r.name)
                                ORDER BY r.name, r.id)
@@ -324,6 +331,7 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
   return {
     representatives: companies[0]?.representatives ?? [],
     claimsLeft: companies[0]?.claimsLeft ?? 0,
+    talksLeft: companies[0]?.talksLeft ?? 0,
     references,
     slots,
   };
@@ -750,6 +758,25 @@ export async function assignSlot(
   return { id: scheduleId };
 }
 
+/** A company has as many talks as slots it can hold: its cap plus those staff gave it (H68). */
+async function assertWithinTalkLimit(client: PoolClient, enterpriseId: number) {
+  const limit = await getEnterpriseClaimLimit(client, enterpriseId);
+  const { rows } = await client.query<{ talks: number; given: number }>(
+    `SELECT (SELECT count(*)::int FROM sponsor_activities
+              WHERE enterprise_id = $1 AND event_key = current_edition()) AS talks,
+            (SELECT count(*)::int FROM schedule
+              WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
+                AND NOT (${COUNTS_AS_CLAIM})) AS given`,
+    [enterpriseId],
+  );
+  const { talks, given } = rows[0] as { talks: number; given: number };
+  if (talks > limit + given)
+    throw new ConflictError("The company already has as many activities as slots it can hold", {
+      code: ERROR_REASONS.SPONSOR_ACTIVITY_LIMIT,
+      claimLimit: limit,
+    });
+}
+
 export async function createActivity(
   actorId: number,
   enterpriseId: number,
@@ -789,6 +816,7 @@ export async function createActivity(
       await claimLocked(client, actorId, enterpriseId, slot, { staffAssigned });
       await placeActivity(client, actorId, enterpriseId, slot, activity.id);
     }
+    await assertWithinTalkLimit(client, enterpriseId);
     return activity.id;
   });
   if (input.scheduleId !== undefined) await broadcastSlot(input.scheduleId);

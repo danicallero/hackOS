@@ -2109,7 +2109,15 @@ function useTalkDays() {
   return DAYS.map(({ key, date }) => ({ key, label: day.format(new Date(date)) }));
 }
 
-function TimeGridDemo({ day, folded = true }: { day?: Talk["day"]; folded?: boolean }) {
+function TimeGridDemo({
+  day,
+  folded = true,
+  whole,
+}: {
+  day?: Talk["day"];
+  folded?: boolean;
+  whole?: boolean;
+}) {
   const { t } = useLocale();
   const days = useTalkDays().filter(({ key }) => !day || key === day);
   const shown = TALKS.filter((talk) => !day || talk.day === day);
@@ -2122,6 +2130,7 @@ function TimeGridDemo({ day, folded = true }: { day?: Talk["day"]; folded?: bool
       resources={days}
       axis={axis}
       now={NOW}
+      whole={whole}
       renderHeader={(resource) => (
         <DayHeading label={String(resource.label)} isToday={resource.key === NOW.resource} />
       )}
@@ -2212,6 +2221,7 @@ export const TIME_GRID_DOC: ComponentDoc = {
     prop("scrollerRef", "RefObject<HTMLDivElement | null>", "dsPropTimeGridScroller"),
     prop("above", "ReactNode", "dsPropTimeGridAbove"),
     { ...booleanProp("fill", "dsPropTimeGridFill"), fixed: true },
+    booleanProp("whole", "dsPropTimeGridWhole"),
     prop("gridClassName", "string", "dsPropTimeGridClass"),
     prop("TimeGridRows className", "string", "dsPropClassName"),
     requiredProp("DayHeading label", "string", "dsPropTimeGridDayLabel"),
@@ -2223,6 +2233,26 @@ export const TIME_GRID_DOC: ComponentDoc = {
       why: "dsRuleTimeGridFoldWhy",
       do: { text: "dsDocTimeGridDo1", demo: <DayGrid /> },
       dont: { text: "dsDocTimeGridDont1", demo: <DayGrid folded={false} /> },
+    },
+    {
+      rule: "dsRuleTimeGridWhole",
+      why: "dsRuleTimeGridWholeWhy",
+      do: {
+        text: "dsDocTimeGridDo2",
+        demo: (
+          <div className="w-full min-w-0">
+            <TimeGridDemo day="sat" whole />
+          </div>
+        ),
+      },
+      dont: {
+        text: "dsDocTimeGridDont2",
+        demo: (
+          <div className="h-40 w-full min-w-0 overflow-auto">
+            <TimeGridDemo day="sat" whole />
+          </div>
+        ),
+      },
     },
   ],
   related: ["data-table", "chart-panel"],

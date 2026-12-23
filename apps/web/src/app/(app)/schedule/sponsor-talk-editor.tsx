@@ -56,6 +56,9 @@ export function useTalkEditor({
   const removal = useOverlayPresence(open?.kind === "delete" ? open : null);
 
   const canBook = (company: TalkCompany) => company.claimsLeft !== 0;
+  /** Whoever assigns hours can add one along with the talk. */
+  const canAdd = (company: TalkCompany) => company.talksLeft > 0 || company.claimsLeft === null;
+  const addable = companies.filter(canAdd);
   const draftsOf = (companyId: number) =>
     activitiesOf(companyId).filter((activity) => activity.scheduleId === null);
 
@@ -86,7 +89,7 @@ export function useTalkEditor({
   }
 
   function create() {
-    const only = companies.length === 1 ? (companies[0] as TalkCompany) : null;
+    const only = addable.length === 1 ? (addable[0] as TalkCompany) : null;
     setOpen({ kind: "talk", companyId: only?.id ?? null, talk: BLANK, forHour: false });
   }
 
@@ -149,11 +152,11 @@ export function useTalkEditor({
       <EmptyState
         art="calendar"
         title={t("sponsorNoTalks")}
-        action={companies.length > 0 ? createButton : undefined}
+        action={addable.length > 0 ? createButton : undefined}
       />
     ) : (
       <>
-        {companies.length > 0 && <HeaderActions>{createButton}</HeaderActions>}
+        {addable.length > 0 && <HeaderActions>{createButton}</HeaderActions>}
         <SponsorTalks
           talks={list}
           actions={(talk) => {
@@ -190,7 +193,8 @@ export function useTalkEditor({
         hours={hours}
         drafts={company ? draftsOf(company.id) : []}
         company={company}
-        companies={!slot && !activity && companies.length > 1 ? companies : []}
+        canAdd={company !== null && canAdd(company)}
+        companies={!slot && !activity && addable.length > 1 ? addable : []}
         onCompany={(companyId) => setOpen({ ...shown, companyId })}
         onTalk={(next) => setOpen({ ...shown, talk: { ...talk, activity: next } })}
         onClose={() => setOpen(null)}

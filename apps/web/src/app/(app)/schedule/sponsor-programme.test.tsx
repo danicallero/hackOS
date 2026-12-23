@@ -25,19 +25,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/sponsor-logistics" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
-vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-// T7: the grid sizes its viewport to the window.
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    disconnect() {}
-  },
-);
+vi.mock("@/hooks/use-live-reload", () => import("./live-query-mock"));
 
 const text = {
   description: null,
@@ -89,13 +77,20 @@ const data: SponsorProgrammeData = {
 const editable: SponsorProgrammeData = {
   ...data,
   companies: [
-    { id: 1, name: "Acme", representatives: [{ userId: 5, name: "Ada Rep" }], claimsLeft: null },
-    { id: 2, name: "Globex", representatives: [], claimsLeft: null },
+    {
+      id: 1,
+      name: "Acme",
+      representatives: [{ userId: 5, name: "Ada Rep" }],
+      claimsLeft: null,
+      talksLeft: 1,
+    },
+    { id: 2, name: "Globex", representatives: [], claimsLeft: null, talksLeft: 1 },
     {
       id: 3,
       name: "Initech",
       representatives: [{ userId: 6, name: "Joan Rep" }],
       claimsLeft: null,
+      talksLeft: 1,
     },
   ],
 };
