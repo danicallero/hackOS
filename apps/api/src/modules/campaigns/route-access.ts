@@ -4,10 +4,15 @@ import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 
-/** Only behind `canRead` or `canWrite`, which refuse anonymous callers. */
+/** Only behind one of the options below, which refuse anonymous callers. */
 export function actorOf(req: FastifyRequest): number {
   return req.userId as number;
 }
+
+export const canApprove = {
+  ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_APPROVE }),
+  preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_APPROVE), idempotencyGuard],
+};
 
 export const canRead = {
   ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_READ }),

@@ -16,14 +16,14 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of one content version and its assets for one destination (a social channel, a screen or an email audience) | Planned, not in the database |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, with the content of an email, without destination, schedule or sending |
 
-Rules the planned parts follow:
+Rules every part follows:
 
 - Generating, approving, scheduling and sending are different states of
   different records. None of them is a campaign status.
-- A delivery pins exact versions. Rendering a piece again never changes a
-  delivery that was already approved or scheduled.
+- A delivery pins exact versions and files. Rendering a piece again never changes
+  a delivery, approved or not.
 - An email audience belongs to its delivery and is private; it is never treated
   like a public channel or screen.
 - Every record belongs to a campaign, takes its edition from it and cannot be
@@ -163,7 +163,8 @@ service in `deploy/docker-compose.yml` sets no limit.
 ### Reading
 
 `GET /api/campaigns/:id/assets/:assetId/file` checks `campaigns:read`, the edition
-and the campaign on every request; there is no public or signed address. Objects
+and the campaign on every request. The only public address is that of an
+[image inside an approved email](#images). Objects
 live under `campaigns/<campaign id>/`, a private prefix of the bucket. The answer
 has the stored type with `nosniff`, a `sandbox` policy and
 `Content-Disposition: attachment`: `<img>` and `<video>` show it, and opening its
@@ -193,9 +194,10 @@ edition as `?edition=`, with the same checks (`takesEditionInQuery` in
 ### Archiving and deleting
 
 A file that any version of a piece of its campaign uses, even an old one, cannot be
-deleted: 409 `campaign_asset_in_use`. The version must render the same later, and
-deliveries can point at it. Archiving is always possible and changes no version. A
-file that no version uses is deleted for good, row and object, so a wrong or private
+deleted: 409 `campaign_asset_in_use`. The version must render the same later. A file
+in a [delivery](#delivery) that is not canceled cannot be deleted either, uploaded or
+rendered, and answers the same. Archiving is always possible and changes no version. Any
+other file is deleted for good, row and object, so a wrong or private
 file can be taken back. If storage fails, the row stays and deleting can be retried.
 
 ## Render
@@ -270,8 +272,8 @@ something is public: the field is not accepted.
 
 **If it stops being public later**, the file is kept but nobody can download it: 409
 `campaign_result_not_public` until everything it tells is public again. The same happens if
-its render or its template no longer exist, because nobody can tell what it shows. Whoever
-delivers a file must call `assertStillPublic` first. Free text stays outside this check: see
+its render or its template no longer exist, because nobody can tell what it shows. A
+delivery checks the same when it is approved and right before it goes out. Free text stays outside this check: see
 [what a piece reveals](./campaign-render.md#what-a-piece-reveals).
 
 ### Progress
@@ -287,6 +289,181 @@ Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
 `campaign_render_not_configured` with the missing names, and what is queued waits. See
 [`deploy/README.md`](../deploy/README.md#render-worker-optional-1420). On your computer, run
 `pnpm --filter @hackos/render worker` and give the API its address and secret.
+
+## Delivery
+
+Tables `campaign_deliveries` and `campaign_delivery_items` (migration
+`1013_campaign_deliveries.sql`). A delivery is what goes out to one destination: the same
+post on two channels is two deliveries.
+
+| Field | Rule |
+|---|---|
+| `kind` | `email` or `social`. It never changes |
+| `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
+| `status` | `draft`, `approved` or `canceled` |
+| `revision` | Starts at 1 and grows with every change of the name, the files, the email content or the status |
+| `approval` | Who approved it and when. Null unless it is approved |
+| `items` | Up to 20 files in order, without repeats |
+| `email` | Only in an email: [what it says](#email-content) in each language |
+
+An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
+piece it was made from (`version_id`). The version comes from the file's render: a caller
+chooses only the file, so nobody can say it was made from another one. A version is never
+edited, the bytes of a file never change and a pinned file cannot be deleted. A new version
+or a new render of the piece is another row, so the delivery stays as it was until someone
+changes it.
+
+```text
+draft --approve--> approved
+draft <--edit, withdraw the approval-- approved
+draft or approved --cancel--> canceled
+```
+
+- **Editing** sends `basedOn`, the revision the edit started from. If it is not the current
+  one, 409 `campaign_delivery_changed` and nothing is saved. A change to an approved
+  delivery takes it back to draft and drops the approval in the same step. Sending what it
+  already has changes nothing and keeps the approval.
+- **Approving** sends the `revision` the approver has seen, with the same 409. An edit that
+  arrives first is never approved unseen, and an edit that arrives later has to be made
+  again over the approved one. So the approval always belongs to one exact content.
+- **Canceling** is final. To use the files again, create another delivery.
+- **The database refuses** any change to the name, the items or the email of an approved delivery, and
+  any way back from canceled, even with SQL. Only the author and the approver can be
+  cleared (H54).
+
+### Who approves
+
+`campaigns:approve`, which by default only the Event Director has. Withdrawing an approval
+needs it too. Editing or canceling needs `campaigns:write`: both can stop an approved
+delivery, and neither can let one out.
+
+Whoever created or edited a delivery can approve it. Small teams often have one person for
+both, and the audit names everyone involved. Requiring someone else would be one more check
+in `approveDelivery`, without changing the tables.
+
+### What can go out
+
+`problems` in the answer of one delivery lists what stops it now, whatever its status:
+
+| Reason | When |
+|---|---|
+| `empty` | It has no files or, in an email, no language |
+| `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
+| `source_unknown` | A rendered file without the render that made it from the pinned version |
+| `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
+| `unsupported_in_email` | An email has a video or a WebP image, which some mail clients do not show |
+| `subject_missing`, `body_missing` | A language of the email was started and not finished; `language` says which one |
+| `body_invalid` | The body has nothing to send, or is too long or complex. The preview says which |
+| `image_not_attached` | The body shows an image that is not one of the files of the delivery |
+
+With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
+approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
+`deliveries.ts` checks everything again and is the only way for a delivery to go out. It
+refuses an archived campaign, a closed edition, a delivery that is not approved and any
+problem of the table, and returns the delivery with its files. Rules for its callers:
+
+- Call it right before sending, in the transaction that records the send. It keeps the
+  campaign locked, so until that transaction ends nobody can edit, withdraw, cancel or
+  archive. Commit before calling a provider.
+- A worker calls it in the delivery's edition (`runWithRequestContext`), like the render
+  worker: another edition's delivery is not found.
+- It does not say who may send. A route checks its capability and `lockActiveCampaign`
+  first, and a worker leaves out campaigns of review accounts.
+
+What nobody can check is what an uploaded file shows, or free text: that is what the person
+who approves looks at.
+
+### Email content
+
+Table `campaign_delivery_emails` (migration `1014_campaign_delivery_emails.sql`), one row per
+language. It is saved with the rest of the delivery, in the same `PATCH`: `email` has the
+languages to change, each with its whole content, or null to remove it. So an image and the
+text that shows it are saved together, in one revision.
+
+| Field | Rule |
+|---|---|
+| `subject` | One line of up to 150 characters. Also the title inside the email |
+| `preheader` | One line of up to 200, or null for the start of the text |
+| `format`, `body` | `markdown` (20,000 characters) or `html` (100,000), stored as written. See [Markdown and HTML for campaign mail](./notifications.md#markdown-and-html-for-campaign-mail-h52-1420) |
+
+The API and the database refuse line breaks in the subject and the preheader: the subject is a
+header of the message, and a line break could add another one. A draft can be saved half
+written; `problems` says what is missing.
+
+**Languages.** One whole language is enough to approve, as in an announcement (H50), and a
+language that was started has to be finished. A person gets the whole email, footer included,
+in their language if it exists, or else in the first one of English, Spanish and Galician.
+Nobody is left out, and no email mixes languages. `campaignEmailLanguage` in
+`packages/shared/src/campaigns.ts` decides it for the API and the web. A piece does not fall
+back like this: each of its files is chosen one by one.
+
+**Preview.** `POST …/deliveries/:deliveryId/email-preview` returns the subject, the page, the
+plain text and the warnings, from what is saved or from `content` and `items` not saved yet. It
+is made by `emailFor`, which is also what the sender uses. The page has no scripts, forms or
+frames, but show it only in a sandboxed frame. Reading a hostile body can take a second, so a
+person can ask for 30 a minute, and save content 30 times a minute. In a closed edition it
+answers `edition_closed`, like every other `POST`.
+
+#### Images
+
+A body names an image as `asset:<id>`: `![Poster](asset:12)` or `<img src="asset:12" alt="Poster">`.
+It has to be one of the delivery's files, so it is pinned and cannot be deleted. Any other
+address is left out with a warning and stops the approval, so an email never loads anything
+that somebody else controls and never loses an image without notice.
+
+Campaign files are private and a mail client has no session, so in the email each reference
+becomes `/api/public/campaign-images/<delivery>.<file>.<signature>`. The signature only names the
+image. On every request the API also checks that:
+
+- the delivery is an email, is approved and has that file now;
+- everything a rendered file shows is public now (H18, H60).
+
+Anything else answers the same 404, so the address never tells whether a hidden result exists.
+The answer is never cached and does not carry the file's name. The address is the same for all
+recipients, so it cannot say who opened the email.
+
+People open an email long after it was sent. Archiving the file or the campaign, or closing the
+edition, does not take its images away. Withdrawing the approval, editing or canceling does. An
+image that a mail service has already copied, as Gmail does, cannot be taken back. Changing
+`BETTER_AUTH_SECRET` breaks the images of the emails already sent.
+
+Images are sent as they were uploaded, with the metadata inside the file.
+
+#### For whoever sends it
+
+`emailFor(delivery, language, person)` in `email-render.ts` returns `{ language, subject, html, text }`
+ready to send. The text already has the footer: do not add it again.
+
+- `delivery` is what `lockDeliveryToSend` returned. `emailFor` does not check that it may go out.
+- `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", and
+  `unsubscribeUrl`, only for promotional email (H51). Both are optional.
+
+### What happens to it
+
+| Event | Effect |
+|---|---|
+| The piece gets a version or a render | None |
+| The piece or the file is archived | It keeps its status and shows the problem; it cannot be approved or go out until the piece or file is restored, or the delivery edited |
+| Someone deletes a pinned file | 409 `campaign_asset_in_use`. A canceled delivery does not hold its files, so that a wrong or private one can be taken back: it loses that item |
+| The campaign is archived | It keeps its status, is read-only and cannot go out until the campaign is restored |
+| The edition closes | The same, with `edition_closed`. Not even a superadmin can approve or send there |
+| The author or the approver removes their account | It keeps its status and the date of the approval, without the name. Their audit entries go too, so nobody can tell who approved it (H54) |
+| A review account is removed | It is deleted with the campaign |
+
+### What later parts add
+
+`status` is only about the approval. A scheduled, sent or failed delivery is still
+`approved`, and its schedule and sends are rows of other tables that point at it, each with
+its own states. So none of these needs to change what is here:
+
+| Part | Where it hooks in |
+|---|---|
+| Email audience and send | The send is a row with the delivery and its `revision`, written after `lockDeliveryToSend` in the same transaction |
+| Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, another revision or a refusal of `lockDeliveryToSend` means that it does not go out |
+| Social channel and text | A row per delivery with its channel and text, changed and checked like the [email content](#email-content): through `changeDelivery` and `writeDelivery`, with its checks in `deliveryProblems` |
+
+Once something is scheduled or sent, editing or canceling the delivery may need a refusal of
+its own. `changeDelivery` is the one place that all of them go through.
 
 ## Routes
 
@@ -321,6 +498,15 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/:id/renders` | `campaigns:read` | One page of renders, newest first, with `total`. Also filters by `pieceId` and `status` |
 | `GET /api/campaigns/:id/renders/:renderId` | `campaigns:read` | One render |
 | `POST /api/campaigns/:id/renders/:renderId/cancel` | `campaigns:render` | The canceled render |
+| `GET /api/campaigns/:id/deliveries` | `campaigns:read` | One page of deliveries, newest first, with `total` and no files. Filters by `status` and `kind` |
+| `POST /api/campaigns/:id/deliveries` | `campaigns:write` | 201 with the draft |
+| `GET /api/campaigns/:id/deliveries/:deliveryId` | `campaigns:read` | The delivery with its files and problems |
+| `PATCH /api/campaigns/:id/deliveries/:deliveryId` | `campaigns:write` | The delivery, back in draft if anything changed |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/approve` | `campaigns:approve` | The approved delivery |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | `campaigns:read` | What a person who reads `language` would receive. Saves nothing |
+| `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -330,10 +516,10 @@ Request and response shapes are in `/documentation`.
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
 | `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
 | `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
-| `campaign_asset_not_found` | 404 | The campaign has no such asset |
+| `campaign_asset_not_found` | 404 | The campaign has no such asset, or the address of an email image does not work now |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
 | `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
-| `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece uses |
+| `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece, or a delivery that is not canceled, uses |
 | `campaign_download_limit` | 400 | A ZIP of more than 50 files or 500 MB; `maxFiles` and `maxMb` |
 | `campaign_render_not_configured` | 503 | There is no render worker; `missing` names the variables |
 | `campaign_render_invalid` | 400 | The version cannot be drawn; `problems` says why |
@@ -343,14 +529,24 @@ Request and response shapes are in `/documentation`.
 | `campaign_render_not_found` | 404 | The campaign has no such render |
 | `campaign_render_finished` | 409 | Canceling a render that succeeded or failed |
 | `campaign_result_not_public` | 409 | Downloading a file that shows a result or a name that is not public now |
+| `campaign_delivery_not_found` | 404 | The campaign has no such delivery |
+| `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
+| `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
+| `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
+| `campaign_delivery_not_email` | 400 | Saving or previewing email content in a social delivery |
+| `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
+| `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
 
 ## Permissions (H8)
 
 `campaigns:write` does not include `campaigns:read`; a role that edits
 campaigns needs both. The seeded Event Director and Media / Comms roles have
 both, and also `campaigns:render`, which asks for renders and cancels anyone's. It is
-its own capability because a render takes the only render worker for minutes. None of
-them approves or sends anything.
+its own capability because a render takes the only render worker for minutes.
+
+`campaigns:approve` is only the Event Director's by default: it decides what the
+organization says in public. It includes neither reading nor writing. Nothing sends or
+publishes yet.
 
 ## Web
 
@@ -423,6 +619,10 @@ Uploads, archives and deletions of assets take it too: a file cannot be deleted
 while a version that uses it is being saved. An upload is stored once even if a
 retry with the same key runs beside the first request.
 
+Deliveries take it as well, so approving, editing, archiving a file and sending happen one
+after another. The lock orders them and the `revision` tells the one that comes second that
+it was looking at something older.
+
 ## Audit (H53)
 
 Entity `campaign`, actions `created`, `updated`, `archived` and `restored`, in
@@ -441,9 +641,15 @@ rendered one is `generated`, without an actor.
 Entity `campaign_render`, actions `requested` and `canceled`. An entry keeps the campaign,
 the piece, the version, the language, the format and the output.
 
+Entity `campaign_delivery`, actions `created`, `updated`, `approved`,
+`approval_withdrawn` and `canceled`. An entry keeps the campaign, the kind, the status, the
+revision and the ids of the files, never the name. A change of an email names the languages
+(`email.es`), never what they say. The files are there because a later edit
+replaces them: the entry of an approval is what says what was approved.
+
 ## Closed editions
 
-Closing an edition does not change its campaigns, pieces or assets: they keep their status and
+Closing an edition does not change its campaigns, pieces, assets or deliveries: they keep their status and
 stay readable with `campaigns:read`. `campaigns:write` is dropped, and the
 shared guard and the table trigger refuse every write with `edition_closed`.
 Reopening makes them editable again. Renders that were pending are canceled with
@@ -455,9 +661,10 @@ A campaign belongs to the organization, not to its author. Removing the author
 clears `created_by` in every edition, closed ones included, and keeps the
 campaign. The versions they saved and the files they uploaded also stay, with a
 null author, and so do the renders they asked for: a pending one is still made.
+The deliveries they created or approved keep their status, without the name.
 
 Review accounts see and change only campaigns created by review accounts, and
 nobody else sees those. Removing a review account deletes its campaigns, with
-their pieces, versions, assets and renders, because without an author they would look like real
+their pieces, versions, assets, renders and deliveries, because without an author they would look like real
 ones. The campaign's whole storage prefix is emptied in the same step, with the
 campaign locked; if storage fails, the removal waits and is retried.

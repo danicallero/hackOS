@@ -173,7 +173,7 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
   /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
-  /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
+  /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
   /** 400: too many files, or too heavy together, for one ZIP (#1420). */
   CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
@@ -198,6 +198,24 @@ export const ERROR_REASONS = {
   CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
   CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
   CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
+  /** 404: no such delivery in this campaign (#1420). */
+  CAMPAIGN_DELIVERY_NOT_FOUND: "campaign_delivery_not_found",
+  /** 409: it changed since the caller read it; `details.revision` is the current one (#1420). */
+  CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
+  /** 409: a canceled delivery is final (#1420). */
+  CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: only an approved delivery can go out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
+  /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */
+  CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
+  /** 409: `details.problems` says what stops it from going out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

@@ -9,11 +9,12 @@ import {
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { ZipArchive } from "archiver";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { pool } from "../../db/pool.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { safeFileStem } from "../../lib/profile-files.js";
 import { getObjectIfPresent, objectExists } from "../../lib/storage.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
-import { getStoredAssets, type StoredAsset } from "./assets.js";
+import { findAssets, type StoredAsset } from "./assets.js";
 import { isStillPublic } from "./renders.js";
 import { actorOf } from "./route-access.js";
 import { getCampaign } from "./service.js";
@@ -50,7 +51,7 @@ async function idsFailing(
 /** Once the ZIP starts no error can be answered, so every one is found here. */
 async function filesToSend(campaignId: number, assetIds: readonly number[]) {
   assertWithinLimit(assetIds.length, 0);
-  const files = await getStoredAssets(campaignId, assetIds);
+  const files = await findAssets(pool, campaignId, assetIds);
   const found = new Set(files.map(({ asset }) => asset.id));
   const unknown = assetIds.filter((id) => !found.has(id));
   if (unknown.length > 0) throw missing(unknown);
@@ -59,7 +60,7 @@ async function filesToSend(campaignId: number, assetIds: readonly number[]) {
     files.reduce((sum, { asset }) => sum + asset.sizeBytes, 0),
   );
 
-  const hidden = await idsFailing(files, ({ asset }) => isStillPublic(asset));
+  const hidden = await idsFailing(files, ({ asset }) => isStillPublic(pool, asset));
   if (hidden.length > 0) {
     throw new ConflictError("Some files show something that is not public now", {
       code: ERROR_REASONS.CAMPAIGN_RESULT_NOT_PUBLIC,

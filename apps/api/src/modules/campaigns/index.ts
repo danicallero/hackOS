@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { registerCampaignAssetRoutes } from "./asset-routes.js";
+import { registerCampaignDeliveryRoutes } from "./delivery-routes.js";
+import { registerCampaignEmailRoutes } from "./email-routes.js";
 import { registerCampaignPieceRoutes } from "./piece-routes.js";
 import { registerCampaignRenderRoutes } from "./render-routes.js";
 import { scheduleCampaignRenders } from "./render-worker.js";
@@ -10,5 +12,7 @@ export async function registerCampaignsModule(app: FastifyInstance): Promise<voi
   registerCampaignPieceRoutes(app);
   registerCampaignAssetRoutes(app);
   registerCampaignRenderRoutes(app);
+  registerCampaignDeliveryRoutes(app);
+  registerCampaignEmailRoutes(app);
   await scheduleCampaignRenders();
 }
