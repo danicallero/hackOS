@@ -82,6 +82,9 @@ describe("the preview of an email (H52, #1420)", () => {
     expect(images).toEqual([{ assetId: file.id, url: expect.stringMatching(/^http/) }]);
     expect(email.html).toContain(`<img src="${images[0]?.url}" alt="Cartel"`);
     expect((await preview(headers, path, { language: "gl" })).json().language).toBe("es");
+    // The web shows one color scheme at a time by replacing these two.
+    expect(email.html).toContain("@media (prefers-color-scheme: dark)");
+    expect(email.html).toContain("color-scheme: light dark;");
   });
 
   it("shows an edit without saving it", async () => {

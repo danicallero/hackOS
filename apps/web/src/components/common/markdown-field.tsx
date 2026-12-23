@@ -40,6 +40,8 @@ export function MarkdownField({
   placeholder,
   action,
   bare = false,
+  writeOnly = false,
+  textBox: { className, ...textBox } = {},
 }: {
   id: string;
   label: string;
@@ -49,6 +51,13 @@ export function MarkdownField({
   action?: React.ReactNode;
   /** The view's title is then the visible label. */
   bare?: boolean;
+  /** For text that this preview would not show as it will be: the caller has its own. */
+  writeOnly?: boolean;
+  /** For its size, `readOnly` and what describes it. */
+  textBox?: Pick<
+    React.ComponentProps<typeof Textarea>,
+    "className" | "readOnly" | "aria-invalid" | "aria-describedby"
+  >;
 }) {
   const { t } = useLocale();
   const [preview, setPreview] = useState(false);
@@ -94,26 +103,28 @@ export function MarkdownField({
               key={key}
               label={t(key)}
               variant="ghost"
-              disabled={preview}
+              disabled={preview || textBox.readOnly}
               onClick={() => apply(edit(value, selection()))}
             >
               <Icon className="size-4" />
             </IconButton>
           ))}
         </div>
-        <fieldset className="flex gap-1">
-          {[false, true].map((mode) => (
-            <Button
-              key={String(mode)}
-              type="button"
-              variant={preview === mode ? "secondary" : "ghost"}
-              aria-pressed={preview === mode}
-              onClick={() => setPreview(mode)}
-            >
-              {t(mode ? "preview" : "markdownWrite")}
-            </Button>
-          ))}
-        </fieldset>
+        {!writeOnly && (
+          <fieldset className="flex gap-1">
+            {[false, true].map((mode) => (
+              <Button
+                key={String(mode)}
+                type="button"
+                variant={preview === mode ? "secondary" : "ghost"}
+                aria-pressed={preview === mode}
+                onClick={() => setPreview(mode)}
+              >
+                {t(mode ? "preview" : "markdownWrite")}
+              </Button>
+            ))}
+          </fieldset>
+        )}
         {bare && action}
       </div>
       {preview ? (
@@ -122,18 +133,21 @@ export function MarkdownField({
         </Markdown>
       ) : (
         <Textarea
+          {...textBox}
           ref={textarea}
           id={id}
           value={value}
           placeholder={placeholder}
           className={cn(
             "min-h-24",
+            className,
             bare &&
               "min-h-64 resize-none border-0 bg-transparent px-0 shadow-none hover:border-0 focus-visible:ring-0",
           )}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            if (textBox.readOnly || e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing)
+              return;
             const at = selection();
             const typed = `${value.slice(0, at.start)}\n${value.slice(at.end)}`;
             const edit = continueList(value, typed, at);

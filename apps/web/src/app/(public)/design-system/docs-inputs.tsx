@@ -375,6 +375,8 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
     requiredProp("value / onChange", "string", "dsPropMarkdownFieldValue"),
     { name: "action", type: "ReactNode", description: "dsPropMarkdownFieldAction" },
     booleanProp("bare", "dsPropMarkdownFieldBare"),
+    booleanProp("writeOnly", "dsPropMarkdownFieldWriteOnly"),
+    { name: "textBox", type: "Pick<TextareaProps>", description: "dsPropMarkdownFieldTextBox" },
   ],
   related: ["textarea", "markdown", "writing-language-menu"],
 };

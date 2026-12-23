@@ -36,6 +36,7 @@ import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { useCampaignStatus } from "../use-campaign-status";
 import { CampaignFiles } from "./campaign-files";
+import { DeliveriesSection } from "./deliveries-section";
 import { PiecesSection } from "./pieces-section";
 import { UploadButton } from "./upload-button";
 import { useCampaignUploads } from "./use-campaign-uploads";
@@ -165,7 +166,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
           )
         }
       >
-        <TabsContent value="overview">
+        <TabsContent value="overview" className="space-y-(--page-section-gap)">
           {(!locked || campaign.objective) && (
             <PropertyList title={t("campaignObjective")} stacked className="lg:-mt-1.5">
               <TextProperty
@@ -179,6 +180,7 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
             </PropertyList>
           )}
           <PiecesSection campaign={campaign} />
+          <DeliveriesSection campaign={campaign} />
         </TabsContent>
         <TabsContent value="files">
           <CampaignFiles
