@@ -206,6 +206,12 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
   /** 409: `details.problems` says what stops it from going out, by file (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

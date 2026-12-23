@@ -48,6 +48,8 @@
     "./account-removal": "./src/account-removal.ts",
     "./social-links": "./src/social-links.ts",
     "./event-time-store": "./src/event-time-store.ts",
+    "./email-document": "./src/email-document.ts",
+    "./email-content": "./src/email-content.ts",
     "./forms": "./src/forms.ts",
     "./help-desk": "./src/help-desk.ts",
     "./queue-ladder": "./src/queue-ladder.ts",
