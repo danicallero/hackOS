@@ -141,6 +141,10 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
+function errorDetails(payload: unknown): unknown {
+  return (payload as ErrorEnvelope | null | undefined)?.error?.details;
+}
+
 function throwApiError(res: Response, payload: unknown, fallbackMessage = "Request failed"): never {
   if (
     res.status === 409 &&
@@ -201,11 +205,8 @@ async function performFetch<T>(path: string, options: RequestOptions): Promise<T
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     ...rest,
   });
-  if (intent) settleIntentKey(intent, res.status);
-
-  if (res.status === 204) return undefined as T;
-
   const payload = await readJson(res);
+  if (intent) settleIntentKey(intent, res.status, errorDetails(payload));
   if (!res.ok) throwApiError(res, payload);
   return payload as T;
 }
@@ -247,11 +248,8 @@ export async function apiUpload<T = unknown>(path: string, body: FormData): Prom
       body,
       signal,
     });
-    settleIntentKey(intent, res.status);
-
-    if (res.status === 204) return undefined as T;
-
     const payload = await readJson(res);
+    settleIntentKey(intent, res.status, errorDetails(payload));
     if (!res.ok) throwApiError(res, payload);
     return payload as T;
   });
@@ -283,8 +281,9 @@ export async function apiDownload(
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       signal,
     });
-    if (intent) settleIntentKey(intent, res.status);
-    if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
+    const failure = res.ok ? undefined : await readJson(res);
+    if (intent) settleIntentKey(intent, res.status, errorDetails(failure));
+    if (!res.ok) throwApiError(res, failure, "Download failed");
     const name =
       /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
     saveBlob(await res.blob(), name);
