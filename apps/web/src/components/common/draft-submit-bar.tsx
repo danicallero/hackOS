@@ -52,7 +52,7 @@ export function DraftSubmitBar({
           className="absolute inset-x-0 top-0 rounded-none"
         />
         {error}
-        <ActionGroup className="@max-sm:*:data-[slot=button]:px-3">
+        <ActionGroup className="@max-[22rem]:gap-1 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!">
           {onSubmit && (
             <SubmitButton
               type="button"

@@ -566,7 +566,7 @@ export function ReviewForm({
       </div>
       <footer
         className={cn(
-          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2 @max-sm:*:data-[slot=button]:px-3",
+          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!",
           column
             ? "bg-background sticky bottom-0 border-t py-3"
             : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 [&>*]:pointer-events-auto",
