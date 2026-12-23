@@ -48,7 +48,7 @@ export function SponsorTalks({
                     </StatusBadge>
                   </h3>
                 )}
-                {company && <p className="text-muted-foreground text-sm">{company}</p>}
+                {company && <p className="text-muted-foreground text-sm">{company.name}</p>}
               </div>
               <PropertyList
                 compact

@@ -3,6 +3,7 @@
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
@@ -10,7 +11,6 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
@@ -37,23 +37,31 @@ import {
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import type { SponsorActivity, SponsorActivityInput, SponsorSlot } from "@/lib/sponsor-slots";
+import type {
+  SponsorActivity,
+  SponsorActivityInput,
+  SponsorSlot,
+  TalkCompany,
+} from "@/lib/sponsor-slots";
 import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { scheduleDayKey } from "./schedule-model";
 import { hourRange } from "./sponsor-hours";
 
 const KINDS = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 const NEW_TALK = "new";
+const NO_HOUR = "none";
 
 /** H68, H69 */
 export function SponsorTalkPanel({
   open,
   talk,
+  forHour,
   booked,
   hours,
-  withoutHour,
+  drafts,
   company,
-  representatives,
+  companies,
+  onCompany,
   onTalk,
   onBookOnly,
   onSave,
@@ -61,12 +69,17 @@ export function SponsorTalkPanel({
 }: {
   open: boolean;
   talk: SponsorTalk;
-  /** Otherwise saving books the hour. */
+  /** Opened from an hour, to put a talk in it. */
+  forHour: boolean;
+  /** The company holds the hour; otherwise choosing one books it. */
   booked: boolean;
   hours: SponsorSlot[];
-  withoutHour: SponsorActivity[];
-  company: string;
-  representatives: { userId: number; name: string }[];
+  /** The company's talks without an hour. */
+  drafts: SponsorActivity[];
+  company: TalkCompany | null;
+  /** Offered while the talk has no company yet. */
+  companies: TalkCompany[];
+  onCompany: (id: number) => void;
   onTalk: (activity: SponsorActivity | null) => void;
   onBookOnly: (slot: SponsorSlot) => Promise<void>;
   onSave: (input: SponsorActivityInput) => Promise<void>;
@@ -86,19 +99,24 @@ export function SponsorTalkPanel({
   const [pending, setPending] = useState<"save" | "book" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
+  const choosesCompany = companies.length > 0;
   const set = (next: Partial<SponsorActivityInput>) => setValues((v) => ({ ...v, ...next }));
 
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   useUnsavedChangesGuard(dirty);
   const slot = hours.find((hour) => hour.id === values.scheduleId);
   const people = new Map(
-    [...(activity?.speakers ?? []), ...representatives].map((p) => [p.userId, p.name]),
+    [...(activity?.speakers ?? []), ...(company?.representatives ?? [])].map((p) => [
+      p.userId,
+      p.name,
+    ]),
   );
   const days = Map.groupBy(hours, (hour) => scheduleDayKey(hour.startsAt));
   const brief = !activity?.scheduleId && slot?.content ? slot.content : null;
   const briefText = brief && resolveScheduleText(brief, language).description;
 
   const titleMissing = !values.title.trim();
+  const books = !booked && Boolean(slot);
 
   async function submit(kind: "save" | "book", action: () => Promise<void>) {
     setPending(kind);
@@ -106,7 +124,7 @@ export function SponsorTalkPanel({
     try {
       await action();
     } catch (err) {
-      setError(apiErrorText(err, t, t(booked ? "couldNotSaveTalk" : "couldNotBookHour")));
+      setError(apiErrorText(err, t, t(books ? "couldNotBookHour" : "couldNotSaveTalk")));
       setPending(null);
     }
   }
@@ -118,19 +136,21 @@ export function SponsorTalkPanel({
       dirty={dirty}
       icon={CalendarDotsIcon}
       title={t(
-        activity?.scheduleId
-          ? "sponsorTalkEditTitle"
-          : booked
+        forHour
+          ? booked
             ? "sponsorTalkWrite"
-            : "sponsorBookTitle",
+            : "sponsorBookTitle"
+          : activity
+            ? "sponsorTalkEditTitle"
+            : "sponsorTalkNew",
       )}
-      description={company}
+      description={choosesCompany ? undefined : company?.name}
       onOpenChange={async (next) => {
         if (!next && (await confirmDiscardUnsavedChanges(dirty))) onClose();
       }}
       footer={
         <>
-          {!booked && !activity && slot && (
+          {forHour && !booked && !activity && slot && (
             <Button
               variant="outline"
               loading={pending === "book"}
@@ -142,11 +162,11 @@ export function SponsorTalkPanel({
           )}
           <SubmitButton
             pending={pending === "save"}
-            disabled={pending !== null || hours.length === 0}
+            disabled={pending !== null}
             onClick={() => {
-              setChecked(titleMissing || !slot);
-              if (titleMissing || !slot) {
-                document.getElementById(slot ? "talk-title" : "talk-hour")?.focus();
+              setChecked(titleMissing || !company);
+              if (titleMissing || !company) {
+                document.getElementById(company ? "talk-title" : "talk-company")?.focus();
                 return;
               }
               void submit("save", () =>
@@ -154,11 +174,12 @@ export function SponsorTalkPanel({
                   ...values,
                   title: values.title.trim(),
                   description: values.description?.trim() || null,
+                  scheduleId: slot?.id,
                 }),
               );
             }}
           >
-            {t(booked ? "saveChanges" : "sponsorBook")}
+            {t(books ? "sponsorBook" : activity || booked ? "saveChanges" : "saveDraft")}
           </SubmitButton>
         </>
       }
@@ -166,67 +187,46 @@ export function SponsorTalkPanel({
       <div className="space-y-(--space-within-section)">
         {error && <ContextualError message={error} />}
 
-        <RowGroup>
-          <Row icon={ClockIcon} className="justify-between">
-            <Label htmlFor="talk-hour" required className="font-normal">
-              {t("sponsorHour")}
-            </Label>
-            <Select
-              value={slot ? String(slot.id) : ""}
-              onValueChange={(id) => {
-                set({ scheduleId: Number(id) });
-                setError(null);
-              }}
-              disabled={!hours.some((hour) => hour.id !== slot?.id)}
-            >
-              <SelectTrigger
-                id="talk-hour"
-                aria-required
-                className={BARE_FIELD}
-                aria-invalid={checked && !slot}
-                aria-describedby={checked && !slot ? "talk-hour-error" : undefined}
-              >
-                <SelectValue placeholder={t("sponsorChooseHour")}>
-                  {slot &&
-                    `${formatEventDate(slot.startsAt, language, "weekdayDayMonthText")}, ${hourRange(slot, language)}`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {[...days].map(([day, dayHours]) => (
-                  <SelectGroup key={day}>
-                    <SelectLabel>
-                      {formatEventDate(
-                        (dayHours[0] as SponsorSlot).startsAt,
-                        language,
-                        "weekdayDayMonthLong",
-                      )}
-                    </SelectLabel>
-                    {dayHours.map((hour) => (
-                      <SelectItem key={hour.id} value={String(hour.id)}>
-                        {hourRange(hour, language)},{" "}
-                        {resolveLocation(hour, language) ?? t("sponsorRoomPending")}
+        {choosesCompany && (
+          <div className="space-y-2">
+            <RowGroup>
+              <Row icon={BuildingsIcon} className="justify-between">
+                <Label htmlFor="talk-company" required className="shrink-0 font-normal">
+                  {t("slotCompanyLabel")}
+                </Label>
+                <Select
+                  value={company ? String(company.id) : ""}
+                  onValueChange={(id) => {
+                    set({ speakerUserIds: [] });
+                    onCompany(Number(id));
+                  }}
+                >
+                  <SelectTrigger
+                    id="talk-company"
+                    aria-required
+                    className={`${BARE_FIELD} min-w-0`}
+                    aria-invalid={checked && !company}
+                    aria-describedby={checked && !company ? "talk-company-error" : undefined}
+                  >
+                    <SelectValue placeholder={t("selectEnterprisePlaceholder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {companies.map((option) => (
+                      <SelectItem key={option.id} value={String(option.id)}>
+                        {option.name}
                       </SelectItem>
                     ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-          </Row>
-          {slot && (
-            <Row icon={MapPinIcon}>
-              <span className="min-w-0 text-sm wrap-anywhere">
-                {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
-              </span>
-            </Row>
-          )}
-        </RowGroup>
-        {checked && !slot && (
-          <FieldError id="talk-hour-error">{t("sponsorHourRequired")}</FieldError>
+                  </SelectContent>
+                </Select>
+              </Row>
+            </RowGroup>
+            {checked && !company && (
+              <FieldError id="talk-company-error">{t("selectEnterprisePlaceholder")}</FieldError>
+            )}
+          </div>
         )}
-        {hours.length === 0 && <EmptyState art="clock" inline title={t("sponsorNoHourLeft")} />}
-        {briefText && <Markdown className="px-4 text-sm">{briefText}</Markdown>}
 
-        {withoutHour.length > 0 && (
+        {forHour && drafts.length > 0 && (
           <RowGroup>
             <Row icon={MicrophoneStageIcon} className="justify-between">
               <Label htmlFor="talk-choice" className="font-normal">
@@ -236,14 +236,14 @@ export function SponsorTalkPanel({
                 value={activity ? String(activity.id) : NEW_TALK}
                 onValueChange={async (id) => {
                   if (!(await confirmDiscardUnsavedChanges(dirty))) return;
-                  onTalk(withoutHour.find((option) => String(option.id) === id) ?? null);
+                  onTalk(drafts.find((option) => String(option.id) === id) ?? null);
                 }}
               >
                 <SelectTrigger id="talk-choice" className={`${BARE_FIELD} min-w-0`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {withoutHour.map((option) => (
+                  {drafts.map((option) => (
                     <SelectItem key={option.id} value={String(option.id)}>
                       {resolveScheduleText(option, language).title}
                     </SelectItem>
@@ -297,7 +297,61 @@ export function SponsorTalkPanel({
               </SelectContent>
             </Select>
           </Row>
+          <Row icon={ClockIcon} className="justify-between">
+            <Label htmlFor="talk-hour" className="shrink-0 font-normal">
+              {t("sponsorHour")}
+            </Label>
+            <Select
+              value={slot ? String(slot.id) : NO_HOUR}
+              onValueChange={(id) => {
+                set({ scheduleId: id === NO_HOUR ? undefined : Number(id) });
+                setError(null);
+              }}
+              disabled={!hours.some((hour) => hour.id !== slot?.id)}
+            >
+              <SelectTrigger id="talk-hour" className={`${BARE_FIELD} min-w-0`}>
+                <SelectValue>
+                  {slot
+                    ? `${formatEventDate(slot.startsAt, language, "weekdayDayMonthText")}, ${hourRange(slot, language)}`
+                    : t("sponsorNoHour")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {!booked && <SelectItem value={NO_HOUR}>{t("sponsorNoHour")}</SelectItem>}
+                {[...days].map(([day, dayHours]) => (
+                  <SelectGroup key={day}>
+                    <SelectLabel>
+                      {formatEventDate(
+                        (dayHours[0] as SponsorSlot).startsAt,
+                        language,
+                        "weekdayDayMonthLong",
+                      )}
+                    </SelectLabel>
+                    {dayHours.map((hour) => (
+                      <SelectItem key={hour.id} value={String(hour.id)}>
+                        {hourRange(hour, language)},{" "}
+                        {resolveLocation(hour, language) ?? t("sponsorRoomPending")}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+          {slot && (
+            <Row icon={MapPinIcon}>
+              <span className="min-w-0 text-sm wrap-anywhere">
+                {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
+              </span>
+            </Row>
+          )}
         </RowGroup>
+        {company && hours.length === 0 && (
+          <p className="px-4 text-muted-foreground text-sm">
+            {t(company.claimsLeft === 0 ? "sponsorNoClaimsLeft" : "sponsorNoHourLeft")}
+          </p>
+        )}
+        {briefText && <Markdown className="px-4 text-sm">{briefText}</Markdown>}
 
         {people.size > 0 && (
           <RowGroup title={t("scheduleSpeakersLabel")}>

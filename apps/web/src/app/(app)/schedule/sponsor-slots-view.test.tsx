@@ -10,6 +10,7 @@ import { SponsorScheduleTab } from "./sponsor-slots-view";
 const slotsApi = vi.hoisted(() => ({
   claim: vi.fn(),
   createActivity: vi.fn(),
+  deleteActivity: vi.fn(),
   release: vi.fn(),
   updateActivity: vi.fn(),
   workspaceOf: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
+vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -177,6 +179,19 @@ describe("SponsorScheduleTab (H68)", () => {
 
   const pickHour = () => act(async () => hours("Reservar hora")[0]?.click());
 
+  const chooseFromMenu = async (name: string) => {
+    const enter = () => new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+    const trigger = container.querySelector<HTMLButtonElement>('li [aria-haspopup="menu"]');
+    await act(async () => {
+      trigger?.focus();
+      trigger?.dispatchEvent(enter());
+    });
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (node) => node.textContent === name,
+    );
+    await act(async () => item?.click());
+  };
+
   const click = (name: string) => act(async () => buttons(name)[0]?.click());
 
   const typeTitle = (value: string) =>
@@ -313,6 +328,70 @@ describe("SponsorScheduleTab (H68)", () => {
     );
   });
 
+  const draft = (id: number, title: string) => ({
+    ...(held(true).activities[0] as SponsorWorkspace["activities"][number]),
+    id,
+    title,
+    scheduleId: null,
+  });
+
+  it("puts the talks first and booking below, with one way to create", () => {
+    act(() => root.render(view));
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "Tus charlas",
+      "Reservar",
+    ]);
+    expect(container.textContent).toContain("Aún no hay charlas");
+    expect(buttons("Nueva charla")).toHaveLength(1);
+    query.data = { ...workspace, activities: [draft(7, "Soldering")] };
+    act(() => root.render(<LocaleProvider key="next">{view.props.children}</LocaleProvider>));
+    expect(buttons("Nueva charla")).toHaveLength(1);
+  });
+
+  it.each([
+    ["there are no hours", { slots: [] }],
+    ["the company has no bookings left", { claimsLeft: 0 }],
+  ])("saves a draft without an hour when %s", async (_, without) => {
+    query.data = { ...workspace, ...without };
+    act(() => root.render(view));
+    await click("Nueva charla");
+    expect(document.querySelector<HTMLButtonElement>("#talk-hour")?.disabled).toBe(true);
+    typeTitle("Soldering");
+    await click("Guardar borrador");
+    expect(slotsApi.createActivity).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ title: "Soldering", scheduleId: undefined }),
+    );
+  });
+
+  it("edits a draft without giving it an hour", async () => {
+    query.data = { ...workspace, activities: [draft(7, "Soldering")] };
+    act(() => root.render(view));
+    await click("Editar o elegir hora");
+    await click("Guardar cambios");
+    expect(slotsApi.updateActivity).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.objectContaining({ title: "Soldering", scheduleId: undefined }),
+    );
+  });
+
+  it("asks which draft goes in the hour pressed", async () => {
+    query.data = { ...workspace, activities: [draft(7, "Soldering"), draft(8, "Welding")] };
+    act(() => root.render(view));
+    await pickHour();
+    expect(document.querySelector("#talk-choice")?.textContent).toBe("Soldering");
+  });
+
+  it("deletes a draft only after confirming", async () => {
+    query.data = { ...workspace, activities: [draft(7, "Soldering")] };
+    act(() => root.render(view));
+    await chooseFromMenu("Eliminar charla");
+    expect(slotsApi.deleteActivity).not.toHaveBeenCalled();
+    await act(async () => buttons("Eliminar charla").at(-1)?.click());
+    expect(slotsApi.deleteActivity).toHaveBeenCalledWith(1, 7);
+  });
+
   it("opens the company's own talk from its hour", async () => {
     query.data = held(true);
     act(() => root.render(view));
@@ -336,7 +415,7 @@ describe("SponsorScheduleTab (H68)", () => {
   it("cancels a booking only after confirming", async () => {
     query.data = held(true);
     act(() => root.render(view));
-    await click("Anular reserva");
+    await chooseFromMenu("Anular reserva");
     expect(slotsApi.release).not.toHaveBeenCalled();
     await act(async () => buttons("Anular reserva").at(-1)?.click());
     expect(slotsApi.release).toHaveBeenCalledWith(1, 12);

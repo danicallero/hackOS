@@ -50,7 +50,7 @@ export interface SponsorActivityInput {
   type: string;
   guestSpeakers: string[];
   speakerUserIds: number[];
-  /** Booked with it, or swapped for the hour it had (H68). */
+  /** Booked with it, or swapped for the hour it had; without one it is a draft (H68). */
   scheduleId?: number;
 }
 
@@ -63,8 +63,18 @@ export interface SponsorWorkspace {
   activities: SponsorActivity[];
 }
 
+/** A company whose talks the viewer may write (H69). */
+export interface TalkCompany {
+  id: number;
+  name: string;
+  representatives: Speaker[];
+  /** Null when the viewer assigns hours, which the cap does not bind (H68). */
+  claimsLeft: number | null;
+}
+
 // H68, H69
 export interface SponsorProgrammeData extends Pick<SponsorWorkspace, "references" | "slots"> {
+  companies: TalkCompany[];
   activities: (SponsorActivity & { enterprise: { id: number; name: string } })[];
 }
 

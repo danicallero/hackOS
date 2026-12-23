@@ -6,7 +6,12 @@ import type { SponsorProgrammeData } from "@/lib/sponsor-slots";
 import { query } from "./live-query-mock";
 import { SponsorProgramme } from "./sponsor-programme";
 
-const slotsApi = vi.hoisted(() => ({ assignAsStaff: vi.fn(), assignmentOptions: vi.fn() }));
+const slotsApi = vi.hoisted(() => ({
+  assignAsStaff: vi.fn(),
+  assignmentOptions: vi.fn(),
+  createActivity: vi.fn(),
+  updateActivity: vi.fn(),
+}));
 const session = vi.hoisted(() => ({ held: ["schedule:manage"] }));
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -20,6 +25,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/sponsor-logistics" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
+vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -56,6 +62,7 @@ const talk = (id: number, scheduleId: number | null, title: string) => ({
 });
 const data: SponsorProgrammeData = {
   references: [],
+  companies: [],
   slots: [
     {
       ...hour(10, "10:00", "11:00"),
@@ -79,6 +86,20 @@ const data: SponsorProgrammeData = {
   ],
 };
 
+const editable: SponsorProgrammeData = {
+  ...data,
+  companies: [
+    { id: 1, name: "Acme", representatives: [{ userId: 5, name: "Ada Rep" }], claimsLeft: null },
+    { id: 2, name: "Globex", representatives: [], claimsLeft: null },
+    {
+      id: 3,
+      name: "Initech",
+      representatives: [{ userId: 6, name: "Joan Rep" }],
+      claimsLeft: null,
+    },
+  ],
+};
+
 describe("SponsorProgramme (H68, H69)", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -91,7 +112,8 @@ describe("SponsorProgramme (H68, H69)", () => {
     query.data = data;
     query.instructions = null;
     query.refetch.mockReset();
-    slotsApi.assignAsStaff.mockReset().mockResolvedValue({ id: 1 });
+    for (const method of [slotsApi.assignAsStaff, slotsApi.createActivity, slotsApi.updateActivity])
+      method.mockReset().mockResolvedValue({ id: 1 });
     slotsApi.assignmentOptions.mockReset().mockResolvedValue({
       emptyContent: null,
       companies: [
@@ -181,10 +203,83 @@ describe("SponsorProgramme (H68, H69)", () => {
     expect(query.refetch).toHaveBeenCalled();
   });
 
-  it("only shows the hours to a sponsor manager who does not manage the schedule", async () => {
+  const choose = async (field: string, option: string) => {
+    const enter = () => new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+    const trigger = document.querySelector<HTMLButtonElement>(field);
+    await act(async () => {
+      trigger?.focus();
+      trigger?.dispatchEvent(enter());
+    });
+    const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((node) =>
+      node.textContent?.includes(option),
+    );
+    await act(async () => {
+      item?.focus();
+      item?.dispatchEvent(enter());
+    });
+  };
+  const typeTitle = (value: string) =>
+    act(async () => {
+      const title = document.querySelector<HTMLInputElement>("#talk-title");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(title, value);
+      title?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+  it("puts the talks before the hours", async () => {
+    await render();
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "Charlas",
+      "Reservar",
+    ]);
+  });
+
+  it("only reads the talks without the capability that governs them", async () => {
+    await render();
+    expect(container.querySelectorAll("li button")).toHaveLength(0);
+    expect(container.textContent).not.toContain("Nueva charla");
+  });
+
+  it("does not let a sponsor manager who does not assign hours press them", async () => {
     session.held = ["sponsors:manage"];
+    query.data = editable;
     await render();
     expect(hours()).toHaveLength(3);
-    expect(container.querySelectorAll("button, a")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-calendar-track] button")).toHaveLength(0);
+  });
+
+  it("edits a company's draft and gives it an hour in the company's own panel", async () => {
+    query.data = editable;
+    await render();
+    await click("Editar o elegir hora");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Initech");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Joan Rep");
+    await choose("#talk-hour", "Room 1");
+    await click("Reservar hora");
+    expect(slotsApi.updateActivity).toHaveBeenCalledWith(
+      3,
+      8,
+      expect.objectContaining({ title: "Soldering", scheduleId: 12 }),
+    );
+  });
+
+  it("creates a draft for the chosen company, which it asks for", async () => {
+    query.data = editable;
+    await render();
+    await click("Nueva charla");
+    await typeTitle("Written for them");
+    await click("Guardar borrador");
+    expect(slotsApi.createActivity).not.toHaveBeenCalled();
+    expect(document.querySelector("#talk-company-error")).not.toBeNull();
+    await choose("#talk-company", "Globex");
+    expect(document.querySelector<HTMLInputElement>("#talk-title")?.value).toBe("Written for them");
+    await click("Guardar borrador");
+    expect(slotsApi.createActivity).toHaveBeenCalledWith(2, {
+      title: "Written for them",
+      description: null,
+      type: "talk",
+      guestSpeakers: [],
+      speakerUserIds: [],
+      scheduleId: undefined,
+    });
   });
 });

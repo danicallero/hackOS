@@ -838,3 +838,180 @@ describe("the organisation's view of slots and activities", () => {
     expect(body.slots).toMatchObject([{ id: slotId, content: null }]);
   });
 });
+
+/** H68, H69 */
+describe("talk drafts, before they have an hour", () => {
+  const organiser = () =>
+    createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.SCHEDULE_MANAGE]);
+  const workspace = async (as: number, base: string) =>
+    (await call(as, "GET", `${base}/slots`)).json();
+
+  it("writes, edits and deletes a draft with no hours at all, audited", async () => {
+    const acme = await company("Acme");
+    const draft = await activity(acme);
+
+    const edited = await call(acme.rep, "PATCH", `${acme.base}/activities/${draft}`, {
+      title: "Rust, rewritten",
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(await stored(draft)).toMatchObject({ title: "Rust, rewritten", schedule_id: null });
+    expect((await call(acme.rep, "DELETE", `${acme.base}/activities/${draft}`)).statusCode).toBe(
+      200,
+    );
+    expect(await stored(draft)).toBeUndefined();
+    const { rows } = await pool.query(
+      `SELECT action, actor_id FROM audit_log WHERE entity_type = 'sponsor_activity' ORDER BY id`,
+    );
+    expect(rows).toEqual(
+      ["create", "update", "delete"].map((action) => ({ action, actor_id: acme.rep })),
+    );
+  });
+
+  it("does not count drafts against the cap, which still applies to their hour", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const [first, second] = [await slot(manager), await slot(manager)];
+    const drafts = [await activity(acme), await activity(acme), await activity(acme)];
+    expect((await workspace(acme.rep, acme.base)).claimsLeft).toBe(1);
+
+    const book = (draft: number, scheduleId: number) =>
+      call(acme.rep, "PATCH", `${acme.base}/activities/${draft}`, { scheduleId });
+    expect((await book(drafts[0]!, first)).statusCode).toBe(200);
+    expect((await workspace(acme.rep, acme.base)).claimsLeft).toBe(0);
+    const refused = await book(drafts[1]!, second);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.details.code).toBe("sponsor_slot_limit");
+    expect((await stored(drafts[1]!)).schedule_id).toBeNull();
+    await activity(acme);
+  });
+
+  it("gives one winner when two companies place a draft in the same hour", async () => {
+    const manager = await staff();
+    const [acme, globex] = [await company("Acme"), await company("Globex")];
+    const slotId = await slot(manager);
+    const drafts = [await activity(acme), await activity(globex)];
+
+    const results = await Promise.all(
+      [acme, globex].map((c, index) =>
+        call(c.rep, "PATCH", `${c.base}/activities/${drafts[index]}`, {
+          title: `Edited ${index}`,
+          scheduleId: slotId,
+        }),
+      ),
+    );
+
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const winner = results[0]!.statusCode === 200 ? 0 : 1;
+    expect((await stored(drafts[winner]!)).schedule_id).toBe(slotId);
+    expect(await stored(drafts[1 - winner]!)).toMatchObject({
+      schedule_id: null,
+      title: "Rust at scale",
+    });
+  });
+
+  it("keeps a draft out of other companies' reach and of every public read", async () => {
+    const manager = await staff();
+    const [acme, globex] = [await company("Acme"), await company("Globex")];
+    const slotId = await slot(manager);
+    await pool.query(
+      `INSERT INTO sponsor_page_instructions (page_key, shared) VALUES ('schedule', true)`,
+    );
+    const title = "Unannounced launch";
+    const draft = await activity(acme, { title });
+
+    const reads = [
+      [globex.rep, "/api/sponsor-activities"],
+      [globex.rep, `/api/sponsor-activities?enterpriseId=${globex.id}`],
+      [globex.rep, `${globex.base}/slots`],
+      [globex.rep, `${globex.base}/activities`],
+      [globex.rep, "/api/public/activities"],
+      [manager, "/api/schedule"],
+    ] as const;
+    for (const [as, url] of reads) {
+      const res = await call(as, "GET", url);
+      expect(res.statusCode, url).toBe(200);
+      expect(res.body, url).not.toContain(title);
+    }
+    const target = `${acme.base}/activities/${draft}`;
+    for (const res of [
+      await call(globex.rep, "GET", `${acme.base}/activities`),
+      await call(globex.rep, "POST", `${acme.base}/activities`, { title: "Not ours" }),
+      await call(globex.rep, "PATCH", target, { title: "Changed" }),
+      await call(globex.rep, "DELETE", target),
+    ])
+      expect(res.statusCode).toBe(403);
+    expect(
+      (await call(globex.rep, "PATCH", `${globex.base}/activities/${draft}`, { title: "x" }))
+        .statusCode,
+    ).toBe(404);
+    expect((await pool.query(`SELECT 1 FROM notification_outbox`)).rowCount).toBe(0);
+
+    await claim(acme, slotId, draft);
+    const shared = await call(globex.rep, "GET", "/api/sponsor-activities");
+    expect(shared.json().activities).toMatchObject([{ id: draft, title }]);
+  });
+
+  it("lets an organiser write a company's talk and place it outside the cap", async () => {
+    const boss = await organiser();
+    const acme = await company("Acme");
+    const [first, second, third] = [await slot(boss), await slot(boss), await slot(boss)];
+    await activity(acme, { scheduleId: first });
+
+    const created = await call(boss, "POST", `${acme.base}/activities`, {
+      title: "Written by the organisation",
+      speakerUserIds: [acme.rep],
+    });
+    expect(created.statusCode).toBe(200);
+    const talk = created.json().id as number;
+    const patch = (payload: object) =>
+      call(boss, "PATCH", `${acme.base}/activities/${talk}`, payload);
+    expect((await patch({ type: "workshop", scheduleId: second })).statusCode).toBe(200);
+    expect((await patch({ title: "Moved", scheduleId: third })).statusCode).toBe(200);
+
+    expect(await item(second)).toMatchObject({ claimed_enterprise_id: null });
+    expect(await item(third)).toMatchObject({
+      title: "Moved",
+      type: "workshop",
+      claimed_enterprise_id: acme.id,
+      slot_template: { staffAssigned: true },
+    });
+    const { rows } = await pool.query(
+      `SELECT action FROM audit_log
+        WHERE actor_id = $1 AND entity_type = 'sponsor_activity' ORDER BY id`,
+      [boss],
+    );
+    expect(rows.map((row) => row.action)).toEqual(["create", "update", "update"]);
+  });
+
+  it("holds a sponsor manager who does not assign hours to the company's cap", async () => {
+    const manager = await staff();
+    const sponsors = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const acme = await company("Acme");
+    const [first, second] = [await slot(manager), await slot(manager)];
+    await activity(acme, { scheduleId: first });
+    const res = await call(sponsors, "POST", `${acme.base}/activities`, {
+      title: "One more",
+      scheduleId: second,
+    });
+    expect(res.statusCode).toBe(409);
+    const alone = await call(manager, "POST", `${acme.base}/activities`, { title: "No" });
+    expect(alone.statusCode).toBe(403);
+  });
+
+  it("lists the companies an organiser may write for, with who can speak", async () => {
+    const boss = await organiser();
+    const sponsors = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const acme = await company("Acme");
+    await company("Globex");
+    await activity(acme, { scheduleId: await slot(boss) });
+    const companies = async (as: number) =>
+      (await call(as, "GET", "/api/schedule/sponsor-slots")).json().companies;
+
+    expect(await companies(sponsors)).toMatchObject([
+      { id: acme.id, name: "Acme", claimsLeft: 0, representatives: [{ userId: acme.rep }] },
+      { name: "Globex", claimsLeft: 1 },
+    ]);
+    expect(await companies(boss)).toMatchObject([{ claimsLeft: null }, { claimsLeft: null }]);
+    expect(await companies(await staff())).toEqual([]);
+  });
+});
