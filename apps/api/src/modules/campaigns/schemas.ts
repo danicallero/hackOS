@@ -1,5 +1,7 @@
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
+  CAMPAIGN_ASSET_KINDS,
+  CAMPAIGN_ASSET_ORIGINS,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
@@ -52,6 +54,23 @@ export type UpdateCampaignInput = z.infer<typeof updateCampaignBody>;
 
 export const assetParams = campaignParams.extend({ assetId: campaignParams.shape.id });
 export type AssetParams = z.infer<typeof assetParams>;
+
+export const assetListQuery = campaignListQuery.extend({
+  origin: z.enum(CAMPAIGN_ASSET_ORIGINS).optional(),
+  kind: z.enum(CAMPAIGN_ASSET_KINDS).optional(),
+  q: name.optional(),
+});
+export type AssetListQuery = z.infer<typeof assetListQuery>;
+
+/** `<img>` and `<video>` cannot send the `X-Edition` header. */
+export const assetFileQuery = z.object({ edition: z.string().optional() });
+
+export const assetZipQuery = z.object({
+  ids: z
+    .string()
+    .transform((value) => [...new Set(value.split(",").map(Number))])
+    .pipe(z.array(z.number().int().positive().max(MAX_INT4))),
+});
 
 /**
  * Storage limits, wider than what any template takes: which names, lengths and images are

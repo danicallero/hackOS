@@ -3,7 +3,7 @@ import { type ClientRequest, request } from "node:http";
 import { ListMultipartUploadsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import type { CampaignAsset } from "@hackos/shared/campaigns";
 import sharp from "sharp";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { config } from "../../src/config.js";
 import type { useTestApp } from "../helpers.js";
 
@@ -149,6 +149,22 @@ function write(req: ClientRequest, bytes: Buffer): Promise<void> {
   return new Promise((resolve, reject) => {
     req.write(bytes, (err) => (err ? reject(err) : resolve()));
   });
+}
+
+/** Runs the real request and then answers what `outcome` decides. */
+export function interceptStorage(
+  command: unknown,
+  outcome: (send: () => Promise<unknown>) => unknown,
+): { mock: { calls: unknown[][] } } {
+  const send = S3Client.prototype.send as (...args: unknown[]) => Promise<unknown>;
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return vi.spyOn(S3Client.prototype, "send").mockImplementation(function (
+    this: S3Client,
+    ...args: unknown[]
+  ) {
+    const run = () => send.apply(this, args);
+    return (args[0] instanceof (command as typeof S3Client) ? outcome(run) : run()) as never;
+  } as never);
 }
 
 const s3 = new S3Client({

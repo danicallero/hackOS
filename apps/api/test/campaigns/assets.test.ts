@@ -17,6 +17,7 @@ import {
   box,
   campaignFiles,
   ftyp,
+  interceptStorage,
   MB,
   moov,
   mp4,
@@ -83,19 +84,6 @@ async function pieceUsing(headers: Headers, campaignId: number, image: number) {
   return res.json().id as number;
 }
 
-/** Runs the real request and then answers what `outcome` decides. */
-function interceptStorage(command: unknown, outcome: (send: () => Promise<unknown>) => unknown) {
-  const send = S3Client.prototype.send as (...args: unknown[]) => Promise<unknown>;
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  return vi.spyOn(S3Client.prototype, "send").mockImplementation(function (
-    this: S3Client,
-    ...args: unknown[]
-  ) {
-    const run = () => send.apply(this, args);
-    return (args[0] instanceof (command as typeof S3Client) ? outcome(run) : run()) as never;
-  } as never);
-}
-
 describe("campaign uploads (H53, #1420)", () => {
   it("stores an image and gives back the same bytes", async () => {
     const { editor, headers, id } = await editorWithCampaign();
@@ -108,6 +96,7 @@ describe("campaign uploads (H53, #1420)", () => {
       id: expect.any(Number),
       campaignId: id,
       origin: "uploaded",
+      madeFrom: null,
       kind: "image",
       mimeType: "image/png",
       sizeBytes: bytes.length,
@@ -467,11 +456,11 @@ describe("campaign files in use (H53, #1420)", () => {
     await expectNothingStored(id);
   });
 
-  it("pages in a stable order with a total, filtered by status", async () => {
+  it("pages in a stable order with a total, filtered by status, kind, origin and name", async () => {
     const { headers, id, asset } = await editorWithAsset();
     const other = await createCampaign(headers, "Another campaign");
     await uploaded(headers, other.id);
-    const second = await uploaded(headers, id, video());
+    const second = await uploaded(headers, id, { ...video(), fileName: "Canción_1.mp4" });
     // Same instant: only the id can break the tie.
     await pool.query("UPDATE campaign_assets SET created_at = '2026-12-01T10:00:00Z'");
     await call(headers, "POST", `/${id}/assets/${asset.id}/archive`);
@@ -483,6 +472,13 @@ describe("campaign files in use (H53, #1420)", () => {
     expect(await page("?limit=1&offset=1")).toEqual({ ids: [asset.id], total: 2 });
     expect(await page("?status=active")).toEqual({ ids: [second.id], total: 1 });
     expect(await page("?status=archived")).toEqual({ ids: [asset.id], total: 1 });
+    expect(await page("?kind=video")).toEqual({ ids: [second.id], total: 1 });
+    expect(await page("?kind=image&status=active")).toEqual({ ids: [], total: 0 });
+    expect(await page("?origin=uploaded")).toEqual({ ids: [second.id, asset.id], total: 2 });
+    expect(await page("?origin=generated")).toEqual({ ids: [], total: 0 });
+    expect(await page("?q=cancion")).toEqual({ ids: [second.id], total: 1 });
+    expect(await page("?q=_")).toEqual({ ids: [second.id], total: 1 });
+    expect(await page("?q=%25")).toEqual({ ids: [], total: 0 });
   });
 });
 
@@ -549,6 +545,22 @@ describe("campaign files out of reach (H54, #1420)", () => {
       expect(reason(res)).toBe("campaign_not_found");
     }
     expect(await assetCount()).toBe(1);
+  });
+
+  it("takes the edition in the address only for the file, with the same checks", async () => {
+    const { admin } = await setup();
+    const { id } = await createCampaign(scoped(admin, "e2"));
+    const asset = await uploaded(scoped(admin, "e2"), id);
+    const path = `/${id}/assets/${asset.id}`;
+    const status = async (headers: Headers, url: string) =>
+      (await call(headers, "GET", url)).statusCode;
+    expect(await status(asUser(admin), `${path}/file`)).toBe(404);
+    expect(await status(asUser(admin), `${path}/file?edition=e2`)).toBe(200);
+    expect(await status(asUser(admin), `${path}/file?edition=NOT%20ONE`)).toBe(400);
+    expect(await status(asUser(admin), `${path}?edition=e2`)).toBe(404);
+    const reader = asUser(await createUserWithCapabilities([CAPABILITIES.CAMPAIGNS_READ]));
+    await pool.query("UPDATE user_roles SET event_key = 'old' WHERE user_id <> $1", [admin]);
+    expect(await status(reader, `${path}/file?edition=e2`)).toBe(403);
   });
 
   it("refuses every change in an archived campaign and still serves its files", async () => {

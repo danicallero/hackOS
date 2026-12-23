@@ -1,8 +1,14 @@
 "use client";
 
-import type { Campaign, CampaignPiece, CampaignStatus } from "@hackos/shared/campaigns";
+import type {
+  Campaign,
+  CampaignAsset,
+  CampaignPiece,
+  CampaignStatus,
+} from "@hackos/shared/campaigns";
 import { useState } from "react";
 import { apiErrorText } from "@/lib/api-error-text";
+import { campaignAssetsApi } from "@/lib/campaign-assets";
 import { piecesApi, storePiece } from "@/lib/campaign-pieces";
 import { campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -78,6 +84,21 @@ export function usePieceStatus(onChanged?: () => void) {
       archived: "campaignPieceWasArchived",
       restored: "campaignPieceWasRestored",
       failed: "couldNotUpdateCampaignPiece",
+    },
+  });
+}
+
+export function useAssetStatus(onChanged: () => void) {
+  return useArchiving<CampaignAsset>({
+    request: async (asset, status) => {
+      const changed = await campaignAssetsApi.setStatus(asset, status);
+      onChanged();
+      return changed;
+    },
+    copy: {
+      archived: "campaignFileWasArchived",
+      restored: "campaignFileWasRestored",
+      failed: "couldNotUpdateCampaignFile",
     },
   });
 }

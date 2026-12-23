@@ -186,6 +186,7 @@
   "apiError_campaign_asset_not_found": "This file no longer exists.",
   "apiError_campaign_asset_unsupported": "This file can't be used. Upload a PNG, JPEG or WebP image, or an MP4 video.",
   "apiError_campaign_asset_in_use": "A piece uses this file. Archive it instead of deleting it.",
+  "apiError_campaign_download_limit": "Up to {maxFiles} files and {maxMb} MB can be downloaded together. Choose fewer.",
   "apiError_campaign_result_not_public": "This result, or a name in the piece, is not public yet.",
   "apiError_campaign_template_changed": "The template has changed since this version was saved. Save a new one to generate it.",
   "apiError_campaign_template_unknown": "This piece's template no longer exists.",

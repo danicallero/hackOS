@@ -175,6 +175,8 @@ export const ERROR_REASONS = {
   CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
   /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
   CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
+  /** 400: too many files, or too heavy together, for one ZIP (#1420). */
+  CAMPAIGN_DOWNLOAD_LIMIT: "campaign_download_limit",
   /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
   CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
   /** 409: this version was written for another version of its template (#1420). */
@@ -242,8 +244,12 @@ export function errorDetailsReason(details: unknown): string | null {
 }
 
 export function errorDetailsValues(details: unknown): Record<string, string> {
-  const maxMb = (details as { maxMb?: unknown } | null | undefined)?.maxMb;
-  return typeof maxMb === "number" ? { maxMb: String(maxMb) } : {};
+  const limits = (details ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    ["maxMb", "maxFiles"].flatMap((name) =>
+      typeof limits[name] === "number" ? [[name, String(limits[name])]] : [],
+    ),
+  );
 }
 
 /**

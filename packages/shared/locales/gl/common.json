@@ -186,6 +186,7 @@
   "apiError_campaign_asset_not_found": "Este ficheiro xa non existe.",
   "apiError_campaign_asset_unsupported": "Este ficheiro non se pode usar. Sube unha imaxe PNG, JPEG ou WebP, ou un vídeo MP4.",
   "apiError_campaign_asset_in_use": "Unha peza usa este ficheiro. Arquívao en lugar de eliminalo.",
+  "apiError_campaign_download_limit": "Pódense descargar xuntos ata {maxFiles} ficheiros e {maxMb} MB. Escolle menos.",
   "apiError_campaign_result_not_public": "Este resultado, ou un nome da peza, aínda non é público.",
   "apiError_campaign_template_changed": "O modelo cambiou desde que se gardou esta versión. Garda unha nova para xerala.",
   "apiError_campaign_template_unknown": "O modelo desta peza xa non existe.",

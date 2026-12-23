@@ -12,6 +12,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { expireCampaignAssets } from "@/lib/campaign-assets";
 import { campaignImagesKey, piecesApi } from "@/lib/campaign-pieces";
 import { imageName, problemText } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
@@ -128,6 +129,7 @@ function ImagePicker({
           // The same bytes answer with the file that is already there.
           const others = (images.data ?? []).filter(({ id }) => id !== asset.id);
           if (images.data) images.mutate([asset, ...others]);
+          expireCampaignAssets(campaignId);
           onChoose(asset.id);
         }}
       />

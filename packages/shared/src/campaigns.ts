@@ -93,12 +93,30 @@ export interface CampaignPieceDetail extends CampaignPiece {
 /** Images keep the limit of every other upload, `UPLOAD_MAX_MB`. */
 export const CAMPAIGN_VIDEO_MAX_MB = 100;
 
+/** What one ZIP of a campaign's files can carry. */
+export const CAMPAIGN_DOWNLOAD_MAX_FILES = 50;
+export const CAMPAIGN_DOWNLOAD_MAX_MB = 500;
+
+export const CAMPAIGN_ASSET_ORIGINS = ["uploaded", "generated"] as const;
+export const CAMPAIGN_ASSET_KINDS = ["image", "video"] as const;
+
+/** The render a generated file comes from. */
+export interface CampaignAssetSource {
+  pieceId: number;
+  pieceName: string;
+  version: number;
+  language: Language;
+  format: CampaignFormatId;
+}
+
 export interface CampaignAsset {
   id: number;
   campaignId: number;
   /** Made outside hackOS and uploaded, or rendered from a piece. */
-  origin: "uploaded" | "generated";
-  kind: "image" | "video";
+  origin: (typeof CAMPAIGN_ASSET_ORIGINS)[number];
+  /** Null for an uploaded file. */
+  madeFrom: CampaignAssetSource | null;
+  kind: (typeof CAMPAIGN_ASSET_KINDS)[number];
   mimeType: string;
   sizeBytes: number;
   /** In pixels, as it is seen: a turned photo or video has them already swapped. */
