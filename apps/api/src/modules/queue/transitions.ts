@@ -130,8 +130,9 @@ async function roomMayCall(
 }
 
 /**
- * H34 ladder: priority, then fewer failed calls (never eliminated), then position. SKIP
- * LOCKED skips a candidate mid-transition elsewhere.
+ * H29, H38: in the order of the shown position (positions.ts), so a team is never passed by a
+ * higher number unless it cannot be called (H30). A no-show already lost its place when it was
+ * sent to the end (H34). SKIP LOCKED skips a candidate mid-transition elsewhere.
  *
  * H46 "call once": a repo already called, in a room or judged for another challenge of the
  * group is not a candidate.
@@ -158,7 +159,7 @@ async function selectCallCandidates(
              AND sib.id <> qe.id
              AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
         )
-      ORDER BY qe.priority DESC, qe.call_count ASC, qe.position ASC NULLS LAST, qe.id ASC
+      ORDER BY qe.position ASC NULLS LAST, qe.id ASC
       LIMIT 50
       FOR UPDATE SKIP LOCKED`,
     [challengeIds, fixtureMarker],
