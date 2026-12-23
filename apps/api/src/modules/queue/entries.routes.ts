@@ -384,7 +384,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: moveToPositionBody,
         summary: "Move a team to a place in its queue",
         description:
-          "Puts the team at the given 1-based place among the challenge's waiting teams, renumbering the rest around it — the number given here counts only teams still waiting to enter the waiting room, exactly like every surface's displayed position, regardless of any `called` teams interleaved in the underlying ordering. Out-of-range values are clamped to the ends rather than rejected. The team returns to `waiting` and leaves any waiting area it was called into.",
+          "Puts the team at the given position of its queue, the same number every surface shows: 1 is the next team to enter, so the `called` teams come first (H29). Values that fall among the called teams land on the first place behind them (`firstWaitingPosition` of the queue reads) and values past the end on the last one, rather than being rejected. A team queued for several challenges of a shared queue moves as one. The team returns to `waiting` and leaves any waiting area it was called into.",
       },
     },
     async (req) =>

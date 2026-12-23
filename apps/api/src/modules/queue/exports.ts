@@ -2,19 +2,24 @@ import { pool } from "../../db/pool.js";
 import { toCsv } from "../../lib/csv.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
+import { queuePositionsSql } from "./positions.js";
 
 /** H40 */
 
 export async function exportQueueCsv(challengeId: number, fixtureMarker: boolean): Promise<string> {
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   const { rows } = await pool.query(
-    `SELECT qe.id, r.name AS repo_name, qe.status, qe.position, qe.priority, qe.call_count,
+    `SELECT qe.id, r.name AS repo_name, qe.status,
+            CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position, qe.priority, qe.call_count,
             qe.called_at, qe.completed_at
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
+       LEFT JOIN (${queuePositionsSql(
+         "SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1",
+       )}) p ON p.repo_id = qe.repo_id
       WHERE qe.challenge_id = $1
-      ORDER BY qe.position ASC NULLS LAST, qe.id ASC`,
+      ORDER BY position ASC NULLS LAST, qe.id ASC`,
     [challengeId, fixtureMarker],
   );
   const header = [

@@ -22,7 +22,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
       return {
         ...base,
         status: "waiting",
-        position: 3,
+        position: 6,
         etaMinutes: 20,
         room: null,
         rooms: [ROOM, OTHER_ROOM],
@@ -31,7 +31,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
       return {
         ...base,
         status: "waiting",
-        position: 1,
+        position: 3,
         etaMinutes: 3,
         room: null,
         rooms: [ROOM, OTHER_ROOM],

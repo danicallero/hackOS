@@ -1280,7 +1280,7 @@ describe("move_to_top (H37, H58)", () => {
     expect(await historyRows(e1, "move_to_position")).toHaveLength(1);
   });
 
-  it("interprets the target position as a rank among waiting teams only, skipping interleaved called teams", async () => {
+  it("lands the team at the number shown, behind the called teams (H29, H30)", async () => {
     const { challengeId, roomId } = await setup();
     const { pool } = await import("../../src/db/pool.js");
     // Pause so the route's post-move top-up cannot call anyone mid-test.
@@ -1302,13 +1302,11 @@ describe("move_to_top (H37, H58)", () => {
     await enqueueRepo(challengeId, r3, 3);
     const e4 = await enqueueRepo(challengeId, r4, 4);
 
-    // "2" must mean "2nd among waiting teams" (ahead of r3), not "2nd in the
-    // combined called+waiting ordering" (which would land it right after r1).
     const res = await app.inject({
       method: "POST",
       url: `/api/queue/entries/${e4}/move-to`,
       headers: asUser(judgeId),
-      payload: { position: 2, reason: "Reorder within the waiting line" },
+      payload: { position: 3, reason: "Reorder within the waiting line" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().status).toBe("waiting");
@@ -1321,13 +1319,13 @@ describe("move_to_top (H37, H58)", () => {
     expect(view.statusCode).toBe(200);
     const body = view.json();
     expect(body.called).toHaveLength(1);
-    expect(body.called[0].position).toBeNull();
+    expect(body.called[0].position).toBe(1);
     expect(body.next.map((e: { repo_id: number; position: number | null }) => e.repo_id)).toEqual([
       r2,
       r4,
       r3,
     ]);
-    expect(body.next.map((e: { position: number | null }) => e.position)).toEqual([1, 2, 3]);
+    expect(body.next.map((e: { position: number | null }) => e.position)).toEqual([2, 3, 4]);
   });
 
   // H58

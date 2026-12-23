@@ -232,6 +232,7 @@ function RoomLane({
       <Lane className="mt-2">
         <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
           <LaneRows
+            numbered
             entries={called}
             render={(entry) => (
               <CalledTeamActions
@@ -283,16 +284,14 @@ function LaneRows({
   }
   return (
     <ul className="divide-y divide-border">
-      {entries.map((entry, index) => {
+      {entries.map((entry) => {
         const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
               <p className="min-w-0 truncate type-label" title={name}>
                 {numbered && (
-                  <span className="text-muted-foreground mr-2 tabular-nums">
-                    {entry.position ?? index + 1}
-                  </span>
+                  <span className="text-muted-foreground mr-2 tabular-nums">{entry.position}</span>
                 )}
                 {name}
               </p>
