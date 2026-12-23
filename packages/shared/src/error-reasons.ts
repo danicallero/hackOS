@@ -206,6 +206,10 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
   /** 409: `details.problems` says what stops it from going out, by file (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: an email delivery has neither a post nor alternative texts (#1420). */
+  CAMPAIGN_DELIVERY_NOT_SOCIAL: "campaign_delivery_not_social",
+  /** 400: the provider has no such channel, or the caller cannot see it (#1420). */
+  CAMPAIGN_CHANNEL_UNKNOWN: "campaign_channel_unknown",
   /** 503: `details.variable` is not set on this deployment (#1420). */
   SOCIAL_PROVIDER_NOT_CONFIGURED: "social_provider_not_configured",
   /** 503: `details.variable` is refused by the provider or belongs to another environment (#1420). */

@@ -30,6 +30,7 @@ interface AssetRow extends AuthorRow {
   sha256: string;
   file_name: string;
   storage_key: string;
+  may_carry_location: boolean;
   status: CampaignStatus;
   created_at: Date;
   updated_at: Date;
@@ -42,7 +43,7 @@ interface StoredAsset {
 
 const SELECT_ASSET = `SELECT a.id, a.campaign_id, a.origin, a.kind, a.mime_type, a.size_bytes,
     a.width, a.height, a.duration_ms, a.sha256, a.file_name, a.storage_key, a.status,
-    a.created_at, a.updated_at, ${AUTHOR_COLUMNS}
+    a.may_carry_location, a.created_at, a.updated_at, ${AUTHOR_COLUMNS}
   FROM campaign_assets a ${joinAuthor("a")}
   WHERE a.event_key = current_edition() AND a.campaign_id = $1`;
 
@@ -60,6 +61,8 @@ function present(row: AssetRow): CampaignAsset {
     durationMs: row.duration_ms,
     sha256: row.sha256,
     fileName: row.file_name,
+    // A render never carries metadata, also those made before the column existed.
+    ...(row.origin === "uploaded" && row.may_carry_location && { mayCarryLocation: true }),
     status: row.status,
     author,
     createdAt: row.created_at.toISOString(),
@@ -150,8 +153,8 @@ export async function insertAsset(
   const { rows } = await client.query<{ id: number }>(
     `INSERT INTO campaign_assets
        (campaign_id, origin, kind, mime_type, size_bytes, width, height, duration_ms, sha256,
-        file_name, storage_key, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+        file_name, may_carry_location, storage_key, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [
       campaignId,
       origin,
@@ -163,6 +166,7 @@ export async function insertAsset(
       facts.durationMs,
       facts.sha256,
       facts.fileName,
+      facts.mayCarryLocation,
       storageKey,
       createdBy,
     ],

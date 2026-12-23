@@ -10,7 +10,7 @@ import {
   expectIdempotentReplay,
   useTestApp,
 } from "../helpers.js";
-import { deliveryWorld, filesOf } from "./delivery-fixtures.js";
+import { AUDITED_POST, deliveryWorld, filesOf, POST_ON_X } from "./delivery-fixtures.js";
 import { png } from "./files.js";
 import {
   auditRows,
@@ -70,6 +70,7 @@ describe("campaign deliveries (H53, #1420)", () => {
           },
         },
       ],
+      post: POST_ON_X,
       problems: [],
     });
     expect(await auditOf(delivery)).toMatchObject([
@@ -231,8 +232,11 @@ describe("approving a delivery (H53, #1420)", () => {
     expect(filesOf(res.json())).toEqual([second.id, file.id]);
     expect((await auditOf(delivery)).at(-1)).toEqual({
       ...{ actor_id: producer, action: "updated", changed_fields: ["items", "status"] },
-      before: { status: "approved", revision: 2, assetIds: [file.id] },
-      after: { campaignId: id, status: "draft", revision: 3, assetIds: [second.id, file.id] },
+      before: { status: "approved", revision: 2, assetIds: [file.id], post: AUDITED_POST },
+      after: {
+        ...{ campaignId: id, status: "draft", revision: 3, assetIds: [second.id, file.id] },
+        post: AUDITED_POST,
+      },
     });
   });
 

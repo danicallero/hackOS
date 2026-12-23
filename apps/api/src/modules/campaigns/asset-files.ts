@@ -4,7 +4,6 @@ import type { MultipartFile } from "@fastify/multipart";
 import { CAMPAIGN_VIDEO_MAX_MB, type CampaignAsset } from "@hackos/shared/campaigns";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import sharp from "sharp";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { isMp4, Mp4Reader } from "../../lib/mp4.js";
 import {
@@ -26,6 +25,7 @@ import {
   NotFoundError,
   ServiceUnavailableError,
 } from "../../runtime/errors.js";
+import { withoutMetadata } from "./image-metadata.js";
 
 const VIDEO_MAX_BYTES = CAMPAIGN_VIDEO_MAX_MB * 1024 * 1024;
 /** Enough for the whole `ftyp` box of an MP4. */
@@ -34,7 +34,10 @@ const HEAD_BYTES = 4096;
 export type FileFacts = Pick<
   CampaignAsset,
   "kind" | "mimeType" | "width" | "height" | "durationMs" | "sizeBytes" | "sha256" | "fileName"
->;
+> & {
+  /** H54: false only when the file was cleaned or looked into. */
+  mayCarryLocation: boolean;
+};
 
 /** A file received and checked. No object exists until `staged.publish`. */
 export interface ReceivedFile {
@@ -70,28 +73,39 @@ async function takeHead(chunks: AsyncGenerator<Buffer>): Promise<Buffer> {
   return Buffer.concat(taken);
 }
 
+async function* upTo(
+  maxBytes: number,
+  head: Buffer,
+  rest: AsyncIterable<Buffer>,
+): AsyncGenerator<Buffer> {
+  let received = 0;
+  const count = (chunk: Buffer) => {
+    received += chunk.length;
+    if (received > maxBytes) throw new FileTooLargeError(maxBytes);
+    return chunk;
+  };
+  yield count(head);
+  for await (const chunk of rest) yield count(chunk);
+}
+
+/** Of the stored bytes, which are not the received ones when an image is cleaned. */
 interface Measured {
   sizeBytes: number;
   hash: Hash;
 }
 
 async function* measuring(
-  head: Buffer,
-  rest: AsyncIterable<Buffer>,
-  maxBytes: number,
+  chunks: AsyncIterable<Buffer>,
   measured: Measured,
 ): AsyncGenerator<Buffer> {
-  const measure = (chunk: Buffer) => {
+  for await (const chunk of chunks) {
     measured.sizeBytes += chunk.length;
-    if (measured.sizeBytes > maxBytes) throw new FileTooLargeError(maxBytes);
     measured.hash.update(chunk);
-    return chunk;
-  };
-  yield measure(head);
-  for await (const chunk of rest) yield measure(chunk);
+    yield chunk;
+  }
 }
 
-type Contents = Pick<FileFacts, "width" | "height" | "durationMs">;
+type Contents = Pick<FileFacts, "width" | "height" | "durationMs" | "mayCarryLocation">;
 type Stage = (chunks: AsyncIterable<Buffer>) => Promise<StagedObject>;
 type Receive = (
   chunks: AsyncIterable<Buffer>,
@@ -101,16 +115,14 @@ type Receive = (
 const receiveImage: Receive = async (chunks, stage) => {
   const parts: Buffer[] = [];
   for await (const chunk of chunks) parts.push(chunk);
-  const bytes = Buffer.concat(parts);
-  const { autoOrient } = await sharp(bytes)
-    .metadata()
-    .catch(() => {
-      throw unsupported();
-    });
+  const { bytes, width, height } = await withoutMetadata(Buffer.concat(parts)).catch(() => {
+    throw unsupported();
+  });
   async function* whole() {
     yield bytes;
   }
-  return { contents: { ...autoOrient, durationMs: null }, staged: await stage(whole()) };
+  const contents = { width, height, durationMs: null, mayCarryLocation: false };
+  return { contents, staged: await stage(whole()) };
 };
 
 const receiveVideo: Receive = async (chunks, stage) => {
@@ -127,7 +139,8 @@ const receiveVideo: Receive = async (chunks, stage) => {
     await staged.discard();
     throw unsupported();
   }
-  return { contents, staged };
+  const mayCarryLocation = reader.namesAPlace();
+  return { contents: { ...contents, mayCarryLocation }, staged };
 };
 
 interface FileType {
@@ -165,9 +178,8 @@ async function receive(file: MultipartFile, storageKey: string): Promise<Receive
   const head = await takeHead(rest);
   const { kind, mimeType, extension, maxBytes, receive: receiveContents } = typeOf(head);
   const measured: Measured = { sizeBytes: 0, hash: createHash("sha256") };
-  const { contents, staged } = await receiveContents(
-    measuring(head, rest, maxBytes, measured),
-    (chunks) => stageObject(storageKey, mimeType, chunks),
+  const { contents, staged } = await receiveContents(upTo(maxBytes, head, rest), (chunks) =>
+    stageObject(storageKey, mimeType, measuring(chunks, measured)),
   );
   const stem = safeFileStem(file.filename ?? "", /\.[a-z][a-z0-9]{0,4}$/i) || kind;
   return {

@@ -203,6 +203,8 @@
   "apiError_campaign_delivery_canceled": "This delivery is canceled. Create another one.",
   "apiError_campaign_delivery_not_approved": "This delivery is not approved.",
   "apiError_campaign_delivery_not_ready": "This delivery can't go out yet. Check its files.",
+  "apiError_campaign_delivery_not_social": "This delivery is an email. Channels and alternative texts are only for social posts.",
+  "apiError_campaign_channel_unknown": "This channel is no longer connected. Choose another one.",
   "apiError_social_provider_not_configured": "Social channels are not set up on this server. Missing: {variable}.",
   "apiError_social_provider_refused": "The social media service refuses this server's settings. Check {variable}.",
   "apiError_social_provider_unavailable": "The social media service did not answer as expected. Try again in a few minutes.",

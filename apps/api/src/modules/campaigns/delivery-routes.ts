@@ -46,7 +46,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: createDeliveryBody,
         summary: "Create a delivery",
         description:
-          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. Audited (H53, #1420).",
+          "Creates a draft of one `kind` with a name and, optionally, its files in order, up to 20. Each file of a social delivery can have an `altText`; an email answers 400 `campaign_delivery_not_social`. A delivery pins exact files: a rendered one also pins the version it was made from, taken from its render. Rendering or editing the piece later never changes it. A file of another campaign answers 404 `campaign_asset_not_found`. Audited (H53, #1420).",
       },
     },
     async (req, reply) => {
@@ -64,7 +64,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Read a delivery",
         description:
-          "Its files in order, each with what it was rendered from, who approved it and when. `problems` lists what stops it from being approved or, once approved, from going out right now: no files, an archived file or piece, a file nobody can trace to its version, or a result or name that is not public (H18, H60, #1420).",
+          "Its files in order, each with what it was rendered from, who approved it and when, and in a social delivery its `post`: channel, placement, language and text. `problems` lists what stops it from being approved or, once approved, from going out right now: no files, an archived file or piece, a file nobody can trace to its version, a file that may say where it was taken (H54), or a result or name that is not public (H18, H60). In a social delivery also a channel that is not chosen, gone or disconnected, and what its network would refuse: the text, the number and kind of files, or their size, shape or length. When the provider does not answer, the channel is not checked (#1420).",
       },
     },
     async (req) => getDelivery(actorOf(req), req.params),
@@ -79,7 +79,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: updateDeliveryBody,
         summary: "Edit a delivery",
         description:
-          "Changes the name, the files or both; `items` is the whole list. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`. Audited (H53, #1420).",
+          "Changes the name, the files, the post or several at once. `items` is the whole list, with the `altText` of each file. `post` is the whole post of a social delivery: a `channelId` of `GET /api/campaigns/channels`, `placement`, `language` and `text`. A channel the provider does not have answers 400 `campaign_channel_unknown`, and choosing one while the provider does not answer, 503. An email with a post or an `altText` answers 400 `campaign_delivery_not_social`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`. Audited (H53, #1420).",
       },
     },
     async (req) => updateDelivery(actorOf(req), req.params, req.body),
@@ -94,7 +94,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: approveDeliveryBody,
         summary: "Approve a delivery",
         description:
-          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Every file is checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
+          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Its files and its post are checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
       },
     },
     async (req) => approveDelivery(actorOf(req), req.params, req.body.revision),

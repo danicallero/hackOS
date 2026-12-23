@@ -32,7 +32,7 @@ export function registerCampaignAssetRoutes(app: FastifyInstance): void {
         params: campaignParams,
         summary: "Upload an image or a video",
         description:
-          "Multipart upload of one `file`: a PNG, JPEG or WebP image up to 5 MB, or an MP4 video up to 100 MB. The type comes from the bytes, never from the name or the declared type; anything else, or a damaged file, answers 400 `campaign_asset_unsupported`. Over the limit answers 413 `file_too_large` with `details.maxMb`. The name is cleaned and gets the extension of its real type. The file is private and stored unchanged. A retry with the same `Idempotency-Key` returns the same asset; an interrupted upload stores nothing. Audited without the name (H53, #1420).",
+          "Multipart upload of one `file`: a PNG, JPEG or WebP image up to 5 MB, or an MP4 video up to 100 MB. The type comes from the bytes, never from the name or the declared type; anything else, or a damaged file, answers 400 `campaign_asset_unsupported`. Over the limit answers 413 `file_too_large` with `details.maxMb`. The name is cleaned and gets the extension of its real type. The file is private. An image is stored without its metadata, such as the place of a photo; a video is stored unchanged and has `mayCarryLocation` when it says where it was taken (H54), and then no delivery can send it. A retry with the same `Idempotency-Key` returns the same asset; an interrupted upload stores nothing. Audited without the name (H53, #1420).",
       },
     },
     async (req, reply) => {

@@ -462,6 +462,7 @@ Table campaign_assets {
   height integer [not null]
   id integer [pk, increment, not null]
   kind text [not null]
+  may_carry_location boolean [not null, default: `true`]
   mime_type text [not null]
   origin text [not null]
   sha256 text [not null]
@@ -496,6 +497,7 @@ Table campaign_deliveries {
 }
 
 Table campaign_delivery_items {
+  alt_text text
   asset_id integer [not null]
   campaign_id integer [not null]
   delivery_id integer [not null]
@@ -507,6 +509,17 @@ Table campaign_delivery_items {
   (delivery_id, asset_id) [unique]
   (delivery_id, position) [pk]
   }
+}
+
+Table campaign_delivery_posts {
+  channel_id text [not null]
+  channel_name text [not null]
+  delivery_id integer [pk, not null]
+  event_key text [not null, default: `current_edition()`]
+  language text [not null]
+  network text [not null]
+  placement text [not null]
+  text text [not null]
 }
 
 Table campaign_piece_versions {
@@ -2179,6 +2192,8 @@ Ref: campaign_delivery_items.campaign_id > campaigns.id
 Ref: campaign_delivery_items.delivery_id > campaign_deliveries.id
 Ref: campaign_delivery_items.event_key > editions.event_key
 Ref: campaign_delivery_items.version_id > campaign_piece_versions.id
+Ref: campaign_delivery_posts.delivery_id > campaign_deliveries.id
+Ref: campaign_delivery_posts.event_key > editions.event_key
 Ref: campaign_piece_versions.created_by > users.id
 Ref: campaign_piece_versions.event_key > editions.event_key
 Ref: campaign_piece_versions.piece_id > campaign_pieces.id

@@ -203,6 +203,8 @@
   "apiError_campaign_delivery_canceled": "Esta entrega está cancelada. Crea outra.",
   "apiError_campaign_delivery_not_approved": "Esta entrega non está aprobada.",
   "apiError_campaign_delivery_not_ready": "Esta entrega aínda non pode saír. Revisa os seus ficheiros.",
+  "apiError_campaign_delivery_not_social": "Esta entrega é un correo. As canles e os textos alternativos son só para redes sociais.",
+  "apiError_campaign_channel_unknown": "Esta canle xa non está conectada. Escolle outra.",
   "apiError_social_provider_not_configured": "As canles de redes sociais non están configuradas neste servidor. Falta: {variable}.",
   "apiError_social_provider_refused": "O servizo de redes sociais rexeita a configuración deste servidor. Revisa {variable}.",
   "apiError_social_provider_unavailable": "O servizo de redes sociais non respondeu como se esperaba. Téntao de novo nuns minutos.",

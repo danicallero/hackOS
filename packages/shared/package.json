@@ -13,6 +13,7 @@
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
     "./campaigns": "./src/campaigns.ts",
+    "./campaign-networks": "./src/campaign-networks.ts",
     "./campaign-render": "./src/campaign-render.ts",
     "./campaign-templates": "./src/campaign-templates.ts",
     "./capabilities": "./src/capabilities.ts",

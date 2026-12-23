@@ -1,3 +1,8 @@
+import {
+  CAMPAIGN_ALT_TEXT_MAX_LENGTH,
+  CAMPAIGN_PLACEMENTS,
+  CAMPAIGN_POST_TEXT_MAX_LENGTH,
+} from "@hackos/shared/campaign-networks";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
 import {
   CAMPAIGN_DELIVERY_KINDS,
@@ -64,13 +69,16 @@ const MAX_TEXT_LENGTH = 2000;
 
 const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 
-const fieldText = z
-  .string()
-  .max(MAX_TEXT_LENGTH)
-  // Postgres jsonb cannot store either.
-  .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
-    message: "Must not contain null characters or broken emoji",
-  });
+/** Postgres jsonb cannot store either. */
+const storableText = (maxLength: number) =>
+  z
+    .string()
+    .max(maxLength)
+    .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
+      message: "Must not contain null characters or broken emoji",
+    });
+
+const fieldText = storableText(MAX_TEXT_LENGTH);
 
 const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
 const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
@@ -157,8 +165,17 @@ export const deliveryListQuery = campaignListQuery.extend({
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuery>;
 
+const deliveryItem = z
+  .object({
+    assetId: z.number().int().positive().max(MAX_INT4),
+    altText: storableText(CAMPAIGN_ALT_TEXT_MAX_LENGTH).trim().optional(),
+  })
+  .strict()
+  .transform(({ assetId, altText }) => (altText ? { assetId, altText } : { assetId }));
+export type DeliveryItemInput = z.infer<typeof deliveryItem>;
+
 const deliveryItems = z
-  .array(z.object({ assetId: z.number().int().positive().max(MAX_INT4) }).strict())
+  .array(deliveryItem)
   .max(CAMPAIGN_DELIVERY_MAX_ITEMS)
   .refine((items) => new Set(items.map(({ assetId }) => assetId)).size === items.length, {
     message: "Must not repeat a file",
@@ -171,10 +188,26 @@ export const createDeliveryBody = z
   .strict();
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 
+const post = z
+  .object({
+    channelId: z.string().min(1).max(200),
+    placement: z.enum(CAMPAIGN_PLACEMENTS),
+    language: z.enum(LANGS),
+    text: storableText(CAMPAIGN_POST_TEXT_MAX_LENGTH)
+      .transform((value) => value.replaceAll("\r\n", "\n"))
+      .pipe(z.string().trim()),
+  })
+  .strict();
+
 export const updateDeliveryBody = z
-  .object({ basedOn: revision, name: name.optional(), items: deliveryItems.optional() })
+  .object({
+    basedOn: revision,
+    name: name.optional(),
+    items: deliveryItems.optional(),
+    post: post.optional(),
+  })
   .strict()
-  .refine((body) => body.name !== undefined || body.items !== undefined, {
+  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
     message: "Nothing to update",
   });
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;

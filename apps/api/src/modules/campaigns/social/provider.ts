@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
+import type { CampaignPlacement } from "@hackos/shared/campaign-networks";
 import type { CampaignChannel } from "@hackos/shared/campaigns";
 
 /** What hackOS needs from whoever publishes for it: docs/campaigns/social-provider.md (#1420). */
@@ -33,13 +34,11 @@ export interface SocialMedia {
   reference: string;
 }
 
-export type SocialPlacement = "feed" | "story" | "reel";
-
 export interface PublishInput {
   /** One random UUID per attempt, saved before the first call. */
   key: string;
   channelId: string;
-  placement: SocialPlacement;
+  placement: CampaignPlacement;
   text: string;
   media: (SocialMedia & { altText?: string })[];
   /**
