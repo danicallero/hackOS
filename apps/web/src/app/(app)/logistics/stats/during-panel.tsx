@@ -290,18 +290,17 @@ export function DuringPanel({
                 )}
               />
             ),
-          projects:
-            challenges.length > 0 ? (
-              <ChartPanel title={t("projectsByChallenge")}>
-                <StatsChart
-                  type="flow"
-                  title={t("projectCount", { count: data?.projects?.total ?? 0 })}
-                  data={challenges}
-                />
-              </ChartPanel>
-            ) : (
-              <NoDataYet />
-            ),
+          projects: hasData({ rows: challenges, chartType: "flow" }) ? (
+            <ChartPanel title={t("projectsByChallenge")}>
+              <StatsChart
+                type="flow"
+                title={t("projectCount", { count: data?.projects?.total ?? 0 })}
+                data={challenges}
+              />
+            </ChartPanel>
+          ) : (
+            <NoDataYet />
+          ),
         }}
       />
     </div>
