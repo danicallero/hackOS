@@ -113,7 +113,7 @@ test("filter answers and dietary needs, then reopen a response by its ID", async
   async function filter(category: string, value: string) {
     await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByRole("menuitem", { name: category, exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: value, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: new RegExp(`^${value}`) }).click();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     // H13: closing menus restores focus; opening a review earlier races it.

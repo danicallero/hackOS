@@ -435,10 +435,12 @@ export function InfoRow({
 export function StatusPill({
   children,
   tone = "neutral",
+  icon,
   style,
 }: {
   children: ReactNode;
   tone?: "neutral" | "accent" | "success" | "warning" | "destructive";
+  icon?: SymbolViewProps["name"];
   /**
    * `alignSelf` defaults to "flex-start" so the pill doesn't stretch in a parent that stretches its
    * children. Pass "center" inside an `alignItems: "center"` row, or the pill drifts to the top.
@@ -459,16 +461,22 @@ export function StatusPill({
     <View
       style={[
         {
+          alignItems: "center",
           alignSelf: "flex-start",
           backgroundColor: palette.background,
           borderCurve: "continuous",
           borderRadius: radius.full,
+          flexDirection: "row",
+          gap: 4,
           paddingHorizontal: 10,
           paddingVertical: 5,
         },
         style,
       ]}
     >
+      {icon ? (
+        <SymbolView name={icon} tintColor={palette.foreground} size={12} accessible={false} />
+      ) : null}
       <Text
         selectable
         style={{ color: palette.foreground, fontSize: type.caption.fontSize, fontWeight: "700" }}

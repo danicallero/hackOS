@@ -2,7 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
@@ -14,7 +14,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError } from "@/lib/api";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -27,7 +27,7 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { SlotAssignment, takeawayLabel, useSlotAssignment } from "./schedule-sponsorship-section";
 import { type HourLook, hourRange, SponsorHours } from "./sponsor-hours";
-import { SponsorTalks } from "./sponsor-talks";
+import { useTalkEditor } from "./sponsor-talk-editor";
 
 export function programmeTalks({ slots, activities }: SponsorProgrammeData): SponsorTalk[] {
   return [
@@ -35,7 +35,7 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
       slot.claimedBy
         ? [
             {
-              company: slot.claimedBy.name,
+              company: slot.claimedBy,
               slot,
               activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
             },
@@ -44,7 +44,7 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
     ),
     ...activities
       .filter((activity) => activity.scheduleId === null)
-      .map((activity) => ({ company: activity.enterprise.name, slot: null, activity })),
+      .map((activity) => ({ company: activity.enterprise, slot: null, activity })),
   ];
 }
 
@@ -59,25 +59,31 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
     [EVENTS.DATA_CHANGED],
     { resourceKey: ["sponsor-slots", "all"] },
   );
+  const canEdit = can(CAPABILITIES.SPONSORS_MANAGE);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => refetch("sse"));
+  const editor = useTalkEditor({
+    companies: data?.companies ?? [],
+    slots: data?.slots ?? [],
+    activitiesOf: (id) =>
+      (data?.activities ?? []).filter((activity) => activity.enterprise.id === id),
+    cancelConsequence: t("slotReleaseConsequence"),
+    refetch,
+  });
   const [assigning, setAssigning] = useState<SponsorSlot | null>(null);
   const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
-  const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
-  const instructions = useScheduleInstructions(canInstruct);
+  const instructions = useScheduleInstructions(canEdit);
 
   const settings = instructions.settings && (
     <SponsorPageSettings
       page="schedule"
       settings={instructions.settings}
-      canManage={canInstruct}
+      canManage={canEdit}
       onChange={instructions.refetch}
     />
   );
-  const header = (
-    <PageHeader title={t("workspaceProgramme")} nav={nav} secondaryActions={settings} />
-  );
+  const header = <PageHeader title={t("schedule")} nav={nav} secondaryActions={settings} />;
 
   if (!data || !instructions.settled) {
-    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
@@ -120,22 +126,23 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
       {header}
       <div className="min-w-0 space-y-(--page-section-gap)">
         {instructions.notice}
-        {data.slots.length === 0 ? (
-          <EmptyState art="clock" title={t("sponsorNoHours")} />
-        ) : (
-          <SponsorHours
-            slots={data.slots}
-            references={data.references}
-            busy={false}
-            look={hourLook}
-          />
-        )}
-        {talks.length > 0 && (
-          <PageSection prominent title={t("sponsorScheduleTab")}>
-            <SponsorTalks talks={talks} />
-          </PageSection>
-        )}
+        <PageSection prominent title={t("sponsorScheduleTab")} count={talks.length}>
+          {editor.talks(talks)}
+        </PageSection>
+        <PageSection prominent title={t("sponsorBookSection")}>
+          {data.slots.length === 0 ? (
+            <EmptyState art="clock" title={t("sponsorNoHours")} />
+          ) : (
+            <SponsorHours
+              slots={data.slots}
+              references={data.references}
+              busy={editor.busy}
+              look={hourLook}
+            />
+          )}
+        </PageSection>
       </div>
+      {editor.overlays}
       {assigned && (
         <AssignSlotModal
           key={assignKey}
@@ -188,22 +195,23 @@ function AssignSlotModal({
   return (
     <Modal
       open={open}
-      onOpenChange={(open) => !open && !saving && onClose()}
+      pending={saving}
+      onOpenChange={(open) => !open && onClose()}
       title={t("toastAssignSlot")}
       description={[when, resolveLocation(slot, language)].filter(Boolean).join(", ")}
       size="sm"
       footer={
         <>
-          <Button variant="ghost" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={saving} onClick={onClose}>
             {t("cancel")}
           </Button>
           <Button
-            variant={takeaway ? "destructive" : "default"}
+            variant={takeaway ? "warning" : "default"}
             loading={saving}
             disabled={!assignment.dirty}
             onClick={() => void save()}
           >
-            {t(takeaway ?? "save")}
+            {t(takeaway ?? "saveChanges")}
           </Button>
         </>
       }

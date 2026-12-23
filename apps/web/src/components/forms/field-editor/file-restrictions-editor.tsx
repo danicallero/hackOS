@@ -1,9 +1,9 @@
 "use client";
 
 import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
+import { SwitchRow } from "@/components/common/form-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { TemplateField } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 
@@ -21,19 +21,17 @@ export function FileRestrictionsEditor({
   const restrictTypes = field.allowed_file_types !== undefined;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Switch
-          checked={restrictTypes}
-          onCheckedChange={(checked) => onChange({ allowed_file_types: checked ? [] : undefined })}
-          id="restrict-file-types"
-        />
-        <Label htmlFor="restrict-file-types" className="text-sm">
-          {t("restrictFileTypesLabel")}
-        </Label>
-      </div>
+      <SwitchRow
+        plain
+        id="restrict-file-types"
+        label={t("restrictFileTypesLabel")}
+        labelClassName="font-medium"
+        checked={restrictTypes}
+        onCheckedChange={(checked) => onChange({ allowed_file_types: checked ? [] : undefined })}
+      />
       {restrictTypes && (
         <div className="space-y-(--space-related)">
-          <Label htmlFor="allowed-file-types" className="text-muted-foreground text-xs">
+          <Label htmlFor="allowed-file-types" className="text-muted-foreground type-label">
             {t("allowedFileTypesLabel")}
           </Label>
           <Input
@@ -49,11 +47,11 @@ export function FileRestrictionsEditor({
             }
             placeholder=".pdf, .png, .jpg"
           />
-          <p className="text-muted-foreground text-xs">{t("allowedFileTypesDesc")}</p>
+          <p className="type-meta">{t("allowedFileTypesDesc")}</p>
         </div>
       )}
       <div className="space-y-(--space-related)">
-        <Label htmlFor="max-file-size-mb" className="text-muted-foreground text-xs">
+        <Label htmlFor="max-file-size-mb" className="text-muted-foreground type-label">
           {t("maxSizeMbLabel")}
         </Label>
         <Input
@@ -71,34 +69,28 @@ export function FileRestrictionsEditor({
           }
           placeholder={String(UPLOAD_MAX_MB)}
         />
-        <p className="text-muted-foreground text-xs">
-          {t("blankMaxUploadDesc", { maxMb: UPLOAD_MAX_MB })}
-        </p>
+        <p className="type-meta">{t("blankMaxUploadDesc", { maxMb: UPLOAD_MAX_MB })}</p>
       </div>
       {!projectMode && (
         <>
-          <div className="flex items-center gap-2">
-            <Switch
-              checked={field.shareable_with_sponsors ?? false}
-              onCheckedChange={(v) => onChange({ shareable_with_sponsors: v })}
-              id="shareable-with-sponsors"
-            />
-            <Label htmlFor="shareable-with-sponsors" className="text-sm">
-              {t("shareableWithSponsorsLabel")}
-            </Label>
-          </div>
-          <p className="text-muted-foreground text-xs">{t("shareableWithSponsorsDesc")}</p>
-          <div className="flex items-center gap-2">
-            <Switch
-              checked={field.profile_cv ?? false}
-              onCheckedChange={(v) => onChange({ profile_cv: v })}
-              id="profile-cv"
-            />
-            <Label htmlFor="profile-cv" className="text-sm">
-              {t("profileCvFieldLabel")}
-            </Label>
-          </div>
-          <p className="text-muted-foreground text-xs">{t("profileCvFieldDesc")}</p>
+          <SwitchRow
+            plain
+            id="shareable-with-sponsors"
+            label={t("shareableWithSponsorsLabel")}
+            labelClassName="font-medium"
+            hint={t("shareableWithSponsorsDesc")}
+            checked={field.shareable_with_sponsors ?? false}
+            onCheckedChange={(v) => onChange({ shareable_with_sponsors: v })}
+          />
+          <SwitchRow
+            plain
+            id="profile-cv"
+            label={t("profileCvFieldLabel")}
+            labelClassName="font-medium"
+            hint={t("profileCvFieldDesc")}
+            checked={field.profile_cv ?? false}
+            onCheckedChange={(v) => onChange({ profile_cv: v })}
+          />
         </>
       )}
     </div>

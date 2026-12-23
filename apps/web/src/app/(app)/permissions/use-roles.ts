@@ -115,12 +115,8 @@ export function useRoles() {
     roleId: number,
     capabilities: { capability: string; state: PermissionState }[],
   ) {
-    try {
-      applyRole(await rolesApi.setCapabilities(roleId, capabilities));
-      toast.success(t("capabilitiesSaved"), { compactTitle: t("toastSavePermissions") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveCapabilities")), t("toastSavePermissions"));
-    }
+    applyRole(await rolesApi.setCapabilities(roleId, capabilities));
+    toast.success(t("capabilitiesSaved"), { compactTitle: t("toastSavePermissions") });
   }
 
   async function addMember(roleId: number, userId: number, user?: UserListItem) {

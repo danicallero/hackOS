@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import type { Label as LabelPrimitive } from "radix-ui"
 import { Slot } from "radix-ui"
 import {
   Controller,
@@ -50,7 +49,7 @@ const useFormField = () => {
   const formState = useFormState({ name: fieldContext.name })
   const fieldState = getFieldState(fieldContext.name, formState)
 
-  const { id, hasDescription } = itemContext
+  const { id, hasDescription, required } = itemContext
 
   return {
     id,
@@ -59,6 +58,7 @@ const useFormField = () => {
     formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
     hasDescription,
+    required,
     ...fieldState,
   }
 }
@@ -67,6 +67,8 @@ type FormItemContextValue = {
   id: string
   hasDescription: boolean
   setHasDescription: (value: boolean) => void
+  required: boolean
+  setRequired: (value: boolean) => void
 }
 
 const FormItemContext = React.createContext<FormItemContextValue>(
@@ -76,27 +78,36 @@ const FormItemContext = React.createContext<FormItemContextValue>(
 function FormItem({ className, ...props }: React.ComponentProps<"div">) {
   const id = React.useId()
   const [hasDescription, setHasDescription] = React.useState(false)
+  const [required, setRequired] = React.useState(false)
   const value = React.useMemo(
-    () => ({ id, hasDescription, setHasDescription }),
-    [id, hasDescription],
+    () => ({ id, hasDescription, setHasDescription, required, setRequired }),
+    [id, hasDescription, required],
   )
 
   return (
     <FormItemContext.Provider value={value}>
       <div
         data-slot="form-item"
-        className={cn("grid content-start gap-2", className)}
+        data-error-room=""
+        className={cn("flex flex-col gap-2 pb-3", className)}
         {...props}
       />
     </FormItemContext.Provider>
   )
 }
 
+/** `required` draws the mark and gives `FormControl` its `aria-required`. */
 function FormLabel({
   className,
+  required = false,
   ...props
-}: React.ComponentProps<typeof LabelPrimitive.Root>) {
+}: React.ComponentProps<typeof Label>) {
   const { error, formItemId } = useFormField()
+  const { setRequired } = React.useContext(FormItemContext)
+  React.useEffect(() => {
+    setRequired(required)
+    return () => setRequired(false)
+  }, [required, setRequired])
 
   return (
     <Label
@@ -104,13 +115,14 @@ function FormLabel({
       data-error={!!error}
       className={cn("data-[error=true]:text-destructive", className)}
       htmlFor={formItemId}
+      required={required}
       {...props}
     />
   )
 }
 
 function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
-  const { error, name, formItemId, formDescriptionId, formMessageId, hasDescription } =
+  const { error, name, formItemId, formDescriptionId, formMessageId, hasDescription, required } =
     useFormField()
   const describedBy = [hasDescription && formDescriptionId, error && formMessageId]
     .filter(Boolean)
@@ -130,6 +142,7 @@ function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
       id={formItemId}
       aria-describedby={describedBy || undefined}
       aria-invalid={!!error}
+      aria-required={required || undefined}
       {...props}
     />
   )
@@ -147,7 +160,7 @@ function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="form-description"
       id={formDescriptionId}
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("type-meta text-pretty", className)}
       {...props}
     />
   )
@@ -162,14 +175,13 @@ function FormMessage({ className, ...props }: Omit<React.ComponentProps<"p">, "i
   }
 
   return (
-    <FieldError id={formMessageId} slot="form-message" className={cn("pb-0", className)}>
+    <FieldError id={formMessageId} slot="form-message" className={className}>
       {body}
     </FieldError>
   )
 }
 
 export {
-  useFormField,
   Form,
   FormItem,
   FormLabel,

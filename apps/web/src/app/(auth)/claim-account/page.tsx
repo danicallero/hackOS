@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -35,10 +34,10 @@ function ClaimInner() {
 
   if (!token || lookup === null || lookup === "error" || lookup.expired) {
     return (
-      <AuthCard title={t("inviteUnavailable")}>
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("backToSignIn")}</Link>
-        </Button>
+      <AuthCard title={t("inviteUnavailable")} description={t("inviteUnavailableHelp")}>
+        <LinkButton variant="outline" className="w-full" href="/login">
+          {t("backToSignIn")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -49,9 +48,9 @@ function ClaimInner() {
         title={t("inviteUnavailable")}
         description={t("apiError_representative_limit_reached")}
       >
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("backToSignIn")}</Link>
-        </Button>
+        <LinkButton variant="outline" className="w-full" href="/login">
+          {t("backToSignIn")}
+        </LinkButton>
       </AuthCard>
     );
   }

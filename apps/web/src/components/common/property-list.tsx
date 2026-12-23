@@ -1,21 +1,25 @@
 "use client";
 
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import {
   Children,
   createContext,
-  type Dispatch,
   isValidElement,
   type ReactNode,
-  type SetStateAction,
+  type Ref,
+  useCallback,
   useContext,
   useId,
   useRef,
   useState,
 } from "react";
-import { InlineTextForm } from "@/components/common/inline-text-form";
+import { InfoHint } from "@/components/common/info-hint";
+import { InlineTextForm, type InlineTextFormHandle } from "@/components/common/inline-text-form";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
+import { selectChevron } from "@/components/ui/field-styles";
+import { RequiredMark } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -24,35 +28,43 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { attachedTrigger } from "@/components/ui/surface";
+import { useSavedToast } from "@/hooks/use-saved-toast";
 import { apiErrorText } from "@/lib/api-error-text";
+import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /** docs/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
-const UNDO_MS = 6_000;
 
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 
 /** Bleeds 6px so the value stays on the column's text edge in every state. */
-const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
-const VALUE_CONTROL = cn(
-  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm leading-5 hover:bg-muted/60",
+export const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
+export const VALUE_CONTROL = cn(
+  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm hover:bg-row-hover",
   VALUE_BLEED,
 );
 
-/** Opening an editor closes the other instead of stacking forms. */
-const OpenEditor = createContext<{
-  open: string | null;
-  setOpen: Dispatch<SetStateAction<string | null>>;
-} | null>(null);
+/** Opening an editor closes the ones left as they were; a changed draft stays open with its buttons. */
+const OpenEditors = createContext<Set<InlineTextFormHandle>>(new Set());
+
+function useCloseUnchanged() {
+  const editors = useContext(OpenEditors);
+  return () => {
+    for (const editor of [...editors]) editor.closeIfUnchanged();
+  };
+}
+
+const CompactContext = createContext(false);
 
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,
   stacked = false,
+  compact = false,
   className,
   children,
 }: {
@@ -60,36 +72,44 @@ export function PropertyList({
   title: string;
   fold?: boolean;
   stacked?: boolean;
+  /** Read-only facts inside a row or panel: text size comes from the parent. */
+  compact?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [editors] = useState(() => new Set<InlineTextFormHandle>());
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
-      <OpenEditor.Provider value={{ open, setOpen }}>
-        <dl
-          className={cn(
-            "grid gap-x-4",
-            stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
-          )}
-        >
-          {rows.map((row, index) => (
-            <div
-              key={isValidElement(row) ? row.key : index}
-              className={cn(
-                stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
-                folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
-              )}
-            >
-              {row}
-            </div>
-          ))}
-        </dl>
-      </OpenEditor.Provider>
+      <CompactContext.Provider value={compact}>
+        <OpenEditors.Provider value={editors}>
+          <dl
+            className={cn(
+              "grid gap-x-4",
+              stacked
+                ? "grid-cols-1 gap-y-3"
+                : compact
+                  ? "grid-cols-[max-content_minmax(0,1fr)] gap-y-(--space-related)"
+                  : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
+            )}
+          >
+            {rows.map((row, index) => (
+              <div
+                key={isValidElement(row) ? row.key : index}
+                className={cn(
+                  stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
+                  folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
+                )}
+              >
+                {row}
+              </div>
+            ))}
+          </dl>
+        </OpenEditors.Provider>
+      </CompactContext.Provider>
       {folds && (
         <Button
           type="button"
@@ -105,21 +125,74 @@ export function PropertyList({
   );
 }
 
-function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+function Label({
+  children,
+  htmlFor,
+  required,
+  hint,
+}: {
+  children: string;
+  htmlFor?: string;
+  required?: boolean;
+  hint?: ReactNode;
+}) {
+  const compact = useContext(CompactContext);
   return (
-    <dt className={cn("text-muted-foreground min-w-28 text-meta whitespace-nowrap", PROPERTY_ROW)}>
-      {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
+    <dt
+      className={cn(
+        "text-muted-foreground",
+        !compact && cn("min-w-28 text-xs", PROPERTY_ROW),
+        hint && "flex items-start gap-1",
+      )}
+    >
+      {htmlFor ? (
+        <label htmlFor={htmlFor}>
+          {children}
+          {/* Out of the flow: it appears on editing and must not widen the label column. */}
+          {required && (
+            <span className="absolute">
+              <RequiredMark />
+            </span>
+          )}
+        </label>
+      ) : (
+        children
+      )}
+      {hint && (
+        // The button is taller than the line; it must not push the row open or sit below it.
+        <span className="flex h-5 shrink-0 items-center">
+          <InfoHint label={children}>{hint}</InfoHint>
+        </span>
+      )}
     </dt>
   );
 }
 
 /** Leave `children` empty for a blank value, never "—". */
-export function Property({ label, children }: { label: string; children?: ReactNode }) {
+export function Property({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  /** A rule the value cannot show, behind an info button. */
+  hint?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { t } = useLocale();
+  const compact = useContext(CompactContext);
+  // `undefined` is still loading, so it stays blank instead of claiming there is no value.
+  const empty = children === null || children === false || children === "";
   return (
     <>
-      <Label>{label}</Label>
-      <dd className={cn("flex min-w-0 items-start gap-2 text-sm wrap-anywhere", PROPERTY_ROW)}>
-        {children}
+      <Label hint={hint}>{label}</Label>
+      <dd
+        className={cn(
+          "min-w-0 wrap-anywhere",
+          !compact && cn("flex items-start gap-2 text-sm", PROPERTY_ROW),
+        )}
+      >
+        {empty ? <span className="text-muted-foreground">{t("notSet")}</span> : children}
       </dd>
     </>
   );
@@ -128,8 +201,14 @@ export function Property({ label, children }: { label: string; children?: ReactN
 type Option = { value: string; label: string };
 
 /** docs/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
-function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promise<unknown>) {
+function useImmediateSave<T>(
+  label: string,
+  value: T,
+  onSave: (next: T) => Promise<unknown>,
+  canUndo = true,
+) {
   const { t } = useLocale();
+  const savedToast = useSavedToast();
   const [pending, setPending] = useState(false);
   async function save(next: T) {
     if (Object.is(next, value)) return true;
@@ -137,18 +216,7 @@ function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promi
     setPending(true);
     try {
       await onSave(next);
-      toast.success(t("propertySaved", { field: label }), {
-        compactTitle: label,
-        duration: UNDO_MS,
-        action: {
-          label: t("undo"),
-          onClick: () => {
-            onSave(previous).catch((err) =>
-              toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label),
-            );
-          },
-        },
-      });
+      savedToast(label, canUndo ? () => onSave(previous) : undefined);
       return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
@@ -160,7 +228,8 @@ function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promi
   return { pending, save };
 }
 
-function ValueTrigger({
+/** The pencil sits where a list shows its caret, so an editable value never depends on hover. */
+export function ValueTrigger({
   children,
   pending,
   ...props
@@ -173,18 +242,16 @@ function ValueTrigger({
       aria-busy={pending || undefined}
       className={cn(
         VALUE_CONTROL,
-        "flex items-center wrap-anywhere focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
+        "flex items-start justify-between gap-2 focus-outline",
         empty && "text-muted-foreground",
       )}
       {...props}
     >
-      {empty ? t("notSet") : children}
+      <span className="min-w-0 flex-1 wrap-anywhere">{empty ? t("notSet") : children}</span>
+      <PencilSimpleIcon aria-hidden="true" className={cn(selectChevron, "mt-0.5")} />
     </PlainButton>
   );
 }
-
-/** A Radix item cannot hold an empty value. */
-const CLEAR_VALUE = "__clear__";
 
 export function SelectProperty({
   label,
@@ -192,47 +259,47 @@ export function SelectProperty({
   options,
   onSave,
   disabled,
-  clearable = false,
+  hint,
 }: {
   label: string;
   value: string | null;
   options: readonly Option[];
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
-  clearable?: boolean;
+  hint?: ReactNode;
 }) {
   const { t } = useLocale();
-  const group = useContext(OpenEditor);
+  const closeUnchanged = useCloseUnchanged();
   const { pending, save } = useImmediateSave(label, value, onSave);
   const current = options.find((option) => option.value === value)?.label ?? value ?? "";
-  if (disabled) return <Property label={label}>{current}</Property>;
+  if (disabled)
+    return (
+      <Property label={label} hint={hint}>
+        {current}
+      </Property>
+    );
   return (
     <>
-      <Label>{label}</Label>
+      <Label hint={hint}>{label}</Label>
       <dd className="min-w-0">
         <Select
           value={value ?? ""}
           disabled={pending}
-          onOpenChange={(next) => next && group?.setOpen(null)}
-          onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
+          onOpenChange={(next) => next && closeUnchanged()}
+          onValueChange={(next) => void save(next)}
         >
           <SelectTrigger
-            aria-label={`${label}: ${current}`}
+            aria-label={`${label}: ${current || t("notSet")}`}
             aria-busy={pending || undefined}
             className={cn(
               VALUE_CONTROL,
               attachedTrigger,
-              "max-w-none border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control",
+              "max-w-none items-start border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control [&>svg:last-child]:mt-0.5",
             )}
           >
             <SelectValue placeholder={t("notSet")}>{current}</SelectValue>
           </SelectTrigger>
           <SelectContent attached>
-            {clearable && value !== null && (
-              <SelectItem value={CLEAR_VALUE} className="text-muted-foreground">
-                {t("notSet")}
-              </SelectItem>
-            )}
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
@@ -248,42 +315,83 @@ export function SelectProperty({
 export function TextProperty({
   label,
   value,
+  required,
   onSave,
   disabled,
   maxLength,
   multiline = false,
-  required = false,
+  hint,
+  validate,
+  numeric,
+  date = false,
+  emptyLabel,
 }: {
   label: string;
   value: string | null;
-  onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
   maxLength?: number;
   multiline?: boolean;
-  required?: boolean;
-}) {
+  hint?: ReactNode;
+  /** Why a filled value cannot be saved. Null when it can. */
+  validate?: (next: string) => string | null;
+  numeric?: boolean;
+  /** The value is the event's wall clock. Prefer `DateProperty`. */
+  date?: boolean;
+  /** What a blank value means, when it means something. */
+  emptyLabel?: string;
+} & (
+  | { required: true; onSave: (next: string) => Promise<unknown> }
+  | { required?: false; onSave: (next: string | null) => Promise<unknown> }
+)) {
+  const { t, language } = useLocale();
   const id = useId();
-  const group = useContext(OpenEditor);
-  const [soloEditing, setSoloEditing] = useState(false);
-  const editing = group ? group.open === id : soloEditing;
-  const setEditing = (next: boolean) => {
-    if (group) group.setOpen((current) => (next ? id : current === id ? null : current));
-    else setSoloEditing(next);
-  };
+  const editors = useContext(OpenEditors);
+  const closeUnchanged = useCloseUnchanged();
+  const [editing, setEditing] = useState(false);
+  const register = useCallback(
+    (editor: InlineTextFormHandle | null) => {
+      if (!editor) return;
+      editors.add(editor);
+      return () => {
+        editors.delete(editor);
+      };
+    },
+    [editors],
+  );
   const returnFocus = useRef(false);
-  const { pending, save } = useImmediateSave(label, value, onSave);
+  const { pending, save } = useImmediateSave<string | null>(
+    label,
+    value,
+    (next) => (required ? onSave(next ?? "") : onSave(next)),
+    !required || Boolean(value),
+  );
+  const shown =
+    (date && value ? formatEventDate(fromDatetimeLocal(value), language, "dateTime") : value) ||
+    emptyLabel;
   // Locking a value someone is editing must not throw away what they typed.
-  if (disabled && !editing) return <Property label={label}>{value}</Property>;
+  if (disabled && !editing)
+    return (
+      <Property label={label} hint={hint}>
+        {shown ?? null}
+      </Property>
+    );
   return (
     <>
-      <Label htmlFor={editing ? id : undefined}>{label}</Label>
-      <dd className="min-w-0">
+      <Label htmlFor={editing ? id : undefined} required={required} hint={hint}>
+        {label}
+      </Label>
+      {/* A date and a time do not fit beside the label, so they open under it. */}
+      <dd className={cn("min-w-0", editing && date && "col-span-2")}>
         {editing ? (
           <InlineTextForm
+            ref={register}
             id={id}
+            required={required}
             value={value}
             multiline={multiline}
-            required={required}
+            date={date}
+            numeric={numeric}
+            validate={validate}
             maxLength={maxLength}
             className={VALUE_BLEED}
             // Beside the panel when the record leaves room there, inside the row otherwise.
@@ -302,12 +410,109 @@ export function TextProperty({
               node.focus();
             }}
             pending={pending}
-            aria-label={`${label}: ${value ?? ""}`}
-            onClick={() => setEditing(true)}
+            aria-label={`${label}: ${shown || t("notSet")}`}
+            onClick={() => {
+              closeUnchanged();
+              setEditing(true);
+            }}
           >
-            {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : value}
+            {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : shown}
           </ValueTrigger>
         )}
+      </dd>
+    </>
+  );
+}
+
+/** A whole number from 1. */
+export function NumberProperty({
+  value,
+  onSave,
+  ...props
+}: {
+  label: string;
+  value: number | null;
+  disabled?: boolean;
+  hint?: ReactNode;
+  emptyLabel?: string;
+} & (
+  | { required: true; onSave: (next: number) => Promise<unknown> }
+  | { required?: false; onSave: (next: number | null) => Promise<unknown> }
+)) {
+  const { t } = useLocale();
+  const save = onSave as (next: number | null) => Promise<unknown>;
+  return (
+    <TextProperty
+      {...props}
+      numeric
+      value={value === null ? null : String(value)}
+      validate={(next) =>
+        /^\d+$/.test(next) && Number(next) > 0 ? null : t("mustBePositiveWholeNumber")
+      }
+      onSave={(next: string | null) => save(next ? Number(next) : null)}
+    />
+  );
+}
+
+/** An instant, read and written in the event's time zone. */
+export function DateProperty({
+  value,
+  onSave,
+  ...props
+}: {
+  label: string;
+  value: string | null;
+  onSave: (next: string | null) => Promise<unknown>;
+  disabled?: boolean;
+  hint?: ReactNode;
+  emptyLabel?: string;
+}) {
+  return (
+    <TextProperty
+      {...props}
+      date
+      value={toDatetimeLocal(value) || null}
+      onSave={(next: string | null) => onSave(fromDatetimeLocal(next ?? ""))}
+    />
+  );
+}
+
+/** For a change that needs a dialog: it warns of a consequence or asks for more than the value. */
+export function DialogProperty({
+  label,
+  value,
+  onOpen,
+  disabled,
+  hint,
+  ref,
+}: {
+  label: string;
+  value: string | null;
+  onOpen: () => void;
+  disabled?: boolean;
+  hint?: ReactNode;
+  /** For a dialog that returns the focus itself. */
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const { t } = useLocale();
+  if (disabled)
+    return (
+      <Property label={label} hint={hint}>
+        {value}
+      </Property>
+    );
+  return (
+    <>
+      <Label hint={hint}>{label}</Label>
+      <dd className="min-w-0">
+        <ValueTrigger
+          ref={ref}
+          aria-haspopup="dialog"
+          aria-label={`${label}: ${value || t("notSet")}`}
+          onClick={onOpen}
+        >
+          {value}
+        </ValueTrigger>
       </dd>
     </>
   );
@@ -320,15 +525,17 @@ export function MultiSelectProperty({
   options,
   onSave,
   disabled,
+  hint,
 }: {
   label: string;
   value: readonly string[];
   options: readonly Option[];
   onSave: (next: string[]) => Promise<unknown>;
   disabled?: boolean;
+  hint?: ReactNode;
 }) {
   const { t } = useLocale();
-  const group = useContext(OpenEditor);
+  const closeUnchanged = useCloseUnchanged();
   const [draft, setDraft] = useState<string[] | null>(null);
   const key = (values: readonly string[]) =>
     [...values].sort((a, b) => a.localeCompare(b)).join(",");
@@ -339,22 +546,27 @@ export function MultiSelectProperty({
     .filter((option) => value.includes(option.value))
     .map((option) => option.label)
     .join(", ");
-  if (disabled) return <Property label={label}>{current}</Property>;
+  if (disabled)
+    return (
+      <Property label={label} hint={hint}>
+        {current}
+      </Property>
+    );
   return (
     <>
-      <Label>{label}</Label>
+      <Label hint={hint}>{label}</Label>
       <dd className="min-w-0">
         <MultiSelect
           plain
           className={VALUE_CONTROL}
           placeholder={t("notSet")}
-          aria-label={`${label}: ${current}`}
+          aria-label={`${label}: ${current || t("notSet")}`}
           options={[...options]}
           value={draft ?? [...value]}
           disabled={pending}
           onOpenChange={(next) => {
             if (!next) return;
-            group?.setOpen(null);
+            closeUnchanged();
             setDraft([...value]);
           }}
           onChange={setDraft}

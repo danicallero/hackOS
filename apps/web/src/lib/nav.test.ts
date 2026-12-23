@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { LANGS, translateMessage } from "./i18n";
@@ -410,8 +412,32 @@ describe("route stability (deep links, issue #187)", () => {
     for (const legacy of legacyHrefs) {
       expect(hrefs).toContain(legacy);
     }
-    expect(hrefs).not.toContain("/enterprises");
-    expect(hrefs).not.toContain("/challenges");
+    const own = WORKSPACES.flatMap((workspace) => workspace.items).map((item) => item.href);
+    expect(own).not.toContain("/enterprises");
+    expect(own).not.toContain("/challenges");
+  });
+
+  it("marks a sidebar entry on every page of the app", () => {
+    /** Pages that pass the reader on, or stand outside the sidebar's places. */
+    const UNMARKED: Record<string, string> = {
+      "/logistics": "sends each account to its own screen",
+      "/logistics/presence": "redirects to /users",
+      "/logistics/presence/[userId]": "redirects to the person's record",
+      "/logistics/rsvps": "redirects to /schedule",
+      "/sponsor-merch": "redirects to the portal",
+      "/onboarding": "first-run steps, before any place",
+    };
+    const app = resolve(process.cwd(), "src/app/(app)");
+    const routes = readdirSync(app, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith("/page.tsx"))
+      .map((file) => `/${file.replace(/\/page\.tsx$/, "").replace(/\([^)]+\)\//g, "")}`);
+    const places = [...PERSONAL_NAV, ...WORKSPACES.flatMap((workspace) => workspace.items)].flatMap(
+      (item) => [item.href, ...(item.activePaths ?? [])],
+    );
+    const unmarked = routes.filter(
+      (route) => !places.some((place) => route === place || route.startsWith(`${place}/`)),
+    );
+    expect(unmarked.sort()).toEqual(Object.keys(UNMARKED).sort());
   });
 
   it("has no duplicate hrefs across the personal area and workspaces", () => {

@@ -4,10 +4,10 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
@@ -116,7 +116,7 @@ export function ActivityExportPanel({
           ? undefined
           : (trigger ?? (
               <Button variant="outline">
-                <CalendarCheckIcon aria-hidden="true" />
+                <DownloadSimpleIcon aria-hidden="true" />
                 {t("export")}
               </Button>
             ))
@@ -126,7 +126,7 @@ export function ActivityExportPanel({
       footer={
         <Button
           onClick={() => void exportData()}
-          disabled={loading || exporting || selectedIds.length === 0}
+          disabled={loading || exporting}
           loading={exporting}
         >
           <DownloadSimpleIcon aria-hidden="true" />
@@ -135,22 +135,19 @@ export function ActivityExportPanel({
       }
     >
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={() => void load()} disabled={loading} loading={loading}>
+        <Button variant="outline" onClick={() => void load()} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
-          {t("refresh")}
+          {t("refreshActivities")}
         </Button>
       </div>
       <ExportSensitivityNote />
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>{t("activityExportFailed")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ContextualError title={t("activityExportFailed")} message={error} />}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="activity-export-selection">{t("selectActivitiesToExport")}</Label>
+          <Label htmlFor="activity-export-selection" required>
+            {t("selectActivitiesToExport")}
+          </Label>
           <div className="flex gap-1">
             <Button
               type="button"
@@ -166,12 +163,13 @@ export function ActivityExportPanel({
               onClick={() => setSelectedIds([])}
               disabled={loading || activities.length === 0}
             >
-              {t("clear")}
+              {t("clearSelection")}
             </Button>
           </div>
         </div>
         <MultiSelect
           id="activity-export-selection"
+          aria-required
           options={options}
           value={selectedIds}
           onChange={setSelectedIds}
@@ -181,7 +179,7 @@ export function ActivityExportPanel({
           emptyText={t("noActivitiesToExport")}
           aria-label={t("selectActivitiesToExport")}
         />
-        <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
+        <p className="type-meta" role="status" aria-live="polite">
           {t("activitiesSelected", { count: selectedIds.length })}
         </p>
       </div>

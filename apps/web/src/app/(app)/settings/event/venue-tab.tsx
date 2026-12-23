@@ -8,6 +8,7 @@ import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { Input } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
@@ -55,12 +56,12 @@ function VenuePreview({
   const hasPin = lat !== null && lon !== null;
 
   return (
-    <div className="rounded-surface border bg-card p-4">
+    <Surface>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-medium">{name || t("venueNameUnset")}</p>
+            <p className="type-row-title">{name || t("venueNameUnset")}</p>
             <p className="text-muted-foreground text-sm tabular-nums">
               {hasPin ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : t("venuePinUnset")}
             </p>
@@ -78,13 +79,13 @@ function VenuePreview({
           </a>
         )}
       </div>
-    </div>
+    </Surface>
   );
 }
 
 export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { form, save, discard, ready } = useConfigForm<Values>({
+  const { form, save, saveError, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: {
       venueName: "",
@@ -156,6 +157,7 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
       dirty={formState.isDirty}
+      error={saveError}
       onDiscard={discard}
     >
       <AnnotatedSection title={t("locationLabel")}>

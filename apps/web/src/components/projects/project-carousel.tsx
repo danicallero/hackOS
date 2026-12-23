@@ -35,7 +35,7 @@ export function ProjectCarousel({
     <div
       className={cn(
         "relative overflow-hidden rounded-frame",
-        fit === "contain" ? "bg-muted" : "bg-card shadow-overlay",
+        fit === "contain" ? "bg-muted" : "bg-card",
         className,
       )}
     >

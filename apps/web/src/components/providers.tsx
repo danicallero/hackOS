@@ -3,6 +3,7 @@
 import { IconContext } from "@phosphor-icons/react/dist/lib/context";
 import { usePathname } from "next/navigation";
 import { ThemeProvider } from "next-themes";
+import { ToastUndoLabel } from "@/components/common/toast-undo-label";
 import { UnsavedChangesProvider } from "@/components/common/unsaved-changes-provider";
 import { CookieNotice } from "@/components/layout/cookie-notice";
 import { MaintenanceGate } from "@/components/layout/maintenance-gate";
@@ -11,6 +12,9 @@ import { Toaster } from "@/components/ui/sileo";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LocaleProvider } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
+import { setUndoLabel } from "@/lib/toast";
+
+setUndoLabel(ToastUndoLabel);
 
 /**
  * H8/H55. There is no global reload on mutation: each page owns a scoped `useLiveQuery` (or

@@ -76,6 +76,7 @@ export function ScheduleItemEditors({
             if (!open) setDuplicatingItem(null);
           }}
           title={t("duplicateScheduleItem")}
+          submitLabel={t("scheduleDuplicateItem")}
           initial={scheduleDuplicateForm(duplicated, language, t)}
           initialSpeakers={duplicated.speakers}
           onSubmit={async (values, pendingOwners, rsvp) => {

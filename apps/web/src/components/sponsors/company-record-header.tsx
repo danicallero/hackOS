@@ -5,6 +5,7 @@ import { CompanyMark } from "@/components/common/company-mark";
 import { PageHeader } from "@/components/common/page-header";
 import { KeyFacts } from "@/components/common/record-layout";
 import { socialLinkText } from "@/lib/directory";
+import { useLocale } from "@/lib/i18n";
 
 /** Shared by the attendee and management pages so both show the same facts (H44, H73). */
 export function CompanyRecordHeader({
@@ -34,6 +35,7 @@ export function CompanyRecordHeader({
   secondaryActions?: React.ReactNode;
   headingLevel?: 1 | 2;
 }) {
+  const { t } = useLocale();
   const keyFacts = <KeyFacts>{facts}</KeyFacts>;
   const hasFacts = facts.some(Boolean);
   const hasMetadata = hasFacts;
@@ -55,23 +57,20 @@ export function CompanyRecordHeader({
         title={company.name}
         headingLevel={headingLevel}
         reserveNavigation={headingLevel === 1}
-        state={
-          (company.website || state) && (
-            <div className="flex min-w-0 flex-col items-start gap-1 text-sm">
-              {company.website && (
-                <a
-                  href={company.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-w-0 max-w-full items-center gap-1 hover:text-foreground hover:underline"
-                >
-                  <span className="truncate">{socialLinkText(company.website)}</span>
-                  <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                </a>
-              )}
-              {state}
-            </div>
-          )
+        state={state}
+        meta={
+          company.website ? (
+            <a
+              href={company.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 text-sm hover:text-foreground hover:underline"
+            >
+              <span className="truncate">{socialLinkText(company.website)}</span>
+              <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="sr-only"> {t("opensInNewTab")}</span>
+            </a>
+          ) : undefined
         }
         primaryAction={primaryAction}
         secondaryActions={secondaryActions}

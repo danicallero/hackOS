@@ -20,22 +20,22 @@ export function projectLinkAnswers(project: NativeProject, language: Language) {
 
 export function ProjectLinks({ links }: { links: { label: string; href: string }[] }) {
   return (
-    <ul>
+    <ul className="divide-y divide-border">
       {links.map(({ label, href }) => {
         const host = new URL(href).hostname.replace(/^www\./, "");
         const Icon = host === "github.com" ? GithubLogoIcon : LinkIcon;
         return (
-          <li key={href}>
+          <li key={href} className="list-row">
             <a
               href={href}
               target="_blank"
               rel="noreferrer"
-              className="row-link group flex min-h-12 items-center gap-3 py-2 text-sm"
+              className="row-target group flex min-h-12 items-center gap-3 py-2 text-sm"
             >
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium wrap-anywhere">{label}</span>
-                <span className="block truncate text-meta text-muted-foreground">{host}</span>
+                <span className="type-meta block truncate">{host}</span>
               </span>
               <ArrowSquareOutIcon
                 aria-hidden="true"

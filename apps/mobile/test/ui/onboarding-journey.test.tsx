@@ -468,12 +468,12 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("No nuts")).toBeTruthy();
-    expect(screen.queryByText(/contact a staff member/)).toBeNull();
+    expect(screen.queryByText(/contact the organization/)).toBeNull();
     await fireEvent.press(screen.getByLabelText("Change"));
     expect((await screen.findByLabelText("Dietary notes")).props.value).toBe("No nuts");
   });
 
-  it("sends locked food details to the staff instead of offering a change", async () => {
+  it("sends locked food details to the organization instead of offering a change", async () => {
     mockMe = {
       foodIntolerances: [],
       dietaryLocked: true,
@@ -483,7 +483,7 @@ describe("OnboardingJourneyScreen", () => {
     onlyOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText(/contact a staff member/)).toBeTruthy();
+    expect(await screen.findByText(/contact the organization/)).toBeTruthy();
     expect(screen.queryByLabelText("Change")).toBeNull();
   });
 

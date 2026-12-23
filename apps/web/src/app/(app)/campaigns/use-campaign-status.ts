@@ -7,8 +7,6 @@ import { campaignsApi, storeCampaign } from "@/lib/campaigns";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-const UNDO_MS = 6_000;
-
 /** docs/ui-standard.md §4: reversible, so it runs at once and offers Undo. */
 export function useCampaignStatus(onChanged?: () => void) {
   const { t } = useLocale();
@@ -25,11 +23,7 @@ export function useCampaignStatus(onChanged?: () => void) {
       toast.success(t(archiving ? "campaignWasArchived" : "campaignWasRestored"), {
         compactTitle: action,
         ...(undoable && {
-          duration: UNDO_MS,
-          action: {
-            label: t("undo"),
-            onClick: () => void change(changed, archiving ? "active" : "archived", false),
-          },
+          undo: () => void change(changed, archiving ? "active" : "archived", false),
         }),
       });
     } catch (err) {

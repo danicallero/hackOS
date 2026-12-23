@@ -327,6 +327,73 @@ describe("answers", () => {
   });
 });
 
+describe("staff read of one person's RSVPs (#933)", () => {
+  const read = (reader: number, target: number, path: "rsvps" | "meal-plan") =>
+    app.inject({ method: "GET", url: `/api/users/${target}/${path}`, headers: asUser(reader) });
+
+  it("gives meal-plans:manage and users:read the same meals and activities, unsure included", async () => {
+    const target = await person("sponsor");
+    const meal = await activity({ kinds: ["sponsor"] });
+    const visit = await activity({ category: "talk", startsInHours: 80, kinds: ["sponsor"] });
+    const unanswered = await activity({ startsInHours: 90, kinds: ["sponsor"] });
+    await putAnswers(target, [
+      { activityId: meal, answer: "no" },
+      { activityId: visit, answer: "unsure" },
+    ]);
+    const manager = await createUserWithCapabilities([CAPABILITIES.MEAL_PLANS_MANAGE]);
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+
+    const managed = await read(manager, target, "rsvps");
+    expect(managed.statusCode).toBe(200);
+    expect(
+      managed
+        .json()
+        .items.map((i: { activityId: number; answer: string | null; isMeal: boolean }) => [
+          i.activityId,
+          i.answer,
+          i.isMeal,
+        ]),
+    ).toEqual([
+      [meal, "no", true],
+      [visit, "unsure", false],
+      [unanswered, null, true],
+    ]);
+
+    const plan = await read(reader, target, "meal-plan");
+    expect(plan.statusCode).toBe(200);
+    expect(plan.json().rsvps).toEqual(managed.json().items);
+    expect(plan.json().meals).toHaveLength(2);
+    expect((await read(reader, target, "rsvps")).statusCode).toBe(403);
+  });
+
+  it("names the items in the reader's language, also after a correction", async () => {
+    const target = await person("mentor");
+    const visit = await activity({ category: "talk", kinds: ["mentor"] });
+    const manager = await createUserWithCapabilities([
+      CAPABILITIES.MEAL_PLANS_MANAGE,
+      CAPABILITIES.USERS_READ,
+    ]);
+    const pool = await db();
+    await pool.query(
+      `UPDATE activity_rsvp_settings SET name_i18n = '{"es": "Visita", "en": "Visit"}' WHERE activity_id = $1`,
+      [visit],
+    );
+    await pool.query(`UPDATE users SET language = 'en' WHERE id = $1`, [target]);
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [manager]);
+
+    expect((await read(manager, target, "rsvps")).json().items[0].name).toBe("Visita");
+    expect((await read(manager, target, "meal-plan")).json().rsvps[0].name).toBe("Visita");
+    const saved = await app.inject({
+      method: "PUT",
+      url: `/api/users/${target}/rsvps`,
+      headers: asUser(manager),
+      payload: { answers: [{ activityId: visit, answer: "yes" }] },
+    });
+    expect(saved.json().items[0]).toMatchObject({ name: "Visita", answer: "yes" });
+    expect((await getItems(target))[0]?.name).toBe("Visit");
+  });
+});
+
 describe("removed option concept", () => {
   it("no longer exposes options on items or summaries and rejects them in settings", async () => {
     const organizer = await createUserWithCapabilities([

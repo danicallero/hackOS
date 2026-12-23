@@ -118,7 +118,7 @@ export function ReturnToDraftItems({
         {RETURN_VARIANTS.map(([key, allowLate, autoAccept]) => (
           <DropdownMenuItem
             key={key}
-            className="whitespace-normal leading-snug"
+            className="whitespace-normal"
             onSelect={() => onChoose(allowLate, autoAccept)}
           >
             {t(key)}
