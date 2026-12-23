@@ -100,7 +100,7 @@ describe("shouldPresentOnboarding", () => {
     expect(shouldPresentOnboarding(ready)).toBe(true);
     markOnboardingHandled(1);
     expect(shouldPresentOnboarding(ready)).toBe(false);
-    notifySignOut();
+    void notifySignOut();
     expect(shouldPresentOnboarding(ready)).toBe(true);
   });
 

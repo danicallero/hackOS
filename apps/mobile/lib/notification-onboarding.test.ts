@@ -47,7 +47,7 @@ describe("shouldPresentNotificationOnboarding", () => {
     expect(shouldPresentNotificationOnboarding(ready)).toBe(true);
     markNotificationOnboardingHandled(1);
     expect(shouldPresentNotificationOnboarding(ready)).toBe(false);
-    notifySignOut();
+    void notifySignOut();
     expect(shouldPresentNotificationOnboarding(ready)).toBe(true);
   });
 

@@ -340,8 +340,12 @@ function listWidth(file) {
 // /design-system, Principles, "Each thing once". Compares the English text, so two keys with the
 // same words count as one.
 const webCopy = JSON.parse(readFileSync("packages/shared/locales/en/web.json", "utf8"));
-const wordsOf = (key) =>
-  typeof webCopy[key] === "string" ? webCopy[key].replace(/[\s:.]+$/, "").toLowerCase() : null;
+const wordsOf = (key) => {
+  const text = webCopy[key];
+  if (typeof text !== "string") return null;
+  const lastWordCharacter = text.split("").findLastIndex((character) => !/[\s:.]/.test(character));
+  return text.slice(0, lastWordCharacter + 1).toLowerCase();
+};
 const titledTag =
   /^(?:PageSection|EditorSection|AnnotatedSection|LimitedSection|LaneSection|PageHeader)$/;
 const drawsViews = /<(?:UnderlineNav|SettingsNav|SettingsLayout)\b/;

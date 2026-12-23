@@ -53,7 +53,7 @@ export function EditionsTab() {
   /** Lifecycle changes alter what every screen shows. */
   async function afterChange() {
     invalidateAllServerState();
-    reload();
+    void reload();
     await refresh();
   }
 

@@ -54,7 +54,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
     const controller = new AbortController();
     let url: string | null = null;
     setState({ status: "loading" });
-    (async () => {
+    void (async () => {
       try {
         const res = await fetch(apiAssetUrl(path), {
           credentials: "include",

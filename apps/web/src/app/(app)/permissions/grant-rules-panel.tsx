@@ -199,7 +199,7 @@ export function GrantRulesPanel({
       if (affectedRole !== roleId) invalidateServerState(grantRulesKey(affectedRole));
     }
     if (roleId !== undefined) invalidateServerState(grantRulesKey());
-    rulesResource.reload();
+    void rulesResource.reload();
   }
 
   const assignableRoles = roles.filter((r) => !r.isProtected);

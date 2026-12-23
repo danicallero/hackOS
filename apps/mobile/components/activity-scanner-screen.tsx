@@ -195,7 +195,7 @@ export function ActivityScannerScreen({
   const peopleRead = useRead(listScannerPeople, setPeople);
   const loadPeople = peopleRead.retry;
   useEffect(() => {
-    if (lastSync) loadPeople();
+    if (lastSync) void loadPeople();
   }, [lastSync, loadPeople]);
   const roster = syncState.serverSnapshot?.people ?? people;
   const inside =
@@ -215,10 +215,10 @@ export function ActivityScannerScreen({
     [],
   );
   useEffect(() => {
-    if (focused) loadInside();
+    if (focused) void loadInside();
   }, [focused, loadInside]);
   useEffect(() => {
-    if (lastSync) loadInside();
+    if (lastSync) void loadInside();
   }, [lastSync, loadInside]);
   useEffect(
     () => startLogisticsEventStream({ identityKey: me?.id, onResync: loadInside }),

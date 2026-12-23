@@ -186,7 +186,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       await notificationsApi.markInboxRead(item.id);
       held.hold({ ...item, read_at: new Date().toISOString() });
       notifyNotificationsRead();
-      refetch();
+      void refetch();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMarkRead")), t("toastMarkRead"));
     }
@@ -211,7 +211,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       notifyNotificationsRead();
       held.release(item.id);
       setDeleting(null);
-      refetch();
+      void refetch();
     } catch (err) {
       const message = apiErrorText(err, t, t("couldNotDeleteNotification"));
       setDeleteError(message);

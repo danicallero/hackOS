@@ -62,7 +62,7 @@ export function GithubLink({
     try {
       await action();
       if (success) toast.success(success, { compactTitle: "GitHub" });
-      status.reload();
+      void status.reload();
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotLoadProject")));
     } finally {
@@ -110,7 +110,7 @@ export function GithubLink({
                 run(async () => {
                   await api.delete(base);
                   // The App stays installed: re-read what it can access instead of reusing a stale list.
-                  repos.reload();
+                  void repos.reload();
                 }, t("githubRepoUnlinked"))
               }
             >

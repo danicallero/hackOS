@@ -183,12 +183,12 @@ export function GeneralScannerScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadRoleStats();
+      void loadRoleStats();
       return undefined;
     }, [loadRoleStats]),
   );
   useEffect(() => {
-    if (sync.lastSync) loadRoleStats();
+    if (sync.lastSync) void loadRoleStats();
   }, [loadRoleStats, sync.lastSync]);
   // Any device's accreditation/presence/activity scan pushes here, so the
   // tiles update within a second of another operator's scan instead of

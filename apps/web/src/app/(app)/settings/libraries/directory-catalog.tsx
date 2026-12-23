@@ -65,7 +65,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   });
   function drop(id: number) {
     held.release(id);
-    load();
+    void load();
   }
   const merge = useLibraryMerge(
     path,
@@ -110,7 +110,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       await api.post(path, values);
       toast.success(t(copy.added), { compactTitle: t(copy.saveTitle) });
       setCreating(false);
-      load();
+      void load();
     } catch (error) {
       toast.error(apiErrorText(error, t, t(copy.couldNotSave)), t(copy.saveTitle));
     }

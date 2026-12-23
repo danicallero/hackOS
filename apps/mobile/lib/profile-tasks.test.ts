@@ -37,7 +37,7 @@ describe("shouldPresentProfileTasks", () => {
     expect(shouldPresentProfileTasks(ready)).toBe(true);
     markProfileTasksHandled(1);
     expect(shouldPresentProfileTasks(ready)).toBe(false);
-    notifySignOut();
+    void notifySignOut();
     expect(shouldPresentProfileTasks(ready)).toBe(true);
   });
 
