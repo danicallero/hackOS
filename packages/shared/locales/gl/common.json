@@ -1,5 +1,5 @@
 {
-  "apiError_degree_in_use": "Este grao úsase en solicitudes. Consolídao noutro grao antes de eliminalo.",
+  "apiError_degree_in_use": "Este grao úsase en solicitudes. Fusiónao con outro antes de eliminalo.",
   "signOut": "Pechar sesión",
   "forgotPassword": "Esqueciches o contrasinal?",
   "checkEmail": "Revisa o teu correo",
@@ -140,7 +140,7 @@
   "apiError_help_request_not_claimable": "Non podes atender a túa propia solicitude.",
   "apiError_help_request_not_claimer": "Só quen atendeu esta solicitude pode liberala.",
   "apiError_help_request_not_claimed": "Só se pode marcar como resolta unha solicitude xa atendida.",
-  "apiError_topic_name_taken": "Xa existe unha categoría con este nome. Combínaas.",
+  "apiError_topic_name_taken": "Xa existe unha categoría con este nome. Fusiónaas.",
   "apiError_topic_reserved": "Outro xa está dispoñible en todas as solicitudes.",
   "apiError_topic_unknown": "Unha das categorías xa non existe. Recarga e téntao de novo.",
   "apiError_availability_overlap": "Os intervalos de dispoñibilidade non poden solaparse.",
@@ -192,5 +192,7 @@
   "translateAgain": "Volver traducir",
   "translationReplaces": "Substitúe a",
   "translationOriginal": "{language}, orixinal",
-  "couldNotApproveTranslation": "Non se puido aprobar a tradución."
+  "couldNotApproveTranslation": "Non se puido aprobar a tradución.",
+  "apiError_library_value_not_found": "Un destes valores xa non existe.",
+  "apiError_library_merge_target_selected": "Escolle un valor para conservar e polo menos outro para fusionar con el."
 }

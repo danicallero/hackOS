@@ -70,5 +70,6 @@ row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merg
 delete are in the row menu; only dietary restrictions, with three languages, open an editor.
 `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
-with the owning manager: universities/degrees query the API, dietary restrictions
-filter the loaded trilingual catalog.
+with the owning manager over the loaded catalog. Catalogs whose values merge
+(universities, degrees, categories) pass `selection` from `useLibraryMerge` and open the
+shared `MergeDialog` ([merging values](../form-libraries.md#merging-values)).

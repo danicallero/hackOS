@@ -12,8 +12,8 @@ vi.mock("@/hooks/use-server-resource", () => ({
   useServerResource: () => ({
     data: {
       items: [
-        { id: 1, name: "React" },
-        { id: 2, name: "Rust" },
+        { id: 1, name: "React", usage: 1 },
+        { id: 2, name: "Rust", usage: 5 },
       ],
     },
     reload: () => {},
@@ -40,14 +40,10 @@ afterEach(() => {
 const press = (role: string, name: string) =>
   act(async () => userEvent.click(getByRole(host, role, { name })));
 
-it("says what stops a save and a merge, and keeps both reasons in view (H16)", async () => {
+it("says what stops a save and keeps the reason in view (H16)", async () => {
   const name = getByRole(host, "textbox", { name: "libraryRename: React" });
   await act(async () => userEvent.clear(name));
   await press("button", "saveLibrary");
-  expect(name.getAttribute("aria-invalid")).toBe("true");
-  await press("checkbox", "librarySelect: Rust");
-  await press("button", "mergeLibraryValues");
-  expect(host.textContent).toContain("mergeLibraryTargetMissing");
   expect(name.getAttribute("aria-invalid")).toBe("true");
   expect(api.post).not.toHaveBeenCalled();
 
@@ -56,7 +52,18 @@ it("says what stops a save and a merge, and keeps both reasons in view (H16)", a
   await press("button", "saveLibrary");
   expect(api.post).toHaveBeenCalledWith("/manage", {
     renames: [{ id: 1, name: "Preact" }],
-    deleteIds: [],
   });
   expect(queryByRole(host, "alert")).toBeNull();
+});
+
+it("merges the picked values and keeps an unsaved name of the one that stays (H16)", async () => {
+  const name = getByRole(host, "textbox", { name: "libraryRename: Rust" });
+  await act(async () => userEvent.type(name, "lang"));
+  await press("checkbox", "librarySelect: React");
+  await press("checkbox", "librarySelect: Rust");
+  await press("button", "mergeAction");
+  const dialog = getByRole(document.body, "alertdialog");
+  await act(async () => userEvent.click(getByRole(dialog, "button", { name: "mergeAction" })));
+  expect(api.post).toHaveBeenCalledWith("/manage", { merge: { sourceIds: [1], targetId: 2 } });
+  expect((name as HTMLInputElement).value).toBe("Rustlang");
 });

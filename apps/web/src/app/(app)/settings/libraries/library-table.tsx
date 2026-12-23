@@ -10,6 +10,12 @@ import type { RowAction } from "@/components/common/row-actions";
 import type { Translate } from "@/lib/i18n";
 
 const GRID = "library";
+const PAGE_SIZE = 50;
+
+export interface LibrarySelection {
+  ids: Set<string>;
+  onChange: (ids: Set<string>) => void;
+}
 
 export function libraryNameColumn<T extends { id: number; name: string }>(
   t: Translate,
@@ -67,6 +73,7 @@ export function LibraryTable<T extends { id: number }>({
   rowActions,
   renderMobileRow,
   appendRow,
+  selection,
 }: {
   columns: Column<T>[];
   label: string;
@@ -83,6 +90,8 @@ export function LibraryTable<T extends { id: number }>({
   rowActions: (row: T) => RowAction[];
   renderMobileRow?: (row: T) => React.ReactNode;
   appendRow?: React.ReactNode;
+  /** Values that merge: rows can be picked, and their actions sit in "⋯". */
+  selection?: LibrarySelection;
 }) {
   return (
     <DataTable
@@ -90,18 +99,24 @@ export function LibraryTable<T extends { id: number }>({
       grid={GRID}
       appendRow={appendRow}
       tableClassName="min-w-[20rem]"
+      selectable={Boolean(selection)}
+      selectedIds={selection?.ids}
+      onSelectionChange={selection?.onChange}
+      rowName={getName}
       columns={columns}
       data={entries}
       getRowId={(row) => String(row.id)}
       loading={loading}
+      pageSize={PAGE_SIZE}
       filteredEmpty={{ active: search.trim().length > 0, onClear: onClearSearch }}
       error={error ? { title: errorTitle, cause: error, onRetry } : undefined}
       empty={{ title: emptyTitle, art: "folder" }}
       rowControl={{
-        width: EDITABLE_ROW_ACTIONS_WIDTH,
+        // The new row keeps its Save and Discard in this column.
+        width: !selection ? EDITABLE_ROW_ACTIONS_WIDTH : appendRow ? "w-20" : "w-12",
         cell: (row) => (
           <EditableRowActions
-            icons
+            icons={!selection}
             grid={GRID}
             name={getName(row)}
             onEdit={onEdit && (() => onEdit(row))}

@@ -134,7 +134,15 @@ export const MODAL_DOC: ComponentDoc = {
 export const ALERT_MODAL_DOC: ComponentDoc = {
   purpose: "dsDocAlertModalPurpose",
   usage: "dsDocAlertModalUsage",
-  related: ["messages", "button", "inline-confirm", "modal", "side-panel-editor", "toast"],
+  related: [
+    "messages",
+    "button",
+    "inline-confirm",
+    "merge-dialog",
+    "modal",
+    "side-panel-editor",
+    "toast",
+  ],
   accessibility: "dsDocAlertModalA11y",
   preview: (
     <Preview>

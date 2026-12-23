@@ -95,7 +95,7 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
 `KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`,
-`InlineConfirm` (the confirmation for an action started inside a dialog or
+`MergeDialog` (the one way to merge library values), `InlineConfirm` (the confirmation for an action started inside a dialog or
 side panel), `Alert` (inline
 notice; one neutral surface, only the circled icon takes the colour of the variant, never
 hand-roll a notice box), `ContextualError` (beside content or after an action),
