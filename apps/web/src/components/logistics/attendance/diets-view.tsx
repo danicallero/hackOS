@@ -180,6 +180,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
   ];
   return (
     <DataTable
+      label={t("dietaryRestrictions")}
       grid="diet"
       columns={columns}
       data={people}

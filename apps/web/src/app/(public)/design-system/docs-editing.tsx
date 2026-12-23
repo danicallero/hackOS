@@ -39,10 +39,24 @@ const [ADA] = people;
 const savingTime = () => new Promise((resolve) => setTimeout(resolve, 400));
 
 type TextCellProps = Partial<
-  Pick<React.ComponentProps<typeof InlineTextCell>, "multiline" | "maxLength">
-> & { grid: string; field: MessageKey; values: readonly string[]; fails?: boolean };
+  Pick<React.ComponentProps<typeof InlineTextCell>, "multiline" | "maxLength" | "required">
+> & {
+  grid: string;
+  field: MessageKey;
+  values: readonly string[];
+  fails?: boolean;
+  /** Puts the old value back over a blank one. */
+  restoresBlank?: boolean;
+};
 
-function InlineTextDemo({ grid, field, values, fails = false, ...cell }: TextCellProps) {
+function InlineTextDemo({
+  grid,
+  field,
+  values,
+  fails = false,
+  restoresBlank = false,
+  ...cell
+}: TextCellProps) {
   const { t } = useLocale();
   const [texts, setTexts] = useState([...values]);
   return (
@@ -64,6 +78,7 @@ function InlineTextDemo({ grid, field, values, fails = false, ...cell }: TextCel
                 grid={grid}
                 fieldLabel={t(field)}
                 value={texts[index]}
+                parse={restoresBlank ? (draft) => draft.trim() || texts[index] : undefined}
                 placeholder={t("notSet")}
                 errorMessage={t("designSystemSampleSaveError")}
                 errorTitle={t(field)}
@@ -362,10 +377,21 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("value", "string", "dsPropInlineTextValue"),
-    requiredProp("onSave", "(next: string) => Promise<boolean | undefined>", "dsPropInlineSave"),
+    requiredProp(
+      "onSave",
+      "(next: string) => Promise<boolean | undefined | { error: string } | { undo: () => Promise<unknown> }>",
+      "dsPropInlineTextSave",
+    ),
     ...inlineCellProps,
+    booleanProp("required", "dsPropInlineRequired"),
+    prop("parse", "(draft: string) => string | null", "dsPropInlineParse"),
+    prop("invalidMessage", "string", "dsPropInlineInvalidMessage"),
     prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
+    prop("inputPlaceholder", "string", "dsPropInlineInputPlaceholder"),
+    prop("inputMode", "string", "dsPropInlineInputMode"),
+    prop("minWidth", "string", "dsPropInlineMinWidth", '"12rem"'),
     booleanProp("multiline", "dsPropInlineMultiline"),
+    booleanProp("framed", "dsPropInlineFramed"),
     prop("maxLength", "number", "dsPropInlineMaxLength"),
     prop("className", "string", "dsPropClassName"),
   ],
@@ -378,6 +404,32 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
       dont: {
         text: "dsDocInlineTextDont1",
         demo: <LongTextDemo grid="ds-inline-dont" multiline={false} />,
+      },
+    },
+    {
+      rule: "dsRuleInlineRequired",
+      why: "dsRuleInlineRequiredWhy",
+      do: {
+        text: "dsRuleInlineRequiredDo",
+        demo: (
+          <InlineTextDemo
+            required
+            grid="ds-inline-blank-do"
+            field="name"
+            values={NAMES.slice(0, 1)}
+          />
+        ),
+      },
+      dont: {
+        text: "dsRuleInlineRequiredDont",
+        demo: (
+          <InlineTextDemo
+            restoresBlank
+            grid="ds-inline-blank-dont"
+            field="name"
+            values={NAMES.slice(0, 1)}
+          />
+        ),
       },
     },
   ],
@@ -455,6 +507,37 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
   related: ["inline-text-cell", "select", "editable-row-actions", "data-table", "sponsor-sheet"],
 };
 
+function RowOfPencils({ named }: { named: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ul className="w-full space-y-1 text-sm">
+      {people.slice(0, 2).map((person) => {
+        const name = named ? person.name : "";
+        return (
+          <li key={person.id} className="flex flex-wrap items-center gap-x-2">
+            <span>{person.name}</span>
+            <span className="ms-auto type-meta">{t("editRowAria", { name })}</span>
+            <EditableRowActions
+              grid={`ds-row-names-${named}`}
+              name={name}
+              actions={[]}
+              href={designSystemHref("record")}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function RowActionsSample(props: React.ComponentProps<typeof RowActionsDemo>) {
+  return (
+    <div className="w-full">
+      <RowActionsDemo {...props} />
+    </div>
+  );
+}
+
 export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
   purpose: "dsDocEditableActionsPurpose",
   usage: "dsDocEditableActionsUsage",
@@ -464,22 +547,21 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
       <RowActionsDemo grid="ds-row-menu" />
     </Preview>
   ),
+  playground: ({ icons }) => <RowActionsSample grid="ds-row-playground" icons={icons === true} />,
   variantNotes: [
-    { label: "onEdit, href", text: "dsDocEditableActionsEdit" },
-    { label: "icons", text: "dsDocEditableActionsIcons" },
+    {
+      label: "href",
+      title: "dsVariantRowActionsHref",
+      text: "dsDocEditableActionsEdit",
+      demo: <RowActionsSample grid="ds-row-link" opens />,
+    },
+    {
+      label: "icons",
+      title: "dsVariantRowActionsIcons",
+      text: "dsDocEditableActionsIcons",
+      demo: <RowActionsSample grid="ds-row-icons" icons />,
+    },
   ],
-  variants: (
-    <Preview className="block space-y-8">
-      <div className="space-y-2">
-        <p className="type-meta">href</p>
-        <RowActionsDemo grid="ds-row-link" opens />
-      </div>
-      <div className="space-y-2">
-        <p className="type-meta">icons</p>
-        <RowActionsDemo grid="ds-row-icons" icons />
-      </div>
-    </Preview>
-  ),
   props: [
     requiredProp("grid", "string", "dsPropInlineGrid"),
     requiredProp("name", "string", "dsPropEditableActionsName"),
@@ -489,7 +571,12 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     booleanProp("icons", "dsPropEditableActionsIcons"),
   ],
   guidelines: [
-    { do: { text: "dsDocEditableActionsDo1" }, dont: { text: "dsDocEditableActionsDont1" } },
+    {
+      rule: "dsRuleRowActionsName",
+      why: "dsRuleRowActionsNameWhy",
+      do: { text: "dsDocEditableActionsDo1", demo: <RowOfPencils named /> },
+      dont: { text: "dsDocEditableActionsDont1", demo: <RowOfPencils named={false} /> },
+    },
   ],
   related: ["row-actions", "inline-text-cell", "inline-select-cell", "data-table", "icon-button"],
 };
@@ -618,6 +705,38 @@ function CompactPropertyListDemo() {
   );
 }
 
+/** Without `glyphs`, the same values with nothing that says which ones can be changed. */
+function EditableValues({ glyphs = true }: { glyphs?: boolean }) {
+  const { t } = useLocale();
+  const [role, setRole] = useState<string | null>(ADA.role);
+  const [notes, setNotes] = useState<string | null>(t("designSystemSampleSentence"));
+  const roleLabel = role && t(SAMPLE_ROLE_LABELS[role]);
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} fold={false} className="w-full">
+      {glyphs ? (
+        <SelectProperty
+          label={t("colRole")}
+          value={role}
+          options={ROLES.map((value) => ({ value, label: t(SAMPLE_ROLE_LABELS[value]) }))}
+          onSave={async (next) => setRole(next)}
+        />
+      ) : (
+        <Property label={t("colRole")}>{roleLabel}</Property>
+      )}
+      {glyphs ? (
+        <TextProperty
+          label={t("staffNotesLabel")}
+          value={notes}
+          onSave={async (next) => setNotes(next)}
+        />
+      ) : (
+        <Property label={t("staffNotesLabel")}>{notes}</Property>
+      )}
+      <Property label={t("email")}>{ADA.email}</Property>
+    </PropertyList>
+  );
+}
+
 export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
@@ -661,6 +780,10 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       ...booleanProp("TextProperty multiline", "dsPropPropertyListMultiline"),
       fixed: true,
     },
+    {
+      ...booleanProp("TextProperty required", "dsPropTextFormRequired"),
+      fixed: true,
+    },
     prop("TextProperty maxLength", "number", "dsPropInlineMaxLength"),
     {
       name: "TextProperty disabled",
@@ -698,6 +821,23 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     },
   ],
   guidelines: [
+    {
+      rule: "dsRulePropertyGlyph",
+      why: "dsRulePropertyGlyphWhy",
+      do: { text: "dsRulePropertyGlyphDo", demo: <EditableValues /> },
+      dont: { text: "dsRulePropertyGlyphDont", demo: <EditableValues glyphs={false} /> },
+    },
+    {
+      rule: "dsRulePropertyDraft",
+      why: "dsRulePropertyDraftWhy",
+      do: { text: "dsRulePropertyDraftDo", demo: <EditableValues /> },
+      dont: { text: "dsRulePropertyDraftDont" },
+    },
+    {
+      rule: "dsRulePropertyAlone",
+      do: { text: "dsRulePropertyAloneDo" },
+      dont: { text: "dsRulePropertyAloneDont" },
+    },
     {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },
       dont: { text: "dsDocPropertyListDont1", demo: <BlankProperty dash /> },

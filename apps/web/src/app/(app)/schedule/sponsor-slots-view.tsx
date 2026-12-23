@@ -205,14 +205,14 @@ export function SponsorScheduleTab({
                     )}
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     disabled={busy}
                     onClick={() => {
                       if (slot) setOpen({ kind: "cancel", slot });
                       else if (activity) setOpen({ kind: "delete", activity });
                     }}
                   >
-                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                    {t(slot ? "sponsorCancelBooking" : "deleteTalk")}
                   </Button>
                 </>
               );
@@ -305,14 +305,14 @@ export function SponsorScheduleTab({
           })}
           description={t("sponsorDeleteTalkDesc")}
           cancelLabel={t("cancel")}
-          confirmLabel={t("deleteAction")}
+          confirmLabel={t("deleteTalk")}
           destructive
           pending={busy}
           onConfirm={() =>
             void confirm(
               () => sponsorSlotsApi.deleteActivity(enterpriseId, deleting.activity.id),
               t("couldNotDeleteTalk"),
-              t("deleteAction"),
+              t("deleteTalk"),
             )
           }
         />

@@ -85,13 +85,6 @@
     @apply shadow-floating;
   }
 
-  .button-secondary {
-    --button-background: var(--muted);
-    --button-foreground: var(--foreground);
-    --button-hover: var(--button-secondary-hover);
-    --button-pressed: var(--button-secondary-pressed);
-  }
-
   .button-outline {
     --button-background: var(--background);
     --button-border: var(--input);
@@ -102,6 +95,32 @@
     --button-foreground: var(--primary-foreground);
     --button-hover: var(--button-destructive-hover);
     --button-pressed: var(--button-destructive-pressed);
+  }
+
+  .button-warning {
+    --button-background: var(--button-warning);
+    --button-foreground: var(--button-warning-foreground);
+    --button-hover: var(--button-warning-hover);
+    --button-pressed: var(--button-warning-pressed);
+  }
+
+  /* One look for on, chosen and open, so no caller swaps the variant to say it. */
+  .button:not([data-selected-look="none"]):is(
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-expanded="true"]
+  ):is(.button-outline, .button-ghost) {
+    --button-background: var(--button-selected);
+    --button-hover: var(--button-selected-hover);
+    --button-pressed: var(--button-selected-hover);
+  }
+
+  .button-outline:not([data-selected-look="none"]):is(
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-expanded="true"]
+  ) {
+    --button-border: var(--primary);
   }
 
   .button-link {

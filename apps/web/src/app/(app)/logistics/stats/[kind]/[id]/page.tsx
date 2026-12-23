@@ -102,7 +102,7 @@ export default function ActivityStatisticsPage() {
       <PageHeader
         context={<BackLink href={back.href} label={back.label} />}
         title={row?.name ?? t("columnActivity")}
-        state={
+        meta={
           stats.data && (
             <StatusBadge tone={stats.error ? "danger" : stats.connected ? "success" : "warning"}>
               {t(

@@ -5,9 +5,10 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -96,16 +97,18 @@ export function MealPlanSection({ userId }: { userId: number }) {
                   {formatEventDate(meal.startsAt, language, "dateTime")}
                 </span>
               </label>
-              {!(meal.activityId in draft) && meal.attending === null ? (
-                <StatusBadge tone="neutral">{t("columnUnanswered")}</StatusBadge>
-              ) : null}
-              {meal.locked ? <StatusBadge tone="neutral">{t("mealPlanClosed")}</StatusBadge> : null}
+              <RowStatus>
+                {!(meal.activityId in draft) && meal.attending === null ? (
+                  <StatusBadge>{t("columnUnanswered")}</StatusBadge>
+                ) : null}
+                {meal.locked ? <StatusBadge>{t("mealPlanClosed")}</StatusBadge> : null}
+              </RowStatus>
             </li>
           );
         })}
       </ul>
       {canManage && (
-        <div className="flex justify-end pt-3">
+        <ActionGroup className="pt-3">
           <Button
             variant="outline"
             onClick={() => void save()}
@@ -114,7 +117,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
           >
             {t("saveChanges")}
           </Button>
-        </div>
+        </ActionGroup>
       )}
     </PageSection>
   );

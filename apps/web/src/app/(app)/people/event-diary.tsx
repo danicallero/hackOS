@@ -178,6 +178,7 @@ function DiaryPage() {
       )}
       {stale && <StaleDataNotice onRetry={load} />}
       <DataTable
+        label={t("diaryPeopleTab")}
         columns={columns}
         data={rows}
         getRowId={(row) => row.key}

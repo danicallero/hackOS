@@ -7,8 +7,10 @@ import { useFocusRestore } from "@/components/ui/use-focus-restore"
 import { cn } from "@/lib/utils"
 import {
   closestMatches,
+  type DismissGuard,
   fadingScrimClass,
   OverlayClose,
+  useDismissGuard,
   useOutsideGuard,
 } from "@/components/ui/overlay-guard"
 
@@ -51,12 +53,17 @@ function SheetContent({
   onFocusOutside,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  pending,
+  dirty,
+  onInput,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "right" | "left"
   showCloseButton?: boolean
-}) {
+} & DismissGuard) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
+  const dismiss = useDismissGuard({ pending, dirty, onInput, onEscapeKeyDown })
   // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking it
   // must not ask to dismiss again.
   const outsideGuard = useOutsideGuard({
@@ -65,6 +72,7 @@ function SheetContent({
         target,
         "[data-sileo-viewport], [data-hackos-toast-close], [data-slot=alert-dialog-content]",
       ),
+    keepOpen: dismiss.keepOpen,
     onInteractOutside,
     onPointerDownOutside,
     onFocusOutside,
@@ -82,6 +90,7 @@ function SheetContent({
             "inset-y-0 left-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:inset-y-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           className
         )}
+        {...dismiss.contentProps}
         {...outsideGuard}
         {...focusRestore}
         {...props}
@@ -91,7 +100,7 @@ function SheetContent({
           className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
-        {showCloseButton && <OverlayClose slot="sheet-close" />}
+        {showCloseButton && <OverlayClose slot="sheet-close" disabled={pending} />}
       </SheetPrimitive.Content>
     </SheetPortal>
   )

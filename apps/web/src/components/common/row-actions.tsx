@@ -6,7 +6,8 @@ import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@/lib/utils";
+import { LinkIconButton } from "@/components/ui/link-button";
+import { useLocale } from "@/lib/i18n";
 
 export interface RowAction {
   id: string;
@@ -49,6 +50,7 @@ export function RowActions({
   /** 1 puts every action in the menu. */
   slots?: number;
 }) {
+  const { t } = useLocale();
   const chosenEditor = useRef<string | null>(null);
   // A destructive action never sits one click away in a row.
   const safe = menuOnly
@@ -69,7 +71,7 @@ export function RowActions({
               key={action.id}
               type="button"
               variant="outline"
-              className={cn(action.destructive && "text-destructive")}
+              size="xs"
               disabled={action.disabled}
               loading={action.loading}
               onClick={action.onSelect}
@@ -83,16 +85,13 @@ export function RowActions({
           size: "icon-xs" as const,
           label: action.label,
           id: action.editorId && inlineEditorTriggerId(action.editorId),
-          className: cn(action.destructive && "text-destructive"),
           disabled: action.disabled,
           loading: action.loading,
         };
         return action.href ? (
-          <IconButton key={action.id} {...shared} asChild>
-            <a href={action.href} target="_blank" rel="noreferrer" aria-label={action.label}>
-              {action.icon}
-            </a>
-          </IconButton>
+          <LinkIconButton key={action.id} {...shared} href={action.href} newTab>
+            {action.icon}
+          </LinkIconButton>
         ) : (
           <IconButton key={action.id} {...shared} onClick={action.onSelect}>
             {action.loading ? null : action.icon}
@@ -130,6 +129,7 @@ export function RowActions({
                 <a href={action.href} target="_blank" rel="noreferrer">
                   {action.icon}
                   {action.label}
+                  <span className="sr-only"> {t("opensInNewTab")}</span>
                 </a>
               ) : (
                 <>

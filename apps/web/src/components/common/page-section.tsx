@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Children, isValidElement, type ReactNode, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { InlineEmptyScope } from "@/components/common/empty-state";
+import { RowStatus } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useCompactActions } from "@/hooks/use-compact-actions";
 import { useLocale } from "@/lib/i18n";
@@ -86,6 +87,7 @@ export function PageRow({
   subtitle,
   live = false,
   compact = false,
+  status,
   trailing,
   actions,
 }: {
@@ -95,6 +97,8 @@ export function PageRow({
   subtitle?: string | null;
   live?: boolean;
   compact?: boolean;
+  /** A `StatusBadge`, in its own left-aligned column. */
+  status?: ReactNode;
   trailing?: ReactNode;
   /** Controls: they sit outside the link, where `trailing` cannot hold one. */
   actions?: ReactNode;
@@ -122,6 +126,7 @@ export function PageRow({
           </span>
         )}
       </span>
+      {status && <RowStatus className="text-sm">{status}</RowStatus>}
       {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
       {href && (
         <CaretRightIcon

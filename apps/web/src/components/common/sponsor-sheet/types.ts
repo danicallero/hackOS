@@ -29,6 +29,12 @@ interface SheetDraftContext<D> {
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   /** "add" focuses the draft's first field again. */
   autoFocusId: string;
+  /** Spread on the control of the `name` column, the one the row needs. */
+  nameProps: {
+    "aria-required": true;
+    "aria-invalid"?: true;
+    "aria-describedby"?: string;
+  };
 }
 
 export interface SheetColumn<R, D> {

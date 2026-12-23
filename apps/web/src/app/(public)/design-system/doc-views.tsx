@@ -1,5 +1,6 @@
 "use client";
 
+import { DESIGN_SYSTEM_ENTRIES, familyOf } from "@/lib/design-system-registry";
 import type { MessageKey } from "@/lib/i18n";
 import { ColourPage } from "./colour-page";
 import {
@@ -11,6 +12,7 @@ import {
 } from "./doc-kit";
 import { BUTTON_DOC, ICON_BUTTON_DOC } from "./docs-actions";
 import { AUTH_CARD_DOC, AUTH_FIELDS_DOC, FORM_STEPS_DOC } from "./docs-auth";
+import { LINK_BUTTON_DOC, LINK_ICON_BUTTON_DOC, SPLIT_BUTTON_DOC } from "./docs-button-family";
 import {
   INFO_HINT_DOC,
   PERMISSION_STATE_DOC,
@@ -40,6 +42,7 @@ import {
 } from "./docs-core";
 import {
   AVATAR_DOC,
+  AVATAR_STACK_DOC,
   CHART_PANEL_DOC,
   COMPANY_MARK_DOC,
   MARKDOWN_DOC,
@@ -130,8 +133,10 @@ import {
   SPONSOR_SHEET_DOC,
   STAR_BUTTON_DOC,
 } from "./docs-shared";
+import { SIDEBAR_DOC } from "./docs-sidebar";
 import { ALERT_DOC, COUNT_CHIP_DOC, EMPTY_STATE_DOC, STATUS_BADGE_DOC } from "./docs-status";
 import { ALERT_MODAL_DOC, MODAL_DOC, SIDE_PANEL_DOC, TOOLTIP_DOC } from "./docs-surfaces";
+import { GLANCES } from "./family-glances";
 import {
   FOUNDATION_SECTIONS,
   IllustrationsPage,
@@ -148,6 +153,9 @@ import { PATTERNS } from "./pattern-pages";
 export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   button: BUTTON_DOC,
   "icon-button": ICON_BUTTON_DOC,
+  "link-button": LINK_BUTTON_DOC,
+  "link-icon-button": LINK_ICON_BUTTON_DOC,
+  "split-button": SPLIT_BUTTON_DOC,
   "status-badge": STATUS_BADGE_DOC,
   "count-chip": COUNT_CHIP_DOC,
   alert: ALERT_DOC,
@@ -156,6 +164,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   select: SELECT_DOC,
   checkbox: CHECKBOX_DOC,
   switch: SWITCH_DOC,
+  sidebar: SIDEBAR_DOC,
   "underline-nav": UNDERLINE_NAV_DOC,
   "segmented-control": SEGMENTED_DOC,
   modal: MODAL_DOC,
@@ -177,6 +186,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "filter-menu": FILTER_MENU_DOC,
   "range-pager": RANGE_PAGER_DOC,
   "user-avatar": USER_AVATAR_DOC,
+  "avatar-stack": AVATAR_STACK_DOC,
   "company-mark": COMPANY_MARK_DOC,
   "person-cell": PERSON_CELL_DOC,
   "figure-list": FIGURE_LIST_DOC,
@@ -277,9 +287,12 @@ import {
   USER_PICKER_DOC,
 } from "./docs-reference";
 import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
+import { IconsPage } from "./icons-page";
+import { WritingPage } from "./writing-page";
 
 const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   principles: "dsFoundationPrinciplesPurpose",
+  writing: "dsFoundationWritingPurpose",
   colour: "dsFoundationColourPurpose",
   spacing: "dsFoundationSpacingPurpose",
   radius: "dsFoundationRadiusPurpose",
@@ -288,11 +301,13 @@ const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   typography: "dsFoundationTypographyPurpose",
   opacity: "dsFoundationOpacityPurpose",
   motion: "dsFoundationMotionPurpose",
+  icons: "dsFoundationIconsPurpose",
   illustrations: "dsFoundationArtPurpose",
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   principles: PrinciplesPage,
+  writing: WritingPage,
   colour: ColourPage,
   spacing: SpacingPage,
   radius: RadiusPage,
@@ -301,6 +316,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   typography: TypographyPage,
   opacity: OpacityPage,
   motion: MotionPage,
+  icons: IconsPage,
   illustrations: IllustrationsPage,
 };
 
@@ -312,15 +328,27 @@ export function viewOf(id: string): {
   anchors: readonly { id: string; title: MessageKey }[];
 } | null {
   const doc = COMPONENT_DOCS[id];
-  if (doc)
+  if (doc) {
+    const entry = DESIGN_SYSTEM_ENTRIES.find((other) => other.id === id);
+    const family = entry && !entry.family ? familyOf(entry) : [];
     return {
-      body: <ComponentPage doc={doc} />,
+      body: (
+        <ComponentPage
+          doc={doc}
+          family={family.map((member) => ({
+            entry: member,
+            glance: GLANCES[member.id],
+            purpose: COMPONENT_DOCS[member.id].purpose,
+          }))}
+        />
+      ),
       purpose: doc.purpose,
-      anchors: sectionsOf(doc).map((section: DocSectionId) => ({
+      anchors: sectionsOf(doc, family.length > 0).map((section: DocSectionId) => ({
         id: section,
         title: DOC_SECTIONS[section],
       })),
     };
+  }
   const Foundation = FOUNDATION_PAGES[id];
   if (Foundation)
     return {

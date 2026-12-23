@@ -65,7 +65,7 @@ export default function ChallengeDetailPage() {
         title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
         description={errorMsg || t("challengeNotLoadedDesc")}
         back={{ href: backHref, label: t("challenges") }}
-        onRetry={notFound ? undefined : () => void refetch()}
+        onRetry={notFound ? undefined : () => refetch()}
       />
     );
   }

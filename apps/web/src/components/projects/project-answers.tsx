@@ -1,10 +1,9 @@
 import { projectDescriptionField } from "@hackos/shared/forms";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { FileIcon } from "@phosphor-icons/react/dist/ssr/File";
 import ReactMarkdown from "react-markdown";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { PageSection } from "@/components/common/page-section";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { hasI18nText } from "@/lib/application-field-serialize";
 import type { TemplateField } from "@/lib/applications";
@@ -103,17 +102,15 @@ export function ProjectAnswers({
                             {files
                               .filter((file) => !file.mimeType.startsWith("image/"))
                               .map((file) => (
-                                <Button key={file.objectKey} asChild variant="outline">
-                                  <a
-                                    href={projectAssetUrl(file.url)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    <FileIcon aria-hidden="true" />
-                                    <span className="truncate">{file.fileName}</span>
-                                    <ArrowSquareOutIcon aria-hidden="true" className="ml-auto" />
-                                  </a>
-                                </Button>
+                                <LinkButton
+                                  key={file.objectKey}
+                                  variant="outline"
+                                  href={projectAssetUrl(file.url)}
+                                  newTab
+                                >
+                                  <FileIcon aria-hidden="true" />
+                                  <span className="truncate">{file.fileName}</span>
+                                </LinkButton>
                               ))}
                           </div>
                         </div>
@@ -128,12 +125,9 @@ export function ProjectAnswers({
                       ) : about ? (
                         <ProjectText text={text} projectName={project.name} />
                       ) : url ? (
-                        <Button asChild variant="outline">
-                          <a href={url} target="_blank" rel="noreferrer">
-                            {label}
-                            <ArrowSquareOutIcon aria-hidden="true" />
-                          </a>
-                        </Button>
+                        <LinkButton variant="outline" href={url} newTab>
+                          {label}
+                        </LinkButton>
                       ) : (
                         <LinkifiedText text={text} className="whitespace-pre-wrap" />
                       )}

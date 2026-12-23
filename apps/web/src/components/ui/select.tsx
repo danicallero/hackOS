@@ -14,7 +14,7 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 import { optionRow, optionRowFocus } from "@/components/ui/option-row"
-import { attachedList, floatingLayer } from "@/components/ui/surface"
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
 import { fieldControl, selectChevron } from "./field-styles"
@@ -116,7 +116,7 @@ function SelectContent({
         position="popper"
         align={align}
         sideOffset={attached ? 0 : sideOffset}
-        collisionPadding={8}
+        collisionPadding={WINDOW_MARGIN}
         {...props}
       >
         <SelectScrollUpButton />

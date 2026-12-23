@@ -22,6 +22,23 @@ async function browse(page: Page) {
     await toggle.click();
 }
 
+test("a family folds, opens for its member and stays together in a search", async ({ page }) => {
+  await browse(page);
+  const family = views(page).getByRole("button", { name: "Button family", exact: true });
+  const member = views(page).getByRole("link", { name: "IconButton", exact: true });
+  await expect(member).toBeVisible();
+  await family.click();
+  await expect(member).toBeHidden();
+  await page.getByRole("searchbox", { name: "Search" }).fill("SplitButton");
+  await expect(views(page).getByRole("link", { name: "SplitButton", exact: true })).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "Button", exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search" }).fill("");
+  await expect(member).toBeHidden();
+  await page.goto("/design-system?view=icon-button");
+  await browse(page);
+  await expect(member).toBeVisible();
+});
+
 test("every template view is a link and none overflows the viewport", async ({ page }) => {
   for (const name of [
     "Index",
@@ -58,7 +75,7 @@ test("the sidebar filters entries and the open page lists its sections", async (
   await browse(page);
   await page.getByRole("searchbox", { name: "Search" }).fill("switch");
   await expect(views(page).getByRole("link", { name: "Switch", exact: true })).toBeVisible();
-  await expect(views(page).getByRole("link", { name: "Button", exact: true })).toHaveCount(0);
+  await expect(views(page).getByRole("link", { name: "Modal", exact: true })).toHaveCount(0);
 });
 
 test("the index searches its table and offers a way back from no results", async ({ page }) => {
@@ -174,4 +191,35 @@ test("outside dismisses both a regular decision and an alert without confirming"
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+// H72
+test("a message keeps its icon, first line, action and dismiss level, and the action adds no height", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/design-system?view=contextual-error");
+  const box = page
+    .locator('[data-slot="alert"]', { has: page.getByLabel("Dismiss error") })
+    .first();
+  await expect(box).toBeVisible();
+  const { centres, height, lines } = await box.evaluate((node) => {
+    const middle = (selector: string) => {
+      const rect = node.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+      return rect.top + rect.height / 2;
+    };
+    const text = node.querySelector('[data-slot="alert-description"]') as HTMLElement;
+    return {
+      centres: [
+        '[data-slot="alert-icon"]',
+        '[data-slot="alert-description"]',
+        '[data-slot="alert-action"] button',
+        '[aria-label="Dismiss error"]',
+      ].map(middle),
+      height: node.getBoundingClientRect().height,
+      lines: text.getBoundingClientRect().height,
+    };
+  });
+  expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(1);
+  expect(height).toBe(lines + 24);
 });

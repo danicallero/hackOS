@@ -85,9 +85,7 @@ export function DateRow({
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="type-row-title">{label}</span>
             {error ? (
-              <FieldError standalone id={`${id}-error`}>
-                {error}
-              </FieldError>
+              <FieldError id={`${id}-error`}>{error}</FieldError>
             ) : (
               details.map((detail) => (
                 <span key={detail} className="text-muted-foreground">

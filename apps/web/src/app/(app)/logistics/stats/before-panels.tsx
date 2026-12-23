@@ -10,10 +10,10 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
+import { ArrowsInLineHorizontalIcon } from "@phosphor-icons/react/dist/csr/ArrowsInLineHorizontal";
+import { ArrowsInLineVerticalIcon } from "@phosphor-icons/react/dist/csr/ArrowsInLineVertical";
+import { ArrowsOutLineHorizontalIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutLineHorizontal";
+import { ArrowsOutLineVerticalIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutLineVertical";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { LoadFailure } from "@/components/common/load-failure";
 import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import { RetryButton } from "@/components/common/retry-button";
 import {
   SkeletonChartPanel,
   SkeletonKpiStrip,
@@ -31,7 +32,7 @@ import {
 } from "@/components/common/skeletons";
 import { SortableArea } from "@/components/common/sortable-area";
 import type { StatsChartDatum, StatsChartType } from "@/components/common/stats-chart";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
@@ -143,7 +144,7 @@ export function BeforePanels({
   stats: ApplicationStats | null;
   loading: boolean;
   error: string | null;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   editMode?: boolean;
 }) {
   const [activePanel, setActivePanel] = useState<string | null>(null);
@@ -324,18 +325,16 @@ export function BeforePanels({
     <div className="@container space-y-(--page-section-gap)">
       <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
-        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-surface border p-3">
-          <p className="text-muted-foreground min-w-0 flex-1 text-pretty text-sm" role="status">
-            {t("statisticsEditModeHint")}
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => saveLayout(sanitizeStatsLayout(null, availablePanelKeys))}
-          >
-            <ArrowCounterClockwiseIcon aria-hidden="true" />
-            {t("resetStatisticsLayout")}
-          </Button>
-        </div>
+        <Alert
+          action={
+            <AlertAction onClick={() => saveLayout(sanitizeStatsLayout(null, availablePanelKeys))}>
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              {t("resetStatisticsLayout")}
+            </AlertAction>
+          }
+        >
+          {t("statisticsEditModeHint")}
+        </Alert>
       )}
       <SortableArea
         onDragEnd={onPanelDragEnd}
@@ -441,43 +440,47 @@ function SortablePanel({
           <span className="min-w-0 flex-1 truncate px-1 type-label">{label}</span>
           <ToneSelect value={tone} label={label} onChange={onToneChange} />
           <IconButton
-            label={hidden ? t("showStatisticsPanel") : t("hideStatisticsPanel")}
+            label={
+              hidden
+                ? t("showStatisticsPanel", { name: label })
+                : t("hideStatisticsPanel", { name: label })
+            }
             variant="ghost"
             onClick={onToggleVisibility}
           >
             {hidden ? <EyeIcon aria-hidden="true" /> : <EyeSlashIcon aria-hidden="true" />}
           </IconButton>
           <IconButton
-            label={t("decreasePanelWidth")}
+            label={t("decreasePanelWidth", { name: label })}
             variant="ghost"
             disabled={width === 1}
             onClick={() => onResize("width", -1)}
           >
-            <ArrowLeftIcon aria-hidden="true" />
+            <ArrowsInLineHorizontalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("increasePanelWidth")}
+            label={t("increasePanelWidth", { name: label })}
             variant="ghost"
             disabled={width === 2}
             onClick={() => onResize("width", 1)}
           >
-            <ArrowRightIcon aria-hidden="true" />
+            <ArrowsOutLineHorizontalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("decreasePanelHeight")}
+            label={t("decreasePanelHeight", { name: label })}
             variant="ghost"
             disabled={height === 1}
             onClick={() => onResize("height", -1)}
           >
-            <ArrowUpIcon aria-hidden="true" />
+            <ArrowsInLineVerticalIcon aria-hidden="true" />
           </IconButton>
           <IconButton
-            label={t("increasePanelHeight")}
+            label={t("increasePanelHeight", { name: label })}
             variant="ghost"
             disabled={height === 2}
             onClick={() => onResize("height", 1)}
           >
-            <ArrowDownIcon aria-hidden="true" />
+            <ArrowsOutLineVerticalIcon aria-hidden="true" />
           </IconButton>
         </div>
       )}
@@ -661,7 +664,7 @@ function FunnelKpis({
   stats: ApplicationStats | null;
   loading: boolean;
   error: string | null;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   const { t } = useLocale();
   if (loading && !stats)
@@ -677,11 +680,7 @@ function FunnelKpis({
       <EmptyState
         art="chart"
         title={t("noApplicationStatistics")}
-        action={
-          <Button variant="outline" onClick={onRetry}>
-            {t("retry")}
-          </Button>
-        }
+        action={<RetryButton onRetry={onRetry} />}
       />
     );
   const f = applicationFunnel(stats);

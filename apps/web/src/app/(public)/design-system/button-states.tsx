@@ -12,9 +12,9 @@ import { useDemoRequest } from "./use-demo-request";
 
 export const VARIANT_LABEL = {
   default: "designSystemPrimary",
-  secondary: "designSystemSecondary",
   outline: "designSystemOutline",
   ghost: "designSystemGhost",
+  warning: "designSystemWarning",
   destructive: "designSystemDestructive",
   link: "designSystemLink",
 } as const satisfies Record<(typeof BUTTON_VARIANTS)[number], MessageKey>;

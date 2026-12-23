@@ -1,6 +1,8 @@
 "use client";
 
+import { isSimpleEmail } from "@hackos/shared/forms";
 import { useEffect, useId, useState } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { SaveStatus } from "@/components/common/save-status";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,7 +37,7 @@ import { INPUT_SIZES } from "./doc-props";
 function InputDemo() {
   const { t } = useLocale();
   const [email, setEmail] = useState("ada@");
-  const valid = /^\S+@\S+\.\S+$/.test(email);
+  const valid = isSimpleEmail(email);
   return (
     <div className="w-full space-y-4">
       <Field label={t("name")}>{(field) => <Input {...field} defaultValue="Ada Lovelace" />}</Field>
@@ -105,10 +107,30 @@ function FieldGuideline({ labelled }: { labelled: boolean }) {
   );
 }
 
+function TitleGuideline({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-4">
+      <Input
+        size="lg"
+        aria-label={t("titleLabel")}
+        aria-required
+        placeholder={`${t("titleLabel")} *`}
+      />
+      {bare ? (
+        <Input aria-label={t("locationLabel")} placeholder={t("locationLabel")} />
+      ) : (
+        <Field label={t("locationLabel")}>{(field) => <Input {...field} />}</Field>
+      )}
+    </div>
+  );
+}
+
 const TEXT_STATES = ["default", "aria-invalid", "readOnly", "disabled"] as const;
 
 const TEXT_STATE_PROPS: readonly PropRow[] = [
   booleanProp("aria-invalid", "dsPropInvalid"),
+  { ...booleanProp("aria-required", "dsPropAriaRequired"), fixed: true },
   booleanProp("readOnly", "dsPropReadOnly"),
   booleanProp("disabled", "dsPropDisabled"),
 ];
@@ -180,6 +202,12 @@ export const INPUT_DOC: ComponentDoc = {
       do: { text: "dsDocInputDo1", demo: <FieldGuideline labelled /> },
       dont: { text: "dsDocInputDont1", demo: <FieldGuideline labelled={false} /> },
     },
+    {
+      rule: "dsRuleInputTitle",
+      why: "dsRuleInputTitleWhy",
+      do: { text: "dsRuleInputTitleDo", demo: <TitleGuideline /> },
+      dont: { text: "dsRuleInputTitleDont", demo: <TitleGuideline bare /> },
+    },
   ],
 };
 
@@ -217,6 +245,53 @@ function TextareaStates() {
   );
 }
 
+function ReaderGuideline({ inside = false }: { inside?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  const reader = t("shownToApplicants");
+  return (
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{t("rejectionReason")}</Label>
+      {!inside && (
+        <p id={`${id}-reader`} className="type-meta">
+          {reader}
+        </p>
+      )}
+      <Textarea
+        id={id}
+        placeholder={inside ? reader : undefined}
+        aria-describedby={inside ? undefined : `${id}-reader`}
+      />
+    </div>
+  );
+}
+
+const SAMPLE_LIMIT = 60;
+
+function LimitedText({ cut = false }: { cut?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  const [value, setValue] = useState(() => {
+    const note = t("designSystemSampleNote").padEnd(SAMPLE_LIMIT + 8, ".");
+    return cut ? note.slice(0, SAMPLE_LIMIT) : note;
+  });
+  return (
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{t("notesLabel")}</Label>
+      <Textarea
+        id={id}
+        value={value}
+        onChange={(event) =>
+          setValue(cut ? event.target.value.slice(0, SAMPLE_LIMIT) : event.target.value)
+        }
+        aria-invalid={overLimit(value, SAMPLE_LIMIT)}
+        aria-describedby={cut ? undefined : `${id}-count`}
+      />
+      {!cut && <CharacterCount id={`${id}-count`} value={value} max={SAMPLE_LIMIT} />}
+    </div>
+  );
+}
+
 export const TEXTAREA_DOC: ComponentDoc = {
   purpose: "dsDocTextareaPurpose",
   usage: "dsDocTextareaUsage",
@@ -233,12 +308,27 @@ export const TEXTAREA_DOC: ComponentDoc = {
     prop("rows", "number", "dsPropTextareaRows"),
     prop("placeholder", "string", "dsPropPlaceholder"),
     ...TEXT_STATE_PROPS,
+    requiredProp("CharacterCount id", "string", "dsPropCharacterCountId"),
+    requiredProp("CharacterCount value", "string", "dsPropCharacterCountValue"),
+    requiredProp("CharacterCount max", "number", "dsPropCharacterCountMax"),
     prop("…textarea attributes", "ComponentProps<textarea>", "dsPropInputRest"),
   ],
   guidelines: [
     {
       do: { text: "dsDocTextareaDo1", demo: <TextareaGuideline long /> },
       dont: { text: "dsDocTextareaDont1", demo: <TextareaGuideline long={false} /> },
+    },
+    {
+      rule: "dsRuleTextareaReader",
+      why: "dsRuleTextareaReaderWhy",
+      do: { text: "dsRuleTextareaReaderDo", demo: <ReaderGuideline /> },
+      dont: { text: "dsRuleTextareaReaderDont", demo: <ReaderGuideline inside /> },
+    },
+    {
+      rule: "dsRuleTextareaCount",
+      why: "dsRuleTextareaCountWhy",
+      do: { text: "dsRuleTextareaCountDo", demo: <LimitedText /> },
+      dont: { text: "dsRuleTextareaCountDont", demo: <LimitedText cut /> },
     },
   ],
 };
@@ -369,9 +459,9 @@ function SelectVariants() {
 function SelectGuideline({ long }: { long: boolean }) {
   const { t } = useLocale();
   return (
-    <Field label={t(long ? "colRole" : "designSystemSampleSwitch")}>
+    <Field label={t(long ? "colRole" : "designSystemSampleChoice")}>
       {({ id }) => (
-        <Select defaultValue={long ? "mentor" : "yes"}>
+        <Select defaultValue={long ? "mentor" : "now"}>
           <SelectTrigger id={id} className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -380,8 +470,8 @@ function SelectGuideline({ long }: { long: boolean }) {
               <RoleItems />
             ) : (
               <>
-                <SelectItem value="yes">{t("yesLabel")}</SelectItem>
-                <SelectItem value="no">{t("noLabel")}</SelectItem>
+                <SelectItem value="now">{t("designSystemSampleChoiceNowBody")}</SelectItem>
+                <SelectItem value="later">{t("designSystemSampleChoiceLaterBody")}</SelectItem>
               </>
             )}
           </SelectContent>
@@ -441,6 +531,7 @@ export const SELECT_DOC: ComponentDoc = {
       description: "dsPropSelectSelecttriggerSize",
     },
     booleanProp("SelectTrigger aria-invalid", "dsPropInvalid"),
+    { ...booleanProp("SelectTrigger aria-required", "dsPropAriaRequired"), fixed: true },
     {
       name: "SelectValue placeholder",
       type: "string",
@@ -650,7 +741,7 @@ function SwitchBesideSave() {
   return (
     <div className="space-y-3">
       <SwitchLine label={t("designSystemSampleSwitch")} defaultChecked />
-      <Button>{t("designSystemSampleSave")}</Button>
+      <Button>{t("createRole")}</Button>
     </div>
   );
 }
@@ -658,7 +749,13 @@ function SwitchBesideSave() {
 export const SWITCH_DOC: ComponentDoc = {
   purpose: "dsDocSwitchPurpose",
   usage: "dsDocSwitchUsage",
-  related: ["checkbox", "save-status", "form-rows", "permission-state-control"],
+  related: [
+    "checkbox",
+    "save-status",
+    "form-rows",
+    "contextual-save-bar",
+    "permission-state-control",
+  ],
   accessibility: "dsDocSwitchA11y",
   preview: (
     <Preview>

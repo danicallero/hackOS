@@ -32,7 +32,9 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await toggleViewProject();
   const submit = page.getByRole("button", { name: "Submit review", exact: true });
   await expect(page.getByText("1 required field unanswered", { exact: false })).toBeVisible();
-  await expect(submit).toBeDisabled();
+  await submit.click();
+  await expect(page.getByText("Answer this criterion.", { exact: true })).toBeVisible();
+  expect(patches).toHaveLength(0);
   await page.getByRole("button", { name: "6", exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
   expect(patches[0]).toEqual({ scores: { score: 6 }, submit: false });

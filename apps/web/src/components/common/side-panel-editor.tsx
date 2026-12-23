@@ -4,6 +4,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { InlineEmptyScope } from "@/components/common/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
+import type { DismissGuard } from "@/components/ui/overlay-guard";
 import {
   Sheet,
   SheetContent,
@@ -35,6 +36,8 @@ export function SidePanelEditor({
   className,
   size = "default",
   fitContent = false,
+  pending = false,
+  dirty,
   children,
 }: {
   open?: boolean;
@@ -55,9 +58,14 @@ export function SidePanelEditor({
   /** For a short editor whose full-height panel would be mostly empty. */
   fitContent?: boolean;
   children: React.ReactNode;
-}) {
+} & DismissGuard) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !pending) onOpenChange?.(next);
+      }}
+    >
       {trigger && (
         <div className="flex shrink-0 justify-end sm:ml-auto">
           <SheetTrigger asChild>{trigger}</SheetTrigger>
@@ -65,6 +73,8 @@ export function SidePanelEditor({
       )}
       <SheetContent
         side="right"
+        pending={pending}
+        dirty={dirty}
         onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn(

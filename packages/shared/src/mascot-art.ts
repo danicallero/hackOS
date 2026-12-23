@@ -7,7 +7,9 @@
  */
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
-const OPEN_EYES = `<g fill="currentColor" stroke="none"><ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/><ellipse cx="63.5" cy="15" rx="2.6" ry="4.2" transform="rotate(22 63.5 15)"/></g>`;
+const LEFT_EYE = `<ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/>`;
+const RIGHT_EYE = `<ellipse cx="63.5" cy="15" rx="2.6" ry="4.2" transform="rotate(22 63.5 15)"/>`;
+const OPEN_EYES = `<g fill="currentColor" stroke="none">${LEFT_EYE}${RIGHT_EYE}</g>`;
 const BEAK = `<g transform="rotate(14 54.5 16)"><path d="M50.5 13.5q4-2.5 8 0q-2 4.500-4 6.500q-2-2-4-6.500z" fill="currentColor" stroke-width="1.4"/></g>`;
 const FEET = `<path d="M56 75l-2 10m0 0l-8 2m8-2l6 2M69 75l3 9m0 0l-6 3m6-3l8 1"/>`;
 const WING = `<path d="M59 55c11-2 23 3 32 13-12 2-26-1-32-13z"/>
@@ -154,7 +156,9 @@ ${FEET}</g>
 <g class="blocks-wing"><g transform="translate(-14 0)">${HELD_WING}</g></g></g>`;
 /** Each creature stands on y = 0. */
 const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--muted)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200" transform="scale(-1 1)"/><path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
-const SCALLOP = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--muted)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
+const SCALLOP_EYES = `<path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/>`;
+const SCALLOP_BODY = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--muted)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
+const SCALLOP = `${SCALLOP_BODY}${SCALLOP_EYES}`;
 const SHRIMP = `<path d="M-2-20l-7 3M-1-15l-7 4M-2-10l-6 5" stroke-width="2"/><path d="M-12-30c-6-1-9-5-9-10M-12-30c-5 1-9 0-12-3" stroke-width="2"/><g transform="translate(2.500 2.500)"><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z" fill="var(--muted)" stroke="none"/></g><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z"/><path d="M11-3l8-3-2 6-7-1" fill="var(--muted)"/><path d="M0-24c4-1 8 0 11 3M0-15c3-1 6-1 9 1" stroke-width="2"/><path d="M-6-32.500l6 1.500" stroke-width="5"/><path d="M-10-37C-4-41 6-42 15-34" stroke-width="3"/><path d="M-3-40C-2-48 9-48 10-38" fill="var(--muted)"/>`;
 /** The line recedes to the door between two belts, so whoever waits longest is nearest and largest. */
 const QUEUE = `<g transform="translate(9 0) scale(.81)" stroke-width="3.200"><g transform="translate(-2 -4) scale(.8)"><path d="M-16 40V6q0-5 5-5H1q5 0 5 5v34z" fill="var(--muted)"/><path d="M0 21v2" stroke-width="2.400"/></g>
@@ -254,11 +258,37 @@ export const EMILIA_STANDING = {
   eyes: {
     open: OPEN_EYES,
     closed: `<path d="M43.5 9.5c1.5 2.5 4.5 2.5 6 0M60 15c1.5 2.5 4.5 2.5 6 0" stroke-width="2"/>`,
+    /** One eye, to check whether the password is done. */
+    peek: `<g fill="currentColor" stroke="none">${LEFT_EYE}</g><path d="M60 15c1.5 2.5 4.5 2.5 6 0" stroke-width="2"/>`,
   },
   /** Each swings around its hip. */
   legs: [
     { markup: `<path d="M56 75l-2 10m0 0l-8 2m8-2l6 2"/>`, hip: [56, 75] },
     { markup: `<path d="M69 75l3 9m0 0l-6 3m6-3l8 1"/>`, hip: [69, 75] },
+  ],
+} as const;
+
+/**
+ * Her friends in a row at her scale, each with its slice of the row so it can move on its own; `at`
+ * is where it stands. Only the scallop closes its eyes: the crab's are part of its outline and the
+ * shrimp wears glasses.
+ */
+export const EMILIA_FRIENDS = {
+  height: 52,
+  members: [
+    { name: "crab", x: 0, width: 45, at: [22, 50.8], markup: CRAB, eyes: null },
+    {
+      name: "scallop",
+      x: 45,
+      width: 46,
+      at: [68, 50.5],
+      markup: SCALLOP_BODY,
+      eyes: {
+        open: SCALLOP_EYES,
+        closed: `<path d="M-4-17.500q1.500 1.800 3 0M1-17.500q1.500 1.800 3 0" stroke-width="1.800"/>`,
+      },
+    },
+    { name: "shrimp", x: 91, width: 47, at: [116, 50.5], markup: SHRIMP, eyes: null },
   ],
 } as const;
 

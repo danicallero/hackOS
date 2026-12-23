@@ -226,10 +226,12 @@ export function PublicScheduleView() {
         <LoadFailure
           title={t("couldNotLoadSchedule")}
           error={loadError}
-          onRetry={() => {
-            if (eventError) void loadEvent();
-            if (scheduleError) void loadSchedule();
-          }}
+          onRetry={() =>
+            Promise.all([
+              ...(eventError ? [loadEvent()] : []),
+              ...(scheduleError ? [loadSchedule()] : []),
+            ])
+          }
         />
       ) : (
         event &&

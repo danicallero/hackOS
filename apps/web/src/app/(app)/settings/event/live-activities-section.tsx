@@ -201,7 +201,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
     <AnnotatedSection title={t("liveActivitiesTitle")}>
       <div className="min-w-0 space-y-4">
         <RowGroup>
-          <FieldRow id="live-activities-max" label={t("liveActivitiesMaxConcurrent")}>
+          <FieldRow id="live-activities-max" label={t("liveActivitiesMaxConcurrent")} required>
             <Select
               value={String(draft.maxConcurrent)}
               onValueChange={(value) =>
@@ -415,7 +415,7 @@ function KindRow({
               <div className="flex justify-end gap-1 px-4">
                 <IconButton
                   variant="ghost"
-                  label={t("moveUp")}
+                  label={`${t("moveUp")}: ${name}`}
                   disabled={index <= 0}
                   onClick={() => onMove(index - 1)}
                 >
@@ -423,7 +423,7 @@ function KindRow({
                 </IconButton>
                 <IconButton
                   variant="ghost"
-                  label={t("moveDown")}
+                  label={`${t("moveDown")}: ${name}`}
                   disabled={index >= count - 1}
                   onClick={() => onMove(index + 1)}
                 >

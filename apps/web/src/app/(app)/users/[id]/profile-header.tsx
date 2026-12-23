@@ -78,9 +78,7 @@ export function ProfileHeader({
               )}
               {/* Beside the action it blocks: above the tabs it moved them under the pointer. */}
               {removal.eligibilityError && (
-                <FieldError standalone className="max-w-64 px-2 pb-2">
-                  {removal.eligibilityError}
-                </FieldError>
+                <FieldError className="max-w-64 px-2 pb-2">{removal.eligibilityError}</FieldError>
               )}
             </MoreMenu>
           ) : undefined
@@ -208,10 +206,10 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             <div className="text-muted-foreground space-y-2 text-pretty text-sm">
               <p>{t("accountAnonymizeConfirmBody")}</p>
               {eligibility.activeEventConsequences && (
-                <FieldError standalone>{t("accountAnonymizeActiveEvent")}</FieldError>
+                <FieldError>{t("accountAnonymizeActiveEvent")}</FieldError>
               )}
               {eligibility.requiresVenueExit && (
-                <FieldError standalone>{t("accountAnonymizeExitRequired")}</FieldError>
+                <FieldError>{t("accountAnonymizeExitRequired")}</FieldError>
               )}
               <p>
                 <Link href="/privacy" className="underline underline-offset-2">

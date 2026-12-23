@@ -11,17 +11,11 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
+import { SplitButton } from "@/components/common/split-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -195,19 +189,14 @@ export function AttendanceCertificatesTab() {
         actions={
           <div className="flex flex-wrap gap-2">
             {(canExport || canExportActivities) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" loading={exporting}>
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("exportCsv")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-w-80">
-                  {canExport && (
+              <SplitButton
+                loading={exporting}
+                onClick={() => (canExport ? void download("general") : setActivityExportOpen(true))}
+                menuLabel={t("otherExports")}
+                menuClassName="max-w-80"
+                menu={
+                  canExport && (
                     <>
-                      <DropdownMenuItem onSelect={() => void download("general")}>
-                        {t("certificateAttendanceCsv")}
-                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void download("udc")}>
                         {t("certificateUdcCsv")}
                       </DropdownMenuItem>
@@ -218,16 +207,18 @@ export function AttendanceCertificatesTab() {
                       <DropdownMenuItem onSelect={() => setPresenceExportOpen(true)}>
                         {t("presenceExportTitle")}
                       </DropdownMenuItem>
+                      {canExportActivities && (
+                        <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
+                          {t("activityAttendanceExport")}
+                        </DropdownMenuItem>
+                      )}
                     </>
-                  )}
-                  {canExport && canExportActivities && <DropdownMenuSeparator />}
-                  {canExportActivities && (
-                    <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
-                      {t("activityAttendanceExport")}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  )
+                }
+              >
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t(canExport ? "exportCsv" : "activityAttendanceExport")}
+              </SplitButton>
             )}
             <IssueCertificatePanel onIssued={roster.reload} />
           </div>
@@ -241,6 +232,7 @@ export function AttendanceCertificatesTab() {
       )}
       {error && <ContextualError message={error} />}
       <DataTable
+        label={t("certificates")}
         hideConstantColumns
         columns={columns}
         data={people}

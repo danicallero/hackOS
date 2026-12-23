@@ -1,16 +1,14 @@
 "use client";
 
-import {
-  EMPTY_ART_KINDS,
-  EmptyArt,
-  type EmptyArtKind,
-  emptyArtVariants,
-} from "@/components/common/empty-art";
+import { EmptyArt, type EmptyArtKind, emptyArtVariants } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { Code, DocSection } from "./doc-kit";
+import { Code, DocSection, DoDont } from "./doc-kit";
+import { ICON_SECTIONS } from "./icons-page";
+import { SAMPLE_PEOPLE } from "./samples";
 import { COLOUR_GROUPS } from "./theme-colours";
+import { WRITING_SECTIONS } from "./writing-page";
 
 export { DURATIONS, EASINGS, MotionPage, VENUE_MOTION } from "./motion-page";
 export {
@@ -25,9 +23,77 @@ export {
 export { CONTROLS, RHYTHM, SpacingPage, WIDTHS } from "./spacing-page";
 export { POSTERS, SIZES, TYPES, TypographyPage } from "./typography-page";
 
+interface ArtGroup {
+  id: string;
+  title: MessageKey;
+  use: MessageKey;
+  kinds: readonly EmptyArtKind[];
+}
+
+export const ART_GROUPS: readonly ArtGroup[] = [
+  { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
+  { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["stop"] },
+  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["warning"] },
+  { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
+  {
+    id: "nothing-yet",
+    title: "dsArtThingsTitle",
+    use: "dsArtThings",
+    kinds: [
+      "list",
+      "people",
+      "document",
+      "folder",
+      "calendar",
+      "clock",
+      "shield",
+      "inbox",
+      "envelope",
+      "megaphone",
+      "bell",
+      "shop",
+      "challenges",
+      "diploma",
+      "ticket",
+      "link",
+      "star",
+      "history",
+      "chart",
+      "hand",
+      "none",
+    ],
+  },
+  {
+    id: "outcome",
+    title: "dsArtOutcomeTitle",
+    use: "dsArtOutcome",
+    kinds: ["party", "gift", "sad", "goodbye", "done", "trophy", "ship", "blocks"],
+  },
+  {
+    id: "queue",
+    title: "dsArtQueueTitle",
+    use: "dsArtQueue",
+    kinds: [
+      "queue",
+      "queueWaiting",
+      "queueGetReady",
+      "queueGoToDoor",
+      "queueEnterNow",
+      "queuePresenting",
+      "queueDone",
+    ],
+  },
+  { id: "scan", title: "dsArtScanTitle", use: "dsArtScan", kinds: ["scanQr", "scanNfc"] },
+];
+
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
+  writing: WRITING_SECTIONS,
+  icons: ICON_SECTIONS,
   // "Other" only appears when a new token fits no group, so the index does not link to it.
-  colour: COLOUR_GROUPS.filter(({ id }) => id !== "other").map(({ id, title }) => ({ id, title })),
+  colour: [
+    ...COLOUR_GROUPS.filter(({ id }) => id !== "other").map(({ id, title }) => ({ id, title })),
+    { id: "pairs", title: "dsColourPairsTitle" },
+  ],
   spacing: [
     { id: "rhythm", title: "designSystemSpaceRhythm" },
     { id: "scale", title: "designSystemSpaceScale" },
@@ -53,7 +119,10 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
     { id: "easing", title: "designSystemMotionEasing" },
     { id: "venue-screens", title: "designSystemMotionVenue" },
   ],
-  illustrations: [{ id: "illustrations", title: "designSystemArtTitle" }],
+  illustrations: [
+    ...ART_GROUPS.map(({ id, title }) => ({ id, title })),
+    { id: "guidelines", title: "designSystemSecGuidelines" },
+  ],
 };
 
 function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
@@ -66,22 +135,51 @@ function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
   );
 }
 
+function RowsWithArt() {
+  return (
+    <ul className="w-full divide-y">
+      {SAMPLE_PEOPLE.slice(0, 2).map((person) => (
+        <li key={person.id} className="flex items-center gap-3 py-2 text-sm">
+          <EmptyArt kind="people" variant={0} className="h-10 w-14" />
+          {person.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function IllustrationsPage() {
   const { t } = useLocale();
   return (
-    <DocSection id="illustrations" title="designSystemArtTitle">
-      <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
-        {EMPTY_ART_KINDS.flatMap((kind) =>
-          Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
-            <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
-          )),
-        )}
-      </ul>
-      <div className="grid gap-6 md:grid-cols-2">
-        <EmptyState art="list" inline title={t("designSystemSampleEmpty")} />
-        <EmptyState art="search" inline title={t("noResultsLabel")} />
-      </div>
-    </DocSection>
+    <div className="space-y-8">
+      {ART_GROUPS.map((group) => (
+        <DocSection key={group.id} id={group.id} title={group.title}>
+          <p className="max-w-prose text-pretty">{t(group.use)}</p>
+          <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+            {group.kinds.flatMap((kind) =>
+              Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
+                <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
+              )),
+            )}
+          </ul>
+        </DocSection>
+      ))}
+      <DocSection id="guidelines" title="designSystemSecGuidelines">
+        <DoDont
+          items={[
+            {
+              rule: "dsArtOne",
+              why: "dsArtOneWhy",
+              do: {
+                text: "dsArtOneDo",
+                demo: <EmptyState art="people" inline title={t("designSystemSampleEmpty")} />,
+              },
+              dont: { text: "dsArtOneDont", demo: <RowsWithArt /> },
+            },
+          ]}
+        />
+      </DocSection>
+    </div>
   );
 }

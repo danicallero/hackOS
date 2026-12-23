@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -45,11 +45,7 @@ export function GrantRulesOverview() {
 
   if (error)
     return (
-      <LoadFailure
-        title={t("couldNotLoadGrantRules")}
-        error={error}
-        onRetry={() => void reload()}
-      />
+      <LoadFailure title={t("couldNotLoadGrantRules")} error={error} onRetry={() => reload()} />
     );
 
   return (
@@ -83,7 +79,9 @@ export function GrantRulesOverview() {
                   </span>
                 </span>
                 {!rule.enabled && (
-                  <StatusBadge tone="neutral">{t("grantRuleDisabledLabel")}</StatusBadge>
+                  <RowStatus>
+                    <StatusBadge>{t("grantRuleDisabledLabel")}</StatusBadge>
+                  </RowStatus>
                 )}
               </Link>
             </li>

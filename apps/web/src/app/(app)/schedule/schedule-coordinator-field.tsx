@@ -4,14 +4,15 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -129,9 +130,11 @@ export function CoordinatorField({
 }) {
   if (coordinators.loading)
     return coordinators.error ? (
-      <ContextualError message={coordinators.error} onRetry={() => void coordinators.reload()} />
+      <ContextualError message={coordinators.error} onRetry={() => coordinators.reload()} />
     ) : (
-      <Spinner className="size-5" />
+      <SkeletonRegion>
+        <SkeletonRows rows={2} compact />
+      </SkeletonRegion>
     );
   return (
     <OwnerList
@@ -159,6 +162,8 @@ function OwnerList({
 }) {
   const { t } = useLocale();
   const [name, setName] = useState("");
+  const [missing, setMissing] = useState(false);
+  const id = useId();
 
   async function search(query: string): Promise<UserOption[]> {
     try {
@@ -172,7 +177,12 @@ function OwnerList({
   }
 
   function addName() {
-    if (!name.trim() || busy) return;
+    if (busy) return;
+    setMissing(!name.trim());
+    if (!name.trim()) {
+      document.getElementById(id)?.focus();
+      return;
+    }
     onAddName(name.trim());
     setName("");
   }
@@ -183,7 +193,7 @@ function OwnerList({
         <Row key={owner.key} icon={UserIcon}>
           <span className="min-w-0 flex-1 truncate text-sm">{owner.name}</span>
           <IconButton
-            label={`${t("remove")}: ${owner.name}`}
+            label={t("removeItemLabel", { name: owner.name })}
             variant="ghost"
             disabled={busy}
             onClick={() => onRemove(index)}
@@ -207,8 +217,14 @@ function OwnerList({
       </Row>
       <Row icon={PlusIcon}>
         <Input
+          id={id}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            setMissing(false);
+          }}
+          aria-invalid={missing}
+          aria-describedby={missing ? `${id}-error` : undefined}
           placeholder={t("ownerFreeTextPlaceholder")}
           aria-label={t("ownerFreeTextPlaceholder")}
           className={BARE_FIELD}
@@ -218,8 +234,9 @@ function OwnerList({
             addName();
           }}
         />
-        <Button type="button" variant="ghost" disabled={busy || !name.trim()} onClick={addName}>
-          {t("addAction")}
+        {missing && <FieldError id={`${id}-error`}>{t("nameRequired")}</FieldError>}
+        <Button type="button" variant="ghost" disabled={busy} onClick={addName}>
+          {t("addNameAction")}
         </Button>
       </Row>
     </RowGroup>

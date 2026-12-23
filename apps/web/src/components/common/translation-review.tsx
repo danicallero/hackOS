@@ -321,9 +321,8 @@ export function TranslationReview({
   return (
     <Modal
       open={open}
-      onOpenChange={(next) => {
-        if (busy === null) onOpenChange(next);
-      }}
+      pending={busy !== null}
+      onOpenChange={onOpenChange}
       size="xl"
       icon={SparkleIcon}
       title={title}
@@ -354,7 +353,7 @@ export function TranslationReview({
         {error !== null && (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotTranslate"))}
-            onRetry={canRetry(error) ? () => void load() : undefined}
+            onRetry={canRetry(error) ? () => load() : undefined}
             retrying={loading}
           />
         )}

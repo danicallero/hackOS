@@ -94,6 +94,7 @@ export function HoursTab({
         }
       />
       <DataTable
+        label={t("presenceHoursTab")}
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}

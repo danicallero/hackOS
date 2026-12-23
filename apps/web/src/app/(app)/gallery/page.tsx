@@ -1,10 +1,8 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
-import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageLayout } from "@/components/common/page-layout";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { textForDisplay } from "@/lib/challenges";
@@ -87,7 +85,7 @@ export default async function GalleryPage({
         {closed ? (
           <GalleryClosed title={closed} />
         ) : (
-          <p role="alert">{apiErrorText(error, t, t("apiErrorServer"))}</p>
+          <LoadFailure title={apiErrorText(error, t, t("apiErrorServer"))} />
         )}
       </PageLayout>
     );
@@ -115,20 +113,20 @@ export default async function GalleryPage({
       {result.total > result.pageSize && (
         <nav aria-label={copy.projectGallery} className="flex gap-3">
           {result.page > 1 && (
-            <Button asChild variant="outline">
-              <Link href={{ pathname: "/gallery", query: { ...query, page: result.page - 1 } }}>
-                <ArrowLeftIcon aria-hidden="true" />
-                {copy.previous}
-              </Link>
-            </Button>
+            <LinkButton
+              variant="outline"
+              href={{ pathname: "/gallery", query: { ...query, page: result.page - 1 } }}
+            >
+              {copy.galleryPreviousPage}
+            </LinkButton>
           )}
           {result.page * result.pageSize < result.total && (
-            <Button asChild variant="outline">
-              <Link href={{ pathname: "/gallery", query: { ...query, page: result.page + 1 } }}>
-                {copy.next}
-                <ArrowRightIcon aria-hidden="true" />
-              </Link>
-            </Button>
+            <LinkButton
+              variant="outline"
+              href={{ pathname: "/gallery", query: { ...query, page: result.page + 1 } }}
+            >
+              {copy.galleryNextPage}
+            </LinkButton>
           )}
         </nav>
       )}

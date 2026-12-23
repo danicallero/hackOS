@@ -2,12 +2,10 @@
 
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import Link from "next/link";
 import { useMemo } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { SortableArea } from "@/components/common/sortable-area";
-import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 import type { RoleSummary } from "@/lib/types";
 
@@ -94,14 +92,7 @@ function RoleRow({
       >
         <span className="flex w-80 min-w-0 shrink items-center gap-2">
           <span className="type-label wrap-anywhere">{role.name}</span>
-          {locked && (
-            <StatusBadge
-              icon={<LockIcon aria-hidden="true" />}
-              className="text-muted-foreground shrink-0 font-normal"
-            >
-              {t("systemRoleBadge")}
-            </StatusBadge>
-          )}
+          {locked && <span className="shrink-0 type-meta">{t("systemRoleBadge")}</span>}
         </span>
         <span className="text-muted-foreground w-20 shrink-0 text-right text-sm tabular-nums">
           {role.memberIds.length}

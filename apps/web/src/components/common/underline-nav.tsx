@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { useLocale } from "@/lib/i18n";
 import { replaceUrlInPlace } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,25 @@ function ItemContent({ item }: { item: ItemBase }) {
   );
 }
 
+/** "More" repeats what the views it holds say; counts of different things are never added up. */
+function MoreContent({ hidden }: { hidden: readonly ItemBase[] }) {
+  const { t } = useLocale();
+  const unsaved = hidden.some((item) => item.unsaved);
+  const noted = !unsaved && hidden.some((item) => item.badge || item.count);
+  return (
+    <>
+      {t("more")}
+      {(unsaved || noted) && (
+        <>
+          <Dot tone={unsaved ? undefined : "neutral"} />
+          <span className="sr-only">{t(unsaved ? "unsavedChanges" : "hiddenViewsNoted")}</span>
+        </>
+      )}
+      <CaretDownIcon aria-hidden="true" />
+    </>
+  );
+}
+
 /**
  * Same-route views switch through the History API, which Next mirrors into `useSearchParams`. A
  * router navigation would show the route's loading fallback over the title, view row and record
@@ -93,8 +113,9 @@ const keyOf = (item: UnderlineNavLink | UnderlineNavTab) =>
 /** The only view switcher (docs/ui-standard.md §1, §3). */
 export function UnderlineNav<V extends string = string>(props: Props<V>) {
   const { label, items, className } = props;
-  const { t } = useLocale();
+  const frame = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
+  const chosen = useRef(false);
   const measure = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(items.length);
   const tabs = props.value !== undefined;
@@ -102,8 +123,10 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     "href" in item ? item.current : item.value === props.value;
   const currentIndex = items.findIndex(isCurrent);
 
+  useEdgeFade(row);
+
   useLayoutEffect(() => {
-    const container = row.current;
+    const container = frame.current;
     const ruler = measure.current;
     if (!container || !ruler) return;
     const update = () => {
@@ -143,8 +166,11 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     if (!current) return;
     const bounds = container.getBoundingClientRect();
     const item = current.getBoundingClientRect();
-    if (item.left < bounds.left) container.scrollLeft += item.left - bounds.left;
-    else if (item.right > bounds.right) container.scrollLeft += item.right - bounds.right;
+    const fade = Number.parseFloat(getComputedStyle(container).scrollPaddingLeft) || 0;
+    const before = item.left - bounds.left - fade;
+    const after = item.right - bounds.right + fade;
+    if (before < 0) container.scrollLeft += before;
+    else if (after > 0) container.scrollLeft += after;
   }, [currentIndex]);
 
   const shownIndexes = items.map((_, index) => index).slice(0, fit);
@@ -173,10 +199,20 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
   const overflow = hidden.length > 0 && (
     <DropdownMenu>
       <DropdownMenuTrigger className={ITEM}>
-        {t("more")}
-        <CaretDownIcon aria-hidden="true" />
+        <MoreContent hidden={hidden} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent
+        align="start"
+        onCloseAutoFocus={(event) => {
+          if (!chosen.current) return;
+          chosen.current = false;
+          // The chosen view has moved into the row, where the arrows continue from it.
+          const tab = row.current?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+          if (!tab) return;
+          event.preventDefault();
+          tab.focus();
+        }}
+      >
         {hidden.map((item) =>
           "href" in item ? (
             <DropdownMenuItem key={item.href} asChild>
@@ -189,7 +225,13 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
               </Link>
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem key={item.value} onSelect={() => props.onValueChange?.(item.value)}>
+            <DropdownMenuItem
+              key={item.value}
+              onSelect={() => {
+                chosen.current = true;
+                props.onValueChange?.(item.value);
+              }}
+            >
               <ItemContent item={item} />
             </DropdownMenuItem>
           ),
@@ -198,8 +240,10 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     </DropdownMenu>
   );
 
+  const frameClass = "flex min-w-0 items-stretch gap-(--page-section-gap)";
   const rowClass = cn(
-    "flex min-w-0 items-stretch gap-(--page-section-gap) overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
+    frameClass,
+    "max-md:edge-fade overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
   );
 
   return (
@@ -208,14 +252,18 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
       className={cn("relative min-w-0 shadow-[inset_0_-1px_0_var(--border)]", className)}
     >
       {tabs ? (
-        <TabsPrimitive.List ref={row} aria-label={label} className={rowClass}>
-          {shown}
+        <div ref={frame} className={frameClass}>
+          <TabsPrimitive.List ref={row} aria-label={label} className={rowClass}>
+            {shown}
+          </TabsPrimitive.List>
           {overflow}
-        </TabsPrimitive.List>
+        </div>
       ) : (
         <nav aria-label={label} className="min-w-0">
-          <div ref={row} className={rowClass}>
-            {shown}
+          <div ref={frame} className={frameClass}>
+            <div ref={row} className={rowClass}>
+              {shown}
+            </div>
             {overflow}
           </div>
         </nav>
@@ -231,8 +279,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
           </span>
         ))}
         <span className={ITEM}>
-          {t("more")}
-          <CaretDownIcon aria-hidden="true" />
+          <MoreContent hidden={items} />
         </span>
       </div>
     </div>

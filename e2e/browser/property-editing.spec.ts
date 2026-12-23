@@ -83,8 +83,8 @@ test("a property edits in its own box, grows, and keeps its actions beside the p
   for (const side of ["x", "y", "width", "height"] as const)
     expect(opened[side]).toBeCloseTo(closed[side], 0);
   const panel = await box(details);
-  const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
-  const save = await box(details.getByRole("button", { name: "Save", exact: true }));
+  const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
+  const save = await box(details.getByRole("button", { name: "Save changes", exact: true }));
   expect(save.x).toBeGreaterThanOrEqual(panel.x + panel.width);
   expect(cancel.x + cancel.width).toBeLessThanOrEqual(1800);
   await page.screenshot({ path: info.outputPath("property-open.png") });
@@ -160,7 +160,7 @@ test("a list opened while the previous property saves stays open", async ({ page
   });
   await details.getByRole("button", { name: /^Dietary notes/ }).click();
   await details.getByRole("textbox", { name: "Dietary notes" }).fill("No shellfish");
-  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await details.getByRole("button", { name: "Save changes", exact: true }).click();
   await details.getByRole("combobox", { name: /^Intolerances/ }).click();
   await expect(page.getByRole("option", { name: "Gluten" })).toBeVisible();
   finishSave();
@@ -177,7 +177,7 @@ for (const width of [390, 1280]) {
     const details = await openPerson(page);
     if (width < 768) await details.getByRole("button", { name: /show all/i }).click();
     await details.getByRole("button", { name: /^Dietary notes/ }).click();
-    const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
+    const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
     expect(cancel.x + cancel.width).toBeLessThanOrEqual(width);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),

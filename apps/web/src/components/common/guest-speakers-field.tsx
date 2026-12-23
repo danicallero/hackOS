@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -47,7 +47,7 @@ export function GuestSpeakersField({
             variant="ghost"
             onClick={() => onChange(value.filter((x) => x !== guest))}
           >
-            <XIcon className="size-4" />
+            <TrashIcon aria-hidden="true" className="size-4" />
           </IconButton>
         </Row>
       ))}
@@ -67,7 +67,7 @@ export function GuestSpeakersField({
           }}
         />
         <Button type="button" variant="ghost" disabled={!name.trim()} onClick={add}>
-          {t("addAction")}
+          {t("addSpeaker")}
         </Button>
       </Row>
     </RowGroup>

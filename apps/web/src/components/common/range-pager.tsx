@@ -1,90 +1,105 @@
 "use client";
 
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { CaretLineLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLineLeft";
+import { CaretLineRightIcon } from "@phosphor-icons/react/dist/csr/CaretLineRight";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { useSteadyPager } from "@/hooks/use-steady-pager";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** docs/ui-standard.md §3: arrows below 640 px. A direction without a callback is disabled. */
+/** Goes right after its list. The ends stay focusable, so the keyboard keeps its place. */
 export function Pager({
-  start,
-  end,
+  offset,
+  pageSize,
   total,
-  onPrevious,
-  onNext,
+  onOffsetChange,
   loading = false,
   leading,
-  className,
 }: {
-  start: number;
-  end: number;
+  offset: number;
+  pageSize: number;
   total: number;
-  onPrevious?: () => void;
-  onNext?: () => void;
+  onOffsetChange: (offset: number) => void;
   loading?: boolean;
   leading?: React.ReactNode;
-  className?: string;
 }) {
   const { t } = useLocale();
+  const ref = useRef<HTMLElement>(null);
+  useSteadyPager(ref, { start: offset, list: `${total}:${pageSize}`, settled: !loading });
+  const last = Math.max(0, Math.ceil(total / pageSize) - 1) * pageSize;
+  const atStart = loading || offset <= 0;
+  const atEnd = loading || offset >= last;
+  const jumps = last > pageSize;
   return (
-    <nav
-      className={cn("flex items-center justify-between gap-3", className)}
-      aria-label={t("tablePagination")}
-    >
+    <nav ref={ref} className="list-pager" aria-label={t("tablePagination")}>
       {leading}
       <span
         role="status"
         aria-live="polite"
         className={cn("type-meta tabular-nums", loading && "invisible")}
       >
-        {t("rangeOfTotal", { start, end, total })}
+        {t("rangeOfTotal", {
+          start: total ? offset + 1 : 0,
+          end: Math.min(offset + pageSize, total),
+          total,
+        })}
       </span>
-      <div className="flex gap-2">
+      <div className="ml-auto flex gap-2">
+        {jumps && (
+          <IconButton
+            variant="outline"
+            label={t("firstPage")}
+            className="max-sm:hidden"
+            aria-disabled={atStart}
+            onClick={() => onOffsetChange(0)}
+          >
+            <CaretLineLeftIcon aria-hidden="true" />
+          </IconButton>
+        )}
         <Button
           variant="outline"
-          className="max-sm:w-control max-sm:px-0"
-          disabled={loading || !onPrevious}
-          onClick={onPrevious}
+          className="max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0"
+          aria-disabled={atStart}
+          onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
         >
+          <CaretLeftIcon aria-hidden="true" />
           <span className="max-sm:sr-only">{t("previous")}</span>
-          <CaretLeftIcon aria-hidden="true" className="sm:hidden" />
         </Button>
         <Button
           variant="outline"
-          className="max-sm:w-control max-sm:px-0"
-          disabled={loading || !onNext}
-          onClick={onNext}
+          className="max-sm:w-control max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0"
+          aria-disabled={atEnd}
+          onClick={() => onOffsetChange(offset + pageSize)}
         >
           <span className="max-sm:sr-only">{t("next")}</span>
-          <CaretRightIcon aria-hidden="true" className="sm:hidden" />
+          <CaretRightIcon aria-hidden="true" />
         </Button>
+        {jumps && (
+          <IconButton
+            variant="outline"
+            label={t("lastPage")}
+            className="max-sm:hidden"
+            aria-disabled={atEnd}
+            onClick={() => onOffsetChange(last)}
+          >
+            <CaretLineRightIcon aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
     </nav>
   );
 }
 
-export function RangePager({
-  offset,
-  pageSize,
-  total,
-  onOffsetChange,
-}: {
+export function RangePager(props: {
   offset: number;
   pageSize: number;
   total: number;
   onOffsetChange: (offset: number) => void;
 }) {
-  // docs/ui-standard.md §3
-  if (total <= pageSize) return null;
-  const end = Math.min(offset + pageSize, total);
-  return (
-    <Pager
-      start={offset + 1}
-      end={end}
-      total={total}
-      onPrevious={offset > 0 ? () => onOffsetChange(Math.max(0, offset - pageSize)) : undefined}
-      onNext={end < total ? () => onOffsetChange(offset + pageSize) : undefined}
-    />
-  );
+  if (props.total <= props.pageSize) return null;
+  return <Pager {...props} />;
 }

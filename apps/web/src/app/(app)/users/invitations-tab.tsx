@@ -10,12 +10,14 @@ import { useMemo, useState } from "react";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { RangePager } from "@/components/common/range-pager";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -126,10 +128,7 @@ export function InvitationsScreen({
     : rolesError
       ? { title: t("couldNotLoadRoles"), cause: rolesError }
       : null;
-  const retryLoad = () => {
-    reload();
-    if (!sponsorOnly) reloadRoles();
-  };
+  const retryLoad = () => Promise.all([reload(), ...(sponsorOnly ? [] : [reloadRoles()])]);
 
   useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], refresh);
@@ -255,7 +254,7 @@ export function InvitationsScreen({
 
   return (
     <div className="space-y-(--page-section-gap)">
-      <PageHeader title={t("workspacePeople")} nav={nav} primaryAction={inviteDialog} />
+      <PageHeader title={t("users")} nav={nav} primaryAction={inviteDialog} />
       <ListToolbar
         search={{
           id: "invitation-search",
@@ -314,6 +313,7 @@ export function InvitationsScreen({
         ]}
       />
       <DataTable
+        label={t("invitationManagement")}
         hideConstantColumns
         tableClassName="min-w-[48rem]"
         columns={columns}
@@ -325,7 +325,7 @@ export function InvitationsScreen({
               row.url && (
                 <IconButton
                   variant="ghost"
-                  label={t("copyInviteLink")}
+                  label={`${t("copyInviteLink")}: ${recipientOf(row)}`}
                   onClick={() => void copy(row.url as string)}
                 >
                   <CopyIcon aria-hidden="true" />
@@ -347,7 +347,7 @@ export function InvitationsScreen({
             ? [
                 {
                   id: "copy",
-                  label: t("copyInviteLink"),
+                  label: `${t("copyInviteLink")}: ${recipientOf(row)}`,
                   icon: <CopyIcon aria-hidden="true" />,
                   inline: true,
                   onSelect: () => void copy(row.url as string),
@@ -373,8 +373,9 @@ export function InvitationsScreen({
       />
       <SidePanelEditor
         open={selected !== null}
+        pending={expiring}
         onOpenChange={(open) => {
-          if (open || expiring) return;
+          if (open) return;
           setSelected(null);
           setConfirmingExpire(null);
         }}
@@ -411,16 +412,17 @@ export function InvitationsScreen({
               </div>
             </div>
           ) : selected ? (
-            <div className="flex flex-wrap gap-2">
-              {selected.source === "email" && selected.status === "active" && selected.token && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void copy(`${window.location.origin}/claim-account?token=${selected.token}`)
-                  }
-                >
-                  <CopyIcon className="size-4" aria-hidden="true" /> {t("copyInviteLink")}
-                </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {selected.source === "email" && selected.status === "active" && (
+                <MoreMenu>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setConfirmingExpire(rowKey(selected))}
+                  >
+                    <ProhibitIcon aria-hidden="true" />
+                    {withdrawLabel(selected, t)}
+                  </DropdownMenuItem>
+                </MoreMenu>
               )}
               {selected.source === "email" && selected.status === "active" && (
                 <Button
@@ -432,9 +434,20 @@ export function InvitationsScreen({
                   {t("resendEmail")}
                 </Button>
               )}
-              {selected.status === "active" && (
-                <Button variant="destructive" onClick={() => setConfirmingExpire(rowKey(selected))}>
-                  <ProhibitIcon className="size-4" aria-hidden="true" />{" "}
+              {selected.source === "email" && selected.status === "active" && selected.token && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void copy(`${window.location.origin}/claim-account?token=${selected.token}`)
+                  }
+                >
+                  <CopyIcon aria-hidden="true" />
+                  {t("copyInviteLink")}
+                </Button>
+              )}
+              {selected.source !== "email" && selected.status === "active" && (
+                <Button variant="outline" onClick={() => setConfirmingExpire(rowKey(selected))}>
+                  <ProhibitIcon aria-hidden="true" />
                   {withdrawLabel(selected, t)}
                 </Button>
               )}

@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { Code, DocSection, Sample } from "./doc-kit";
-import { type ColourToken, colourGroups, readTheme } from "./theme-colours";
+import { contrastOf } from "./contrast";
+import { Code, DocSection, DoDont, Sample, useComputedValue } from "./doc-kit";
+import { COLOUR_USES, type ColourToken, colourGroups, readTheme } from "./theme-colours";
 
 const COLUMNS = "sm:grid-cols-[15rem_8rem_8rem_minmax(0,1fr)]";
 const THEMES = [
@@ -33,8 +42,11 @@ function ColourRow({ token }: { token: ColourToken }) {
         COLUMNS,
       )}
     >
-      <div className="max-sm:col-span-2">
+      <div className="space-y-0.5 max-sm:col-span-2">
         <Code>{token.name}</Code>
+        {COLOUR_USES[token.name] && (
+          <p className="text-sm text-pretty">{t(COLOUR_USES[token.name])}</p>
+        )}
       </div>
       {THEMES.map(([theme, label]) => (
         <div key={theme}>
@@ -85,14 +97,146 @@ function ColourHeadings({ derived }: { derived: boolean }) {
   );
 }
 
+const PIECES = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
+const CHART_RULES = [
+  "designSystemChartRuleOrder",
+  "designSystemChartRuleMax",
+  "designSystemChartRuleGap",
+] as const satisfies readonly MessageKey[];
+
+function Pieces({ colours, className }: { colours: readonly string[]; className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("flex h-8 w-full", className)}>
+      {colours.map((colour, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a piece is its position.
+        <span key={index} className={cn("flex-1", colour)} />
+      ))}
+    </div>
+  );
+}
+
+function ChartRules() {
+  const { t } = useLocale();
+  return (
+    <>
+      <ul className="list-disc space-y-1.5 pl-5">
+        {CHART_RULES.map((rule) => (
+          <li key={rule}>{t(rule)}</li>
+        ))}
+      </ul>
+      <DoDont
+        items={[
+          {
+            do: {
+              text: "designSystemChartDo",
+              demo: <Pieces colours={PIECES} className="gap-1" />,
+            },
+            dont: {
+              text: "designSystemChartDont",
+              demo: <Pieces colours={[...PIECES, ...PIECES.slice(0, 3)]} />,
+            },
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+const TEXT_TOKENS = [
+  "foreground",
+  "muted-foreground",
+  "destructive",
+  "success",
+  "warning",
+  "info",
+] as const;
+const SURFACE_TOKENS = ["background", "card", "popover", "muted", "accent"] as const;
+const READABLE = 4.5;
+
+function ContrastSample({
+  text,
+  surface,
+  theme,
+}: {
+  text: string;
+  surface: string;
+  theme: "light" | "dark";
+}) {
+  const { t, language } = useLocale();
+  const [ref, value] = useComputedValue(["color", "backgroundColor"]);
+  const ratio = contrastOf(value);
+  const legible = ratio >= READABLE;
+  // Rounding 4.46 up would show a pair that fails as one that passes.
+  const shown = (Math.floor(ratio * 10) / 10).toLocaleString(language);
+  return (
+    <span className={cn("inline-flex", theme)}>
+      <span
+        ref={ref}
+        style={{ color: `var(--${text})`, backgroundColor: `var(--${surface})` }}
+        className="flex min-h-8 min-w-14 items-center justify-center rounded-control border px-2 text-xs tabular-nums"
+      >
+        {legible ? (
+          shown
+        ) : (
+          <span className="text-foreground">
+            {shown}
+            <span className="sr-only">, {t("dsColourPairsNoText")}</span>
+            <span aria-hidden="true"> ×</span>
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
+function ContrastPairs() {
+  const { t } = useLocale();
+  return (
+    <>
+      <p className="max-w-prose text-pretty">{t("dsColourPairsNote")}</p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("designSystemColToken")}</TableHead>
+            {SURFACE_TOKENS.map((surface) => (
+              <TableHead key={surface}>
+                <Code>{surface}</Code>
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {TEXT_TOKENS.map((text) => (
+            <TableRow key={text}>
+              <TableCell>
+                <Code>{text}</Code>
+              </TableCell>
+              {SURFACE_TOKENS.map((surface) => (
+                <TableCell key={surface}>
+                  <span className="flex gap-1">
+                    <ContrastSample text={text} surface={surface} theme="light" />
+                    <ContrastSample text={text} surface={surface} theme="dark" />
+                  </span>
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
+  );
+}
+
 /** H72: holds no colour and no list of colours. Everything here comes from `styles/theme.css`. */
 export function ColourPage() {
+  const { t } = useLocale();
   const [groups, setGroups] = useState<ReturnType<typeof colourGroups>>([]);
   useEffect(() => setGroups(colourGroups(readTheme(document.styleSheets))), []);
   return (
     <div className="space-y-8">
       {groups.map((group) => (
         <DocSection key={group.id} id={group.id} title={group.title}>
+          {group.use && <p className="max-w-prose text-pretty">{t(group.use)}</p>}
           <div>
             <ColourHeadings derived={group.tokens.some((token) => token.from.length > 0)} />
             <ul>
@@ -101,8 +245,12 @@ export function ColourPage() {
               ))}
             </ul>
           </div>
+          {group.id === "charts" && <ChartRules />}
         </DocSection>
       ))}
+      <DocSection id="pairs" title="dsColourPairsTitle">
+        <ContrastPairs />
+      </DocSection>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
 import { errorMessage, Field } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -30,8 +31,10 @@ export function RecordExitModal({
   const [scannedAt, setScannedAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
 
   const save = async () => {
+    if (!badgeId.trim()) return setMissing(true);
     setBusy(true);
     setError("");
     try {
@@ -57,6 +60,7 @@ export function RecordExitModal({
   return (
     <Modal
       open={open}
+      pending={busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -66,23 +70,30 @@ export function RecordExitModal({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => void save()} disabled={busy || !badgeId.trim()} loading={busy}>
+          <Button onClick={() => void save()} loading={busy}>
             {t("registerExit")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field id="exit-badge" label={t("badgeIdLabel")}>
+        <Field id="exit-badge" label={t("badgeIdLabel")} required>
           <Input
             id="exit-badge"
+            aria-required
             value={badgeId}
-            onChange={(event) => setBadgeId(event.target.value)}
+            onChange={(event) => {
+              setBadgeId(event.target.value);
+              setMissing(false);
+            }}
             autoComplete="off"
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? "exit-badge-error" : undefined}
           />
+          {missing && <FieldError id="exit-badge-error">{t("fieldRequired")}</FieldError>}
         </Field>
-        <Field id="exit-time" label={t("timeLabel")}>
-          <DateTimeInput id="exit-time" value={scannedAt} onChange={setScannedAt} />
+        <Field id="exit-time" label={t("timeLabel")} required>
+          <DateTimeInput id="exit-time" aria-required value={scannedAt} onChange={setScannedAt} />
         </Field>
         {error && <ContextualError message={error} />}
       </div>

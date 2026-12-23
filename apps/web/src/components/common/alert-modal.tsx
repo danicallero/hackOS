@@ -16,7 +16,7 @@ export function AlertModal({
   confirmLabel,
   pending = false,
   destructive = false,
-  confirmDisabled = false,
+  warning = false,
   onOpenChange,
   onConfirm,
   children,
@@ -31,7 +31,8 @@ export function AlertModal({
   confirmLabel: string;
   pending?: boolean;
   destructive?: boolean;
-  confirmDisabled?: boolean;
+  /** Affects other people or a live event, and can be undone. */
+  warning?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConfirm: () => void;
   children?: React.ReactNode;
@@ -60,8 +61,8 @@ export function AlertModal({
   const confirmButton = (
     <AlertDialog.Action asChild>
       <Button
-        variant={destructive ? "destructive" : "default"}
-        disabled={pending || confirmDisabled}
+        variant={destructive ? "destructive" : warning ? "warning" : "default"}
+        disabled={pending}
         onClick={(event) => {
           if (!autoClose || pending) event.preventDefault();
           onConfirm();

@@ -25,24 +25,18 @@ export function FormActions({
 }) {
   const { t } = useLocale();
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-3">
-      {submitLabel ? (
-        <span />
-      ) : (
-        <SaveStatus state={pending ? "saving" : state} showIcon={!pending} />
-      )}
-      <ActionGroup className="ml-auto">
-        {secondaryActions}
-        <ShortcutTooltip shortcut="save">
-          <SubmitButton
-            pending={pending}
-            disabled={submitLabel ? false : disabled}
-            {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : state }}
-          >
-            {submitLabel ?? t("saveChanges")}
-          </SubmitButton>
-        </ShortcutTooltip>
-      </ActionGroup>
-    </div>
+    <ActionGroup>
+      <ShortcutTooltip shortcut="save">
+        <SubmitButton
+          pending={pending}
+          disabled={submitLabel ? false : disabled}
+          {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : state }}
+        >
+          {submitLabel ?? t("saveChanges")}
+        </SubmitButton>
+      </ShortcutTooltip>
+      {secondaryActions}
+      {!submitLabel && <SaveStatus state={pending ? "saving" : state} showIcon={!pending} />}
+    </ActionGroup>
   );
 }

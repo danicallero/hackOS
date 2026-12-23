@@ -247,15 +247,20 @@ function Sidebar({
 function SidebarTrigger({
   className,
   onClick,
-  hasUnreadNotifications = false,
+  unreadCount = 0,
   ...props
-}: React.ComponentProps<typeof Button> & { hasUnreadNotifications?: boolean }) {
+}: React.ComponentProps<typeof Button> & { unreadCount?: number }) {
   const { isMobile, state, toggleSidebar } = useSidebar()
   const { t } = useLocale()
+  const showUnread = unreadCount > 0 && (isMobile || state === "collapsed")
 
   return (
     <IconButton
-      label={t("toggleSidebar")}
+      label={
+        showUnread
+          ? `${t("toggleSidebar")}, ${t("unreadCount", { count: unreadCount })}`
+          : t("toggleSidebar")
+      }
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -267,7 +272,7 @@ function SidebarTrigger({
       {...props}
     >
       <SidebarSimpleIcon aria-hidden="true" />
-      {hasUnreadNotifications && (isMobile || state === "collapsed") && (
+      {showUnread && (
         <span
           aria-hidden
           data-sidebar="unread-indicator"
@@ -484,6 +489,7 @@ function SidebarMenuButton({
 }
 
 export {
+  SidebarContext,
   Sidebar,
   SidebarContent,
   SidebarFooter,

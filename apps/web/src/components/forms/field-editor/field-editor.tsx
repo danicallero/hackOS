@@ -224,9 +224,11 @@ export function FieldEditor({
             />
           </div>
           <div className="space-y-(--space-related)">
-            <Label htmlFor={`field-kind-${uid}`}>{t("kindLabel")}</Label>
+            <Label htmlFor={`field-kind-${uid}`} required>
+              {t("kindLabel")}
+            </Label>
             <Select value={field.kind} onValueChange={(v) => onKind(v as FieldKind)}>
-              <SelectTrigger id={`field-kind-${uid}`} className="w-full">
+              <SelectTrigger id={`field-kind-${uid}`} aria-required className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -388,9 +390,12 @@ export function FieldEditor({
               </div>
             )}
             <div className="space-y-(--space-related)">
-              <Label htmlFor={`field-key-${uid}`}>{t("fieldKeyLabel")}</Label>
+              <Label htmlFor={`field-key-${uid}`} required>
+                {t("fieldKeyLabel")}
+              </Label>
               <Input
                 id={`field-key-${uid}`}
+                aria-required
                 value={field.key}
                 onChange={(e) => onChange({ key: e.target.value })}
                 aria-describedby={`field-key-hint-${uid}`}
@@ -437,7 +442,7 @@ export function FieldEditor({
                 </div>
                 {field.retention_mode === "anonymous_audit" && (
                   <>
-                    <FieldError standalone>{t("anonymousAuditRetentionWarning")}</FieldError>
+                    <FieldError>{t("anonymousAuditRetentionWarning")}</FieldError>
                     <div className="space-y-(--space-related)">
                       <Label htmlFor={`audit-dimension-${uid}`}>
                         {t("anonymousAuditDimensionLabel")}

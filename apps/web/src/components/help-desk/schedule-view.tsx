@@ -81,6 +81,7 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
+                        size="xs"
                         disabled={disabled}
                         onClick={() => onEdit(interval)}
                       >
@@ -95,6 +96,7 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
+                        size="xs"
                         disabled={disabled}
                         onClick={() => onRemove(interval)}
                       >
@@ -112,7 +114,8 @@ export function ScheduleDays({
             {onAddDay ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
+                size="xs"
                 disabled={disabled}
                 onClick={() => onAddDay(day)}
               >

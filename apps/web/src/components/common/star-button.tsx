@@ -10,6 +10,7 @@ export function StarButton({
   onToggle,
   iconClassName,
   variant = "ghost",
+  className,
   ...props
 }: Omit<ComponentProps<typeof IconButton>, "children" | "asChild" | "onClick"> & {
   starred: boolean;
@@ -17,7 +18,15 @@ export function StarButton({
   iconClassName?: string;
 }) {
   return (
-    <IconButton {...props} variant={variant} aria-pressed={starred} onClick={onToggle}>
+    <IconButton
+      {...props}
+      variant={variant}
+      aria-pressed={starred}
+      onClick={onToggle}
+      className={className}
+      // The filled star already says it.
+      data-selected-look="none"
+    >
       <StarIcon
         aria-hidden="true"
         weight={starred ? "fill" : "regular"}

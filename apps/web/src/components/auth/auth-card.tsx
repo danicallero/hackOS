@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode, Ref } from "react";
 import { PageTitle } from "@/components/common/page-title";
+import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { Surface } from "@/components/ui/surface";
 import { handOverCard, useCardArrival } from "@/lib/card-handover";
@@ -89,25 +89,27 @@ export function AuthCardFooter({ href, children }: { href: string; children: Rea
   return (
     <AuthFooter className="text-muted-foreground items-stretch gap-3 text-center text-sm">
       <OrDivider />
-      <Link
+      <LinkButton
+        variant="outline"
+        className="w-full"
         href={href}
-        className="text-foreground underline underline-offset-4"
         onNavigate={(event) => {
           event.preventDefault();
           handOverCard(() => router.push(href));
         }}
       >
         {children}
-      </Link>
+      </LinkButton>
     </AuthFooter>
   );
 }
 
 export function AuthLoading({ label }: { label?: string }) {
+  const { t } = useLocale();
   return (
     <Surface padding="none" aria-busy="true" className="w-full max-w-md py-6">
       <div className="flex flex-col items-start gap-3 px-6 py-10">
-        <Spinner className="size-6" />
+        <Spinner className="size-6" label={label ? undefined : t("loading")} />
         {label && (
           <p role="status" className="text-muted-foreground text-sm">
             {label}

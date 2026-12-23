@@ -250,7 +250,7 @@ export function RoomManagement({
           rooms={rooms}
           loading={loading && !hasLoadedRef.current}
           error={loadError}
-          onRetry={() => void load()}
+          onRetry={() => load()}
           emptyTitle={t("noRoomsConfigured")}
           emptyAction={null}
           onOpenEdit={openEditPanel}
@@ -276,7 +276,7 @@ export function RoomManagement({
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && <FieldError standalone>{deleteError}</FieldError>}
+        {deleteError && <FieldError>{deleteError}</FieldError>}
       </AlertModal>
 
       {panel.value && (
@@ -288,8 +288,8 @@ export function RoomManagement({
           assignments={selectedRoomAssignments}
           enterprises={enterprises}
           detailsError={roomDetailsError}
-          onRetryDetails={() => {
-            if (selectedRoom) void loadRoomDetails(selectedRoom.id);
+          onRetryDetails={async () => {
+            if (selectedRoom) await loadRoomDetails(selectedRoom.id);
           }}
           onOpenChange={(open) => {
             if (!open) closePanel();

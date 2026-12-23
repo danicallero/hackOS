@@ -234,10 +234,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setActionError(null);
       try {
         await action();
-        toast.success(success, {
-          compactTitle: t("judging"),
-          ...(undo && { duration: 6_000, action: { label: t("undo"), onClick: undo } }),
-        });
+        toast.success(success, { compactTitle: t("judging"), undo });
         refreshRoomView();
       } catch (err) {
         showQueueError(t, err, t("queueActionFailed"));
@@ -503,7 +500,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         <LoadFailure
           title={t("couldNotLoadQueueSetup")}
           error={roomsError.message}
-          onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
+          onRetry={roomsError.retryable ? () => loadRooms() : undefined}
         />
       ) : !view ? (
         <EmptyState inline art="hand" title={t("noRoomSelected")} />

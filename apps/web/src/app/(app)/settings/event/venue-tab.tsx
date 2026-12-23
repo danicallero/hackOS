@@ -84,7 +84,7 @@ function VenuePreview({
 
 export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { form, save, discard, ready } = useConfigForm<Values>({
+  const { form, save, saveError, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: {
       venueName: "",
@@ -156,6 +156,7 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
       dirty={formState.isDirty}
+      error={saveError}
       onDiscard={discard}
     >
       <AnnotatedSection title={t("locationLabel")}>

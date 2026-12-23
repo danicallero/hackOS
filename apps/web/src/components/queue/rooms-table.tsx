@@ -36,7 +36,7 @@ export function RoomsTable({
   rooms: Room[];
   loading: boolean;
   error: string | null;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   emptyTitle: string;
   emptyAction: React.ReactNode;
   onOpenEdit: (roomId: number) => void;
@@ -88,6 +88,7 @@ export function RoomsTable({
 
   return (
     <DataTable
+      label={t("rooms")}
       columns={columns}
       data={localized}
       getRowId={(room) => String(room.id)}

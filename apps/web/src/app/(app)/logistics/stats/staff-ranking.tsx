@@ -88,6 +88,7 @@ export function StaffRanking() {
         className="w-full sm:w-80"
       />
       <DataTable
+        label={t("staff")}
         columns={columns}
         data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
         getRowId={(row) => String(row.staffId)}

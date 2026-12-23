@@ -188,8 +188,6 @@ export function DangerZone() {
     }
   }
 
-  const canConfirm = eligibility !== null;
-
   return (
     <div className="space-y-3">
       {loading ? (
@@ -198,14 +196,9 @@ export function DangerZone() {
         <div className="space-y-2">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
-            <FieldError standalone>{t("accountRemovalExitRequired")}</FieldError>
+            <FieldError>{t("accountRemovalExitRequired")}</FieldError>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="text-destructive"
-            onClick={() => setConfirmOpen(true)}
-          >
+          <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("deleteMyAccount")}
           </Button>
         </div>
@@ -215,23 +208,17 @@ export function DangerZone() {
             {t("accountAnonymizeDescription")}
           </p>
           {eligibility.activeEventConsequences && (
-            <FieldError standalone>{t("accountAnonymizeActiveEvent")}</FieldError>
+            <FieldError>{t("accountAnonymizeActiveEvent")}</FieldError>
           )}
           {eligibility.requiresVenueExit && (
-            <FieldError standalone>{t("accountAnonymizeExitRequired")}</FieldError>
+            <FieldError>{t("accountAnonymizeExitRequired")}</FieldError>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="text-destructive"
-            disabled={!canConfirm}
-            onClick={() => setConfirmOpen(true)}
-          >
+          <Button type="button" variant="outline" onClick={() => setConfirmOpen(true)}>
             {t("accountAnonymizeAction")}
           </Button>
         </div>
       ) : (
-        <FieldError standalone>{t("removalEligibilityUnavailable")}</FieldError>
+        <FieldError>{t("removalEligibilityUnavailable")}</FieldError>
       )}
       {eligibility && (
         <AlertModal
@@ -276,11 +263,12 @@ export function DangerZone() {
                   <p className="text-muted-foreground text-sm">
                     {t("accountRemovalPasswordDescription")}
                   </p>
-                  <Label htmlFor="account-removal-current-password">
+                  <Label htmlFor="account-removal-current-password" required>
                     {t("accountRemovalPasswordLabel")}
                   </Label>
                   <Input
                     id="account-removal-current-password"
+                    aria-required
                     aria-describedby={
                       reauthenticationError ? "account-removal-current-password-error" : undefined
                     }
@@ -312,11 +300,12 @@ export function DangerZone() {
                   </p>
                   {pinSent ? (
                     <div className="space-y-2">
-                      <Label htmlFor="account-removal-security-pin">
+                      <Label htmlFor="account-removal-security-pin" required>
                         {t("accountRemovalPinLabel")}
                       </Label>
                       <Input
                         id="account-removal-security-pin"
+                        aria-required
                         aria-describedby={
                           pinError ? "account-removal-security-pin-error" : undefined
                         }

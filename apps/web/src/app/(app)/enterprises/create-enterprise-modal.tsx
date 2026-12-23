@@ -101,9 +101,10 @@ export function CreateEnterpriseModal({
   return (
     <SidePanelEditor
       open={open}
+      pending={form.formState.isSubmitting}
       onOpenChange={onOpenChange}
       icon={BuildingsIcon}
-      title={t("newEnterprise")}
+      title={t("createEnterprise")}
       footer={
         <SubmitButton form="create-enterprise-form" pending={form.formState.isSubmitting}>
           {t("createEnterprise")}
@@ -112,6 +113,7 @@ export function CreateEnterpriseModal({
     >
       <Form {...form}>
         <form
+          noValidate
           id="create-enterprise-form"
           onSubmit={form.handleSubmit(onSubmit)}
           className="space-y-(--page-section-gap)"

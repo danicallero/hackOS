@@ -97,6 +97,7 @@ export function ProjectChallenges({
                   onClick={() => void change(challenge.id, true)}
                 >
                   {t("remove")}
+                  <span className="sr-only">: {title(challenge)}</span>
                 </Button>
               )}
             </div>

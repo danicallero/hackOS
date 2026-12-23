@@ -10,7 +10,7 @@ import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -113,7 +113,7 @@ function RuleSelectField({
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel required={!emptyLabel}>{label}</FormLabel>
           <Select
             value={emptyLabel && field.value === "" ? EMPTY_VALUE : field.value}
             onValueChange={(value) =>
@@ -279,11 +279,9 @@ export function GrantRulesPanel({
   return (
     <div className="space-y-4">
       {!disabled && (
-        <div className="flex justify-end">
-          <Button onClick={openCreate}>
-            <PlusIcon aria-hidden="true" /> {t("newGrantRule")}
-          </Button>
-        </div>
+        <Button onClick={openCreate}>
+          <PlusIcon aria-hidden="true" /> {t("createGrantRule")}
+        </Button>
       )}
 
       <div>
@@ -329,7 +327,7 @@ export function GrantRulesPanel({
                     />
                     <IconButton
                       variant="ghost"
-                      className="text-muted-foreground hover:text-destructive"
+                      size="icon-xs"
                       onClick={() => setDeleteTarget(rule)}
                       label={t("deleteGrantRuleAria", {
                         role: rule.roleName,
@@ -348,11 +346,10 @@ export function GrantRulesPanel({
 
       <SidePanelEditor
         open={modalOpen}
-        onOpenChange={(open) => {
-          if (!form.formState.isSubmitting) setModalOpen(open);
-        }}
+        pending={form.formState.isSubmitting}
+        onOpenChange={setModalOpen}
         icon={LightningIcon}
-        title={editing ? t("grantRulesTitle") : t("newGrantRule")}
+        title={t(editing ? "editGrantRule" : "createGrantRule")}
         footer={
           <>
             <Button
@@ -370,6 +367,7 @@ export function GrantRulesPanel({
       >
         <Form {...form}>
           <form
+            noValidate
             id="grant-rule-form"
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
@@ -431,8 +429,7 @@ export function GrantRulesPanel({
               control={form.control}
               name="enabled"
               render={({ field }) => (
-                <SwitchRow
-                  plain
+                <CheckboxRow
                   label={t("grantRuleEnabledLabel")}
                   checked={field.value}
                   onCheckedChange={field.onChange}

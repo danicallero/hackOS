@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -61,6 +62,7 @@ export function CategoryManager() {
   const [deleting, setDeleting] = useState<Area | null>(null);
   const [merging, setMerging] = useState<Area | null>(null);
   const [target, setTarget] = useState("");
+  const [targetMissing, setTargetMissing] = useState(false);
   const toastTitle = t("toastCategories");
 
   async function run(action: () => Promise<unknown>, success: string, failure: string) {
@@ -98,7 +100,11 @@ export function CategoryManager() {
       setDeleting(null);
   }
   async function merge() {
-    if (!merging || !target) return;
+    if (!merging) return;
+    if (!target) {
+      setTargetMissing(true);
+      return;
+    }
     const done = await run(
       () => api.post(`/api/helpdesk/topics/${merging.id}/merge`, { targetId: Number(target) }),
       t("categoriesMerged"),
@@ -136,6 +142,7 @@ export function CategoryManager() {
         count={held.items.length}
       />
       <LibraryTable
+        label={t("categoriesTab")}
         columns={columns}
         entries={held.items}
         getName={(row) => row.name}
@@ -153,6 +160,7 @@ export function CategoryManager() {
               onSelect: () => {
                 setMerging(row);
                 setTarget("");
+                setTargetMissing(false);
               },
             },
             onDelete: row.helpers + row.requests === 0 ? () => setDeleting(row) : undefined,
@@ -187,9 +195,23 @@ export function CategoryManager() {
         onConfirm={merge}
       >
         <div className="space-y-2">
-          <Label htmlFor="category-target">{t("categoryToKeep")}</Label>
-          <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id="category-target" className="w-full">
+          <Label htmlFor="category-target" required>
+            {t("categoryToKeep")}
+          </Label>
+          <Select
+            value={target}
+            onValueChange={(value) => {
+              setTarget(value);
+              setTargetMissing(false);
+            }}
+          >
+            <SelectTrigger
+              id="category-target"
+              aria-required
+              className="w-full"
+              aria-invalid={targetMissing}
+              aria-describedby={targetMissing ? "category-target-error" : undefined}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -202,6 +224,9 @@ export function CategoryManager() {
                 ))}
             </SelectContent>
           </Select>
+          {targetMissing && (
+            <FieldError id="category-target-error">{t("categoryToKeepRequired")}</FieldError>
+          )}
         </div>
       </AlertModal>
     </div>

@@ -2,10 +2,9 @@ import { CommandPalette } from "@/components/common/command-palette";
 import { QuickArrival } from "@/components/common/quick-arrival";
 import { AppSidebar, NotificationSidebarTrigger } from "@/components/layout/app-sidebar";
 import { AuthGuard } from "@/components/layout/auth-guard";
-import { EditionNotice } from "@/components/layout/edition-notice";
+import { ShellNotice } from "@/components/layout/shell-notice";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
-import { VerificationBanner } from "@/components/layout/verification-banner";
-import { OnboardingBanner, OnboardingSettled } from "@/components/onboarding/onboarding-banner";
+import { OnboardingSettled } from "@/components/onboarding/onboarding-banner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 /**
@@ -19,16 +18,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SkipLink />
         <AppSidebar />
         <SidebarInset className="group/shell min-h-0 min-w-0 bg-background xl:has-data-judging-page:overflow-hidden">
-          <EditionNotice />
-          <VerificationBanner />
-          <OnboardingBanner />
+          <ShellNotice />
           <CommandPalette />
           <QuickArrival />
           <main
             id={MAIN_CONTENT_ID}
             data-app-main=""
             tabIndex={-1}
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-3 pb-6 md:px-8 md:pt-6 md:pb-8 xl:has-data-judging-page:overflow-hidden outline-none"
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-3 pb-6 md:px-8 md:pt-6 xl:has-data-judging-page:overflow-hidden outline-none"
           >
             {/* On phones the sidebar control sits in the page's title row, so every title reserves the same room for it (PageHeader). */}
             <div data-shell-sidebar-trigger className="absolute top-3 left-4 z-nav md:hidden">

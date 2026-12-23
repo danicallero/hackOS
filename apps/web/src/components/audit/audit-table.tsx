@@ -188,7 +188,7 @@ export function AuditTable({
   stateKey: string;
   loading: boolean;
   error: unknown;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   empty: DataTableProps<AuditRow>["empty"];
   filteredEmpty?: DataTableProps<AuditRow>["filteredEmpty"];
 }) {
@@ -197,6 +197,7 @@ export function AuditTable({
   return (
     <>
       <DataTable
+        label={t("auditLog")}
         columns={columns}
         data={items}
         getRowId={(r) => String(r.id)}

@@ -2,7 +2,7 @@
 
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
+import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { PlainButton } from "@/components/common/plain-button";
@@ -182,7 +182,7 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
   );
 
   const reportLoadFailure = useEffectEvent((err: unknown) => {
-    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsAction"));
+    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsLabel"));
   });
 
   useEffect(() => {
@@ -212,7 +212,7 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
         // localStorage throws in private browsing or over quota.
       }
       uiPrefsApi.set("scheduleTable", next).catch((err) => {
-        toast.error(apiErrorText(err, t, t("couldNotSavePreference")), t("columnsAction"));
+        toast.error(apiErrorText(err, t, t("couldNotSavePreference")), t("columnsLabel"));
       });
     },
     [t],
@@ -247,11 +247,11 @@ export function ColumnConfigPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <IconButton variant="outline" label={t("columnsAction")}>
-          <SlidersHorizontalIcon aria-hidden="true" />
+        <IconButton variant="outline" label={t("columnsLabel")}>
+          <ColumnsIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-1">
+      <PopoverContent align="end" aria-label={t("columnsLabel")} className="w-64 space-y-1">
         <SortableArea onDragEnd={onDragEnd}>
           <SortableContext items={config.order} strategy={verticalListSortingStrategy}>
             {config.order.map((id) => {
@@ -372,6 +372,8 @@ const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-raised",
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-background",
+  // An open editor is wider than its column, so its cell goes over the frozen one beside it.
+  "md:[&_[data-item-row]>td:nth-child(-n+4):has([data-inline-editor])]:z-sticky",
   "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
   "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
   "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",

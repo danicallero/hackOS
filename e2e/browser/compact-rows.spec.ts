@@ -57,11 +57,22 @@ const middle = async (locator: Locator) => {
   return box.y + box.height / 2;
 };
 
+test("an action left without its label always shows its icon", async ({ page }) => {
+  await open(page, "/users");
+  const action = page.locator("main [data-icon-only]").first();
+  const shown = await action.evaluate((button) => {
+    const icon = button.querySelector("svg")!;
+    icon.classList.add("hidden");
+    return getComputedStyle(icon).display;
+  });
+  expect(shown).not.toBe("none");
+});
+
 test("header actions stay on the title's row and keep their names", async ({ page }) => {
   await open(page, "/enterprises");
   const title = await middle(page.getByRole("heading", { level: 1 }));
   const header = page.locator("[data-slot=page-header]");
-  const create = header.getByRole("button", { name: "Nueva empresa", exact: true });
+  const create = header.getByRole("button", { name: "Crear empresa", exact: true });
   expect(Math.abs((await middle(create)) - title)).toBeLessThan(8);
   expect(Math.abs((await middle(header.locator('a[href="/sponsor-faq"]'))) - title)).toBeLessThan(
     8,

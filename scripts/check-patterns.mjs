@@ -86,6 +86,34 @@ const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // components/common/skeletons.tsx, never from a number chosen at the call site.
 const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
 // docs/ui-standard.md §3: one "⋯" trigger.
+// One icon, one meaning: these repeat what another icon already says.
+const twinIcons = {
+  DotsThreeVertical: "MoreMenu",
+  Export: "DownloadSimpleIcon",
+  Gear: "GearSixIcon",
+};
+const vagueLabel = "button that answers instead of naming its action (verb and object)";
+const vagueWords = new Set(["yes", "no", "ok", "okay", "confirm"]);
+const vagueKeys = new Set(
+  ["common", "mobile", "web"].flatMap((name) =>
+    Object.entries(JSON.parse(readFileSync(`packages/shared/locales/en/${name}.json`, "utf8")))
+      .filter(([, text]) => typeof text === "string" && vagueWords.has(text.trim().toLowerCase()))
+      .map(([key]) => key),
+  ),
+);
+/** The node is `{t("key")}`, or a choice between such calls, whose text is one of those words. */
+function answersOnly(node) {
+  if (ts.isJsxExpression(node)) return Boolean(node.expression && answersOnly(node.expression));
+  if (ts.isConditionalExpression(node))
+    return answersOnly(node.whenTrue) || answersOnly(node.whenFalse);
+  return (
+    ts.isCallExpression(node) &&
+    node.expression.getText() === "t" &&
+    node.arguments.length === 1 &&
+    ts.isStringLiteral(node.arguments[0]) &&
+    vagueKeys.has(node.arguments[0].text)
+  );
+}
 const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
 // These hold a list, a choice or a warning, which a `ContextualError` cannot.
 const destructiveAlerts = new Set([
@@ -97,6 +125,11 @@ const destructiveAlerts = new Set([
   "apps/web/src/components/layout/pending-removal-screen.tsx",
   "apps/web/src/components/logistics/presence-timeline.tsx",
 ]);
+/** Floats over the page, so it needs an opaque surface. */
+const floatingAlert = "apps/web/src/components/common/stale-data-notice.tsx";
+const readDown = /^(?:PageLayout|PageSection|EditorSection|SettingsSection|article)$/;
+const boundedTask =
+  /(?:Modal|Dialog|Sheet|Popover|Panel|Row|Cell|Toolbar|Bar|Dock)\w*$|^(?:li|td|tr)$/;
 const violations = [];
 // docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
 // included, so a subset tab row under a tabbed section fails here.
@@ -216,6 +249,8 @@ function splitViewKeepsSelection(file) {
   const source = readFileSync(file, "utf8");
   if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source))
     violations.push(`${file}: SplitView items without useHeldList (the item being read vanishes)`);
+  if (!file.startsWith(docSite) && /<SplitView\b/.test(source) && !/\buseSplitItem\(/.test(source))
+    violations.push(`${file}: SplitView key without useSplitItem (the open item has no address)`);
 }
 
 // docs/ui-standard.md §3 States: what replaces an empty list is centred, so it is never a bare
@@ -318,16 +353,78 @@ function scan(file) {
         );
     return false;
   };
+  /** Whether the nearest page part around the node is one people read down, not a dialog or a slot. */
+  const endsPageForm = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent)) return false;
+      if (!ts.isJsxElement(parent)) continue;
+      const tag = parent.openingElement.tagName.getText(source);
+      if (boundedTask.test(tag)) return false;
+      if (readDown.test(tag)) return true;
+    }
+    return false;
+  };
   function visit(node) {
+    // /design-system?view=button#position: a form read down a page ends on the left, Save first.
+    if (
+      ts.isJsxElement(node) &&
+      /^(?:div|ActionGroup)$/.test(node.openingElement.tagName.getText(source)) &&
+      /(?<![\w:-])(?:justify-end|justify-between|ml-auto)(?![\w-])/.test(
+        node.openingElement.getText(source),
+      ) &&
+      node.children.some((child) =>
+        /^(?:\{[^<]*)?<(?:SubmitButton\b|SaveStatus\b|Button\b[^<]*\sloading=)/.test(
+          child.getText(source),
+        ),
+      ) &&
+      !file.startsWith(docSite) &&
+      endsPageForm(node)
+    )
+      report(node, "page form buttons on the right (FormActions, or ActionGroup with Save first)");
     // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
       /^(?:[A-Z]\w*)?Status(?:Dot|Pill|Chip|Tag)s?$/.test(node.name?.getText(source) ?? "")
     )
       report(node, "second status presentation (StatusBadge)");
+    // docs/ui-standard.md §3: only the page header contains a status.
     if (
       ts.isImportSpecifier(node) &&
-      /^TONE_(?:DOT|ICON)$/.test((node.propertyName ?? node.name).text) &&
+      (node.propertyName ?? node.name).text === "ContainedStatusContext" &&
+      !file.startsWith(docSite)
+    )
+      report(node, "status contained outside PageHeader");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "state" &&
+      /Header$/.test(node.parent.parent.tagName.getText(source)) &&
+      /<(?:[a-z]\w*|SaveStatus|KeyFacts|Freshness)\b/.test(node.getText(source))
+    )
+      report(node, "PageHeader state holds only a status (facts and save states: meta)");
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "trailing" &&
+      /Row$/.test(node.parent.parent.tagName.getText(source)) &&
+      /<\w*Status(?:Badge)?\b/.test(node.getText(source)) &&
+      !/<RowStatus\b/.test(node.getText(source))
+    )
+      report(node, "status at a row's trailing edge (PageRow status, RowStatus)");
+    if (ts.isObjectLiteralExpression(node) && !file.startsWith(docSite)) {
+      const field = (name) =>
+        node.properties.find(
+          (property) => ts.isPropertyAssignment(property) && property.name.getText(source) === name,
+        )?.initializer;
+      const cell = field("cell");
+      if (cell && /<\w*Status(?:Badge)?\b/.test(cell.getText(source))) {
+        if (field("align")?.getText(source) === '"right"')
+          report(node, "right-aligned status column");
+        if (field("id")?.getText(source) === '"name"')
+          report(node, "status glued to the name (its own column)");
+      }
+    }
+    if (
+      ts.isImportSpecifier(node) &&
+      /^TONE_(?:DOT|ICON|WASH)$/.test((node.propertyName ?? node.name).text) &&
       file !== "apps/web/src/components/common/dot.tsx"
     )
       report(node, "hand-drawn tone marker (Dot, StatusBadge)");
@@ -340,6 +437,9 @@ function scan(file) {
       report(node, "editable table column");
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const name = node.moduleSpecifier.text;
+      const glyph = /^@phosphor-icons\/react\/dist\/[cs]sr\/(\w+)$/.exec(name)?.[1];
+      if (glyph && Object.hasOwn(twinIcons, glyph) && !file.startsWith(docSite))
+        report(node, `second icon for one meaning (${twinIcons[glyph]})`);
       if (/\/(?:section-card|ui\/card|ui\/badge|ui\/dialog)$/.test(name))
         report(node, "banned component import");
       if (/\/ui\/table$/.test(name) && !tableGrids.some((path) => file.startsWith(path)))
@@ -395,6 +495,19 @@ function scan(file) {
         )
           report(node, "inline error text (FieldError)");
       }
+      if (/Button$|MenuItem$/.test(tag) && !file.startsWith(docSite)) {
+        const children = ts.isJsxOpeningElement(node) ? node.parent.children : [];
+        for (const child of children) if (answersOnly(child)) report(child, vagueLabel);
+      }
+      if (!file.startsWith(docSite))
+        for (const a of attrs)
+          if (
+            ts.isJsxAttribute(a) &&
+            /^(?:confirm|cancel|submit)Label$/.test(a.name.getText(source)) &&
+            a.initializer &&
+            answersOnly(a.initializer)
+          )
+            report(a, vagueLabel);
       if (tag === "DotsThreeIcon" && file !== moreMenuOwner && !file.startsWith(docSite))
         report(node, "hand-built ⋯ menu (MoreMenu, RowActions)");
       if (
@@ -409,6 +522,21 @@ function scan(file) {
         )
       )
         report(node, "hand-built error box (ContextualError)");
+      if (tag === "Alert" && !file.startsWith(docSite) && file !== floatingAlert) {
+        const className = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
+        );
+        if (
+          className &&
+          /(?:^|[\s"'`:])(?:bg|text|border|rounded|p[xytrbl]?)-/.test(className.getText(source))
+        )
+          report(node, "restyled Alert (its variant sets the look)");
+        const action = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "action",
+        );
+        if (action && /<Button\b/.test(action.getText(source)))
+          report(node, "full-size button in an Alert (AlertAction)");
+      }
       if (tag === "Skeleton" && file !== skeletonOwner && !file.startsWith(docSite)) {
         const className = attrs.find(
           (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
@@ -481,6 +609,17 @@ function scan(file) {
       const children = ts.isJsxElement(node.parent)
         ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
         : [];
+      if (
+        /^(?:Button|IconButton)$/.test(tag) &&
+        has("asChild") &&
+        file !== "components/ui/link-button.tsx" &&
+        children.some(
+          (child) =>
+            ts.isJsxElement(child) &&
+            /^(?:Link|a)$/.test(child.openingElement.tagName.getText(source)),
+        )
+      )
+        report(node, "hand-built link button (LinkButton, LinkIconButton)");
       // `asChild` renders its one child as the control: a link with a text label is not icon-only.
       const labelledSlot =
         has("asChild") &&
@@ -527,6 +666,14 @@ function scan(file) {
       /<SegmentedControl\b/.test(node.getText(source))
     )
       report(node, "segmented control as page views (use UnderlineNav)");
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText(source) === "FormItem" &&
+      /className="(?![^"]*\bflex-row\b)[^"]*\b(?:items-center|flex-wrap)\b/.test(
+        node.getText(source),
+      )
+    )
+      report(node, "FormItem laid out as a row without flex-row (it stacks by default)");
     if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       !nativeAllowed.has(file) &&
@@ -634,7 +781,7 @@ function typography(file) {
       node.name.getText(source) === "titleControl" &&
       /<\w*Status(?:Badge)?\b/.test(node.getText(source))
     )
-      report(node, "status beside the title (PageHeader state)");
+      report(node, "status passed as the title's control (PageHeader state)");
     if (
       ts.isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||

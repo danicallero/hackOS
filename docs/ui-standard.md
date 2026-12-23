@@ -4,13 +4,16 @@ One generation per element. This file is the contract: every web screen is
 built from the components named here, with no local variants. Other web rules
 (tokens, brand, layout, overlays) are in [`design-web.md`](./design-web.md) and
 cross-surface ones (accessibility, copy) in [`DESIGN.md`](./DESIGN.md); where
-they disagree about a component, this file wins. `pnpm check:patterns` enforces the
+those two disagree about a component, this file wins. `pnpm check:patterns` enforces the
 bans in the last section.
 
 Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
 (DataTable, Button, SegmentedControl), IBM Carbon (data table, motion, loading),
 Shopify Polaris (IndexTable), NN/g (tabs, toggles, confirmation dialogs,
 skeletons), measured against 50 organiser screens on 2026-12-20.
+
+When and how to use each component is in `/design-system`, which wins over this
+file (`pnpm design-system [entry…]`).
 
 ## 1. Seven page templates
 
@@ -21,7 +24,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
 | **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
-| **T2 Record** | One person, company, project, challenge, role, form | way back + title → one state, then the key facts, on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
+| **T2 Record** | One person, company, project, challenge, role, form | way back + title → its status right after it → the key facts on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
@@ -66,6 +69,9 @@ Common to all:
   under the title. It is the ONLY view switcher. A segmented control only
   changes the representation of the same data (Table | Calendar) and sits at
   the toolbar's end.
+- A row that scrolls sideways fades only on the side that hides something
+  (`useEdgeFade` + `edge-fade`): filter chips at any width, views and table
+  columns on phones (`max-md:edge-fade`).
 
 ## 2. Sizes
 
@@ -119,7 +125,7 @@ the end of a field.
 ## 3. Components
 
 **Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), the
-status and facts on the line under the title (`state`, then `meta`), then
+status right after it (`state`), the facts on the line under the title (`meta`), then
 actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯` (`MoreMenu`). No
 subtitle unless it states a policy or consequence.
@@ -142,13 +148,15 @@ root and get the ARIA tabs pattern.
 **Toolbar.** `ListToolbar` only (below 768 px the applied chips scroll in
 their own row): `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` clears with ✕ or
-Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
-buttons are outline, never primary.
+Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button. Each applied
+category is one tinted `FilterChip` with its first two values and `+N`: its name reopens
+that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
 - The whole row opens the record; the first cell is a real link. No chevron.
-  (Editable sheets have no row click.)
+  (Editable sheets have no row click.) A press on a cut cell opens the record
+  too: its full text shows on hover, or while the link has the focus.
 - Cells are read-only by default: change a field in the record (`PropertyList`)
   or a `SidePanelEditor`. The tables that edit in place on purpose are listed
   under [In-place editing](#in-place-editing).
@@ -176,7 +184,8 @@ buttons are outline, never primary.
   Never a panel or dialog; phones keep one, the row does not fit.
 - Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
-- `DataTable` requires `empty`: the list names what is missing.
+- `DataTable` requires `label`, which names the list for a screen reader, and
+  `empty`, which names what is missing.
 - Loading shows 8 skeleton rows.
 
 #### In-place editing
@@ -190,13 +199,19 @@ set, goes to a `SidePanelEditor`.
 | --- | --- | --- |
 | Programme sheet (`schedule/`, `schedule-cells.tsx`) | Status, times, type, audience, scanning, publish date, texts, owners | Organisers work the run-of-show as a spreadsheet |
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
-| `SponsorSheet` detail panel (merchandising, challenges sheet) | The record's fields and its company | The panel is the record; the challenges rows themselves only read |
+| `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
 | Record properties (`PropertyList`: person, role) | One property at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
 
-Text cells commit with Enter or blur and revert with Escape
-(`InlineTextCell`); selects save on selection (`InlineSelectCell`). Only the
+Text cells commit with Enter or blur, confirm with one toast and its Undo, and
+revert with Escape (`InlineTextCell`); selects save on selection
+(`InlineSelectCell`). A blank required or invalid value keeps the field open with
+its `FieldError` floating under the cell, so the row keeps its height. Moving with
+Tab or the arrows opens the text it reaches; menus, dialogs and dates only take
+focus. Every cell with a typed value builds on `useInlineCell` and
+`InlineCellEditor`. Escape inside an editor in a panel cancels the editor, not the
+panel (`data-inline-editor`, `overlay-guard.tsx`). Only the
 caller's writable rows show editors. In `PropertyList`, click a text value to
 edit in its row, save with the disk button or Enter (multiline keeps Enter for a
 newline) and cancel with Escape; selects save on selection, with a toast and
@@ -224,7 +239,9 @@ it stays in place until the person leaves the view or changes the search,
 filter or page. Only an explicit delete or archive removes it. Every list whose
 filter can depend on what a row action changes goes through `useHeldList`
 (`@hackos/shared/held-list`, web `hooks/`, mobile `lib/`); `check:patterns`
-requires it beside every `SplitView`.
+requires it beside every `SplitView`. The open item lives in `?item=` through
+`useSplitItem`, which `check:patterns` requires too; on phones it adds a history
+entry, so the phone's back button returns to the list.
 
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
@@ -245,15 +262,22 @@ requires it beside every `SplitView`.
 `ContextualSaveBar`.
 
 **Status.**
-- A record's status leads the line under its title (`PageHeader` `state`), before
-  the facts, never beside the title: there it reads as part of the name.
-  `titleControl` holds a control, such as the judging room selector. A status the
-  properties already edit shows in the header only if the record needs it at a
-  glance, and then the properties do not repeat it.
-- `StatusBadge` for state that changes: regular weight, coloured dot, from
-  one tone map per domain. A domain wrapper (`QueueStatusBadge`) only picks the
-  word and tone and renders `StatusBadge`; it never draws its own marker.
-- The neutral tone has no dot and muted text. Static metadata is plain text.
+- A record's status sits on its title's line, right after the last word
+  (`PageHeader` `state`), never under the title or among the actions. It follows
+  the title when it wraps. `state` holds only a status: facts and save states go
+  in `meta`, the unsaved mark on its view (`UnderlineNav` `unsaved`).
+  `titleControl` holds a control, such as the judging room selector.
+- `StatusBadge` for state that changes: one icon per tone (check, warning, cross,
+  info, record) in the tone's colour and the word in the text colour, from one tone
+  map per domain. An `icon` of its own replaces the tone's. A domain wrapper
+  (`QueueStatusBadge`) only picks the word and tone and renders `StatusBadge`; it
+  never draws its own marker.
+- Only the page header contains it: 22 px, `rounded-mark`, a quiet wash of the
+  tone. Callers do not choose. Everywhere else it is icon and text.
+- In a table the status has its own left-aligned column, one per cell. In rows
+  drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
+  in a table's phone rows it joins the facts under the name.
+- The neutral tone has no icon and muted text. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 
@@ -316,8 +340,9 @@ requires it beside every `SplitView`.
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
 | Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
+| One usual action with variations (export, and other exports) | `SplitButton`; a `DropdownMenu` when no option leads |
 | Single setting | Switch, applies at once, inline "Saved" |
-| Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Multi-field form | Explicit Save in `FormActions` (Save first, status last), dirty guard |
 | Reversible for some records only (deleting a role whose members would lose their Wallet passes) | Undo where the API restores everything, `AlertModal` for the rest |
 | Critical mutation | Button locks while in flight, idempotency key |
 
@@ -369,29 +394,35 @@ In `apps/web/src/app` and domain components:
 - A default-variant button as a `PageSection` action (one primary per view).
 - `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
+- A status in `PageHeader` `titleControl`, anything but a status in its `state`, a
+  status in a row's `trailing`, in a right-aligned column or in the `name` column, and
+  `ContainedStatusContext` outside `PageHeader`.
 - A second status presentation: a component named `…StatusDot`, `…StatusPill`,
-  `…StatusChip` or `…StatusTag`, or `TONE_DOT` / `TONE_ICON` used outside `Dot`
+  `…StatusChip` or `…StatusTag`, or `TONE_DOT` / `TONE_ICON` / `TONE_WASH` used outside `Dot`
   and `StatusBadge`.
 - A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
   and the other pairs in the script), `leading-*` beside a type size (`leading-none`
   in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
   wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
   token.
-- A status in `PageHeader` `titleControl`.
 - A colour outside `styles/theme.css`, or a retired second name for one
   (`bg-shell`, `text-card-foreground`, `bg-sidebar`).
 - `Button` without text used as an icon button (use `IconButton`).
+- `Button asChild` or `IconButton asChild` around a `Link` or `<a>` (use `LinkButton`
+  or `LinkIconButton`).
 - `DotsThreeIcon` outside `MoreMenu`: a hand-built `⋯` trigger (use `MoreMenu`, or
   `RowActions` in a list row).
 - `<Alert variant="destructive">` outside `ContextualError`. The few alerts that hold
   a list, a choice or a warning are named in the script.
+- An `Alert` restyled through `className` (colour, border, radius, padding), or a
+  `Button` in its `action` (use `AlertAction`, or `LinkButton` with `ALERT_ACTION`).
 - `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared
   components themselves and the design-system docs: `<input>` other than radio,
   checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),
   `<textarea>`, `<select>`, `<kbd>` (`ShortcutKbd`), `<button>` (`Button`,
   `IconButton`), an `animate-spin` spinner (`Spinner`), and `<p role="alert">` error
-  text (`FieldError`; `standalone` when it is not under a field).
+  text (`FieldError`).
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
 - `CaretRight` chevrons in `DataTable` columns; form controls in a column's

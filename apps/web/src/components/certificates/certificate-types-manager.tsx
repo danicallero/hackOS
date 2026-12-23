@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { editableTableControlProps } from "@/components/common/editable-table-grid";
@@ -19,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,12 +39,14 @@ import {
   type CertificateTypeInput,
   certificateTypesApi,
 } from "@/lib/certificates";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
 import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 const GRID = "certificate-type";
+const BODY_MAX = 12_000;
 const FORM_ID = "certificate-type-form";
 
 const blank = () => ({ es: "", gl: "", en: "" });
@@ -109,7 +113,12 @@ export function CertificateTypesManager({
     </StatusBadge>
   );
   const editButton = (type: CertificateType) => (
-    <Button variant="ghost" onClick={() => setEditing(type)} {...editableTableControlProps(GRID)}>
+    <Button
+      variant="ghost"
+      size="xs"
+      onClick={() => setEditing(type)}
+      {...editableTableControlProps(GRID)}
+    >
       {t("edit")}
       <span className="sr-only"> {type.name[language]}</span>
     </Button>
@@ -135,6 +144,7 @@ export function CertificateTypesManager({
       {/* H24 */}
       <div className="grid content-start gap-2">
         <DataTable
+          label={t("certificateTypes")}
           empty={{ title: t("noCertificateTypesTitle"), art: "diploma" }}
           grid={GRID}
           columns={columns}
@@ -203,6 +213,7 @@ function DefinitionEditor({
   const [locale, setLocale] = useState<Language>(language);
   const edits = useTextEdits();
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   function writeText(field: "name" | "title" | "body", text: string) {
     const current = draft[field] ?? blank();
@@ -215,14 +226,15 @@ function DefinitionEditor({
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setSubmitted(true);
     for (const lang of LANGS)
       if (
         !draft.name[lang].trim() ||
         !draft.title[lang].trim() ||
-        (draft.body && !draft.body[lang].trim())
+        (draft.body && (!draft.body[lang].trim() || overLimit(draft.body[lang], BODY_MAX)))
       ) {
         setLocale(lang);
-        setError(t("certificateTranslationsRequired"));
+        focusFirstInvalid(document.getElementById(FORM_ID));
         return;
       }
     setPending(true);
@@ -268,6 +280,16 @@ function DefinitionEditor({
       setPending(false);
     }
   }
+  const missing = (field: "name" | "title" | "body") =>
+    submitted && draft[field] !== null && !draft[field][locale].trim();
+  const problem = (field: "name" | "title" | "body") => ({
+    "aria-invalid": missing(field),
+    "aria-describedby": missing(field) ? `type-${field}-error` : undefined,
+  });
+  const problemText = (field: "name" | "title" | "body") =>
+    missing(field) && (
+      <FieldError id={`type-${field}-error`}>{t("allLanguagesRequired")}</FieldError>
+    );
   const toggle = (
     key:
       | "enabled"
@@ -298,7 +320,8 @@ function DefinitionEditor({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !next && !pending && onClose()}
+      pending={pending}
+      onOpenChange={(next) => !next && onClose()}
       title={t(original ? "certificateEditType" : "certificateCreateType")}
       size="wide"
       footer={
@@ -307,13 +330,14 @@ function DefinitionEditor({
             {t("cancel")}
           </Button>
           <SubmitButton form={FORM_ID} pending={pending}>
-            {t("saveChanges")}
+            {t(original ? "saveChanges" : "certificateCreateType")}
           </SubmitButton>
         </>
       }
     >
       <form
         id={FORM_ID}
+        noValidate
         onSubmit={(event) => void save(event)}
         className="space-y-(--page-section-gap)"
       >
@@ -342,24 +366,32 @@ function DefinitionEditor({
             />
           </div>
           <div className="grid content-start gap-2">
-            <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
+            <Label htmlFor="type-name" required>
+              {t("certificateTypeName")}
+            </Label>
             <Input
               id="type-name"
               value={draft.name[locale]}
               onChange={(e) => writeText("name", e.target.value)}
               maxLength={500}
               required
+              {...problem("name")}
             />
+            {problemText("name")}
           </div>
           <div className="grid content-start gap-2">
-            <Label htmlFor="type-title">{t("certificateDocumentTitle")}</Label>
+            <Label htmlFor="type-title" required>
+              {t("certificateDocumentTitle")}
+            </Label>
             <Input
               id="type-title"
               value={draft.title[locale]}
               onChange={(e) => writeText("title", e.target.value)}
               maxLength={500}
               required
+              {...problem("title")}
             />
+            {problemText("title")}
           </div>
           {original?.legacyVariant && !acceptedSpot && (
             <div className="flex items-center gap-2">
@@ -374,7 +406,9 @@ function DefinitionEditor({
           {draft.body && (
             <div className="grid content-start gap-2">
               <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
+                <Label htmlFor="type-body" required>
+                  {t("certificateDocumentText")}
+                </Label>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button type="button" variant="outline">
@@ -399,10 +433,14 @@ function DefinitionEditor({
                 id="type-body"
                 value={draft.body[locale]}
                 onChange={(e) => writeText("body", e.target.value)}
-                maxLength={12000}
                 rows={6}
                 required
+                {...problem("body")}
+                aria-invalid={missing("body") || overLimit(draft.body[locale], BODY_MAX)}
+                aria-describedby={`type-body-count${missing("body") ? " type-body-error" : ""}`}
               />
+              <CharacterCount id="type-body-count" value={draft.body[locale]} max={BODY_MAX} />
+              {problemText("body")}
             </div>
           )}
           {/* A heading leads its checkboxes; fields after the group keep the form's field gap. */}
@@ -445,7 +483,9 @@ function DefinitionEditor({
               {toggle("requiresEventEnd", "certificateRequiresEventEnd")}
             </div>
             <div className="grid content-start gap-2">
-              <Label htmlFor="type-demo-requirement">{t("certificateDemoRequirement")}</Label>
+              <Label htmlFor="type-demo-requirement" required>
+                {t("certificateDemoRequirement")}
+              </Label>
               <Select
                 value={draft.demoRequirement}
                 disabled={acceptedSpot}
@@ -456,7 +496,7 @@ function DefinitionEditor({
                   })
                 }
               >
-                <SelectTrigger id="type-demo-requirement" className="w-full">
+                <SelectTrigger id="type-demo-requirement" aria-required className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -468,21 +508,26 @@ function DefinitionEditor({
               </Select>
             </div>
             {draft.demoRequirement === "challenge" && (
-              <Select
-                value={draft.demoChallengeId == null ? "" : String(draft.demoChallengeId)}
-                onValueChange={(v) => patch({ demoChallengeId: Number(v) })}
-              >
-                <SelectTrigger aria-label={t("certificateDemoChallenge")} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {challenges.map((challenge) => (
-                    <SelectItem key={challenge.id} value={String(challenge.id)}>
-                      {challenge.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="grid content-start gap-2">
+                <Label htmlFor="type-demo-challenge" required>
+                  {t("certificateDemoChallenge")}
+                </Label>
+                <Select
+                  value={draft.demoChallengeId == null ? "" : String(draft.demoChallengeId)}
+                  onValueChange={(v) => patch({ demoChallengeId: Number(v) })}
+                >
+                  <SelectTrigger id="type-demo-challenge" aria-required className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {challenges.map((challenge) => (
+                      <SelectItem key={challenge.id} value={String(challenge.id)}>
+                        {challenge.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
             {!acceptedSpot && (
               <div className="grid content-start gap-2">
@@ -496,14 +541,16 @@ function DefinitionEditor({
               </div>
             )}
             <div className="grid content-start gap-2">
-              <Label htmlFor="type-identity-policy">{t("certificateIdentificationPolicy")}</Label>
+              <Label htmlFor="type-identity-policy" required>
+                {t("certificateIdentificationPolicy")}
+              </Label>
               <Select
                 value={draft.identityPolicy}
                 onValueChange={(v) =>
                   patch({ identityPolicy: v as CertificateTypeInput["identityPolicy"] })
                 }
               >
-                <SelectTrigger id="type-identity-policy" className="w-full">
+                <SelectTrigger id="type-identity-policy" aria-required className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

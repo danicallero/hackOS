@@ -85,6 +85,7 @@ export function PeopleTab() {
         }}
       />
       <DataTable
+        label={t("users")}
         hideConstantColumns
         columns={columns}
         data={people}

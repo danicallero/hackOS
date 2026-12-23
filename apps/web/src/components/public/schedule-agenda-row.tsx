@@ -74,7 +74,7 @@ export function ScheduleAgendaRow({
       <span className="mt-0.5 block type-meta">
         {[scheduleTypeMeta(kind, t), item.location].filter(Boolean).join(", ")}
       </span>
-      <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
+      <ScheduleLinks item={item} className="mt-2" />
     </>
   );
   return (

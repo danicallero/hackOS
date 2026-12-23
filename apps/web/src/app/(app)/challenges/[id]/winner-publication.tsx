@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { SaveStatus } from "@/components/common/save-status";
@@ -73,8 +74,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
           setState("unsaved");
         }}
       />
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-4">
-        <SaveStatus state={state} showIcon={state !== "saving"} />
+      <ActionGroup className="pt-4">
         <Button
           type="button"
           onClick={() => void save()}
@@ -83,7 +83,8 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
         >
           {t("saveChanges")}
         </Button>
-      </div>
+        <SaveStatus state={state} showIcon={state !== "saving"} />
+      </ActionGroup>
     </EditorSection>
   );
 }

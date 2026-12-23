@@ -8,6 +8,7 @@ export interface DirectoryEntry {
 }
 
 type CopyKey =
+  | "list"
   | "search"
   | "add"
   | "added"
@@ -45,6 +46,7 @@ export const UNIVERSITIES: DirectoryDefinition = {
   namePlaceholder: "universityNamePlaceholder",
   inUse: { reason: "university_in_use", message: "universityInUse" },
   copy: {
+    list: "universitiesTab",
     search: "searchUniversitiesPlaceholder",
     add: "addUniversity",
     added: "universityAdded",
@@ -73,6 +75,7 @@ export const DEGREES: DirectoryDefinition = {
   path: "/api/degrees",
   pickerId: "degree-normalization-target",
   copy: {
+    list: "degreesTab",
     search: "searchDegreesPlaceholder",
     add: "addDegree",
     added: "degreeSaved",

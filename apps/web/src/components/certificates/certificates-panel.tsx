@@ -1,16 +1,20 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MoreMenu } from "@/components/common/more-menu";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,7 +24,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type Certificate,
@@ -59,6 +62,7 @@ export function CertificatesPanel({
   const locale = picked ?? language;
   const [certifiedHours, setCertifiedHours] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [approving, setApproving] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
   const { open: revokeOpen, key: revokeKey } = useOverlayPresence(revoking);
@@ -94,17 +98,13 @@ export function CertificatesPanel({
 
   if (error)
     return (
-      <LoadFailure
-        title={t("couldNotLoadCertificates")}
-        error={error}
-        onRetry={() => void load()}
-      />
+      <LoadFailure title={t("couldNotLoadCertificates")} error={error} onRetry={() => load()} />
     );
   if (!data) {
     return (
-      <div className="flex justify-center py-10" role="status">
-        <Spinner className="size-6" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={3} meta trailing />
+      </SkeletonRegion>
     );
   }
 
@@ -129,18 +129,28 @@ export function CertificatesPanel({
   const eligibility = data.eligibility;
   const awardInput =
     certifiedHours ?? (data.settings?.awardHours == null ? "" : String(data.settings.awardHours));
+  const awardHours = Number(awardInput);
+  const hoursWrong = approving && !(awardHours > 0 && awardHours <= 999);
+  const reasonMissing = approving && !reason.trim();
   const dateFormat = eventDateFormat(language, "date");
   const editionGroups = staff ? null : groupCertificatesByEdition(data.certificates);
 
   const rowMenu = (cert: Certificate) => (
-    <MoreMenu variant="ghost" label={cert.typeName ?? t("certificates")}>
+    <MoreMenu
+      variant="ghost"
+      size="icon-xs"
+      label={t("rowActionsAria", { name: cert.typeName ?? t("certificates") })}
+    >
       <DropdownMenuItem asChild>
         <a href={`/verify/${encodeURIComponent(cert.code)}`} target="_blank" rel="noreferrer">
           {t("certificateVerifyTitle")}
+          <ArrowSquareOutIcon aria-hidden="true" />
+          <span className="sr-only"> {t("opensInNewTab")}</span>
         </a>
       </DropdownMenuItem>
       <DropdownMenuItem variant="destructive" onSelect={() => setRevoking(cert)}>
-        {t("certificateRevoke")}
+        <ProhibitIcon aria-hidden="true" />
+        {t("certificateRevokeTitle")}
       </DropdownMenuItem>
     </MoreMenu>
   );
@@ -170,7 +180,7 @@ export function CertificatesPanel({
                   void run("evidence", () => certificatesApi.downloadEvidence(staffUserId))
                 }
               >
-                <DownloadSimpleIcon />
+                <DownloadSimpleIcon aria-hidden="true" />
                 {t("certificatePersonEvidenceCsv")}
               </Button>
             )}
@@ -195,12 +205,14 @@ export function CertificatesPanel({
                   actions={
                     <Button
                       variant="outline"
+                      size="xs"
                       loading={pending === `cert-${cert.id}`}
                       disabled={pending !== null}
                       onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
                     >
-                      <DownloadSimpleIcon />
+                      <DownloadSimpleIcon aria-hidden="true" />
                       {t("certificateDownload")}
+                      <span className="sr-only"> {cert.typeName ?? t("certificates")}</span>
                     </Button>
                   }
                 />
@@ -232,6 +244,7 @@ export function CertificatesPanel({
                     {cert?.outdated && (
                       <Button
                         variant="outline"
+                        size="xs"
                         loading={pending === `update-${type.id}`}
                         disabled={pending !== null}
                         onClick={() =>
@@ -241,10 +254,12 @@ export function CertificatesPanel({
                         }
                       >
                         {t("certificateUpdate")}
+                        <span className="sr-only"> {type.name[language]}</span>
                       </Button>
                     )}
                     <Button
                       variant="outline"
+                      size="xs"
                       loading={pending === `type-${type.id}`}
                       disabled={pending !== null || blocked}
                       onClick={() =>
@@ -253,8 +268,9 @@ export function CertificatesPanel({
                         })
                       }
                     >
-                      <DownloadSimpleIcon />
+                      <DownloadSimpleIcon aria-hidden="true" />
                       {t("certificateDownload")}
+                      <span className="sr-only"> {type.name[language]}</span>
                     </Button>
                     {staff && cert ? rowMenu(cert) : null}
                   </>
@@ -270,10 +286,13 @@ export function CertificatesPanel({
           <h3 className="type-subheading text-muted-foreground">
             {t("certificateOtherDocuments")}
           </h3>
-          <ul className="divide-border/60 divide-y">
+          <ul className="divide-border/60 divide-y sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-3">
             {others.map((cert) => (
-              <li key={cert.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <li
+                key={cert.id}
+                className="flex flex-wrap items-center gap-3 py-3 sm:col-span-full sm:grid sm:grid-cols-subgrid"
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                   <span className="type-row-title">{cert.typeName}</span>
                   <span className="text-muted-foreground text-sm">
                     {[
@@ -284,22 +303,24 @@ export function CertificatesPanel({
                       .filter(Boolean)
                       .join(", ")}
                   </span>
-                  {cert.revokedAt ? (
-                    <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge>
-                  ) : cert.supersededAt ? (
-                    <StatusBadge>{t("certificateSuperseded")}</StatusBadge>
-                  ) : null}
                 </div>
+                {cert.revokedAt ? (
+                  <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge>
+                ) : cert.supersededAt ? (
+                  <StatusBadge>{t("certificateSuperseded")}</StatusBadge>
+                ) : null}
                 {cert.revokedAt ? null : (
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1 sm:col-start-3">
                     <Button
                       variant="outline"
+                      size="xs"
                       loading={pending === `cert-${cert.id}`}
                       disabled={pending !== null}
                       onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
                     >
-                      <DownloadSimpleIcon />
+                      <DownloadSimpleIcon aria-hidden="true" />
                       {t("certificateDownload")}
+                      <span className="sr-only"> {cert.typeName}</span>
                     </Button>
                     {rowMenu(cert)}
                   </div>
@@ -329,42 +350,56 @@ export function CertificatesPanel({
           <div className="@container">
             <div className="grid items-start gap-4 @lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
               <div className="space-y-2">
-                <Label htmlFor="certificate-award-hours">{t("columnHours")}</Label>
+                <Label htmlFor="certificate-award-hours" required>
+                  {t("columnHours")}
+                </Label>
                 <HoursInput
                   id="certificate-award-hours"
+                  aria-required
                   value={awardInput}
                   onChange={(e) => setCertifiedHours(e.target.value)}
                   disabled={pending !== null}
+                  aria-invalid={hoursWrong || undefined}
+                  aria-describedby={hoursWrong ? "certificate-award-hours-error" : undefined}
                 />
+                {hoursWrong && (
+                  <FieldError id="certificate-award-hours-error">
+                    {t("certificateHoursRange")}
+                  </FieldError>
+                )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="certificate-override">{t("certificateOverrideReason")}</Label>
+                <Label htmlFor="certificate-override" required>
+                  {t("certificateOverrideReason")}
+                </Label>
                 <Input
                   id="certificate-override"
+                  aria-required
                   value={reason}
                   maxLength={2000}
                   onChange={(e) => setReason(e.target.value)}
                   disabled={pending !== null}
+                  aria-invalid={reasonMissing || undefined}
+                  aria-describedby={reasonMissing ? "certificate-override-error" : undefined}
                 />
+                {reasonMissing && (
+                  <FieldError id="certificate-override-error">{t("fieldRequired")}</FieldError>
+                )}
               </div>
               <div className="@lg:pt-5.5">
                 <SubmitButton
                   variant="outline"
                   pending={pending === "approve"}
-                  disabled={
-                    pending !== null ||
-                    !reason.trim() ||
-                    !Number.isFinite(Number(awardInput)) ||
-                    Number(awardInput) <= 0 ||
-                    Number(awardInput) > 999
-                  }
-                  onClick={() =>
+                  disabled={pending !== null}
+                  onClick={() => {
+                    setApproving(true);
+                    if (!(awardHours > 0 && awardHours <= 999) || !reason.trim()) return;
                     void run(
                       "approve",
-                      () => certificatesApi.approve(staffUserId, Number(awardInput), reason.trim()),
+                      () => certificatesApi.approve(staffUserId, awardHours, reason.trim()),
                       t("certificateApprovedToast"),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {t("certificateApproveHours")}
                 </SubmitButton>

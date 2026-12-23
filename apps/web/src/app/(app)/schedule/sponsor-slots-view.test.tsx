@@ -175,7 +175,7 @@ describe("SponsorScheduleTab (H68)", () => {
     ),
   ];
 
-  const pickHour = () => act(async () => hours("Reservar")[0]?.click());
+  const pickHour = () => act(async () => hours("Reservar hora")[0]?.click());
 
   const click = (name: string) => act(async () => buttons(name)[0]?.click());
 
@@ -189,14 +189,14 @@ describe("SponsorScheduleTab (H68)", () => {
   it("books a free hour with its talk in one save", async () => {
     act(() => root.render(view));
     expect(container.textContent).toContain("Globex");
-    expect(hours("Reservar")).toHaveLength(1);
+    expect(hours("Reservar hora")).toHaveLength(1);
 
     await pickHour();
-    await act(async () => buttons("Reservar").at(-1)?.click());
+    await act(async () => buttons("Reservar hora").at(-1)?.click());
     expect(document.querySelector('[role="alert"]')?.textContent).toBe("Escribe el título.");
     expect(slotsApi.createActivity).not.toHaveBeenCalled();
     typeTitle("Soldering");
-    await act(async () => buttons("Reservar").at(-1)?.click());
+    await act(async () => buttons("Reservar hora").at(-1)?.click());
 
     expect(slotsApi.createActivity).toHaveBeenCalledWith(1, {
       title: "Soldering",
@@ -224,9 +224,9 @@ describe("SponsorScheduleTab (H68)", () => {
       ],
     };
     act(() => root.render(view));
-    expect(hours("Reservar").map((block) => block.getAttribute("aria-label"))).toEqual([
-      expect.stringMatching(/, Reservar, Charla, Room 1$/),
-      expect.stringMatching(/, Reservar, Taller, Sala por confirmar$/),
+    expect(hours("Reservar hora").map((block) => block.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/, Reservar hora, Charla, Room 1$/),
+      expect.stringMatching(/, Reservar hora, Taller, Sala por confirmar$/),
     ]);
   });
 
@@ -245,7 +245,7 @@ describe("SponsorScheduleTab (H68)", () => {
     act(() => root.render(view));
     await pickHour();
     typeTitle("Soldering");
-    await act(async () => buttons("Reservar").at(-1)?.click());
+    await act(async () => buttons("Reservar hora").at(-1)?.click());
 
     expect(document.querySelector<HTMLInputElement>("#talk-title")?.value).toBe("Soldering");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Otra empresa");
@@ -255,7 +255,7 @@ describe("SponsorScheduleTab (H68)", () => {
   it("stops offering hours at the cap and says why", () => {
     query.data = held(true);
     act(() => root.render(view));
-    expect(hours("Reservar")).toHaveLength(0);
+    expect(hours("Reservar hora")).toHaveLength(0);
     const closed = container.querySelector(
       '[data-calendar-track] [role="img"][aria-label*="Libre"]',
     );
@@ -304,7 +304,7 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(container.textContent).toContain("Sin hora");
 
     await pickHour();
-    await act(async () => buttons("Reservar").at(-1)?.click());
+    await act(async () => buttons("Reservar hora").at(-1)?.click());
 
     expect(slotsApi.updateActivity).toHaveBeenCalledWith(
       1,
@@ -327,7 +327,7 @@ describe("SponsorScheduleTab (H68)", () => {
       slots: [...workspace.slots, { ...workspace.slots[0], id: 13, ...later }],
     };
     act(() => root.render(view));
-    expect(hours("Reservar").map((block) => block.style.width)).toEqual([
+    expect(hours("Reservar hora").map((block) => block.style.width)).toEqual([
       "calc(50% - 4px)",
       "calc(100% - 4px)",
     ]);
@@ -371,7 +371,7 @@ describe("SponsorScheduleTab (H68)", () => {
   it("waits for the chosen company's hours instead of showing another's", () => {
     query.data = { ...workspace, enterpriseId: 2 };
     act(() => root.render(view));
-    expect(hours("Reservar")).toHaveLength(0);
+    expect(hours("Reservar hora")).toHaveLength(0);
   });
 
   describe("where the hours open (H68)", () => {

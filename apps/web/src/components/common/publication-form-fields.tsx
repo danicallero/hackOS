@@ -49,12 +49,14 @@ export function PublicationFormFields<
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor={`${id}-visibility`}>{t("colVisibility")}</Label>
+        <Label htmlFor={`${id}-visibility`} required>
+          {t("colVisibility")}
+        </Label>
         <Select
           value={isScheduled ? "scheduled" : visibility}
           onValueChange={(value) => choose(value as Visibility | "scheduled")}
         >
-          <SelectTrigger id={`${id}-visibility`} className="w-full">
+          <SelectTrigger id={`${id}-visibility`} aria-required className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

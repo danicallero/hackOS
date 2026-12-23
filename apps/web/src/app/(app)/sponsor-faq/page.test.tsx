@@ -61,7 +61,7 @@ function rows() {
 }
 
 async function press(label: string, index: number) {
-  const button = container.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"]`)[index];
+  const button = container.querySelectorAll<HTMLButtonElement>(`[aria-label^="${label}: "]`)[index];
   await act(async () => userEvent.setup().click(button));
 }
 

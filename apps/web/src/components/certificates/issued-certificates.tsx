@@ -89,7 +89,7 @@ export function IssuedCertificates({
   );
   const downloadAction = (c: Certificate): RowAction => ({
     id: "download",
-    label: t("certificateDownload"),
+    label: t("certificateDownloadOf", { name: c.recipientName }),
     icon: <DownloadSimpleIcon aria-hidden="true" />,
     onSelect: () => void run(() => certificatesApi.download(c.id)),
     disabled: pending,
@@ -103,7 +103,7 @@ export function IssuedCertificates({
     },
     {
       id: "revoke",
-      label: t("certificateRevoke"),
+      label: t("certificateRevokeTitle"),
       icon: <ProhibitIcon aria-hidden="true" />,
       onSelect: () => {
         setRevoking(c);
@@ -197,6 +197,7 @@ export function IssuedCertificates({
         />
       )}
       <DataTable
+        label={t("certificateIssuedRegister")}
         grid="issued-certificate"
         columns={columns}
         data={held.items}

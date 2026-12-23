@@ -1,9 +1,8 @@
 "use client";
 
 import { formatDateRangeInZone } from "@hackos/shared/event-time";
-import Link from "next/link";
 import { SkeletonRegion } from "@/components/common/skeletons";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -45,15 +44,15 @@ export function LandingHero({
         {actions.length > 0 && (
           <div className="mt-8 flex flex-wrap gap-3">
             {actions.map(({ href, label }, index) => (
-              <Button
+              <LinkButton
                 key={href}
                 size="lg"
                 variant={index === 0 ? "default" : "ghost"}
                 className="h-auto min-h-control-lg max-w-full whitespace-normal"
-                asChild
+                href={href}
               >
-                <Link href={href}>{label}</Link>
-              </Button>
+                {label}
+              </LinkButton>
             ))}
           </div>
         )}

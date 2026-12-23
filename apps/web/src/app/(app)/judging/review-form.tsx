@@ -9,12 +9,13 @@ import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { AvatarStack } from "@/components/common/avatar-stack";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
@@ -27,9 +28,15 @@ import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt
 import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { initials } from "@/lib/initials";
 import { collaborationState } from "@/lib/judging-workspace";
-import { type Answers, normalizeAnswers } from "@/lib/question-answers";
+import {
+  type Answers,
+  answerHasValue,
+  answersTooLong,
+  focusQuestion,
+  missingAnswerKey,
+  normalizeAnswers,
+} from "@/lib/question-answers";
 import type {
   AttemptReviewVersion,
   JudgingSession,
@@ -125,6 +132,8 @@ export function ReviewForm({
   const [versions, setVersions] = useState<AttemptReviewVersion[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitChecked, setSubmitChecked] = useState(false);
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   const savedScoresRef = useRef<Record<string, unknown>>({});
@@ -142,6 +151,7 @@ export function ReviewForm({
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
   const missing = unanswered(panel, scores);
+  const [firstTooLong] = answersTooLong(panel, scores);
   // The companion window reads the team's status once, so only the room can tell.
   const notStarted = !standalone && entry.status === "in_room";
   const endsTurn = entry.status === "in_room" || entry.status === "presenting";
@@ -311,6 +321,7 @@ export function ReviewForm({
       if (!entryId || !online || savingRef.current) return;
       savingRef.current = true;
       setSaving(true);
+      setSubmitting(submit);
       setSaveError(null);
       try {
         // H36: only local edits are sent, so untouched fields never need a lease or overwrite
@@ -374,10 +385,10 @@ export function ReviewForm({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: H36 notes edits restart the debounce while already dirty.
   useEffect(() => {
-    if (!dirty || saving || saveError || !online || !canJudge || conflict) return;
+    if (!dirty || saving || saveError || !online || !canJudge || conflict || firstTooLong) return;
     const timer = window.setTimeout(() => void save(false, false), AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [canJudge, conflict, dirty, online, save, saveError, saving, notes]);
+  }, [canJudge, conflict, dirty, firstTooLong, online, save, saveError, saving, notes]);
 
   // #1014: a failed save stays visible and pauses autosave until one succeeds.
   const atRisk = dirty && (saveError != null || conflict || !online);
@@ -437,23 +448,15 @@ export function ReviewForm({
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
         {/* H36 */}
-        {sessions.length > 0 && (
-          <ul aria-label={t("activeJudges")} className="flex -space-x-(--space-related)">
-            {sessions.map((session) => {
-              const name = `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim();
-              return (
-                <li
-                  key={session.id}
-                  title={name}
-                  className="bg-muted text-muted-foreground ring-background flex size-7 items-center justify-center rounded-full type-label ring-2"
-                >
-                  <span aria-hidden="true">{initials(name)}</span>
-                  <span className="sr-only">{name}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <AvatarStack
+          label={t("activeJudges")}
+          people={sessions.map((session) => ({
+            key: session.id,
+            userId: session.judge_id,
+            name: `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim(),
+            image: session.photoUrl,
+          }))}
+        />
         {column && onClose && (
           <IconButton
             type="button"
@@ -485,6 +488,11 @@ export function ReviewForm({
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
+                  error={
+                    submitChecked && question.required && !answerHasValue(scores[question.key])
+                      ? t(missingAnswerKey(question))
+                      : undefined
+                  }
                   question={question}
                   framed={false}
                   value={scores[question.key]}
@@ -514,7 +522,7 @@ export function ReviewForm({
               ))}
             </div>
             <div className="space-y-2" {...judgingAnchor(JUDGING_ANCHORS.notes)}>
-              <Label htmlFor="review-notes">{t("notesLabel")}</Label>
+              <Label htmlFor="review-notes">{t("privateNotesLabel")}</Label>
               <Textarea
                 id="review-notes"
                 value={notes}
@@ -528,7 +536,6 @@ export function ReviewForm({
                   setDirty(true);
                 }}
                 disabled={!canJudge}
-                placeholder={t("privateJudgingNotes")}
               />
               {lockedMessage("notes") && (
                 <p role="status" className="text-muted-foreground text-sm">
@@ -570,25 +577,29 @@ export function ReviewForm({
           {saveError && (
             <ContextualError
               message={saveError}
-              onRetry={dirty && canJudge && online ? () => void save(false) : undefined}
+              onRetry={dirty && canJudge && online ? () => save(false) : undefined}
             />
           )}
           {syncState === "offline" && (
             <Alert variant="warning" role="status">
-              <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
+              {t("offlineEvaluationPending")}
             </Alert>
           )}
           {syncState === "conflict" && (
-            <Alert variant="destructive">
-              <AlertDescription className="text-foreground">
-                <p>{t("evaluationConflictDescription")}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => void loadRemote(false)}>
+            <Alert
+              variant="destructive"
+              action={
+                <>
+                  <AlertAction onClick={() => void loadRemote(false)}>
                     {t("loadLatestEvaluation")}
-                  </Button>
-                  <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
-                </div>
-              </AlertDescription>
+                  </AlertAction>
+                  <AlertAction onClick={() => void save(false)}>
+                    {t("keepMyEvaluation")}
+                  </AlertAction>
+                </>
+              }
+            >
+              {t("evaluationConflictDescription")}
             </Alert>
           )}
           {externalUpdate && !conflict && (
@@ -618,21 +629,25 @@ export function ReviewForm({
           {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
           disabled={!canJudge || !online || saving || loading}
-          onClick={() => save(false)}
-          loading={saving}
+          onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
+          loading={saving && !submitting}
         >
           {status === "submitted" ? t("saveCorrection") : t("saveDraft")}
         </Button>
         {status !== "submitted" && (
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
-            disabled={!canJudge || !online || saving || loading || requiredUnansweredCount > 0}
+            disabled={!canJudge || !online || saving || loading}
             variant={notStarted ? "outline" : "default"}
             onClick={() => {
-              if (missing.length > 0 || notStarted) setConfirmingSubmit(true);
+              if (requiredUnansweredCount > 0) {
+                setSubmitChecked(true);
+                focusQuestion(missing.find((question) => question.required));
+              } else if (firstTooLong) focusQuestion(firstTooLong);
+              else if (missing.length > 0 || notStarted) setConfirmingSubmit(true);
               else void save(true);
             }}
-            loading={saving}
+            loading={saving && submitting}
           >
             <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
             {t("submitReview")}

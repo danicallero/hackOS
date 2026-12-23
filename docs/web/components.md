@@ -32,7 +32,10 @@ stylesheet, one page per component with a fixed anatomy, and Patterns that
 build each v2 template (index, short index, record, inbox, settings, dashboard,
 live console, planner) and the auth page from the shared primitives with synthetic data, without requiring a
 signed-in account. A `playground` in a component's doc adds a live example whose controls come from its
-props table (`values`, a boolean type or `sample` on the row). Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
+props table (`values`, a boolean type or `sample` on the row). A component whose examples
+fill three sections splits into Examples, Usage and Props (`?part=`); a shorter one stays on one page.
+Entries with a `family` nest under its lead, whose page opens with the table that helps choose between
+them. Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
 components and follow the Primer-style page anatomy in `docs/design-web.md`
@@ -82,7 +85,7 @@ Person, company, activity and project pages are built from `page-section.tsx`
 hairline rows, never cards (`docs/design-web.md` § Page layout). A record page (T2) wraps
 them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
 `UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
-the only place a single field is edited in place. `PageHeader` puts a record's status (`state`) and facts (`meta`) on the line under the title. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
+the only place a single field is edited in place. `PageHeader` puts a record's status (`state`) right after the title and its facts (`meta`) on the line under it. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
 `SplitView` (`split-view.tsx`).
 
 Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard.md)
@@ -93,8 +96,8 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard
 `EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`,
 `InlineConfirm` (the confirmation for an action started inside a dialog or
 side panel), `Alert` (inline
-notice; `destructive`/`warning`/`success` variants share one tint, never
-hand-roll tinted boxes), `ContextualError` (beside content or after an action),
+notice; one neutral surface, only the circled icon takes the colour of the variant, never
+hand-roll a notice box), `ContextualError` (beside content or after an action),
 `LoadFailure` (in place of content that did not load),
 `FullPageError` (`components/layout/`),
 `AccessDenied`, `Spinner` (`components/ui/`), `SubmitButton`, `PasswordInput`,
@@ -117,13 +120,14 @@ panel over all of them ([Translations](../translations.md)).
 people without an account, such as guest speakers (`check:patterns`).
 Without a photo it renders the shared transparent HackUDC mascot on a deterministic
 background chosen from the stable user id (pass `userId`); the social-sharing canvas
-uses the same choice. See [default avatars](../directory.md#default-avatars-934-h55).
+uses the same choice. Several people together are an `AvatarStack`. See [default avatars](../directory.md#default-avatars-934-h55).
 
 ## Badges, sections and save footers
 
-`StatusBadge` is the only status presentation: a quiet label with a
-semantic marker (the tone dot, or an `icon` in its place), without pill borders
-or tinted backgrounds. Every tone but `neutral` keeps its marker. Static roles,
+`StatusBadge` is the only status presentation: a label with
+its tone's icon (or an `icon` in its place). `PageHeader` contains it in a small tinted
+box; anywhere else it has no border or background. Every tone but `neutral` keeps its
+marker. `RowStatus` gives it a column in rows drawn by hand. Static roles,
 identifiers and other metadata remain ordinary text. A count beside a label
 (nav item, tab) is a `CountChip`.
 
@@ -131,27 +135,26 @@ identifiers and other metadata remain ordinary text. A count beside a label
 `Surface` is the only bordered box, for an independent object (a stat panel, a
 judging pane, a ticket). Prefer not to nest a box in a box (advice, not a hard
 rule; sometimes it helps). Wallet separates Fields,
-Appearance, Images and Delivery by their distinct save/action owners. Forms put
-save status at the leading edge and secondary actions then Save at the trailing
-edge of the owning footer, and use the shared Sileo toast after saving. Inbox preferences
+Appearance, Images and Delivery by their distinct save/action owners. Forms end
+in `FormActions` and use the shared Sileo toast after saving. Inbox preferences
 use category rows with channel menus; mandatory queue delivery stays read-only, with a lock in the menu-caret gutter.
 Password changes open a focused modal from the profile section. Static metadata is
 text, not a badge.
 
 ## Button states
 
-All six `Button` variants (`default`, `secondary`, `outline`, `ghost`,
+All six `Button` variants (`default`, `outline`, `ghost`, `warning`,
 `destructive`, `link`) consume the interaction tokens in `styles/theme.css`
 through `styles/buttons.css`. The same styles cover `IconButton`,
-`SubmitButton`, and dialog header actions. The `/design-system` Button page
+`LinkButton`, `SplitButton`, `SubmitButton`, and dialog header actions. The `/design-system` Button page
 includes the six states for each variant and icon-only actions, all sizes and
 live loading demos.
 
 Use `loading={pending}` for requests: the primitive keeps the action label,
 shows a Phosphor spinner, exposes `aria-busy`, and blocks repeated activation.
 `SubmitButton pending={pending}` delegates to it. Keep sibling controls disabled
-without a loading indicator. `asChild` retains navigation semantics while
-blocking disabled links. Hover requires a fine cursor; focus uses a solid,
+without a loading indicator. `LinkButton` is a real link that also
+blocks a disabled destination. Hover requires a fine cursor; focus uses a solid,
 offset `--ring` outline; press adds a distinct color and restrained scale.
 Reduced motion and forced colors have explicit treatments.
 Native row/cell controls use `button-interaction` to keep their specialized
@@ -170,7 +173,7 @@ using a control-height override.
 `SelectTrigger size="content"` is the explicit exception for values that must
 wrap. `ActionGroup` owns wrapping and the 8 px gap for adjacent actions, while
 `IconButton` requires a localized accessible name and keeps icon-only hit areas
-consistent. With `asChild` it is a link to a known place, such as settings.
+consistent. `LinkIconButton` is the link to a known place, such as settings.
 
 ## Tones and colors
 

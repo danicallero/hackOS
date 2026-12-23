@@ -6,10 +6,9 @@
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useRef, useState } from "react";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
@@ -45,6 +44,7 @@ export function ProjectImagesField({
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: {
   uploadPath?: string;
   value: string[];
@@ -55,6 +55,7 @@ export function ProjectImagesField({
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }) {
   const { t } = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -73,6 +74,20 @@ export function ProjectImagesField({
     setViewing((index) =>
       index === null ? null : (index + delta + photos.length) % photos.length,
     );
+
+  // The removed photo takes its focused button with it.
+  const strip = useRef<HTMLDivElement>(null);
+  const removedAt = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the focus follows the list.
+  useEffect(() => {
+    if (removedAt.current === null) return;
+    const buttons = strip.current?.querySelectorAll<HTMLElement>("[data-photo-remove]") ?? [];
+    const target =
+      buttons[Math.min(removedAt.current, buttons.length - 1)] ??
+      strip.current?.querySelector<HTMLElement>("[data-photo-add]");
+    removedAt.current = null;
+    target?.focus();
+  }, [value]);
 
   async function upload(list: FileList) {
     if (!uploadPath) return;
@@ -106,18 +121,20 @@ export function ProjectImagesField({
   }
 
   return (
-    <div className="space-y-2">
+    <div ref={strip} className="space-y-2">
       {canAdd && photos.length === 0 && (
         <Button
           id={id}
           type="button"
           variant="outline"
           loading={uploading}
+          data-photo-add=""
           aria-labelledby={ariaLabelledBy}
           aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           onClick={() => inputRef.current?.click()}
         >
-          <ImagesIcon aria-hidden="true" />
+          <PlusIcon aria-hidden="true" />
           {t("addPhotos")}
         </Button>
       )}
@@ -143,12 +160,16 @@ export function ProjectImagesField({
             {!disabled && (
               <IconButton
                 type="button"
-                variant="secondary"
-                label={t("removePhoto")}
+                variant="outline"
+                label={`${t("removePhoto")}: ${photo.fileName}`}
                 className="absolute top-2 right-2 rounded-full"
-                onClick={() => onChange(value.filter((key) => key !== photo.objectKey))}
+                data-photo-remove=""
+                onClick={() => {
+                  removedAt.current = index;
+                  onChange(value.filter((key) => key !== photo.objectKey));
+                }}
               >
-                <XIcon aria-hidden="true" className="size-4" />
+                <TrashIcon aria-hidden="true" className="size-4" />
               </IconButton>
             )}
           </figure>
@@ -158,8 +179,10 @@ export function ProjectImagesField({
             id={id}
             type="button"
             disabled={uploading}
+            data-photo-add=""
             aria-labelledby={ariaLabelledBy}
             aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
             aria-label={t("addPhotos")}
             title={t("addPhotos")}
             onClick={() => inputRef.current?.click()}
@@ -195,8 +218,8 @@ export function ProjectImagesField({
             <>
               <IconButton
                 type="button"
-                variant="secondary"
-                label={t("previous")}
+                variant="outline"
+                label={t("previousPhoto")}
                 className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(-1)}
               >
@@ -204,8 +227,8 @@ export function ProjectImagesField({
               </IconButton>
               <IconButton
                 type="button"
-                variant="secondary"
-                label={t("next")}
+                variant="outline"
+                label={t("nextPhoto")}
                 className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(1)}
               >
@@ -230,7 +253,7 @@ export function ProjectImagesField({
           if (event.target.files?.length) void upload(event.target.files);
         }}
       />
-      {error && <FieldError standalone>{error}</FieldError>}
+      {error && <FieldError>{error}</FieldError>}
     </div>
   );
 }

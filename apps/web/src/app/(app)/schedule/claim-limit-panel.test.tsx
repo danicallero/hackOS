@@ -97,6 +97,8 @@ describe("ClaimLimitPanel", () => {
 
   it("refuses a limit outside 1 to 50", async () => {
     await type("#company-limit-7", "51");
-    expect(save()?.disabled).toBe(true);
+    await act(async () => save()?.click());
+    expect(document.querySelector("#company-limit-7-error")).not.toBeNull();
+    expect(document.activeElement?.id).toBe("company-limit-7");
   });
 });

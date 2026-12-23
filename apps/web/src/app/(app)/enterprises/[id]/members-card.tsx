@@ -4,8 +4,7 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import Link from "next/link";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useId, useMemo, useState } from "react";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
@@ -15,7 +14,8 @@ import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
 import { UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { FieldError } from "@/components/ui/field-error";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -48,6 +48,7 @@ export function MembersCard({
 }) {
   const { t } = useLocale();
   const [selectedUserId, setSelectedUserId] = useState("");
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [invitesOpen, setInvitesOpen] = useState(false);
@@ -112,11 +113,10 @@ export function MembersCard({
       action={
         canManage ? (
           <>
-            <IconButton variant="ghost" label={t("invitationManagement")} asChild>
-              <Link href="/users?view=invites" aria-label={t("invitationManagement")}>
-                <EnvelopeSimpleIcon aria-hidden="true" />
-              </Link>
-            </IconButton>
+            <LinkButton variant="ghost" href="/users?view=invites">
+              <EnvelopeSimpleIcon aria-hidden="true" />
+              {t("invitationManagement")}
+            </LinkButton>
             <DisclosureButton open={adding} controls={addingId} onOpenChange={setAdding}>
               {addLabel}
             </DisclosureButton>
@@ -133,24 +133,33 @@ export function MembersCard({
       )}
       {canManage && adding && (
         <form
+          noValidate
           id={addingId}
-          className="flex items-center gap-2"
+          className="flex items-start gap-2"
           onSubmit={(event) => {
             event.preventDefault();
+            setMissing(!selectedUserId);
             if (selectedUserId && !busy) void add(Number(selectedUserId));
           }}
         >
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <UserPicker
               id={`enterprise-member-${enterpriseId}`}
               value={selectedUserId}
-              onChange={setSelectedUserId}
+              onChange={(userId) => {
+                setSelectedUserId(userId);
+                setMissing(false);
+              }}
               search={searchCandidates}
               disabled={busy}
+              aria-required
+              aria-invalid={missing || undefined}
+              aria-describedby={missing ? `${addingId}-error` : undefined}
             />
+            {missing && <FieldError id={`${addingId}-error`}>{t("fieldRequired")}</FieldError>}
           </div>
-          <Button type="submit" variant="outline" disabled={busy || !selectedUserId} loading={busy}>
-            {t("addAction")}
+          <Button type="submit" variant="outline" loading={busy}>
+            {addLabel}
           </Button>
         </form>
       )}
@@ -179,11 +188,13 @@ export function MembersCard({
                 </div>
                 {(canManage || person.external) && (
                   <RowActions
+                    menuLabel={t("rowActionsAria", { name: fullName(person) || person.email })}
                     actions={[
                       {
                         id: "remove",
-                        label: `${t("remove")} ${fullName(person) || person.email}`,
-                        icon: <XIcon aria-hidden="true" />,
+                        label: t("toastRemoveMember"),
+                        icon: <TrashIcon aria-hidden="true" />,
+                        destructive: true,
                         disabled: busy,
                         onSelect: () => void remove(person),
                       },

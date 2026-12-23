@@ -192,7 +192,7 @@ export function PrizeBuilder({
           <Input
             value={prize.link ?? ""}
             type="url"
-            placeholder={t("prizeLinkOptionalPlaceholder")}
+            placeholder={t("prizeLinkLabel")}
             aria-label={t("prizeAriaLink", { index: index + 1 })}
             onChange={(event) => update(index, { link: event.target.value })}
           />
@@ -483,7 +483,9 @@ function JudgingQuestionRow({
             />
           </div>
           <div className="space-y-(--space-related)">
-            <Label htmlFor={`question-${index}-kind`}>{t("colType")}</Label>
+            <Label htmlFor={`question-${index}-kind`} required>
+              {t("colType")}
+            </Label>
             <Select
               value={question.kind}
               onValueChange={(kind) =>
@@ -491,7 +493,7 @@ function JudgingQuestionRow({
               }
               disabled={disabled}
             >
-              <SelectTrigger id={`question-${index}-kind`} className="w-full">
+              <SelectTrigger id={`question-${index}-kind`} aria-required className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

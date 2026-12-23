@@ -5,9 +5,11 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -144,14 +146,14 @@ export function AnswersSection({
               </div>
             ))}
           {editing && (
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
-                {t("cancel")}
-              </Button>
+            <ActionGroup>
               <Button disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
                 {t("saveAnswers")}
               </Button>
-            </div>
+              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
+                {t("cancel")}
+              </Button>
+            </ActionGroup>
           )}
         </div>
       ) : Object.keys(response.responses).length > 0 ? (
@@ -177,31 +179,33 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
   const { t, language } = useLocale();
   if (rejections.length === 0) return null;
   return (
-    <Alert variant="warning" role="status">
-      <ArrowCounterClockwiseIcon aria-hidden="true" />
-      <AlertTitle>{t("rejectedBefore")}</AlertTitle>
-      <AlertDescription>
-        <ul className="w-full space-y-2">
-          {rejections.map((rejection) => (
-            <li key={`${rejection.rejected_at}-${rejection.reason ?? ""}`} className="space-y-0.5">
-              <p className="text-xs">
-                {[
-                  formatEventDate(rejection.rejected_at, language, "dateTime"),
-                  rejection.rejected_by_name,
-                  rejection.notified ? null : t("rejectionNotNotified"),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
+    <Alert
+      variant="warning"
+      role="status"
+      icon={<ArrowCounterClockwiseIcon />}
+      title={t("rejectedBefore")}
+    >
+      <ul className="w-full space-y-2">
+        {rejections.map((rejection) => (
+          <li key={`${rejection.rejected_at}-${rejection.reason ?? ""}`} className="space-y-0.5">
+            <p className="text-xs">
+              {[
+                formatEventDate(rejection.rejected_at, language, "dateTime"),
+                rejection.rejected_by_name,
+                rejection.notified ? null : t("rejectionNotNotified"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
+          </li>
+        ))}
+      </ul>
     </Alert>
   );
 }
 
+const REASON_MAX = 1000;
 const LANGUAGE_TAGS = { es: "spanishTag", gl: "galicianTag", en: "englishTag" } as const;
 
 /** H14 */
@@ -235,24 +239,28 @@ export function RejectionReasonCard({
       <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
+      <p id="rejection-reason-help" className="type-meta">
+        {t("rejectionReasonLanguage", { language: t(tag) })}
+      </p>
       <Textarea
         id="rejection-reason"
         rows={2}
-        maxLength={1000}
+        aria-invalid={overLimit(value, REASON_MAX) || undefined}
+        aria-describedby="rejection-reason-help rejection-reason-count"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={t("rejectionReasonPlaceholder", { language: t(tag) })}
       />
-      <div className="flex justify-end">
+      <CharacterCount id="rejection-reason-count" value={value} max={REASON_MAX} />
+      <ActionGroup>
         <Button
           variant="outline"
-          disabled={saving || value.trim() === reason.trim()}
+          disabled={saving || value.trim() === reason.trim() || overLimit(value, REASON_MAX)}
           onClick={() => onSave(value)}
           loading={saving}
         >
           {t("saveReason")}
         </Button>
-      </div>
+      </ActionGroup>
     </div>
   );
 }
@@ -274,14 +282,17 @@ export function StaffNotesCard({
       <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
+      <p id="review-internal-notes-help" className="type-meta">
+        {t("visibleToAllReviewers")}
+      </p>
       <Textarea
         id="review-internal-notes"
         rows={2}
         value={staffNotes}
         onChange={(e) => setStaffNotes(e.target.value)}
-        placeholder={t("visibleToAllReviewersPlaceholder")}
+        aria-describedby="review-internal-notes-help"
       />
-      <div className="flex justify-end">
+      <ActionGroup>
         <Button
           variant="outline"
           disabled={savingNotes}
@@ -290,7 +301,7 @@ export function StaffNotesCard({
         >
           {t("saveNotes")}
         </Button>
-      </div>
+      </ActionGroup>
     </div>
   );
 }

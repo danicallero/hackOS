@@ -54,7 +54,7 @@ export function AuthTextField<T extends FieldValues>({
       name={name}
       render={({ field: { onBlur, ...field } }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel required>{label}</FormLabel>
           <FormControl onBlur={checkTyped(onBlur)}>
             <Input
               data-testid={testId}
@@ -101,11 +101,11 @@ export function AuthPasswordField<T extends FieldValues>({
         <FormItem>
           {labelAction ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <FormLabel>{label}</FormLabel>
+              <FormLabel required>{label}</FormLabel>
               {labelAction}
             </div>
           ) : (
-            <FormLabel>{label}</FormLabel>
+            <FormLabel required>{label}</FormLabel>
           )}
           <FormControl onBlur={checkTyped(onBlur)}>
             <PasswordInput data-testid={testId} autoComplete={autoComplete} {...field} />
@@ -147,10 +147,12 @@ export function AuthLanguageSelect() {
   const { t, language, setLanguage } = useLocale();
   const id = useId();
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{t("language")}</Label>
+    <div className="grid gap-2 pb-3">
+      <Label htmlFor={id} required>
+        {t("language")}
+      </Label>
       <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id} aria-required className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

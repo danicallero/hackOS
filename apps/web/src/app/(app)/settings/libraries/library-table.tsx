@@ -8,7 +8,6 @@ import {
 } from "@/components/common/editable-row-actions";
 import type { RowAction } from "@/components/common/row-actions";
 import type { Translate } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 
 const GRID = "library";
 
@@ -41,13 +40,10 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
         errorMessage={errorMessage}
         errorTitle={errorTitle}
         value={row.name}
-        onSave={async (next) => {
-          const name = next.replace(/\s+/g, " ").trim();
-          if (!name) {
-            toast.error(t("fieldRequired"), errorTitle);
-            return false;
-          }
-          if (name !== row.name) await onRename(row, name);
+        required
+        parse={(name) => name.replace(/\s+/g, " ").trim()}
+        onSave={async (name) => {
+          await onRename(row, name);
           return true;
         }}
       />
@@ -57,6 +53,7 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
 
 export function LibraryTable<T extends { id: number }>({
   columns,
+  label,
   entries,
   getName,
   loading,
@@ -72,6 +69,7 @@ export function LibraryTable<T extends { id: number }>({
   appendRow,
 }: {
   columns: Column<T>[];
+  label: string;
   entries: T[];
   getName: (row: T) => string;
   loading: boolean;
@@ -79,7 +77,7 @@ export function LibraryTable<T extends { id: number }>({
   onClearSearch: () => void;
   error: string | null;
   errorTitle: string;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   emptyTitle: string;
   onEdit?: (row: T) => void;
   rowActions: (row: T) => RowAction[];
@@ -88,6 +86,7 @@ export function LibraryTable<T extends { id: number }>({
 }) {
   return (
     <DataTable
+      label={label}
       grid={GRID}
       appendRow={appendRow}
       tableClassName="min-w-[20rem]"

@@ -80,7 +80,6 @@ function ReviewComposerFields({
           rows={3}
           value={myNotes}
           onChange={(e) => onNotesChange(e.target.value)}
-          placeholder={t("reviewNotesPlaceholder")}
         />
       </div>
     </>

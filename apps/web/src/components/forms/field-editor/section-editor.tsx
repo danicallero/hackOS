@@ -66,7 +66,7 @@ export function SectionEditor({
         />
         <Input
           aria-label={t("sectionDescriptionLabel")}
-          placeholder={`${t("sectionDescriptionLabel")}${t("optionalSuffix")}`}
+          placeholder={t("sectionDescriptionLabel")}
           value={section.description?.[primaryLocale] ?? ""}
           onChange={(e) => setDescription(primaryLocale, e.target.value)}
           className={cn(QUIET_INPUT, "text-muted-foreground")}
@@ -104,9 +104,12 @@ export function SectionEditor({
               ))}
             </div>
             <div className="space-y-(--space-related)">
-              <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
+              <Label htmlFor={`section-key-${uid}`} required>
+                {t("fieldKeyLabel")}
+              </Label>
               <Input
                 id={`section-key-${uid}`}
+                aria-required
                 value={section.key}
                 onChange={(e) => onChange({ key: e.target.value })}
               />

@@ -4,6 +4,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
+import { AvatarStack } from "@/components/common/avatar-stack";
 import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/common/chart-panel";
 import { CompanyMark } from "@/components/common/company-mark";
 import { EmptyState } from "@/components/common/empty-state";
@@ -39,7 +40,15 @@ import {
 import { ApiError } from "@/lib/api";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useDemoRows } from "./demo-rows";
-import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
+import {
+  booleanProp,
+  Code,
+  type ComponentDoc,
+  MatrixRow,
+  Preview,
+  prop,
+  requiredProp,
+} from "./doc-kit";
 import { PANEL_TONES, union } from "./doc-props";
 import { useCopyAndDelete } from "./people-demo";
 import { COMPANY_LOGO, FULL_BLEED_LOGO, NEGATIVE_LOGO } from "./sample-images";
@@ -118,7 +127,73 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     },
     { do: { text: "dsDocUserAvatarDo2" }, dont: { text: "dsDocUserAvatarDont2" } },
   ],
-  related: ["person-cell", "company-mark", "avatar", "mobile-row"],
+  related: ["avatar-stack", "person-cell", "company-mark", "avatar", "mobile-row"],
+};
+
+const STACK_PEOPLE = SAMPLE_PEOPLE.slice(0, 7).map(({ id, name }) => ({
+  key: id,
+  userId: id,
+  name,
+  image: null,
+}));
+
+function StackSample({
+  count = 7,
+  max,
+  nested,
+}: {
+  count?: number;
+  max?: number;
+  nested?: boolean;
+}) {
+  const { t } = useLocale();
+  return (
+    <AvatarStack
+      label={t("scheduleSpeakersLabel")}
+      people={STACK_PEOPLE.slice(0, count)}
+      max={max}
+      nested={nested}
+    />
+  );
+}
+
+export const AVATAR_STACK_DOC: ComponentDoc = {
+  purpose: "dsDocAvatarStackPurpose",
+  usage: "dsDocAvatarStackUsage",
+  accessibility: "dsDocAvatarStackA11y",
+  playground: ({ nested }) => <StackSample nested={nested === true} />,
+  preview: (
+    <Preview>
+      <StackSample />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block space-y-3">
+      <MatrixRow label="people">
+        <StackSample count={1} />
+        <StackSample count={3} />
+        <StackSample />
+      </MatrixRow>
+      <MatrixRow label="nested">
+        <StackSample nested />
+      </MatrixRow>
+    </Preview>
+  ),
+  props: [
+    requiredProp("people", "StackPerson[]", "dsPropAvatarStackPeople"),
+    requiredProp("label", "string", "dsPropAvatarStackLabel"),
+    prop("max", "number", "dsPropAvatarStackMax", "4"),
+    booleanProp("nested", "dsPropAvatarStackNested"),
+    prop("className", "string", "dsPropAvatarStackClass"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocAvatarStackDo1", demo: <StackSample /> },
+      dont: { text: "dsDocAvatarStackDont1", demo: <StackSample max={7} /> },
+    },
+    { do: { text: "dsDocAvatarStackDo2" }, dont: { text: "dsDocAvatarStackDont2" } },
+  ],
+  related: ["user-avatar", "person-cell", "popover"],
 };
 
 const BROKEN_IMAGE = "data:image/png;base64,broken";
@@ -552,10 +627,23 @@ export const ROW_ACTIONS_DOC: ComponentDoc = {
   ],
 };
 
-function AddRowDemo({ people }: { people: readonly SamplePerson[] }) {
+function AddRowDemo({
+  people = SAMPLE_PEOPLE.slice(0, 2),
+  label,
+  disabled,
+  written,
+  saving,
+}: {
+  people?: readonly SamplePerson[];
+  label?: string;
+  disabled?: boolean;
+  /** Starts with the draft row open and this text in it. */
+  written?: string;
+  saving?: boolean;
+}) {
   const { t } = useLocale();
   const { rows, setRows } = useDemoRows(people);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(written ?? null);
   return (
     <Table>
       <TableHeader>
@@ -572,14 +660,16 @@ function AddRowDemo({ people }: { people: readonly SamplePerson[] }) {
         ))}
         {draft === null ? (
           <TableAddRow
-            label={t("addAction")}
+            label={label ?? t("addAction")}
             colSpan={2}
-            empty={rows.length === 0}
+            disabled={disabled}
+            empty={rows.length === 0 || label !== undefined}
             onClick={() => setDraft("")}
           />
         ) : (
           <TableDraftRow
             ready={Boolean(draft.trim())}
+            saving={saving}
             onSave={() => {
               setRows((current) => [
                 ...current,
@@ -592,7 +682,8 @@ function AddRowDemo({ people }: { people: readonly SamplePerson[] }) {
             <TableDraftCell>
               <Input
                 aria-label={t("name")}
-                autoFocus
+                autoFocus={written === undefined}
+                disabled={saving}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
               />
@@ -604,34 +695,89 @@ function AddRowDemo({ people }: { people: readonly SamplePerson[] }) {
   );
 }
 
+const LONG_DRAFT = ["name", "email", "colRole", "designSystemSamplePhone", "notesLabel"] as const;
+
+function LongDraft() {
+  const { t } = useLocale();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {LONG_DRAFT.map((field) => (
+            <TableHead key={field}>{t(field)}</TableHead>
+          ))}
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableDraftRow onSave={() => {}} onCancel={() => {}} ready={false}>
+          {LONG_DRAFT.map((field) => (
+            <TableDraftCell key={field}>
+              <Input aria-label={t(field)} className="w-28" />
+            </TableDraftCell>
+          ))}
+        </TableDraftRow>
+      </TableBody>
+    </Table>
+  );
+}
+
 export const TABLE_ADD_ROW_DOC: ComponentDoc = {
   purpose: "dsDocTableAddRowPurpose",
   usage: "dsDocTableAddRowUsage",
   accessibility: "dsDocTableAddRowA11y",
   preview: (
     <Preview className="block">
-      <AddRowDemo people={SAMPLE_PEOPLE.slice(0, 2)} />
+      <AddRowDemo />
     </Preview>
   ),
+  playground: ({ label, disabled }) => (
+    <AddRowDemo label={String(label)} disabled={disabled === true} />
+  ),
+  variantNotes: [
+    {
+      label: "TableDraftRow",
+      title: "dsVariantDraftRow",
+      text: "dsVariantDraftRowText",
+      demo: <AddRowDemo written="Katherine Johnson" />,
+    },
+  ],
   states: (
-    <Preview className="block space-y-2">
-      <p className="type-meta">empty</p>
-      <AddRowDemo people={[]} />
+    <Preview className="block space-y-8">
+      <div className="space-y-2">
+        <p className="type-meta">empty</p>
+        <AddRowDemo people={[]} />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">{"ready={false}"}</p>
+        <AddRowDemo written="" />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">saving</p>
+        <AddRowDemo written="Katherine Johnson" saving />
+      </div>
     </Preview>
   ),
   props: [
-    requiredProp("label", "string", "dsPropTableAddRowLabel"),
+    { ...requiredProp("label", "string", "dsPropTableAddRowLabel"), sample: "addAction" },
     requiredProp("colSpan", "number", "dsPropTableAddRowSpan"),
     requiredProp("onClick", "() => void", "dsPropTableAddRowClick"),
-    prop("empty", "boolean", "dsPropTableAddRowEmpty"),
+    { ...prop("empty", "boolean", "dsPropTableAddRowEmpty"), fixed: true },
     prop("disabled", "boolean", "dsPropDisabled"),
     requiredProp("TableDraftRow onSave", "() => void", "dsPropTableAddRowSave"),
     requiredProp("TableDraftRow onCancel", "() => void", "dsPropTableAddRowCancel"),
-    prop("TableDraftRow saving", "boolean", "dsPropTableAddRowSaving"),
-    prop("TableDraftRow ready", "boolean", "dsPropTableAddRowReady", "true"),
+    { ...prop("TableDraftRow saving", "boolean", "dsPropTableAddRowSaving"), fixed: true },
+    { ...prop("TableDraftRow ready", "boolean", "dsPropTableAddRowReady", "true"), fixed: true },
     requiredProp("TableDraftRow children", "ReactNode", "dsPropTableAddRowCells"),
   ],
-  guidelines: [{ do: { text: "dsDocTableAddRowDo1" }, dont: { text: "dsDocTableAddRowDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleDraftShort",
+      why: "dsRuleDraftShortWhy",
+      do: { text: "dsDocTableAddRowDo1", demo: <AddRowDemo written="Katherine Johnson" /> },
+      dont: { text: "dsDocTableAddRowDont1", demo: <LongDraft /> },
+    },
+  ],
   related: ["data-table", "row-actions", "inline-text-cell", "sponsor-sheet"],
 };
 
@@ -645,6 +791,15 @@ function LinkifiedDemo() {
   return <LinkifiedText text={t("designSystemSampleLinks")} className="block text-sm" />;
 }
 
+function HeadingSource({ marks }: { marks: string }) {
+  const { t } = useLocale();
+  return (
+    <p className="w-full rounded-control border bg-muted/50 px-3 py-2">
+      <Code>{`${marks} ${t("dsSampleHeading")}`}</Code>
+    </p>
+  );
+}
+
 export const MARKDOWN_DOC: ComponentDoc = {
   purpose: "dsDocMarkdownPurpose",
   usage: "dsDocMarkdownUsage",
@@ -654,20 +809,32 @@ export const MARKDOWN_DOC: ComponentDoc = {
       <MarkdownDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <MatrixRow label="LinkifiedText">
-        <LinkifiedDemo />
-      </MatrixRow>
-    </Preview>
-  ),
+  playground: ({ children }) => <Markdown>{String(children)}</Markdown>,
+  variantNotes: [
+    {
+      label: "LinkifiedText",
+      title: "dsVariantLinkified",
+      text: "dsVariantLinkifiedText",
+      demo: <LinkifiedDemo />,
+    },
+  ],
   props: [
-    requiredProp("children", "string", "dsPropMarkdownChildren"),
+    {
+      ...requiredProp("children", "string", "dsPropMarkdownChildren"),
+      sample: "dsSampleMarkdownLine",
+    },
     prop("className", "string", "dsPropClassName"),
     requiredProp("LinkifiedText text", "string", "dsPropMarkdownLinkified"),
     prop("LinkifiedText className", "string", "dsPropClassName"),
   ],
-  guidelines: [{ do: { text: "dsDocMarkdownDo1" }, dont: { text: "dsDocMarkdownDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleMarkdownLevel",
+      why: "dsRuleMarkdownLevelWhy",
+      do: { text: "dsDocMarkdownDo1", demo: <HeadingSource marks="###" /> },
+      dont: { text: "dsDocMarkdownDont1", demo: <HeadingSource marks="#" /> },
+    },
+  ],
   related: ["markdown-field", "expandable-text"],
 };
 
@@ -687,7 +854,7 @@ function RecordsDemo({ start }: { start: RecordsState }) {
         query={{
           data: state === "ready" ? people : state === "empty" ? [] : null,
           error: failures[state] ?? null,
-          refetch: () => {
+          refetch: async () => {
             setState("loading");
             window.setTimeout(() => setState("ready"), 600);
           },

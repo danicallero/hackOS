@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-const variants = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
+const variants = ["default", "outline", "ghost", "warning", "destructive", "link"] as const;
 
 for (const theme of ["light", "dark"]) {
   for (const language of ["es", "gl", "en"]) {
@@ -132,10 +132,7 @@ test.describe("real button interaction", () => {
   test("loading stays inside the action, replaces its icon and clears after completion", async ({
     page,
   }) => {
-    const button = page
-      .locator('[data-variant="default"]')
-      .filter({ has: page.locator("svg") })
-      .last();
+    const button = page.locator('[data-live-actions] [data-variant="default"]');
     const name = await button.innerText();
     await button.click();
     await expect(button).toBeDisabled();

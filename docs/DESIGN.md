@@ -4,11 +4,15 @@ The design rules every hackOS surface shares. Product behavior stays owned by
 `plan/historias-hackos.md` (H1-H75); this set owns *how things look, read and
 feel*. Section numbers are stable references, so they are not consecutive.
 
+`/design-system` is the documentation of the interface and wins over these files.
+Read its entries first (`pnpm design-system [entry…]`); what follows is how it is
+built, and what is specific to mobile and TV.
+
 ## Which file
 
 | You need | Read |
 | --- | --- |
-| Web components: templates, sizes, headers, tables, in-place editing, overlays, states, motion | [`ui-standard.md`](./ui-standard.md) (the web contract; wins on conflict) |
+| Web components: templates, sizes, headers, tables, in-place editing, overlays, states, motion | [`ui-standard.md`](./ui-standard.md) (the web contract; wins over the other files here) |
 | Other web rules: tokens (§2), edition and branding, buttons, filters, icons, lists that open, layout (§4b), shortcuts | [`design-web.md`](./design-web.md) |
 | Mobile (§12): component contract, tokens, tabs, editors, wallet, Live Activities | [`design-mobile.md`](./design-mobile.md) |
 | TV and kiosk screens (§11b) | [`design-tv.md`](./design-tv.md) |
@@ -138,6 +142,8 @@ canonical runtime JSON and must be edited directly. The four namespaces are
 `common.json`, `web.json`, `mobile.json`, and `email.json`; `check-copy.mjs`
 validates their locale coverage and copy rules.
 
+Which word names each thing is in `/design-system`, Writing.
+
 Writing rules:
 
 1. Titles name the object or task.
@@ -157,8 +163,8 @@ Writing rules:
 5. Avoid "below", "navigate", "manage", "seamlessly", "get started", and
    enumerations of visible content.
 6. Never expose story numbers, capability keys, API concepts, or internal
-   state names to ordinary users. Capability-denied states say "Ask an
-   administrator for … access", not the capability key.
+   state names to ordinary users. Capability-denied states say "Ask the
+   organization for access to …", not the capability key.
 7. A count earns its place only when it changes what the reader does: progress
    against a quota ("1 of 3"), pending items that need action (including tab and
    filter counts), or the size of a result while a search or filter is active.
@@ -179,7 +185,7 @@ Calibration examples:
 | "No applications yet" + "This user hasn’t started any application form" | Keep only the empty-state title |
 | "Choose a mode" below "Display mode" | Keep a screen-reader legend; omit the repeated visible heading |
 | "Create rooms in Administration to start building queue views." | Empty state "No rooms yet" + **Create room** |
-| "The accreditation scan capability is required." | "Ask an administrator for accreditation access." |
+| "The accreditation scan capability is required." | "Ask the organization for access to accreditation." |
 | "H19: lets each participant create…" | "Participants can create their own projects." |
 | Generic "Pending" on an offline scan | "Saved on this device" |
 | "Nothing to show" | Contextual: "No users", "No applications", "No results" |

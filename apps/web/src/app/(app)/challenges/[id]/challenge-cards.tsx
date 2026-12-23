@@ -2,7 +2,6 @@
 
 import type { I18nText, Question } from "@hackos/shared/questions";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
@@ -10,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
@@ -33,9 +33,10 @@ import {
   asPrizes as asChallengePrizes,
   ChallengeContent,
 } from "@/components/public/challenge-view";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,
@@ -47,6 +48,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
@@ -171,10 +173,12 @@ export function EditCard({
     challenge.visibility === "hidden" && Boolean(challenge.available_from),
   );
   const { reset } = form;
+  const [titleMissing, setTitleMissing] = useState(false);
   const _visibility = form.watch("visibility");
 
   const resetEdits = useCallback(() => {
     reset(toFormValues(challenge));
+    setTitleMissing(false);
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
     setPrizes(asPrizes(challenge.prizes));
     setObservations(challenge.observations ?? "");
@@ -191,13 +195,33 @@ export function EditCard({
     );
   }, [challenge, reset]);
   useEffect(resetEdits, [resetEdits]);
+  useEffect(() => {
+    if (titleMissing && tab === "content") document.getElementById("challenge-title")?.focus();
+  }, [titleMissing, tab]);
+  const { saveError, failSave, clearSaveError } = useSaveError(
+    JSON.stringify([
+      form.watch(),
+      titleI18n,
+      descriptionI18n,
+      criteriaI18n,
+      prizes,
+      questions,
+      observations,
+    ]),
+  );
 
   async function onSubmit(values: EditValues) {
     const canEditGeneral = canAdmin || challenge.visibility !== "visible";
     if (!hasI18nText(titleI18n)) {
-      toast.error(t("challengeTitleRequired"), t("toastSaveChallenge"));
+      setTitleMissing(true);
+      if (tab !== "content") router.push(hrefFor("content"));
       return;
     }
+    if (overLimit(observations, NOTES_MAX)) {
+      failSave(t("challengeNotesTooLong"));
+      return;
+    }
+    clearSaveError();
     try {
       const originalQuestions = asQuestions(challenge.judging_panel_criteria);
       const questionsChanged = JSON.stringify(questions) !== JSON.stringify(originalQuestions);
@@ -229,7 +253,7 @@ export function EditCard({
       await onSaved();
       toast.success(t("challengeUpdated"), { compactTitle: t("toastSaveChallenge") });
     } catch (err) {
-      toast.error(errorText(err, t, t("checkBuilderFields")), t("toastSaveChallenge"));
+      failSave(errorText(err, t, t("checkBuilderFields")));
     }
   }
 
@@ -310,7 +334,7 @@ export function EditCard({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
         <RecordLayout
           wide
           header={renderHeader({ preview, menuItems })}
@@ -321,10 +345,7 @@ export function EditCard({
             <div>
               {generalDisabled ? (
                 <div className="space-y-(--page-section-gap) py-6">
-                  <Alert>
-                    <InfoIcon aria-hidden="true" />
-                    <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
-                  </Alert>
+                  <Alert>{t("publicContentFrozenDesc")}</Alert>
                   <ChallengeContent
                     description={textForDisplay(descriptionI18n, language)}
                     criteria={textForDisplay(criteriaI18n, language)}
@@ -348,14 +369,26 @@ export function EditCard({
                     }
                   >
                     <div className="space-y-(--page-section-gap)">
-                      <MultilingualInput
-                        label={t("titleLabel")}
-                        value={titleI18n}
-                        onChange={setTitleI18n}
-                      />
+                      <div className="space-y-2">
+                        <MultilingualInput
+                          id="challenge-title"
+                          label={t("titleLabel")}
+                          required
+                          value={titleI18n}
+                          errorId={titleMissing ? "challenge-title-error" : undefined}
+                          onChange={(title) => {
+                            setTitleI18n(title);
+                            setTitleMissing(false);
+                          }}
+                        />
+                        {titleMissing && (
+                          <FieldError id="challenge-title-error">
+                            {t("challengeTitleRequired")}
+                          </FieldError>
+                        )}
+                      </div>
                       <MultilingualInput
                         label={t("descriptionLabel")}
-                        optional
                         textarea
                         value={descriptionI18n}
                         onChange={setDescriptionI18n}
@@ -365,7 +398,6 @@ export function EditCard({
                         hint={
                           <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
                         }
-                        optional
                         textarea
                         value={criteriaI18n}
                         onChange={setCriteriaI18n}
@@ -492,6 +524,7 @@ export function EditCard({
           <ContextualSaveBar
             dirty={hasUnsavedChanges}
             pending={form.formState.isSubmitting}
+            error={saveError}
             onDiscard={resetEdits}
           />
         )}
@@ -524,6 +557,8 @@ export function EditCard({
   );
 }
 
+const NOTES_MAX = 5000;
+
 /** Never public, so editable after the reveal (H71). */
 function NotesField({
   id,
@@ -542,10 +577,12 @@ function NotesField({
       <Textarea
         id={id}
         rows={3}
-        maxLength={5000}
+        aria-invalid={overLimit(value, NOTES_MAX) || undefined}
+        aria-describedby={`${id}-count`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      <CharacterCount id={`${id}-count`} value={value} max={NOTES_MAX} />
     </div>
   );
 }
@@ -637,6 +674,7 @@ interface Winner {
 function WinnersCard({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<number | null>(null);
 
   const {
     data,
@@ -667,6 +705,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
 
   async function removeWinner(rank: number) {
     setBusy(true);
+    setRemoving(rank);
     try {
       await api.delete(`/api/challenges/${challengeId}/winners/${rank}`);
       toast.success(t("winnerRemoved"), { compactTitle: t("toastRemoveWinner") });
@@ -675,6 +714,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveWinner")), t("toastRemoveWinner"));
     } finally {
       setBusy(false);
+      setRemoving(null);
     }
   }
 
@@ -708,10 +748,11 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
                       variant="outline"
                       disabled={busy}
                       onClick={() => removeWinner(winner.rank)}
-                      loading={busy}
+                      loading={removing === winner.rank}
                     >
                       <TrashIcon aria-hidden="true" className="size-4" />
-                      {t("remove")}
+                      {t("toastRemoveWinner")}
+                      <span className="sr-only">: {winner.repoName}</span>
                     </Button>
                   }
                 />

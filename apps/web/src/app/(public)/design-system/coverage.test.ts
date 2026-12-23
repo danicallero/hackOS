@@ -8,9 +8,11 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  SelectionStatus: "announces the count of ListToolbar's selection bar; shown inside it",
   FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AuthFrame: "owns the window with its header and footer; the sign-in pattern shows it in a frame",
   FooterMascot: "stands on the AuthFrame footer; the sign-in pattern shows it",
+  CardMascot: "looks over the card on a phone; AuthFrame places it",
   AuthLoading: "placeholder card while an invitation or link is checked",
   AuthCardFooter: "link to another card's route; the AuthCard page changes cards in place",
   AuthTextField: "plain field behind AuthEmailField and AuthNameFields",
@@ -25,11 +27,15 @@ const INTERNAL: Record<string, string> = {
   Toaster: "mounted once in the root layout; the Toast page fires toasts through it",
   PendingRemovalScreen: "whole-screen route for accounts pending removal; reads the session",
   PublicContentShell: "public route frame; reads the session and pathname",
-  AppSidebar: "session-bound navigation; part of AppShell",
+  AppSidebar: "session-bound navigation; its page shows the same parts with fixed data",
   NotificationSidebarTrigger: "session-bound control inside AppSidebar",
   UserMenu: "session and edition bound; part of AppSidebar",
   QuickArrival: "capability-bound arrivals launcher; part of AppShell",
   CommandPalette: "capability-bound global palette; part of AppShell",
+  ShellNotice: "chooses the session's shell banner; the Banner page gives its order",
+  RetryButton:
+    "the Retry of StaleDataNotice, LoadFailure and ContextualError, shown on their pages",
+  ToastUndoLabel: "the Undo button of a toast; the Toast page shows it",
   VerificationBanner: "session-bound shell banner; the Banner page shows ShellBanner",
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
@@ -52,8 +58,6 @@ const INTERNAL: Record<string, string> = {
   Sketch: "hand-drawn frame of EmptyArt and the footer mascot; shown on the drawings page",
   RowLabel: "label side of a form row; shown through FieldRow",
   Pager: "range and arrows shared by RangePager and DataTable; shown through them",
-  LanguageMenuItems: "options of LanguageSelect and UserMenu; shown through LanguageSelect",
-  ThemeMenuItems: "options of ThemeToggle and UserMenu; shown through ThemeToggle",
   FullPageSpinner: "fills the whole window while the session loads",
   Dot: "bare tone marker inside StatusBadge; shown on its page",
   DirectoryPicker:

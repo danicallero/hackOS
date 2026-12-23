@@ -1,11 +1,10 @@
 "use client";
 
-import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { FigureList } from "@/components/common/figure-list";
-import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { ChoiceRow, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
@@ -98,12 +97,12 @@ function SettingsForm({
   return (
     <div className="min-w-0 space-y-(--page-section-gap)">
       <RowGroup>
-        <SwitchRow
+        <ChoiceRow
           id={`${baseId}-enabled`}
-          icon={UserCheckIcon}
+          type="checkbox"
           label={t("rsvpEnabled")}
           checked={draft.enabled}
-          onCheckedChange={(enabled) => patch({ enabled })}
+          onChange={(event) => patch({ enabled: event.target.checked })}
         />
         {draft.enabled && (
           <RsvpAudienceRows
@@ -116,7 +115,7 @@ function SettingsForm({
       {draft.enabled && settings.isMeal && (
         <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
       )}
-      {invalid && <FieldError standalone>{t(invalid)}</FieldError>}
+      {invalid && <FieldError>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
         <Collapsible>

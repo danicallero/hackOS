@@ -26,9 +26,14 @@ function isSafari(): boolean {
 function useOpenPickerOnKeyboardFocus(): Pick<
   React.ComponentProps<typeof Input>,
   "onPointerDown" | "onFocus"
-> {
+> & { focusQuietly: (input: HTMLInputElement | null) => void } {
   const focusedViaPointer = useRef(false);
   return {
+    focusQuietly: (input) => {
+      focusedViaPointer.current = true;
+      input?.focus();
+      focusedViaPointer.current = false;
+    },
     onPointerDown: () => {
       focusedViaPointer.current = true;
     },
@@ -84,12 +89,17 @@ export function DateTimeInput({
   const checkboxId = useId();
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const showsZone = type === "datetime-local" && Boolean(zoneHint);
+  const describedBy =
+    [props["aria-describedby"], showsZone && `${inputId}-zone`].filter(Boolean).join(" ") ||
+    undefined;
   const isBlank = value === "";
   const [datePart, timePart] = splitDateTimeLocal(value);
   const shownDate = datePart || suggestedDate;
   const isDisabled = disabled || (nullOption ? isBlank : false);
-  const dateFocusHandlers = useOpenPickerOnKeyboardFocus();
-  const timeFocusHandlers = useOpenPickerOnKeyboardFocus();
+  const { focusQuietly, ...dateFocusHandlers } = useOpenPickerOnKeyboardFocus();
+  const { focusQuietly: _, ...timeFocusHandlers } = useOpenPickerOnKeyboardFocus();
+  const dateRef = useRef<HTMLInputElement>(null);
 
   // A lone date or time input cannot express a combined timestamp boundary: the date picker takes
   // the boundary dates, the time picker only on a boundary date.
@@ -137,6 +147,7 @@ export function DateTimeInput({
       <div className="flex min-w-0 items-center gap-2">
         <div className="relative flex min-w-0 flex-1 gap-2">
           <Input
+            ref={dateRef}
             id={inputId}
             type="date"
             value={shownDate}
@@ -155,6 +166,7 @@ export function DateTimeInput({
               className,
             )}
             {...props}
+            aria-describedby={describedBy}
           />
           {/* Two controls because the browser's combined date+time popup can reset the time to
               midnight when a date is picked. */}
@@ -171,12 +183,22 @@ export function DateTimeInput({
               max={timeMax}
               step={step}
               {...timeFocusHandlers}
-              aria-label={t("timeLabel")}
-              aria-describedby={props["aria-describedby"]}
+              aria-label={props["aria-label"] && t("timeOfField", { field: props["aria-label"] })}
+              aria-labelledby={
+                props["aria-label"]
+                  ? undefined
+                  : `${props["aria-labelledby"] ?? `${inputId}-label`} ${inputId}-time`
+              }
+              aria-describedby={describedBy}
               aria-invalid={props["aria-invalid"]}
               aria-required={props["aria-required"]}
               className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-10", className)}
             />
+          )}
+          {type === "datetime-local" && (
+            <span id={`${inputId}-time`} hidden>
+              {t("timeLabel")}
+            </span>
           )}
           {clearable && value && !disabled && (
             <FieldAction
@@ -184,6 +206,9 @@ export function DateTimeInput({
               onClick={() => {
                 onChange("");
                 onClear?.();
+                // A null option disables the field it empties.
+                if (nullOption) document.getElementById(checkboxId)?.focus();
+                else focusQuietly(dateRef.current);
               }}
               label={t("clearDate")}
             >
@@ -191,8 +216,10 @@ export function DateTimeInput({
             </FieldAction>
           )}
         </div>
-        {type === "datetime-local" && zoneHint && (
-          <span className="shrink-0 type-meta">{zoneHint}</span>
+        {showsZone && (
+          <span id={`${inputId}-zone`} className="shrink-0 type-meta">
+            {zoneHint}
+          </span>
         )}
       </div>
     </div>

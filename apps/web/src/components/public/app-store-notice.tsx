@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
 import { IOS_APP_STORE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
@@ -34,11 +34,9 @@ export function AppStoreNotice() {
     <aside className="bg-muted border-b">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:px-6">
         <p className="min-w-0 flex-1 text-pretty text-sm">{t("appStoreNotice")}</p>
-        <Button asChild>
-          <a href={IOS_APP_STORE_URL}>{t("openAppStore")}</a>
-        </Button>
+        <LinkButton href={IOS_APP_STORE_URL}>{t("openAppStore")}</LinkButton>
         <IconButton
-          label={t("dismiss")}
+          label={t("dismissNotice")}
           variant="ghost"
           onClick={() => {
             window.sessionStorage.setItem(DISMISSED_KEY, "true");

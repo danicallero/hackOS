@@ -3,6 +3,7 @@
 import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { EmptyLine } from "@/components/common/empty-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -86,6 +87,7 @@ export function TeamSearch({
                 ) : null}
                 {entry.has_review ? (
                   <Button
+                    variant="outline"
                     className="mt-2 w-full"
                     disabled={busy != null || !canJudge}
                     onClick={() => onOpenReview(entry)}
@@ -127,6 +129,7 @@ export function TeamSearch({
                       {t("topOfQueue")}
                     </Button>
                     <Button
+                      variant="outline"
                       disabled={
                         busy != null ||
                         (!canOperate && !canJudge) ||
@@ -135,10 +138,11 @@ export function TeamSearch({
                       onClick={() => onAddWaiting(entry)}
                       loading={busy === `add-waiting-${entry.id}`}
                     >
-                      <DoorOpenIcon aria-hidden="true" className="size-4" />
+                      <UsersIcon aria-hidden="true" className="size-4" />
                       {t("waitingRoomButton")}
                     </Button>
                     <Button
+                      variant="outline"
                       className="col-span-2"
                       disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
                       onClick={() => onBringIn(entry)}

@@ -483,7 +483,7 @@ describe("PublicProfileCard", () => {
 
     const user = userEvent.setup();
     const removeLink = container.querySelector<HTMLButtonElement>(
-      "button[aria-label=publicProfileRemoveLink]",
+      'button[aria-label^="publicProfileRemoveLink: "]',
     );
     await act(async () => user.click(removeLink as HTMLButtonElement));
     expect(

@@ -4,6 +4,7 @@
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
+import { i18nOverLimit } from "@/components/common/character-count";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultilingualInput } from "@/components/common/multilingual-input";
@@ -13,8 +14,10 @@ import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
   readOnboardingSettings,
@@ -32,6 +35,8 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   sponsor: "onboardingKindSponsor",
   staff: "onboardingKindStaff",
 };
+
+const WELCOME_MAX = 1000;
 
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -52,6 +57,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
 
   const dirty = form !== null && JSON.stringify(form) !== baseline;
   const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const { saveError, failSave, clearSaveError } = useSaveError(form);
 
   if (settings.error)
     return (
@@ -80,8 +86,13 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!form || !stored) return;
+    if (i18nOverLimit(form.welcomeMessage, WELCOME_MAX)) {
+      focusFirstInvalid(event.currentTarget as HTMLElement);
+      return;
+    }
     setPending(true);
     setSaveState("saving");
+    clearSaveError();
     try {
       await saveOnboardingSettings(toConfig(form, stored.config));
       const fresh = await readOnboardingSettings();
@@ -93,10 +104,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       toast.success(t("saved"), { compactTitle: t("onboardingSettingsTitle") });
     } catch (cause) {
       setSaveState("error");
-      toast.error(
-        apiErrorText(cause, t, t("couldNotSaveEventSettings")),
-        t("onboardingSettingsTitle"),
-      );
+      failSave(apiErrorText(cause, t, t("couldNotSaveEventSettings")));
     } finally {
       setPending(false);
     }
@@ -107,6 +115,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       onSubmit={save}
       pending={pending}
       dirty={dirty}
+      error={saveError}
       onDiscard={() => setForm(JSON.parse(baseline) as SettingsForm)}
     >
       {ONBOARDING_STEPS.map((step) => {
@@ -173,7 +182,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                       id={`${id}-message`}
                       label={t("onboardingWelcomeMessage")}
                       textarea
-                      maxLength={1000}
+                      maxLength={WELCOME_MAX}
                       value={form.welcomeMessage}
                       onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
                     />

@@ -47,7 +47,7 @@ export default function ResponseRedirectPage() {
       router.replace(target, { scroll: false });
   }, [data, canReview, id, router]);
 
-  if (!canReview && !canDecide) return <AccessDenied ask={t("couldNotLoadReview")} />;
+  if (!canReview && !canDecide) return <AccessDenied ask={t("applicationsReviewDeniedDesc")} />;
   if (error)
     return (
       <PageState

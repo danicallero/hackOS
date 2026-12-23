@@ -116,7 +116,7 @@ export function ActivityExportPanel({
           ? undefined
           : (trigger ?? (
               <Button variant="outline">
-                <CalendarCheckIcon aria-hidden="true" />
+                <DownloadSimpleIcon aria-hidden="true" />
                 {t("export")}
               </Button>
             ))
@@ -126,7 +126,7 @@ export function ActivityExportPanel({
       footer={
         <Button
           onClick={() => void exportData()}
-          disabled={loading || exporting || selectedIds.length === 0}
+          disabled={loading || exporting}
           loading={exporting}
         >
           <DownloadSimpleIcon aria-hidden="true" />
@@ -135,9 +135,9 @@ export function ActivityExportPanel({
       }
     >
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={() => void load()} disabled={loading} loading={loading}>
+        <Button variant="outline" onClick={() => void load()} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
-          {t("refresh")}
+          {t("refreshActivities")}
         </Button>
       </div>
       <ExportSensitivityNote />
@@ -145,7 +145,9 @@ export function ActivityExportPanel({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="activity-export-selection">{t("selectActivitiesToExport")}</Label>
+          <Label htmlFor="activity-export-selection" required>
+            {t("selectActivitiesToExport")}
+          </Label>
           <div className="flex gap-1">
             <Button
               type="button"
@@ -161,12 +163,13 @@ export function ActivityExportPanel({
               onClick={() => setSelectedIds([])}
               disabled={loading || activities.length === 0}
             >
-              {t("clear")}
+              {t("clearSelection")}
             </Button>
           </div>
         </div>
         <MultiSelect
           id="activity-export-selection"
+          aria-required
           options={options}
           value={selectedIds}
           onChange={setSelectedIds}

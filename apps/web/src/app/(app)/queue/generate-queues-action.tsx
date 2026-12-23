@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
@@ -24,7 +24,7 @@ export function GenerateQueuesAction({
         aria-describedby={busy ? statusId : undefined}
         loading={busy}
       >
-        <ArrowsClockwiseIcon aria-hidden="true" className="size-4" />
+        <ListPlusIcon aria-hidden="true" className="size-4" />
         {t("generateQueues")}
       </Button>
       {busy && (

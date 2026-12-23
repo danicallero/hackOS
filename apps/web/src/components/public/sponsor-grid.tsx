@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
@@ -55,22 +54,24 @@ export function SponsorGrid({
             className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
           >
             {signedIn ? (
-              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
-                <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
-                  {mark}
-                </Link>
-              </Button>
+              <LinkButton
+                variant="ghost"
+                className={cn("w-full rounded-surface", tile)}
+                href={`/companies/${sponsor.enterpriseId}`}
+                aria-label={sponsor.name}
+              >
+                {mark}
+              </LinkButton>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
-                <a
-                  href={sponsor.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={sponsor.name}
-                >
-                  {mark}
-                </a>
-              </Button>
+              <LinkButton
+                variant="ghost"
+                className={cn("w-full rounded-surface", tile)}
+                href={sponsor.website}
+                newTab
+                aria-label={sponsor.name}
+              >
+                {mark}
+              </LinkButton>
             ) : (
               <div className={cn("flex items-center", tile)}>{mark}</div>
             )}

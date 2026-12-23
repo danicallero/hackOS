@@ -44,6 +44,9 @@ const floatingLayer = cn(
   "motion-reduce:animate-none! motion-reduce:transition-none!",
 );
 
+/** The room every floating layer keeps from the window edge. */
+const WINDOW_MARGIN = 8;
+
 /**
  * docs/design-web.md § Lists that open: a list joined to its trigger as one box, with the surface,
  * border, row height and text edge of the value it edits. The frame is drawn
@@ -85,4 +88,4 @@ function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps
   );
 }
 
-export { attachedList, attachedTrigger, floatingLayer, Surface, overlayVariants };
+export { attachedList, attachedTrigger, floatingLayer, Surface, overlayVariants, WINDOW_MARGIN };

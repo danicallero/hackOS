@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoHint } from "@/components/common/info-hint";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -13,20 +14,21 @@ import {
   PendingConfirmation,
   RenameModal,
   SendConfirmation,
-  TypedConfirmation,
 } from "./overlay-demos";
 import { DrawnDialog, DrawnTooltip } from "./overlay-samples";
 
 function ModalSample({
   title = "designSystemSampleRename",
+  confirm = "save",
   fields,
 }: {
   title?: MessageKey;
+  confirm?: MessageKey;
   fields: readonly MessageKey[];
 }) {
   const { t } = useLocale();
   return (
-    <DrawnDialog title={t(title)} fields={fields.map((field) => t(field))} confirm={t("save")} />
+    <DrawnDialog title={t(title)} fields={fields.map((field) => t(field))} confirm={t(confirm)} />
   );
 }
 
@@ -81,6 +83,8 @@ export const MODAL_DOC: ComponentDoc = {
     prop("trigger", "ReactNode", "dsPropModalTrigger"),
     prop("children", "ReactNode", "dsPropModalBody"),
     prop("footer", "ReactNode", "dsPropModalFooter"),
+    booleanProp("pending", "dsPropOverlayPending"),
+    prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropModalDescription"),
     prop("icon", "Icon", "dsPropModalIcon"),
     prop("headerActions", "ReactNode", "dsPropModalHeaderActions"),
@@ -98,13 +102,31 @@ export const MODAL_DOC: ComponentDoc = {
         demo: <ModalSample fields={["name", "email", "designSystemSampleRole", "notesLabel"]} />,
       },
     },
+    {
+      rule: "dsRuleModalFooter",
+      why: "dsRuleModalFooterWhy",
+      do: {
+        text: "dsRuleModalFooterDo",
+        demo: <ModalSample fields={["name"]} confirm="designSystemSampleRename" />,
+      },
+      dont: {
+        text: "dsRuleModalFooterDont",
+        demo: <ModalSample fields={["name"]} confirm="accept" />,
+      },
+    },
+    {
+      rule: "dsRuleOverlayTyped",
+      why: "dsRuleOverlayTypedWhy",
+      do: { text: "dsRuleOverlayTypedDo", demo: <RenameModal /> },
+      dont: { text: "dsRuleOverlayTypedDont" },
+    },
   ],
 };
 
 export const ALERT_MODAL_DOC: ComponentDoc = {
   purpose: "dsDocAlertModalPurpose",
   usage: "dsDocAlertModalUsage",
-  related: ["inline-confirm", "modal", "side-panel-editor", "toast"],
+  related: ["messages", "button", "inline-confirm", "modal", "side-panel-editor", "toast"],
   accessibility: "dsDocAlertModalA11y",
   preview: (
     <Preview>
@@ -127,7 +149,6 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   states: (
     <Preview>
       <PendingConfirmation />
-      <TypedConfirmation />
     </Preview>
   ),
   props: [
@@ -141,8 +162,8 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     prop("trigger", "ReactNode", "dsPropAlertModalOpener"),
     prop("children", "ReactNode", "dsPropAlertModalChildren"),
     booleanProp("destructive", "dsPropAlertModalDestructive"),
+    booleanProp("warning", "dsPropAlertModalWarning"),
     booleanProp("pending", "dsPropAlertModalPending"),
-    booleanProp("confirmDisabled", "dsPropAlertModalConfirmDisabled"),
     booleanProp("autoClose", "dsPropAlertModalAutoClose"),
     booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
   ],
@@ -177,6 +198,8 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     prop("onOpenChange", "(open: boolean) => void", "dsPropOverlayOnOpenChange"),
     prop("trigger", "ReactNode", "dsPropSidePanelTriggerOnly"),
     prop("footer", "ReactNode", "dsPropSidePanelFooter"),
+    booleanProp("pending", "dsPropOverlayPending"),
+    prop("dirty", "boolean", "dsPropOverlayDirty"),
     prop("description", "string", "dsPropSidePanelDescription"),
     prop("icon", "Icon", "dsPropSidePanelIcon"),
     booleanProp("openHeader", "dsPropSidePanelOpenHeader"),
@@ -196,6 +219,12 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
         ),
       },
       dont: { text: "dsDocSidePanelEditorDont1", demo: <AlertSample harmless={false} /> },
+    },
+    {
+      rule: "dsRuleOverlayTyped",
+      why: "dsRuleOverlayTypedWhy",
+      do: { text: "dsRuleOverlayTypedDo", demo: <EditorTrigger /> },
+      dont: { text: "dsRuleOverlayTypedDont" },
     },
   ],
 };
@@ -242,6 +271,26 @@ function TooltipSample({ instruction }: { instruction: boolean }) {
   );
 }
 
+function ExplainedField({ hoverOnly }: { hoverOnly?: boolean }) {
+  const { t } = useLocale();
+  const label = t("capabilityStateInherit");
+  if (hoverOnly)
+    return (
+      <Tooltip>
+        <TooltipTrigger className="rounded-control text-sm">{label}</TooltipTrigger>
+        <TooltipContent className="max-w-72 text-pretty">
+          {t("capabilityInheritRule")}
+        </TooltipContent>
+      </Tooltip>
+    );
+  return (
+    <span className="flex items-center gap-1 text-sm">
+      {label}
+      <InfoHint label={label}>{t("capabilityInheritRule")}</InfoHint>
+    </span>
+  );
+}
+
 export const TOOLTIP_DOC: ComponentDoc = {
   purpose: "dsDocTooltipPurpose",
   usage: "dsDocTooltipUsage",
@@ -274,6 +323,15 @@ export const TOOLTIP_DOC: ComponentDoc = {
     {
       do: { text: "dsDocTooltipDo1", demo: <TooltipSample instruction={false} /> },
       dont: { text: "dsDocTooltipDont1", demo: <TooltipSample instruction /> },
+    },
+    {
+      rule: "dsRuleTooltipTap",
+      why: "dsRuleTooltipTapWhy",
+      do: {
+        text: "dsRuleTooltipTapDo",
+        demo: <ExplainedField />,
+      },
+      dont: { text: "dsRuleTooltipTapDont", demo: <ExplainedField hoverOnly /> },
     },
   ],
 };

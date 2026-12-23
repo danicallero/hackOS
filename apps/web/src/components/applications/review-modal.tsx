@@ -6,10 +6,8 @@ import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
-import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { useEffect, useRef, useState } from "react";
@@ -140,12 +138,10 @@ function ReviewStatusRow({
         </span>
       )}
       {reviewedByMe && (
-        <span
-          className="inline-flex shrink-0 items-center gap-1 text-muted-foreground"
-          title={t("reviewedByYou")}
-        >
-          <CheckCircleIcon className="size-3.5 text-success" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
+        <span title={t("reviewedByYou")} className="inline-flex shrink-0">
+          <StatusBadge tone="success" className="text-xs">
+            <span className="sr-only sm:not-sr-only">{t("reviewedByYou")}</span>
+          </StatusBadge>
         </span>
       )}
       {canRevealReviews && response.review_count > 0 && (
@@ -198,7 +194,7 @@ export function ReviewModal({
   reviewHiddenFields?: string[];
   onStandardViewSaved?: () => void;
   onClose: () => void;
-  onChanged: () => void | Promise<void>;
+  onChanged: () => unknown;
   workspace?: ApplicationWorkspace;
   onDecisionStatusChange?: (status: ResponseRow["status"]) => void;
   /** Omit where there is no list to page through. */
@@ -261,7 +257,7 @@ export function ReviewModal({
   const [editValues, setEditValues] = useState<Record<string, unknown>>(response.responses);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
-  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | null>(null);
+  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | "decline" | null>(null);
   const [rejectionReason, setRejectionReason] = useState(response.rejection_reason ?? null);
   const [savingReason, setSavingReason] = useState(false);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
@@ -482,7 +478,7 @@ export function ReviewModal({
         ...(summary || serverMessage
           ? {
               description: [serverMessage, summary].filter(Boolean).join("\n"),
-              ...(summary ? { duration: 12_000, autopilot: { expand: 0, collapse: 0 } } : {}),
+              ...(summary ? { autopilot: { expand: 0, collapse: 0 } } : {}),
             }
           : undefined),
         compactTitle: t("saveAnswers"),
@@ -595,13 +591,15 @@ export function ReviewModal({
       () => toast.error(t("couldNotCopyResponseLink")),
     );
   };
-  // Both email the applicant at once with no undo, so they are confirmed in place (H13).
+  // None can be undone from here, so they are confirmed in place (H13, H15).
   const pendingConfirmation =
     confirming === "revoke" && (st === "accepted" || st === "confirmed")
       ? "revoke"
       : confirming === "reaccept" && (st === "rejected" || st === "declined" || st === "expired")
         ? "reaccept"
-        : null;
+        : confirming === "decline" && canOverride && st === "accepted"
+          ? "decline"
+          : null;
   const decisionMenu = canDecide ? (
     <DecisionMenu
       status={st}
@@ -617,6 +615,10 @@ export function ReviewModal({
       onRequestReaccept={() => {
         setReviewPage("application");
         setConfirming("reaccept");
+      }}
+      onRequestDecline={() => {
+        setReviewPage("application");
+        setConfirming("decline");
       }}
       onAccepted={showApplicantAcceptedToast}
       waves={decisionWaves}
@@ -661,13 +663,7 @@ export function ReviewModal({
   function showApplicantAcceptedToast() {
     toast.action(t("applicantAccepted"), {
       compactTitle: t("toastAcceptApplicant"),
-      duration: 8_000,
-      action: {
-        label: t("undo"),
-        onClick: () => {
-          void undoAcceptance();
-        },
-      },
+      undo: () => void undoAcceptance(),
     });
   }
   async function undoAcceptance() {
@@ -752,7 +748,6 @@ export function ReviewModal({
                 loading={savingEdit}
                 onClick={() => void saveEdit()}
               >
-                <FloppyDiskIcon aria-hidden="true" />
                 {t("saveAnswers")}
               </Button>
             )}
@@ -839,6 +834,24 @@ export function ReviewModal({
                     // A failure keeps the confirmation open beside its toast (H13).
                     void run(t("spotRevoked"), () =>
                       api.post(`/api/responses/${response.id}/revoke-spot`),
+                    ).then((done) => done && setConfirming(null));
+                  }}
+                />
+              )}
+              {pendingConfirmation === "decline" && (
+                <InlineConfirm
+                  title={t("declineOverride")}
+                  description={t("declineOverrideWarning")}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("declinePlace")}
+                  destructive
+                  pending={busy}
+                  onCancel={() => setConfirming(null)}
+                  onConfirm={() => {
+                    void run(
+                      t("spotDeclined"),
+                      () => api.post(`/api/responses/${response.id}/decline`),
+                      { refresh: false, nextStatus: "declined" },
                     ).then((done) => done && setConfirming(null));
                   }}
                 />

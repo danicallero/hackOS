@@ -10,8 +10,7 @@ import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
@@ -111,7 +110,7 @@ function LoginInner() {
   if (status === "loading" || status === "authenticated" || !progressRead || !inviteSettled) {
     return (
       <div className="flex justify-center py-10">
-        <Spinner className="size-6" />
+        <Spinner className="size-6" label={t("loading")} />
       </div>
     );
   }
@@ -160,29 +159,17 @@ function LoginInner() {
         errorTestId={UI_TEST_IDS.auth.error}
       >
         {removalProgress ? (
-          <Alert>
-            <AlertDescription>
-              <p>
-                {removalProgress.status === "pending_exit"
-                  ? t("accountRemovalPendingExit")
-                  : removalProgress.status === "device_cleanup_pending"
-                    ? t("accountRemovalDeviceCleanupPending")
-                    : t("accountRemovalPending")}
-              </p>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                <Link href="/privacy" className="underline underline-offset-2">
-                  {t("privacyPolicy")}
-                </Link>
-                <Button
-                  type="button"
-                  variant="link"
-                  className="text-inherit"
-                  onClick={dismissRemovalProgress}
-                >
-                  {t("dismiss")}
-                </Button>
-              </div>
-            </AlertDescription>
+          <Alert onDismiss={dismissRemovalProgress}>
+            <p>
+              {removalProgress.status === "pending_exit"
+                ? t("accountRemovalPendingExit")
+                : removalProgress.status === "device_cleanup_pending"
+                  ? t("accountRemovalDeviceCleanupPending")
+                  : t("accountRemovalPending")}
+            </p>
+            <Link href="/privacy" className="underline underline-offset-2">
+              {t("privacyPolicy")}
+            </Link>
           </Alert>
         ) : null}
         <AuthEmailField

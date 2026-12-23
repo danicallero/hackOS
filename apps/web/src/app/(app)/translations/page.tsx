@@ -89,7 +89,7 @@ export default function TranslationsPage() {
     { scope: `${scope}:${type}:${search.query}`, source: items },
   );
 
-  if (!canReview) return <AccessDenied ask={t("translationsTitle")} />;
+  if (!canReview) return <AccessDenied ask={t("translationsAccessDeniedDesc")} />;
 
   const columns: Column<TranslatableContent>[] = [
     {
@@ -168,6 +168,7 @@ export default function TranslationsPage() {
           ]}
         />
         <DataTable
+          label={t("translationsTitle")}
           columns={columns}
           data={held.items}
           getRowId={rowId}

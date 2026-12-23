@@ -1,7 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/common/empty-state";
-import { Button } from "@/components/ui/button";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -14,14 +14,13 @@ export function LoadFailure({
   title,
   error,
   onRetry,
+  retrying,
   className,
-}: {
+}: RetryProps & {
   /** What could not load, already localized. */
   title: string;
   /** The caught error or its localized reason. An error also hides Retry when it cannot help (R038). */
   error?: unknown;
-  /** Omit for non-retriable failures. */
-  onRetry?: () => void;
   className?: string;
 }) {
   const { t } = useLocale();
@@ -35,9 +34,7 @@ export function LoadFailure({
         description={reason === title ? undefined : reason}
         action={
           onRetry && canRetry(error) ? (
-            <Button type="button" variant="outline" onClick={onRetry}>
-              {t("retry")}
-            </Button>
+            <RetryButton onRetry={onRetry} retrying={retrying} />
           ) : undefined
         }
       />

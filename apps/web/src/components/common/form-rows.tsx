@@ -10,6 +10,7 @@ import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
 import { createContext, useContext, useId, useMemo } from "react";
 import { PlainButton } from "@/components/common/plain-button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldControlContext } from "@/components/ui/field-context";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
@@ -94,15 +95,17 @@ export function RowLabel({
   label,
   hint,
   error,
+  required,
 }: {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  required?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 sm:block">
-      <Label htmlFor={id} className="font-normal">
+      <Label htmlFor={id} required={required} className="font-normal">
         {label}
       </Label>
       {hint && (
@@ -113,11 +116,7 @@ export function RowLabel({
           {hint}
         </span>
       )}
-      {error && (
-        <FieldError standalone id={`${id}-error`}>
-          {error}
-        </FieldError>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }
@@ -127,6 +126,7 @@ export function FieldRow({
   label,
   hint,
   error,
+  required = false,
   children,
 }: {
   /** Hint and error ids are `${id}-hint` and `${id}-error`. */
@@ -135,6 +135,8 @@ export function FieldRow({
   /** Only for a consequence the label does not make obvious. */
   hint?: string;
   error?: string;
+  /** Marks the label and gives the control its `aria-required`. */
+  required?: boolean;
   children: React.ReactNode;
 }) {
   const settings = useContext(VariantContext) === "settings";
@@ -145,14 +147,17 @@ export function FieldRow({
         Boolean(token),
       ),
       invalid: Boolean(error),
+      required,
     }),
-    [id, hint, error],
+    [id, hint, error, required],
   );
   return (
     <FieldControlContext.Provider value={field}>
       {settings ? (
         <div className="min-w-0 space-y-(--space-related) py-2">
-          <Label htmlFor={id}>{label}</Label>
+          <Label htmlFor={id} required={required}>
+            {label}
+          </Label>
           <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
           {hint && (
             <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
@@ -163,7 +168,7 @@ export function FieldRow({
         </div>
       ) : (
         <Row className="flex-col items-stretch gap-(--space-related) py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <RowLabel id={id} label={label} hint={hint} error={error} />
+          <RowLabel id={id} label={label} hint={hint} error={error} required={required} />
           <div className="flex shrink-0 items-center gap-2 *:min-w-0 sm:w-72 sm:justify-end">
             {children}
           </div>
@@ -202,9 +207,7 @@ export function SummaryRow({
         <span className={cn("shrink-0 text-sm", muted && "text-muted-foreground")}>{label}</span>
         {error ? (
           <span className="flex min-w-0 flex-1 justify-end text-right">
-            <FieldError standalone id={`${id}-error`}>
-              {error}
-            </FieldError>
+            <FieldError id={`${id}-error`}>{error}</FieldError>
           </span>
         ) : (
           <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
@@ -295,6 +298,56 @@ export function SwitchRow({
     <Row icon={icon} className={cn("justify-between", className)}>
       {content}
     </Row>
+  );
+}
+
+/** Box first. For a yes or no that is sent with the rest of a form that creates something. */
+export function CheckboxRow({
+  id,
+  label,
+  hint,
+  aside,
+  className,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  id?: string;
+  label: string;
+  /** Only for a consequence the label does not make obvious. */
+  hint?: string;
+  /** Beside the label, such as an `InfoHint`. */
+  aside?: React.ReactNode;
+  className?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const generated = useId();
+  const boxId = id ?? generated;
+  return (
+    <div className={cn("flex items-start gap-2", className)}>
+      <Checkbox
+        id={boxId}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+        aria-describedby={hint ? `${boxId}-hint` : undefined}
+      />
+      <div className="min-w-0 space-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Label htmlFor={boxId} className="font-normal">
+            {label}
+          </Label>
+          {aside}
+        </div>
+        {hint && (
+          <p id={`${boxId}-hint`} className="text-muted-foreground text-sm text-pretty">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

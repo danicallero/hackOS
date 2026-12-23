@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
@@ -27,6 +29,8 @@ export function RepresentativeInvites({
   const [links, setLinks] = useState<Invite[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const region = useRef<HTMLDivElement>(null);
   const base = `/api/enterprises/${enterpriseId}/invite-links`;
   const refresh = useCallback(async () => {
     try {
@@ -54,7 +58,9 @@ export function RepresentativeInvites({
     setBusy(true);
     try {
       await api.post(`${base}/${id}/withdraw`);
+      setConfirming(null);
       await refresh();
+      region.current?.focus();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotWithdrawInviteLink")), t("withdrawLink"));
     } finally {
@@ -62,14 +68,10 @@ export function RepresentativeInvites({
     }
   }
   return (
-    <div id={id} className="space-y-4 border-b pb-4">
+    <div id={id} ref={region} tabIndex={-1} className="space-y-4 border-b pb-4 outline-none">
       <p className="text-muted-foreground text-sm">{t("representativeInviteLimit")}</p>
       {error ? (
-        <LoadFailure
-          title={t("couldNotLoadInvitations")}
-          error={error}
-          onRetry={() => void refresh()}
-        />
+        <LoadFailure title={t("couldNotLoadInvitations")} error={error} onRetry={() => refresh()} />
       ) : links?.length ? (
         <div className="divide-y divide-border/60">
           {links.map((link) => (
@@ -77,29 +79,42 @@ export function RepresentativeInvites({
               <p className="break-all text-sm">{`${window.location.origin}/claim-account?token=${link.token}`}</p>
               <p className="text-muted-foreground text-sm">
                 {t("representativeInviteDetails", {
-                  date: new Date(link.expiresAt).toLocaleDateString(language),
+                  date: formatEventDate(link.expiresAt, language, "date"),
                   count: link.remainingRedeems,
                 })}
               </p>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    void copy(`${window.location.origin}/claim-account?token=${link.token}`)
-                  }
-                >
-                  {t("copyInviteLink")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => void withdraw(link.id)}
-                >
-                  {t("withdrawLink")}
-                </Button>
-              </div>
+              {confirming === link.id ? (
+                <InlineConfirm
+                  title={t("withdrawLinkTitle")}
+                  description={t("withdrawLinkDesc")}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("withdrawLink")}
+                  destructive
+                  pending={busy}
+                  onCancel={() => setConfirming(null)}
+                  onConfirm={() => void withdraw(link.id)}
+                />
+              ) : (
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      void copy(`${window.location.origin}/claim-account?token=${link.token}`)
+                    }
+                  >
+                    {t("copyInviteLink")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setConfirming(link.id)}
+                  >
+                    {t("withdrawLink")}
+                  </Button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -107,6 +122,7 @@ export function RepresentativeInvites({
       <div className="space-y-2">
         <Button
           type="button"
+          variant="outline"
           disabled={busy || atLimit || links === null || !!error}
           aria-describedby={atLimit ? "representative-limit-reason" : undefined}
           onClick={() => void create()}

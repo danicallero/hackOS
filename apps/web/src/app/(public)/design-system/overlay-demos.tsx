@@ -25,35 +25,44 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
 import { EDITOR_SIZES, MODAL_SIZES } from "./doc-props";
+import { useDemoRequest } from "./use-demo-request";
 
 export function RenameModal() {
   const { t } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(t("designSystemSampleRoom"));
+  const [pending, save] = useDemoRequest();
   return (
     <Modal
       size="sm"
       open={open}
+      pending={pending}
       onOpenChange={setOpen}
       title={t("designSystemSampleRename")}
       trigger={<Button variant="outline">{t("designSystemSampleRename")}</Button>}
       footer={
         <>
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
-          <SubmitButton form={id}>{t("save")}</SubmitButton>
+          <SubmitButton form={id} pending={pending}>
+            {t("designSystemSampleRename")}
+          </SubmitButton>
         </>
       }
     >
       <form
+        noValidate
         id={id}
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          setName(String(new FormData(event.currentTarget).get("name")));
-          setOpen(false);
+          const next = String(new FormData(event.currentTarget).get("name"));
+          void save(() => {
+            setName(next);
+            setOpen(false);
+          });
         }}
       >
         <Label htmlFor={`${id}-name`}>{t("name")}</Label>
@@ -140,29 +149,6 @@ export function PendingConfirmation() {
   );
 }
 
-export function TypedConfirmation() {
-  const { t } = useLocale();
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  return (
-    <DeleteConfirmation
-      label="confirmDisabled"
-      open={open}
-      confirmDisabled={typed.trim() !== "North room"}
-      onOpenChange={(next) => {
-        setTyped("");
-        setOpen(next);
-      }}
-    >
-      <div className="space-y-2">
-        <Label htmlFor={id}>{t("designSystemSampleTypeName")}</Label>
-        <Input id={id} value={typed} onChange={(event) => setTyped(event.target.value)} />
-      </div>
-    </DeleteConfirmation>
-  );
-}
-
 type PanelProps = ComponentProps<typeof SidePanelEditor>;
 
 export function EditorPreview({
@@ -184,7 +170,6 @@ export function EditorPreview({
   const formId = useId();
   const [state, setState] = useState<SaveState>("saved");
   async function changeOpen(next: boolean) {
-    if (state === "saving") return;
     if (!next && !(await confirmDiscardUnsavedChanges(state === "unsaved"))) return;
     setState("saved");
     onOpenChange(next);
@@ -193,6 +178,8 @@ export function EditorPreview({
     <SidePanelEditor
       {...panel}
       open={open}
+      pending={state === "saving"}
+      dirty={state === "unsaved"}
       onOpenChange={changeOpen}
       title={title ?? t("editProject")}
       footer={
@@ -208,6 +195,7 @@ export function EditorPreview({
     >
       {above}
       <form
+        noValidate
         id={formId}
         className="space-y-4"
         onChange={() => setState("unsaved")}

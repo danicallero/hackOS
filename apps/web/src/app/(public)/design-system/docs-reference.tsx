@@ -59,6 +59,11 @@ function LabelStates() {
           </div>
         </MatrixRow>
       ))}
+      <MatrixRow label="required">
+        <Field label={t("email")} required>
+          {(field) => <Input {...field} type="email" />}
+        </Field>
+      </MatrixRow>
     </Preview>
   );
 }
@@ -76,6 +81,7 @@ export const LABEL_DOC: ComponentDoc = {
   props: [
     prop("htmlFor", "string", "dsPropLabelHtmlfor"),
     prop("children", "ReactNode", "dsPropLabelChildren"),
+    { ...booleanProp("required", "dsPropLabelRequired"), fixed: true },
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
@@ -153,7 +159,7 @@ export const COLLAPSIBLE_DOC: ComponentDoc = {
       },
     },
   ],
-  related: ["disclosure", "page-section"],
+  related: ["disclosure", "disclosure-button", "page-section"],
 };
 
 const PEOPLE: UserOption[] = SAMPLE_PEOPLE.map((person) => {
@@ -373,7 +379,7 @@ function MultilingualDemo() {
           <MultilingualInput
             label={t("descriptionLabel")}
             textarea
-            optional
+            required
             hint={
               <InfoHint label={t("designSystemSampleInfoLabel")}>
                 {t("designSystemSampleInfoBody")}
@@ -398,7 +404,7 @@ function MultilingualPlayground({ values }: { values: PlaygroundValues }) {
             label={String(values.label)}
             hideLabel={values.hideLabel === true}
             textarea={values.textarea === true}
-            optional={values.optional === true}
+            required={values.required === true}
             disabled={values.disabled === true}
             initialLanguage={values.initialLanguage as Language}
             value={value}
@@ -506,11 +512,10 @@ export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
       description: "dsPropMultilingualInitialLanguage",
     },
     booleanProp("textarea", "dsPropMultilingualTextarea"),
-    booleanProp("optional", "dsPropMultilingualOptional"),
+    booleanProp("required", "dsPropMultilingualRequired"),
     prop("hint", "ReactNode", "dsPropMultilingualHint"),
     booleanProp("hideLabel", "dsPropMultilingualHideLabel"),
     booleanProp("disabled", "dsPropMultilingualDisabled"),
-    { ...booleanProp("required", "dsPropMultilingualRequired"), fixed: true },
     prop("errorId", "string", "dsPropMultilingualErrorId"),
     prop("maxLength", "number", "dsPropMultilingualMaxLength"),
     prop("placeholder", "string", "dsPropPlaceholder"),

@@ -1,16 +1,17 @@
 "use client";
 
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
+import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { LinkButton } from "@/components/ui/link-button";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
@@ -169,9 +170,9 @@ export function QueueOperatorConsole({
           count={pausedRooms.length}
           headingLevel={2}
           action={
-            <Button variant="outline" size="xs" asChild>
-              <Link href="/judging">{t("queueOpenJudgingDesk")}</Link>
-            </Button>
+            <LinkButton variant="outline" size="xs" href="/judging">
+              {t("queueOpenJudgingDesk")}
+            </LinkButton>
           }
         >
           <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
@@ -380,16 +381,16 @@ function QueueEntryMenu({
         </DropdownMenuItem>
       )}
       <DropdownMenuItem onSelect={() => void onAction(entry, "top")}>
-        <ListBulletsIcon aria-hidden="true" className="size-4 rotate-180" />
+        <ArrowLineUpIcon aria-hidden="true" className="size-4" />
         {t("queuePrioritize")}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void onAction(entry, "requeue")}>
-        <ListBulletsIcon aria-hidden="true" className="size-4" />
+        <ArrowLineDownIcon aria-hidden="true" className="size-4" />
         {t("queueMoveToEnd")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
-        {t("absent")}
+        {t("toastMarkAbsent")}
       </DropdownMenuItem>
     </MoreMenu>
   );

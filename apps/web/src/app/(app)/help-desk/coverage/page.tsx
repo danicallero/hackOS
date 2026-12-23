@@ -289,6 +289,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
   return (
     <PageSection prominent title={t("helpDeskCategory")}>
       <DataTable
+        label={t("helpDeskCategory")}
         data={topics}
         columns={columns}
         getRowId={(topic) => String(topic.id)}

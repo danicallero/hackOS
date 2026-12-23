@@ -40,8 +40,8 @@ for (const width of [390, 1440]) {
       return route.fulfill({ json: {} });
     });
     await page.goto("/permissions?role=1&tab=grantRules");
-    await page.getByRole("button", { name: "New rule", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "New rule", exact: true });
+    await page.getByRole("button", { name: "Create rule", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Create rule", exact: true });
 
     const dialogElement = await dialog.elementHandle();
     async function choose(label: string, name: string, keyboard = false) {

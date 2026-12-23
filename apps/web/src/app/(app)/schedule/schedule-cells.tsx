@@ -1,9 +1,18 @@
 "use client";
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
+import {
+  CELL_TRIGGER,
+  type CellSaveResult,
+  FLOATING_FIELD,
+  InlineCellEditor,
+  InlineSelectCell,
+  InlineTextCell,
+  useInlineCell,
+} from "@/components/common/editable-cells";
+import { editableTablePopupProps } from "@/components/common/editable-table-grid";
 import { EmptyState } from "@/components/common/empty-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -17,22 +26,22 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
-import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
-import { useInlineEditState } from "@/hooks/use-inline-edit-state";
+import { useRefocusAfterSave } from "@/hooks/use-refocus-after-save";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
-import { commitAndNavigate, handleScheduleGridKeyDown, scheduleCellFocus } from "./schedule-grid";
+import { cn } from "@/lib/utils";
+import { GRID, handleScheduleGridKeyDown } from "./schedule-grid";
 import {
-  editingNavigationDirection,
   ownerDisplayName,
   ownerNames,
   parseTimeOfDay,
@@ -75,11 +84,12 @@ export function EditableStatusCell({
   item: PublicScheduleItem;
   status: ScheduleStatus;
   fieldLabel: string;
-  onSave: (next: "shown" | "hidden") => Promise<CellSaveResult>;
+  onSave: (next: "shown" | "hidden") => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const trigger = useRefocusAfterSave(saving);
 
   async function change(next: string) {
     if (next !== "shown" && next !== "hidden") return;
@@ -106,15 +116,11 @@ export function EditableStatusCell({
     >
       <DropdownMenuTrigger asChild>
         <PlainButton
+          ref={trigger}
           type="button"
           disabled={saving}
-          onKeyDown={(event) => {
-            if (open && event.key !== "Tab") return;
-            handleScheduleGridKeyDown(event);
-          }}
-          data-schedule-focusable="true"
-          data-schedule-activate="true"
-          className="button-interaction hover:bg-muted -mx-1 block rounded-control px-1 py-0.5 text-left"
+          {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
+          className={CELL_TRIGGER}
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
           <ScheduleStatusBadge item={item} status={status} />
@@ -133,11 +139,9 @@ export function EditableStatusCell({
   );
 }
 
-type CellSaveResult = boolean | undefined;
-
+/** H59 */
 export function EditableTextCell(props: {
   value: string;
-  placeholder?: string;
   fieldLabel: string;
   onSave: (next: string) => Promise<CellSaveResult>;
 }) {
@@ -145,7 +149,7 @@ export function EditableTextCell(props: {
   return (
     <InlineTextCell
       {...props}
-      grid="schedule"
+      grid={GRID}
       errorMessage={t("couldNotSaveScheduleItem")}
       errorTitle={t("toastActivityText")}
     />
@@ -156,92 +160,25 @@ export function EditableTextCell(props: {
  * Not `<input type="time">`: its 12/24h rendering follows the OS locale, so it cannot guarantee
  * a 24-hour clock.
  */
-export function EditableTimeCell({
-  value,
-  fieldLabel,
-  onSave,
-}: {
+export function EditableTimeCell(props: {
   value: string;
   fieldLabel: string;
   onSave: (next: string) => Promise<CellSaveResult>;
 }) {
   const { t } = useLocale();
-  const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
-    useInlineEditState(value);
-  const focusWhenSettled = useFocusWhenSettled(saving);
-
-  async function commit(nextDraft = draft): Promise<boolean> {
-    if (saving) return false;
-    const parsed = parseTimeOfDay(nextDraft);
-    if (!parsed) {
-      setDraft(value);
-      setEditing(false);
-      return false;
-    }
-    setDraft(parsed);
-    setSaving(true);
-    try {
-      const result = await onSave(parsed);
-      const saved = result !== false;
-      if (saved) setEditing(false);
-      return saved;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityTime"));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (!editing) {
-    return (
-      <PlainButton
-        type="button"
-        onClick={() => setEditing(true)}
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value}`}
-        onKeyDown={handleScheduleGridKeyDown}
-        data-schedule-focusable="true"
-        data-schedule-activate="true"
-        className="button-interaction hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left"
-      >
-        {value}
-      </PlainButton>
-    );
-  }
   return (
-    <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
-      style={{ width: "max(100%, 6rem)" }}
-    >
-      <Input
-        ref={inputRef}
-        aria-label={fieldLabel}
-        type="text"
-        inputMode="numeric"
-        placeholder="HH:MM"
-        value={draft}
-        disabled={saving}
-        data-schedule-focusable="true"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={(event) => void commit(event.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (editingNavigationDirection(e)) {
-            void commitAndNavigate(e, () => commit(e.currentTarget.value));
-            return;
-          }
-          const input = e.currentTarget;
-          if (e.key === "Enter") {
-            e.preventDefault();
-            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
-          } else if (e.key === "Escape") {
-            setDraft(value);
-            setEditing(false);
-            focusWhenSettled(scheduleCellFocus(input));
-          }
-        }}
-        className="w-full border-0 bg-transparent font-mono text-sm tabular-nums shadow-none"
-      />
-    </div>
+    <InlineTextCell
+      {...props}
+      grid={GRID}
+      required
+      parse={parseTimeOfDay}
+      invalidMessage={t("timeOfDayInvalid")}
+      inputMode="numeric"
+      inputPlaceholder="HH:MM"
+      minWidth="6rem"
+      errorMessage={t("couldNotSaveScheduleItem")}
+      errorTitle={t("toastActivityTime")}
+    />
   );
 }
 
@@ -251,13 +188,13 @@ export function EditableSelectCell(props: {
   labelForOption: (value: string) => string;
   emptyLabel: string;
   fieldLabel: string;
-  onSave: (next: string | null) => Promise<CellSaveResult>;
+  onSave: (next: string | null) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
   return (
     <InlineSelectCell
       {...props}
-      grid="schedule"
+      grid={GRID}
       errorMessage={t("couldNotSaveScheduleItem")}
       errorTitle={t("toastActivitySelect")}
     />
@@ -280,7 +217,7 @@ export function EditableAudienceCell({
 }: {
   audiences: ScheduleAudience[];
   fieldLabel: string;
-  onSave: (next: ScheduleAudience[]) => Promise<CellSaveResult>;
+  onSave: (next: ScheduleAudience[]) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
   const audienceRoles = useAudienceRoles();
@@ -288,6 +225,7 @@ export function EditableAudienceCell({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ScheduleAudience[]>(audiences);
   const [saving, setSaving] = useState(false);
+  const trigger = useRefocusAfterSave(saving);
 
   function setPopoverOpen(next: boolean) {
     if (next) setDraft(audiences);
@@ -319,19 +257,18 @@ export function EditableAudienceCell({
     <Popover open={open} onOpenChange={setPopoverOpen}>
       <PopoverTrigger asChild>
         <PlainButton
+          ref={trigger}
           type="button"
           disabled={saving}
           title={audienceSummary(audiences, t, audienceRoles.names)}
-          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
-          onKeyDown={handleScheduleGridKeyDown}
-          data-schedule-focusable="true"
-          data-schedule-activate="true"
+          className={cn(CELL_TRIGGER, "w-full truncate")}
+          {...editableTablePopupProps(GRID, { open, onOpen: () => setPopoverOpen(true) })}
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
           {audienceSummary(audiences, t, audienceRoles.names)}
         </PlainButton>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 space-y-3">
+      <PopoverContent align="start" aria-label={fieldLabel} className="w-64 space-y-3">
         <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
@@ -352,7 +289,7 @@ export function EditableAudienceCell({
             {t("cancel")}
           </Button>
           <Button type="button" disabled={saving} onClick={() => void apply()} loading={saving}>
-            {t("applyAction")}
+            {t("save")}
           </Button>
         </div>
       </PopoverContent>
@@ -373,11 +310,12 @@ export function EditableScannableCell({
   disabledHint?: string;
   fieldLabel: string;
   errorTitle?: string;
-  onSave: (next: boolean) => Promise<CellSaveResult>;
+  onSave: (next: boolean) => Promise<boolean | undefined>;
 }) {
   const { t } = useLocale();
   const inputId = useId();
   const [saving, setSaving] = useState(false);
+  const control = useRefocusAfterSave(saving);
 
   async function change(next: boolean) {
     setSaving(true);
@@ -399,6 +337,7 @@ export function EditableScannableCell({
       title={disabledHint}
     >
       <Checkbox
+        ref={control}
         id={inputId}
         checked={checked}
         disabled={disabled || saving}
@@ -422,46 +361,46 @@ export function EditablePublishDateCell({
   onSave: (next: string | null) => Promise<CellSaveResult>;
 }) {
   const { t, language } = useLocale();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => toDatetimeLocal(value));
-  const [saving, setSaving] = useState(false);
-  const focusWhenSettled = useFocusWhenSettled(saving);
+  const { fieldProps, ...editor } = useInlineCell({
+    grid: GRID,
+    fieldLabel,
+    value: toDatetimeLocal(value),
+    parse: (draft) => (draft === "" || fromDatetimeLocal(draft) ? draft : null),
+    invalidMessage: t("dateTimeIncomplete"),
+    errorMessage: t("couldNotSaveScheduleItem"),
+    errorTitle: t("toastPublishSchedule"),
+    onSave: (next) => onSave(fromDatetimeLocal(next)),
+  });
+  const fields = useRef<HTMLDivElement>(null);
+  // The date and time inputs correct each other on blur, after this render's draft.
+  const draft = useRef(editor.draft);
+  draft.current = editor.draft;
 
   useEffect(() => {
-    if (!editing) setDraft(toDatetimeLocal(value));
-  }, [value, editing]);
+    if (editor.editing) fields.current?.querySelector("input")?.focus();
+  }, [editor.editing]);
 
-  async function commit(nextDraft = draft): Promise<boolean> {
-    if (saving) return false;
-    const next = nextDraft ? fromDatetimeLocal(nextDraft) : null;
-    if (nextDraft && next === null) return false;
-    if (next === value) {
-      setEditing(false);
-      return true;
-    }
-    setSaving(true);
-    try {
-      const result = await onSave(next);
-      const saved = result !== false;
-      if (saved) setEditing(false);
-      return saved;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastPublishSchedule"));
-      return false;
-    } finally {
-      setSaving(false);
-    }
+  function change(next: string) {
+    draft.current = next;
+    editor.change(next);
   }
 
-  if (!editing) {
+  /** A half-typed date reads as empty, which would delete the saved one. */
+  function commit() {
+    const inputs = [...(fields.current?.querySelectorAll("input") ?? [])];
+    return editor.commit(
+      draft.current,
+      inputs.every((input) => !input.validity.badInput),
+    );
+  }
+
+  if (!editor.editing) {
     return (
       <PlainButton
         type="button"
-        onClick={() => setEditing(true)}
-        onKeyDown={handleScheduleGridKeyDown}
-        data-schedule-focusable="true"
-        data-schedule-activate="true"
-        className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
+        onClick={editor.open}
+        {...editableTablePopupProps(GRID, { open: false, onOpen: editor.open })}
+        className={cn(CELL_TRIGGER, "w-full truncate")}
       >
         <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
         {value ? formatEventDate(value, language, "dateTime") : t("notSet")}
@@ -470,40 +409,32 @@ export function EditablePublishDateCell({
   }
 
   return (
-    <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
-      style={{ width: "max(100%, 15rem)" }}
+    <InlineCellEditor
+      ref={fields}
+      error={editor.error}
+      errorId={editor.errorId}
+      minWidth="20rem"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) void commit();
+      }}
+      onKeyDown={(event) => {
+        const inputs = event.currentTarget.querySelectorAll("input");
+        const edge = event.shiftKey ? inputs[0] : inputs[inputs.length - 1];
+        const onField = event.target instanceof HTMLInputElement;
+        editor.handleKeyDown(event, commit, {
+          navigates: onField && (event.key !== "Tab" || event.target === edge),
+          commits: onField,
+        });
+      }}
     >
       <DateTimeInput
-        value={draft}
-        onChange={setDraft}
-        onBlur={(event) => {
-          const next = event.currentTarget.value;
-          setDraft(next);
-          void commit(next);
-        }}
-        onClear={() => void commit("")}
-        onKeyDown={(event) => {
-          if (editingNavigationDirection(event)) {
-            void commitAndNavigate(event, () => commit(event.currentTarget.value));
-            return;
-          }
-          const input = event.currentTarget;
-          if (event.key === "Enter") {
-            event.preventDefault();
-            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
-          } else if (event.key === "Escape") {
-            setDraft(toDatetimeLocal(value));
-            setEditing(false);
-            focusWhenSettled(scheduleCellFocus(input));
-          }
-        }}
-        disabled={saving}
-        aria-label={fieldLabel}
+        {...fieldProps}
+        value={editor.draft}
+        onChange={change}
         data-schedule-focusable="true"
-        className="border-0 bg-transparent shadow-none"
+        className={FLOATING_FIELD}
       />
-    </div>
+    </InlineCellEditor>
   );
 }
 
@@ -519,7 +450,10 @@ export function EditableOwnersCell({
   const [open, setOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [freeTextName, setFreeTextName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"person" | "name" | number | null>(null);
+  const [missing, setMissing] = useState<"person" | "name" | null>(null);
+  const busy = pending !== null;
+  const errorId = useId();
   const owners = item.owners ?? [];
 
   const ownerUserIds = new Set(owners.flatMap((o) => (o.userId ? [o.userId] : [])));
@@ -541,7 +475,8 @@ export function EditableOwnersCell({
   }
 
   async function add(input: { userId: number } | { freeTextName: string }) {
-    setBusy(true);
+    setMissing(null);
+    setPending("userId" in input ? "person" : "name");
     try {
       await logisticsApi.addScheduleOwner(item.id, input);
       setSelectedUserId("");
@@ -551,19 +486,19 @@ export function EditableOwnersCell({
       // #1118
       toast.error(apiErrorText(err, t, t("couldNotAddUser")), t("toastAddOwner"));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
   async function remove(ownerId: number) {
-    setBusy(true);
+    setPending(ownerId);
     try {
       await logisticsApi.removeScheduleOwner(item.id, ownerId);
       await refresh();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveUser")), t("toastRemoveOwner"));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
@@ -573,36 +508,54 @@ export function EditableOwnersCell({
         <PlainButton
           type="button"
           title={ownerNames(item) || undefined}
-          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
-          onKeyDown={handleScheduleGridKeyDown}
-          data-schedule-focusable="true"
-          data-schedule-activate="true"
+          className={cn(CELL_TRIGGER, "w-full truncate")}
+          {...editableTablePopupProps(GRID, { open, onOpen: () => setOpen(true) })}
         >
+          <span className="sr-only">
+            {t("editScheduleFieldAria", { field: t("ownersLabel") })}:{" "}
+          </span>
           {ownerNames(item) || <span className="text-muted-foreground">{t("noOwnersYet")}</span>}
         </PlainButton>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 space-y-3">
+      <PopoverContent align="start" aria-label={t("ownersLabel")} className="w-80 space-y-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <UserPicker
             value={selectedUserId}
-            onChange={setSelectedUserId}
+            onChange={(value) => {
+              setSelectedUserId(value);
+              setMissing(null);
+            }}
+            aria-invalid={missing === "person"}
+            aria-describedby={missing === "person" ? errorId : undefined}
             search={searchAvailableUsers}
             minQueryLength={2}
           />
           <Button
             type="button"
             variant="outline"
-            disabled={busy || !selectedUserId}
-            onClick={() => add({ userId: Number(selectedUserId) })}
-            loading={busy}
+            disabled={busy}
+            onClick={() =>
+              selectedUserId ? add({ userId: Number(selectedUserId) }) : setMissing("person")
+            }
+            loading={pending === "person"}
           >
-            {t("addAction")}
+            {t("addPerson")}
           </Button>
+          {missing === "person" && (
+            <FieldError id={errorId} className="sm:col-span-2">
+              {t("personRequired")}
+            </FieldError>
+          )}
         </div>
         <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <Input
             value={freeTextName}
-            onChange={(e) => setFreeTextName(e.target.value)}
+            onChange={(e) => {
+              setFreeTextName(e.target.value);
+              setMissing(null);
+            }}
+            aria-invalid={missing === "name"}
+            aria-describedby={missing === "name" ? errorId : undefined}
             placeholder={t("ownerFreeTextPlaceholder")}
             aria-label={t("ownerFreeTextPlaceholder")}
             onKeyDown={(e) => {
@@ -615,12 +568,19 @@ export function EditableOwnersCell({
           <Button
             type="button"
             variant="outline"
-            disabled={busy || !freeTextName.trim()}
-            onClick={() => add({ freeTextName: freeTextName.trim() })}
-            loading={busy}
+            disabled={busy}
+            onClick={() =>
+              freeTextName.trim() ? add({ freeTextName: freeTextName.trim() }) : setMissing("name")
+            }
+            loading={pending === "name"}
           >
-            {t("addAction")}
+            {t("addNameAction")}
           </Button>
+          {missing === "name" && (
+            <FieldError id={errorId} className="sm:col-span-2">
+              {t("nameRequired")}
+            </FieldError>
+          )}
         </div>
         {owners.length === 0 ? (
           <EmptyState art="people" inline title={t("noOwnersYet")} />
@@ -633,10 +593,12 @@ export function EditableOwnersCell({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  label={t("remove")}
+                  label={t("removeItemLabel", {
+                    name: ownerDisplayName(owner) || t("noOwnersYet"),
+                  })}
                   disabled={busy}
                   onClick={() => remove(owner.id)}
-                  loading={busy}
+                  loading={pending === owner.id}
                 >
                   <XIcon aria-hidden="true" className="size-3.5" />
                 </IconButton>

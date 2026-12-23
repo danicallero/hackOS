@@ -11,7 +11,7 @@ export function PendingList({
 }: {
   error: unknown;
   fallback: MessageKey;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   const { t } = useLocale();
   if (!error)

@@ -1,0 +1,66 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const marks = (page: Page) => page.locator("[data-auth-card] [data-slot=required-mark]:visible");
+const required = (page: Page) =>
+  page.locator("[data-auth-card] :is(input, button)[aria-required=true]:visible");
+
+async function invite(page: Page, needs: { requireShirtSize: boolean; requireDietary: boolean }) {
+  await page.route("**/api/invites/lookup**", (route) =>
+    route.fulfill({
+      json: {
+        email: "invite@example.test",
+        kind: "staff",
+        reusable: false,
+        roleNames: ["Mentor"],
+        expired: false,
+        ...needs,
+      },
+    }),
+  );
+  await page.route("**/api/public/food-intolerances", (route) =>
+    route.fulfill({ json: { intolerances: [] } }),
+  );
+  await page.goto("/claim-account?token=marks-test");
+  const form = page.locator("main form");
+  await form.locator('input[autocomplete="given-name"]').fill("Test");
+  await form.locator('input[autocomplete="family-name"]').fill("Invite");
+  await expect(marks(page)).toHaveCount(0);
+  await form.locator("button[type=submit]").click();
+  await form.locator('input[autocomplete="new-password"]').nth(0).fill("Secret123!");
+  await form.locator('input[autocomplete="new-password"]').nth(1).fill("Secret123!");
+  await expect(marks(page)).toHaveCount(0);
+  await form.locator("button[type=submit]").click();
+}
+
+for (const [path, fields] of [
+  ["/login", 2],
+  ["/signup", 3],
+  ["/forgot-password", 1],
+  ["/reset-password?token=example", 2],
+] as const)
+  test(`${path} asks only for required fields, so it marks none (H1)`, async ({ page }) => {
+    await page.goto(path);
+    await expect(required(page)).toHaveCount(fields);
+    await expect(marks(page)).toHaveCount(0);
+  });
+
+test("the marks are already hidden in the page the server sends (H1)", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/forgot-password");
+  await expect(page.locator("[data-auth-card] [data-slot=required-mark]")).toHaveCount(1);
+  await expect(marks(page)).toHaveCount(0);
+  await context.close();
+});
+
+test("an invitation step without optional fields marks none (H10)", async ({ page }) => {
+  await invite(page, { requireShirtSize: true, requireDietary: false });
+  await expect(required(page)).toHaveCount(1);
+  await expect(marks(page)).toHaveCount(0);
+});
+
+test("an optional answer brings the marks back in its step only (H10)", async ({ page }) => {
+  await invite(page, { requireShirtSize: true, requireDietary: true });
+  await expect(page.getByRole("checkbox")).toBeVisible();
+  await expect(marks(page)).toHaveCount(1);
+});

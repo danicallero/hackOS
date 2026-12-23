@@ -9,10 +9,10 @@ import { Suspense, useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -114,9 +114,9 @@ function DeleteAccountInner() {
         contentClassName="flex flex-col gap-3"
       >
         {phase.kind === "error" && <ContextualError message={phase.message} />}
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("backToSignIn")}</Link>
-        </Button>
+        <LinkButton variant="outline" className="w-full" href="/login">
+          {t("backToSignIn")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -140,9 +140,12 @@ function DeleteAccountInner() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {phase.passwordRequired ? (
           <div className="space-y-2">
-            <Label htmlFor="unverified-removal-password">{t("accountRemovalPasswordLabel")}</Label>
+            <Label htmlFor="unverified-removal-password" required>
+              {t("accountRemovalPasswordLabel")}
+            </Label>
             <Input
               id="unverified-removal-password"
+              aria-required
               type="password"
               autoComplete="current-password"
               autoFocus

@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
+import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { isNotFoundError } from "@/lib/api";
@@ -85,12 +86,14 @@ export default function AuditEntryPage() {
         context={<BackLink href="/audit" label={t("auditLog")} />}
         title={entityRef(row, t)}
         meta={
-          <span className="type-meta">{formatEventDate(row.created_at, language, "dateTime")}</span>
-        }
-        state={
-          row.source ? (
-            <span className="type-meta capitalize">{getAuditSourceLabel(row.source, t)}</span>
-          ) : undefined
+          <KeyFacts>
+            <span key="date">{formatEventDate(row.created_at, language, "dateTime")}</span>
+            {row.source && (
+              <span key="source" className="capitalize">
+                {getAuditSourceLabel(row.source, t)}
+              </span>
+            )}
+          </KeyFacts>
         }
         description={summary}
       />
@@ -207,6 +210,7 @@ export default function AuditEntryPage() {
             )}
             {diff && diff.length > 0 && (
               <DataTable
+                label={t("auditChangedFieldsTitle")}
                 columns={[
                   {
                     id: "field",

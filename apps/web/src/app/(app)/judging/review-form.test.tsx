@@ -110,7 +110,7 @@ it("claims a save only once this judge's edits are stored (H36)", async () => {
   expect(status()).toBe("saved");
 });
 it("holds unsaved notes on blur and refreshes their lease before saving (H36)", async () => {
-  const notes = getByLabelText(document.body, "notesLabel");
+  const notes = getByLabelText(document.body, "privateNotesLabel");
   await act(async () => fireEvent.focusIn(notes));
   await act(async () => fireEvent.change(notes, { target: { value: "Pending notes" } }));
   await act(async () => fireEvent.focusOut(notes));
@@ -150,7 +150,7 @@ it("keeps edits made while a previous save is in flight (H36)", async () => {
   expect(queue.saveReview).toHaveBeenLastCalledWith(501, { scores: { score: 7 }, submit: false });
 });
 it("does not write text owned by another judge and retries without losing it (H36)", async () => {
-  const notes = getByLabelText(document.body, "notesLabel");
+  const notes = getByLabelText(document.body, "privateNotesLabel");
   await act(async () => fireEvent.focusIn(notes));
   await act(async () => fireEvent.change(notes, { target: { value: "Pending notes" } }));
   queue.acquireReviewFieldLease.mockRejectedValueOnce(new Error("Another judge owns this field"));
@@ -232,7 +232,7 @@ it.each([
 });
 
 it("reports a flush that another judge's lease blocks instead of retrying it (#1014)", async () => {
-  const notes = getByLabelText(document.body, "notesLabel");
+  const notes = getByLabelText(document.body, "privateNotesLabel");
   await act(async () => fireEvent.focusIn(notes));
   await act(async () => fireEvent.change(notes, { target: { value: "Pending notes" } }));
   queue.acquireReviewFieldLease.mockRejectedValueOnce(new Error("Another judge owns this field"));
@@ -274,7 +274,7 @@ it("ignores a late review response for a previous entry (#1014)", async () => {
   await show(503);
   await act(async () => second.resolve({ scores: {}, notes: "Team B", status: "draft" }));
   await act(async () => first.resolve({ scores: { score: 9 }, notes: "Team A", status: "draft" }));
-  expect((getByLabelText(document.body, "notesLabel") as HTMLTextAreaElement).value).toBe("Team B");
+  expect((getByLabelText(document.body, "privateNotesLabel") as HTMLTextAreaElement).value).toBe("Team B");
   await submitAnyway();
   expect(queue.saveReview).toHaveBeenCalledWith(503, { scores: {}, submit: true });
 });
@@ -331,9 +331,12 @@ it("assumes no score: a required criterion blocks the submission until it is sco
   );
   const submit = getByRole<HTMLButtonElement>(document.body, "button", { name: "submitReview" });
   expect(document.body.querySelector('[aria-pressed="true"]')).toBeNull();
-  expect(submit.disabled).toBe(true);
+  await act(async () => submit.click());
+  const mark = () => document.querySelector('[data-question="score"] [role="alert"]')?.textContent;
+  expect(mark()).toContain("missingScore");
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   await act(async () => fireEvent.click(getAllByRole(document.body, "button", { name: "0" })[0]));
-  expect(submit.disabled).toBe(false);
+  expect(mark()).toBeUndefined();
   await act(async () => fireEvent.click(submit));
   const dialog = getByRole(document.body, "alertdialog");
   expect(getAllByRole(dialog, "listitem").map((item) => item.textContent)).toEqual([

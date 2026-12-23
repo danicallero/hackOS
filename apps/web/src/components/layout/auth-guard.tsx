@@ -42,7 +42,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           className="max-w-md"
           title={t("pageCouldNotLoad")}
           error={error}
-          onRetry={() => void refresh()}
+          onRetry={() => refresh()}
         />
       </main>
     );

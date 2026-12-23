@@ -2,14 +2,14 @@
 
 // H29-H35
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
+import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -19,6 +19,7 @@ import { Modal } from "@/components/common/modal";
 import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,7 +138,7 @@ export function QueuePanel({
           searchDisabled ? undefined : (
             <IconButton
               {...judgingAnchor(JUDGING_ANCHORS.search)}
-              variant={searchOpen ? "secondary" : "ghost"}
+              variant="ghost"
               size="icon-xs"
               label={t("searchTeamsAria")}
               aria-expanded={searchOpen}
@@ -186,7 +187,6 @@ export function QueuePanel({
                 size="xs"
                 // H35
                 disabled={cannotAct || blocked || isPaused}
-                title={isPaused ? t("roomIsPaused") : undefined}
                 onClick={() => onManualCall(entry, "called")}
                 loading={busy === `manual-${entry.id}`}
               >
@@ -300,7 +300,7 @@ export function CalledEntryActions({
             onEntryAction(entry, "remind-waiting", undefined, t("queueWaitingRoomReminderSent"))
           }
         >
-          <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
+          <BellIcon aria-hidden="true" className="size-4" />
           {t("queueRemindWaiting")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -327,7 +327,7 @@ export function CalledEntryActions({
             )
           }
         >
-          <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
+          <ArrowLineDownIcon aria-hidden="true" className="size-4" />
           {t("requeueBottom")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
@@ -411,14 +411,17 @@ function DoorCapacity({
       }}
     >
       <PopoverTrigger asChild>
-        <IconButton variant="ghost" size="icon-xs" label={t("roomCapacityEdit")}>
-          <PencilSimpleIcon aria-hidden="true" />
+        <IconButton variant="ghost" size="icon-xs" label={t("roomCapacityChange")}>
+          <PencilIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 space-y-3">
-        <Label htmlFor="room-capacity">{t("roomCapacityEdit")}</Label>
+      <PopoverContent align="end" aria-label={t("roomCapacityChange")} className="w-56 space-y-3">
+        <Label htmlFor="room-capacity" required>
+          {t("roomCapacityEdit")}
+        </Label>
         <Input
           id="room-capacity"
+          aria-required
           type="number"
           min={1}
           step={1}
@@ -426,11 +429,17 @@ function DoorCapacity({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           aria-invalid={!valid}
+          aria-describedby={valid ? undefined : "room-capacity-error"}
         />
+        {!valid && <FieldError id="room-capacity-error">{t("wholeNumberRequired")}</FieldError>}
         <div className="flex justify-end">
           <Button
-            disabled={!valid || next === quota}
+            disabled={valid && next === quota}
             onClick={async () => {
+              if (!valid) {
+                document.getElementById("room-capacity")?.focus();
+                return;
+              }
               await onSave(next);
               setOpen(false);
             }}
@@ -537,9 +546,13 @@ function MoveToPositionDialog({
             {t("cancel")}
           </Button>
           <Button
-            disabled={busy != null || disabled || !valid}
+            disabled={busy != null || disabled}
             loading={busy === `move-position-${entry.id}`}
             onClick={() => {
+              if (!valid) {
+                document.getElementById(`queue-position-${entry.id}`)?.focus();
+                return;
+              }
               onMove(entry, requested);
               onOpenChange(false);
             }}
@@ -550,15 +563,25 @@ function MoveToPositionDialog({
       }
     >
       <div className="space-y-2 py-1">
-        <Label htmlFor={`queue-position-${entry.id}`}>{t("position")}</Label>
+        <Label htmlFor={`queue-position-${entry.id}`} required>
+          {t("position")}
+        </Label>
         <Input
           id={`queue-position-${entry.id}`}
+          aria-required
           type="number"
           min={1}
           step={1}
           value={position}
           onChange={(event) => setPosition(event.target.value)}
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : `queue-position-${entry.id}-error`}
         />
+        {!valid && (
+          <FieldError id={`queue-position-${entry.id}-error`}>
+            {t("wholeNumberRequired")}
+          </FieldError>
+        )}
       </div>
     </Modal>
   );

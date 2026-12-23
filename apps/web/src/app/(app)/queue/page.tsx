@@ -155,14 +155,14 @@ export default function QueueOperationsPage() {
       <PageState
         title={t("couldNotLoadQueueOps")}
         description={errorText(roomViews.error, t, t("tryAgain"))}
-        onRetry={() => void roomViews.refetch()}
+        onRetry={() => roomViews.refetch()}
       />
     );
   }
 
   const searchToggle = canViewRooms && (
     <IconButton
-      variant={searchOpen ? "secondary" : "outline"}
+      variant="outline"
       label={t("queueOpenSearch")}
       aria-expanded={searchOpen}
       onClick={() => setSearchOpen((open) => !open)}

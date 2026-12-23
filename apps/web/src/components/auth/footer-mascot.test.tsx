@@ -1,13 +1,15 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
-import { FooterMascot } from "./footer-mascot";
+import { CardMascot, FooterMascot } from "./footer-mascot";
 
-it("closes her eyes only while a hidden password has the focus", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }));
-  const host = document.body.appendChild(document.createElement("div"));
+const animate = vi.fn();
+let host: HTMLElement;
+let unmount: () => Promise<void>;
+
+async function mount(reducedMotion: boolean) {
+  vi.stubGlobal("matchMedia", () => ({ matches: reducedMotion }));
   const root = createRoot(host);
   await act(async () =>
     root.render(
@@ -15,20 +17,73 @@ it("closes her eyes only while a hidden password has the focus", async () => {
         <input type="email" />
         <input type="password" />
         <FooterMascot />
+        <CardMascot />
       </>,
     ),
   );
-  const closed = () =>
-    host.querySelector("[data-part=eyes]")?.innerHTML.includes("M43.5 9.5c1.5") ?? false;
-  const [email, password] = host.querySelectorAll("input");
-  expect(BRAND_ARTWORK).not.toBeNull();
-  await act(async () => email?.focus());
-  expect(closed()).toBe(false);
-  await act(async () => password?.focus());
-  expect(closed()).toBe(true);
-  await act(async () => email?.focus());
-  expect(closed()).toBe(false);
-  await act(async () => root.unmount());
+  unmount = async () => act(async () => root.unmount());
+}
+
+const field = (type: string) => host.querySelector<HTMLInputElement>(`input[type=${type}]`);
+const casts = () =>
+  [...host.querySelectorAll<HTMLElement>(".auth-cast")].map((cast) => cast.dataset.eyes);
+const type = (input: HTMLInputElement | null) =>
+  act(async () => {
+    if (!input) return;
+    input.focus();
+    input.value += "a";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  Element.prototype.animate = animate;
+  host = document.body.appendChild(document.createElement("div"));
+});
+afterEach(async () => {
+  await unmount();
   host.remove();
+  animate.mockReset();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("shuts every mascot's eyes at a hidden password, with one quick look after typing", async () => {
+  await mount(false);
+  expect(BRAND_ARTWORK).not.toBeNull();
+  await type(field("email"));
+  expect(casts()).toEqual(["open", "open"]);
+  await act(async () => {
+    field("password")?.focus();
+    vi.advanceTimersByTime(5_000);
+  });
+  expect(casts()).toEqual(["closed", "closed"]);
+  await type(field("password"));
+  expect(casts()).toEqual(["closed", "closed"]);
+  await act(async () => vi.advanceTimersByTime(2_300));
+  expect(casts()).toEqual(["peek", "peek"]);
+  await act(async () => vi.advanceTimersByTime(1_000));
+  expect(casts()).toEqual(["closed", "closed"]);
+});
+
+it("keeps looking at a password the person chose to show", async () => {
+  await mount(false);
+  const password = field("password");
+  if (password) password.type = "text";
+  await type(field("text"));
+  expect(casts()).toEqual(["open", "open"]);
+});
+
+it.each([
+  { reducedMotion: false, moves: true },
+  { reducedMotion: true, moves: false },
+])("jumps with each key: $moves, reduced motion: $reducedMotion", async ({
+  reducedMotion,
+  moves,
+}) => {
+  await mount(reducedMotion);
+  await type(field("email"));
+  await type(field("email"));
+  expect(animate.mock.calls.length > 0).toBe(moves);
 });

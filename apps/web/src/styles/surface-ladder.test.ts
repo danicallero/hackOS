@@ -84,6 +84,26 @@ describe.each([
     }
   });
 
+  it("keeps the warning tone at 3:1 on every surface, and at AA as text on the canvas", () => {
+    for (const surface of surfaces) {
+      expect(contrast(color("--warning"), color(surface)), surface).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(color("--warning"), color("--background"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps every chart colour at 3:1 on every surface, and no two alike", () => {
+    const charts = [1, 2, 3, 4, 5].map((step) => `--chart-${step}`);
+    for (const chart of charts) {
+      for (const surface of surfaces) {
+        expect(
+          contrast(color(chart), color(surface)),
+          `${chart} on ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(new Set(charts.map((chart) => color(chart).join())).size).toBe(charts.length);
+  });
+
   it("separates layers with a hairline and fills from the surface they sit on", () => {
     expect(contrast(color("--border"), color("--card"))).toBeGreaterThanOrEqual(1.2);
     expect(contrast(color("--border"), color("--popover"))).toBeGreaterThanOrEqual(1.2);

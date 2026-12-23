@@ -16,6 +16,8 @@ export const SHORTCUTS = {
   commandPalette: { key: "k", mod: true, label: "quickSearch", allowInEditable: true },
   save: { key: "s", mod: true, label: "saveChanges", allowInEditable: true },
   focusSearch: { key: "/", mod: false, label: "searchList", allowInEditable: false },
+  // Handled by the Toaster (ui/sileo.tsx).
+  undo: { key: "z", mod: true, label: "undo", allowInEditable: false },
   // Handled by SidebarProvider (ui/sidebar.tsx), which matches this entry.
   toggleSidebar: { key: "b", mod: true, label: "toggleSidebar", allowInEditable: true },
 } as const satisfies Record<string, Shortcut>;

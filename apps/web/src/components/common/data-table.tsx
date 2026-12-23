@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
@@ -212,6 +213,8 @@ export function emptyColumnIds<T>(
 }
 
 export interface DataTableProps<T> {
+  /** Names the list for assistive tech. */
+  label: string;
   columns: Column<T>[];
   /** Rendered even when the list is empty. */
   appendRow?: React.ReactNode;
@@ -223,7 +226,7 @@ export interface DataTableProps<T> {
   data: T[];
   getRowId: (row: T) => string;
   rowActions?: (row: T) => RowAction[];
-  /** Tells each row's "⋯" apart for assistive tech and voice control. */
+  /** Tells each row's checkbox and "⋯" apart for assistive tech and voice control. */
   rowName?: (row: T) => string;
   /** For what is not a context action (drag handle, a primary claim button). */
   rowControl?: {
@@ -255,7 +258,7 @@ export interface DataTableProps<T> {
     title?: string;
   };
   /** `title` names what could not load; `cause` is the caught error or its localized reason. */
-  error?: { title: string; cause?: unknown; onRetry?: () => void };
+  error?: { title: string; cause?: unknown; onRetry?: () => Promise<unknown> };
   className?: string;
   /** e.g. a min width so a fixed layout scrolls instead of squeezing flexible columns. */
   tableClassName?: string;
@@ -274,7 +277,11 @@ export interface DataTableProps<T> {
   /** Must render a `DataTableRow` with `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
-    props: { className?: string; onClick?: (event: React.MouseEvent) => void },
+    props: {
+      className?: string;
+      onClick?: (event: React.MouseEvent) => void;
+      "data-state"?: "selected";
+    },
     cells: React.ReactNode,
   ) => React.ReactNode;
 }
@@ -361,7 +368,19 @@ function visibleText(element: Element): string {
   }).join("");
 }
 
-function DataTableCell({ children, className }: { children: React.ReactNode; className?: string }) {
+/**
+ * `opens`: a press opens the row's record, so the full text comes on hover or with the focus of
+ * the link inside. Otherwise the cell itself takes the focus and the press.
+ */
+function DataTableCell({
+  children,
+  className,
+  opens,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  opens: boolean;
+}) {
   const descriptionId = useId();
   const cellRef = useRef<HTMLTableCellElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -415,19 +434,27 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
     };
   }, []);
 
+  const pressable = overflowing && !opens;
   const cell = (
     <TableCell
       ref={cellRef}
-      tabIndex={overflowing ? 0 : undefined}
+      tabIndex={pressable ? 0 : undefined}
       title={overflowing ? fullValue : undefined}
-      aria-describedby={overflowing ? descriptionId : undefined}
+      aria-describedby={pressable ? descriptionId : undefined}
       className={cn(
         className,
-        overflowing && "focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
+        pressable && "focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
       )}
-      onFocus={overflowing ? () => setOpen(true) : undefined}
-      onClick={
+      onFocus={
         overflowing
+          ? (event) => {
+              // A press on the link opens the record; only the keyboard stops on it to read.
+              if (pressable || event.target.matches(":focus-visible")) setOpen(true);
+            }
+          : undefined
+      }
+      onClick={
+        pressable
           ? (event) => {
               event.stopPropagation();
               setOpen(true);
@@ -492,6 +519,7 @@ function useTableLayout(enabled: boolean) {
 }
 
 export function DataTable<T>({
+  label,
   columns: allColumns,
   grid,
   data,
@@ -601,8 +629,8 @@ export function DataTable<T>({
     ? LABELLED_ACTION_WIDTH
     : ACTIONS_WIDTH[Math.max(appendRow ? 2 : 0, ...allRowActions.map(tableRowActionSlots))];
 
-  const allSelected =
-    selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
+  const selectedRows = selectedIds ? data.filter((r) => selectedIds.has(getRowId(r))).length : 0;
+  const allSelected = selectedRows > 0 && selectedRows === data.length;
 
   const toggleAll = () => {
     if (!onSelectionChange || !selectedIds) return;
@@ -621,8 +649,9 @@ export function DataTable<T>({
     onSelectionChange(next);
   };
 
-  const selectedCount = selectedIds?.size ?? 0;
   const isEmpty = !error && !loading && rows.length === 0;
+
+  useRowFocusRecovery(frameRef, rows.map(getRowId), !loading);
 
   function renderEmptyState() {
     return filteredEmpty?.active ? (
@@ -648,7 +677,7 @@ export function DataTable<T>({
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
       {/* docs/ui-standard.md §3 */}
-      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
+      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-clip">
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
             {error ? (
@@ -657,6 +686,7 @@ export function DataTable<T>({
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
+                aria-label={label}
                 className={cn(columns.some((col) => col.width) && "table-fixed", tableClassName)}
                 style={
                   tableClassName?.includes("min-w-")
@@ -678,7 +708,9 @@ export function DataTable<T>({
                         <TableHead className={selectionMenu ? "w-16" : "w-10"}>
                           <div className="flex items-center gap-0.5">
                             <Checkbox
-                              checked={allSelected}
+                              checked={
+                                selectedRows > 0 && !allSelected ? "indeterminate" : allSelected
+                              }
                               onCheckedChange={toggleAll}
                               aria-label={t("selectAll")}
                             />
@@ -777,7 +809,7 @@ export function DataTable<T>({
                     </TableRow>
                   </TooltipProvider>
                 </TableHeader>
-                <TableBody>
+                <TableBody data-rows="">
                   {loading
                     ? Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
                         (rowKey) => (
@@ -800,6 +832,7 @@ export function DataTable<T>({
                           opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
                         const rowProps = {
                           className: cn("group/row", interactive && "cursor-pointer"),
+                          "data-state": checked ? ("selected" as const) : undefined,
                           onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
                           onClick: interactive
                             ? (event: React.MouseEvent) => {
@@ -843,7 +876,11 @@ export function DataTable<T>({
                                   {...(grid ? editableTableControlProps(grid) : undefined)}
                                   checked={checked}
                                   onCheckedChange={() => toggleOne(rowId)}
-                                  aria-label={t("selectRow")}
+                                  aria-label={
+                                    rowName
+                                      ? t("selectRowNamed", { name: rowName(row) })
+                                      : t("selectRow")
+                                  }
                                 />
                               </TableCell>
                             )}
@@ -863,7 +900,11 @@ export function DataTable<T>({
                                   {col.cell(row)}
                                 </TableCell>
                               ) : (
-                                <DataTableCell key={col.id} className={cellClass}>
+                                <DataTableCell
+                                  key={col.id}
+                                  className={cellClass}
+                                  opens={interactive}
+                                >
                                   {index === 0 ? opener(col.cell(row)) : col.cell(row)}
                                 </DataTableCell>
                               );
@@ -944,9 +985,14 @@ export function DataTable<T>({
                       {mobileControls}
                     </div>
                   ))}
-                <ul className="divide-border divide-y">
+                <ul aria-label={label} data-rows="" className="divide-border divide-y">
                   {rows.map((row) => (
-                    <li key={getRowId(row)}>{renderMobileRow(row)}</li>
+                    <li
+                      key={getRowId(row)}
+                      className={cn(selectedIds?.has(getRowId(row)) && "bg-muted")}
+                    >
+                      {renderMobileRow(row)}
+                    </li>
                   ))}
                 </ul>
               </>
@@ -964,13 +1010,11 @@ export function DataTable<T>({
         {pageSize &&
           (loading || sorted.length > Math.min(pageSize, ...(pageSizeOptions ?? []))) && (
             <Pager
-              className="border-t p-3 max-sm:px-0"
-              start={sorted.length ? current * pageSize + 1 : 0}
-              end={Math.min((current + 1) * pageSize, sorted.length)}
+              offset={current * pageSize}
+              pageSize={pageSize}
               total={sorted.length}
               loading={loading}
-              onPrevious={current > 0 ? () => setPage(current - 1) : undefined}
-              onNext={current < pageCount - 1 ? () => setPage(current + 1) : undefined}
+              onOffsetChange={(next) => setPage(next / pageSize)}
               leading={
                 pageSizeOptions && (
                   <div className="flex items-center gap-2">
@@ -1000,11 +1044,6 @@ export function DataTable<T>({
               }
             />
           )}
-        {selectable && (
-          <p role="status" aria-live="polite" className="sr-only">
-            {t("selectionCount", { count: selectedCount })}
-          </p>
-        )}
       </div>
     </div>
   );

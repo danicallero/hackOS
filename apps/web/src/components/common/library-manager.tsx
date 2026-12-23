@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -45,6 +46,8 @@ export function LibraryManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [renameAttempted, setRenameAttempted] = useState(false);
+  const [mergeAttempted, setMergeAttempted] = useState(false);
   useUnsavedChangesGuard(Object.keys(names).length > 0);
   useEffect(() => onDirtyChange?.(Object.keys(names).length > 0), [names, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
@@ -66,6 +69,26 @@ export function LibraryManager({
       setBusy(false);
     }
   }
+  const blank = Object.keys(names).filter((id) => !names[Number(id)]?.trim());
+  const mergeProblem = !target
+    ? t("mergeLibraryTargetMissing")
+    : selected.every((id) => String(id) === target)
+      ? t("mergeLibrarySourceMissing")
+      : null;
+  const isMissing = (id: number) => renameAttempted && blank.includes(String(id));
+  function saveNames() {
+    if (!blank.length) return void save("rename");
+    setRenameAttempted(true);
+    setQuery("");
+    // The blank name may be hidden by the search until the next render.
+    requestAnimationFrame(() => document.getElementById(`library-name-${blank[0]}`)?.focus());
+  }
+  const showMergeProblem = mergeAttempted && mergeProblem !== null;
+  function merge() {
+    if (!mergeProblem) return void save("merge");
+    setMergeAttempted(true);
+    document.getElementById(`merge-library-${libraryId}`)?.focus();
+  }
   async function save(action: "rename" | "delete" | "merge") {
     setBusy(true);
     setError(null);
@@ -85,6 +108,8 @@ export function LibraryManager({
       setNames({});
       setSelected([]);
       setTarget("");
+      setRenameAttempted(false);
+      setMergeAttempted(false);
       setDeleting(false);
       catalogue.reload();
     } catch (cause) {
@@ -103,10 +128,8 @@ export function LibraryManager({
         <Button
           type="button"
           variant="outline"
-          disabled={
-            busy || !Object.keys(names).length || Object.values(names).some((name) => !name.trim())
-          }
-          onClick={() => void save("rename")}
+          disabled={busy || !Object.keys(names).length}
+          onClick={saveNames}
         >
           {t("saveLibrary")}
         </Button>
@@ -152,12 +175,20 @@ export function LibraryManager({
                 )
               }
             />
-            <Input
-              aria-label={`${t("libraryRename")}: ${item.name}`}
-              value={names[item.id] ?? item.name}
-              disabled={busy}
-              onChange={(event) => setNames({ ...names, [item.id]: event.target.value })}
-            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <Input
+                id={`library-name-${item.id}`}
+                aria-label={`${t("libraryRename")}: ${item.name}`}
+                aria-invalid={isMissing(item.id) || undefined}
+                aria-describedby={isMissing(item.id) ? `library-name-${item.id}-error` : undefined}
+                value={names[item.id] ?? item.name}
+                disabled={busy}
+                onChange={(event) => setNames({ ...names, [item.id]: event.target.value })}
+              />
+              {isMissing(item.id) && (
+                <FieldError id={`library-name-${item.id}-error`}>{t("fieldRequired")}</FieldError>
+              )}
+            </div>
           </div>
         ))}
         {!filtered.length && (
@@ -187,14 +218,24 @@ export function LibraryManager({
               disabled={busy}
               onClick={() => setDeleting(true)}
             >
-              {t("remove")}
+              {t("deleteLibraryValues")}
             </Button>
           </div>
           <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
             <div className="space-y-2">
-              <Label htmlFor={`merge-library-${libraryId}`}>{t("mergeLibraryInto")}</Label>
+              <Label htmlFor={`merge-library-${libraryId}`} required>
+                {t("mergeLibraryInto")}
+              </Label>
               <Select value={target} onValueChange={setTarget} disabled={busy}>
-                <SelectTrigger id={`merge-library-${libraryId}`} className="w-full">
+                <SelectTrigger
+                  id={`merge-library-${libraryId}`}
+                  aria-required
+                  className="w-full"
+                  aria-invalid={showMergeProblem || undefined}
+                  aria-describedby={
+                    showMergeProblem ? `merge-library-${libraryId}-error` : undefined
+                  }
+                >
                   <SelectValue placeholder={t("selectPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -206,12 +247,15 @@ export function LibraryManager({
                 </SelectContent>
               </Select>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || !target || selected.every((id) => String(id) === target)}
-              onClick={() => void save("merge")}
-            >
+            {showMergeProblem && (
+              <FieldError
+                id={`merge-library-${libraryId}-error`}
+                className="sm:order-last sm:col-span-2"
+              >
+                {mergeProblem}
+              </FieldError>
+            )}
+            <Button type="button" variant="outline" disabled={busy} onClick={merge}>
               {t("mergeLibraryValues")}
             </Button>
           </div>
@@ -222,7 +266,7 @@ export function LibraryManager({
         onOpenChange={setDeleting}
         title={t("deleteLibraryValuesTitle")}
         description={t("deleteLibraryValuesDescription")}
-        confirmLabel={t("remove")}
+        confirmLabel={t("deleteLibraryValues")}
         cancelLabel={t("cancel")}
         destructive
         pending={busy}

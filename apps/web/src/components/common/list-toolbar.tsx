@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { type FilterDefinition, FilterMenu } from "@/components/common/filter-menu";
 import { SearchField, type SearchFieldProps } from "@/components/common/search-field";
 import { ToolbarSortSlot } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
+import { focusListSearch, inOverlay, recoverLostFocus } from "@/lib/focus-recovery";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +19,39 @@ export const TOOLBAR_SEARCH =
   "min-w-[min(100%,9rem)] flex-1 sm:min-w-48 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
 const CONTROLS_ROW = "min-w-0 flex flex-wrap items-center gap-2";
+
+/** H55: the bar leaves when nothing is selected; a focus it held passes to the search. */
+export function useSelectionBarFocus(
+  rootRef: React.RefObject<HTMLElement | null>,
+  selecting: boolean,
+) {
+  const held = useRef(false);
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      if (inOverlay(event.target)) return;
+      held.current =
+        event.target instanceof Element &&
+        rootRef.current?.querySelector("[data-selection-bar]")?.contains(event.target) === true;
+    };
+    document.addEventListener("focusin", track);
+    return () => document.removeEventListener("focusin", track);
+  }, [rootRef]);
+  useEffect(() => {
+    if (selecting || !held.current) return;
+    held.current = false;
+    return recoverLostFocus(() => focusListSearch(rootRef.current));
+  }, [selecting, rootRef]);
+}
+
+/** Announces the selection. It stays mounted, so the first row picked is announced too. */
+export function SelectionStatus({ count }: { count: number }) {
+  const { t } = useLocale();
+  return (
+    <span role="status" className="sr-only">
+      {count > 0 && t("selectedCount", { count })}
+    </span>
+  );
+}
 
 /** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({
@@ -39,6 +74,9 @@ export function ListToolbar({
   scrollFilterChips?: boolean;
 }) {
   const { t } = useLocale();
+  const root = useRef<HTMLDivElement>(null);
+  const selecting = Boolean(selection && selection.count > 0);
+  useSelectionBarFocus(root, selecting);
   const trailing = (scope || actions) && (
     <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
       {scope}
@@ -46,14 +84,15 @@ export function ListToolbar({
     </div>
   );
   return (
-    <div data-slot="list-toolbar" className="@container flex flex-col gap-3">
+    <div ref={root} data-slot="list-toolbar" className="@container relative flex flex-col gap-3">
+      {selection && <SelectionStatus count={selection.count} />}
       {selection && selection.count > 0 ? (
         <fieldset
           aria-label={t("pageDataControls")}
           data-selection-bar=""
           className={cn(CONTROLS_ROW, "min-h-control")}
         >
-          <span role="status" className="type-label tabular-nums">
+          <span aria-hidden="true" className="type-label tabular-nums">
             {t("selectedCount", { count: selection.count })}
           </span>
           {selection.actions}

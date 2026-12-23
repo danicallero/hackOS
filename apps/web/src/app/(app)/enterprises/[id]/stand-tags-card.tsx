@@ -6,6 +6,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { QRCodeSVG } from "qrcode.react";
@@ -18,7 +19,12 @@ import { PageSection, RowList } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -107,7 +113,7 @@ export function StandTagsCard({
       // The API renders the SVG so it matches the staff zip export.
       await apiDownload(standQrSvgPath(enterpriseId, tag.id), `${tag.code}.svg`);
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standTagDownloadQr"));
+      toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standDownloadQrSvg"));
     }
   }
 
@@ -149,25 +155,29 @@ export function StandTagsCard({
       title={t("standTags")}
       anchor="enterprise-tags"
       action={
-        <>
-          <Button
-            type="button"
-            variant="link"
-            disabled={busy !== null}
-            onClick={() => setLinking({ enterpriseId, name: enterpriseName })}
-          >
-            {t("standTagLinkNfc")}
-          </Button>
-          <IconButton
-            variant="ghost"
-            label={t("standTagGenerateQr")}
-            disabled={busy !== null}
-            loading={busy === "qr"}
-            onClick={() => void addQr()}
-          >
-            <QrCodeIcon aria-hidden="true" />
-          </IconButton>
-        </>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy !== null}
+              loading={busy === "qr"}
+            >
+              <PlusIcon aria-hidden="true" />
+              {t("standTagAdd")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => void addQr()}>
+              <QrCodeIcon aria-hidden="true" />
+              {t("standTagGenerateQr")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setLinking({ enterpriseId, name: enterpriseName })}>
+              <ContactlessPaymentIcon aria-hidden="true" />
+              {t("standTagLinkNfc")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       }
     >
       <SectionRecords
@@ -225,12 +235,13 @@ export function StandTagsCard({
                   <p className="type-meta">{formatEventDate(tag.createdAt, language, "date")}</p>
                 </div>
                 <RowActions
+                  menuLabel={t("rowActionsAria", { name: tag.label ?? tag.code })}
                   actions={[
                     ...(tag.kind === "qr"
                       ? [
                           {
                             id: "download",
-                            label: t("standTagDownloadQr"),
+                            label: `${t("standDownloadQrSvg")}: ${tag.label ?? tag.code}`,
                             icon: <DownloadSimpleIcon aria-hidden="true" />,
                             onSelect: () => void download(tag),
                           },
@@ -246,7 +257,7 @@ export function StandTagsCard({
                     },
                     {
                       id: "remove",
-                      label: t("remove"),
+                      label: t("standTagRemove"),
                       icon: <TrashIcon aria-hidden="true" />,
                       destructive: true,
                       disabled: busy !== null,
@@ -291,7 +302,7 @@ export function StandTagsCard({
         title={t("standTagRemoveQuestion", { name: removing?.label ?? removing?.code ?? "" })}
         description={t(removing?.kind === "qr" ? "standTagRemoveQrDesc" : "standTagRemoveNfcDesc")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("remove")}
+        confirmLabel={t("standTagRemove")}
         destructive
         pending={removing !== null && busy === removing.id}
         onConfirm={confirmRemove}

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/common/empty-state";
 // checkbox.
 
 import { useRef } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { CityPicker } from "@/components/common/city-picker";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { DirectoryPicker } from "@/components/common/directory-picker";
@@ -22,7 +23,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Select,
@@ -76,19 +77,6 @@ export function templateFieldId(fieldKey: string, applicationId?: number): strin
   const scope = applicationId == null ? "staff" : `application-${applicationId}`;
   const safeKey = fieldKey.replace(/[^a-zA-Z0-9_-]/g, "-");
   return `template-field-${scope}-${safeKey}`;
-}
-
-function RequiredMark({ required }: { required: boolean }) {
-  const { t } = useLocale();
-  if (!required) return null;
-  return (
-    <>
-      <span aria-hidden="true" className="text-destructive ml-0.5">
-        *
-      </span>
-      <span className="sr-only"> ({t("required")})</span>
-    </>
-  );
 }
 
 export function TemplateFieldControl({
@@ -148,7 +136,16 @@ export function TemplateFieldControl({
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const helpId = `${id}-help`;
-  const hasError = Boolean(error);
+  const countId = `${id}-count`;
+  const limit =
+    !disabled && (field.kind === "text" || field.kind === "textarea")
+      ? field.validation?.max_length
+      : undefined;
+  const text = typeof value === "string" ? value : "";
+  const tooLong = limit != null && overLimit(text, limit);
+  // The count already says what is wrong with a text that is too long.
+  const shownError = tooLong ? undefined : error;
+  const hasError = Boolean(error) || tooLong;
   const externalUrl = typeof value === "string" ? value.trim() : "";
   const externalUrlHrefValue = externalUrl ? externalUrlHref(externalUrl) : null;
   const isReadOnlyUrl =
@@ -157,7 +154,9 @@ export function TemplateFieldControl({
     field.validation?.text_condition === "url" &&
     externalUrlHrefValue !== null;
   const describedBy =
-    [helpText ? helpId : null, hasError ? errorId : null].filter(Boolean).join(" ") || undefined;
+    [helpText && helpId, limit != null && countId, shownError && errorId]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   let control: React.ReactNode;
   switch (field.kind) {
@@ -173,6 +172,7 @@ export function TemplateFieldControl({
           aria-labelledby={labelId}
           aria-describedby={describedBy}
           aria-invalid={hasError || undefined}
+          aria-required={field.required || undefined}
         />
       );
       break;
@@ -253,6 +253,7 @@ export function TemplateFieldControl({
           aria-labelledby={labelId}
           aria-describedby={describedBy}
           aria-invalid={hasError || undefined}
+          aria-required={field.required || undefined}
         />
       );
       break;
@@ -276,7 +277,7 @@ export function TemplateFieldControl({
           <Label id={labelId} htmlFor={id} className="font-normal">
             <span>
               <LinkifiedText text={label} />
-              <RequiredMark required={field.required} />
+              {field.required && <RequiredMark />}
             </span>
           </Label>
         </div>
@@ -426,6 +427,7 @@ export function TemplateFieldControl({
           maxSizeMb={field.max_file_size_mb}
           aria-labelledby={labelId}
           aria-describedby={describedBy}
+          aria-invalid={hasError || undefined}
         />
       );
       break;
@@ -518,13 +520,10 @@ export function TemplateFieldControl({
   }
 
   return (
-    <div className="space-y-2 pb-3">
+    <div data-error-room="" className="space-y-2 pb-3">
       {field.kind !== "checkbox" && (
-        <Label id={labelId} htmlFor={id}>
-          <span>
-            {label}
-            <RequiredMark required={field.required} />
-          </span>
+        <Label id={labelId} htmlFor={id} required={field.required}>
+          {label}
         </Label>
       )}
       {control}
@@ -533,13 +532,8 @@ export function TemplateFieldControl({
           <LinkifiedText text={helpText} />
         </p>
       )}
-      {(field.kind === "text" || field.kind === "textarea") &&
-        field.validation?.max_length != null && (
-          <p className="type-meta tabular-nums">
-            {typeof value === "string" ? value.length : 0} / {field.validation.max_length}
-          </p>
-        )}
-      {error && <FieldError id={errorId}>{error}</FieldError>}
+      {limit != null && <CharacterCount id={countId} value={text} max={limit} />}
+      {shownError && <FieldError id={errorId}>{shownError}</FieldError>}
     </div>
   );
 }

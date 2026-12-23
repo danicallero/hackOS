@@ -7,6 +7,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatisticsScopeFilterMenu } from "@/components/statistics/statistics-scope-filter-menu";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { LinkButton } from "@/components/ui/link-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
@@ -34,6 +36,7 @@ export function StatisticsExportPanel({
     Record<string, StatisticsParticipantStatus[]>
   >({});
   const [loading, setLoading] = useState(true);
+  const [scopeMissing, setScopeMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -96,14 +99,12 @@ export function StatisticsExportPanel({
       title={t("statisticsExportTitle")}
       footer={
         selectedScopes.length > 0 ? (
-          <Button asChild disabled={loading}>
-            <a href={href}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </a>
-          </Button>
+          <LinkButton disabled={loading} href={href}>
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </LinkButton>
         ) : (
-          <Button disabled>
+          <Button disabled={loading} onClick={() => setScopeMissing(true)}>
             <DownloadSimpleIcon aria-hidden="true" />
             {t("export")}
           </Button>
@@ -138,6 +139,9 @@ export function StatisticsExportPanel({
         <p className="type-meta" role="status" aria-live="polite">
           {t("statisticsScopesSelected", { count: selectedScopes.length })}
         </p>
+        {scopeMissing && selectedScopes.length === 0 && (
+          <FieldError>{t("statisticsScopeRequired")}</FieldError>
+        )}
       </section>
     </SidePanelEditor>
   );

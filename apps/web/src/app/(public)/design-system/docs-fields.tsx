@@ -1,5 +1,6 @@
 "use client";
 
+import { isSimpleEmail } from "@hackos/shared/forms";
 import type { AnswerValue, Question } from "@hackos/shared/questions";
 import { ChatTextIcon } from "@phosphor-icons/react/dist/csr/ChatText";
 import { useState } from "react";
@@ -42,6 +43,7 @@ import {
   prop,
   requiredProp,
 } from "./doc-kit";
+import { union } from "./doc-props";
 import { PHOTOS } from "./sample-images";
 
 const everywhere = (text: string): I18nText => ({ es: text, gl: text, en: text });
@@ -49,7 +51,7 @@ const everywhere = (text: string): I18nText => ({ es: text, gl: text, en: text }
 function FieldErrorDemo() {
   const { t } = useLocale();
   const [email, setEmail] = useState("ada@");
-  const valid = /^\S+@\S+\.\S+$/.test(email);
+  const valid = isSimpleEmail(email);
   return (
     <Field label={t("email")} error={valid ? undefined : t("invalidEmail")}>
       {(field) => (
@@ -176,10 +178,22 @@ function FailingRoomField() {
   );
 }
 
+function CountedRoomField() {
+  const { t } = useLocale();
+  return <RoomField initial="2.1" label={t("librarySelected", { count: 1 })} />;
+}
+
 export const COMBOBOX_SHELL_DOC: ComponentDoc = {
   purpose: "dsDocComboboxShellPurpose",
   usage: "dsDocComboboxShellUsage",
   accessibility: "dsDocComboboxShellA11y",
+  playground: (values) => (
+    <RoomField
+      placeholder={String(values.placeholder)}
+      aria-invalid={values["aria-invalid"] === true}
+      disabled={values.disabled === true}
+    />
+  ),
   preview: (
     <Preview>
       <RoomField />
@@ -215,18 +229,24 @@ export const COMBOBOX_SHELL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("open", "boolean", "dsPropComboboxShellOpen"),
+    { ...requiredProp("open", "boolean", "dsPropComboboxShellOpen"), fixed: true },
     requiredProp("onOpenChange", "(open: boolean) => void", "dsPropComboboxShellOpenChange"),
     requiredProp("label", "ReactNode | null", "dsPropComboboxShellLabel"),
-    requiredProp("placeholder", "string", "dsPropPickerPlaceholder"),
+    {
+      ...requiredProp("placeholder", "string", "dsPropPickerPlaceholder"),
+      sample: "selectPlaceholder",
+    },
     requiredProp("searchPlaceholder", "string", "dsPropPickerSearchPlaceholder"),
     requiredProp("children", "ReactNode", "dsPropComboboxShellChildren"),
-    requiredProp("ComboboxItem selected", "boolean", "dsPropComboboxShellSelected"),
+    {
+      ...requiredProp("ComboboxItem selected", "boolean", "dsPropComboboxShellSelected"),
+      fixed: true,
+    },
     prop("query / onQueryChange", "string / (query: string) => void", "dsPropComboboxShellQuery"),
-    booleanProp("clientFilter", "dsPropComboboxShellFilter"),
-    prop("searchable", "boolean", "dsPropComboboxShellSearchable", "true"),
+    { ...booleanProp("clientFilter", "dsPropComboboxShellFilter"), fixed: true },
+    { ...prop("searchable", "boolean", "dsPropComboboxShellSearchable", "true"), fixed: true },
     prop("adornment", "ReactNode", "dsPropComboboxShellAdornment"),
-    booleanProp("loading", "dsPropComboboxShellLoading"),
+    { ...booleanProp("loading", "dsPropComboboxShellLoading"), fixed: true },
     prop("loadingText", "string", "dsPropComboboxShellLoadingText"),
     prop("error", "ReactNode", "dsPropComboboxShellError"),
     prop("onRetry", "() => void", "dsPropComboboxShellRetry"),
@@ -236,15 +256,23 @@ export const COMBOBOX_SHELL_DOC: ComponentDoc = {
       "(props: ComboboxTriggerProps) => ReactNode",
       "dsPropComboboxShellTrigger",
     ),
-    booleanProp("attached", "dsPropSelectAttached"),
+    { ...booleanProp("attached", "dsPropSelectAttached"), fixed: true },
     booleanProp("aria-invalid", "dsPropInvalid"),
-    booleanProp("aria-required", "dsPropComboboxShellRequired"),
+    { ...booleanProp("aria-required", "dsPropComboboxShellRequired"), fixed: true },
     booleanProp("disabled", "dsPropDisabled"),
     prop("onBlur", "() => void", "dsPropPickerBlur"),
     prop("id", "string", "dsPropFieldId"),
     prop("aria-label", "string", "dsPropPickerAriaLabel"),
     prop("aria-labelledby / aria-describedby", "string", "dsPropFieldAria"),
     prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleComboboxChosen",
+      why: "dsRuleComboboxChosenWhy",
+      do: { text: "dsRuleComboboxChosenDo", demo: <RoomField initial="2.1" /> },
+      dont: { text: "dsRuleComboboxChosenDont", demo: <CountedRoomField /> },
+    },
   ],
   related: ["entity-combobox", "user-picker", "timezone-picker", "multi-select", "command"],
 };
@@ -257,6 +285,7 @@ function TemplateSample({
   initial,
   required = false,
   help,
+  hideHelpText,
   options,
   error,
   disabled,
@@ -268,6 +297,7 @@ function TemplateSample({
   initial?: FieldValue;
   required?: boolean;
   help?: MessageKey;
+  hideHelpText?: boolean;
   options?: readonly MessageKey[];
   error?: MessageKey;
   disabled?: boolean;
@@ -295,6 +325,7 @@ function TemplateSample({
             onChange={setValue}
             error={error && t(error)}
             disabled={disabled}
+            hideHelpText={hideHelpText}
           />
         )}
       </Held>
@@ -354,10 +385,38 @@ function TemplateKinds() {
   );
 }
 
+const KIND_LABELS = {
+  text: "name",
+  textarea: "notesLabel",
+  select: "colRole",
+  multiselect: "colRole",
+  checkbox: "designSystemSampleCheckbox",
+  date: "fieldKindDate",
+  number: "designSystemSampleUnits",
+} as const satisfies Record<string, MessageKey>;
+const KINDS = Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[];
+
+function TemplatePlayground({ values }: { values: PlaygroundValues }) {
+  const kind = values["field.kind"] as keyof typeof KIND_LABELS;
+  return (
+    <TemplateSample
+      key={kind}
+      scope="playground"
+      kind={kind}
+      label={KIND_LABELS[kind]}
+      options={kind.endsWith("select") ? ROLE_OPTIONS : undefined}
+      help="dsSampleFieldHelp"
+      hideHelpText={values.hideHelpText === true}
+      disabled={values.disabled === true}
+    />
+  );
+}
+
 export const TEMPLATE_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocTemplateFieldPurpose",
   usage: "dsDocTemplateFieldUsage",
   accessibility: "dsDocTemplateFieldA11y",
+  playground: (values) => <TemplatePlayground values={values} />,
   preview: (
     <Preview className="block space-y-6">
       <TemplateSample
@@ -406,6 +465,7 @@ export const TEMPLATE_FIELD_DOC: ComponentDoc = {
       "{ key, label, kind, required, options?, help_text?, placeholder?, validation?, … }",
       "dsPropTemplateField",
     ),
+    { ...prop("field.kind", union(KINDS), "dsPropTemplateFieldKind"), values: KINDS },
     requiredProp("value", "FieldValue", "dsPropTemplateFieldValue"),
     prop("onChange", "(value: FieldValue) => void", "dsPropSelectOnvaluechange"),
     requiredProp("lang", '"es" | "gl" | "en"', "dsPropTemplateFieldLang"),
@@ -424,6 +484,20 @@ export const TEMPLATE_FIELD_DOC: ComponentDoc = {
       "dsPropTemplateFieldShared",
     ),
     prop("onExternalLinkClick", "() => void", "dsPropTemplateFieldLinkClick"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleTemplateRequired",
+      why: "dsRuleTemplateRequiredWhy",
+      do: {
+        text: "dsRuleTemplateRequiredDo",
+        demo: <TemplateSample scope="do" kind="text" label="name" required />,
+      },
+      dont: {
+        text: "dsRuleTemplateRequiredDont",
+        demo: <TemplateSample scope="dont" kind="text" label="dsSampleNameRequired" />,
+      },
+    },
   ],
   related: ["question-field", "file-upload-field", "form-rows", "multi-select", "datetime-input"],
 };
@@ -590,6 +664,7 @@ export const QUESTION_FIELD_DOC: ComponentDoc = {
       sample: "designSystemSampleLocked",
       description: "dsPropQuestionFieldLocked",
     },
+    prop("error", "string", "dsPropQuestionFieldError"),
     prop("framed", "boolean", "dsPropQuestionFieldFramed", "true"),
     prop("onFocus / onBlur", "() => void", "dsPropQuestionFieldFocus"),
   ],
@@ -792,7 +867,19 @@ export const PUBLICATION_FIELDS_DOC: ComponentDoc = {
 
 const SAMPLE_UPLOAD = "/api/uploads/sample";
 
-function UploadDemo({ initial = "", disabled }: { initial?: string; disabled?: boolean }) {
+function UploadDemo({
+  initial = "",
+  maxSizeMb = 5,
+  unlimited = false,
+  ...state
+}: {
+  initial?: string;
+  maxSizeMb?: number;
+  /** Says nothing of its own about the file it accepts. */
+  unlimited?: boolean;
+  disabled?: boolean;
+  "aria-invalid"?: boolean;
+}) {
   const { t } = useLocale();
   return (
     <Field label={t("publicProfileCv")}>
@@ -807,9 +894,9 @@ function UploadDemo({ initial = "", disabled }: { initial?: string; disabled?: b
               aria-label={t("chooseFileForField", { field: t("publicProfileCv") })}
               value={value}
               onChange={setValue}
-              allowedTypes={[".pdf"]}
-              maxSizeMb={5}
-              disabled={disabled}
+              allowedTypes={unlimited ? undefined : [".pdf"]}
+              maxSizeMb={unlimited ? undefined : maxSizeMb}
+              {...state}
             />
           )}
         </Held>
@@ -843,6 +930,13 @@ export const FILE_UPLOAD_DOC: ComponentDoc = {
   purpose: "dsDocFileUploadPurpose",
   usage: "dsDocFileUploadUsage",
   accessibility: "dsDocFileUploadA11y",
+  playground: (values) => (
+    <UploadDemo
+      maxSizeMb={Number(values.maxSizeMb)}
+      aria-invalid={values["aria-invalid"] === true}
+      disabled={values.disabled === true}
+    />
+  ),
   preview: (
     <Preview>
       <UploadDemo />
@@ -884,7 +978,7 @@ export const FILE_UPLOAD_DOC: ComponentDoc = {
     prop("downloadUrl", "string", "dsPropUploadDownload"),
     prop("fileName", "string", "dsPropUploadFileName"),
     prop("allowedTypes", "string[]", "dsPropUploadTypes"),
-    prop("maxSizeMb", "number", "dsPropUploadSize"),
+    { ...prop("maxSizeMb", "number", "dsPropUploadSize"), values: ["5", "3", "1"] },
     booleanProp("aria-invalid", "dsPropInvalid"),
     booleanProp("disabled", "dsPropUploadDisabled"),
     prop("onBlur", "() => void", "dsPropUploadBlur"),
@@ -900,9 +994,17 @@ export const FILE_UPLOAD_DOC: ComponentDoc = {
     ),
     prop("ProjectImagesField uploadPath", "string", "dsPropImagesUpload"),
     prop("ProjectImagesField maxSizeMb", "number", "dsPropImagesSize", "5"),
-    booleanProp("ProjectImagesField disabled", "dsPropUploadDisabled"),
+    { ...booleanProp("ProjectImagesField disabled", "dsPropUploadDisabled"), fixed: true },
     requiredProp("FileLink value", "string", "dsPropFileLinkValue"),
     prop("FileLink children", "ReactNode", "dsPropFileLinkChildren"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleUploadLimits",
+      why: "dsRuleUploadLimitsWhy",
+      do: { text: "dsRuleUploadLimitsDo", demo: <UploadDemo /> },
+      dont: { text: "dsRuleUploadLimitsDont", demo: <UploadDemo unlimited /> },
+    },
   ],
   related: ["template-field-control", "field-error", "label"],
 };

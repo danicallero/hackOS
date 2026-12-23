@@ -3,12 +3,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 /** A `mascot` stands on the footer's top line. */
 export function PublicFooter({ mascot }: { mascot?: ReactNode }) {
   const { t } = useLocale();
   return (
-    <footer className="text-muted-foreground relative border-t text-sm">
+    <footer className={cn("text-muted-foreground relative border-t text-sm", mascot && "bg-card")}>
       {mascot}
       <nav
         aria-label={t("legalLinksLabel")}

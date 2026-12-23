@@ -3,7 +3,8 @@
 // H46: a sponsor representative only manages their own enterprises' queues. Grouped by enterprise
 // because sharing a queue is a decision about its challenges.
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { ArrowsSplitIcon } from "@phosphor-icons/react/dist/csr/ArrowsSplit";
+import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -227,27 +228,24 @@ function EnterpriseQueuesCard({
               </div>
             </Link>
             <div className="flex shrink-0 items-center gap-1">
-              {queue.shared && (
-                <Button
-                  variant="outline"
-                  disabled={busy || queueActionBusyId !== null || queue.evaluationStarted}
-                  onClick={() => setSplitQueueId(queue.id)}
-                >
-                  {t("splitSharedQueue")}
-                </Button>
-              )}
               <MoreMenu
                 variant="ghost"
                 size="icon-xs"
                 disabled={busy || queueActionBusyId !== null}
-                label={t("queueActions")}
+                label={t("rowActionsAria", { name: queue.displayName })}
                 revealOnRowHover
                 className="[&_svg]:size-4!"
               >
                 <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
-                  <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
+                  <ListPlusIcon className="size-4" aria-hidden="true" />
                   {t("generateQueue")}
                 </DropdownMenuItem>
+                {queue.shared && !queue.evaluationStarted && (
+                  <DropdownMenuItem onSelect={() => setSplitQueueId(queue.id)}>
+                    <ArrowsSplitIcon className="size-4" aria-hidden="true" />
+                    {t("splitSharedQueue")}
+                  </DropdownMenuItem>
+                )}
                 {!queue.evaluationStarted && (
                   <DropdownMenuItem
                     variant="destructive"

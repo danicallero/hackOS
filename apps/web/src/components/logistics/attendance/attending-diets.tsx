@@ -37,7 +37,11 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
           <ForkKnifeIcon aria-hidden="true" />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 space-y-2 p-4 text-sm">
+      <PopoverContent
+        align="start"
+        aria-label={t("rsvpTabDietary")}
+        className="w-64 space-y-2 p-4 text-sm"
+      >
         <h3 className="font-medium">{t("rsvpDietaryAttending", { count: activity.attending })}</h3>
         <FigureList size="sm" items={rows} />
       </PopoverContent>

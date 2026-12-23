@@ -4,6 +4,8 @@ import type { Icon } from "@phosphor-icons/react";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { createContext, useContext, useId } from "react";
+import { FieldError } from "@/components/ui/field-error";
+import { RequiredMark } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 type RadioValue = string | number;
@@ -15,6 +17,7 @@ interface RadioGroupState {
   disabled: boolean;
   card: boolean;
   large: boolean;
+  invalid: boolean;
 }
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
@@ -35,6 +38,8 @@ export function RadioGroup<V extends RadioValue>({
   variant = "list",
   size = "default",
   layout = "stack",
+  required = false,
+  error,
   className,
   children,
 }: {
@@ -49,6 +54,9 @@ export function RadioGroup<V extends RadioValue>({
   /** `lg` is for a card that is the whole question of a guided step. */
   size?: "default" | "lg";
   layout?: "stack" | "inline" | "grid";
+  required?: boolean;
+  /** Drawn under the options and read with the group. */
+  error?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -60,18 +68,26 @@ export function RadioGroup<V extends RadioValue>({
     disabled,
     card: variant === "card",
     large: variant === "card" && size === "lg",
+    invalid: Boolean(error),
   };
   return (
     <RadioGroupContext.Provider value={state}>
       <fieldset
         data-slot="radio-group"
+        role="radiogroup"
+        aria-labelledby={`${generated}-legend`}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${generated}-error` : undefined}
         disabled={disabled}
         className="m-0 min-w-0 space-y-2 border-0 p-0"
       >
         <legend
+          id={`${generated}-legend`}
           className={showLabel ? cn("mb-2 type-row-title", labelClassName) : "sr-only"}
         >
           {label}
+          {required && <RequiredMark />}
         </legend>
         <div
           className={cn(
@@ -85,6 +101,7 @@ export function RadioGroup<V extends RadioValue>({
         >
           {children}
         </div>
+        {error && <FieldError id={`${generated}-error`}>{error}</FieldError>}
       </fieldset>
     </RadioGroupContext.Provider>
   );
@@ -120,6 +137,7 @@ export function RadioOption<V extends RadioValue>({
               checked
                 ? "border-primary bg-primary/10 ring-1 ring-primary"
                 : "not-has-disabled:hover:border-primary/50 not-has-disabled:hover:bg-accent",
+              group.invalid && "border-destructive",
             )
           : cn(
               "items-start gap-3 text-sm",
@@ -127,6 +145,7 @@ export function RadioOption<V extends RadioValue>({
                 ? cn(
                     "rounded-control border p-3",
                     checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+                    group.invalid && "border-destructive",
                   )
                 : "py-1.5",
             ),
@@ -151,7 +170,11 @@ export function RadioOption<V extends RadioValue>({
           group.large
             ? "size-6"
             : "size-5 rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
-          checked || icon ? "text-primary" : "text-muted-foreground",
+          checked || icon
+            ? "text-primary"
+            : group.invalid
+              ? "text-destructive"
+              : "text-muted-foreground",
         )}
       />
       <span className="min-w-0 flex-1">

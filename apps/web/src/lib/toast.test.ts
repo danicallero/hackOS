@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sileoMock = vi.hoisted(() => {
@@ -21,7 +23,7 @@ const sileoMock = vi.hoisted(() => {
 
 vi.mock("sileo", () => ({ sileo: sileoMock }));
 
-import { showErrorToast, toast, toastClosed } from "./toast";
+import { runLatestUndo, showErrorToast, toast, toastClosed } from "./toast";
 
 describe("toast adapter", () => {
   beforeEach(() => {
@@ -157,12 +159,12 @@ describe("toast adapter", () => {
     );
   });
 
-  it("keeps promise errors contextual and preserves their server detail and timing overrides", async () => {
+  it("keeps promise errors contextual, with their server detail, until they are closed", async () => {
     await toast.promise(Promise.resolve("done"), {
       compactTitle: "Subir archivo",
       loading: { title: "Uploading" },
       success: { title: "Uploaded" },
-      error: { title: "Upload failed", duration: 12_000, autopilot: false },
+      error: { title: "Upload failed", autopilot: false },
     });
     const native = sileoMock.promise.mock.calls[0]?.[1] as unknown as {
       error: (error: Error) => object;
@@ -172,7 +174,7 @@ describe("toast adapter", () => {
     expect(native.error(new Error(message))).toMatchObject({
       title: "Subir archivo",
       description: message,
-      duration: 12_000,
+      duration: null,
       autopilot: false,
     });
   });
@@ -232,19 +234,18 @@ describe("toast adapter", () => {
     );
   });
 
-  it("preserves descriptions, actions and explicit timing when a title overflows", () => {
+  it("preserves descriptions and actions when a title overflows", () => {
     const message = "Challenges can no longer be changed after judging starts";
     toast.error(message, {
       description: "Contact the organizers.",
       action: { label: "Help", onClick: () => {} },
-      duration: 12_000,
       autopilot: false,
     });
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
         description: `${message}\n\nContact the organizers.`,
         button: { title: "Help", onClick: expect.any(Function) },
-        duration: 12_000,
+        duration: null,
         autopilot: false,
       }),
     );
@@ -304,6 +305,40 @@ describe("toast adapter", () => {
 
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(sileoMock.dismiss).toHaveBeenCalledWith(options.id);
+  });
+
+  it("runs the most recent Undo still on screen, once each", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const closed = vi.fn();
+    toast.success("Moved", { undo: first });
+    toast.success("Accepted", { undo: second });
+    toastClosed(toast.success("Removed", { undo: closed }));
+
+    expect(runLatestUndo()).toBe(true);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(runLatestUndo()).toBe(true);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(runLatestUndo()).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("leaves the label, time and shortcut of Undo to the toast library", () => {
+    const src = resolve(process.cwd(), "src");
+    const byHand = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+      .filter((file) =>
+        /action: \{\s*label: t\("undo"\)/.test(readFileSync(join(src, file), "utf8")),
+      );
+    expect(byHand).toEqual([]);
+  });
+
+  it("gives every Undo the same time", () => {
+    toast.success("Moved", { undo: () => {} });
+    toast.action("Accepted", { undo: () => {} });
+    expect(sileoMock.success).toHaveBeenCalledWith(expect.objectContaining({ duration: 6_000 }));
+    expect(sileoMock.action).toHaveBeenCalledWith(expect.objectContaining({ duration: 6_000 }));
   });
 
   it("keeps the top-right stack bounded while preserving persistent work", () => {

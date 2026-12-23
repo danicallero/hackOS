@@ -7,7 +7,6 @@ import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -28,7 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -235,11 +234,13 @@ export default function ProjectsPage() {
               </DropdownMenu>
             )}
             {(canEdit || can(CAPABILITIES.EVENT_MANAGE)) && (
-              <IconButton asChild label={t("projectSettingsTitle")} variant="outline">
-                <Link href="/projects/settings">
-                  <GearSixIcon aria-hidden="true" />
-                </Link>
-              </IconButton>
+              <LinkIconButton
+                label={t("projectSettingsTitle")}
+                variant="outline"
+                href="/projects/settings"
+              >
+                <GearSixIcon aria-hidden="true" />
+              </LinkIconButton>
             )}
           </>
         }
@@ -326,6 +327,7 @@ export default function ProjectsPage() {
         ]}
       />
       <DataTable
+        label={t("projects")}
         columns={columns}
         data={projects}
         sort={sort}

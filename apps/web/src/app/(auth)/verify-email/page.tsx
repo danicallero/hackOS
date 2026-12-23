@@ -19,6 +19,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { LinkButton } from "@/components/ui/link-button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { API_URL } from "@/lib/env";
@@ -94,7 +95,7 @@ function VerifyEmailInner() {
     const callback = safeReturnPath(params.get("callback"), "/verify-email?verified=1");
     return (
       <AuthCard title={t("verifyEmail")}>
-        <form method="post" action={`${API_URL}/api/auth/verify-email/confirm`}>
+        <form noValidate method="post" action={`${API_URL}/api/auth/verify-email/confirm`}>
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="callback" value={callback} />
           <Button className="w-full" type="submit">
@@ -108,9 +109,9 @@ function VerifyEmailInner() {
   if (verified) {
     return (
       <AuthCard title={t("emailVerified")} contentClassName="flex flex-col gap-2">
-        <Button onClick={() => router.push(next)}>
-          {next === "/timetable" ? t("continueToSchedule") : t("continueToDestination")}
-        </Button>
+        <LinkButton href={next}>
+          {next === "/timetable" ? t("schedule") : t("continueToDestination")}
+        </LinkButton>
         <Link
           href={withReturnPath("/login", rawNext)}
           className="text-muted-foreground text-sm underline underline-offset-4"
@@ -139,13 +140,13 @@ function VerifyEmailInner() {
     >
       {errorInfo && <ContextualError title={errorInfo.title} message={errorInfo.body} />}
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(resend)} className="space-y-4">
+        <form noValidate onSubmit={form.handleSubmit(resend)} className="space-y-4">
           <FormField
             control={form.control}
             name="email"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("email")}</FormLabel>
+                <FormLabel required>{t("email")}</FormLabel>
                 <FormControl>
                   <Input type="email" autoComplete="email" {...field} />
                 </FormControl>
@@ -164,7 +165,6 @@ function VerifyEmailInner() {
 }
 
 function PendingVerification({ email, next }: { email: string; next: string }) {
-  const router = useRouter();
   const { t } = useLocale();
   const { cooldown, resend, resending } = useVerificationResend(
     email,
@@ -185,9 +185,9 @@ function PendingVerification({ email, next }: { email: string; next: string }) {
       >
         {cooldown > 0 ? t("resendIn", { seconds: cooldown }) : t("resendVerificationEmail")}
       </Button>
-      <Button variant="ghost" onClick={() => router.push("/event")}>
+      <LinkButton variant="ghost" href="/event">
         {t("verifyLater")}
-      </Button>
+      </LinkButton>
     </AuthCard>
   );
 }

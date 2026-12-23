@@ -1,18 +1,17 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow, SwitchRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { TopicsPicker } from "@/components/help-desk/shared";
-import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -106,7 +105,7 @@ export function MentorProfileEditor({
         onRetry={profile.reload}
       />
     );
-  if (!stored || own.loading) return <Spinner className="size-5" />;
+  if (!stored || own.loading) return <Spinner className="size-5" label={t("loading")} />;
   if (!stored.eligible && !helper) return null;
 
   const alertScope: AlertScope = shownOwnOnly
@@ -138,9 +137,9 @@ export function MentorProfileEditor({
   }
 
   const viewPublished = helper?.published && canBrowse && (
-    <Button asChild variant={saveBar ? "outline" : "ghost"}>
-      <Link href={`/help-desk/helpers/${helper.preview.userId}`}>{t("helpDeskViewPublished")}</Link>
-    </Button>
+    <LinkButton variant="outline" href={`/help-desk/helpers/${helper.preview.userId}`}>
+      {t("helpDeskViewPublished")}
+    </LinkButton>
   );
 
   async function save(event: React.FormEvent) {
@@ -184,23 +183,26 @@ export function MentorProfileEditor({
     }
   }
 
+  const publishing = {
+    checked: shownPublished,
+    onCheckedChange: setPublished,
+    label: t("mentorPublish"),
+    hint: ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint"),
+    disabled: ownConsentOnly,
+  };
   return (
     <form
+      noValidate
       onSubmit={save}
       className="space-y-(--page-section-gap)"
       aria-label={t("mentorProfileTitle")}
     >
-      {!guidedPhase && (
-        <SwitchRow
-          plain
-          labelClassName="font-semibold"
-          checked={shownPublished}
-          onCheckedChange={setPublished}
-          label={t("mentorPublish")}
-          hint={ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint")}
-          disabled={ownConsentOnly}
-        />
-      )}
+      {!guidedPhase &&
+        (saveBar ? (
+          <SwitchRow plain labelClassName="font-semibold" {...publishing} />
+        ) : (
+          <CheckboxRow {...publishing} />
+        ))}
       {saveBar && viewPublished && <div>{viewPublished}</div>}
       <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
         {helper && (
@@ -220,14 +222,16 @@ export function MentorProfileEditor({
         )}
         {helper && (helper.company || helper.challengeOptions.length > 0) && (
           <div className="space-y-2">
-            <Label htmlFor={`${labelId}-alerts`}>{t("helpDeskAlertScope")}</Label>
+            <Label htmlFor={`${labelId}-alerts`} required>
+              {t("helpDeskAlertScope")}
+            </Label>
             {/* H66: one choice over the stored pair (own company only, or a challenge list; none is every request). */}
             <Select
               value={alertScope}
               onValueChange={(scope) => chooseScope(scope as AlertScope)}
               disabled={pending}
             >
-              <SelectTrigger id={`${labelId}-alerts`} className="w-full sm:w-auto">
+              <SelectTrigger id={`${labelId}-alerts`} aria-required className="w-full sm:w-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -266,12 +270,13 @@ export function MentorProfileEditor({
         )}
       </div>
       <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && <FieldError standalone>{error}</FieldError>}
+      {error && (guidedPhase || !saveBar) && <FieldError>{error}</FieldError>}
       {!guidedPhase &&
         (saveBar ? (
           <ContextualSaveBar
             dirty={dirty}
             pending={pending}
+            error={error}
             onDiscard={() => {
               setError(null);
               resetDraft();

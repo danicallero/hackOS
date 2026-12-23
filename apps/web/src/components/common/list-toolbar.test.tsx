@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
@@ -77,6 +77,34 @@ describe("ListToolbar", () => {
     );
     act(() => clear?.click());
     expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it("announces the selection once, from a region that is already there (H55)", () => {
+    const status = (count: number) =>
+      render({ selection: { count, actions: null, onClear: () => {} } }).querySelectorAll(
+        '[role="status"]',
+      );
+    expect([...status(0)].map((node) => node.textContent)).toEqual([""]);
+    expect([...status(2)].map((node) => node.textContent)).toEqual(['selectedCount {"count":2}']);
+  });
+
+  it("moves the focus to the search when the bar it was in goes away (H55)", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    function Selecting() {
+      const [count, setCount] = useState(2);
+      return (
+        <ListToolbar
+          search={{ label: "Search", value: "", onValueChange: () => {} }}
+          selection={{ count, actions: null, onClear: () => setCount(0) }}
+        />
+      );
+    }
+    act(() => createRoot(container).render(<Selecting />));
+    const clear = container.querySelector("button");
+    act(() => clear?.focus());
+    act(() => clear?.click());
+    expect(document.activeElement).toBe(container.querySelector("input"));
   });
 
   it("shows the toolbar when nothing is selected", () => {

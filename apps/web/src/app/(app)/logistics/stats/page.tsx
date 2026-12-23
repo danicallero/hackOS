@@ -279,7 +279,7 @@ export default function LogisticsStatsPage() {
 
             {activePhase === "before" &&
               (editMode ? (
-                <Button variant="secondary" onClick={() => setEditMode(false)}>
+                <Button variant="outline" onClick={() => setEditMode(false)}>
                   {t("finishCustomizePanel")}
                 </Button>
               ) : canManageVisibility ? (
@@ -357,7 +357,7 @@ function BeforePanel({
   loading: boolean;
   error: string | null;
   editMode: boolean;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   return (
     <BeforePanels

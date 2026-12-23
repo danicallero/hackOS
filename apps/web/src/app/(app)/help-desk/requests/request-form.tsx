@@ -1,7 +1,8 @@
 "use client";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { HelpdeskError, TopicsPicker } from "@/components/help-desk/shared";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -20,9 +21,13 @@ import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import type { HelpChallengeOption, HelpRequest, HelpTopic } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { HelpdeskClosedNotice } from "./closed-notice";
+
+const DESCRIPTION_MAX = 500;
+
 /** Editing moves the request to the end of the queue. The editor's footer submits by `id`. */
 export function RequestForm({
   id: formId,
@@ -51,6 +56,10 @@ export function RequestForm({
   const [location, setLocation] = useState(request?.location ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const tooLong = overLimit(description, DESCRIPTION_MAX);
+  const descriptionMissing = submitted && !description.trim();
+  const locationMissing = submitted && !location.trim();
   // Opening hours only close creation, not editing.
   const hours = useHelpdeskSchedule(!request);
   const closed = !request && hours.closed;
@@ -115,10 +124,16 @@ export function RequestForm({
   return (
     <form
       id={formId}
+      noValidate
       className="space-y-(--page-section-gap)"
       onSubmit={(event) => {
         event.preventDefault();
         if (pending || blocked || (request && !dirty)) return;
+        setSubmitted(true);
+        if (!description.trim() || !location.trim() || tooLong) {
+          focusFirstInvalid(event.currentTarget);
+          return;
+        }
         void save();
       }}
     >
@@ -177,34 +192,51 @@ export function RequestForm({
             <HelpdeskError error={challenges.error} retry={challenges.reload} />
           ) : null}
         </div>
-        <SwitchRow
-          plain
-          labelClassName="font-medium"
+        <CheckboxRow
+          id={`${id}-prefer-sponsor`}
+          label={t("helpDeskPreferSponsor")}
+          hint={t("helpDeskPreferSponsorHint")}
           checked={preferSponsor && challenge !== "none"}
           disabled={pending || challenge === "none"}
           onCheckedChange={setPreferSponsor}
-          label={t("helpDeskPreferSponsor")}
-          hint={t("helpDeskPreferSponsorHint")}
         />
         <div className="space-y-2">
-          <Label htmlFor={`${id}-description`}>{t("helpDeskDescription")}</Label>
+          <Label htmlFor={`${id}-description`} required>
+            {t("helpDeskDescription")}
+          </Label>
           <Textarea
             id={`${id}-description`}
             required
-            maxLength={500}
+            aria-invalid={descriptionMissing || tooLong}
+            aria-describedby={`${id}-description-count${descriptionMissing ? ` ${id}-description-error` : ""}`}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
+          <CharacterCount
+            id={`${id}-description-count`}
+            value={description}
+            max={DESCRIPTION_MAX}
+          />
+          {descriptionMissing && (
+            <FieldError id={`${id}-description-error`}>{t("fieldRequired")}</FieldError>
+          )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${id}-location`}>{t("helpDeskLocation")}</Label>
+          <Label htmlFor={`${id}-location`} required>
+            {t("helpDeskLocation")}
+          </Label>
           <Input
             id={`${id}-location`}
             required
             maxLength={120}
+            aria-invalid={locationMissing}
+            aria-describedby={locationMissing ? `${id}-location-error` : undefined}
             value={location}
             onChange={(event) => setLocation(event.target.value)}
           />
+          {locationMissing && (
+            <FieldError id={`${id}-location-error`}>{t("fieldRequired")}</FieldError>
+          )}
         </div>
       </fieldset>
       {error ? <HelpdeskError error={error} fallback="helpDeskSaveError" /> : null}

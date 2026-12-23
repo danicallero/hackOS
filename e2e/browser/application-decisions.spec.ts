@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
@@ -79,7 +80,8 @@ test("outbox sends only the selected decision types with a stubbed API", async (
     .getByRole("row", { name: /Avery Applicant/ })
     .getByRole("checkbox")
     .check();
-  await page.getByRole("button", { name: "Move to another wave" }).click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move to another wave" }).click();
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({
       path: "/tmp/hackos-wave-move.png",
@@ -98,9 +100,10 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await expect(dialog).toBeVisible();
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-wave-send.png", animations: "disabled" });
-  const send = dialog.getByRole("button", { name: "Send now", exact: true });
+  const send = dialog.getByRole("button", { name: "Send wave 1", exact: true });
   await dialog.getByRole("switch", { name: "Accepted", exact: true }).click();
-  await expect(send).toBeDisabled();
+  await send.click();
+  await expect(dialog.getByText(webEn.sendDecisionsNoneChosen)).toBeVisible();
   await dialog.getByRole("switch", { name: "Rejected", exact: true }).click();
   const [request] = await Promise.all([
     page.waitForRequest(

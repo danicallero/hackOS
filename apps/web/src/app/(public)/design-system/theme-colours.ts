@@ -50,8 +50,43 @@ export function readTheme(sheets: Iterable<CSSStyleSheet>): ThemeDeclarations {
   return { light, dark };
 }
 
-export const COLOUR_GROUPS = [
-  { id: "palette", title: "designSystemColorPalette", match: /^--brand-/ },
+/** What each token is for. A group whose tokens share one purpose says it once, in `use`. */
+export const COLOUR_USES: Readonly<Record<string, MessageKey>> = {
+  "--background": "dsColourUseBackground",
+  "--card": "dsColourUseCard",
+  "--popover": "dsColourUsePopover",
+  "--muted": "dsColourUseMuted",
+  "--accent": "dsColourUseAccent",
+  "--foreground": "dsColourUseForeground",
+  "--muted-foreground": "dsColourUseMutedForeground",
+  "--primary": "dsColourUsePrimary",
+  "--primary-foreground": "dsColourUsePrimaryForeground",
+  "--destructive": "dsColourUseDestructive",
+  "--border": "dsColourUseBorder",
+  "--input": "dsColourUseInput",
+  "--ring": "dsColourUseRing",
+  "--success": "dsColourUseSuccess",
+  "--warning": "dsColourUseWarning",
+  "--info": "dsColourUseInfo",
+  "--highlight": "dsColourUseHighlight",
+  "--print": "dsColourUsePrint",
+  "--print-dark": "dsColourUsePrintDark",
+  "--scrim": "dsColourUseScrim",
+  "--on-scrim": "dsColourUseOnScrim",
+};
+
+export const COLOUR_GROUPS: readonly {
+  id: string;
+  title: MessageKey;
+  match: RegExp;
+  use?: MessageKey;
+}[] = [
+  {
+    id: "palette",
+    title: "designSystemColorPalette",
+    match: /^--brand-/,
+    use: "dsColourUsePalette",
+  },
   {
     id: "surfaces",
     title: "designSystemColorSurfaces",
@@ -68,12 +103,28 @@ export const COLOUR_GROUPS = [
     match: /^--(?:primary|destructive|border|input|ring)(?:-foreground)?$/,
   },
   { id: "status", title: "designSystemColorStatus", match: /^--(?:success|warning|info)$/ },
-  { id: "charts", title: "designSystemColorCharts", match: /^--chart-/ },
-  { id: "schedule", title: "designSystemColorSchedule", match: /^--schedule-/ },
+  {
+    id: "charts",
+    title: "designSystemColorCharts",
+    match: /^--chart-/,
+    use: "dsColourUseCharts",
+  },
+  {
+    id: "schedule",
+    title: "designSystemColorSchedule",
+    match: /^--schedule-/,
+    use: "dsColourUseSchedule",
+  },
+  { id: "highlight", title: "designSystemColorHighlight", match: /^--highlight$/ },
   { id: "media", title: "designSystemColorMedia", match: /^--(?:print|scrim|on-scrim)/ },
-  { id: "buttons", title: "designSystemColorButtonStates", match: /^--button-/ },
+  {
+    id: "buttons",
+    title: "designSystemColorButtonStates",
+    match: /^--button-/,
+    use: "dsColourUseButtons",
+  },
   { id: "other", title: "designSystemColorOther", match: /./ },
-] as const satisfies readonly { id: string; title: MessageKey; match: RegExp }[];
+];
 
 export interface ColourToken {
   name: string;

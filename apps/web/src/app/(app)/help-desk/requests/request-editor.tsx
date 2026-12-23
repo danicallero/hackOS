@@ -27,9 +27,10 @@ export function RequestEditor({
   return (
     <SidePanelEditor
       open={open}
+      pending={pending}
+      dirty={dirty}
       title={t(request ? "helpDeskEdit" : "helpDeskRequestHelp")}
       onOpenChange={async (next) => {
-        if (pending) return;
         if (!next && !(await confirmDiscardUnsavedChanges(dirty))) return;
         onOpenChange(next);
       }}

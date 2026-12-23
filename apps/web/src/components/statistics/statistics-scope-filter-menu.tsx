@@ -12,7 +12,7 @@ import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
-import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/common/filter-chip";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -195,31 +195,6 @@ export function StatisticsScopeFilterMenu({
     );
   }
 
-  function selectedChip(scope: StatisticsFilterScope) {
-    const isApplication = scope.kind === "application";
-    const summary = isApplication ? applicationSummary(scope) : undefined;
-    const name = summary ? `${scope.name}: ${summary}` : `${t("rolesTitle")}: ${scope.name}`;
-    return (
-      <Button
-        key={scope.key}
-        type="button"
-        variant="secondary"
-        className="max-w-full min-w-0 font-normal"
-        onClick={() => {
-          if (isApplication) deselectApplication(scope.key);
-          else onScopeChange(selectedScopeKeys.filter((key) => key !== scope.key));
-          triggerRef.current?.focus();
-        }}
-      >
-        <span className="sr-only">{t("removeItemLabel", { name })}</span>
-        <span aria-hidden="true" className="truncate">
-          {name}
-        </span>
-        <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
-      </Button>
-    );
-  }
-
   function allKindCheckbox(kind: StatisticsFilterScope["kind"]) {
     const kindScopes = kind === "application" ? applications : roles;
     const selectedCount = kindScopes.filter((scope) => selected.has(scope.key)).length;
@@ -282,7 +257,7 @@ export function StatisticsScopeFilterMenu({
             type="button"
             size={iconOnly ? "icon" : "default"}
             label={
-              !iconOnly && activeCount > 0
+              iconOnly && activeCount > 0
                 ? `${t("filtersLabel")} ${activeCount}`
                 : t("filtersLabel")
             }
@@ -290,17 +265,14 @@ export function StatisticsScopeFilterMenu({
           >
             <FunnelIcon aria-hidden="true" />
             {!iconOnly && t("filtersLabel")}
-            {activeCount > 0 && (
-              <CountChip className={cn(iconOnly && "absolute -top-1 -right-1")}>
-                {activeCount}
-              </CountChip>
+            {iconOnly && activeCount > 0 && (
+              <CountChip className="absolute -top-1 -right-1">{activeCount}</CountChip>
             )}
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
           align="end"
-          collisionPadding={8}
           style={{ direction: "ltr" }}
           className={cn(
             MENU_WIDTH,
@@ -409,7 +381,6 @@ export function StatisticsScopeFilterMenu({
                     </span>
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent
-                    collisionPadding={8}
                     style={{ direction: "ltr" }}
                     className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
                   >
@@ -425,7 +396,6 @@ export function StatisticsScopeFilterMenu({
                           <span className="min-w-0 flex-1 truncate">{scope.name}</span>
                         </DropdownMenuSubTrigger>
                         <DropdownMenuSubContent
-                          collisionPadding={8}
                           style={{ direction: "ltr" }}
                           className={cn(
                             MENU_WIDTH,
@@ -451,7 +421,6 @@ export function StatisticsScopeFilterMenu({
                     </span>
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent
-                    collisionPadding={8}
                     style={{ direction: "ltr" }}
                     className={cn(
                       MENU_WIDTH,
@@ -477,8 +446,28 @@ export function StatisticsScopeFilterMenu({
       </DropdownMenu>
       {activeCount > 0 && (
         <div className={cn("contents", chipsClassName)}>
-          {selectedApplications.map(selectedChip)}
-          {selectedRoles.map(selectedChip)}
+          {selectedApplications.map((scope) => (
+            <FilterChip
+              key={scope.key}
+              label={scope.name}
+              values={[applicationSummary(scope)]}
+              onRemove={() => {
+                deselectApplication(scope.key);
+                triggerRef.current?.focus();
+              }}
+            />
+          ))}
+          {selectedRoles.length > 0 && (
+            <FilterChip
+              label={t("rolesTitle")}
+              values={selectedRoles.map((scope) => scope.name)}
+              onRemove={() => {
+                const roleKeys = new Set(selectedRoles.map((scope) => scope.key));
+                onScopeChange(selectedScopeKeys.filter((key) => !roleKeys.has(key)));
+                triggerRef.current?.focus();
+              }}
+            />
+          )}
         </div>
       )}
     </div>

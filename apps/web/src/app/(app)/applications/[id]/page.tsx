@@ -19,7 +19,6 @@ import { FormRowsVariant } from "@/components/common/form-rows";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
-import { SaveStatus } from "@/components/common/save-status";
 import { SettingsNav } from "@/components/common/settings-layout";
 import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -232,7 +231,7 @@ export default function ApplicationDetailPage() {
         description={
           formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")
         }
-        onRetry={formError && canRetry(formError) ? () => void loadForm() : undefined}
+        onRetry={formError && canRetry(formError) ? () => loadForm() : undefined}
       />
     );
   }
@@ -271,16 +270,7 @@ export default function ApplicationDetailPage() {
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
           title={form ? form.name : t("applicationNumber", { id })}
-          state={
-            w && (
-              <>
-                <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
-                {builderDirty && tab !== "questions" && tab !== "settings" && (
-                  <SaveStatus state="unsaved" />
-                )}
-              </>
-            )
-          }
+          state={w && <StatusBadge tone={w.tone}>{w.label}</StatusBadge>}
           secondaryActions={
             canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered ? (
               <Button variant="outline" onClick={() => void newDecisionWave(sendTarget.wave)}>

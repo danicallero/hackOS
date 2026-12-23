@@ -9,7 +9,7 @@ export function SectionRecords<T>({
   empty,
   children,
 }: {
-  query: { data: T[] | null; error: unknown; refetch: () => unknown };
+  query: { data: T[] | null; error: unknown; refetch: () => Promise<unknown> };
   failure: string;
   empty: React.ReactNode;
   children: (rows: T[]) => React.ReactNode;
@@ -17,7 +17,7 @@ export function SectionRecords<T>({
   const { data, error, refetch } = query;
   if (data === null) {
     if (!error) return <SkeletonRows />;
-    return <LoadFailure title={failure} error={error} onRetry={() => void refetch()} />;
+    return <LoadFailure title={failure} error={error} onRetry={refetch} />;
   }
   return <>{data.length === 0 ? empty : children(data)}</>;
 }

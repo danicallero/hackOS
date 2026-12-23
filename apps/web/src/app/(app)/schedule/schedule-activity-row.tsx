@@ -11,10 +11,13 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
+import { CELL_TRIGGER, type CellSaveResult } from "@/components/common/editable-cells";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
@@ -83,133 +86,76 @@ export function ActivityRow({
   const audienceRoles = useAudienceRoles();
   const location = resolveLocation(item, language);
 
-  async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<boolean> {
+  type Patch = Parameters<typeof logisticsApi.updateSchedule>[1];
+
+  async function save(patch: Patch, errorTitle: string): Promise<boolean> {
+    try {
+      onUpdate(await logisticsApi.updateSchedule(item.id, patch));
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), errorTitle);
+      return false;
+    }
+  }
+
+  /** Undo sends back only the fields this edit changed, as they were. */
+  async function saveWithUndo(patch: Patch, before: Patch, errorTitle: string) {
+    if (!(await save(patch, errorTitle))) return false;
+    return {
+      undo: async () => onUpdate(await logisticsApi.updateSchedule(item.id, before)),
+    };
+  }
+
+  async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<CellSaveResult> {
     // H59: both ends go up together because the edit may roll the other one a day.
     const next = withTimeOfDayAcrossMidnight(item.startsAt, item.endsAt, field, hhmm);
     if (!next.ok) {
-      if (next.reason === "rolledWindowTooLong") {
-        toast.error(
-          t("inlineTimeRollTooLong", { hours: MAX_INLINE_ROLLED_HOURS }),
-          t("toastActivityTime"),
-        );
-        return false;
-      }
-      return true;
+      return {
+        error:
+          next.reason === "rolledWindowTooLong"
+            ? t("inlineTimeRollTooLong", { hours: MAX_INLINE_ROLLED_HOURS })
+            : t("timeOfDayInvalid"),
+      };
     }
-    if (next.startsAt === item.startsAt && next.endsAt === item.endsAt) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, {
-        startsAt: next.startsAt,
-        endsAt: next.endsAt,
-      });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityTime"));
-      return false;
-    }
+    return saveWithUndo(
+      { startsAt: next.startsAt, endsAt: next.endsAt },
+      {
+        ...(next.startsAt !== item.startsAt && { startsAt: item.startsAt }),
+        ...(next.endsAt !== item.endsAt && { endsAt: item.endsAt }),
+      },
+      t("toastActivityTime"),
+    );
   }
 
-  async function saveLocation(next: string): Promise<boolean> {
-    const trimmed = next.trim();
-    if (trimmed === (location ?? "")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { location: trimmed || null });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityLocation"));
-      return false;
-    }
-  }
+  const saveLocation = (next: string) =>
+    saveWithUndo(
+      { location: next || null },
+      item.locationI18n ? { locationI18n: item.locationI18n } : { location: item.location },
+      t("toastActivityLocation"),
+    );
 
-  async function saveNotes(next: string): Promise<boolean> {
-    const trimmed = next.trim();
-    if (trimmed === (item.notes ?? "")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { notes: trimmed || null });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("saveNotes"));
-      return false;
-    }
-  }
+  const saveNotes = (next: string) =>
+    saveWithUndo({ notes: next || null }, { notes: item.notes ?? null }, t("saveNotes"));
+
+  const savePublishAt = (next: string | null) =>
+    saveWithUndo({ publishAt: next }, { publishAt: item.publishAt }, t("toastPublishSchedule"));
 
   async function saveType(next: string | null): Promise<boolean> {
     if (next === (item.type ?? null)) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { type: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityType"));
-      return false;
-    }
-  }
-
-  async function saveAudiences(next: ScheduleAudience[]): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { audiences: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityAudience"));
-      return false;
-    }
-  }
-
-  async function saveScannable(next: boolean): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { requiresScan: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityScanning"));
-      return false;
-    }
-  }
-
-  async function saveLiveActivity(next: boolean): Promise<boolean> {
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { liveActivityAudience: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        t("toastActivityLiveActivity"),
-      );
-      return false;
-    }
+    return save({ type: next }, t("toastActivityType"));
   }
 
   async function saveVisibility(next: "shown" | "hidden"): Promise<boolean> {
     if (next === (item.visibility ?? "hidden")) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { visibility: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("couldNotSaveScheduleItem")),
-        t("toastActivityVisibility"),
-      );
-      return false;
-    }
+    return save({ visibility: next }, t("toastActivityVisibility"));
   }
 
-  async function savePublishAt(next: string | null): Promise<boolean> {
-    if (next === item.publishAt) return true;
-    try {
-      const updated = await logisticsApi.updateSchedule(item.id, { publishAt: next });
-      onUpdate(updated);
-      return true;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastPublishSchedule"));
-      return false;
-    }
-  }
+  const saveAudiences = (next: ScheduleAudience[]) =>
+    save({ audiences: next }, t("toastActivityAudience"));
+  const saveScannable = (next: boolean) =>
+    save({ requiresScan: next }, t("toastActivityScanning"));
+  const saveLiveActivity = (next: boolean) =>
+    save({ liveActivityAudience: next }, t("toastActivityLiveActivity"));
 
   const status = scheduleStatus(item);
   const sponsorship = sponsorshipStates(item);
@@ -352,7 +298,6 @@ export function ActivityRow({
           <EditableTextCell
             fieldLabel={t("locationLabel")}
             value={location ?? ""}
-            placeholder={t("locationLabel")}
             onSave={saveLocation}
           />
         ) : location ? (
@@ -367,10 +312,8 @@ export function ActivityRow({
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
             className={cn(
-              "button-interaction",
-              canEdit
-                ? "hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left disabled:cursor-default"
-                : "-mx-1 w-full px-1 py-0.5 text-left",
+              "w-full",
+              canEdit ? CELL_TRIGGER : "button-interaction -mx-1 px-1 py-0.5 text-left",
             )}
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
@@ -443,7 +386,7 @@ export function ActivityRow({
           <div className="flex items-center gap-0.5">
             <IconButton
               variant="ghost"
-              label={t("dragItemAria")}
+              label={`${t("dragItemAria")}: ${item.title}`}
               className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
               {...listeners}
@@ -483,7 +426,8 @@ export function ActivityRow({
           <div className="flex justify-end gap-0.5">
             <IconButton
               variant="ghost"
-              label={t("editItemAria")}
+              size="icon-xs"
+              label={t("editRowAria", { name: item.title })}
               data-schedule-focusable="true"
               onKeyDown={(event) => {
                 if (event.key === "Tab") return;
@@ -493,17 +437,20 @@ export function ActivityRow({
             >
               <PencilIcon className="size-4" aria-hidden="true" />
             </IconButton>
-            <IconButton variant="ghost" label={t("duplicate")} onClick={onDuplicate}>
-              <CopyIcon className="size-4" aria-hidden="true" />
-            </IconButton>
-            <IconButton
+            <MoreMenu
               variant="ghost"
-              label={t("deleteItemAria")}
-              className="text-destructive"
-              onClick={onDelete}
+              size="icon-xs"
+              label={t("rowActionsAria", { name: item.title })}
             >
-              <TrashIcon className="size-4" aria-hidden="true" />
-            </IconButton>
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <CopyIcon aria-hidden="true" />
+                {t("scheduleDuplicateItem")}
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <TrashIcon aria-hidden="true" />
+                {t("deleteItemAria")}
+              </DropdownMenuItem>
+            </MoreMenu>
           </div>
         </TableCell>
       )}

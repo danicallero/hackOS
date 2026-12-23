@@ -5,6 +5,7 @@ import { ActionGroup } from "@/components/common/action-group";
 import { CountChip } from "@/components/common/count-chip";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { PageTitle } from "@/components/common/page-title";
+import { ContainedStatusContext } from "@/components/common/status-badge";
 import { useCompactActions } from "@/hooks/use-compact-actions";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function PageHeader({
   reserveNavigation?: boolean;
   /** docs/ui-standard.md §3 */
   count?: number;
-  /** Under the title, before `meta` and at its size. */
+  /** The record's status, on the title's line after its last word (docs/ui-standard.md §3). */
   state?: React.ReactNode;
   /** A control that changes what the title names; a status goes in `state`. */
   titleControl?: React.ReactNode;
@@ -90,16 +91,15 @@ export function PageHeader({
   // docs/ui-standard.md §1: beside an avatar or logo, the sidebar control and the way back crowd a
   // phone's title row, so they form a bar above it, shared with the page's actions.
   const backRow = Boolean(leading && context);
+  const titleBlock = cn(
+    "type-page-title min-w-0 text-balance max-md:wrap-anywhere",
+    // The first of two lines stays level with the buttons beside it.
+    !leading &&
+      (state || count === undefined) &&
+      "max-md:min-h-control max-md:pt-[calc((var(--control-height-default)-var(--line-height-page-title))/2)]",
+  );
   const heading = (
-    <Heading
-      className={cn(
-        "type-page-title min-w-0 text-balance max-md:wrap-anywhere",
-        // The first of two lines stays level with the buttons beside it.
-        !leading &&
-          count === undefined &&
-          "max-md:min-h-control max-md:pt-[calc((var(--control-height-default)-var(--line-height-page-title))/2)]",
-      )}
-    >
+    <Heading className={state ? "inline" : titleBlock}>
       {narrowTitle ? (
         <>
           <span className="lg:hidden">{narrowTitle}</span>
@@ -169,7 +169,21 @@ export function PageHeader({
               )}
             >
               {!leading && context}
-              {count !== undefined ? (
+              {state ? (
+                <div data-slot="title-line" className={titleBlock}>
+                  {heading}
+                  {count !== undefined && (
+                    <>
+                      <span className="title-gap"> </span>
+                      <CountChip>{count}</CountChip>
+                    </>
+                  )}
+                  <span className="title-gap"> </span>
+                  <span data-slot="page-status">
+                    <ContainedStatusContext value={true}>{state}</ContainedStatusContext>
+                  </span>
+                </div>
+              ) : count !== undefined ? (
                 <div className="heading-pair">
                   {heading}
                   <CountChip>{count}</CountChip>
@@ -189,14 +203,13 @@ export function PageHeader({
               )}
             </div>
           </div>
-          {(state || meta) && (
+          {meta && (
             <div
               className={cn(
                 "flex flex-wrap items-center gap-x-4 gap-y-1 [&_[data-tone]]:text-xs",
                 underTitle,
               )}
             >
-              {state}
               {meta}
             </div>
           )}

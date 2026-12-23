@@ -3,7 +3,6 @@
 // H11
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -14,11 +13,12 @@ import { FormActions } from "@/components/common/form-actions";
 import { SwitchRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -147,7 +147,7 @@ export function MetadataCard({
 
   return (
     <Form {...rhf}>
-      <form onSubmit={rhf.handleSubmit(onSubmit)}>
+      <form noValidate onSubmit={rhf.handleSubmit(onSubmit)}>
         <PageSection
           prominent
           title={t(
@@ -168,7 +168,7 @@ export function MetadataCard({
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("name")}</FormLabel>
+                      <FormLabel required>{t("name")}</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
@@ -182,12 +182,9 @@ export function MetadataCard({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>{t("descriptionLabel")}</FormLabel>
+                      <FormDescription>{t("shownToApplicants")}</FormDescription>
                       <FormControl>
-                        <Textarea
-                          rows={2}
-                          placeholder={t("shownToApplicantsPlaceholder")}
-                          {...field}
-                        />
+                        <Textarea rows={2} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -217,12 +214,7 @@ export function MetadataCard({
                           <ContextualError message={t("couldNotLoadRoles")} onRetry={reloadRoles} />
                         )}
                         {form.has_confirmed_responses && (
-                          <Alert>
-                            <InfoIcon aria-hidden="true" />
-                            <AlertDescription>
-                              {t("grantsRolesNotRetroactiveNotice")}
-                            </AlertDescription>
-                          </Alert>
+                          <Alert>{t("grantsRolesNotRetroactiveNotice")}</Alert>
                         )}
                         <FormMessage />
                       </FormItem>
@@ -295,7 +287,7 @@ export function MetadataCard({
                   name="confirmation_window_hours"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("confirmWindowLabel")}</FormLabel>
+                      <FormLabel required>{t("confirmWindowLabel")}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} {...field} />
                       </FormControl>

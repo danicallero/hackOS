@@ -5,7 +5,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { EmptyLine } from "@/components/common/empty-state";
 import { FigureList } from "@/components/common/figure-list";
 import { StatsChart } from "@/components/common/stats-chart";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
@@ -72,14 +72,13 @@ export function ActivityStatisticsDetail({
           <div className={HEADING_ROW}>
             <h2 className="type-section-title">{t("mealPlanBreakdown")}</h2>
             {canExportPlan ? (
-              <Button asChild variant="outline">
-                <a
-                  href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
-                >
-                  <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-                  {t("exportCsv")}
-                </a>
-              </Button>
+              <LinkButton
+                variant="outline"
+                href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
+              >
+                <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+                {t("exportCsv")}
+              </LinkButton>
             ) : null}
           </div>
           <FigureList items={planned} />

@@ -29,6 +29,7 @@ export function LibraryPicker({
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
 }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");

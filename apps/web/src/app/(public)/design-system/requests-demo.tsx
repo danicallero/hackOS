@@ -11,6 +11,51 @@ import { useLocale } from "@/lib/i18n";
 import { matchesSearch } from "@/lib/search-text";
 import type { SampleRequest } from "./samples";
 
+function useAge(request: SampleRequest) {
+  const { language } = useLocale();
+  return new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" }).format(
+    -request.minutesAgo,
+    "minute",
+  );
+}
+
+export function RequestItem({
+  request,
+  status,
+  meta = request.author,
+}: {
+  request: SampleRequest;
+  status?: ReactNode;
+  meta?: ReactNode;
+}) {
+  return <SplitViewItem title={request.title} status={status} meta={meta} time={useAge(request)} />;
+}
+
+export function RequestHeader({
+  request,
+  actions,
+}: {
+  request: SampleRequest;
+  actions?: ReactNode;
+}) {
+  return (
+    <SplitViewHeader
+      headingLevel={3}
+      title={request.title}
+      facts={
+        <KeyFacts>
+          <span key="author">{request.author}</span>
+          <span key="topic">{request.topic}</span>
+          <span key="age" className="tabular-nums">
+            {useAge(request)}
+          </span>
+        </KeyFacts>
+      }
+      actions={actions}
+    />
+  );
+}
+
 /** The sample help requests as a list beside their detail. */
 export function RequestsDemo({
   storageKey,
@@ -26,10 +71,9 @@ export function RequestsDemo({
   status: (request: SampleRequest) => ReactNode;
   actions: (request: SampleRequest, hold: () => void) => ReactNode;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const ago = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
   const found = open.filter((request) =>
     matchesSearch(`${request.title} ${request.author} ${request.topic}`, query),
   );
@@ -70,30 +114,10 @@ export function RequestsDemo({
           <EmptyState art="inbox" title={t("designSystemSampleInboxEmpty")} />
         )
       }
-      renderItem={(request) => (
-        <SplitViewItem
-          title={request.title}
-          status={status(request)}
-          meta={request.author}
-          time={ago.format(-request.minutesAgo, "minute")}
-        />
-      )}
+      renderItem={(request) => <RequestItem request={request} status={status(request)} />}
       renderDetail={(request) => (
         <div className="space-y-(--page-section-gap)">
-          <SplitViewHeader
-            headingLevel={3}
-            title={request.title}
-            facts={
-              <KeyFacts>
-                <span key="author">{request.author}</span>
-                <span key="topic">{request.topic}</span>
-                <span key="age" className="tabular-nums">
-                  {ago.format(-request.minutesAgo, "minute")}
-                </span>
-              </KeyFacts>
-            }
-            actions={actions(request, () => held.hold(request))}
-          />
+          <RequestHeader request={request} actions={actions(request, () => held.hold(request))} />
           <p className="max-w-prose text-sm text-pretty">{request.body}</p>
         </div>
       )}

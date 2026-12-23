@@ -312,6 +312,7 @@ function AskedSheet({
   ];
   return (
     <DataTable
+      label={t("attendanceTab")}
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}

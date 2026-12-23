@@ -9,6 +9,7 @@ import { PersonSimpleWalkIcon } from "@phosphor-icons/react/dist/csr/PersonSimpl
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -16,17 +17,23 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Markdown } from "@/components/common/markdown";
 import { Modal } from "@/components/common/modal";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PersonCell } from "@/components/common/person-cell";
-import { SplitView, SplitViewItem } from "@/components/common/split-view";
+import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useHeldList } from "@/hooks/use-held-list";
+import { useSplitItem } from "@/hooks/use-split-item";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type HelpRequest, REQUEST_STATUS } from "@/lib/help-desk";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -38,12 +45,12 @@ const STATUS_ICON = {
   resolved: CheckCircleIcon,
   cancelled: XCircleIcon,
 };
-const STATUS_COLOR = {
-  open: "text-warning",
-  claimed: "text-success",
-  resolved: "text-muted-foreground",
-  cancelled: "text-muted-foreground",
-};
+const STATUS_TONE = {
+  open: "warning",
+  claimed: "success",
+  resolved: "neutral",
+  cancelled: "neutral",
+} as const;
 
 function requestFor(request: HelpRequest, t: Translate) {
   return request.requester?.displayName ?? t("helpDeskRemovedAccount");
@@ -114,7 +121,7 @@ export function RequestStatus({ request }: { request: HelpRequest }) {
   const { t } = useLocale();
   const Icon = STATUS_ICON[request.status];
   return (
-    <StatusBadge icon={<Icon aria-hidden="true" className={STATUS_COLOR[request.status]} />}>
+    <StatusBadge tone={STATUS_TONE[request.status]} icon={<Icon aria-hidden="true" />}>
       {t(REQUEST_STATUS[request.status])}
     </StatusBadge>
   );
@@ -221,12 +228,20 @@ export function RequestTable({
     setChallenges([]);
     setHandledBy("all");
   };
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useSplitItem();
   const held = useHeldList(rows, (request) => request.id, {
     scope: JSON.stringify([needle, statuses, challenges, handledBy]),
     source: requests,
     reading: selectedKey,
   });
+  const requestLink = (request: HelpRequest) => (
+    <Link
+      href={requestHref(request)}
+      className="hover:text-foreground type-meta underline-offset-4 hover:underline"
+    >
+      {t("helpDeskOpenRequestPage")}
+    </Link>
+  );
   // H65: queue order, oldest first.
   return (
     <SplitView
@@ -282,19 +297,14 @@ export function RequestTable({
       )}
       renderDetail={(request) => (
         <div className="space-y-(--page-section-gap)">
-          <div className="space-y-1">
-            {audience === "helper" && (
-              <h2 className="type-section-title wrap-anywhere">
-                {request.requester?.displayName ?? t("helpDeskRemovedAccount")}
-              </h2>
-            )}
-            <Link
-              href={requestHref(request)}
-              className="hover:text-foreground type-meta underline-offset-4 hover:underline"
-            >
-              {t("helpDeskOpenRequestPage")}
-            </Link>
-          </div>
+          {audience === "helper" ? (
+            <SplitViewHeader
+              title={request.requester?.displayName ?? t("helpDeskRemovedAccount")}
+              facts={requestLink(request)}
+            />
+          ) : (
+            requestLink(request)
+          )}
           <RequestDetail
             request={request}
             reload={reload}
@@ -320,11 +330,13 @@ export function RequestDetail({
 }) {
   const { t, language } = useLocale();
   const [pending, setPending] = useState(false);
+  const [acting, setActing] = useState<"release" | "resolve" | "cancel" | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function act(action: "release" | "resolve" | "cancel") {
     setPending(true);
+    setActing(action);
     setError(null);
     try {
       await api.post(`/api/helpdesk/requests/${request.id}/${action}`);
@@ -333,9 +345,24 @@ export function RequestDetail({
       setError(apiErrorText(err, t, t("helpDeskActionError")));
     } finally {
       setPending(false);
+      setActing(null);
       reload();
     }
   }
+  const { canRelease, canEdit, canCancel } = request.viewer;
+  const secondary = [
+    ...(canRelease
+      ? [{ id: "release", label: "helpDeskRelease", run: () => void act("release") } as const]
+      : []),
+    ...(canEdit
+      ? [{ id: "edit", label: "helpDeskEdit", run: () => setEditing(true) } as const]
+      : []),
+    ...(canCancel
+      ? [{ id: "cancel", label: "helpDeskCancel", run: () => setConfirmCancel(true) } as const]
+      : []),
+  ];
+  const visible = secondary.slice(0, secondary.length > 2 ? 1 : 2);
+  const inMenu = secondary.slice(visible.length);
   const meeting = meetingText(request, t);
   const helper = request.claim?.helper;
   const helperHref = `/help-desk/helpers/${helper?.userId}${source ? `?request=${request.id}&from=${encodeURIComponent(source)}` : ""}`;
@@ -435,31 +462,44 @@ export function RequestDetail({
           </div>
         ))}
       </dl>
-      <div className="flex flex-wrap justify-end gap-2">
-        {request.viewer.canEdit ? (
-          <Button variant="outline" disabled={pending} onClick={() => setEditing(true)}>
-            {t("helpDeskEdit")}
-          </Button>
-        ) : null}
-        {request.viewer.canRelease ? (
-          <Button variant="outline" disabled={pending} onClick={() => void act("release")}>
-            {t("helpDeskRelease")}
-          </Button>
-        ) : null}
-        {request.viewer.canCancel ? (
-          <Button variant="outline" disabled={pending} onClick={() => setConfirmCancel(true)}>
-            {t("helpDeskCancel")}
-          </Button>
-        ) : null}
+      <ActionGroup>
         {request.viewer.canResolve ? (
-          <Button disabled={pending} loading={pending} onClick={() => void act("resolve")}>
+          <Button
+            disabled={pending}
+            loading={acting === "resolve"}
+            onClick={() => void act("resolve")}
+          >
             {t("helpDeskResolve")}
           </Button>
         ) : null}
         {request.viewer.canClaim ? (
           <ClaimAction request={request} reload={reload} onClaimed={onClaimed} />
         ) : null}
-      </div>
+        {visible.map((action) => (
+          <Button
+            key={action.id}
+            variant="outline"
+            disabled={pending}
+            loading={acting === action.id}
+            onClick={action.run}
+          >
+            {t(action.label)}
+          </Button>
+        ))}
+        {inMenu.length > 0 ? (
+          <MoreMenu disabled={pending}>
+            {inMenu.map((action) => (
+              <DropdownMenuItem
+                key={action.id}
+                variant={action.id === "cancel" ? "destructive" : "default"}
+                onSelect={action.run}
+              >
+                {t(action.label)}
+              </DropdownMenuItem>
+            ))}
+          </MoreMenu>
+        ) : null}
+      </ActionGroup>
       {error ? <ContextualError message={error} /> : null}
       <RequestEditor
         open={editing}
@@ -475,8 +515,9 @@ export function RequestDetail({
         onOpenChange={setConfirmCancel}
         title={t("helpDeskCancelQuestion")}
         description={t("helpDeskCancelConsequence")}
-        cancelLabel={t("keepEditing")}
+        cancelLabel={t("helpDeskKeepRequest")}
         confirmLabel={t("helpDeskCancel")}
+        destructive
         pending={pending}
         onConfirm={() => void act("cancel")}
       />
@@ -499,6 +540,7 @@ export function ClaimAction({
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<MeetingMode>("on_my_way");
   const [location, setLocation] = useState("");
+  const [locationMissing, setLocationMissing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function claim() {
@@ -529,16 +571,32 @@ export function ClaimAction({
       <Button onClick={() => setOpen(true)}>{t("helpDeskClaim")}</Button>
       <Modal
         open={open}
-        onOpenChange={(next) => {
-          if (!pending) setOpen(next);
-        }}
+        pending={pending}
+        onOpenChange={setOpen}
         size="sm"
         title={t("helpDeskClaim")}
+        footer={
+          <>
+            <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <SubmitButton form={id} pending={pending}>
+              {t("helpDeskClaim")}
+            </SubmitButton>
+          </>
+        }
       >
         <form
+          id={id}
+          noValidate
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (mode === "meet_at" && !location.trim()) {
+              setLocationMissing(true);
+              focusFirstInvalid(event.currentTarget);
+              return;
+            }
             void claim();
           }}
         >
@@ -558,26 +616,28 @@ export function ClaimAction({
             </RadioGroup>
             {mode === "meet_at" ? (
               <div className="space-y-2 pt-2">
-                <Label htmlFor={`${id}-destination`}>{t("helpDeskDestination")}</Label>
+                <Label htmlFor={`${id}-destination`} required>
+                  {t("helpDeskDestination")}
+                </Label>
                 <Input
                   id={`${id}-destination`}
                   required
                   maxLength={120}
                   value={location}
-                  onChange={(event) => setLocation(event.target.value)}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    setLocationMissing(false);
+                  }}
+                  aria-invalid={locationMissing}
+                  aria-describedby={locationMissing ? `${id}-destination-error` : undefined}
                 />
+                {locationMissing && (
+                  <FieldError id={`${id}-destination-error`}>{t("fieldRequired")}</FieldError>
+                )}
               </div>
             ) : null}
           </fieldset>
           {error ? <ContextualError message={error} /> : null}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="submit" loading={pending}>
-              {t("helpDeskClaim")}
-            </Button>
-          </div>
         </form>
       </Modal>
       {error && !open ? <ContextualError message={error} /> : null}

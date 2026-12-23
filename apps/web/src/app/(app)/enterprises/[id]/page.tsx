@@ -176,7 +176,7 @@ function EnterpriseRecord({
   enterprise: Enterprise;
   canManage: boolean;
   stale: boolean;
-  refetch: () => void;
+  refetch: () => Promise<unknown>;
   setDialog: (kind: EnterpriseDialogKind | null) => void;
   embedded: boolean;
   backHref?: string;

@@ -4,6 +4,8 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupReactRoot } from "@/test/react-root";
 import { ColourPage } from "./colour-page";
+import { contrastOf } from "./contrast";
+import { COLOUR_USES, colourGroups, readTheme } from "./theme-colours";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 
@@ -30,6 +32,20 @@ describe("colour page (H72)", () => {
     expect(usable.length).toBeGreaterThan(20);
     expect(usable.filter((name) => !shown.includes(name))).toEqual([]);
     expect(shown).not.toContain("--motion-fast");
+  });
+
+  it("says what every colour is for", () => {
+    sheet.textContent = read("styles/theme.css");
+    const silent = colourGroups(readTheme(document.styleSheets)).flatMap((group) =>
+      group.use ? [] : group.tokens.map(({ name }) => name).filter((name) => !COLOUR_USES[name]),
+    );
+    expect(silent).toEqual([]);
+  });
+
+  it("measures contrast as WCAG does", () => {
+    expect(contrastOf("#000000, #ffffff")).toBeCloseTo(21, 5);
+    expect(contrastOf("#ffffff, #767676")).toBeCloseTo(4.54, 2);
+    expect(contrastOf("#ffffff, ")).toBe(1);
   });
 
   it("shows a new token with no other edit, and the token it comes from", () => {

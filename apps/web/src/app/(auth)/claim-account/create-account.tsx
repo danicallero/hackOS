@@ -11,10 +11,10 @@ import { AuthCard, AuthCardFooter, AuthFooter, OrDivider } from "@/components/au
 import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { StepBack, useFormSteps } from "@/components/auth/form-steps";
-import { SubmitButton } from "@/components/common/submit-button";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { NO_SHIRT_SIZE, ShirtSizeField } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { signIn } from "@/lib/auth-client";
@@ -178,14 +178,13 @@ export function CreateAccount({
   if (done) {
     return (
       <AuthCard title={t("accountCreated")} headingRef={confirmationHeading}>
-        <SubmitButton
-          onClick={() =>
-            // H9/H10/#188: login honors `next`.
-            router.push(withReturnPath("/login", destinationForKind(lookup.kind)))
-          }
+        {/* H9/H10/#188: login honors `next`. */}
+        <LinkButton
+          className="w-full"
+          href={withReturnPath("/login", destinationForKind(lookup.kind))}
         >
           {t("signIn")}
-        </SubmitButton>
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -200,18 +199,17 @@ export function CreateAccount({
   return (
     <AuthCard
       key={step}
-      title={t(STEP_TITLES[step])}
+      title={
+        steps.first && lookup.enterpriseName
+          ? t("inviteJoinEnterprise", { enterprise: lookup.enterpriseName })
+          : t(STEP_TITLES[step])
+      }
       header={
         <>
           {steps.progress}
-          {steps.first && lookup.reusable && (
+          {steps.first && (
             <p className="text-muted-foreground text-pretty text-sm">
-              {t("reusableInviteRole", { role: t(role) })}
-            </p>
-          )}
-          {steps.first && lookup.enterpriseName && (
-            <p className="text-muted-foreground text-pretty text-sm">
-              {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
+              {t("inviteCreateAs", { role: lookup.roleNames.join(", ") || t(role) })}
             </p>
           )}
         </>
@@ -222,7 +220,7 @@ export function CreateAccount({
         ) : signedIn ? (
           <AuthFooter className="text-muted-foreground items-stretch gap-3 text-sm">
             <OrDivider />
-            <Button variant="link" onClick={onLinkInstead}>
+            <Button variant="outline" className="w-full" onClick={onLinkInstead}>
               {t("addToThisAccount")}
             </Button>
           </AuthFooter>

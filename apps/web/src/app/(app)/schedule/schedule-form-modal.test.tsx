@@ -116,7 +116,7 @@ async function render(
   });
 }
 
-const audienceSwitch = () => document.querySelector<HTMLButtonElement>("#live-activity-audience");
+const audienceSwitch = () => document.querySelector<HTMLInputElement>("#live-activity-audience");
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -148,8 +148,8 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
     const user = userEvent.setup();
     await render({ ...base, audiences: ["role:5"] });
     const toggle = audienceSwitch();
-    expect(toggle?.getAttribute("aria-checked")).toBe("false");
-    await act(async () => user.click(toggle as HTMLButtonElement));
+    expect(toggle?.checked).toBe(false);
+    await act(async () => user.click(toggle as HTMLInputElement));
     const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledWith(
@@ -315,24 +315,20 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     const user = userEvent.setup();
     rsvpMocks.save.mockReset().mockResolvedValue({});
     await render(base, 3);
-    const enabled = document.querySelector<HTMLButtonElement>(
-      'button[role="switch"][id$="-enabled"]',
+    const enabled = document.querySelector<HTMLInputElement>(
+      '#schedule-view-attendance input[id$="-enabled"]',
     );
-    await act(async () => user.click(enabled as HTMLButtonElement));
+    await act(async () => user.click(enabled as HTMLInputElement));
     const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(document.querySelector("#schedule-view-attendance")?.hasAttribute("hidden")).toBe(false);
     await act(async () =>
       user.click(
-        document.querySelector(
-          '#schedule-view-attendance button:not([role="switch"])[id$="-audience"]',
-        ) as Element,
+        document.querySelector('#schedule-view-attendance button[id$="-audience"]') as Element,
       ),
     );
-    const confirm = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "confirm",
-    );
+    const confirm = [...document.querySelectorAll("button")].find((b) => b.textContent === "done");
     await act(async () => user.click(confirm as HTMLButtonElement));
     const again = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
     await act(async () => user.click(again as HTMLButtonElement));
@@ -536,7 +532,7 @@ describe("ScheduleFormModal grouped rows", () => {
     await render(base);
     await click(row("attendance"));
     await click(element("#schedule-rsvp-enabled"));
-    await click(button("confirm"));
+    await click(button("done"));
     await click(button("save"));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(viewHidden("attendance")).toBe(false);

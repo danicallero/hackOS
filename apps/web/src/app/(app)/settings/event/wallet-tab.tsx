@@ -16,7 +16,6 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { SwitchRow } from "@/components/common/form-rows";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -391,7 +390,6 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
           ? t("walletInvalidOptions")
           : apiErrorText(err, t, t("couldNotSaveEventSettings")),
       );
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastWalletSettings"));
     } finally {
       setSubmitting(false);
     }
@@ -418,6 +416,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       />
       <TabsContent value="fields" forceMount hidden={view !== "fields"}>
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void handleSave();
@@ -456,7 +455,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
               <Collapsible>
                 <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
+                  <Button type="button" variant="outline">
                     <CaretDownIcon aria-hidden="true" className="size-4" />
                     {t("walletAdvancedFieldsToggle")}
                   </Button>
@@ -508,13 +507,14 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       <WalletRuntimeEditor
         key={runtimeKey}
         onSave={() => void handleSave()}
+        onInvalid={() => changeView("appearance")}
         registerSave={registerSave}
         onDirtyChange={setRuntimeDirty}
         pending={submitting}
         view={view}
       />
-      {saveError && <ContextualError message={saveError} onRetry={() => void handleSave()} />}
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void handleSave();
@@ -523,7 +523,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         <ContextualSaveBar
           dirty={dirty || runtimeDirty}
           pending={submitting}
+          error={saveError}
           onDiscard={() => {
+            setSaveError(null);
             applyFromConfig(config);
             setRuntimeDirty(false);
             setRuntimeKey((key) => key + 1);

@@ -3,15 +3,15 @@
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsInSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsInSimple";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -98,16 +98,15 @@ export function ApplicationFileViewer({
         <div className="flex shrink-0 items-center gap-1">
           {file.href && (
             <>
-              <a
+              <LinkIconButton
                 href={file.href}
-                target="_blank"
-                rel="noreferrer"
-                className={overlayIconButtonClass}
-                aria-label={t("viewFileLabel")}
-                title={t("viewFileLabel")}
+                newTab
+                variant="ghost"
+                className="text-muted-foreground"
+                label={t("viewFileLabel")}
               >
                 <ArrowSquareOutIcon aria-hidden="true" />
-              </a>
+              </LinkIconButton>
               <IconButton
                 type="button"
                 variant="ghost"
@@ -134,7 +133,7 @@ export function ApplicationFileViewer({
                 side: t(nextSide === "left" ? "leftSide" : "rightSide"),
               })}
             >
-              <DotsSixVerticalIcon aria-hidden="true" />
+              <ArrowsLeftRightIcon aria-hidden="true" />
             </IconButton>
           )}
           {files.length > 1 && (

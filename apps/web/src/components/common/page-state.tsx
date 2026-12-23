@@ -1,11 +1,11 @@
 "use client";
 
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { EmptyArtKind } from "@/components/common/empty-art";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
 import { StateColumn } from "@/components/common/state-column";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
 import { useLocale } from "@/lib/i18n";
 import { visibleNavGroups } from "@/lib/nav";
@@ -18,16 +18,15 @@ export function PageState({
   description,
   back,
   onRetry,
+  retrying,
   action,
   art = "warning",
   artVariant,
-}: {
+}: RetryProps & {
   title: string;
   description?: string;
   /** Overrides the parent derived from the route, e.g. the tab a record was opened from. */
   back?: { href: string; label: string };
-  /** Only when trying again can change the outcome. */
-  onRetry?: () => void;
   action?: React.ReactNode;
   art?: EmptyArtKind;
   artVariant?: number;
@@ -50,18 +49,16 @@ export function PageState({
         : { href: home, label: null });
   return (
     <StateColumn art={art} artVariant={artVariant} title={title} description={description}>
-      {onRetry && (
-        <Button type="button" onClick={onRetry}>
-          {t("retry")}
-        </Button>
-      )}
+      {onRetry && <RetryButton variant="default" onRetry={onRetry} retrying={retrying} />}
       {parent && (
-        <Button asChild variant={onRetry || action ? "outline" : "default"}>
-          <Link href={parent.href} data-back-link="">
-            <ArrowLeftIcon aria-hidden="true" />
-            {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
-          </Link>
-        </Button>
+        <LinkButton
+          variant={onRetry || action ? "outline" : "default"}
+          href={parent.href}
+          data-back-link=""
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
+        </LinkButton>
       )}
       {action}
     </StateColumn>

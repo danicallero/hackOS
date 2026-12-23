@@ -14,7 +14,7 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 import { OptionBox, optionRow, optionRowFocus } from "@/components/ui/option-row"
-import { floatingLayer } from "@/components/ui/surface"
+import { floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 function DropdownMenu({
   modal,
@@ -74,6 +74,7 @@ const DropdownMenuTrigger = React.forwardRef<
 function DropdownMenuContent({
   className,
   sideOffset = 4,
+  collisionPadding = WINDOW_MARGIN,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const { container } = useOverlayPortalContext() ?? {}
@@ -83,6 +84,7 @@ function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
           "max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) min-w-32 overflow-x-hidden overflow-y-auto p-1",
@@ -259,6 +261,7 @@ function DropdownMenuSubTrigger({
 
 function DropdownMenuSubContent({
   className,
+  collisionPadding = WINDOW_MARGIN,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   const { container } = useOverlayPortalContext() ?? {}
@@ -267,6 +270,7 @@ function DropdownMenuSubContent({
     <DropdownMenuPortal container={container ?? undefined}>
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
+        collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
           "min-w-32 overflow-hidden p-1",

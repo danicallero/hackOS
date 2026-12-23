@@ -8,10 +8,13 @@ import { Code, useComputedValue } from "./doc-kit";
 /** The guides speak in pixels and milliseconds; the stylesheet in rem and seconds. */
 const readable = (value: string) =>
   value
-    .replace(/(\d*\.?\d+)rem\b/g, (_, rem) => `${Number(rem) * 16} px`)
+    .replace(
+      /(?<![\w.])(\d{1,4}(?:\.\d{1,8})?|\.\d{1,8})rem\b/g,
+      (_, rem) => `${Number(rem) * 16} px`,
+    )
     .replace(/(\d)px\b/g, "$1 px")
     .replace(
-      /(?<![\w.])(\d*\.?\d+)s\b/g,
+      /(?<![\w.])(\d{1,4}(?:\.\d{1,8})?|\.\d{1,8})s\b/g,
       (_, seconds) => `${Math.round(Number(seconds) * 1000)} ms`,
     )
     .replace(/(\d)ms\b/g, "$1 ms");

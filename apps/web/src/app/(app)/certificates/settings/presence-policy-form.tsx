@@ -31,7 +31,7 @@ function fromConfig(cfg: EventConfig): Values {
 
 export function PresencePolicyForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { form, save, discard, ready } = useConfigForm<Values>({
+  const { form, save, saveError, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: { presenceCertaintyWindowMinutes: 720 },
     fromConfig,
@@ -55,12 +55,14 @@ export function PresencePolicyForm({ onDirtyChange }: { onDirtyChange: (dirty: b
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
       dirty={formState.isDirty}
+      error={saveError}
       onDiscard={discard}
     >
       <RowGroup>
         <FieldRow
           id="presence-certainty-window"
           label={t("certaintyWindow")}
+          required
           hint={t("certaintyWindowDesc")}
           error={formState.errors.presenceCertaintyWindowMinutes?.message}
         >

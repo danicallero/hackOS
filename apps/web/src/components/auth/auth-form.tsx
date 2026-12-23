@@ -28,7 +28,7 @@ export function AuthForm<T extends FieldValues>({
   const { t } = useLocale();
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         {children}
         <AuthFormError
           message={(form.formState.errors.root as { message?: string } | undefined)?.message}

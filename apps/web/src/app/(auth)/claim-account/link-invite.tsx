@@ -6,8 +6,11 @@ import { useState } from "react";
 import { AuthCard, OrDivider } from "@/components/auth/auth-card";
 import { AuthFormError } from "@/components/auth/auth-fields";
 import { SubmitButton } from "@/components/common/submit-button";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { NO_SHIRT_SIZE, ShirtSizeSelect } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Label } from "@/components/ui/label";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
@@ -47,6 +50,7 @@ export function LinkInvite({
   const [shirtSize, setShirtSize] = useState(NO_SHIRT_SIZE);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [sizeMissing, setSizeMissing] = useState(false);
 
   const boundEmail = lookup.reusable ? null : lookup.email;
   const wrongAccount = boundEmail !== null && boundEmail.toLowerCase() !== me.email.toLowerCase();
@@ -75,8 +79,13 @@ export function LinkInvite({
       () => t("couldNotSignOut"),
     );
 
-  const linkAccount = () =>
-    run(
+  const linkAccount = () => {
+    if (needsShirtSize && shirtSize === NO_SHIRT_SIZE) {
+      setSizeMissing(true);
+      document.getElementById("link-shirt-size")?.focus();
+      return;
+    }
+    return run(
       async () => {
         const { enterpriseId } = await api.post<{ enterpriseId: number | null }>(
           "/api/invites/link-account",
@@ -94,38 +103,55 @@ export function LinkInvite({
       },
       (err) => (err instanceof ApiError ? linkErrorText(err, t) : t("couldNotLinkAccount")),
     );
+  };
 
   return (
     <AuthCard
-      title={t("inviteOpenedAs", { name })}
-      header={<p className="text-muted-foreground text-sm break-all">{me.email}</p>}
+      title={
+        wrongAccount
+          ? t("inviteOtherAccount")
+          : lookup.enterpriseName
+            ? t("inviteJoinEnterprise", { enterprise: lookup.enterpriseName })
+            : t("inviteAcceptTitle")
+      }
+      description={
+        wrongAccount
+          ? t("inviteForOtherEmail", { email: boundEmail })
+          : lookup.roleNames.length > 0 &&
+            t("inviteLinkAddsRoles", { roles: lookup.roleNames.join(", ") })
+      }
       contentClassName="space-y-(--page-section-gap)"
     >
-      {wrongAccount ? (
-        <p className="text-sm">{t("inviteForOtherEmail", { email: boundEmail })}</p>
-      ) : (
-        <ul className="space-y-1 text-sm">
-          {lookup.enterpriseName && (
-            <li>{t("inviteLinkAddsEnterprise", { enterprise: lookup.enterpriseName })}</li>
-          )}
-          {lookup.roleNames.length > 0 && (
-            <li>{t("inviteLinkAddsRoles", { roles: lookup.roleNames.join(", ") })}</li>
-          )}
-        </ul>
-      )}
+      <div className="bg-background flex items-center gap-3 rounded-control border p-3">
+        <UserAvatar userId={me.id} decorative name={name} image={me.image} className="size-10" />
+        <div className="min-w-0">
+          <p className="truncate type-label">{name}</p>
+          {name !== me.email && <p className="type-meta break-all">{me.email}</p>}
+        </div>
+      </div>
       {!wrongAccount && needsShirtSize && (
         <div className="space-y-2">
-          <label htmlFor="link-shirt-size" className="type-label">
+          <Label htmlFor="link-shirt-size" required>
             {t("shirtSize")}
-          </label>
-          <ShirtSizeSelect id="link-shirt-size" value={shirtSize} onValueChange={setShirtSize} />
+          </Label>
+          <ShirtSizeSelect
+            id="link-shirt-size"
+            value={shirtSize}
+            onValueChange={(size) => {
+              setShirtSize(size);
+              setSizeMissing(false);
+            }}
+            aria-required
+            aria-invalid={sizeMissing}
+            aria-describedby={sizeMissing ? "link-shirt-size-error" : undefined}
+          />
+          {sizeMissing && <FieldError id="link-shirt-size-error">{t("fieldRequired")}</FieldError>}
         </div>
       )}
       <AuthFormError message={error} />
       <SubmitButton
         className="w-full"
         pending={pending}
-        disabled={!wrongAccount && needsShirtSize && shirtSize === NO_SHIRT_SIZE}
         onClick={wrongAccount ? signOutToInvitedAccount : linkAccount}
       >
         {wrongAccount ? t("signOutAndSignIn") : t("addToThisAccount")}

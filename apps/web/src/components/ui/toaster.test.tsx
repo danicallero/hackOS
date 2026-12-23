@@ -1,7 +1,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { toast } from "@/lib/toast";
+import { ApiError } from "@/lib/api";
+import { showErrorToast, toast } from "@/lib/toast";
+import { Dialog, DialogContent, DialogTitle } from "./dialog";
 import { Toaster } from "./sileo";
 
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
@@ -53,4 +55,94 @@ it("tells the caller when a toast times out", async () => {
   const onClose = vi.fn();
   await act(async () => void toast.success("Saved", { duration: 50, onClose }));
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+});
+
+const undoKey = (target: EventTarget = document.body) =>
+  act(async () => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "z",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+  });
+
+it("runs Undo with the shortcut, and not while the person types", async () => {
+  const undo = vi.fn();
+  await act(async () => void toast.success("Moved", { undo }));
+  const field = host.appendChild(document.createElement("input"));
+  await undoKey(field);
+  expect(undo).not.toHaveBeenCalled();
+  await undoKey();
+  await undoKey();
+  expect(undo).toHaveBeenCalledTimes(1);
+});
+
+it("runs Undo with a dialog open", async () => {
+  const undo = vi.fn();
+  await act(async () =>
+    root.render(
+      <>
+        <Toaster position="top-right" />
+        <Dialog open>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Rename</DialogTitle>
+            <button type="button">Inside</button>
+          </DialogContent>
+        </Dialog>
+      </>,
+    ),
+  );
+  await act(async () => void toast.success("Moved", { undo }));
+  const inside = [...document.querySelectorAll("button")].find(
+    (node) => node.textContent === "Inside",
+  );
+  await undoKey(inside);
+  expect(undo).toHaveBeenCalledTimes(1);
+});
+
+const shownToasts = () =>
+  host.querySelectorAll<HTMLElement>('[data-sileo-toast]:not([data-exiting="true"])');
+
+it("retries inside the same toast, from the error to its result", async () => {
+  const outcomes = [new ApiError(503, "UNAVAILABLE", ""), null];
+  const settle: (() => void)[] = [];
+  const run = vi.fn(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const outcome = outcomes.shift();
+        settle.push(() => (outcome ? reject(outcome) : resolve()));
+      }),
+  );
+  await act(
+    async () =>
+      void showErrorToast(new ApiError(503, "UNAVAILABLE", ""), "Could not load reviews", {
+        retry: { run, loading: "Loading reviews", success: "Reviews loaded" },
+      }),
+  );
+  const retry = () => shownToasts()[0]?.querySelector<HTMLElement>("[data-sileo-button]");
+  for (const expected of ["Could not load reviews", "Reviews loaded"]) {
+    await vi.waitFor(() => expect(retry()).toBeTruthy());
+    await act(async () => retry()?.click());
+    expect(shownToasts()).toHaveLength(1);
+    await vi.waitFor(() => expect(shownToasts()[0]?.textContent).toContain("Loading reviews"));
+    await act(async () => settle.shift()?.());
+    await vi.waitFor(() => expect(shownToasts()[0]?.textContent).toContain(expected));
+    expect(shownToasts()).toHaveLength(1);
+  }
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("offers no Retry for a failure that would only repeat (R038)", async () => {
+  await act(
+    async () =>
+      void showErrorToast(new ApiError(403, "FORBIDDEN", ""), "Could not load reviews", {
+        retry: { run: async () => {}, loading: "Loading", success: "Loaded" },
+      }),
+  );
+  await vi.waitFor(() => expect(shownToasts()).toHaveLength(1));
+  expect(host.querySelector("[data-sileo-button]")).toBeNull();
 });

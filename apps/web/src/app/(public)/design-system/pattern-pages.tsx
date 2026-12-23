@@ -9,6 +9,7 @@ import { AuthSpecimen } from "./auth-specimen";
 import { entryName } from "./doc-kit";
 import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
 import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
+import { MessagesSpecimen } from "./messages-page";
 import { PlannerSpecimen } from "./planner-specimen";
 import { RecordSpecimen, SettingsSpecimen } from "./record-specimens";
 import { designSystemHref } from "./samples";
@@ -64,7 +65,7 @@ export const PATTERNS: Record<string, Pattern> = {
     Specimen: SettingsSpecimen,
     uses: [
       "page-header",
-      "settings-layout",
+      "annotated-section",
       "form-rows",
       "datetime-input",
       "contextual-save-bar",
@@ -91,6 +92,12 @@ export const PATTERNS: Record<string, Pattern> = {
     Specimen: AuthSpecimen,
     uses: ["auth-card", "auth-fields", "form-steps"],
   },
+  messages: {
+    purpose: "designSystemUseMessages",
+    Specimen: MessagesSpecimen,
+    // Its table already links every component.
+    uses: [],
+  },
 };
 
 function PatternPage({ Specimen, uses, width = "workspace" }: Pattern) {
@@ -100,18 +107,20 @@ function PatternPage({ Specimen, uses, width = "workspace" }: Pattern) {
       <PageLayout width={width}>
         <Specimen />
       </PageLayout>
-      <nav aria-label={t("designSystemComponentsUsed")} className="mt-10 border-t pt-4">
-        <p className="type-label">{t("designSystemComponentsUsed")}</p>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {DESIGN_SYSTEM_ENTRIES.filter((entry) => uses.includes(entry.id)).map((entry) => (
-            <li key={entry.id}>
-              <Link href={designSystemHref(entry.id)} className="underline underline-offset-4">
-                {entryName(entry, t)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {uses.length > 0 && (
+        <nav aria-label={t("designSystemComponentsUsed")} className="mt-10 border-t pt-4">
+          <p className="type-label">{t("designSystemComponentsUsed")}</p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {DESIGN_SYSTEM_ENTRIES.filter((entry) => uses.includes(entry.id)).map((entry) => (
+              <li key={entry.id}>
+                <Link href={designSystemHref(entry.id)} className="underline underline-offset-4">
+                  {entryName(entry, t)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </>
   );
 }

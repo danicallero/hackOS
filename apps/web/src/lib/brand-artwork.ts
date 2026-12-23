@@ -1,4 +1,9 @@
-import { EMILIA_ART, EMILIA_STANDING, type MascotArtKind } from "@hackos/shared/mascot-art";
+import {
+  EMILIA_ART,
+  EMILIA_FRIENDS,
+  EMILIA_STANDING,
+  type MascotArtKind,
+} from "@hackos/shared/mascot-art";
 
 /**
  * A deployment rebrands by pointing these at its own files under `public/`, or sets
@@ -7,12 +12,15 @@ import { EMILIA_ART, EMILIA_STANDING, type MascotArtKind } from "@hackos/shared/
 export interface BrandArtwork {
   /** Walks on the auth footer's line, in the empty-state set's style. */
   mascot: typeof EMILIA_STANDING;
+  /** Stand still at the other end of that line. */
+  mascotFriends: typeof EMILIA_FRIENDS;
   /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
   emptyArt: Record<MascotArtKind, readonly string[]>;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
   mascot: EMILIA_STANDING,
+  mascotFriends: EMILIA_FRIENDS,
   emptyArt: EMILIA_ART,
 };
 

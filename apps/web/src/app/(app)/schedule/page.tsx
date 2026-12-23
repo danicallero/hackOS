@@ -90,7 +90,7 @@ export default function SchedulePage() {
   if (!current) {
     // H68
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("schedule"));
-    return <AccessDenied ask={t("workspaceProgramme")} />;
+    return <AccessDenied ask={t("scheduleAccessDeniedDesc")} />;
   }
   const nav = (
     <ObjectViewsNav views={PROGRAMME_VIEWS} current={current.id} label={t("programmeViews")} />
@@ -118,6 +118,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   const [deletingItem, setDeletingItem] = useState<PublicScheduleItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<"shown" | "hidden" | null>(null);
   const [tableConfig, setTableConfig] = useScheduleTableConfig();
   const [audienceFilter, setAudienceFilter] = useState<Set<ScheduleAudience>>(new Set());
   const [everyoneFilter, setEveryoneFilter] = useState(false);
@@ -306,6 +307,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   async function bulkVisibility(visibility: "shown" | "hidden") {
     if (selectedIds.size === 0) return;
     setBusy(true);
+    setChanging(visibility);
     try {
       await logisticsApi.setScheduleVisibility([...selectedIds], visibility);
       toast.success(visibility === "shown" ? t("itemsShown") : t("itemsHidden"), {
@@ -319,6 +321,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
       );
     } finally {
       setBusy(false);
+      setChanging(null);
     }
   }
 
@@ -396,37 +399,36 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           }}
           filters={[...filters, sponsorshipFilter]}
           scrollFilterChips
+          selection={{
+            count: canEdit ? selectedIds.size : 0,
+            onClear: () => setSelectedIds(new Set()),
+            actions: (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => bulkVisibility("shown")}
+                  disabled={busy}
+                  loading={changing === "shown"}
+                >
+                  <EyeIcon aria-hidden="true" className="size-4" />
+                  {t("scheduleShowItems")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => bulkVisibility("hidden")}
+                  disabled={busy}
+                  loading={changing === "hidden"}
+                >
+                  <EyeSlashIcon aria-hidden="true" className="size-4" />
+                  {t("scheduleHideItems")}
+                </Button>
+                <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
+              </>
+            ),
+          }}
           actions={
-            (view === "list" || (canEdit && selectedIds.size > 0)) && (
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                {canEdit && selectedIds.size > 0 && (
-                  <>
-                    <span className="text-muted-foreground text-sm">
-                      {t("selectedCount", { count: selectedIds.size })}
-                    </span>
-                    <Button
-                      variant="outline"
-                      onClick={() => bulkVisibility("shown")}
-                      loading={busy}
-                    >
-                      <EyeIcon aria-hidden="true" className="size-4" />
-                      {t("show")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => bulkVisibility("hidden")}
-                      loading={busy}
-                    >
-                      <EyeSlashIcon aria-hidden="true" className="size-4" />
-                      {t("hide")}
-                    </Button>
-                    <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
-                  </>
-                )}
-                {view === "list" && (
-                  <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
-                )}
-              </div>
+            view === "list" && (
+              <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
             )
           }
         />
@@ -453,7 +455,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             {...sheetFrame(visibleColumns, columnWidths, canEdit ? 64 : 0)}
           >
             {error ? (
-              <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={load} />
+              <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => load()} />
             ) : items !== null && groups.length === 0 ? (
               <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
             ) : (

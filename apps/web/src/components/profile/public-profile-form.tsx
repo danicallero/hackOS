@@ -2,8 +2,9 @@
 import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { SwitchRow } from "@/components/common/form-rows";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -75,7 +76,7 @@ export interface PublicProfile {
 
 const HEADLINE_MAX = 80;
 const LOCATION_MAX = 60;
-const BIO_MAX = 500;
+export const BIO_MAX = 500;
 
 export function settingsFrom(profile: PublicProfile): Settings {
   return {
@@ -257,19 +258,16 @@ export function BioField({
   const id = useId();
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <Label htmlFor={id}>{t("publicProfileBio")}</Label>
-        <span className="type-meta tabular-nums" aria-hidden="true">
-          {value.length}/{BIO_MAX}
-        </span>
-      </div>
+      <Label htmlFor={id}>{t("publicProfileBio")}</Label>
       <Textarea
         id={id}
         rows={4}
-        maxLength={BIO_MAX}
+        aria-invalid={overLimit(value, BIO_MAX) || undefined}
+        aria-describedby={`${id}-count`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+      <CharacterCount id={`${id}-count`} value={value} max={BIO_MAX} />
     </div>
   );
 }
@@ -429,10 +427,10 @@ function LinksEditor({
                 )}
                 <IconButton
                   variant="ghost"
-                  label={t("publicProfileRemoveLink")}
+                  label={`${t("publicProfileRemoveLink")}: ${t(SOCIAL_LABEL[link.kind])}`}
                   onClick={() => onChange(links.filter((other) => other.id !== link.id))}
                 >
-                  <XIcon aria-hidden="true" className="size-4" />
+                  <TrashIcon aria-hidden="true" className="size-4" />
                 </IconButton>
               </li>
             );
@@ -538,8 +536,8 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
             name={entry.displayName}
             notFoundTitle={entry.cvUrl === OWN_CV_PATH ? t("noFileUploadedPeriod") : undefined}
             trigger={
-              <Button type="button" variant="link" className="-ml-3 text-foreground">
-                <FilePdfIcon aria-hidden="true" className="text-muted-foreground" />
+              <Button type="button" variant="outline">
+                <FilePdfIcon aria-hidden="true" />
                 {t("viewCv")}
               </Button>
             }

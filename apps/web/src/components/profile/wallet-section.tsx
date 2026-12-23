@@ -5,9 +5,10 @@ import { IdentificationCardIcon } from "@phosphor-icons/react/dist/csr/Identific
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { QrCode } from "@/components/common/qr-code";
+import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
+import { SkeletonRegion } from "@/components/common/skeletons";
 import { WalletButtons, type WalletPurpose } from "@/components/common/wallet-buttons";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
@@ -24,9 +25,12 @@ export function WalletSection() {
   }
   if (!ticket.data) {
     return (
-      <div className="flex justify-center py-12" role="status">
-        <Spinner className="size-6" />
-      </div>
+      <SkeletonRegion className="@container">
+        <div className="grid gap-(--space-within-section) @xl:grid-cols-2">
+          <SkeletonPass />
+          <SkeletonPass />
+        </div>
+      </SkeletonRegion>
     );
   }
   return (
@@ -34,6 +38,19 @@ export function WalletSection() {
       <div className="grid gap-(--space-within-section) @xl:grid-cols-2">
         <Pass purpose="ticket" icon={TicketIcon} value={ticket.data.ticketToken} />
         <Pass purpose="badge" icon={IdentificationCardIcon} value={ticket.data.badgeId} />
+      </div>
+    </div>
+  );
+}
+
+function SkeletonPass() {
+  return (
+    <div className="rounded-surface border bg-card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+      <div className="type-subheading">
+        <Skeleton className="h-[1lh] w-32" />
+      </div>
+      <div className="flex justify-center">
+        <SkeletonQrCode />
       </div>
     </div>
   );

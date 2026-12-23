@@ -1,8 +1,11 @@
 "use client";
 
+import { useId } from "react";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { DocSection, DoDont } from "./doc-kit";
@@ -41,9 +44,23 @@ export const PRINCIPLES: readonly Principle[] = [
     rules: ["dsPrincipleLists1", "dsPrincipleLists2"],
   },
   {
-    id: "access",
+    id: "permissions",
+    title: "dsPrinciplePermissionsTitle",
+    rules: ["dsPrinciplePermissions1", "dsPrinciplePermissions2"],
+  },
+  {
+    id: "accessibility",
     title: "dsPrincipleAccessTitle",
-    rules: ["dsPrincipleAccess1", "dsPrincipleAccess2", "dsPrincipleAccess3"],
+    rules: [
+      "dsPrincipleAccess1",
+      "dsPrincipleAccess2",
+      "dsPrincipleAccess3",
+      "dsPrincipleAccess4",
+      "dsPrincipleAccess5",
+      "dsPrincipleAccess6",
+      "dsPrincipleAccess7",
+      "dsPrincipleAccess8",
+    ],
   },
 ];
 
@@ -110,17 +127,39 @@ function FeedbackExamples() {
             text: "dsPrincipleFeedbackDo",
             demo: (
               <div className="h-28 w-full transform-gpu [--cookie-notice-inset:0px]">
-                <StaleDataNotice onRetry={() => {}} />
+                <StaleDataNotice onRetry={async () => {}} />
               </div>
             ),
           },
           dont: {
             text: "dsPrincipleFeedbackDont",
+            demo: <Alert variant="destructive">{t("designSystemSampleVague")}</Alert>,
+          },
+        },
+      ]}
+    />
+  );
+}
+
+function AccessibilityExamples() {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <DoDont
+      items={[
+        {
+          do: {
+            text: "dsPrincipleAccessDo",
             demo: (
-              <Alert variant="destructive" className="w-full">
-                <AlertTitle>{t("designSystemSampleVague")}</AlertTitle>
-              </Alert>
+              <div className="w-full space-y-2">
+                <Label htmlFor={id}>{t("email")}</Label>
+                <Input id={id} type="email" autoComplete="off" />
+              </div>
             ),
+          },
+          dont: {
+            text: "dsPrincipleAccessDont",
+            demo: <Input aria-label={t("email")} placeholder={t("email")} autoComplete="off" />,
           },
         },
       ]}
@@ -136,6 +175,7 @@ export function PrinciplesPage() {
           <Rules rules={principle.rules} />
           {principle.id === "layout" && <LayoutExamples />}
           {principle.id === "feedback" && <FeedbackExamples />}
+          {principle.id === "accessibility" && <AccessibilityExamples />}
         </DocSection>
       ))}
     </div>

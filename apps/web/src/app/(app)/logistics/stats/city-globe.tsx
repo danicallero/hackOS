@@ -175,6 +175,7 @@ export function CityGlobe({
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
   const view = useRef<{ center: Center; zoom: number }>({ center: [0, 20], zoom: MIN_ZOOM });
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const render = useRef<() => void>(() => undefined);
@@ -183,7 +184,7 @@ export function CityGlobe({
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
   useEffect(() => {
     let cancelled = false;
-    setLoadFailed(false);
+    setLoading(true);
     Promise.all([loadCityIndex(), registerWorld()]).then(
       ([index]) => {
         if (cancelled) return;
@@ -192,8 +193,14 @@ export function CityGlobe({
         setZoom(view.current.zoom);
         setPlaced(next);
         setReady(true);
+        setLoading(false);
+        setLoadFailed(false);
       },
-      () => !cancelled && setLoadFailed(true),
+      () => {
+        if (cancelled) return;
+        setLoading(false);
+        setLoadFailed(true);
+      },
     );
     return () => {
       cancelled = true;
@@ -284,7 +291,11 @@ export function CityGlobe({
   return (
     <div className="@container min-w-0">
       {loadFailed && (
-        <LoadFailure title={t("couldNotLoadStatistics")} onRetry={() => setAttempt((n) => n + 1)} />
+        <LoadFailure
+          title={t("couldNotLoadStatistics")}
+          onRetry={() => setAttempt((n) => n + 1)}
+          retrying={loading}
+        />
       )}
       <div className={loadFailed ? "hidden" : "relative min-w-0"}>
         <div
@@ -486,7 +497,7 @@ function readGlobePalette(host: HTMLDivElement): GlobePalette {
     ocean: color(dark ? "--background" : "--muted"),
     land: color(dark ? "--muted" : "--background"),
     border: color("--border"),
-    heat: [color("--chart-4"), color("--chart-3")],
+    heat: [color("--highlight"), color("--chart-3")],
     dot: color("--foreground"),
     surface: color("--popover"),
     foreground: color("--foreground"),

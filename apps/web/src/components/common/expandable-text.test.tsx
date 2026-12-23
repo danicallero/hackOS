@@ -29,7 +29,7 @@ it("cuts only text over the limit, so nothing is hidden without a way to open it
   expect(host.querySelector("p")?.className).not.toContain("line-clamp");
 
   act(() => root.render(<ExpandableText text={"a".repeat(241)} />));
-  const button = getByRole(host, "button", { name: "more", expanded: false });
+  const button = getByRole(host, "button", { name: "showMore", expanded: false });
   expect(host.querySelector("p")?.className).toContain("line-clamp-3");
   act(() => button.click());
   expect(getByRole(host, "button", { name: "showLess", expanded: true })).toBe(button);

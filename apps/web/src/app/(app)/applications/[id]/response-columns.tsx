@@ -32,10 +32,13 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
         </span>
       )}
       {rejectedBefore && (
-        <span className="inline-flex items-center gap-1 text-xs">
-          <ArrowCounterClockwiseIcon className="text-warning size-3.5" aria-hidden="true" />
+        <StatusBadge
+          tone="warning"
+          icon={<ArrowCounterClockwiseIcon aria-hidden="true" />}
+          className="text-xs"
+        >
           {t("rejectedBefore")}
-        </span>
+        </StatusBadge>
       )}
     </div>
   );

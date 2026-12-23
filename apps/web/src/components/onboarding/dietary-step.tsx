@@ -42,7 +42,9 @@ export function DietaryStep(props: StepProps) {
           <JourneyDock
             pending={props.pending}
             secondary={
-              me.dietaryLocked ? undefined : { label: t("change"), onClick: () => setEditing(true) }
+              me.dietaryLocked
+                ? undefined
+                : { label: t("onboardingDietaryChange"), onClick: () => setEditing(true) }
             }
             primary={{
               label: t("onboardingContinue"),

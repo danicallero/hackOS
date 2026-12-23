@@ -3,6 +3,7 @@
 import { shouldShowEditionSelector } from "@hackos/shared/editions";
 import { AndroidLogoIcon } from "@phosphor-icons/react/dist/csr/AndroidLogo";
 import { AppleLogoIcon } from "@phosphor-icons/react/dist/csr/AppleLogo";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
@@ -140,11 +141,15 @@ export function UserMenu({ className }: { className?: string }) {
             <DropdownMenuItem asChild>
               <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
                 <AppleLogoIcon aria-hidden="true" className="size-4" /> App Store
+                <ArrowSquareOutIcon aria-hidden="true" className="ml-auto size-4" />
+                <span className="sr-only">{t("opensInNewTab")}</span>
               </a>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
                 <AndroidLogoIcon aria-hidden="true" className="size-4" /> Google Play
+                <ArrowSquareOutIcon aria-hidden="true" className="ml-auto size-4" />
+                <span className="sr-only">{t("opensInNewTab")}</span>
               </a>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
@@ -207,7 +212,7 @@ export function UserMenu({ className }: { className?: string }) {
           </DropdownMenuSub>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
+        <DropdownMenuItem onClick={handleSignOut}>
           <SignOutIcon aria-hidden="true" className="size-4" /> {t("signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>

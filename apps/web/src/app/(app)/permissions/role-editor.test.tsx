@@ -337,7 +337,7 @@ describe("RoleEditor capabilities", () => {
     expect(text.indexOf("capabilityDescriptionTvControl")).toBeLessThan(
       text.indexOf("helpDeskTitle"),
     );
-    expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritAlso");
+    expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritedFrom");
     expect(text).not.toContain("Leads");
 
     act(() => root.unmount());

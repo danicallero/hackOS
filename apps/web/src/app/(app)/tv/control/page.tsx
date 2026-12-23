@@ -14,7 +14,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
@@ -277,11 +277,15 @@ export default function TvControlPage() {
             <LaneSection
               title={t("currentBroadcast")}
               action={
-                <IconButton asChild variant="ghost" size="icon-xs" label={t("openTvDisplay")}>
-                  <a href="/tv" target="_blank" rel="noreferrer">
-                    <EyeIcon aria-hidden="true" />
-                  </a>
-                </IconButton>
+                <LinkIconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  label={t("openTvDisplay")}
+                  href="/tv"
+                  newTab
+                >
+                  <EyeIcon aria-hidden="true" />
+                </LinkIconButton>
               }
             >
               <div className="pt-3">
@@ -289,7 +293,7 @@ export default function TvControlPage() {
                   <LoadFailure
                     title={t("couldNotLoadTvMode")}
                     error={loadError}
-                    onRetry={() => void load()}
+                    onRetry={() => load()}
                   />
                 ) : (
                   <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">

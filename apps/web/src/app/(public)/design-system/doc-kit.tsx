@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FieldRow, Row, RowGroup } from "@/components/common/form-rows";
+import { FieldRow, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StatusBadge } from "@/components/common/status-badge";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -23,9 +23,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DESIGN_SYSTEM_ENTRIES, type DesignSystemEntry } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { designSystemHref } from "./samples";
 
@@ -269,11 +271,7 @@ function PlaygroundControl({
 }) {
   const id = `playground-${row.name}`;
   if (typeof value === "boolean")
-    return (
-      <FieldRow id={id} label={row.name}>
-        <Switch id={id} checked={value} onCheckedChange={onChange} />
-      </FieldRow>
-    );
+    return <SwitchRow id={id} label={row.name} checked={value} onCheckedChange={onChange} />;
   if (!row.values)
     return (
       <FieldRow id={id} label={row.name}>
@@ -337,7 +335,7 @@ function Playground({
         ))}
       </RowGroup>
       <Button
-        variant="ghost"
+        variant="link"
         disabled={Object.keys(changed).length === 0}
         onClick={() => setChanged({})}
       >
@@ -350,6 +348,7 @@ function Playground({
 export function Preview({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
+      data-example
       className={cn(
         "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-6",
         className,
@@ -361,6 +360,9 @@ export function Preview({ children, className }: { children: ReactNode; classNam
 }
 
 export interface Guideline {
+  /** The rule as an instruction, above its pair of examples. */
+  rule?: MessageKey;
+  why?: MessageKey;
   do: { text: MessageKey; demo?: ReactNode };
   dont: { text: MessageKey; demo?: ReactNode };
 }
@@ -376,23 +378,40 @@ function Verdict({
 }) {
   const { t } = useLocale();
   return (
-    <div className="min-w-0 space-y-3 rounded-surface border p-4">
-      <StatusBadge tone={tone}>
-        {t(tone === "success" ? "designSystemDo" : "designSystemDont")}
-      </StatusBadge>
-      {demo && <div className="flex flex-wrap items-center gap-3">{demo}</div>}
-      <p className="text-sm">{t(text)}</p>
+    <div data-verdict className="min-w-0 space-y-3 rounded-surface border p-4">
+      <div data-verdict-part>
+        <StatusBadge tone={tone}>
+          {t(tone === "success" ? "designSystemDo" : "designSystemDont")}
+        </StatusBadge>
+      </div>
+      {demo && (
+        <div data-example className="flex flex-wrap items-center gap-3">
+          {demo}
+        </div>
+      )}
+      <p data-verdict-part className="text-sm">
+        {t(text)}
+      </p>
     </div>
   );
 }
 
 export function DoDont({ items }: { items: readonly Guideline[] }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-4">
       {items.map((item) => (
-        <div key={item.do.text} className="grid gap-4 md:grid-cols-2">
-          <Verdict tone="success" {...item.do} />
-          <Verdict tone="danger" {...item.dont} />
+        <div key={item.do.text} className="space-y-3">
+          {item.rule && (
+            <div className="space-y-1 pt-2">
+              <h3 className="type-subheading">{t(item.rule)}</h3>
+              {item.why && <p className="max-w-prose text-pretty">{t(item.why)}</p>}
+            </div>
+          )}
+          <div className="grid gap-4 md:grid-cols-2">
+            <Verdict tone="success" {...item.do} />
+            <Verdict tone="danger" {...item.dont} />
+          </div>
         </div>
       ))}
     </div>
@@ -400,12 +419,16 @@ export function DoDont({ items }: { items: readonly Guideline[] }) {
 }
 
 export const DOC_SECTIONS = {
+  family: "designSystemSecFamily",
   playground: "designSystemSecPlayground",
   preview: "designSystemSecPreview",
   variants: "designSystemSecVariants",
   states: "designSystemSecStates",
   props: "designSystemSecProps",
+  anatomy: "designSystemSecAnatomy",
   guidelines: "designSystemSecGuidelines",
+  position: "designSystemSecPosition",
+  writing: "designSystemSecWriting",
   accessibility: "designSystemSecAccessibility",
   related: "designSystemSecRelated",
 } as const satisfies Record<string, MessageKey>;
@@ -415,16 +438,19 @@ export type DocSectionId = keyof typeof DOC_SECTIONS;
 export function DocSection({
   id,
   title,
+  named = false,
   children,
 }: {
   id: string;
   title: MessageKey;
+  /** The tab above already shows this title. */
+  named?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6 space-y-3">
-      <h2 id={`${id}-heading`} className="type-section-title border-b pb-2">
+      <h2 id={`${id}-heading`} className={named ? "sr-only" : "type-section-title border-b pb-2"}>
         {t(title)}
       </h2>
       {children}
@@ -444,6 +470,9 @@ export function MatrixRow({ label, children }: { label: string; children: ReactN
 export interface VariantNote {
   label: string;
   text: MessageKey;
+  /** With a demo, the variant is told on its own: name, when to use it, and the thing itself. */
+  title?: MessageKey;
+  demo?: ReactNode;
 }
 
 export function prop(
@@ -468,7 +497,7 @@ export function textGuideline(doText: MessageKey, dontText: MessageKey): Guideli
 }
 
 export interface ComponentDoc {
-  /** "<Name> is used to …": one sentence, present tense. */
+  /** "<Name> does …": one sentence, what its neighbours do not do. */
   purpose: MessageKey;
   /** Names the alternative too. */
   usage?: MessageKey;
@@ -477,55 +506,179 @@ export interface ComponentDoc {
   /** The live example whose props the reader changes; its controls come from `props`. */
   playground?: (values: PlaygroundValues) => ReactNode;
   variantNotes?: readonly VariantNote[];
+  /** Entry ids, or `id#section` for one section of a page. */
   related?: readonly string[];
   variants?: ReactNode;
   states?: ReactNode;
   props: readonly PropRow[];
+  /** Its numbered parts. */
+  anatomy?: ReactNode;
   guidelines?: readonly Guideline[];
+  /** Where it goes in a page, a dialog, a card or a row. */
+  position?: readonly Guideline[];
+  /** What its text or its name says. */
+  writing?: readonly Guideline[];
 }
 
-export function ComponentPage({ doc }: { doc: ComponentDoc }) {
+const DOC_PARTS = {
+  examples: {
+    label: "designSystemPartExamples",
+    sections: ["family", "playground", "preview", "variants", "states"],
+  },
+  usage: {
+    label: "designSystemPartUsage",
+    sections: ["anatomy", "guidelines", "position", "writing", "accessibility", "related"],
+  },
+  props: { label: "designSystemSecProps", sections: ["props"] },
+} as const satisfies Record<string, { label: MessageKey; sections: readonly DocSectionId[] }>;
+
+export type DocPart = keyof typeof DOC_PARTS;
+const PARTS = Object.keys(DOC_PARTS) as DocPart[];
+
+/** Parts only earn their place when the examples alone fill a page. */
+export const hasParts = (doc: ComponentDoc) =>
+  [doc.playground, doc.preview, doc.variants || doc.variantNotes, doc.states].filter(Boolean)
+    .length >= 3;
+
+/** Without parts everything is one page, in the order `sectionsOf` lists. */
+const ONE_PAGE: readonly DocSectionId[] = [
+  ...DOC_PARTS.examples.sections,
+  "anatomy",
+  "guidelines",
+  "position",
+  "writing",
+  "accessibility",
+  "props",
+  "related",
+];
+
+export const partOf = (section: string) =>
+  PARTS.find((part) => (DOC_PARTS[part].sections as readonly string[]).includes(section));
+
+/** `tab` belongs to the examples, which show tabs of their own. */
+export const useDocPart = () =>
+  useUrlTab<DocPart>({ values: PARTS, defaultValue: "examples", param: "part" });
+
+export interface FamilyRow {
+  entry: DesignSystemEntry;
+  /** Something small enough to compare in a row; without it only the purpose is shown. */
+  glance?: ReactNode;
+  purpose: MessageKey;
+}
+
+export function ComponentPage({
+  doc,
+  family = [],
+}: {
+  doc: ComponentDoc;
+  family?: readonly FamilyRow[];
+}) {
+  const { t } = useLocale();
+  const { tab, setTab } = useDocPart();
+  const sections: Partial<Record<DocSectionId, ReactNode>> = {
+    family: family.length > 0 && <FamilyTable rows={family} />,
+    playground: doc.playground && <Playground rows={doc.props} render={doc.playground} />,
+    preview: doc.preview,
+    variants: (doc.variants || doc.variantNotes) && (
+      <>
+        {doc.variantNotes && <VariantList notes={doc.variantNotes} />}
+        {doc.variants}
+      </>
+    ),
+    states: doc.states,
+    anatomy: doc.anatomy,
+    guidelines: doc.guidelines && <DoDont items={doc.guidelines} />,
+    position: doc.position && <DoDont items={doc.position} />,
+    writing: doc.writing && <DoDont items={doc.writing} />,
+    accessibility: <AccessibilityNote text={doc.accessibility} />,
+    related: doc.related && doc.related.length > 0 && <RelatedList ids={doc.related} />,
+    props: doc.props.length > 0 && <PropsTable rows={doc.props} />,
+  };
+  const parts = PARTS.filter((part) => DOC_PARTS[part].sections.some((id) => sections[id]));
+  const section = (ids: readonly DocSectionId[], named = false) =>
+    ids.map(
+      (id) =>
+        sections[id] && (
+          <DocSection key={id} id={id} title={DOC_SECTIONS[id]} named={named}>
+            {sections[id]}
+          </DocSection>
+        ),
+    );
+  const current = parts.includes(tab) ? tab : "examples";
+
+  useEffect(() => {
+    const follow = () => {
+      const id = window.location.hash.slice(1);
+      const part = partOf(id);
+      if (!part) return;
+      setTab(part);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [setTab]);
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {doc.usage && <UsageNote text={doc.usage} />}
-      {doc.playground && (
-        <DocSection id="playground" title={DOC_SECTIONS.playground}>
-          <Playground rows={doc.props} render={doc.playground} />
-        </DocSection>
-      )}
-      <DocSection id="preview" title={DOC_SECTIONS.preview}>
-        {doc.preview}
-      </DocSection>
-      {(doc.variants || doc.variantNotes) && (
-        <DocSection id="variants" title={DOC_SECTIONS.variants}>
-          {doc.variantNotes && <VariantList notes={doc.variantNotes} />}
-          {doc.variants}
-        </DocSection>
-      )}
-      {doc.states && (
-        <DocSection id="states" title={DOC_SECTIONS.states}>
-          {doc.states}
-        </DocSection>
-      )}
-      {doc.props.length > 0 && (
-        <DocSection id="props" title={DOC_SECTIONS.props}>
-          <PropsTable rows={doc.props} />
-        </DocSection>
-      )}
-      {doc.guidelines && (
-        <DocSection id="guidelines" title={DOC_SECTIONS.guidelines}>
-          <DoDont items={doc.guidelines} />
-        </DocSection>
-      )}
-      <DocSection id="accessibility" title={DOC_SECTIONS.accessibility}>
-        <AccessibilityNote text={doc.accessibility} />
-      </DocSection>
-      {doc.related && doc.related.length > 0 && (
-        <DocSection id="related" title={DOC_SECTIONS.related}>
-          <RelatedList ids={doc.related} />
-        </DocSection>
+      {hasParts(doc) ? (
+        <Tabs value={current} onValueChange={setTab} className="gap-6">
+          <UnderlineNav<DocPart>
+            label={t("designSystemParts")}
+            value={current}
+            onValueChange={setTab}
+            items={parts.map((part) => ({ value: part, label: t(DOC_PARTS[part].label) }))}
+          />
+          {parts.map((part) => (
+            <TabsContent
+              key={part}
+              value={part}
+              forceMount
+              hidden={part !== current}
+              className="min-w-0 space-y-8"
+            >
+              {section(DOC_PARTS[part].sections, DOC_PARTS[part].sections.length === 1)}
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : (
+        <div className="space-y-8">{section(ONE_PAGE)}</div>
       )}
     </div>
+  );
+}
+
+function FamilyTable({ rows }: { rows: readonly FamilyRow[] }) {
+  const { t } = useLocale();
+  const shown = rows.some((row) => row.glance);
+  return (
+    <ul className="divide-y">
+      {rows.map(({ entry, glance, purpose }) => {
+        const name = entryName(entry, t);
+        return (
+          <li
+            key={entry.id}
+            className={cn(
+              "grid items-center gap-x-(--space-within-section) gap-y-2 py-3",
+              shown && "sm:grid-cols-[13rem_minmax(0,1fr)]",
+            )}
+          >
+            {shown && <div className="flex min-w-0">{glance}</div>}
+            {/* Every purpose opens with the component's name, which is the link. */}
+            <p className="text-pretty">
+              <Link
+                href={designSystemHref(entry.id)}
+                className="font-medium underline underline-offset-4"
+              >
+                {name}
+              </Link>
+              {t(purpose).slice(name.length)}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -536,6 +689,21 @@ function UsageNote({ text }: { text: MessageKey }) {
 
 function VariantList({ notes }: { notes: readonly VariantNote[] }) {
   const { t } = useLocale();
+  if (notes.some((note) => note.demo))
+    return notes.map((note) => (
+      <div key={note.label} className="space-y-3 pb-3">
+        <div className="space-y-1">
+          <h3 className="type-subheading flex flex-wrap items-baseline gap-x-2">
+            {note.title && t(note.title)}
+            <span className="text-muted-foreground font-normal">
+              <Code>{note.label}</Code>
+            </span>
+          </h3>
+          <p className="max-w-prose text-pretty">{t(note.text)}</p>
+        </div>
+        <Preview>{note.demo}</Preview>
+      </div>
+    ));
   return (
     <ul className="max-w-prose list-disc space-y-1 pl-5">
       {notes.map((note) => (
@@ -551,13 +719,22 @@ function RelatedList({ ids }: { ids: readonly string[] }) {
   const { t } = useLocale();
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1">
-      {DESIGN_SYSTEM_ENTRIES.filter((entry) => ids.includes(entry.id)).map((entry) => (
-        <li key={entry.id}>
-          <Link href={designSystemHref(entry.id)} className="underline underline-offset-4">
-            {entryName(entry, t)}
-          </Link>
-        </li>
-      ))}
+      {ids.map((related) => {
+        const [id, section] = related.split("#");
+        const entry = DESIGN_SYSTEM_ENTRIES.find((other) => other.id === id);
+        if (!entry) return null;
+        const name = entryName(entry, t);
+        return (
+          <li key={related}>
+            <Link
+              href={designSystemHref(id, section && `#${section}`)}
+              className="underline underline-offset-4"
+            >
+              {section ? `${name}: ${t(DOC_SECTIONS[section as DocSectionId])}` : name}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -567,15 +744,19 @@ function AccessibilityNote({ text }: { text: MessageKey }) {
   return <p className="text-sm">{t(text)}</p>;
 }
 
-export function sectionsOf(doc: ComponentDoc): DocSectionId[] {
+export function sectionsOf(doc: ComponentDoc, family = false): DocSectionId[] {
   return [
+    ...(family ? (["family"] as const) : []),
     ...(doc.playground ? (["playground"] as const) : []),
     "preview",
     ...(doc.variants || doc.variantNotes ? (["variants"] as const) : []),
     ...(doc.states ? (["states"] as const) : []),
-    ...(doc.props.length > 0 ? (["props"] as const) : []),
+    ...(doc.anatomy ? (["anatomy"] as const) : []),
     ...(doc.guidelines ? (["guidelines"] as const) : []),
+    ...(doc.position ? (["position"] as const) : []),
+    ...(doc.writing ? (["writing"] as const) : []),
     "accessibility",
+    ...(doc.props.length > 0 ? (["props"] as const) : []),
     ...(doc.related?.length ? (["related"] as const) : []),
   ];
 }

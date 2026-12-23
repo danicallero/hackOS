@@ -139,16 +139,12 @@ export function ChallengesSheet({
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
+      label={t("challenges")}
       header={header}
       notice={
         <>
           {(stale || sharing.stale) && (
-            <StaleDataNotice
-              onRetry={() => {
-                load();
-                sharing.refetch();
-              }}
-            />
+            <StaleDataNotice onRetry={() => Promise.all([load(), sharing.refetch()])} />
           )}
           {sharingError ? (
             <ContextualError
@@ -211,7 +207,7 @@ export function ChallengesSheet({
       add={
         canAdmin && readsEnterprises
           ? {
-              label: t("newChallenge"),
+              label: t("createChallenge"),
               companies: companies.filter(
                 (company) => company.id > 0 && inScope(scope, company.id),
               ),
@@ -232,7 +228,7 @@ export function ChallengesSheet({
                 await load();
               },
               errorMessage: t("sponsorPageSaveError"),
-              errorTitle: () => t("newChallenge"),
+              errorTitle: () => t("createChallenge"),
             }
           : undefined
       }

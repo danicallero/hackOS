@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const DAY_MINUTES = 24 * 60;
 export const GAP_SIZE = 28;
+const LABEL_HEIGHT = 16;
 
 interface TimeWindow {
   from: number;
@@ -170,6 +171,11 @@ export function TimeGrid({
     Array.from({ length: (window.to - window.from) / 30 }, (_, i) => window.from + i * 30),
   );
 
+  const nowLabel = now?.label && resources.some(({ key }) => key === now.resource) ? now : null;
+  // The label of the current time is the more precise of the two where they would overlap.
+  const underNow = (center: number) =>
+    nowLabel !== null && Math.abs(axis.offset(nowLabel.minute) - center) < LABEL_HEIGHT;
+
   // An axis is rebuilt on every render; reading it through a ref keeps a refetch from moving a
   // viewport the person has scrolled.
   const latest = useRef({ axis, scrollTo });
@@ -241,7 +247,10 @@ export function TimeGrid({
           {hours.map((minute) => (
             <span
               key={minute}
-              className="absolute right-2 type-meta tabular-nums"
+              className={cn(
+                "absolute right-2 type-meta tabular-nums",
+                underNow(axis.offset(minute) + 4 + LABEL_HEIGHT / 2) && "invisible",
+              )}
               style={{ top: axis.offset(minute) + 4 }}
             >
               {clockLabel(minute)}
@@ -250,21 +259,24 @@ export function TimeGrid({
           {axis.gaps.map((gap) => (
             <span
               key={`gap-${gap.from}`}
-              className="absolute inset-x-0 flex items-center justify-end pr-2 type-meta tabular-nums"
+              className={cn(
+                "absolute inset-x-0 flex items-center justify-end pr-2 type-meta tabular-nums",
+                underNow(gap.offset + GAP_SIZE / 2) && "invisible",
+              )}
               style={{ top: gap.offset, height: GAP_SIZE }}
             >
               …
             </span>
           ))}
-          {now?.label && resources.some((resource) => resource.key === now.resource) && (
+          {nowLabel && (
             <time
               role="img"
-              dateTime={now.iso}
-              aria-label={`${t("currentTime")}: ${now.label}`}
+              dateTime={nowLabel.iso}
+              aria-label={`${t("currentTime")}: ${nowLabel.label}`}
               className="pointer-events-none absolute right-1 z-pinned -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-primary-foreground tabular-nums"
-              style={{ top: axis.offset(now.minute) }}
+              style={{ top: axis.offset(nowLabel.minute) }}
             >
-              {now.label}
+              {nowLabel.label}
             </time>
           )}
         </div>

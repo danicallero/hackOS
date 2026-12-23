@@ -56,7 +56,7 @@ product palette. Don't regenerate the library to change an edition.
 | Cream `#fafafa` | `--brand-cream` | Light canvas/surfaces; dark text |
 | Blue `#a3d5ff` | `--brand-blue` | Secondary and active surfaces; dark primary actions |
 | Red `#bf2100` | `--brand-red` | Errors and destructive actions; lighter derived destructive color on ink |
-| Yellow `#f5dc8f` | `--brand-yellow` | Warning marker/wash, paired with normal foreground text |
+| Yellow `#f5dc8f` | `--brand-yellow` | The `warning` button, confetti and map heat (`--highlight`); warning marker and wash in dark mode |
 | Inter | `--brand-sans` | Body, labels, navigation and dense data; loaded by `next/font` in the root layout |
 | Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, the landing's headings, the state under a project's drawing, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
 
@@ -72,7 +72,7 @@ surfaces.
   Safari follows the same field palette (H55).
 - Toasts sit on the opposite theme and use its tokens: the icon and its circle carry
   the tone, title and description are `--foreground`.
-- Green is success, red danger, yellow warning, blue information. Components
+- Green is success, red danger, ochre warning (yellow in dark mode), blue information. Components
   request `tone` or semantic utilities, never raw brand swatches or chart-series
   tokens for status. Red is never an ordinary hover or focus color.
 - Flat color blocks: no decorative gradients, glows or glass on auth and public
@@ -247,6 +247,9 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
 
 ## Web button standard
 
+Which button, where it goes, what it says and the do/don't cases are in
+`/design-system` (`pnpm design-system button`). This section is only how it is built.
+
 `components/ui/button.tsx` and `styles/buttons.css` own action appearance and
 interaction; `theme.css` owns the `--button-*` state tokens. `Button`,
 `IconButton`, `SubmitButton`, dialog header actions and `buttonVariants()` share
@@ -256,18 +259,30 @@ this contract; `/design-system` shows every variant, state and size
 | Variant | Purpose | Default appearance |
 | --- | --- | --- |
 | `default` | One primary action per scope | Ink/cream in light mode; blue/dark text in dark mode; slight shadow |
-| `secondary` | Supporting action that benefits from a filled surface | Quiet filled semantic secondary surface |
 | `outline` | Supporting action alongside the primary | Canvas surface and a solid, contrasting outline |
 | `ghost` | Toolbar, overflow, and low-emphasis action | Transparent surface; text/icon remains visible |
+| `warning` | Confirm something that affects others or a live event and can be undone (pause a room, alert every pass) | Brand yellow, ink text, same in both themes |
 | `destructive` | Confirm a destructive operation | Semantic danger fill; keep `AlertModal` for confirmation |
-| `link` | Text action, or navigation composed with `asChild` | Semantic primary text; underline on interaction |
+| `link` | Text action, or navigation through `LinkButton` | Semantic primary text; underline on interaction |
 
 - Hover only applies inside `(hover: hover) and (pointer: fine)` and is never
   required to discover an action. Pressed is darker than hover in both themes.
+- On, chosen or open is `aria-pressed`, `aria-checked` or `aria-expanded` on an
+  `outline` or `ghost` button, which draws it. Never swap the variant: a primary
+  look means the main action, not the current choice.
 - Focus is a solid 2 px `--ring` perimeter, inset on native rows and cells;
   forced colors use `Highlight`. Never red.
 - Reduced motion removes transitions and press scaling. Drag handles opt out of
   press scaling with `button-static`.
+
+The family has one page per member, listed under Button in `/design-system`:
+
+- `LinkButton` and `LinkIconButton` go somewhere; `Button` and `IconButton` act.
+  App routes use the router. Files the API serves, other sites and `#` anchors
+  are native links, decided from `href`. `newTab` draws the icon after the text
+  and announces the new tab.
+- `SplitButton` runs the usual action and keeps variations of that same action
+  behind the arrow. Without `menu` it is a plain button.
 
 Use `loading` on the action performing a request; a neighboring Cancel or menu
 trigger is merely disabled while that request runs. `SubmitButton` maps its
@@ -296,7 +311,10 @@ ghost `Button` with zero padding for this; its wash hugs the text.
 <IconButton label={t("remove")} variant="ghost" loading={removing}>
   <TrashIcon aria-hidden="true" />
 </IconButton>
-<Button asChild variant="outline"><Link href="/schedule">{t("schedule")}</Link></Button>
+<LinkButton variant="outline" href="/schedule">{t("schedule")}</LinkButton>
+<SplitButton onClick={openExport} menuLabel={t("otherExports")} menu={otherExports}>
+  {t("export")}
+</SplitButton>
 ```
 
 ## List filter standard
@@ -371,8 +389,9 @@ capability gates in [`navigation.md`](./navigation.md).
 - **One canvas.** `SidebarProvider` and `SidebarInset` use the shell tone and the
   content has no border, shadow or radius: never a second card beside the
   sidebar, no global workspace bar.
-- **Shell notices** (`ShellBanner`: verify email, finish onboarding) are bordered
-  notices on the page gutters, never full-bleed bands.
+- **Shell notices** (`ShellBanner`) are an `Alert` on the page gutters, never
+  full-bleed bands. `ShellNotice` shows one at a time: email to verify, closed
+  edition, then setup to finish.
 - **Sibling views keep their geometry**: same content width and header tracks,
   with a reserved scrollbar gutter.
 - **Phones.** The sidebar control shares the title's top band; `PageHeader`
@@ -391,7 +410,9 @@ capability gates in [`navigation.md`](./navigation.md).
   (`hackos-sidebar-collapsed:<userId>`). Phones and the icon rail never fold, and
   every destination stays reachable there.
 - A longer page title gets a short `navTitle`. Route overlaps select the deepest
-  matching leaf. Hrefs are stable: don't move routes for IA reasons.
+  matching leaf, and a page without an entry of its own is listed in the
+  `activePaths` of the one it belongs to (`nav.test.ts` walks every route). Hrefs
+  are stable: don't move routes for IA reasons.
 - The footer holds identity (`UserAvatar`, or the deterministic mascot) and the
   appearance control; the account menu holds Profile, language and Sign out. On
   the icon rail the account action stays a labeled control.
@@ -399,10 +420,10 @@ capability gates in [`navigation.md`](./navigation.md).
 ### Page header
 
 `PageHeader` anatomy: the way back (`context`) → optional `leading` (avatar or
-logo on records) → title with optional `count` → a line with
-`state` then `meta`, level with the title's start → actions. A status goes in
-`state`, never beside the title; `titleControl` is for a control that scopes the page,
-such as the judging room selector. Record pages use this same header, never
+logo on records) → title with optional `count` → its status (`state`),
+16 px after the last word → `meta` on the line under it, level with the title's
+start → actions. `state` holds only a status; `titleControl` is for a control that
+scopes the page, such as the judging room selector. Record pages use this same header, never
 a hand-rolled one.
 
 - **The way back is one `BackLink`** in `context`: an arrow named after its
@@ -580,8 +601,8 @@ over the form being written because its result goes back into that form.
 
 **Reversible actions undo, they do not confirm** ([`ui-standard.md`
 §4](./ui-standard.md#4-action-intention)). Undo uses
-`toast.success(message, { action: { label: t("undo"), onClick } })`, names the
-consequence, goes through the same checks, and shows its error if it fails.
+`toast.success(message, { undo: () => … })`, which adds the label, the shortcut and
+the time every Undo stays. It names the consequence, goes through the same checks, and shows its error if it fails.
 Never offer an Undo the API can't honour.
 
 ### Geometry and dismissal
@@ -600,7 +621,8 @@ Never offer an Undo the API can't honour.
 - Footer actions read Cancel, then the confirming action, at every width
   (stacked in that order on phones).
 - Outside click, Escape, X and Cancel dismiss through the same handler and
-  restore focus to the trigger. A backdrop click on a confirmation is Cancel. A
+  restore focus to the trigger, or to the next row, then the page, when the trigger is
+  gone. With unsaved text an outside click does nothing. A backdrop click on a confirmation is Cancel. A
   pending mutation can't be dismissed or submitted twice, a failed save doesn't
   close, and a dirty editor keeps its input or uses the discard guard.
 
@@ -609,7 +631,7 @@ Never offer an Undo the API can't honour.
 | Job | Use | Not |
 | --- | --- | --- |
 | Failed load or submit, in place | `ContextualError` (+ retry) | A toast alone |
-| Notice about the surrounding content | `Alert` (`destructive`, `warning`, `success`) with `AlertTitle`/`AlertDescription`; `role="status"` when not urgent | Hand-rolled tinted boxes |
+| Notice about the surrounding content | `Alert` (`destructive`, `warning`, `success`) with `title`, `action` and `onDismiss`; `role="status"` when not urgent | Hand-rolled tinted boxes |
 | Completed action | Toast (Sileo) | A modal |
 | Adjacent actions | `ActionGroup` | Per-page flex wrappers |
 | Searchable or multi-select inside an overlay | `MultiSelect`, `DirectoryPicker`, `UserPicker`, `EntityCombobox` | A hand-rolled `absolute` list, which the scroller cuts |
@@ -635,6 +657,8 @@ scroll because the dialog is short.
   `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
 - The overlay only provides the focus and scroll-lock scope (the portal
   container). Never pass it as `collisionBoundary`.
+- The primitives keep every floating layer `WINDOW_MARGIN` (`components/ui/surface.tsx`)
+  from the window edge; callers do not pass `collisionPadding`.
 - A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
   does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
   `left`/`right`), never a resting `transform`: a transform makes the panel the
@@ -690,7 +714,8 @@ heavier rule (`TOTALS_ROW`), never in the header.
   per percentage column) and scrolls instead of collapsing a flexible column.
   Size status columns for their longest translation.
 - Grouped sibling tables declare column widths so they line up.
-- Overflowing free text shows in full on hover, focus or press. Wrap or clamp
+- Overflowing free text shows in full on hover, and on focus of the row's link or
+  of the cell; a press shows it only where rows open nothing. Wrap or clamp
   where the column allows it.
 - User tables lead the name with a small decorative `UserAvatar`.
 - Bulk actions state the set they affect; partial batch failures leave a durable
@@ -711,7 +736,12 @@ heavier rule (`TOTALS_ROW`), never in the header.
 
 - Labels stay visible; placeholders hold examples, never instructions.
 - Validate fields on blur, including telephone numbers and compound pickers. Do not wait for Submit or interrupt the initial typing. Revalidate on blur after correction; submission still validates the full form and focuses the first invalid control.
-- Errors appear next to the field and are announced.
+- Errors appear next to the field and are announced. The browser never validates:
+  every `<form>` has `noValidate`.
+- A required field is marked with `required` on its `Label`, `FormLabel` or
+  `FieldRow`; required is what the zod or API schema refuses. Optional ones say
+  nothing. In an `AuthCard` one CSS rule in `globals.css` hides the marks while
+  every visible field is required. `pnpm check:forms` guards both.
 - Uncommon or technical settings go behind progressive disclosure ("More
   options"); internal keys are generated from the primary label, never asked
   for.
@@ -742,10 +772,10 @@ footprint as `--cookie-notice-inset` on `<html>`. The page reserves that space
 adds it to its offset (`.form-action-footer`, Schedule's create button), so a
 primary action is never hidden behind the notice at any width (#1179).
 
-`FormActions` places the scope's current save status at the leading edge;
-secondary actions (Cancel/Reset) and the primary Save follow at the trailing
-edge, with Save last. At narrow widths the groups wrap without changing this
-reading order. The button owns the pending spinner; the adjacent state text
+`FormActions` and `DraftSubmitBar` render one `ActionGroup`: Save, the secondary
+actions, then the scope's save status, in that DOM order, so focus follows what
+is seen when the group wraps. Which edge a group sits on is decided in
+`/design-system?view=button#position`. The button owns the pending spinner; the adjacent state text
 does not duplicate it. Autosave without a button keeps its own indicator.
 This is the shared action-bar anatomy, not a per-page choice.
 Nothing is shown until the first change, also when a saved draft is reopened: a
@@ -753,7 +783,8 @@ Nothing is shown until the first change, also when a saved draft is reopened: a
 unsaved; request start becomes saving; only a successful response becomes saved.
 `useSaveMade` owns this rule for `SaveStatus` and the judging form, and the
 live region stays mounted while empty so later states are announced. Failure retains the
-input and shows an inline error, plus optional toast. Never show saved merely
+input and says why inline (`ContextualSaveBar` takes the reason from
+`useSaveError`). Never show saved merely
 because the button was clicked. A category's sections share one form,
 transaction and dirty guard; independently saved resources retain their own
 owner. Do not attach an independent save button to each cosmetic subsection.
@@ -800,8 +831,8 @@ The `EmptyState` and `PageState` contract is in
 - **Capability-denied pages render `<AccessDenied ask={t("…")} />` and nothing
   else** (`components/common/access-denied.tsx`, issue #298). The heading is
   the same everywhere because the fact is the same everywhere; the only
-  per-page string is the ask, which names the access to request ("Ask an
-  administrator for project access."). Never hand-roll a lock `EmptyState`, and
+  per-page string is the ask, which names the access to request ("Ask
+  the organization for access to projects."). Never hand-roll a lock `EmptyState`, and
   never name a capability key in it. It is a rendering component, not a gate —
   the page keeps its own capability check and the API still enforces it.
 - Non-capability empty states (no results, nothing yet, failed load) stay
@@ -809,15 +840,17 @@ The `EmptyState` and `PageState` contract is in
 
 ### Status and toasts
 
-- A `StatusBadge` has one marker: the tone dot, or an `icon` in its place when a
-  glyph names the state better. No border, background or capsule.
+- A `StatusBadge` has one marker: the tone's icon, or an `icon` in its place when
+  another names the state better. Shape and colour both tell the state. In a page
+  header it sits in a small tinted box, drawn by `PageHeader`; nowhere else does it
+  have a border, background or capsule. Placement: `docs/ui-standard.md` §3.
 - Static names, dates, preferences, roles, flags and quantities are text; filter
   chips are controls. When an action already names the state (**Discard
   draft**), show the action instead of a badge.
 - Actions inside a row stop row navigation; hover never reveals the only route
   to an action.
-- Toasts don't move focus. One with an action, or a long explanation, opens
-  expanded and stays long enough to use; touch never needs hover. Actions are
+- Toasts don't move focus. An error stays until it is closed. One with an action, or
+  a long explanation, opens expanded and stays long enough to use; touch never needs hover. Actions are
   real Undo, Retry or a destination. An Undo for a workspace or side-panel change
   sits at `bottom-center`, clear of header and close controls. Critical failures,
   conflicts and partial results also stay inline.
@@ -923,6 +956,7 @@ platforms and Ctrl elsewhere; hints render in the matching form.
 | ⌘S | Submit the `FormActions` save owner that holds focus when it has unsaved changes (a focused clean editor still claims the key so the browser's "Save page" never opens). With focus outside any form, the only dirty owner in the active layer is saved; several dirty owners → the key does nothing. | Yes |
 | / | Focus the first list `SearchField` in the active layer (the open modal, otherwise the page). Without one, the browser keeps the key. | No |
 | ⌘B | Toggle the sidebar (`ui/sidebar.tsx`). | Yes |
+| ⌘Z | Run the most recent visible Undo, with a dialog open too (`ui/sileo.tsx`). While typing, the key stays with the field. | No |
 
 Rules:
 
@@ -930,7 +964,7 @@ Rules:
   and ⌘L/⌘T/⌘W/⌘R/⌘P/⌘D are off limits. Extra modifiers (⌥, ⌘⇧, Ctrl on a
   Mac) never match, and IME composition is ignored.
 - Single keys never fire while focus is in an input, textarea, select,
-  contenteditable or textbox/combobox role; only chorded keys may.
+  contenteditable or textbox/combobox role; only chorded keys may, and ⌘Z does not.
 - Save goes through the form's own submit (`requestSubmit`), so validation,
   pending state and the unsaved-changes guard are unchanged; a pending or
   disabled Save is never pressed.
@@ -1015,7 +1049,8 @@ The web onboarding takes the [mobile composition](./design-mobile.md#tokens-and-
   (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, alone:
   no control sits beside it. A step's dock is its quiet ways out (Skip, Remind me
   later, by step policy) at the leading edge, then Back and one primary at the
-  trailing edge, disabled until the step can be finished; declines are
+  trailing edge. The food step keeps Continue pressable: with something missing it
+  stays, marks the question, moves focus to it and says what to answer. Declines are
   single-choice cards answered with Continue, never extra footer links. The
   overview has a quiet "Finish later" beside Start.
   Each step tints the canvas flat with its `--schedule-*` category, which also

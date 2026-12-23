@@ -44,19 +44,21 @@ function DiaryMenu({
   mark,
   name,
   handlers,
+  size,
   t,
 }: {
   mark: DiaryMark;
   name: string;
   handlers: DiaryHandlers;
+  size: "icon" | "icon-xs";
   t: Translate;
 }) {
   return (
     <MoreMenu
       variant="ghost"
-      className="[&_svg]:size-5! [&_svg]:text-foreground/60"
+      size={size}
       id={inlineEditorTriggerId(noteEditorId(mark.id))}
-      label={`${t("openMenuAria")}: ${name}`}
+      label={t("rowActionsAria", { name })}
       disabled={handlers.busyId === mark.id}
       onCloseAutoFocus={(event) => {
         const field = document.getElementById(noteEditorId(mark.id));
@@ -83,10 +85,12 @@ export function PersonActions({
   name,
   mark,
   handlers,
+  size = "icon-xs",
 }: {
   name: string;
   mark: DiaryMark;
   handlers: DiaryHandlers;
+  size?: "icon" | "icon-xs";
 }) {
   const { t } = useLocale();
   return (
@@ -98,11 +102,11 @@ export function PersonActions({
       <StarButton
         starred={mark.starred}
         label={`${t("diaryFavourite")}: ${name}`}
-        iconClassName="size-5 text-foreground/60"
+        size={size}
         disabled={handlers.busyId === mark.id}
         onToggle={() => handlers.onToggleStar(mark)}
       />
-      <DiaryMenu mark={mark} name={name} handlers={handlers} t={t} />
+      <DiaryMenu mark={mark} name={name} handlers={handlers} size={size} t={t} />
     </div>
   );
 }
@@ -120,7 +124,7 @@ export function FavouritesToggle({
   return (
     <IconButton
       type="button"
-      variant={pressed ? "secondary" : "outline"}
+      variant="outline"
       size={compact ? "icon" : "default"}
       aria-pressed={pressed}
       label={t("diaryFavourites")}

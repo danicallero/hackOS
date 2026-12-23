@@ -1,20 +1,21 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import { Button } from "@/components/ui/button";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
+import { Alert } from "@/components/ui/alert";
 import { useLocale } from "@/lib/i18n";
 
 /** H72: floats over the viewport so a background failure never moves the page. */
-export function StaleDataNotice({ onRetry }: { onRetry: () => void }) {
+export function StaleDataNotice({
+  onRetry,
+  retrying,
+}: RetryProps & Required<Pick<RetryProps, "onRetry">>) {
   const { t } = useLocale();
   return (
-    <div
+    <Alert
+      variant="warning"
       role="status"
-      className="text-warning bg-card z-overlay rounded-surface shadow-overlay fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 flex max-w-[calc(100vw-2rem)] items-center gap-2 border py-1 pr-2 pl-3 text-sm sm:max-w-md"
+      className="bg-popover z-overlay shadow-overlay fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 w-auto max-w-[calc(100vw-2rem)] border sm:max-w-md"
+      action={<RetryButton inMessage onRetry={onRetry} retrying={retrying} />}
     >
-      <WarningIcon className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 text-pretty text-foreground">{t("staleDataNotice")}</span>
-      <Button type="button" variant="ghost" onClick={onRetry}>
-        {t("retry")}
-      </Button>
-    </div>
+      {t("staleDataNotice")}
+    </Alert>
   );
 }

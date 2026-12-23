@@ -20,7 +20,9 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { errorMessage } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -116,11 +118,7 @@ export function PresenceSection({ userId }: { userId: number }) {
   }
   if (error || !timeline) {
     return (
-      <LoadFailure
-        title={t("couldNotLoadPresenceTitle")}
-        error={error}
-        onRetry={() => void load()}
-      />
+      <LoadFailure title={t("couldNotLoadPresenceTitle")} error={error} onRetry={() => load()} />
     );
   }
 
@@ -135,12 +133,13 @@ export function PresenceSection({ userId }: { userId: number }) {
         canEdit || canExport ? (
           <div className="flex flex-wrap gap-2">
             {canExport && (
-              <Button asChild variant="outline">
-                <a href={`${API_URL}/api/presence/hours/${userId}/export.csv?format=full`}>
-                  <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-                  {t("exportHoursDetailed")}
-                </a>
-              </Button>
+              <LinkButton
+                variant="outline"
+                href={`${API_URL}/api/presence/hours/${userId}/export.csv?format=full`}
+              >
+                <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+                {t("exportHoursDetailed")}
+              </LinkButton>
             )}
             {canEdit && (
               <Button type="button" variant="outline" onClick={() => setAddingSignal(true)}>
@@ -323,11 +322,12 @@ function EditTimeLogModal({
   return (
     <Modal
       open={open}
+      pending={pending}
       onOpenChange={(open) => !open && onClose()}
       title={t("editDoorScan")}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
             {t("cancel")}
           </Button>
           <SubmitButton pending={pending} onClick={save}>
@@ -338,9 +338,11 @@ function EditTimeLogModal({
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="edit-presence-kind">{t("directionLabel")}</Label>
+          <Label htmlFor="edit-presence-kind" required>
+            {t("directionLabel")}
+          </Label>
           <Select value={kind} onValueChange={(v) => setKind(v as "in" | "out")}>
-            <SelectTrigger id="edit-presence-kind" className="w-full">
+            <SelectTrigger id="edit-presence-kind" aria-required className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -350,8 +352,15 @@ function EditTimeLogModal({
           </Select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="edit-presence-time">{t("timeLabel")}</Label>
-          <DateTimeInput id="edit-presence-time" value={scannedAt} onChange={setScannedAt} />
+          <Label htmlFor="edit-presence-time" required>
+            {t("timeLabel")}
+          </Label>
+          <DateTimeInput
+            id="edit-presence-time"
+            aria-required
+            value={scannedAt}
+            onChange={setScannedAt}
+          />
         </div>
         {error && <ContextualError message={error} />}
       </div>
@@ -436,8 +445,12 @@ function PresenceSignalModal({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const timeMissing = submitted && !occurredAt;
+  const activityMissing = submitted && kind === "activity" && !activityId;
 
   async function save() {
+    setSubmitted(true);
     if (!occurredAt || (kind === "activity" && !activityId)) return;
     const occurredAtDate = new Date(fromDatetimeLocal(occurredAt) ?? Number.NaN);
     if (
@@ -483,6 +496,7 @@ function PresenceSignalModal({
   return (
     <Modal
       open={open}
+      pending={pending}
       onOpenChange={(open) => !open && onClose()}
       title={
         resolvingConflict
@@ -504,12 +518,14 @@ function PresenceSignalModal({
           <Button variant="outline" onClick={onClose} disabled={pending}>
             {t("cancel")}
           </Button>
-          <SubmitButton
-            pending={pending}
-            onClick={save}
-            disabled={!occurredAt || (kind === "activity" && !activityId)}
-          >
-            {t("saveChanges")}
+          <SubmitButton pending={pending} onClick={save}>
+            {t(
+              resolvingConflict
+                ? "presenceResolveConflict"
+                : editingActivity
+                  ? "saveChanges"
+                  : "addPresenceSignal",
+            )}
           </SubmitButton>
         </>
       }
@@ -517,9 +533,11 @@ function PresenceSignalModal({
       <div className="space-y-4">
         {!editingActivity && (
           <div className="space-y-2">
-            <Label htmlFor="presence-signal-kind">{t("signalType")}</Label>
+            <Label htmlFor="presence-signal-kind" required>
+              {t("signalType")}
+            </Label>
             <Select value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
-              <SelectTrigger id="presence-signal-kind" className="w-full">
+              <SelectTrigger id="presence-signal-kind" aria-required className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -532,28 +550,44 @@ function PresenceSignalModal({
         )}
         {kind === "activity" && (
           <div className="space-y-2">
-            <Label htmlFor="presence-activity">{t("columnActivity")}</Label>
+            <Label htmlFor="presence-activity" required>
+              {t("columnActivity")}
+            </Label>
             <EntityCombobox
               id="presence-activity"
+              aria-required
               options={activities}
               value={activityId}
               onChange={setActivityId}
               getId={(activity) => activity.id}
               getLabel={(activity) => activity.name}
               placeholder={t("chooseActivityOption")}
+              aria-invalid={activityMissing || undefined}
+              aria-describedby={activityMissing ? "presence-activity-error" : undefined}
             />
+            {activityMissing && (
+              <FieldError id="presence-activity-error">{t("fieldRequired")}</FieldError>
+            )}
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor="presence-signal-time">{t("timeLabel")}</Label>
+          <Label htmlFor="presence-signal-time" required>
+            {t("timeLabel")}
+          </Label>
           <DateTimeInput
             id="presence-signal-time"
+            aria-required
             value={occurredAt}
             min={bounds ? toDatetimeLocal(bounds.min.toISOString(), true) : undefined}
             max={toDatetimeLocal((bounds?.max ?? new Date()).toISOString(), Boolean(bounds))}
             step={bounds ? 1 : undefined}
             onChange={setOccurredAt}
+            aria-invalid={timeMissing || undefined}
+            aria-describedby={timeMissing ? "presence-signal-time-error" : undefined}
           />
+          {timeMissing && (
+            <FieldError id="presence-signal-time-error">{t("fieldRequired")}</FieldError>
+          )}
         </div>
         {error && <ContextualError message={error} />}
       </div>

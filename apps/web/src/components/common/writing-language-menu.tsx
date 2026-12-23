@@ -86,7 +86,7 @@ export function WritingLanguageMenu({
         <IconButton
           variant="ghost"
           size={size === "xs" ? "icon-xs" : "icon"}
-          label={t("toastTranslate")}
+          label={t("translateText")}
           disabled={disabled}
           onClick={onTranslate}
         >

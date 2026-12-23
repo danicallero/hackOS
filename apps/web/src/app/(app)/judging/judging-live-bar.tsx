@@ -22,6 +22,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -123,25 +124,22 @@ export function JudgingHeaderActions({
   const { demo } = useJudgingSource();
   const [confirmPause, setConfirmPause] = useState(false);
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
-  const demoLink = (
-    <Link
-      href="/judging/demo"
-      onNavigate={(event) => {
-        const href = judgingForm && judgingDemoHref(judgingForm);
-        if (!href) return;
-        event.preventDefault();
-        router.push(href);
-      }}
-    >
-      {t("judgingDemoMode")}
-    </Link>
-  );
+  const demoLink = {
+    href: "/judging/demo",
+    onNavigate: (event: { preventDefault: () => void }) => {
+      const href = judgingForm && judgingDemoHref(judgingForm);
+      if (!href) return;
+      event.preventDefault();
+      router.push(href);
+    },
+    children: t("judgingDemoMode"),
+  };
   // The tour points at View project in this menu.
   const menu = (
     <MoreMenu {...judgingAnchor(JUDGING_ANCHORS.viewProject)} menuClassName="w-60">
       {!demo && (
         <DropdownMenuItem asChild className="md:hidden">
-          {demoLink}
+          <Link {...demoLink} />
         </DropdownMenuItem>
       )}
       {canExport && challengeId && (
@@ -190,11 +188,7 @@ export function JudgingHeaderActions({
       {hasRoom && isPaused && (only !== "room" || !canPause) && (
         <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
       )}
-      {!demo && !only && (
-        <Button asChild variant="outline">
-          {demoLink}
-        </Button>
-      )}
+      {!demo && !only && <LinkButton variant="outline" {...demoLink} />}
       {!demo && hasRoom && !isPaused && (
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
@@ -203,7 +197,7 @@ export function JudgingHeaderActions({
           loading={busy === "pause"}
           onClick={() => setConfirmPause(true)}
         >
-          {t("pause")}
+          {t("pauseRoom")}
         </Button>
       )}
       {!only && menu}
@@ -213,7 +207,8 @@ export function JudgingHeaderActions({
         title={t("pauseRoomTitle")}
         description={t("pauseRoomDescription")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("pause")}
+        confirmLabel={t("pauseRoom")}
+        warning
         autoClose
         onConfirm={onPause}
       />
@@ -225,7 +220,7 @@ export function JudgingHeaderActions({
           onClick={onResume}
         >
           <PlayIcon aria-hidden="true" className="size-4" />
-          {t("resume")}
+          {t("resumeRoom")}
         </Button>
       )}
     </>

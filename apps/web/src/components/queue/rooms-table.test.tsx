@@ -42,7 +42,7 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
             onOpenEdit={edit}
             loading={false}
             error={null}
-            onRetry={() => {}}
+            onRetry={async () => {}}
             emptyTitle=""
             emptyAction={null}
             onOpenDelete={() => {}}

@@ -4,13 +4,16 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
+import { DESIGN_SYSTEM_ENTRIES, familyOf } from "@/lib/design-system-registry";
+import { type MessageKey, type Translate, translateMessage } from "@/lib/i18n";
 
 vi.mock("@/components/common/stats-chart", () => ({ StatsChart: () => null }));
 
 vi.mock("@/lib/i18n", async (importOriginal) => {
-  const locale = { t: (key: string) => key, language: "en" };
-  return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };
+  const i18n = await importOriginal<typeof import("@/lib/i18n")>();
+  const t: Translate = (key, values) => i18n.translateMessage("en", key, values);
+  const locale = { t, language: "en" };
+  return { ...i18n, useLocale: () => locale };
 });
 
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -38,6 +41,9 @@ theme.textContent = readFileSync(resolve(process.cwd(), "src/styles/theme.css"),
 
 const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
 const { controlOf } = await import("./doc-kit");
+const { PATTERNS } = await import("./pattern-pages");
+const { ART_GROUPS } = await import("./foundation-pages");
+const { EMPTY_ART_KINDS } = await import("@/components/common/empty-art");
 
 // H72
 describe("design-system reference", () => {
@@ -48,12 +54,42 @@ describe("design-system reference", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("opens every purpose of a family with the name its table links", () => {
+    for (const lang of ["en", "es", "gl"]) {
+      const copy = JSON.parse(
+        readFileSync(
+          resolve(process.cwd(), `../../packages/shared/locales/${lang}/web.json`),
+          "utf8",
+        ),
+      );
+      const wrong = DESIGN_SYSTEM_ENTRIES.filter((entry) => familyOf(entry).length > 0)
+        .map((entry) => ({ name: entry.name ?? "", purpose: COMPONENT_DOCS[entry.id].purpose }))
+        .filter(({ name, purpose }) => !copy[purpose].startsWith(`${name} `));
+      expect(wrong).toEqual([]);
+    }
+  });
+
   it("relates components only to entries that exist", () => {
     const ids = new Set(DESIGN_SYSTEM_ENTRIES.map((entry) => entry.id));
     const broken = Object.entries(COMPONENT_DOCS).flatMap(([id, doc]) =>
-      (doc.related ?? []).filter((other) => !ids.has(other)).map((other) => `${id}: ${other}`),
+      (doc.related ?? [])
+        .filter((other) => !ids.has(other.split("#")[0]))
+        .map((other) => `${id}: ${other}`),
     );
     expect(broken).toEqual([]);
+  });
+
+  it("lists as used by a pattern only entries that exist", () => {
+    const ids = new Set(DESIGN_SYSTEM_ENTRIES.map((entry) => entry.id));
+    const broken = Object.entries(PATTERNS).flatMap(([id, { uses }]) =>
+      uses.filter((other) => !ids.has(other)).map((other) => `${id}: ${other}`),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  it("says when each illustration goes, once", () => {
+    const grouped = ART_GROUPS.flatMap(({ kinds }) => kinds);
+    expect([...grouped].sort()).toEqual([...EMPTY_ART_KINDS].sort());
   });
 
   it("keeps no copy that no page shows", () => {
@@ -100,7 +136,7 @@ describe("design-system reference", () => {
           ? (row.default?.replaceAll('"', "") ?? row.values[0])
           : row.type === "boolean"
             ? row.default === "true"
-            : "text";
+            : translateMessage("en", row.sample as MessageKey);
     const html = async (values: Record<string, string | boolean>) => {
       await act(async () =>
         root.render(<TooltipProvider>{doc.playground?.(values)}</TooltipProvider>),

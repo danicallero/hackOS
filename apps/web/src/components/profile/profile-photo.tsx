@@ -98,7 +98,7 @@ export function ProfilePhoto({
           </label>
         )}
       </div>
-      {error && <FieldError standalone>{error}</FieldError>}
+      {error && <FieldError>{error}</FieldError>}
     </fieldset>
   );
 }

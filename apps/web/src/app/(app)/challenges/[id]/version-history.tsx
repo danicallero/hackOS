@@ -161,7 +161,7 @@ export function VersionHistory({
       entries={entries}
       loading={entries === null && !error}
       error={error ? apiErrorText(error, t, t("couldNotLoadVersions")) : undefined}
-      onRetry={() => void refetch()}
+      onRetry={() => refetch()}
       description={t("restoreChallengeVersionDesc")}
       restoreWarning={t("restoreChallengeUnsavedDesc")}
       recordName={challengeName}

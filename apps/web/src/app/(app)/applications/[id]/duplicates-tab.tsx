@@ -219,6 +219,7 @@ export function DuplicatesTab({
       <section className="space-y-3">
         <h2 className="type-subheading">{t("duplicateCandidatesHeading")}</h2>
         <DataTable
+          label={t("duplicateCandidatesHeading")}
           columns={candidateColumns}
           data={data?.candidates ?? []}
           getRowId={(row) => `${row.first_response_id}-${row.second_response_id}`}
@@ -229,7 +230,7 @@ export function DuplicatesTab({
               ? {
                   title: t("duplicateCouldNotLoad"),
                   cause: error,
-                  onRetry: () => void refetch(),
+                  onRetry: () => refetch(),
                 }
               : undefined
           }
@@ -242,6 +243,7 @@ export function DuplicatesTab({
         <section className="space-y-3">
           <h2 className="type-subheading">{t("duplicateCasesHeading")}</h2>
           <DataTable
+            label={t("duplicateCasesHeading")}
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
@@ -453,7 +455,8 @@ function ComparePanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(open) => !open && pending === null && onClose()}
+      pending={pending !== null}
+      onOpenChange={(open) => !open && onClose()}
       title={t("duplicateCompareTitle")}
       size="expanded"
       footer={
@@ -502,7 +505,7 @@ function ComparePanel({
                     : "duplicateProposeConfirmDesc",
               )}
               cancelLabel={t("cancel")}
-              confirmLabel={t("duplicateProposeSend")}
+              confirmLabel={proposeLabel}
               pending={pending === "propose"}
               onCancel={() => setConfirmOpen(false)}
               onConfirm={() => void propose()}

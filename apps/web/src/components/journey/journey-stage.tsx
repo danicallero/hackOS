@@ -180,10 +180,13 @@ function JourneyProgress<Id extends string>({
 
 /** The stage before the journey is known: its tint alone, so nothing flashes or moves. */
 export function JourneyLoading() {
+  const { t } = useLocale();
   return (
     <div className="journey" data-wash="talk">
       <div aria-hidden="true" className="journey-backdrop" />
-      <Spinner className="m-auto size-6" />
+      <div className="m-auto">
+        <Spinner className="size-6" label={t("loading")} />
+      </div>
     </div>
   );
 }

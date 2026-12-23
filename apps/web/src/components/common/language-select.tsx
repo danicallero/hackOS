@@ -1,6 +1,6 @@
 "use client";
 
-import { GlobeIcon } from "@phosphor-icons/react/dist/csr/Globe";
+import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,7 +37,7 @@ export function LanguageSelect() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost">
-          <GlobeIcon aria-hidden="true" className="size-4" />
+          <TranslateIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("language")}: </span>
           <span className="max-sm:sr-only">{language.toUpperCase()}</span>
         </Button>

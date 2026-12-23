@@ -2,7 +2,7 @@
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -14,7 +14,7 @@ import { FormActions } from "@/components/common/form-actions";
 import { FieldRow, FormRowsVariant } from "@/components/common/form-rows";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
-import { KpiStrip } from "@/components/common/kpi-strip";
+import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
@@ -24,6 +24,7 @@ import {
   SettingsNav,
   SettingsSections,
 } from "@/components/common/settings-layout";
+import { SkeletonKpiStrip } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TableAddRow } from "@/components/common/table-add-row";
 import {
@@ -38,14 +39,19 @@ import {
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LinkButton } from "@/components/ui/link-button";
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { matchesSearch } from "@/lib/search-text";
+import { toast } from "@/lib/toast";
+import { BUTTON_ANATOMY } from "./button-anatomy";
 import { useDemoRows } from "./demo-rows";
+import { Field } from "./doc-field";
 import {
   booleanProp,
+  Code,
   type ComponentDoc,
   MatrixRow,
   type PlaygroundValues,
@@ -55,7 +61,7 @@ import {
 } from "./doc-kit";
 import { PersonStatus, useCopyAndDelete, usePersonColumns } from "./people-demo";
 import { RecordSpecimen } from "./record-specimens";
-import { RequestsDemo } from "./requests-demo";
+import { RequestHeader, RequestItem, RequestsDemo } from "./requests-demo";
 import {
   designSystemHref,
   SAMPLE_DOOR,
@@ -66,6 +72,7 @@ import {
   type SamplePerson,
   type SampleQueueEntry,
 } from "./samples";
+import { WindowFrame } from "./window-frame";
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
 
@@ -75,6 +82,7 @@ function usePeopleTable({ phone = false } = {}) {
   const narrow = useIsMobile() || phone;
   const columns = usePersonColumns();
   return {
+    label: t("designSystemSamplePeople"),
     columns,
     getRowId: (person: SamplePerson) => person.id,
     rowName: (person: SamplePerson) => person.name,
@@ -85,7 +93,7 @@ function usePeopleTable({ phone = false } = {}) {
             href={designSystemHref("record")}
             title={person.name}
             subtitle={person.email}
-            trailing={<PersonStatus confirmed={person.confirmed} />}
+            status={<PersonStatus confirmed={person.confirmed} />}
           />
         )
       : undefined,
@@ -159,6 +167,7 @@ function EditableTableDemo() {
   });
   return (
     <DataTable
+      label={t("designSystemSamplePeople")}
       grid={grid}
       columns={[text("name", t("name")), text("email", t("email"))]}
       data={rows}
@@ -225,9 +234,7 @@ function TableStates() {
           data={failed || loading ? [] : people}
           loading={loading}
           skeletonMeta
-          error={
-            failed ? { title: t("couldNotLoadPeople"), onRetry: () => void retry() } : undefined
-          }
+          error={failed ? { title: t("couldNotLoadPeople"), onRetry: retry } : undefined}
         />
       ),
     },
@@ -268,6 +275,7 @@ function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
   const { rows, remove } = useDemoRows(SAMPLE_PEOPLE.slice(0, 2));
   return (
     <DataTable
+      label={t("designSystemSamplePeople")}
       columns={[{ id: "name", header: t("name"), cell: (person) => person.name }]}
       data={rows}
       getRowId={(person) => person.id}
@@ -302,6 +310,47 @@ function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
   );
 }
 
+/** Narrow enough to cut its long texts. */
+function CutTable({ linkOnly = false }: { linkOnly?: boolean }) {
+  const { t } = useLocale();
+  const href = designSystemHref("record");
+  return (
+    <div className="w-full max-w-64">
+      <DataTable
+        label={t("designSystemSampleRequests")}
+        tableClassName="min-w-0"
+        columns={[
+          {
+            id: "title",
+            header: t("name"),
+            width: "w-1/2",
+            className: "truncate",
+            cell: (request) =>
+              linkOnly ? (
+                <Link href={href} className="underline">
+                  {request.title}
+                </Link>
+              ) : (
+                <span className="block truncate">{request.title}</span>
+              ),
+          },
+          {
+            id: "body",
+            header: t("notesLabel"),
+            width: "w-1/2",
+            className: "truncate",
+            cell: (request) => <span className="block truncate">{request.body}</span>,
+          },
+        ]}
+        data={SAMPLE_REQUESTS.slice(0, 2)}
+        getRowId={(request) => request.id}
+        getRowHref={linkOnly ? undefined : () => href}
+        empty={{ title: t("designSystemSampleEmpty"), art: "inbox" }}
+      />
+    </div>
+  );
+}
+
 export const DATA_TABLE_DOC: ComponentDoc = {
   purpose: "dsDocDataTablePurpose",
   usage: "dsDocDataTableUsage",
@@ -316,6 +365,7 @@ export const DATA_TABLE_DOC: ComponentDoc = {
     { label: "sortValue", text: "dsDocDataTableSort" },
     { label: "renderMobileRow", text: "dsDocDataTablePhone" },
     { label: "grid, appendRow", text: "dsDocDataTableGrid" },
+    { label: "selectable", text: "dsDocDataTableSelected" },
   ],
   variants: (
     <Preview className="block space-y-8">
@@ -335,6 +385,7 @@ export const DATA_TABLE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
+    requiredProp("label", "string", "dsPropDataTableLabel"),
     requiredProp("columns", "Column<T>[]", "dsPropDataTableColumns"),
     prop("columns[].sortValue", "(row: T) => string | number", "dsPropDataTableSortValue"),
     prop("columns[].attribute", "(row: T) => unknown", "dsPropDataTableAttribute"),
@@ -400,6 +451,12 @@ export const DATA_TABLE_DOC: ComponentDoc = {
         ),
       },
     },
+    {
+      rule: "dsRuleTableOpen",
+      why: "dsRuleTableOpenWhy",
+      do: { text: "dsRuleTableOpenDo", demo: <CutTable /> },
+      dont: { text: "dsRuleTableOpenDont", demo: <CutTable linkOnly /> },
+    },
   ],
   related: [
     "row-actions",
@@ -441,15 +498,36 @@ function KpiDemo() {
   );
 }
 
-function KpiGuideline({ value }: { value: number | null }) {
+function KpiFigure(figure: Partial<Kpi>) {
   const { t } = useLocale();
   return (
     <KpiStrip
       className="w-full"
       label={t("designSystemSampleOverview")}
-      items={[{ id: "accredited", label: t("accredited"), value }]}
+      items={[{ id: "accredited", label: t("accredited"), value: 312, ...figure }]}
     />
   );
+}
+
+function KpiMeter() {
+  const { t } = useLocale();
+  return <KpiFigure label={t("confirmed")} meter={312 / 500} />;
+}
+
+function KpiLink() {
+  const { t } = useLocale();
+  return (
+    <KpiFigure
+      label={t("designSystemSampleSubmitted")}
+      value={534}
+      href={designSystemHref("index")}
+    />
+  );
+}
+
+function KpiContext() {
+  const { t } = useLocale();
+  return <KpiFigure label={t("projects")} value={64} context={t("dsSampleKpiContext")} />;
 }
 
 export const KPI_STRIP_DOC: ComponentDoc = {
@@ -461,6 +539,44 @@ export const KPI_STRIP_DOC: ComponentDoc = {
       <KpiDemo />
     </Preview>
   ),
+  playground: (values) => (
+    <KpiFigure
+      label={String(values["items[].label"])}
+      context={String(values["items[].context"])}
+    />
+  ),
+  variantNotes: [
+    {
+      label: "context",
+      title: "dsVariantKpiContext",
+      text: "dsVariantKpiContextText",
+      demo: <KpiContext />,
+    },
+    {
+      label: "meter",
+      title: "dsVariantKpiMeter",
+      text: "dsVariantKpiMeterText",
+      demo: <KpiMeter />,
+    },
+    {
+      label: "href",
+      title: "dsVariantKpiLink",
+      text: "dsVariantKpiLinkText",
+      demo: <KpiLink />,
+    },
+  ],
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label="SkeletonKpiStrip">
+        <div className="w-full">
+          <SkeletonKpiStrip />
+        </div>
+      </MatrixRow>
+      <MatrixRow label={"value={null}"}>
+        <KpiFigure value={null} />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
     requiredProp("items", "Kpi[]", "dsPropKpiStripItems"),
     { name: "items[].id", type: "string", required: true, description: "dsPropKpiStripId" },
@@ -469,6 +585,7 @@ export const KPI_STRIP_DOC: ComponentDoc = {
       type: "string",
       required: true,
       description: "dsPropKpiStripItemLabel",
+      sample: "designSystemSampleSubmitted",
     },
     {
       name: "items[].value",
@@ -476,7 +593,10 @@ export const KPI_STRIP_DOC: ComponentDoc = {
       required: true,
       description: "dsPropKpiStripValue",
     },
-    prop("items[].context", "ReactNode", "dsPropKpiStripContext"),
+    {
+      ...prop("items[].context", "ReactNode", "dsPropKpiStripContext"),
+      sample: "dsSampleKpiContext",
+    },
     prop("items[].meter", "number", "dsPropKpiStripMeter"),
     prop("items[].href", "string", "dsPropKpiStripHref"),
     requiredProp("label", "string", "dsPropKpiStripLabel"),
@@ -484,8 +604,10 @@ export const KPI_STRIP_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
-      do: { text: "dsDocKpiStripDo1", demo: <KpiGuideline value={null} /> },
-      dont: { text: "dsDocKpiStripDont1", demo: <KpiGuideline value={0} /> },
+      rule: "dsRuleKpiNoData",
+      why: "dsRuleKpiNoDataWhy",
+      do: { text: "dsDocKpiStripDo1", demo: <KpiFigure value={null} /> },
+      dont: { text: "dsDocKpiStripDont1", demo: <KpiFigure value={0} /> },
     },
   ],
   related: ["chart-panel", "figure-list", "data-table", "meter"],
@@ -529,13 +651,13 @@ function PageRowVariants() {
   const [open, setOpen] = useState(true);
   return (
     <div className="space-y-4">
-      <MatrixRow label="href, trailing">
+      <MatrixRow label="href, status">
         <div className="min-w-0 flex-1">
           <PageRow
             href={designSystemHref("record")}
             title="Open Campus"
             subtitle="Ada Lovelace, Grace Hopper"
-            trailing={<PersonStatus confirmed />}
+            status={<PersonStatus confirmed />}
           />
         </div>
       </MatrixRow>
@@ -583,9 +705,9 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
         title="Open Campus"
         actions={
           linked ? undefined : (
-            <Button asChild variant="outline">
-              <Link href={href}>{t("open")}</Link>
-            </Button>
+            <LinkButton variant="outline" href={href}>
+              {t("open")}
+            </LinkButton>
           )
         }
       />
@@ -628,6 +750,7 @@ export const PAGE_ROW_DOC: ComponentDoc = {
       description: "dsPropPageRowSubtitle",
     },
     prop("leading", "ReactNode", "dsPropPageRowLeading"),
+    prop("status", "ReactNode", "dsPropPageRowStatus"),
     prop("trailing", "ReactNode", "dsPropPageRowTrailing"),
     prop("actions", "ReactNode", "dsPropPageRowActions"),
     booleanProp("live", "dsPropPageRowLive"),
@@ -739,6 +862,54 @@ function SplitViewDemo() {
   );
 }
 
+const [REQUEST] = SAMPLE_REQUESTS;
+
+function RequestRow({ whole = false }: { whole?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full max-w-sm">
+      <RequestItem
+        request={REQUEST}
+        status={<StatusBadge tone="info">{t("designSystemSampleNew")}</StatusBadge>}
+        meta={whole ? `${REQUEST.author}. ${REQUEST.body}` : undefined}
+      />
+    </div>
+  );
+}
+
+function RequestTop() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full">
+      <RequestHeader
+        request={REQUEST}
+        actions={<Button>{t("designSystemSampleResolve")}</Button>}
+      />
+    </div>
+  );
+}
+
+function EmptyRequests() {
+  return (
+    <div className="w-full">
+      <RequestsDemo
+        storageKey="design-system-split-view"
+        source={[]}
+        status={() => null}
+        actions={() => null}
+      />
+    </div>
+  );
+}
+
+function Address({ item }: { item?: string }) {
+  return (
+    <p className="w-full rounded-control border bg-muted/50 px-3 py-2">
+      <Code>{`/help-desk${item ? `?item=${item}` : ""}`}</Code>
+    </p>
+  );
+}
+
 export const SPLIT_VIEW_DOC: ComponentDoc = {
   purpose: "dsDocSplitViewPurpose",
   usage: "dsDocSplitViewUsage",
@@ -746,6 +917,25 @@ export const SPLIT_VIEW_DOC: ComponentDoc = {
   preview: (
     <Preview className="block">
       <SplitViewDemo />
+    </Preview>
+  ),
+  variantNotes: [
+    {
+      label: "SplitViewItem",
+      title: "dsVariantSplitItem",
+      text: "dsVariantSplitItemText",
+      demo: <RequestRow />,
+    },
+    {
+      label: "SplitViewHeader",
+      title: "dsVariantSplitHeader",
+      text: "dsVariantSplitHeaderText",
+      demo: <RequestTop />,
+    },
+  ],
+  states: (
+    <Preview>
+      <EmptyRequests />
     </Preview>
   ),
   props: [
@@ -775,8 +965,16 @@ export const SPLIT_VIEW_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
-      do: { text: "dsDocSplitViewDo1" },
-      dont: { text: "dsDocSplitViewDont1" },
+      rule: "dsRuleSplitAddress",
+      why: "dsRuleSplitAddressWhy",
+      do: { text: "dsDocSplitViewDo1", demo: <Address item={REQUEST.id} /> },
+      dont: { text: "dsDocSplitViewDont1", demo: <Address /> },
+    },
+    {
+      rule: "dsRuleSplitItem",
+      why: "dsRuleSplitItemWhy",
+      do: { text: "dsRuleSplitItemDo", demo: <RequestRow /> },
+      dont: { text: "dsRuleSplitItemDont", demo: <RequestRow whole /> },
     },
   ],
   related: ["data-table", "list-toolbar", "record-layout", "empty-state"],
@@ -908,6 +1106,7 @@ function SaveBarForm({ name }: { name: string }) {
   const [pending, setPending] = useState(false);
   return (
     <form
+      noValidate
       className="w-full max-w-md"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -935,6 +1134,48 @@ function SaveBarForm({ name }: { name: string }) {
   );
 }
 
+function StillSaveBar({
+  edited = true,
+  pending = false,
+  disabled = false,
+  error,
+}: {
+  edited?: boolean;
+  pending?: boolean;
+  disabled?: boolean;
+  error?: string;
+}) {
+  const { t } = useLocale();
+  const saved = t("designSystemSampleRoom");
+  return (
+    <WindowFrame className="overflow-hidden rounded-surface border bg-background p-4 max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]">
+      <form noValidate onSubmit={(event) => event.preventDefault()}>
+        <Field label={t("name")}>
+          {(field) => (
+            <Input
+              {...field}
+              defaultValue={disabled ? "" : edited ? `${saved} 2` : saved}
+              disabled={pending}
+            />
+          )}
+        </Field>
+        <ContextualSaveBar
+          dirty
+          pending={pending}
+          disabled={disabled}
+          error={error}
+          onDiscard={() => {}}
+        />
+      </form>
+    </WindowFrame>
+  );
+}
+
+function FailedSaveBar() {
+  const { t } = useLocale();
+  return <StillSaveBar error={t("dsSampleSaveError")} />;
+}
+
 export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
   purpose: "dsDocSaveBarPurpose",
   usage: "dsDocSaveBarUsage",
@@ -944,17 +1185,129 @@ export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
       <SaveBarDemo />
     </Preview>
   ),
+  playground: ({ pending, disabled, error }) => (
+    <StillSaveBar pending={pending === true} disabled={disabled === true} error={String(error)} />
+  ),
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label="dirty">
+        <StillSaveBar />
+      </MatrixRow>
+      <MatrixRow label="pending">
+        <StillSaveBar pending />
+      </MatrixRow>
+      <MatrixRow label="disabled">
+        <StillSaveBar disabled />
+      </MatrixRow>
+      <MatrixRow label="error">
+        <FailedSaveBar />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
-    requiredProp("dirty", "boolean", "dsPropSaveBarDirty"),
+    { ...requiredProp("dirty", "boolean", "dsPropSaveBarDirty"), fixed: true },
     requiredProp("pending", "boolean", "dsPropSaveBarPending"),
     booleanProp("disabled", "dsPropSaveBarDisabled"),
+    { ...prop("error", "ReactNode", "dsPropSaveBarError"), sample: "dsSampleSaveError" },
     requiredProp("onDiscard", "() => void", "dsPropSaveBarDiscard"),
   ],
-  guidelines: [{ do: { text: "dsDocSaveBarDo1" }, dont: { text: "dsDocSaveBarDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleSaveBarDirty",
+      why: "dsRuleSaveBarDirtyWhy",
+      do: { text: "dsDocSaveBarDo1", demo: <StillSaveBar /> },
+      dont: { text: "dsDocSaveBarDont1", demo: <StillSaveBar edited={false} /> },
+    },
+    {
+      rule: "dsRuleSaveBarError",
+      why: "dsRuleSaveBarErrorWhy",
+      do: { text: "dsRuleSaveBarErrorDo", demo: <FailedSaveBar /> },
+      dont: { text: "dsRuleSaveBarErrorDont", demo: <StillSaveBar /> },
+    },
+  ],
   related: ["form-actions", "draft-submit-bar", "save-status", "annotated-section"],
 };
 
 const SETTINGS = ["eventTitle", "venueSectionTitle"] as const;
+
+function SettingsFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container/settings w-full min-w-0">
+      <FormRowsVariant value="settings">
+        <SettingsSections>{children}</SettingsSections>
+      </FormRowsVariant>
+    </div>
+  );
+}
+
+function SettingsField({ label, value }: { label: "name" | "taglineLabel"; value: string }) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <FieldRow id={id} label={t(label)}>
+      <Input id={id} key={value} defaultValue={value} />
+    </FieldRow>
+  );
+}
+
+function IdentityFields() {
+  const { t } = useLocale();
+  return (
+    <>
+      <SettingsField label="name" value="HackUDC 2027" />
+      <SettingsField label="taglineLabel" value={t("surfaceTagline")} />
+    </>
+  );
+}
+
+function IdentitySection({ title }: { title?: string }) {
+  return (
+    <SettingsFrame>
+      <AnnotatedSection title={title}>
+        <IdentityFields />
+      </AnnotatedSection>
+    </SettingsFrame>
+  );
+}
+
+function GroupedSettings({ split = false }: { split?: boolean }) {
+  const { t } = useLocale();
+  if (!split) return <IdentitySection title={t("surfaceIdentity")} />;
+  return (
+    <SettingsFrame>
+      <AnnotatedSection title={t("name")}>
+        <SettingsField label="name" value="HackUDC 2027" />
+      </AnnotatedSection>
+      <AnnotatedSection title={t("taglineLabel")}>
+        <SettingsField label="taglineLabel" value={t("surfaceTagline")} />
+      </AnnotatedSection>
+    </SettingsFrame>
+  );
+}
+
+function GroupedNav() {
+  const { t } = useLocale();
+  const pages = (["event", "venue"] as const).map((id, index) => ({
+    id,
+    label: t(SETTINGS[index]),
+    href: designSystemHref("settings", `&section=${id}`),
+  }));
+  return (
+    <SettingsNav
+      className="w-full max-w-60"
+      label={t("sections")}
+      current="event"
+      groups={[
+        { id: "event", label: t("eventTitle"), items: pages },
+        {
+          id: "people",
+          label: t("designSystemSamplePeople"),
+          items: [{ id: "team", label: t("designSystemSampleTeam"), href: pages[1].href }],
+        },
+      ]}
+    />
+  );
+}
 
 function AnnotatedDemo() {
   const { t } = useLocale();
@@ -977,25 +1330,16 @@ function AnnotatedDemo() {
           },
         ]}
       />
-      <div className="@container/settings min-w-0">
-        <FormRowsVariant value="settings">
-          <SettingsSections>
-            <AnnotatedSection title={t("surfaceIdentity")}>
-              <FieldRow id="ds-annotated-name" label={t("name")}>
-                <Input id="ds-annotated-name" defaultValue="HackUDC 2027" />
-              </FieldRow>
-              <FieldRow id="ds-annotated-tagline" label={t("taglineLabel")}>
-                <Input id="ds-annotated-tagline" defaultValue={t("surfaceTagline")} />
-              </FieldRow>
-            </AnnotatedSection>
-            <AnnotatedSection title={t("venueSectionTitle")}>
-              <FieldRow id="ds-annotated-venue" label={t("venueNameLabel")}>
-                <Input id="ds-annotated-venue" defaultValue={t("designSystemSampleRoom")} />
-              </FieldRow>
-            </AnnotatedSection>
-          </SettingsSections>
-        </FormRowsVariant>
-      </div>
+      <SettingsFrame>
+        <AnnotatedSection title={t("surfaceIdentity")}>
+          <IdentityFields />
+        </AnnotatedSection>
+        <AnnotatedSection title={t("venueSectionTitle")}>
+          <FieldRow id="ds-annotated-venue" label={t("venueNameLabel")}>
+            <Input id="ds-annotated-venue" defaultValue={t("designSystemSampleRoom")} />
+          </FieldRow>
+        </AnnotatedSection>
+      </SettingsFrame>
     </div>
   );
 }
@@ -1009,8 +1353,23 @@ export const ANNOTATED_SECTION_DOC: ComponentDoc = {
       <AnnotatedDemo />
     </Preview>
   ),
+  playground: ({ title }) => <IdentitySection title={String(title)} />,
+  variantNotes: [
+    {
+      label: "title",
+      title: "dsVariantAnnotatedPlain",
+      text: "dsVariantAnnotatedPlainText",
+      demo: <IdentitySection />,
+    },
+    {
+      label: "SettingsNav groups",
+      title: "dsVariantAnnotatedGroups",
+      text: "dsVariantAnnotatedGroupsText",
+      demo: <GroupedNav />,
+    },
+  ],
   props: [
-    prop("title", "ReactNode", "dsPropAnnotatedTitle"),
+    { ...prop("title", "ReactNode", "dsPropAnnotatedTitle"), sample: "surfaceIdentity" },
     requiredProp("children", "ReactNode", "dsPropAnnotatedChildren"),
     requiredProp("SettingsSections children", "ReactNode", "dsPropAnnotatedSections"),
     prop("SettingsSections className", "string", "dsPropClassName"),
@@ -1019,19 +1378,30 @@ export const ANNOTATED_SECTION_DOC: ComponentDoc = {
     requiredProp("SettingsNav current", "string | null", "dsPropAnnotatedNavCurrent"),
     prop("SettingsNav className", "string", "dsPropClassName"),
   ],
-  guidelines: [{ do: { text: "dsDocAnnotatedDo1" }, dont: { text: "dsDocAnnotatedDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleAnnotatedGroup",
+      why: "dsRuleAnnotatedGroupWhy",
+      do: { text: "dsDocAnnotatedDo1", demo: <GroupedSettings /> },
+      dont: { text: "dsDocAnnotatedDont1", demo: <GroupedSettings split /> },
+    },
+  ],
   related: ["form-rows", "contextual-save-bar", "page-section", "underline-nav"],
 };
 
-function ActionGroupDemo({ loose = false }: { loose?: boolean }) {
+function ActionGroupDemo({ loose = false, start = false }: { loose?: boolean; start?: boolean }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState("");
+  const discard = (
+    <Button variant="outline" disabled={!draft} onClick={() => setDraft("")}>
+      {t("discardAction")}
+    </Button>
+  );
+  const save = <Button onClick={() => setDraft("")}>{t("save")}</Button>;
   const buttons = (
     <>
-      <Button variant="outline" disabled={!draft} onClick={() => setDraft("")}>
-        {t("discardAction")}
-      </Button>
-      <Button onClick={() => setDraft("")}>{t("save")}</Button>
+      {start ? save : discard}
+      {start ? discard : save}
     </>
   );
   return (
@@ -1045,8 +1415,21 @@ function ActionGroupDemo({ loose = false }: { loose?: boolean }) {
       {loose ? (
         <div className="flex justify-between">{buttons}</div>
       ) : (
-        <ActionGroup className="justify-end">{buttons}</ActionGroup>
+        <ActionGroup className={start ? undefined : "justify-end"}>{buttons}</ActionGroup>
       )}
+    </div>
+  );
+}
+
+function NarrowActions() {
+  const { t } = useLocale();
+  return (
+    <div className="w-56 rounded-control border border-dashed p-3">
+      <ActionGroup>
+        <Button>{t("designSystemSampleInvitePeople")}</Button>
+        <Button variant="outline">{t("designSystemSampleEdit")}</Button>
+        <Button variant="outline">{t("designSystemSampleCopyLink")}</Button>
+      </ActionGroup>
     </div>
   );
 }
@@ -1060,17 +1443,39 @@ export const ACTION_GROUP_DOC: ComponentDoc = {
       <ActionGroupDemo />
     </Preview>
   ),
+  variantNotes: [
+    {
+      label: "default",
+      title: "dsVariantActionsStart",
+      text: "dsVariantActionsStartText",
+      demo: <ActionGroupDemo start />,
+    },
+    {
+      label: 'className="justify-end"',
+      title: "dsVariantActionsEnd",
+      text: "dsVariantActionsEndText",
+      demo: <ActionGroupDemo />,
+    },
+    {
+      label: "flex-wrap",
+      title: "dsVariantActionsWrap",
+      text: "dsVariantActionsWrapText",
+      demo: <NarrowActions />,
+    },
+  ],
   props: [
     prop("children", "ReactNode", "dsPropActionGroupChildren"),
     prop("className", "string", "dsPropActionGroupClass"),
   ],
   guidelines: [
     {
+      rule: "dsRuleActionsTogether",
+      why: "dsRuleActionsTogetherWhy",
       do: { text: "dsDocActionGroupDo1", demo: <ActionGroupDemo /> },
       dont: { text: "dsDocActionGroupDont1", demo: <ActionGroupDemo loose /> },
     },
   ],
-  related: ["button", "form-actions", "page-header"],
+  related: ["button", "button#position", "form-actions", "page-header"],
 };
 
 const SAVE_STATES = ["unsaved", "saving", "saved", "error"] as const satisfies readonly SaveState[];
@@ -1081,6 +1486,7 @@ function FormActionsDemo() {
   const [state, setState] = useState<SaveState>("saved");
   return (
     <form
+      noValidate
       className="w-full max-w-lg space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -1105,28 +1511,25 @@ function FormActionsDemo() {
 
 function FormActionsVariants() {
   const { t } = useLocale();
-  const [step, setStep] = useState(1);
+  const [count, setCount] = useState(0);
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        setStep((current) => current + 1);
+        setCount((current) => current + 1);
       }}
     >
       <MatrixRow label="submitLabel, secondaryActions">
-        <span className="text-sm tabular-nums">{step}</span>
+        <span className="text-sm tabular-nums">{count}</span>
         <div className="min-w-0 flex-1">
           <FormActions
             pending={false}
             state="saved"
-            submitLabel={t("next")}
+            submitLabel={t("addAction")}
             secondaryActions={
-              <Button
-                variant="outline"
-                disabled={step === 1}
-                onClick={() => setStep((current) => current - 1)}
-              >
-                {t("back")}
+              <Button variant="outline" disabled={count === 0} onClick={() => setCount(0)}>
+                {t("cancel")}
               </Button>
             }
           />
@@ -1138,7 +1541,7 @@ function FormActionsVariants() {
 
 function FailedSave({ told }: { told: boolean }) {
   return (
-    <form className="w-full" onSubmit={(event) => event.preventDefault()}>
+    <form noValidate className="w-full" onSubmit={(event) => event.preventDefault()}>
       <FormActions state={told ? "error" : "saved"} pending={false} />
     </form>
   );
@@ -1149,7 +1552,7 @@ export const FORM_ACTIONS_DOC: ComponentDoc = {
   usage: "dsDocFormActionsUsage",
   accessibility: "dsDocFormActionsA11y",
   playground: ({ state, pending, disabled }) => (
-    <form className="w-full" onSubmit={(event) => event.preventDefault()}>
+    <form noValidate className="w-full" onSubmit={(event) => event.preventDefault()}>
       <FormActions
         state={state as SaveState}
         pending={pending === true}
@@ -1187,7 +1590,13 @@ export const FORM_ACTIONS_DOC: ComponentDoc = {
       dont: { text: "dsDocFormActionsDont1", demo: <FailedSave told={false} /> },
     },
   ],
-  related: ["save-status", "submit-button", "contextual-save-bar", "action-group"],
+  related: [
+    "button#position",
+    "save-status",
+    "submit-button",
+    "contextual-save-bar",
+    "action-group",
+  ],
 };
 
 function InlineConfirmDemo({ variant }: { variant?: "bar" }) {
@@ -1300,15 +1709,28 @@ export const INLINE_CONFIRM_DOC: ComponentDoc = {
       dont: { text: "dsDocInlineConfirmDont1", demo: <ConfirmLabel generic /> },
     },
   ],
-  related: ["alert-modal", "button", "toast", "version-history"],
+  related: ["messages", "alert-modal", "button", "toast", "version-history"],
 };
 
-function InlineTextFormDemo({ multiline = false }: { multiline?: boolean }) {
+function InlineTextFormDemo({
+  multiline = false,
+  blank = false,
+  required = false,
+  failure,
+}: {
+  multiline?: boolean;
+  blank?: boolean;
+  required?: boolean;
+  /** What a failed save does with the draft. */
+  failure?: "keep" | "lose";
+}) {
   const { t } = useLocale();
-  const id = multiline ? "ds-text-form-long" : "ds-text-form";
+  const id = useId();
   const label = t(multiline ? "designSystemSampleDescription" : "name");
   const sample = multiline ? t("designSystemSampleInfoBody") : SAMPLE_PEOPLE[0].name;
-  const [edited, setEdited] = useState<{ text: string | null } | null>(null);
+  const [edited, setEdited] = useState<{ text: string | null } | null>(
+    blank ? { text: null } : null,
+  );
   const value = edited ? edited.text : sample;
   const [editing, setEditing] = useState(false);
   return (
@@ -1319,11 +1741,16 @@ function InlineTextFormDemo({ multiline = false }: { multiline?: boolean }) {
           label={label}
           value={value}
           multiline={multiline}
+          required={required}
           maxLength={multiline ? 200 : 60}
           className="min-w-0 flex-1"
           onSave={async (next) => {
             await wait();
-            setEdited({ text: next });
+            if (failure) {
+              toast.error(t("designSystemSampleSaveError"));
+              return failure === "lose";
+            }
+            if (next || !restoresBlank) setEdited({ text: next });
             return true;
           }}
           onClose={() => setEditing(false)}
@@ -1350,10 +1777,18 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
       <InlineTextFormDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <MatrixRow label="multiline">
-        <InlineTextFormDemo multiline />
+  variantNotes: [
+    {
+      label: "multiline",
+      title: "dsVariantTextFormLong",
+      text: "dsVariantTextFormLongText",
+      demo: <InlineTextFormDemo multiline />,
+    },
+  ],
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label={"value={null}"}>
+        <InlineTextFormDemo blank />
       </MatrixRow>
     </Preview>
   ),
@@ -1364,13 +1799,34 @@ export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
     requiredProp("onSave", "(next: string | null) => Promise<boolean>", "dsPropTextFormSave"),
     requiredProp("onClose", "(focusWithin: boolean) => void", "dsPropTextFormClose"),
     booleanProp("multiline", "dsPropTextFormMultiline"),
+    booleanProp("required", "dsPropTextFormRequired"),
     prop("maxLength", "number", "dsPropInlineMaxLength"),
     prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
+    prop("ref", "Ref<InlineTextFormHandle>", "dsPropTextFormRef"),
     prop("className", "string", "dsPropClassName"),
     prop("actionsClassName", "string", "dsPropTextFormActionsClass"),
   ],
-  guidelines: [{ do: { text: "dsDocTextFormDo1" }, dont: { text: "dsDocTextFormDont1" } }],
-  related: ["inline-text-cell", "property-list", "row-actions"],
+  guidelines: [
+    {
+      rule: "dsRuleTextFormFailure",
+      why: "dsRuleTextFormFailureWhy",
+      do: { text: "dsDocTextFormDo1", demo: <InlineTextFormDemo failure="keep" /> },
+      dont: { text: "dsDocTextFormDont1", demo: <InlineTextFormDemo failure="lose" /> },
+    },
+    {
+      rule: "dsRuleInlineRequired",
+      why: "dsRuleInlineRequiredWhy",
+      do: { text: "dsRuleInlineRequiredDo", demo: <InlineTextFormDemo required /> },
+      dont: { text: "dsRuleInlineRequiredDont", demo: <InlineTextFormDemo restoresBlank /> },
+    },
+    {
+      rule: "dsRuleTextFormBlank",
+      why: "dsRuleTextFormBlankWhy",
+      do: { text: "dsRuleTextFormBlankDo", demo: <InlineTextFormDemo required /> },
+      dont: { text: "dsRuleTextFormBlankDont", demo: <InlineTextFormDemo /> },
+    },
+  ],
+  related: ["inline-text-cell", "property-list", "side-panel-editor", "row-actions"],
 };
 
 function DisclosureDemo() {
@@ -1390,6 +1846,7 @@ function DisclosureDemo() {
       >
         {open && (
           <form
+            noValidate
             id="ds-disclosure-form"
             className="flex gap-2 py-2"
             onSubmit={(event) => {
@@ -1421,13 +1878,57 @@ function DisclosureDemo() {
   );
 }
 
+function DisclosureSample({
+  initial = false,
+  text = "addAction",
+}: {
+  initial?: boolean;
+  text?: MessageKey;
+}) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(initial);
+  const region = useId();
+  return (
+    <div className="space-y-2">
+      <DisclosureButton open={open} controls={region} onOpenChange={setOpen}>
+        {t(text)}
+      </DisclosureButton>
+      <div id={region} hidden={!open}>
+        <Input aria-label={t("name")} />
+      </div>
+    </div>
+  );
+}
+
+/** What is left on screen once Ada was saved. */
+function SavedInline({ open }: { open?: boolean }) {
+  return (
+    <div className="space-y-2">
+      <DisclosureSample key={String(open)} initial={open} />
+      <p>Ada Lovelace</p>
+    </div>
+  );
+}
+
 export const DISCLOSURE_BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocDisclosureButtonPurpose",
   usage: "dsDocDisclosureButtonUsage",
   accessibility: "dsDocDisclosureButtonA11y",
+  anatomy: BUTTON_ANATOMY.disclosureButton,
   preview: (
     <Preview>
       <DisclosureDemo />
+    </Preview>
+  ),
+  playground: ({ open }) => <DisclosureSample key={String(open)} initial={open === true} />,
+  states: (
+    <Preview className="block space-y-3">
+      <MatrixRow label="open={false}">
+        <DisclosureSample />
+      </MatrixRow>
+      <MatrixRow label="open">
+        <DisclosureSample initial />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -1437,7 +1938,18 @@ export const DISCLOSURE_BUTTON_DOC: ComponentDoc = {
     requiredProp("children", "ReactNode", "dsPropDisclosureButtonChildren"),
   ],
   guidelines: [
-    { do: { text: "dsDocDisclosureButtonDo1" }, dont: { text: "dsDocDisclosureButtonDont1" } },
+    {
+      rule: "dsDisclosureButtonRuleWords",
+      why: "dsDisclosureButtonRuleWordsWhy",
+      do: { text: "dsDisclosureButtonRuleWordsDo", demo: <DisclosureSample initial /> },
+      dont: { text: "dsDocDisclosureButtonDont1", demo: <DisclosureSample initial text="close" /> },
+    },
+    {
+      rule: "dsDisclosureButtonRuleClose",
+      why: "dsDisclosureButtonRuleCloseWhy",
+      do: { text: "dsDocDisclosureButtonDo1", demo: <SavedInline /> },
+      dont: { text: "dsDisclosureButtonRuleCloseDont", demo: <SavedInline open /> },
+    },
   ],
   related: ["collapsible", "page-section", "side-panel-editor"],
 };
@@ -1454,6 +1966,21 @@ function BackLinkDemo() {
       <span className="type-page-title">Ada Lovelace</span>
     </div>
   );
+}
+
+function NamedArrow({ label }: { label: string }) {
+  const { t } = useLocale();
+  return (
+    <span className="flex items-center gap-2">
+      <BackLink useOrigin={false} href={designSystemHref("index")} label={label} />
+      <span className="type-meta">{t("backToParent", { name: label })}</span>
+    </span>
+  );
+}
+
+function ArrowName({ vague = false }: { vague?: boolean }) {
+  const { t } = useLocale();
+  return <NamedArrow label={t(vague ? "back" : "designSystemSamplePeople")} />;
 }
 
 export const BACK_LINK_DOC: ComponentDoc = {
@@ -1477,8 +2004,15 @@ export const BACK_LINK_DOC: ComponentDoc = {
     },
     prop("className", "string", "dsPropClassName"),
   ],
-  guidelines: [{ do: { text: "dsDocBackLinkDo1" }, dont: { text: "dsDocBackLinkDont1" } }],
-  related: ["page-header", "record-layout"],
+  guidelines: [
+    {
+      rule: "dsRuleBackLinkName",
+      why: "dsRuleBackLinkNameWhy",
+      do: { text: "dsDocBackLinkDo1", demo: <ArrowName /> },
+      dont: { text: "dsDocBackLinkDont1", demo: <ArrowName vague /> },
+    },
+  ],
+  related: ["link-button", "page-header", "record-layout"],
 };
 
 const TALKS = [
@@ -1495,18 +2029,25 @@ const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const NOW = { resource: "sat", minute: 10 * 60 + 5, label: "10:05", iso: "2027-02-27T10:05" };
 
+type Talk = (typeof TALKS)[number];
+
 function useTalkDays() {
   const { language } = useLocale();
   const day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric" });
   return DAYS.map(({ key, date }) => ({ key, label: day.format(new Date(date)) }));
 }
 
-function TimeGridDemo() {
+function TimeGridDemo({ day, folded = true }: { day?: Talk["day"]; folded?: boolean }) {
   const { t } = useLocale();
-  const axis = timeAxis(timeWindows([...TALKS], { pad: 0, minGap: 120 }), 72);
+  const days = useTalkDays().filter(({ key }) => !day || key === day);
+  const shown = TALKS.filter((talk) => !day || talk.day === day);
+  const axis = timeAxis(
+    folded ? timeWindows([...shown], { pad: 0, minGap: 120 }) : [{ from: 0, to: 24 * 60 }],
+    72,
+  );
   return (
     <TimeGrid
-      resources={useTalkDays()}
+      resources={days}
       axis={axis}
       now={NOW}
       renderHeader={(resource) => (
@@ -1558,6 +2099,14 @@ function TimeGridRowsDemo() {
   );
 }
 
+function DayGrid({ folded }: { folded?: boolean }) {
+  return (
+    <div className="max-h-88 w-full min-w-0 overflow-hidden">
+      <TimeGridDemo day="sat" folded={folded} />
+    </div>
+  );
+}
+
 export const TIME_GRID_DOC: ComponentDoc = {
   purpose: "dsDocTimeGridPurpose",
   usage: "dsDocTimeGridUsage",
@@ -1567,12 +2116,18 @@ export const TIME_GRID_DOC: ComponentDoc = {
       <TimeGridDemo />
     </Preview>
   ),
-  variantNotes: [{ label: "TimeGridRows", text: "dsDocTimeGridRows" }],
-  variants: (
-    <Preview className="block">
-      <TimeGridRowsDemo />
-    </Preview>
-  ),
+  variantNotes: [
+    {
+      label: "TimeGridRows",
+      title: "dsVariantTimeGridRows",
+      text: "dsDocTimeGridRows",
+      demo: (
+        <div className="w-full">
+          <TimeGridRowsDemo />
+        </div>
+      ),
+    },
+  ],
   props: [
     requiredProp("resources", "{ key, label }[]", "dsPropTimeGridResources"),
     requiredProp("axis", "TimeAxis", "dsPropTimeGridAxis"),
@@ -1590,6 +2145,13 @@ export const TIME_GRID_DOC: ComponentDoc = {
     requiredProp("DayHeading label", "string", "dsPropTimeGridDayLabel"),
     requiredProp("DayHeading isToday", "boolean", "dsPropTimeGridDayToday"),
   ],
-  guidelines: [{ do: { text: "dsDocTimeGridDo1" }, dont: { text: "dsDocTimeGridDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleTimeGridFold",
+      why: "dsRuleTimeGridFoldWhy",
+      do: { text: "dsDocTimeGridDo1", demo: <DayGrid /> },
+      dont: { text: "dsDocTimeGridDont1", demo: <DayGrid folded={false} /> },
+    },
+  ],
   related: ["data-table", "chart-panel"],
 };

@@ -110,7 +110,7 @@ function SignUpInner() {
   if (status === "loading" || status === "authenticated") {
     return (
       <div className="flex justify-center py-10">
-        <Spinner className="size-6" />
+        <Spinner className="size-6" label={t("loading")} />
       </div>
     );
   }
@@ -176,7 +176,8 @@ function SignUpInner() {
         </p>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
+          className="w-full"
           disabled={continuing}
           loading={continuing}
           onClick={() => void continueUnverified()}

@@ -94,7 +94,7 @@ export function PresentationPanel({
             <Button
               {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
               type="button"
-              variant="ghost"
+              variant="outline"
               size="xs"
               disabled={!canJudge || busy != null}
               onClick={() => setConfirmSendBack(true)}
@@ -164,6 +164,7 @@ export function PresentationPanel({
           description={t("confirmSendBackDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("requeueWaitingRoom")}
+          warning
           autoClose
           onConfirm={() =>
             onEntryAction(
@@ -266,7 +267,7 @@ function ProjectInfo({
       label: `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email,
     }))
     .filter(({ label }) => Boolean(label));
-  const projectLink = { label: t("openProject"), href: projectHref(entry.repo_id) };
+  const projectLink = { label: t("projectPage"), href: projectHref(entry.repo_id) };
   return (
     <div className="space-y-4">
       {Boolean(resource.error) && (

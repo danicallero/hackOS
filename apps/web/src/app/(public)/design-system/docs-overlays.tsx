@@ -149,6 +149,7 @@ function PopoverDemo({ align, label }: { align?: "start" | "center" | "end"; lab
       </PopoverTrigger>
       <PopoverContent align={align} className="w-64" aria-label={t("designSystemSampleRename")}>
         <form
+          noValidate
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
@@ -209,6 +210,7 @@ export const POPOVER_DOC: ComponentDoc = {
     ...OPEN_PROPS,
     booleanProp("modal", "dsPropPopoverModal"),
     booleanProp("PopoverTrigger asChild", "dsPropOverlayTriggerAsChild"),
+    prop("PopoverContent aria-label", "string", "dsPropPopoverName"),
     prop("PopoverContent align", '"start" | "center" | "end"', "dsPropPopoverAlign", '"center"'),
     prop(
       "PopoverContent side",
@@ -224,6 +226,12 @@ export const POPOVER_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPopoverDo1", demo: <PopoverSample clipped={false} /> },
       dont: { text: "dsDocPopoverDont1", demo: <PopoverSample clipped /> },
+    },
+    {
+      rule: "dsRulePopoverName",
+      why: "dsRulePopoverNameWhy",
+      do: { text: "dsRulePopoverNameDo", demo: <PopoverPreview /> },
+      dont: { text: "dsRulePopoverNameDont" },
     },
   ],
   related: ["dropdown-menu", "info-hint", "tooltip", "select", "modal"],
@@ -372,7 +380,7 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
       dont: { text: "dsDocDropdownMenuDont1", demo: <MenuSample destructiveLast={false} /> },
     },
   ],
-  related: ["more-menu", "row-actions", "popover", "icon-button", "select"],
+  related: ["more-menu", "split-button", "row-actions", "popover", "icon-button", "select"],
 };
 
 const PAGES = ["schedule", "rooms", "certificates"] as const satisfies readonly MessageKey[];
@@ -589,5 +597,5 @@ export const DISCLOSURE_DOC: ComponentDoc = {
       dont: { text: "dsDocDisclosureDont1", demo: <AccordionSample required /> },
     },
   ],
-  related: ["collapsible", "page-section"],
+  related: ["collapsible", "page-section", "plain-button"],
 };

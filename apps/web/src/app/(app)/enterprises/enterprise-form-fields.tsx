@@ -72,7 +72,7 @@ export function EnterpriseProfileFields({
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("name")}</FormLabel>
+              <FormLabel required>{t("name")}</FormLabel>
               <FormControl>
                 <Input disabled={nameDisabled} {...field} />
               </FormControl>
@@ -102,7 +102,6 @@ export function EnterpriseProfileFields({
           <FormItem>
             <MultilingualInput
               label={t("descriptionLabel")}
-              optional
               textarea
               value={field.value}
               onChange={field.onChange}
@@ -124,7 +123,7 @@ export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm })
         name="kind"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>{t("enterpriseKindLabel")}</FormLabel>
+            <FormLabel required>{t("enterpriseKindLabel")}</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger className="w-full">

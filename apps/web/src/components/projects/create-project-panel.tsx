@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -133,7 +133,8 @@ export function CreateProjectPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !busy && onOpenChange(next)}
+      pending={busy}
+      onOpenChange={onOpenChange}
       size="expanded"
       className="bg-popover"
       title={t("staffCreateProject")}
@@ -168,11 +169,7 @@ export function CreateProjectPanel({
               t("couldNotLoadProjects"),
             )
           }
-          onRetry={() => {
-            definition.reload();
-            challenges.reload();
-            existing.reload();
-          }}
+          onRetry={() => Promise.all([definition.reload(), challenges.reload(), existing.reload()])}
         />
       )}
       <form
@@ -183,9 +180,12 @@ export function CreateProjectPanel({
       >
         <div className="min-w-0 space-y-(--page-section-gap)">
           <div className="space-y-2">
-            <Label htmlFor="staff-project-name">{t("projectNameLabel")}</Label>
+            <Label htmlFor="staff-project-name" required>
+              {t("projectNameLabel")}
+            </Label>
             <Input
               id="staff-project-name"
+              aria-required
               value={name}
               maxLength={200}
               disabled={busy}
@@ -203,7 +203,7 @@ export function CreateProjectPanel({
               <FieldError id="staff-project-name-error">{metadataErrors.name}</FieldError>
             )}
           </div>
-          {definition.loading && <Spinner />}
+          {definition.loading && <Spinner label={t("loading")} />}
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
@@ -260,9 +260,14 @@ export function CreateProjectPanel({
                         ),
                       )
                       .map((project) => (
-                        <Button key={project.id} asChild variant="link" className="block text-left">
-                          <Link href={`/projects/${project.id}`}>{project.name}</Link>
-                        </Button>
+                        <LinkButton
+                          key={project.id}
+                          variant="link"
+                          className="block text-left"
+                          href={`/projects/${project.id}`}
+                        >
+                          {project.name}
+                        </LinkButton>
                       ))}
                   </div>
                   <Button
@@ -274,6 +279,7 @@ export function CreateProjectPanel({
                     }
                   >
                     {t("remove")}
+                    <span className="sr-only">: {userOptionLabel(member)}</span>
                   </Button>
                 </li>
               ))}

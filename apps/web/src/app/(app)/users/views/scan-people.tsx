@@ -66,7 +66,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
 
   return (
     <PageLayout width="workspace">
-      <PageHeader title={t("workspacePeople")} nav={nav} />
+      <PageHeader title={t("users")} nav={nav} />
       <div className="space-y-4">
         <ListToolbar
           search={{
@@ -80,6 +80,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
           }}
         />
         <DataTable
+          label={t("users")}
           columns={columns}
           data={people}
           getRowId={(row) => String(row.id)}

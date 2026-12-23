@@ -247,7 +247,7 @@ export function JudgingTour({
           </span>
           <div className="flex items-center gap-2">
             {!isLast && (
-              <Button type="button" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={onClose}>
                 {t("judgingTourSkip")}
               </Button>
             )}

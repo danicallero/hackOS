@@ -1045,7 +1045,7 @@ export function SocialSharing({
       )}
       {render.status === "error" && (
         <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-          <FieldError standalone>{copy.renderError}</FieldError>
+          <FieldError>{copy.renderError}</FieldError>
           <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>

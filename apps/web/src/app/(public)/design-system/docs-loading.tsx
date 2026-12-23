@@ -259,6 +259,11 @@ function SearchWait() {
   );
 }
 
+function SpinnerAlone() {
+  const { t } = useLocale();
+  return <Spinner label={t("loading")} />;
+}
+
 export const SPINNER_DOC: ComponentDoc = {
   purpose: "dsDocSpinnerPurpose",
   usage: "dsDocSpinnerUsage",
@@ -277,11 +282,20 @@ export const SPINNER_DOC: ComponentDoc = {
       ))}
     </Preview>
   ),
-  props: [prop("className", "string", "dsPropSpinnerClassname", '"size-4"')],
+  props: [
+    prop("label", "string", "dsPropSpinnerLabel"),
+    prop("className", "string", "dsPropSpinnerClassname", '"size-4"'),
+  ],
   guidelines: [
     {
       do: { text: "dsDocSpinnerDo1", demo: <SearchWait /> },
       dont: { text: "dsDocSpinnerDont1", demo: <LoadingList spinner /> },
+    },
+    {
+      rule: "dsRuleSpinnerLabel",
+      why: "dsRuleSpinnerLabelWhy",
+      do: { text: "dsRuleSpinnerLabelDo", demo: <SpinnerAlone /> },
+      dont: { text: "dsRuleSpinnerLabelDont", demo: <Spinner /> },
     },
   ],
   related: ["skeleton", "progress", "button", "save-status"],

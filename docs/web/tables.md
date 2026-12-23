@@ -32,6 +32,8 @@ settings libraries are grids edited in place (`grid`, `editable`, `editable-cell
 Tables that show one server page pass `sort`/`onSortChange` to DataTable so header clicks
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
+`RangePager` goes right after its list, as a sibling: `useSteadyPager` reads the list before it to
+keep the buttons still between pages (`e2e/browser/pager-steady.spec.ts`).
 
 ## Filters
 

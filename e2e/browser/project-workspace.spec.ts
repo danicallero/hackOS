@@ -134,13 +134,10 @@ for (const editable of [true, false]) {
       return;
     }
     // #1484
-    const edge = async (locator: ReturnType<typeof page.locator>) =>
-      locator.evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        return Math.round(range.getBoundingClientRect().left);
-      });
-    expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
+    const remove = await page
+      .getByRole("button", { name: "Delete project", exact: true })
+      .boundingBox();
+    expect(Math.round(remove?.x ?? -2)).toBe(
       Math.round((await page.locator("#main-content header").first().boundingBox())?.x ?? -1),
     );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();

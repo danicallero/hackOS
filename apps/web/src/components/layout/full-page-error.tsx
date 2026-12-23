@@ -1,11 +1,11 @@
 "use client";
 
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import Link from "next/link";
+import { RetryButton } from "@/components/common/retry-button";
 import { StateColumn } from "@/components/common/state-column";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 
 /** `onRetry` only where a retry can help. */
@@ -14,7 +14,7 @@ export function FullPageError({
   onRetry,
 }: {
   kind: "not-found" | "unexpected";
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
 }) {
   const { t } = useLocale();
   const isNotFound = kind === "not-found";
@@ -28,17 +28,11 @@ export function FullPageError({
           title={t(isNotFound ? "pageNotFound" : "pageCouldNotLoad")}
           description={t(isNotFound ? "pageNotFoundDescription" : "pageCouldNotLoadDescription")}
         >
-          {onRetry && (
-            <Button type="button" onClick={onRetry}>
-              {t("retry")}
-            </Button>
-          )}
-          <Button asChild variant={onRetry ? "outline" : "default"}>
-            <Link href="/">
-              <ArrowLeftIcon aria-hidden="true" />
-              {t("backToHome")}
-            </Link>
-          </Button>
+          {onRetry && <RetryButton variant="default" onRetry={onRetry} />}
+          <LinkButton variant={onRetry ? "outline" : "default"} href="/">
+            <ArrowLeftIcon aria-hidden="true" />
+            {t("backToHome")}
+          </LinkButton>
         </StateColumn>
       </main>
     </div>

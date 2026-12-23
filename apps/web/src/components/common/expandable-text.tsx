@@ -36,7 +36,7 @@ export function ExpandableText({ text, lines = 3 }: { text: string; lines?: keyo
           aria-controls={id}
           onClick={() => setExpanded((value) => !value)}
         >
-          {t(expanded ? "showLess" : "more")}
+          {t(expanded ? "showLess" : "showMore")}
         </Button>
       )}
     </div>

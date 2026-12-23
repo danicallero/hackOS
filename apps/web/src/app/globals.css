@@ -5,6 +5,7 @@
 @import "../styles/surfaces.css";
 @import "../styles/journey.css";
 @import "../styles/card-handover.css";
+@import "../styles/auth-cast.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -181,6 +182,29 @@
 @utility z-1 {
   z-index: 1;
 }
+/* A mask fades the content itself, so it suits any surface. `useEdgeFade` sets the attributes. */
+@utility edge-fade {
+  --edge-fade: 1.5rem;
+  --fade-start: 0px;
+  --fade-end: 0px;
+  scroll-padding-inline: var(--edge-fade);
+  &[data-fade-start] {
+    --fade-start: var(--edge-fade);
+  }
+  &[data-fade-end] {
+    --fade-end: var(--edge-fade);
+  }
+  &[data-fade-start],
+  &[data-fade-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+}
 @utility z-2 {
   z-index: 2;
 }
@@ -334,6 +358,31 @@
     translate: 0 calc(0.3635 * var(--font-size-small) - var(--title-x-centre));
   }
 
+  /*
+   * docs/ui-standard.md §3: a status follows the last word of its title. The gap is a real space, so
+   * it disappears where the line breaks.
+   */
+  .title-gap {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--font-size-small);
+    line-height: 0;
+    word-spacing: 0.75rem;
+  }
+
+  [data-slot="title-line"] {
+    --title-x-centre: calc(0.253 * var(--font-size-page-title));
+  }
+
+  [data-slot="title-line"] :is([data-slot="count-chip"], [data-slot="status-badge"]) {
+    margin-block: -0.375rem;
+    vertical-align: baseline;
+    translate: 0 calc(0.3635 * var(--font-size-small) - var(--title-x-centre));
+  }
+
+  [data-slot="page-status"] > * + * {
+    margin-inline-start: var(--space-related);
+  }
+
   .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }
@@ -439,6 +488,10 @@ html[data-locale-ready="false"] body {
 }
 [data-size][data-icon-only] > :not(svg) {
   display: none;
+}
+/* A button that hides its own icon at some widths would be left blank. */
+[data-size][data-icon-only]:not([data-loading]) > svg {
+  display: block;
 }
 
 /* Shares the toast's corner radius (sileo.tsx roundness). */
@@ -678,9 +731,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
-/*
- * Unlayered so it beats utilities. Spinners stay visible because the icon still signals loading.
- */
+/* Unlayered so it beats utilities. */
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-in"],
   [class*="animate-out"],
@@ -691,6 +742,18 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
   [data-slot="tabs-content"] {
     animation: none;
+  }
+
+  /* A still spinner reads as a frozen page, so it fades slowly instead of turning. */
+  svg[class*="animate-spin"],
+  [data-sileo-viewport] [data-sileo-icon="spin"] {
+    animation: spinner-fade 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes spinner-fade {
+  50% {
+    opacity: 0.35;
   }
 }
 
@@ -1407,4 +1470,20 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   100% {
     transform: translateY(0);
   }
+}
+
+/* H1, H10: marking every field of an account card says nothing, so the mark shows only next to an
+   optional one. The browser decides, so no mark flashes before hydration, and hidden steps do not
+   count. */
+[data-auth-card]:not(
+    :has(
+      :is(
+          [data-slot="label"]:not([data-required]),
+          [data-slot="form-label"]:not([data-required]),
+          [role="radiogroup"]:not([aria-required="true"])
+        ):not([hidden] *)
+    )
+  )
+  [data-slot="required-mark"] {
+  display: none;
 }

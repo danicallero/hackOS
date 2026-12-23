@@ -3,8 +3,9 @@
 // H43, H44
 
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ export function LogoSlot({
   const { t } = useLocale();
   const input = useRef<HTMLInputElement>(null);
   const [urlOpen, setUrlOpen] = useState(false);
+  const urlId = useId();
   const dark = variant === "negative";
   const name = dark ? "logoNegativeUrl" : "logoUrl";
   const label = t(dark ? "logoDarkBackground" : "logoLightBackground");
@@ -84,7 +86,7 @@ export function LogoSlot({
           {hasLogo && (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               disabled={disabled || pending !== null}
               loading={pending === "remove"}
               onClick={onRemove}
@@ -92,14 +94,9 @@ export function LogoSlot({
               {t("logoRemove")}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="link"
-            aria-expanded={urlOpen}
-            onClick={() => setUrlOpen((open) => !open)}
-          >
+          <DisclosureButton open={urlOpen} controls={urlId} onOpenChange={setUrlOpen}>
             {t("logoUseUrl")}
-          </Button>
+          </DisclosureButton>
         </div>
       </div>
       <FormField
@@ -107,7 +104,7 @@ export function LogoSlot({
         name={name}
         render={({ field, fieldState }) =>
           urlOpen || fieldState.error ? (
-            <FormItem>
+            <FormItem id={urlId}>
               <FormControl>
                 <Input
                   type="url"

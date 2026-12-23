@@ -33,7 +33,7 @@ import { LogoFields } from "./logo-fields";
 export type EnterpriseDialogKind = "details" | "logo";
 
 const TITLES: Record<EnterpriseDialogKind, MessageKey> = {
-  details: "enterpriseDetailsTab",
+  details: "editCompany",
   logo: "logoTitle",
 };
 
@@ -141,8 +141,10 @@ export function EnterpriseDialog({
   return (
     <SidePanelEditor
       open={open}
+      pending={saving}
+      dirty={isDirty}
       onOpenChange={async (open) => {
-        if (!open && !saving && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
+        if (!open && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
       }}
       title={t(TITLES[kind])}
       size="wide"

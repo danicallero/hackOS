@@ -8,7 +8,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { zodResolver } from "@hookform/resolvers/zod";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
@@ -19,10 +19,10 @@ import { FieldError } from "@/components/ui/field-error";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useSaveError } from "@/hooks/use-save-error";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
 import { useEventSettingsResource } from "../event/event-config-context";
 import { LibraryAddButton } from "./library-add-button";
@@ -49,6 +49,7 @@ export function ShirtSizesManager() {
     defaultValues: { shirtSizes: [] },
   });
   const { reset, formState, control } = form;
+  const { saveError, failSave, clearSaveError } = useSaveError(useWatch({ control }));
   const shirtSizeFields = useFieldArray({ control, name: "shirtSizes" });
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export function ShirtSizesManager() {
   }
 
   async function onSubmit(values: Values) {
+    clearSaveError();
     try {
       const next = await api.put<EventConfig>("/api/event", {
         shirtSizes: values.shirtSizes.map((s) => s.value.trim()),
@@ -80,13 +82,12 @@ export function ShirtSizesManager() {
           ? (err.details as { shirtSizesInUse?: { value: string; count: number }[] } | undefined)
               ?.shirtSizesInUse
           : undefined;
-      toast.error(
+      failSave(
         inUse
           ? t("shirtSizesInUseError", {
               sizes: inUse.map((s) => `${s.value} (${s.count})`).join(", "),
             })
           : apiErrorText(err, t, t("couldNotSaveEventSettings")),
-        t("toastShirtSizes"),
       );
     }
   }
@@ -104,7 +105,7 @@ export function ShirtSizesManager() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
         <SortableArea onDragEnd={handleDragEnd}>
           <SortableContext
             items={shirtSizeFields.fields.map((f) => f.id)}
@@ -167,11 +168,12 @@ export function ShirtSizesManager() {
           onClick={() => shirtSizeFields.append({ value: "", saved: false })}
         />
         {form.formState.errors.shirtSizes?.root?.message && (
-          <FieldError standalone>{t("shirtSizesDuplicateError")}</FieldError>
+          <FieldError>{t("shirtSizesDuplicateError")}</FieldError>
         )}
         <ContextualSaveBar
           dirty={formState.isDirty}
           pending={formState.isSubmitting}
+          error={saveError}
           onDiscard={() =>
             reset({ shirtSizes: config.shirtSizes.map((value) => ({ value, saved: true })) })
           }

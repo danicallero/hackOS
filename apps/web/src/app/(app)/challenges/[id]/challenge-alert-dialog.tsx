@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { TranslateButton } from "@/components/common/translation-review";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -32,15 +33,20 @@ export function ChallengeAlertDialog({
   const [body, setBody] = useState(EMPTY_I18N);
   const [allParticipants, setAllParticipants] = useState(false);
   const [sending, setSending] = useState(false);
-  const complete =
-    Object.values(title).every((value) => value.trim()) &&
-    Object.values(body).every((value) => value.trim());
+  const [checked, setChecked] = useState(false);
+  const titleMissing = Object.values(title).some((value) => !value.trim());
+  const bodyMissing = Object.values(body).some((value) => !value.trim());
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
     // The panel is portaled out of the challenge editor's form, but React still bubbles submit to it.
     event.stopPropagation();
-    if (!complete || sending) return;
+    if (sending) return;
+    setChecked(true);
+    if (titleMissing || bodyMissing) {
+      document.getElementById(titleMissing ? "alert-title" : "alert-body")?.focus();
+      return;
+    }
     setSending(true);
     try {
       const result = await api.post<{ recipients: number }>(
@@ -55,6 +61,7 @@ export function ChallengeAlertDialog({
         compactTitle: t("sendChallengeAlert"),
       });
       setOpen(false);
+      setChecked(false);
       setTitle(EMPTY_I18N);
       setBody(EMPTY_I18N);
     } catch (error) {
@@ -77,9 +84,8 @@ export function ChallengeAlertDialog({
       </Button>
       <SidePanelEditor
         open={open}
-        onOpenChange={(next) => {
-          if (!sending) setOpen(next);
-        }}
+        pending={sending}
+        onOpenChange={setOpen}
         title={t("sendChallengeAlert")}
         description={t("challengeAlertRecipients")}
         footer={
@@ -93,13 +99,18 @@ export function ChallengeAlertDialog({
               }}
               disabled={sending}
             />
-            <SubmitButton form="challenge-alert-form" disabled={!complete} pending={sending}>
-              {sending ? t("sending") : t("send")}
+            <SubmitButton form="challenge-alert-form" pending={sending}>
+              {t("sendChallengeAlert")}
             </SubmitButton>
           </>
         }
       >
-        <form id="challenge-alert-form" onSubmit={send} className="space-y-(--page-section-gap)">
+        <form
+          noValidate
+          id="challenge-alert-form"
+          onSubmit={send}
+          className="space-y-(--page-section-gap)"
+        >
           {canTargetParticipants && (
             <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
               <Checkbox
@@ -113,16 +124,26 @@ export function ChallengeAlertDialog({
           <MultilingualInput
             id="alert-title"
             label={t("challengeAlertTitle")}
+            required
             value={title}
             onChange={setTitle}
+            errorId={checked && titleMissing ? "alert-title-error" : undefined}
           />
+          {checked && titleMissing && (
+            <FieldError id="alert-title-error">{t("allLanguagesRequired")}</FieldError>
+          )}
           <MultilingualInput
             id="alert-body"
             label={t("messageLabel")}
+            required
             textarea
             value={body}
             onChange={setBody}
+            errorId={checked && bodyMissing ? "alert-body-error" : undefined}
           />
+          {checked && bodyMissing && (
+            <FieldError id="alert-body-error">{t("allLanguagesRequired")}</FieldError>
+          )}
         </form>
       </SidePanelEditor>
     </>

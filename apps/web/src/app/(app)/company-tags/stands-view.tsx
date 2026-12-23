@@ -32,7 +32,6 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError, api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -114,14 +113,18 @@ function standRowActions(stand: StandSummary, actions: StandActions, t: Translat
       disabled: busy,
       onSelect: () => actions.onLinkNfc(stand),
     },
-    {
-      id: "download",
-      label: t("standDownloadQrSvg"),
-      icon: <DownloadSimpleIcon aria-hidden="true" />,
-      loading: busy && actions.busy?.action === "download",
-      disabled: busy || stand.latestQrTagId === null,
-      onSelect: () => actions.onDownloadQr(stand),
-    },
+    ...(stand.latestQrTagId === null
+      ? []
+      : [
+          {
+            id: "download",
+            label: t("standDownloadQrSvg"),
+            icon: <DownloadSimpleIcon aria-hidden="true" />,
+            loading: busy && actions.busy?.action === "download",
+            disabled: busy,
+            onSelect: () => actions.onDownloadQr(stand),
+          },
+        ]),
   ];
 }
 
@@ -214,7 +217,6 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
 /** #935 */
 export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [stands, setStands] = useState<StandSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -336,8 +338,6 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
 
   const scannable = stands.filter((stand) => stand.scannable);
   const missingQr = scannable.filter((stand) => stand.qrCount === 0).length;
-  const printableQr = scannable.some((stand) => stand.qrCount > 0);
-  const exportable = scannable.some((stand) => stand.qrCount + stand.nfcCount > 0);
 
   async function generateMissing() {
     setBulkBusy("generate");
@@ -490,11 +490,11 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
               loading={bulkBusy === "zip" || bulkBusy === "csv"}
               disabled={bulkBusy !== null}
             >
-              <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
+              <DropdownMenuItem onSelect={() => void download("zip")}>
                 <FileZipIcon aria-hidden="true" />
                 {t("standsDownloadAllQr")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
+              <DropdownMenuItem onSelect={() => void download("csv")}>
                 <FileCsvIcon aria-hidden="true" />
                 {t("standsExportCodes")}
               </DropdownMenuItem>
@@ -502,25 +502,14 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           </>
         }
         primaryAction={
-          isMobile ? (
-            <IconButton
-              label={generateLabel}
-              disabled={missingQr === 0 || bulkBusy !== null}
-              loading={bulkBusy === "generate"}
-              onClick={() => void generateMissing()}
-            >
-              <QrCodeIcon aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <Button
-              disabled={missingQr === 0 || bulkBusy !== null}
-              loading={bulkBusy === "generate"}
-              onClick={() => void generateMissing()}
-            >
-              <QrCodeIcon aria-hidden="true" className="size-4" />
-              {generateLabel}
-            </Button>
-          )
+          <Button
+            disabled={missingQr === 0 || bulkBusy !== null}
+            loading={bulkBusy === "generate"}
+            onClick={() => void generateMissing()}
+          >
+            <QrCodeIcon aria-hidden="true" />
+            {generateLabel}
+          </Button>
         }
       />
 
@@ -566,6 +555,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         )}
 
         <DataTable
+          label={t("standsView")}
           tableClassName="min-w-[40rem]"
           columns={columns}
           data={held.items}

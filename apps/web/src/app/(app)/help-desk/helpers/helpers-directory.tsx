@@ -184,6 +184,7 @@ export function HelpersDirectory({
         />
         {helpers.stale ? <StaleDataNotice onRetry={helpers.refetch} /> : null}
         <DataTable
+          label={t("helpDeskHelpers")}
           data={rows}
           columns={columns}
           getRowId={(helper) => String(helper.userId)}

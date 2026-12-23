@@ -8,6 +8,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
@@ -60,9 +61,9 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       icon={GavelIcon}
     >
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={() => void load()} disabled={loading} loading={loading}>
+        <Button variant="outline" onClick={() => void load()} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
-          {t("refresh")}
+          {t("refreshChallenges")}
         </Button>
       </div>
       {error && <ContextualError title={t("judgingExportLoadFailed")} message={error} />}
@@ -88,21 +89,25 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
           <>
             <div className="flex items-center justify-between gap-3">
               <span className="type-label">{t("judgingQueue")}</span>
-              <Button asChild variant="outline">
-                <a href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}>
-                  <DownloadSimpleIcon aria-hidden="true" />
-                  {t("export")}
-                </a>
-              </Button>
+              <LinkButton
+                variant="outline"
+                aria-label={t("exportNamed", { name: t("judgingQueue") })}
+                href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
+              >
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t("export")}
+              </LinkButton>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="type-label">{t("judgingEvaluations")}</span>
-              <Button asChild variant="outline">
-                <a href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}>
-                  <DownloadSimpleIcon aria-hidden="true" />
-                  {t("export")}
-                </a>
-              </Button>
+              <LinkButton
+                variant="outline"
+                aria-label={t("exportNamed", { name: t("judgingEvaluations") })}
+                href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
+              >
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t("export")}
+              </LinkButton>
             </div>
           </>
         )}

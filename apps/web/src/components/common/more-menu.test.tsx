@@ -69,7 +69,7 @@ describe("ContextualError (H72)", () => {
     const alert = dom.container.querySelector('[role="alert"]');
     expect(alert?.textContent).toBe("ExportNot found");
     const buttons = [...(alert?.querySelectorAll("button") ?? [])];
-    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["dismiss"]);
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["dismissError"]);
     act(() => buttons[0]?.click());
     expect(onDismiss).toHaveBeenCalledOnce();
   });

@@ -6,7 +6,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -33,9 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { useCan, useMe } from "@/lib/session";
@@ -58,10 +60,11 @@ export default function SponsorFaqPage() {
   const [revision, setRevision] = useState(0);
   const dirty = items !== null && JSON.stringify(draft) !== JSON.stringify(items);
   useUnsavedChangesGuard(dirty, { guardBrowserBack: true });
+  const { saveError, failSave, clearSaveError } = useSaveError(draft);
 
   const load = useCallback(() => {
     setError(null);
-    api
+    return api
       .get<SponsorFaqResponse>("/api/sponsor-faq")
       .then((r) => {
         setItems(r.items);
@@ -73,7 +76,7 @@ export default function SponsorFaqPage() {
   }, [t]);
 
   useEffect(() => {
-    if (canManage) load();
+    if (canManage) void load();
   }, [canManage, load]);
 
   // Sponsors read the FAQ on their company's overview; old links land there.
@@ -81,7 +84,7 @@ export default function SponsorFaqPage() {
     if (!canManage && isSponsorRep) router.replace("/enterprises");
   }, [canManage, isSponsorRep, router]);
 
-  if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorFaq")} />;
+  if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;
   if (error) return <PageState title={t("sponsorFaq")} description={error} onRetry={load} />;
   if (items === null)
     return (
@@ -98,13 +101,14 @@ export default function SponsorFaqPage() {
 
   async function save() {
     setSaving(true);
+    clearSaveError();
     try {
       const r = await api.put<SponsorFaqResponse>("/api/sponsor-faq", { items: draft });
       setItems(r.items);
       setDraft(r.items);
       toast.success(t("saved"), { compactTitle: t("toastSaveFaq") });
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveSponsorFaq")), t("toastSaveFaq"));
+      failSave(apiErrorText(err, t, t("couldNotSaveSponsorFaq")));
     } finally {
       setSaving(false);
     }
@@ -137,6 +141,7 @@ export default function SponsorFaqPage() {
         <FaqItemsDisplay items={draft} />
       ) : (
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -146,6 +151,7 @@ export default function SponsorFaqPage() {
           <ContextualSaveBar
             dirty={dirty}
             pending={saving}
+            error={saveError}
             onDiscard={() => {
               setDraft(items);
               setRevision(revision + 1);
@@ -168,7 +174,9 @@ function FaqItemBuilder({
   items: FaqItem[];
   onChange: (items: FaqItem[]) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
+  const nameOf = (item: FaqItem, index: number) =>
+    textForDisplay(item.heading, language) || String(index + 1);
   // Each row's writing language is component state, so its key must move with the row.
   const nextKey = useRef(items.length);
   const [keys, setKeys] = useState(() => items.map((_, index) => index));
@@ -225,7 +233,7 @@ function FaqItemBuilder({
               <IconButton
                 type="button"
                 variant="ghost"
-                label={t("moveUp")}
+                label={`${t("moveUp")}: ${nameOf(item, index)}`}
                 disabled={index === 0}
                 onClick={() => swap(index, index - 1)}
               >
@@ -234,7 +242,7 @@ function FaqItemBuilder({
               <IconButton
                 type="button"
                 variant="ghost"
-                label={t("moveDown")}
+                label={`${t("moveDown")}: ${nameOf(item, index)}`}
                 disabled={index === items.length - 1}
                 onClick={() => swap(index, index + 1)}
               >
@@ -243,13 +251,13 @@ function FaqItemBuilder({
               <IconButton
                 type="button"
                 variant="ghost"
-                label={t("remove")}
+                label={`${t("remove")}: ${nameOf(item, index)}`}
                 onClick={() => {
                   setKeys(keys.filter((_, i) => i !== index));
                   onChange(items.filter((_, i) => i !== index));
                 }}
               >
-                <XIcon aria-hidden="true" className="size-4" />
+                <TrashIcon aria-hidden="true" className="size-4" />
               </IconButton>
             </div>
           </div>

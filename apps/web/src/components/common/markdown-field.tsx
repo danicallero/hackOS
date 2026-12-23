@@ -106,7 +106,7 @@ export function MarkdownField({
             <Button
               key={String(mode)}
               type="button"
-              variant={preview === mode ? "secondary" : "ghost"}
+              variant="ghost"
               aria-pressed={preview === mode}
               onClick={() => setPreview(mode)}
             >

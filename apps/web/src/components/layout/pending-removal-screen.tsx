@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { useNow } from "@/hooks/use-now";
@@ -132,14 +132,12 @@ export function PendingRemovalScreen({
           </p>
         </div>
 
-        <Alert variant="destructive">
-          <AlertDescription className="text-foreground">
-            {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
-          </AlertDescription>
+        <Alert variant="destructive" role="status">
+          {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
         </Alert>
 
         {!processing && (
-          <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
+          <div className="rounded-control bg-muted/30 p-4">
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
             <p className="mt-1 font-mono type-figure">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>
@@ -147,7 +145,7 @@ export function PendingRemovalScreen({
         )}
 
         {(error || refreshError || refreshFailure) && (
-          <FieldError standalone>{error ?? t("accountRemovalRefreshError")}</FieldError>
+          <FieldError>{error ?? t("accountRemovalRefreshError")}</FieldError>
         )}
 
         {(refreshError || refreshFailure) && (

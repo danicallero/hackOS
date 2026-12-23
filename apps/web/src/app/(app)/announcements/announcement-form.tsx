@@ -7,7 +7,6 @@ import {
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
-import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
@@ -18,7 +17,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyLine } from "@/components/common/empty-state";
-import { BARE_FIELD, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -220,7 +219,6 @@ export function AnnouncementFormModal({
   }
 
   async function submit() {
-    if (destinationProblem) return;
     const publishAt = values.publishAt ? fromDatetimeLocal(values.publishAt) : null;
     const expiresAt = values.expiresAt ? fromDatetimeLocal(values.expiresAt) : null;
     if ((values.publishAt && !publishAt) || (values.expiresAt && !expiresAt)) {
@@ -251,6 +249,7 @@ export function AnnouncementFormModal({
         ?.focus();
       return;
     }
+    if (destinationProblem) return;
     const translations = Object.fromEntries(
       completeLanguages.map((language) => [language, values.translations[language]]),
     ) as AnnouncementInput["translations"];
@@ -279,6 +278,7 @@ export function AnnouncementFormModal({
       size="wide"
       openHeader
       open={open}
+      pending={pending}
       onOpenChange={onOpenChange}
       title={title}
       icon={MegaphoneIcon}
@@ -293,11 +293,7 @@ export function AnnouncementFormModal({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {t("cancel")}
           </Button>
-          <SubmitButton
-            pending={pending}
-            onClick={submit}
-            disabled={filledLanguages.size === 0 || Boolean(destinationProblem)}
-          >
+          <SubmitButton pending={pending} onClick={submit}>
             {submitLabel}
           </SubmitButton>
         </>
@@ -312,6 +308,7 @@ export function AnnouncementFormModal({
                 rows={1}
                 lang={writingLanguage}
                 aria-label={t("titleLabel")}
+                aria-required
                 aria-invalid={Boolean(contentError)}
                 aria-describedby={contentError ? "announcement-content-error" : undefined}
                 value={content[writingLanguage].title}
@@ -319,7 +316,7 @@ export function AnnouncementFormModal({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") e.preventDefault();
                 }}
-                placeholder={t("titleLabel")}
+                placeholder={`${t("titleLabel")} *`}
                 className={cn(
                   BARE_FIELD,
                   "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl",
@@ -336,18 +333,20 @@ export function AnnouncementFormModal({
               />
             </div>
           </div>
-          <div className="border-t px-4">
+          <div className="border-t px-4 pt-3">
+            <Label htmlFor="announcement-body" required>
+              {t("messageLabel")}
+            </Label>
             <Textarea
               id="announcement-body"
               rows={4}
               lang={writingLanguage}
-              aria-label={t("messageLabel")}
+              aria-required
               aria-invalid={Boolean(contentError)}
               aria-describedby={contentError ? "announcement-content-error" : undefined}
               value={content[writingLanguage].body}
               onChange={(e) => write("body", e.target.value)}
-              placeholder={t("messageLabel")}
-              className={cn(BARE_FIELD, "py-3")}
+              className={cn(BARE_FIELD, "pt-1 pb-3")}
             />
             {contentError && (
               <FieldError id="announcement-content-error" className="-mt-4.5 mb-0">
@@ -358,12 +357,15 @@ export function AnnouncementFormModal({
         </RowGroup>
 
         <RowGroup title={t("announcementDeliverySection")}>
-          <SwitchRow
+          <ChoiceRow
             id="announcement-notify-users"
-            icon={BellRingingIcon}
+            type="checkbox"
             label={t("announcementNotifyUsers")}
             checked={values.notifyUsers}
-            onCheckedChange={(notifyUsers) => setValues((v) => ({ ...v, notifyUsers }))}
+            onChange={(event) => {
+              const notifyUsers = event.target.checked;
+              setValues((v) => ({ ...v, notifyUsers }));
+            }}
           />
           {values.notifyUsers && (
             <>
@@ -385,14 +387,14 @@ export function AnnouncementFormModal({
                 </fieldset>
               </Row>
               <Row icon={UsersIcon} className="justify-between">
-                <Label htmlFor="announcement-targeting" className="font-normal">
+                <Label htmlFor="announcement-targeting" required className="font-normal">
                   {t("announcementTargetingLabel")}
                 </Label>
                 <Select
                   value={targetingMode}
                   onValueChange={(mode) => setTargetingMode(mode as TargetingMode)}
                 >
-                  <SelectTrigger id="announcement-targeting" className={BARE_FIELD}>
+                  <SelectTrigger id="announcement-targeting" aria-required className={BARE_FIELD}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -457,25 +459,28 @@ export function AnnouncementFormModal({
                       <EmptyLine className="py-3">{t("announcementNoRecipientsYet")}</EmptyLine>
                     ) : (
                       <ul className="divide-border divide-y">
-                        {recipients.map((user) => (
-                          <li
-                            key={user.id}
-                            className="flex items-center justify-between gap-2 py-1"
-                          >
-                            <span className="text-sm">
-                              {[user.name, user.surname].filter(Boolean).join(" ").trim() ||
-                                user.email}
-                            </span>
-                            <IconButton
-                              type="button"
-                              variant="ghost"
-                              label={t("remove")}
-                              onClick={() => removeRecipient(user.id)}
+                        {recipients.map((user) => {
+                          const name =
+                            [user.name, user.surname].filter(Boolean).join(" ").trim() ||
+                            user.email;
+                          return (
+                            <li
+                              key={user.id}
+                              className="flex items-center justify-between gap-2 py-1"
                             >
-                              <XIcon aria-hidden="true" className="size-4" />
-                            </IconButton>
-                          </li>
-                        ))}
+                              <span className="text-sm">{name}</span>
+                              <IconButton
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                label={t("removeItemLabel", { name })}
+                                onClick={() => removeRecipient(user.id)}
+                              >
+                                <XIcon aria-hidden="true" />
+                              </IconButton>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>
@@ -484,7 +489,7 @@ export function AnnouncementFormModal({
             </>
           )}
           <Row icon={MonitorIcon} className="justify-between">
-            <Label htmlFor="announcement-screen-placement" className="font-normal">
+            <Label htmlFor="announcement-screen-placement" required className="font-normal">
               {t("announcementScreenPlacement")}
             </Label>
             <Select
@@ -502,7 +507,11 @@ export function AnnouncementFormModal({
                 }));
               }}
             >
-              <SelectTrigger id="announcement-screen-placement" className={BARE_FIELD}>
+              <SelectTrigger
+                id="announcement-screen-placement"
+                aria-required
+                className={BARE_FIELD}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -569,7 +578,7 @@ export function AnnouncementFormModal({
         <p className="px-4 type-meta text-pretty">
           {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
         </p>
-        {invalidWindow && <FieldError standalone>{t("endTimeAfterStart")}</FieldError>}
+        {invalidWindow && <FieldError>{t("endTimeAfterStart")}</FieldError>}
       </div>
     </SidePanelEditor>
   );

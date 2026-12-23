@@ -4,19 +4,13 @@ import type { DragStartEvent, Modifier } from "@dnd-kit/core";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
-import { DotsThreeVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsThreeVertical";
+import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { flushSync } from "react-dom";
 import { DragHandle } from "@/components/common/drag-handle";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
@@ -166,49 +160,37 @@ export function BuilderRowMenu({
 }) {
   const { t } = useLocale();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          variant="ghost"
-          label={`${t("moreOptions")}: ${name}`}
-          disabled={disabled}
-          className="text-muted-foreground"
-        >
-          <DotsThreeVerticalIcon className="size-4" aria-hidden="true" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {children && (
-          <>
-            {children}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
-          <ArrowUpIcon aria-hidden="true" />
-          {t("moveUp")}
+    <MoreMenu variant="ghost" label={t("rowActionsAria", { name })} disabled={disabled}>
+      {children && (
+        <>
+          {children}
+          <DropdownMenuSeparator />
+        </>
+      )}
+      <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
+        <ArrowUpIcon aria-hidden="true" />
+        {t("moveUp")}
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={index === count - 1} onSelect={() => onMove(1)}>
+        <ArrowDownIcon aria-hidden="true" />
+        {t("moveDown")}
+      </DropdownMenuItem>
+      {onDuplicate && (
+        <DropdownMenuItem onSelect={onDuplicate}>
+          <StackPlusIcon aria-hidden="true" />
+          {t("duplicateQuestion")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={index === count - 1} onSelect={() => onMove(1)}>
-          <ArrowDownIcon aria-hidden="true" />
-          {t("moveDown")}
-        </DropdownMenuItem>
-        {onDuplicate && (
-          <DropdownMenuItem onSelect={onDuplicate}>
-            <CopyIcon aria-hidden="true" />
-            {t("duplicateQuestion")}
+      )}
+      {onRemove && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+            <TrashIcon aria-hidden="true" />
+            {removeLabel ?? t("deleteQuestion")}
           </DropdownMenuItem>
-        )}
-        {onRemove && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-              <TrashIcon aria-hidden="true" />
-              {removeLabel ?? t("remove")}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      )}
+    </MoreMenu>
   );
 }
 

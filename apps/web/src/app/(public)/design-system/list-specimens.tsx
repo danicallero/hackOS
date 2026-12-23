@@ -111,6 +111,7 @@ export function IndexSpecimen() {
           ]}
         />
         <DataTable
+          label={t("designSystemSamplePeople")}
           columns={columns}
           empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
           data={rows}
@@ -122,7 +123,7 @@ export function IndexSpecimen() {
               href={designSystemHref("record", `&person=${person.id}`)}
               title={person.name}
               subtitle={person.email}
-              trailing={<PersonStatus confirmed={person.confirmed} />}
+              status={<PersonStatus confirmed={person.confirmed} />}
             />
           )}
           rowName={(person) => person.name}
@@ -226,12 +227,7 @@ export function InboxSpecimen() {
   const reopen = (id: string) => setResolved((current) => current.filter((other) => other !== id));
   const resolve = (request: SampleRequest) => {
     setResolved((current) => [...current, request.id]);
-    toast.success(t("designSystemSampleResolved"), {
-      action: {
-        label: t("undo"),
-        onClick: () => reopen(request.id),
-      },
-    });
+    toast.success(t("designSystemSampleResolved"), { undo: () => reopen(request.id) });
   };
   return (
     <div className="space-y-(--page-section-gap)">

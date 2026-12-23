@@ -4,7 +4,6 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -21,6 +20,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useSplitItem } from "@/hooks/use-split-item";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -99,7 +99,7 @@ export default function ReportsPage() {
   const allowed = can(CAPABILITIES.USERS_WRITE) || can(CAPABILITIES.PROJECTS_EDIT);
   const [status, setStatus] = useState<Status>("open");
   const [busy, setBusy] = useState<number | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useSplitItem();
   const reports = useServerResource(
     ["content-reports", status],
     (signal) =>
@@ -238,8 +238,7 @@ export default function ReportsPage() {
                         disabled={busy === r.id}
                         onClick={() => void close(r, "dismissed")}
                       >
-                        <XIcon aria-hidden="true" />
-                        {t("dismiss")}
+                        {t("dismissReport")}
                       </Button>
                       <Button disabled={busy === r.id} onClick={() => void close(r, "actioned")}>
                         {t("reportMarkHandled")}

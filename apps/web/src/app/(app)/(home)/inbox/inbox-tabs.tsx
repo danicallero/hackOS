@@ -12,7 +12,6 @@ import { channelEnabled, emailLocked } from "@hackos/shared/notification-channel
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -26,6 +25,7 @@ import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -307,23 +308,19 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       {helpLink && (
-                        <Button asChild variant="outline">
-                          <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
-                        </Button>
+                        <LinkButton variant="outline" href={helpLink}>
+                          {t("helpDeskInboxRequest")}
+                        </LinkButton>
                       )}
                       <Button
-                        variant="ghost"
-                        className={cn(
-                          "text-muted-foreground hover:text-destructive",
-                          !helpLink && "-ms-3.5",
-                        )}
+                        variant="outline"
                         onClick={() => {
                           setDeleteError(null);
                           setDeleting(item);
                         }}
                       >
                         <TrashIcon className="size-4" aria-hidden="true" />
-                        {t("deleteAction")}
+                        {t("toastDeleteMessage")}
                       </Button>
                     </div>
                   </div>
@@ -504,7 +501,7 @@ export function PreferencesTab() {
       <PageState
         title={t("couldNotLoadPreferencesTitle")}
         description={t("couldNotLoadPreferencesDesc")}
-        onRetry={() => void load()}
+        onRetry={() => load()}
       />
     );
   }
@@ -673,16 +670,11 @@ export function PreferencesTab() {
             </div>
           )}
           {pendingRemovalCount > 0 && (
-            <div
-              className="bg-muted flex items-center gap-2 rounded-control border px-3 py-2 text-sm"
-              role="status"
-              aria-live="polite"
-            >
-              <Spinner className="size-4" />
+            <Alert icon={<Spinner />}>
               <span className="tabular-nums">
                 {t("reminderRemovalProgress", { count: pendingRemovalCount })}
               </span>
-            </div>
+            </Alert>
           )}
           {enabledReminderCategories.length === 0 ? (
             <EmptyState art="bell" inline title={t("noActiveReminders")} />
@@ -713,6 +705,7 @@ export function PreferencesTab() {
                       )}
                       <Button
                         variant="ghost"
+                        size="xs"
                         disabled={busy || removalState === "queued" || removalState === "removing"}
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
                         loading={busy}

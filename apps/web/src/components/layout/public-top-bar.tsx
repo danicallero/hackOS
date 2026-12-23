@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { HouseIcon } from "@phosphor-icons/react/dist/csr/House";
 import { SignInIcon } from "@phosphor-icons/react/dist/csr/SignIn";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,10 +9,11 @@ import { Brand } from "@/components/common/brand";
 import { LanguageSelect } from "@/components/common/language-select";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { SkipLink } from "@/components/layout/skip-link";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 const HEADER_HEIGHT_PROPERTY = "--public-header-height";
 
@@ -31,7 +32,14 @@ export function syncPublicHeaderHeight() {
 }
 
 /** Pages never title themselves here: the event name belongs in content. */
-export function PublicTopBar({ access = true }: { access?: boolean }) {
+export function PublicTopBar({
+  access = true,
+  wide = false,
+}: {
+  access?: boolean;
+  /** Follows a page laid out to the wide container, so their edges meet. */
+  wide?: boolean;
+}) {
   const { t } = useLocale();
   const { status } = useSessionContext();
   const pathname = usePathname();
@@ -54,7 +62,12 @@ export function PublicTopBar({ access = true }: { access?: boolean }) {
       className="bg-background/50 sticky top-0 z-nav shrink-0 border-b border-border/40 backdrop-blur-xl supports-[backdrop-filter]:bg-background/40"
     >
       <SkipLink />
-      <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div
+        className={cn(
+          "mx-auto flex min-h-16 w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6",
+          wide ? "max-w-screen-2xl" : "max-w-7xl",
+        )}
+      >
         <Link
           href="/"
           aria-label={`hackOS — ${t("backHome")}`}
@@ -64,24 +77,30 @@ export function PublicTopBar({ access = true }: { access?: boolean }) {
         </Link>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-3">
           {access && status !== "loading" && (
-            <Button
+            <LinkButton
               // The landing has its own primary action.
               variant={pathname === "/" && status !== "authenticated" ? "outline" : "default"}
               className="max-sm:px-2.5"
-              asChild
+              href={
+                status === "authenticated"
+                  ? "/event"
+                  : pathname === "/"
+                    ? "/login"
+                    : withReturnPath("/login", pathname)
+              }
             >
               {status === "authenticated" ? (
-                <Link href="/event">
+                <>
+                  <HouseIcon aria-hidden="true" className="size-4 sm:hidden" />
                   <span className="max-sm:sr-only">{t("goToApp")}</span>
-                  <ArrowRightIcon aria-hidden="true" className="size-4" />
-                </Link>
+                </>
               ) : (
-                <Link href={pathname === "/" ? "/login" : withReturnPath("/login", pathname)}>
+                <>
                   <SignInIcon aria-hidden="true" className="size-4 sm:hidden" />
                   <span className="max-sm:sr-only">{t("logIn")}</span>
-                </Link>
+                </>
               )}
-            </Button>
+            </LinkButton>
           )}
           <LanguageSelect />
           <ThemeToggle />

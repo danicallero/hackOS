@@ -6,11 +6,11 @@ import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
-import { SwitchRow } from "@/components/common/form-rows";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -409,7 +409,7 @@ export function ApplicationExportPanel({
       className="sm:max-w-2xl"
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
           <SubmitButton
@@ -424,6 +424,7 @@ export function ApplicationExportPanel({
       }
     >
       <form
+        noValidate
         id="application-export-form"
         onSubmit={handleExport}
         className="space-y-(--page-section-gap)"
@@ -443,20 +444,17 @@ export function ApplicationExportPanel({
         )}
 
         {missingFiles && (
-          <Alert variant="destructive">
-            <AlertTitle>{t("applicationExportMissingFiles")}</AlertTitle>
-            <AlertDescription>
-              <p>{t("applicationExportMissingFilesDesc", { count: missingFiles.total })}</p>
-              {missingFiles.items.length > 0 && (
-                <ul className="list-disc ps-5">
-                  {missingFiles.items.slice(0, 5).map((item) => (
-                    <li key={`${item.responseId}-${item.fieldKey}`}>
-                      {item.email}, {item.fieldKey}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </AlertDescription>
+          <Alert variant="destructive" title={t("applicationExportMissingFiles")}>
+            <p>{t("applicationExportMissingFilesDesc", { count: missingFiles.total })}</p>
+            {missingFiles.items.length > 0 && (
+              <ul className="list-disc ps-5">
+                {missingFiles.items.slice(0, 5).map((item) => (
+                  <li key={`${item.responseId}-${item.fieldKey}`}>
+                    {item.email}, {item.fieldKey}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Alert>
         )}
 
@@ -474,7 +472,7 @@ export function ApplicationExportPanel({
                     type="button"
                     role="radio"
                     aria-checked={byList}
-                    variant={byList ? "secondary" : "outline"}
+                    variant="outline"
                     onClick={() => setUseList(true)}
                   >
                     {t("applicationExportScopeList", { count: listCount })}
@@ -483,7 +481,7 @@ export function ApplicationExportPanel({
                     type="button"
                     role="radio"
                     aria-checked={!byList}
-                    variant={byList ? "outline" : "secondary"}
+                    variant="outline"
                     onClick={() => setUseList(false)}
                   >
                     {t("applicationExportScopeStatuses")}
@@ -506,10 +504,12 @@ export function ApplicationExportPanel({
                         variant="ghost"
                         onClick={() => setSelectedStatuses([...EXPORT_STATUSES])}
                       >
-                        {t("allStatuses")}
+                        {t("selectAll")}
+                        <span className="sr-only">: {t("statusColumn")}</span>
                       </Button>
                       <Button type="button" variant="ghost" onClick={() => setSelectedStatuses([])}>
-                        {t("clear")}
+                        {t("clearSelection")}
+                        <span className="sr-only">: {t("statusColumn")}</span>
                       </Button>
                     </div>
                   </div>
@@ -569,12 +569,10 @@ export function ApplicationExportPanel({
               )}
             </fieldset>
 
-            <SwitchRow
-              plain
+            <CheckboxRow
               className="rounded-control border border-border px-3 py-2.5"
               id="application-export-no-pii"
               label={t("applicationExportWithoutPersonalData")}
-              labelClassName="font-medium"
               hint={t("applicationExportWithoutPersonalDataDesc")}
               checked={withoutPersonalData}
               onCheckedChange={togglePersonalData}
@@ -597,9 +595,11 @@ export function ApplicationExportPanel({
                     }
                   >
                     {t("selectAll")}
+                    <span className="sr-only">: {t("applicationExportFields")}</span>
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setSelectedFields([])}>
-                    {t("clear")}
+                    {t("clearSelection")}
+                    <span className="sr-only">: {t("applicationExportFields")}</span>
                   </Button>
                 </div>
               </div>

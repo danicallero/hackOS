@@ -71,13 +71,12 @@ export function QrCode({
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-fit min-w-32"
                   onClick={() => {
                     void copyToClipboard(value);
                   }}
                 >
                   <CopyIcon aria-hidden="true" className="size-4" />
-                  {t("copy")}
+                  {t("copyCode")}
                 </Button>
               </>
             )}

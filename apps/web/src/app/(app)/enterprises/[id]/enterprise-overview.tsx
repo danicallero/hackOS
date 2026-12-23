@@ -3,14 +3,14 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import Link from "next/link";
+import { ActionGroup } from "@/components/common/action-group";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
 import { useCompanyPending } from "@/components/sponsors/company-data";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { textForDisplay } from "@/lib/challenges";
@@ -19,7 +19,7 @@ import { useLocale } from "@/lib/i18n";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { PendingSections } from "./company-pending";
 
-type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => unknown };
+type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => Promise<unknown> };
 
 /** H58, H73 */
 export function EnterpriseOverview({
@@ -105,11 +105,9 @@ export function EnterpriseOverview({
             title={t("sponsorFaq")}
             action={
               canManage ? (
-                <IconButton asChild variant="ghost" label={t("editFaq")}>
-                  <Link href="/sponsor-faq">
-                    <PencilSimpleIcon aria-hidden="true" />
-                  </Link>
-                </IconButton>
+                <LinkIconButton variant="ghost" label={t("editFaq")} href="/sponsor-faq">
+                  <PencilSimpleIcon aria-hidden="true" />
+                </LinkIconButton>
               ) : undefined
             }
           >
@@ -121,15 +119,19 @@ export function EnterpriseOverview({
         {(missingDescription || !enterprise.website || advice.length > 0) && (
           <PageSection prominent title={t("companySuggestions")}>
             <div className="space-y-3">
-              {missingDescription && (
-                <Button variant="link" onClick={onEdit}>
-                  {t("addDescriptionAction")}
-                </Button>
-              )}
-              {!enterprise.website && (
-                <Button variant="link" onClick={onEdit}>
-                  {t("addWebsiteAction")}
-                </Button>
+              {(missingDescription || !enterprise.website) && (
+                <ActionGroup>
+                  {missingDescription && (
+                    <Button variant="outline" onClick={onEdit}>
+                      {t("addDescriptionAction")}
+                    </Button>
+                  )}
+                  {!enterprise.website && (
+                    <Button variant="outline" onClick={onEdit}>
+                      {t("addWebsiteAction")}
+                    </Button>
+                  )}
+                </ActionGroup>
               )}
               {advice.length > 0 && <FaqItemsDisplay items={advice} />}
             </div>

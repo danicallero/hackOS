@@ -1,6 +1,45 @@
 "use client";
 
 import { useRef } from "react";
+import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
+
+const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]';
+
+function neighbourRows(opener: HTMLElement | null) {
+  const row = opener?.closest("li, tr");
+  return [row?.nextElementSibling, row?.previousElementSibling].flatMap(
+    (next) => next?.querySelector<HTMLElement>(FOCUSABLE) ?? [],
+  );
+}
+
+function firstPresent(candidates: HTMLElement[]) {
+  return (
+    candidates.find((node) => node.isConnected && !node.matches(":disabled")) ??
+    document.getElementById(MAIN_CONTENT_ID)
+  );
+}
+
+/**
+ * The record an overlay deleted often leaves the page on the reload that follows, taking the
+ * focused button with it. Until focus moves on, its place goes to the next candidate.
+ */
+function focusUntilMoved(candidates: HTMLElement[]) {
+  const focus = () => {
+    const target = firstPresent(candidates);
+    target?.focus({ preventScroll: true });
+    return target;
+  };
+  let target = focus();
+  if (!target) return false;
+  const observer = new MutationObserver(() => {
+    const active = document.activeElement;
+    if (active === target) return;
+    if (active === document.body && !target?.isConnected) target = focus();
+    else observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return true;
+}
 
 /** H13/H21: controlled editors often open without a Radix Trigger. */
 export function useFocusRestore({
@@ -10,41 +49,38 @@ export function useFocusRestore({
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
 }) {
-  const opener = useRef<HTMLElement | null>(null);
-  const fallback = useRef<HTMLElement | null>(null);
+  const candidates = useRef<HTMLElement[]>([]);
   const surface = useRef<HTMLElement | null>(null);
   return {
     onOpenAutoFocus(event: Event) {
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const active = document.activeElement;
+      const opener = active instanceof HTMLElement && active !== document.body ? active : null;
       // Menu items disappear on selection; their owning menu button survives.
-      const menu = opener.current?.closest('[role="menu"]');
+      const menu = opener?.closest('[role="menu"]');
       const menuTrigger = menu?.id
         ? [...document.querySelectorAll<HTMLElement>("[aria-controls]")].find(
             (node) => node.getAttribute("aria-controls") === menu.id,
           )
         : null;
-      const siblings = opener.current?.parentElement
-        ? [...opener.current.parentElement.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]',
-          )].filter((node) => node !== opener.current)
-        : [];
-      fallback.current = menuTrigger ?? siblings[0] ?? null;
+      const sibling = [...(opener?.parentElement?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find(
+        (node) => node !== opener,
+      );
+      candidates.current = [
+        opener,
+        menuTrigger ?? sibling,
+        ...neighbourRows(menuTrigger ?? opener),
+      ].filter((node) => node != null);
       surface.current = event.target instanceof HTMLElement ? event.target : null;
       onOpenAutoFocus?.(event);
     },
     onCloseAutoFocus(event: Event) {
       onCloseAutoFocus?.(event);
       if (event.defaultPrevented) return;
-      const target = opener.current?.isConnected && opener.current !== document.body
-        ? opener.current
-        : fallback.current?.isConnected ? fallback.current : null;
-      if (!target) return;
       // A non-modal overlay may have closed because focus moved outside it.
       // Keep that deliberate destination rather than pulling focus back.
       const active = document.activeElement;
       if (active !== document.body && !surface.current?.contains(active)) return;
-      event.preventDefault();
-      target.focus({ preventScroll: true });
+      if (focusUntilMoved(candidates.current)) event.preventDefault();
     },
   };
 }

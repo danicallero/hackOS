@@ -6,6 +6,7 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -64,12 +65,14 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
       (company.claimLimit === null ? "" : String(company.claimLimit)),
   );
   const dirty = saved !== null && (limit !== saved.limit || changedCompanies.length > 0);
-  const valid =
-    validLimit(limit) &&
-    changedCompanies.every((company) => {
-      const raw = companyLimits[company.id] ?? "";
-      return raw.trim() === "" || validLimit(raw);
-    });
+  const invalidField = !validLimit(limit)
+    ? "slot-claim-limit"
+    : changedCompanies
+        .filter((company) => {
+          const raw = companyLimits[company.id] ?? "";
+          return raw.trim() !== "" && !validLimit(raw);
+        })
+        .map((company) => `company-limit-${company.id}`)[0];
   useUnsavedChangesGuard(open && dirty);
 
   const latest = useRef({ dirty, saving });
@@ -82,6 +85,10 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
 
   async function save() {
     if (!saved) return;
+    if (invalidField) {
+      document.getElementById(invalidField)?.focus();
+      return;
+    }
     setSaving(true);
     try {
       if (limit !== saved.limit) await sponsorSlotsApi.setClaimLimit(Number(limit));
@@ -104,6 +111,8 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
   return (
     <SidePanelEditor
       open={open}
+      pending={saving}
+      dirty={dirty}
       onOpenChange={(next) => {
         if (!next) void requestClose();
       }}
@@ -114,34 +123,39 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           <Button variant="outline" disabled={saving} onClick={() => void requestClose()}>
             {t("cancel")}
           </Button>
-          <SubmitButton pending={saving} disabled={!dirty || !valid} onClick={() => void save()}>
+          <SubmitButton pending={saving} disabled={!dirty} onClick={() => void save()}>
             {t("save")}
           </SubmitButton>
         </>
       }
     >
       {loadError && !saved ? (
-        <LoadFailure
-          title={t("couldNotLoadClaimLimit")}
-          error={loadError}
-          onRetry={() => void load()}
-        />
+        <LoadFailure title={t("couldNotLoadClaimLimit")} error={loadError} onRetry={() => load()} />
       ) : !saved ? (
         <SkeletonRegion>
           <SkeletonForm fields={3} />
         </SkeletonRegion>
       ) : (
         <div className="grid grid-cols-[minmax(0,max-content)_5rem] items-center gap-x-4 gap-y-2">
-          <Label htmlFor="slot-claim-limit">{t("slotClaimLimitPerCompany")}</Label>
+          <Label htmlFor="slot-claim-limit" required>
+            {t("slotClaimLimitPerCompany")}
+          </Label>
           <Input
             id="slot-claim-limit"
+            aria-required
             type="number"
             min={1}
             max={50}
             value={limit}
             aria-invalid={!validLimit(limit)}
+            aria-describedby={validLimit(limit) ? undefined : "slot-claim-limit-error"}
             onChange={(e) => setLimit(e.target.value)}
           />
+          {!validLimit(limit) && (
+            <FieldError id="slot-claim-limit-error" className="col-span-2">
+              {t("timingRangeError", { min: 1, max: 50 })}
+            </FieldError>
+          )}
           {saved.companies.length > 0 && (
             <>
               <h3
@@ -156,6 +170,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
               >
                 {saved.companies.map((company) => {
                   const raw = companyLimits[company.id] ?? "";
+                  const invalid = raw.trim() !== "" && !validLimit(raw);
                   return (
                     <li key={company.id} className="col-span-2 grid grid-cols-subgrid items-center">
                       <Label
@@ -171,11 +186,17 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
                         max={50}
                         placeholder={limit}
                         value={raw}
-                        aria-invalid={raw.trim() !== "" && !validLimit(raw)}
+                        aria-invalid={invalid}
+                        aria-describedby={invalid ? `company-limit-${company.id}-error` : undefined}
                         onChange={(e) =>
                           setCompanyLimits((all) => ({ ...all, [company.id]: e.target.value }))
                         }
                       />
+                      {invalid && (
+                        <FieldError id={`company-limit-${company.id}-error`} className="col-span-2">
+                          {t("timingRangeError", { min: 1, max: 50 })}
+                        </FieldError>
+                      )}
                     </li>
                   );
                 })}

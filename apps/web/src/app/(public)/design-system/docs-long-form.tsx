@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { FormColumns, SectionProgress } from "@/components/common/form-columns";
 import { PageSection } from "@/components/common/page-section";
@@ -11,28 +11,69 @@ import { Field } from "./doc-field";
 import { type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 
 const FORM_SECTIONS = [
-  { id: "form-columns-identity", title: "surfaceIdentity", field: "name", done: 1 },
-  { id: "form-columns-repository", title: "surfaceRepository", field: "email", done: 0 },
+  { id: "identity", title: "surfaceIdentity", field: "name", done: 1 },
+  { id: "repository", title: "surfaceRepository", field: "email", done: 0 },
 ] as const satisfies readonly { id: string; title: MessageKey; field: MessageKey; done: number }[];
 
-function LongForm() {
+function LongForm({ scope, aside }: { scope: string; aside?: ReactNode }) {
   const { t } = useLocale();
   return (
     <FormColumns
+      aside={aside}
       index={FORM_SECTIONS.map(({ id, title, done }) => ({
-        anchor: id,
+        anchor: `${scope}-${id}`,
         title: t(title),
         indicator: <SectionProgress done={done} total={1} invalid={false} />,
       }))}
     >
       {FORM_SECTIONS.map(({ id, title, field }) => (
-        <div key={id} id={id} tabIndex={-1} className="outline-none">
+        <div key={id} id={`${scope}-${id}`} tabIndex={-1} className="outline-none">
           <PageSection prominent title={t(title)}>
             <Field label={t(field)}>{(props) => <Input {...props} />}</Field>
           </PageSection>
         </div>
       ))}
     </FormColumns>
+  );
+}
+
+function DeadlineAside() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full">
+      <LongForm
+        scope="form-columns-aside"
+        aside={
+          <PageSection prominent title={t("colCloses")}>
+            <p>{t("dsSampleDeadline")}</p>
+          </PageSection>
+        }
+      />
+    </div>
+  );
+}
+
+function IndexSample({ marked = false }: { marked?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ul className="w-full max-w-60 text-sm">
+      {FORM_SECTIONS.map(({ id, title, done }) => (
+        <li key={id} className="flex min-h-control items-center gap-2">
+          <span className="min-w-0 flex-1">{t(title)}</span>
+          {marked && <SectionProgress done={done} total={1} invalid={false} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ProgressSample({ done, invalid = false }: { done: number; invalid?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <p className="flex w-full max-w-60 items-center gap-2 text-sm">
+      <span className="min-w-0 flex-1">{t("surfaceIdentity")}</span>
+      <SectionProgress done={done} total={3} invalid={invalid} />
+    </p>
   );
 }
 
@@ -43,19 +84,33 @@ export const FORM_COLUMNS_DOC: ComponentDoc = {
   accessibility: "dsDocFormColumnsA11y",
   preview: (
     <Preview className="block">
-      <LongForm />
+      <LongForm scope="form-columns" />
     </Preview>
   ),
-  variants: (
+  playground: (values) => (
+    <ProgressSample
+      done={Number(values["SectionProgress done"])}
+      invalid={values["SectionProgress invalid"] === true}
+    />
+  ),
+  variantNotes: [
+    {
+      label: "aside",
+      title: "dsVariantFormAside",
+      text: "dsVariantFormAsideText",
+      demo: <DeadlineAside />,
+    },
+  ],
+  states: (
     <Preview className="block space-y-6">
-      <MatrixRow label="SectionProgress">
-        <SectionProgress done={1} total={3} invalid={false} />
+      <MatrixRow label="done < total">
+        <ProgressSample done={1} />
       </MatrixRow>
-      <MatrixRow label="SectionProgress, done">
-        <SectionProgress done={3} total={3} invalid={false} />
+      <MatrixRow label="done = total">
+        <ProgressSample done={3} />
       </MatrixRow>
-      <MatrixRow label="SectionProgress, invalid">
-        <SectionProgress done={2} total={3} invalid />
+      <MatrixRow label="invalid">
+        <ProgressSample done={2} invalid />
       </MatrixRow>
     </Preview>
   ),
@@ -63,14 +118,19 @@ export const FORM_COLUMNS_DOC: ComponentDoc = {
     requiredProp("index", "{ anchor, title, indicator? }[]", "dsPropFormColumnsIndex"),
     prop("aside", "ReactNode", "dsPropFormColumnsAside"),
     requiredProp("children", "ReactNode", "dsPropFormColumnsChildren"),
-    requiredProp("SectionProgress done", "number", "dsPropSectionProgressDone"),
+    {
+      ...requiredProp("SectionProgress done", "number", "dsPropSectionProgressDone"),
+      values: ["0", "1", "2", "3"],
+    },
     requiredProp("SectionProgress total", "number", "dsPropSectionProgressTotal"),
     requiredProp("SectionProgress invalid", "boolean", "dsPropSectionProgressInvalid"),
   ],
   guidelines: [
     {
-      do: { text: "dsDocFormColumnsDo1" },
-      dont: { text: "dsDocFormColumnsDont1" },
+      rule: "dsRuleIndexMarks",
+      why: "dsRuleIndexMarksWhy",
+      do: { text: "dsDocFormColumnsDo1", demo: <IndexSample marked /> },
+      dont: { text: "dsRuleIndexMarksDont", demo: <IndexSample /> },
     },
   ],
 };

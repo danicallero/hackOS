@@ -15,6 +15,7 @@ export function ScaleButtons({
   className,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
@@ -25,6 +26,7 @@ export function ScaleButtons({
   className?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }) {
   const { t } = useLocale();
   const scale = Array.from({ length: max - min + 1 }, (_, index) => min + index);
@@ -33,15 +35,16 @@ export function ScaleButtons({
       role={ariaLabelledBy ? "group" : undefined}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
       className={cn("max-w-full flex-nowrap overflow-x-auto pb-1", className)}
     >
       {scale.map((score) => (
         <Button
           key={score}
           type="button"
-          variant={value === score ? "default" : "outline"}
+          variant="outline"
           aria-pressed={value === score}
-          className="w-control px-0 text-xs"
+          className={cn("w-control px-0 text-xs", ariaInvalid && "border-destructive")}
           disabled={disabled}
           onClick={() => onChange(score)}
         >
@@ -63,7 +66,7 @@ export function ScaleButtons({
           onChange(null);
         }}
       >
-        {t("clear")}
+        {t("clearScore")}
       </Button>
     </ActionGroup>
   );

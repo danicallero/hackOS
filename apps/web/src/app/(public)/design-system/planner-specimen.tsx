@@ -112,7 +112,11 @@ export function PlannerSpecimen() {
                     </span>
                     <span className="w-full truncate text-xs tabular-nums">{hours(session)}</span>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-64 space-y-3">
+                  <PopoverContent
+                    align="start"
+                    aria-label={t(session.title)}
+                    className="w-64 space-y-3"
+                  >
                     <p className="font-semibold">{t(session.title)}</p>
                     <PropertyList title={t(session.title)} fold={false} compact>
                       <Property label={t("timeLabel")}>{hours(session)}</Property>

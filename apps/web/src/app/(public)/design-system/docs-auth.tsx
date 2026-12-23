@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { CredentialFields } from "@/components/auth/account-fields";
 import { AuthCard, AuthFooter, OrDivider } from "@/components/auth/auth-card";
@@ -12,21 +12,25 @@ import {
 } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { StepBack, useFormSteps } from "@/components/auth/form-steps";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { handedOverEmail, handOverCard } from "@/lib/card-handover";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { Field } from "./doc-field";
 import { booleanProp, type ComponentDoc, Preview, prop, requiredProp } from "./doc-kit";
 
 const EMPTY = { name: "", surname: "", email: "", password: "", confirmPassword: "" };
 
 /** The real footer is a link to another route; here it changes the card in place. */
-function OtherCard({ label, onOpen }: { label: string; onOpen: () => void }) {
+function OtherCard({ label, onOpen }: { label: string; onOpen?: () => void }) {
   return (
     <AuthFooter className="items-stretch gap-3">
       <OrDivider />
-      <Button variant="link" className="self-center" onClick={() => handOverCard(onOpen)}>
+      <Button variant="link" className="self-center" onClick={() => onOpen && handOverCard(onOpen)}>
         {label}
       </Button>
     </AuthFooter>
@@ -124,6 +128,153 @@ function FieldsDemo() {
   );
 }
 
+/** The animation between cards needs one card per page, so the still ones leave it. */
+function StillCard(props: Partial<React.ComponentProps<typeof AuthCard>>) {
+  const { t } = useLocale();
+  return (
+    <div className="flex w-full justify-center [&_*]:[view-transition-name:none]!">
+      <AuthCard headingLevel={2} title={t("resetPassword")} {...props}>
+        {props.children ?? <SampleEmail />}
+      </AuthCard>
+    </div>
+  );
+}
+
+function SampleFields({
+  error,
+  children,
+}: {
+  error?: string;
+  children: (control: ReturnType<typeof useSampleForm>["control"]) => ReactNode;
+}) {
+  const form = useSampleForm(error);
+  return (
+    <Form {...form}>
+      <div className="w-full max-w-md">{children(form.control)}</div>
+    </Form>
+  );
+}
+
+function useSampleForm(error?: string) {
+  return useForm({
+    defaultValues: { ...EMPTY, sample: "ada@example.com", blank: "" },
+    errors: error ? { blank: { type: "min", message: error } } : undefined,
+  });
+}
+
+function SampleEmail(props: { readOnly?: boolean; hint?: ReactNode }) {
+  const { t } = useLocale();
+  return (
+    <SampleFields>
+      {(control) => (
+        <AuthEmailField control={control} name="sample" label={t("email")} {...props} />
+      )}
+    </SampleFields>
+  );
+}
+
+function SamplePassword({ rule, error }: { rule?: ReactNode; error?: string }) {
+  const { t } = useLocale();
+  return (
+    <SampleFields error={error}>
+      {(control) => (
+        <AuthPasswordField
+          control={control}
+          name="blank"
+          label={t("password")}
+          labelAction={rule}
+        />
+      )}
+    </SampleFields>
+  );
+}
+
+function PasswordRuleFirst({ late = false }: { late?: boolean }) {
+  const { t } = useLocale();
+  const rule = t("atLeastEight");
+  return (
+    <SamplePassword
+      rule={late ? undefined : <span className="type-meta">{rule}</span>}
+      error={late ? rule : undefined}
+    />
+  );
+}
+
+function EmptyPassword({ scolded = false }: { scolded?: boolean }) {
+  const { t } = useLocale();
+  return <SamplePassword error={scolded ? t("required") : undefined} />;
+}
+
+function SampleCredentials() {
+  return <SampleFields>{(control) => <CredentialFields control={control} />}</SampleFields>;
+}
+
+function SampleNames() {
+  return (
+    <SampleFields>
+      {(control) => <AuthNameFields control={control} nameKey="name" surnameKey="surname" />}
+    </SampleFields>
+  );
+}
+
+function OtherCardLink({ asks = false }: { asks?: boolean }) {
+  const { t } = useLocale();
+  if (!asks) return <StillCard footer={<OtherCard label={t("createAccount")} />} />;
+  return (
+    <StillCard
+      footer={
+        <AuthFooter className="items-center text-sm">
+          <span>
+            {t("dsSampleNoAccount")}{" "}
+            <Button variant="link" className="h-auto p-0">
+              {t("createAccount")}
+            </Button>
+          </span>
+        </AuthFooter>
+      }
+    />
+  );
+}
+
+function StepError({ late = false }: { late?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <StillCard
+      title={t(late ? "signUpNameTitle" : "createYourAccount")}
+      header={
+        <Progress className="h-1" value={late ? 100 : 50} aria-label={late ? "2 / 2" : "1 / 2"} />
+      }
+    >
+      {late ? (
+        <div className="space-y-4">
+          <ContextualError message={`${t("password")}: ${t("atLeastEight")}`} />
+          <SampleNames />
+        </div>
+      ) : (
+        <SamplePassword error={t("atLeastEight")} />
+      )}
+    </StillCard>
+  );
+}
+
+function CardHeader() {
+  return <StillCard header={<Progress className="h-1" value={50} aria-label="1 / 2" />} />;
+}
+
+function CardDescription() {
+  const { t } = useLocale();
+  return <StillCard description={t("dsSampleResetBody")} />;
+}
+
+function CardWide() {
+  const { t } = useLocale();
+  return (
+    <StillCard wide title={t("createYourAccount")}>
+      <SampleNames />
+    </StillCard>
+  );
+}
+
 function PasswordStates() {
   const { t } = useLocale();
   const form = useForm({
@@ -160,6 +311,47 @@ function PasswordStates() {
   );
 }
 
+function CardWithOptional() {
+  const { t } = useLocale();
+  return (
+    <StillCard>
+      <div className="space-y-4">
+        <SampleEmail />
+        <Field label={t("designSystemSamplePhone")} className="max-w-none">
+          {(field) => <Input {...field} type="tel" />}
+        </Field>
+      </div>
+    </StillCard>
+  );
+}
+
+/** The label writes its own asterisk: the card would hide the shared mark. */
+function CardAllMarked() {
+  const { t } = useLocale();
+  return (
+    <StillCard>
+      <div className="space-y-4">
+        {(["email", "password"] as const).map((key) => (
+          <Field key={key} label={`${t(key)} *`} className="max-w-none">
+            {(field) => <Input {...field} />}
+          </Field>
+        ))}
+      </div>
+    </StillCard>
+  );
+}
+
+function CardAllRequired() {
+  return (
+    <StillCard>
+      <div className="space-y-4">
+        <SampleEmail />
+        <EmptyPassword />
+      </div>
+    </StillCard>
+  );
+}
+
 export const AUTH_CARD_DOC: ComponentDoc = {
   purpose: "dsDocAuthCardPurpose",
   usage: "dsDocAuthCardUsage",
@@ -169,9 +361,41 @@ export const AUTH_CARD_DOC: ComponentDoc = {
       <CardsDemo />
     </Preview>
   ),
+  playground: ({ title, description, wide }) => (
+    <StillCard title={String(title)} description={String(description)} wide={wide === true} />
+  ),
+  variantNotes: [
+    {
+      label: "description",
+      title: "dsVariantAuthDescription",
+      text: "dsVariantAuthDescriptionText",
+      demo: <CardDescription />,
+    },
+    {
+      label: "header",
+      title: "dsVariantAuthHeader",
+      text: "dsVariantAuthHeaderText",
+      demo: <CardHeader />,
+    },
+    {
+      label: "wide",
+      title: "dsVariantAuthWide",
+      text: "dsVariantAuthWideText",
+      demo: <CardWide />,
+    },
+    {
+      label: "optional",
+      title: "dsVariantAuthOptional",
+      text: "dsVariantAuthOptionalText",
+      demo: <CardWithOptional />,
+    },
+  ],
   props: [
-    requiredProp("title", "string", "dsPropAuthCardTitle"),
-    prop("description", "ReactNode", "dsPropAuthCardDescription"),
+    { ...requiredProp("title", "string", "dsPropAuthCardTitle"), sample: "resetPassword" },
+    {
+      ...prop("description", "ReactNode", "dsPropAuthCardDescription"),
+      sample: "dsSampleResetBody",
+    },
     prop("header", "ReactNode", "dsPropAuthCardHeader"),
     prop("footer", "ReactNode", "dsPropAuthCardFooter"),
     booleanProp("wide", "dsPropAuthCardWide"),
@@ -180,8 +404,21 @@ export const AUTH_CARD_DOC: ComponentDoc = {
     prop("contentClassName", "string", "dsPropClassName"),
     requiredProp("AuthCardFooter href", "string", "dsPropAuthCardFooterHref"),
   ],
-  guidelines: [{ do: { text: "dsDocAuthCardDo1" }, dont: { text: "dsDocAuthCardDont1" } }],
-  related: ["form-steps", "auth-fields", "surface", "auth"],
+  guidelines: [
+    {
+      rule: "dsRuleAuthOther",
+      why: "dsRuleAuthOtherWhy",
+      do: { text: "dsDocAuthCardDo1", demo: <OtherCardLink /> },
+      dont: { text: "dsDocAuthCardDont1", demo: <OtherCardLink asks /> },
+    },
+    {
+      rule: "dsRuleAuthMarks",
+      why: "dsRuleAuthMarksWhy",
+      do: { text: "dsRuleAuthMarksDo", demo: <CardAllRequired /> },
+      dont: { text: "dsRuleAuthMarksDont", demo: <CardAllMarked /> },
+    },
+  ],
+  related: ["form-steps", "auth-fields", "label", "surface", "auth"],
 };
 
 export const AUTH_FIELDS_DOC: ComponentDoc = {
@@ -193,6 +430,32 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       <FieldsDemo />
     </Preview>
   ),
+  playground: (values) => (
+    <SampleEmail
+      readOnly={values["AuthEmailField readOnly"] === true}
+      hint={String(values["AuthEmailField hint"])}
+    />
+  ),
+  variantNotes: [
+    {
+      label: "AuthPasswordField",
+      title: "dsVariantAuthPassword",
+      text: "dsVariantAuthPasswordText",
+      demo: <PasswordRuleFirst />,
+    },
+    {
+      label: "CredentialFields",
+      title: "dsVariantAuthCredentials",
+      text: "dsVariantAuthCredentialsText",
+      demo: <SampleCredentials />,
+    },
+    {
+      label: "AuthNameFields",
+      title: "dsVariantAuthNames",
+      text: "dsVariantAuthNamesText",
+      demo: <SampleNames />,
+    },
+  ],
   states: <PasswordStates />,
   props: [
     requiredProp(
@@ -209,11 +472,27 @@ export const AUTH_FIELDS_DOC: ComponentDoc = {
       '"new-password"',
     ),
     booleanProp("AuthEmailField readOnly", "dsPropAuthFieldReadOnly"),
-    prop("AuthEmailField hint", "ReactNode", "dsPropAuthFieldHint"),
-    booleanProp("CredentialFields emailLocked", "dsPropAuthFieldReadOnly"),
+    {
+      ...prop("AuthEmailField hint", "ReactNode", "dsPropAuthFieldHint"),
+      sample: "enterpriseInviteEmailNote",
+    },
+    { ...booleanProp("CredentialFields emailLocked", "dsPropAuthFieldReadOnly"), fixed: true },
     requiredProp("AuthNameFields nameKey / surnameKey", "FieldPath", "dsPropAuthFieldNames"),
   ],
-  guidelines: [{ do: { text: "dsDocAuthFieldsDo1" }, dont: { text: "dsDocAuthFieldsDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleAuthRule",
+      why: "dsRuleAuthRuleWhy",
+      do: { text: "dsDocAuthFieldsDo1", demo: <PasswordRuleFirst /> },
+      dont: { text: "dsRuleAuthRuleDont", demo: <PasswordRuleFirst late /> },
+    },
+    {
+      rule: "dsRuleAuthEmpty",
+      why: "dsRuleAuthEmptyWhy",
+      do: { text: "dsRuleAuthEmptyDo", demo: <EmptyPassword /> },
+      dont: { text: "dsDocAuthFieldsDont1", demo: <EmptyPassword scolded /> },
+    },
+  ],
   related: ["password-input", "form", "field-error", "auth-card", "form-steps"],
 };
 
@@ -234,6 +513,13 @@ export const FORM_STEPS_DOC: ComponentDoc = {
     prop("steps.first / last", "boolean", "dsPropFormStepsEnds"),
     requiredProp("StepBack onBack", "() => void", "dsPropFormStepsBack"),
   ],
-  guidelines: [{ do: { text: "dsDocFormStepsDo1" }, dont: { text: "dsDocFormStepsDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleStepsCheck",
+      why: "dsRuleStepsCheckWhy",
+      do: { text: "dsDocFormStepsDo1", demo: <StepError /> },
+      dont: { text: "dsDocFormStepsDont1", demo: <StepError late /> },
+    },
+  ],
   related: ["auth-card", "auth-fields", "progress", "form"],
 };

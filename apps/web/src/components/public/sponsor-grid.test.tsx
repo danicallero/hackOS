@@ -9,6 +9,7 @@ vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ status }) }));
 vi.mock("@/components/common/sponsor-logo", () => ({
   SponsorLogo: ({ alt }: { alt: string }) => <i data-logo={alt} />,
 }));
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 
 const sponsors: PublicSponsor[] = [

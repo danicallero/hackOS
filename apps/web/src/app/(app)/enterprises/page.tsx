@@ -9,7 +9,6 @@ import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
 import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -21,7 +20,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -123,7 +122,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       : null;
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState<"show" | "hide" | null>(null);
   const [view, setView] = usePersistedState("enterprises-list:view", "table");
   const [query, setQuery] = usePersistedState("enterprises-list:query", "");
   const [kindFilter, setKindFilter] = usePersistedState("enterprises-list:kind", ALL);
@@ -194,7 +193,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
 
   const setVisibility = useCallback(
     async (ids: number[], visible: boolean) => {
-      setBulkBusy(true);
+      setBulkBusy(visible ? "show" : "hide");
       try {
         await api.post("/api/enterprises/visibility", { ids, visible });
         toast.success(
@@ -216,7 +215,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         );
         return false;
       } finally {
-        setBulkBusy(false);
+        setBulkBusy(null);
       }
     },
     [load, t],
@@ -241,16 +240,15 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
-          <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
-            <Link href="/sponsor-faq">
-              <QuestionIcon aria-hidden="true" />
-            </Link>
-          </IconButton>
+          <LinkButton variant="outline" href="/sponsor-faq">
+            <QuestionIcon aria-hidden="true" />
+            {t("companyFaqTitle")}
+          </LinkButton>
         }
         primaryAction={
           <Button onClick={openCreate}>
             <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newEnterprise")}
+            {t("createEnterprise")}
           </Button>
         }
       />
@@ -266,18 +264,18 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
                 <>
                   <Button
                     variant="outline"
-                    disabled={bulkBusy}
+                    disabled={bulkBusy !== null}
                     onClick={() => bulkVisibility(true)}
-                    loading={bulkBusy}
+                    loading={bulkBusy === "show"}
                   >
                     <EyeIcon aria-hidden="true" className="size-4" />
                     {t("makeVisible")}
                   </Button>
                   <Button
                     variant="outline"
-                    disabled={bulkBusy}
+                    disabled={bulkBusy !== null}
                     onClick={() => bulkVisibility(false)}
-                    loading={bulkBusy}
+                    loading={bulkBusy === "hide"}
                   >
                     <EyeSlashIcon aria-hidden="true" className="size-4" />
                     {t("hide")}
@@ -347,6 +345,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             />
           ) : (
             <DataTable
+              label={t("enterprises")}
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
               data={held.items}

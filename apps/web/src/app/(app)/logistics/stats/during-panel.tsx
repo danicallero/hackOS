@@ -204,6 +204,7 @@ export function DuringPanel({
           people: (
             <div className="space-y-4">
               <DataTable
+                label={t("colRole")}
                 columns={roleColumns}
                 data={roles}
                 getRowId={(row) => row.role}
@@ -241,6 +242,7 @@ export function DuringPanel({
           ),
           meals: (
             <DataTable
+              label={t("meals")}
               columns={mealColumns}
               data={data?.meals ?? []}
               getRowId={(row) => String(row.activityId)}
@@ -265,6 +267,7 @@ export function DuringPanel({
               <EmptyState inline art="scanQr" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
+                label={t("activities")}
                 columns={activityColumns}
                 empty={{ title: t("noActivityScansYet"), art: "scanQr" }}
                 data={data?.activities ?? []}

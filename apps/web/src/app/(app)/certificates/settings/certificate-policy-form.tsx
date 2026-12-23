@@ -1,10 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { ContextualError } from "@/components/common/contextual-error";
 import { SwitchRow } from "@/components/common/form-rows";
 import {
   Form,
@@ -17,6 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useSaveError } from "@/hooks/use-save-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { CertificateSettings } from "@/lib/certificates";
@@ -87,10 +86,10 @@ export function CertificatePolicyForm({
     defaultValues: fromSettings(settings),
   });
   const [, setSaveState] = useCategorySaveState(form.formState.isDirty, onDirtyChange);
-  const [error, setError] = useState<string | null>(null);
+  const { saveError, failSave, clearSaveError } = useSaveError(useWatch({ control: form.control }));
   const automatic = form.watch("automatic");
   async function save(values: Values) {
-    setError(null);
+    clearSaveError();
     setSaveState("saving");
     try {
       const dirty = form.formState.dirtyFields;
@@ -114,7 +113,7 @@ export function CertificatePolicyForm({
       toast.success(t("saved"), { compactTitle: t("certificates") });
     } catch (err) {
       setSaveState("error");
-      setError(apiErrorText(err, t, t("couldNotSaveEventSettings")));
+      failSave(apiErrorText(err, t, t("couldNotSaveEventSettings")));
     }
   }
   return (
@@ -123,9 +122,9 @@ export function CertificatePolicyForm({
         onSubmit={form.handleSubmit(save)}
         pending={form.formState.isSubmitting}
         dirty={form.formState.isDirty}
+        error={saveError}
         onDiscard={() => form.reset(fromSettings(settings))}
       >
-        {error && <ContextualError message={error} />}
         <fieldset disabled={form.formState.isSubmitting} className="space-y-(--page-section-gap)">
           <FormField
             control={form.control}
@@ -146,7 +145,7 @@ export function CertificatePolicyForm({
               name="minHours"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("certificateMinConfirmedHours")}</FormLabel>
+                  <FormLabel required>{t("certificateMinConfirmedHours")}</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
@@ -210,7 +209,7 @@ export function CertificatePolicyForm({
             name="issuerName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t("certificateIssuerName")}</FormLabel>
+                <FormLabel required>{t("certificateIssuerName")}</FormLabel>
                 <FormControl>
                   <Input {...field} maxLength={200} />
                 </FormControl>

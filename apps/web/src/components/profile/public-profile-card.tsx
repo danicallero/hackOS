@@ -10,6 +10,7 @@ import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
+import { overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { SwitchRow } from "@/components/common/form-rows";
@@ -21,6 +22,7 @@ import { JourneyPoints, usePartHeading } from "@/components/journey/journey-stag
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
+  BIO_MAX,
   blankLink,
   type GithubAccountStatus,
   OWN_CV_PATH,
@@ -39,6 +41,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { attendsAsParticipant } from "@/lib/onboarding";
@@ -251,6 +254,10 @@ export function PublicProfileCard({
       directoryVisible || helperPublished
         ? { ...settings, directoryVisible: Boolean(directoryVisible) }
         : { ...stored, directoryVisible: false };
+    if (overLimit(body.bio, BIO_MAX)) {
+      focusFirstInvalid(document.getElementById(formId));
+      return;
+    }
     setSavingChoice(directoryVisible ? "create" : "hidden");
     setSaveError(null);
     if (
@@ -288,10 +295,6 @@ export function PublicProfileCard({
       else toast.success(t("publicProfileSaved"), { compactTitle: t("toastSavePublicProfile") });
     } catch (err) {
       setSaveError(apiErrorText(err, t, t("couldNotSavePublicProfile")));
-      showErrorToast(
-        err instanceof ApiError ? err : new Error(t("couldNotSavePublicProfile")),
-        t("toastSavePublicProfile"),
-      );
     } finally {
       setSavingChoice(null);
     }
@@ -300,6 +303,10 @@ export function PublicProfileCard({
   /** Consent stays the explicit Create. */
   async function saveDraft(): Promise<boolean> {
     if (!settings || !stored) return true;
+    if (overLimit(settings.bio, BIO_MAX)) {
+      focusFirstInvalid(document.getElementById(formId));
+      return false;
+    }
     try {
       const next = await api.put<PublicProfile>(
         "/api/me/public-profile",
@@ -346,9 +353,9 @@ export function PublicProfileCard({
 
   const _hasCv = profile.cv !== null;
   return (
-    <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
+    <form noValidate id={formId} className="@container min-w-0" onSubmit={onSubmit}>
       <div className="space-y-(--space-within-section)">
-        {saveError && <ContextualError message={saveError} />}
+        {saveError && onboarding && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
           {!(onboarding && phase === "why") && (
@@ -530,6 +537,7 @@ export function PublicProfileCard({
           dirty={dirty}
           pending={pending}
           disabled={photoBusy}
+          error={saveError}
           onDiscard={() => {
             idempotencyKey.current = null;
             setSaveError(null);
@@ -671,7 +679,7 @@ function CvField({
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}

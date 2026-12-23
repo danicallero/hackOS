@@ -2,6 +2,7 @@
 
 import type { I18nText } from "@hackos/shared/questions";
 import { useId, useState } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { useTextTranslation } from "@/components/common/translation-review";
 import { languageLabel, WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,6 @@ export function MultilingualInput({
   onChange,
   initialLanguage,
   textarea,
-  optional,
   hint,
   id: providedId,
   disabled,
@@ -46,7 +46,6 @@ export function MultilingualInput({
   /** Otherwise the interface language, or the first one that has text. */
   initialLanguage?: Language;
   textarea?: boolean;
-  optional?: boolean;
 }) {
   const { t, language } = useLocale();
   const generatedId = useId();
@@ -58,6 +57,8 @@ export function MultilingualInput({
   });
   const translation = useTextTranslation({ label, value, onChange });
   const Control = textarea ? Textarea : Input;
+  const counted = textarea ? maxLength : undefined;
+  const tooLong = counted !== undefined && overLimit(value[writingLanguage], counted);
   const menu = (
     <WritingLanguageMenu
       size={hideLabel ? "xs" : undefined}
@@ -75,11 +76,13 @@ export function MultilingualInput({
       lang={writingLanguage}
       disabled={disabled}
       required={required}
-      maxLength={maxLength}
+      maxLength={textarea ? undefined : maxLength}
       placeholder={placeholder}
       autoFocus={autoFocus}
-      aria-invalid={errorId ? true : undefined}
-      aria-describedby={errorId}
+      aria-invalid={errorId || tooLong ? true : undefined}
+      aria-describedby={
+        [errorId, counted !== undefined && `${id}-count`].filter(Boolean).join(" ") || undefined
+      }
       aria-label={`${label} — ${languageLabel(writingLanguage, t)}`}
       onChange={(event) => translation.write(writingLanguage, event.target.value)}
       className={hideLabel ? "pr-28" : undefined}
@@ -99,15 +102,17 @@ export function MultilingualInput({
     <div className="space-y-2">
       <div className="flex min-h-control items-center gap-2">
         <div className="flex items-center gap-1">
-          <Label htmlFor={id}>
+          <Label htmlFor={id} required={required}>
             {label}
-            {optional ? t("optionalSuffix") : ""}
           </Label>
           {hint}
         </div>
         {menu}
       </div>
       {control}
+      {counted !== undefined && (
+        <CharacterCount id={`${id}-count`} value={value[writingLanguage]} max={counted} />
+      )}
       {translation.panel}
     </div>
   );

@@ -1,7 +1,5 @@
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
-import { IconButton } from "@/components/ui/icon-button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoHint } from "@/components/common/info-hint";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
@@ -191,7 +189,7 @@ export function FunnelSummary({
                   {t("statUnsentCount", { n: item.unsent ?? 0 })}
                 </span>
                 {item.waves && item.waves.length > 0 && (
-                  <WaveCountTooltip
+                  <WaveCounts
                     label={`${item.label}, ${t("pendingDecisionsByWave")}`}
                     waves={item.waves}
                     waveColors={item.key === "accepted" ? waveColors : undefined}
@@ -248,7 +246,7 @@ function FunnelSwatches({
   );
 }
 
-function WaveCountTooltip({
+function WaveCounts({
   label,
   waves,
   waveColors,
@@ -258,40 +256,23 @@ function WaveCountTooltip({
   waveColors?: Map<number, string>;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <IconButton
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground -my-1"
-          label={label}
-          onClick={(event) => {
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <InfoIcon className="size-3" aria-hidden="true" />
-        </IconButton>
-      </TooltipTrigger>
-      <TooltipContent sideOffset={4}>
-        <ul className="space-y-0.5">
-          {waves.map(({ wave, count }) => (
-            <li key={wave} className="flex items-center gap-(--space-related)">
-              {waveColors && (
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-warning"
-                  style={{ backgroundColor: waveColors.get(wave) }}
-                />
-              )}
-              <span>{t("decisionWave", { wave })}</span>
-              <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
-            </li>
-          ))}
-        </ul>
-      </TooltipContent>
-    </Tooltip>
+    <InfoHint label={label}>
+      <ul className="space-y-0.5">
+        {waves.map(({ wave, count }) => (
+          <li key={wave} className="flex items-center gap-(--space-related)">
+            {waveColors && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-warning"
+                style={{ backgroundColor: waveColors.get(wave) }}
+              />
+            )}
+            <span>{t("decisionWave", { wave })}</span>
+            <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
+          </li>
+        ))}
+      </ul>
+    </InfoHint>
   );
 }

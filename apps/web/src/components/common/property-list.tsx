@@ -1,21 +1,23 @@
 "use client";
 
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import {
   Children,
   createContext,
-  type Dispatch,
   isValidElement,
   type ReactNode,
-  type SetStateAction,
+  useCallback,
   useContext,
   useId,
   useRef,
   useState,
 } from "react";
-import { InlineTextForm } from "@/components/common/inline-text-form";
+import { InlineTextForm, type InlineTextFormHandle } from "@/components/common/inline-text-form";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
+import { selectChevron } from "@/components/ui/field-styles";
+import { RequiredMark } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { attachedTrigger } from "@/components/ui/surface";
+import { useSavedToast } from "@/hooks/use-saved-toast";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -31,7 +34,6 @@ import { cn } from "@/lib/utils";
 
 /** docs/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
-const UNDO_MS = 6_000;
 
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 
@@ -42,11 +44,15 @@ const VALUE_CONTROL = cn(
   VALUE_BLEED,
 );
 
-/** Opening an editor closes the other instead of stacking forms. */
-const OpenEditor = createContext<{
-  open: string | null;
-  setOpen: Dispatch<SetStateAction<string | null>>;
-} | null>(null);
+/** Opening an editor closes the ones left as they were; a changed draft stays open with its buttons. */
+const OpenEditors = createContext<Set<InlineTextFormHandle>>(new Set());
+
+function useCloseUnchanged() {
+  const editors = useContext(OpenEditors);
+  return () => {
+    for (const editor of [...editors]) editor.closeIfUnchanged();
+  };
+}
 
 const CompactContext = createContext(false);
 
@@ -70,13 +76,13 @@ export function PropertyList({
 }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [editors] = useState(() => new Set<InlineTextFormHandle>());
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
       <CompactContext.Provider value={compact}>
-        <OpenEditor.Provider value={{ open, setOpen }}>
+        <OpenEditors.Provider value={editors}>
           <dl
             className={cn(
               "grid gap-x-4",
@@ -99,7 +105,7 @@ export function PropertyList({
               </div>
             ))}
           </dl>
-        </OpenEditor.Provider>
+        </OpenEditors.Provider>
       </CompactContext.Provider>
       {folds && (
         <Button
@@ -116,7 +122,15 @@ export function PropertyList({
   );
 }
 
-function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+function Label({
+  children,
+  htmlFor,
+  required,
+}: {
+  children: ReactNode;
+  htmlFor?: string;
+  required?: boolean;
+}) {
   const compact = useContext(CompactContext);
   return (
     <dt
@@ -125,7 +139,14 @@ function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string })
         !compact && cn("min-w-28 text-xs whitespace-nowrap", PROPERTY_ROW),
       )}
     >
-      {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
+      {htmlFor ? (
+        <label htmlFor={htmlFor}>
+          {children}
+          {required && <RequiredMark />}
+        </label>
+      ) : (
+        children
+      )}
     </dt>
   );
 }
@@ -151,8 +172,14 @@ export function Property({ label, children }: { label: string; children?: ReactN
 type Option = { value: string; label: string };
 
 /** docs/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
-function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promise<unknown>) {
+function useImmediateSave<T>(
+  label: string,
+  value: T,
+  onSave: (next: T) => Promise<unknown>,
+  canUndo = true,
+) {
   const { t } = useLocale();
+  const savedToast = useSavedToast();
   const [pending, setPending] = useState(false);
   async function save(next: T) {
     if (Object.is(next, value)) return true;
@@ -160,18 +187,7 @@ function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promi
     setPending(true);
     try {
       await onSave(next);
-      toast.success(t("propertySaved", { field: label }), {
-        compactTitle: label,
-        duration: UNDO_MS,
-        action: {
-          label: t("undo"),
-          onClick: () => {
-            onSave(previous).catch((err) =>
-              toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label),
-            );
-          },
-        },
-      });
+      savedToast(label, canUndo ? () => onSave(previous) : undefined);
       return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
@@ -183,6 +199,7 @@ function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promi
   return { pending, save };
 }
 
+/** The pencil sits where a list shows its caret, so an editable value never depends on hover. */
 function ValueTrigger({
   children,
   pending,
@@ -196,12 +213,13 @@ function ValueTrigger({
       aria-busy={pending || undefined}
       className={cn(
         VALUE_CONTROL,
-        "flex items-center wrap-anywhere focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
+        "flex items-start justify-between gap-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
         empty && "text-muted-foreground",
       )}
       {...props}
     >
-      {empty ? t("notSet") : children}
+      <span className="min-w-0 flex-1 wrap-anywhere">{empty ? t("notSet") : children}</span>
+      <PencilSimpleIcon aria-hidden="true" className={cn(selectChevron, "mt-0.5")} />
     </PlainButton>
   );
 }
@@ -220,7 +238,7 @@ export function SelectProperty({
   disabled?: boolean;
 }) {
   const { t } = useLocale();
-  const group = useContext(OpenEditor);
+  const closeUnchanged = useCloseUnchanged();
   const { pending, save } = useImmediateSave(label, value, onSave);
   const current = options.find((option) => option.value === value)?.label ?? value ?? "";
   if (disabled) return <Property label={label}>{current}</Property>;
@@ -231,11 +249,11 @@ export function SelectProperty({
         <Select
           value={value ?? ""}
           disabled={pending}
-          onOpenChange={(next) => next && group?.setOpen(null)}
+          onOpenChange={(next) => next && closeUnchanged()}
           onValueChange={(next) => void save(next)}
         >
           <SelectTrigger
-            aria-label={`${label}: ${current}`}
+            aria-label={`${label}: ${current || t("notSet")}`}
             aria-busy={pending || undefined}
             className={cn(
               VALUE_CONTROL,
@@ -261,6 +279,7 @@ export function SelectProperty({
 export function TextProperty({
   label,
   value,
+  required,
   onSave,
   disabled,
   maxLength,
@@ -268,29 +287,47 @@ export function TextProperty({
 }: {
   label: string;
   value: string | null;
-  onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
   maxLength?: number;
   multiline?: boolean;
-}) {
+} & (
+  | { required: true; onSave: (next: string) => Promise<unknown> }
+  | { required?: false; onSave: (next: string | null) => Promise<unknown> }
+)) {
+  const { t } = useLocale();
   const id = useId();
-  const group = useContext(OpenEditor);
-  const [soloEditing, setSoloEditing] = useState(false);
-  const editing = group ? group.open === id : soloEditing;
-  const setEditing = (next: boolean) => {
-    if (group) group.setOpen((current) => (next ? id : current === id ? null : current));
-    else setSoloEditing(next);
-  };
+  const editors = useContext(OpenEditors);
+  const closeUnchanged = useCloseUnchanged();
+  const [editing, setEditing] = useState(false);
+  const register = useCallback(
+    (editor: InlineTextFormHandle | null) => {
+      if (!editor) return;
+      editors.add(editor);
+      return () => {
+        editors.delete(editor);
+      };
+    },
+    [editors],
+  );
   const returnFocus = useRef(false);
-  const { pending, save } = useImmediateSave(label, value, onSave);
+  const { pending, save } = useImmediateSave<string | null>(
+    label,
+    value,
+    (next) => (required ? onSave(next ?? "") : onSave(next)),
+    !required || Boolean(value),
+  );
   if (disabled) return <Property label={label}>{value}</Property>;
   return (
     <>
-      <Label htmlFor={editing ? id : undefined}>{label}</Label>
+      <Label htmlFor={editing ? id : undefined} required={required}>
+        {label}
+      </Label>
       <dd className="min-w-0">
         {editing ? (
           <InlineTextForm
+            ref={register}
             id={id}
+            required={required}
             value={value}
             multiline={multiline}
             maxLength={maxLength}
@@ -311,8 +348,11 @@ export function TextProperty({
               node.focus();
             }}
             pending={pending}
-            aria-label={`${label}: ${value ?? ""}`}
-            onClick={() => setEditing(true)}
+            aria-label={`${label}: ${value || t("notSet")}`}
+            onClick={() => {
+              closeUnchanged();
+              setEditing(true);
+            }}
           >
             {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : value}
           </ValueTrigger>
@@ -337,7 +377,7 @@ export function MultiSelectProperty({
   disabled?: boolean;
 }) {
   const { t } = useLocale();
-  const group = useContext(OpenEditor);
+  const closeUnchanged = useCloseUnchanged();
   const [draft, setDraft] = useState<string[] | null>(null);
   const key = (values: readonly string[]) =>
     [...values].sort((a, b) => a.localeCompare(b)).join(",");
@@ -357,13 +397,13 @@ export function MultiSelectProperty({
           plain
           className={VALUE_CONTROL}
           placeholder={t("notSet")}
-          aria-label={`${label}: ${current}`}
+          aria-label={`${label}: ${current || t("notSet")}`}
           options={[...options]}
           value={draft ?? [...value]}
           disabled={pending}
           onOpenChange={(next) => {
             if (!next) return;
-            group?.setOpen(null);
+            closeUnchanged();
             setDraft([...value]);
           }}
           onChange={setDraft}

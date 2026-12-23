@@ -87,8 +87,8 @@ describe("discard application draft (H12)", () => {
     container.remove();
   });
   const buttons = () =>
-    [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
-      (b) => b.textContent === "deleteApplicationDraft",
+    [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
+      b.textContent?.startsWith("deleteApplicationDraft"),
     );
 
   it("offers deletion only for never-submitted drafts and requires confirmation", async () => {
@@ -181,9 +181,11 @@ describe("open forms in waitlist mode (H11)", () => {
 
   it("says there are no places and offers the waitlist instead of applying", () => {
     expect(container.querySelector('a[href="/my-applications/20"]')?.textContent).toBe(
-      "joinWaitlist",
+      "joinWaitlist: Full",
     );
     expect(container.textContent).toContain("waitlistFull");
-    expect(container.querySelector('a[href="/my-applications/21"]')?.textContent).toBe("apply");
+    expect(container.querySelector('a[href="/my-applications/21"]')?.textContent).toBe(
+      "applyNow: Open",
+    );
   });
 });

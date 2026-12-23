@@ -19,6 +19,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import { hasI18nText } from "@/lib/application-field-serialize";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Room, RoomAssignments } from "@/lib/queue";
@@ -57,7 +58,7 @@ export function RoomFormPanel({
   assignments: RoomAssignments | null;
   enterprises: EnterpriseSummary[];
   detailsError: string | null;
-  onRetryDetails: () => void;
+  onRetryDetails: () => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
   onSubmit: (values: RoomFormValues) => Promise<void>;
@@ -86,6 +87,7 @@ export function RoomFormPanel({
     if (pending) return;
     if (!hasI18nText(values.name)) {
       setNameError(true);
+      focusFirstInvalid(document.getElementById("room-form"));
       return;
     }
     setNameError(false);
@@ -109,9 +111,8 @@ export function RoomFormPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => {
-        if (!pending) onOpenChange(next);
-      }}
+      pending={pending}
+      onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
       title={title}
       icon={BuildingsIcon}
@@ -128,6 +129,7 @@ export function RoomFormPanel({
     >
       <form
         id="room-form"
+        noValidate
         className="space-y-(--page-section-gap)"
         onSubmit={(event) => {
           event.preventDefault();
@@ -135,7 +137,7 @@ export function RoomFormPanel({
         }}
       >
         {mode === "edit" && room && (
-          <div className="flex items-center justify-between gap-3 rounded-control bg-muted/40 px-3 py-2 text-sm">
+          <div className="flex items-center gap-3 rounded-control bg-muted/40 px-3 py-2 text-sm">
             <span className="text-muted-foreground">{t("statusColumn")}</span>
             <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
               {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
@@ -148,7 +150,7 @@ export function RoomFormPanel({
             label={t("name")}
             id="room-form-name"
             autoFocus
-            required={!hasI18nText(values.name)}
+            required
             maxLength={300}
             disabled={pending}
             value={values.name}

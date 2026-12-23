@@ -54,7 +54,7 @@ export function CompanyProfile({ id }: { id: number }) {
     (signal) => fetchCompanyProfile(id, signal),
     { enabled: valid },
   );
-  const back = <BackLink href="/event" label={t("eventInformation")} />;
+  const back = <BackLink href="/event" label={t("home")} />;
   const missing = !valid || isNotFoundError(error);
   const { me } = useSessionContext();
   const router = useRouter();
@@ -70,7 +70,7 @@ export function CompanyProfile({ id }: { id: number }) {
         art="lost"
         title={t("companyNotFound")}
         description={t("companyNotFoundDesc")}
-        back={{ href: "/event", label: t("eventInformation") }}
+        back={{ href: "/event", label: t("home") }}
       />
     );
   if (!data || ownCompany) {
@@ -144,10 +144,9 @@ export function CompanyView({ company, context }: { company: Company; context: R
                   ),
                 })}
               </StatusBadge>
-            ) : album.uncollected ? (
-              <StatusBadge tone="neutral">{t("diaryCompanyVisitBooth")}</StatusBadge>
             ) : undefined
           }
+          facts={album.uncollected && !album.entry ? [t("diaryCompanyVisitBooth")] : undefined}
           secondaryActions={
             album.entry ? (
               <>

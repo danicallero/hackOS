@@ -184,7 +184,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
-  await page.getByRole("link", { name: "Directory", exact: true }).click();
+  await page.getByRole("link", { name: "People", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
   await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   expect(queryCount).toBeGreaterThan(0);

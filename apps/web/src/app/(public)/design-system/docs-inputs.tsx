@@ -1,14 +1,17 @@
 "use client";
 
+import { isSimpleEmail } from "@hackos/shared/forms";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyLine } from "@/components/common/empty-state";
 import { FieldAction } from "@/components/common/field-action";
 import {
+  CheckboxRow,
   ChoiceRow,
   FieldRow,
   FormRowsVariant,
@@ -17,7 +20,7 @@ import {
   SwitchRow,
 } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
-import { LanguageSelect } from "@/components/common/language-select";
+import { LanguageMenuItems, LanguageSelect } from "@/components/common/language-select";
 import { MarkdownField } from "@/components/common/markdown-field";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -40,11 +43,14 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
-import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
+import { Textarea } from "@/components/ui/textarea";
+import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { Field, FieldStates, Held } from "./doc-field";
+import { AccountMenuDemo } from "./account-menu-demo";
+import { InForm, PublicBar, SampleEmailField, SampleEventField } from "./contexts";
+import { Field, FieldPlayground, FieldStates, Held } from "./doc-field";
 import {
   booleanProp,
   type ComponentDoc,
@@ -62,6 +68,11 @@ const FIELD_ID_PROPS: readonly PropRow[] = [
   prop("aria-labelledby / aria-describedby", "string", "dsPropFieldAria"),
   prop("className", "string", "dsPropClassName"),
 ];
+
+const ARIA_REQUIRED: PropRow = {
+  ...booleanProp("aria-required", "dsPropAriaRequired"),
+  fixed: true,
+};
 
 function PasswordDemo() {
   const { t } = useLocale();
@@ -83,14 +94,49 @@ function PasswordDemo() {
   );
 }
 
+function HiddenSecret() {
+  const { t } = useLocale();
+  return (
+    <Field label={t("password")}>
+      {(field) => (
+        <Input {...field} type="password" autoComplete="off" defaultValue="correct horse" />
+      )}
+    </Field>
+  );
+}
+
+function PasswordRule({ asPlaceholder = false }: { asPlaceholder?: boolean }) {
+  const { t } = useLocale();
+  const rule = t("atLeastEight");
+  return (
+    <div className="w-full space-y-2">
+      <Field label={t("password")}>
+        {(field) => (
+          <PasswordInput
+            {...field}
+            autoComplete="off"
+            placeholder={asPlaceholder ? rule : undefined}
+          />
+        )}
+      </Field>
+      {!asPlaceholder && <p className="type-meta">{rule}</p>}
+    </div>
+  );
+}
+
 export const PASSWORD_INPUT_DOC: ComponentDoc = {
   purpose: "dsDocPasswordInputPurpose",
   usage: "dsDocPasswordInputUsage",
   accessibility: "dsDocPasswordInputA11y",
+  playground: (values) => (
+    <FieldPlayground label="password" values={values}>
+      {(field) => <PasswordInput {...field} autoComplete="off" defaultValue="correct horse" />}
+    </FieldPlayground>
+  ),
   preview: (
-    <Preview>
+    <InForm before={<SampleEmailField />} submit="signIn">
       <PasswordDemo />
-    </Preview>
+    </InForm>
   ),
   states: (
     <FieldStates label="password">
@@ -109,10 +155,30 @@ export const PASSWORD_INPUT_DOC: ComponentDoc = {
     booleanProp("disabled", "dsPropPasswordDisabled"),
     prop("…Input props", "ComponentProps<Input>", "dsPropPasswordInputRest"),
   ],
+  guidelines: [
+    {
+      rule: "dsRulePasswordReveal",
+      why: "dsRulePasswordRevealWhy",
+      do: { text: "dsRulePasswordRevealDo", demo: <PasswordDemo /> },
+      dont: { text: "dsRulePasswordRevealDont", demo: <HiddenSecret /> },
+    },
+    {
+      rule: "dsRulePasswordRule",
+      why: "dsRulePasswordRuleWhy",
+      do: { text: "dsRulePasswordRuleDo", demo: <PasswordRule /> },
+      dont: { text: "dsRulePasswordRuleDont", demo: <PasswordRule asPlaceholder /> },
+    },
+  ],
   related: ["auth-fields", "input", "field-action", "icon-button", "label"],
 };
 
-function FieldActionDemo({ inset = true }: { inset?: boolean }) {
+function FieldActionDemo({
+  inset = true,
+  disabled = false,
+}: {
+  inset?: boolean;
+  disabled?: boolean;
+}) {
   const { t } = useLocale();
   const clear = t("clearSearch");
   return (
@@ -128,12 +194,16 @@ function FieldActionDemo({ inset = true }: { inset?: boolean }) {
                 onChange={(event) => setValue(event.target.value)}
               />
               {inset ? (
-                <FieldAction label={clear} disabled={!value} onClick={() => setValue("")}>
+                <FieldAction
+                  label={clear}
+                  disabled={disabled || !value}
+                  onClick={() => setValue("")}
+                >
                   <XIcon aria-hidden="true" />
                 </FieldAction>
               ) : (
                 <IconButton
-                  variant="secondary"
+                  variant="outline"
                   label={clear}
                   className="absolute inset-y-0 right-0"
                   onClick={() => setValue("")}
@@ -153,11 +223,26 @@ export const FIELD_ACTION_DOC: ComponentDoc = {
   purpose: "dsDocFieldActionPurpose",
   usage: "dsDocFieldActionUsage",
   accessibility: "dsDocFieldActionA11y",
+  playground: ({ disabled }) => <FieldActionDemo disabled={disabled === true} />,
   preview: (
     <Preview>
       <FieldActionDemo />
     </Preview>
   ),
+  variantNotes: [
+    {
+      label: "onClick",
+      title: "clearSearch",
+      text: "dsVariantFieldActionClear",
+      demo: <FieldActionDemo />,
+    },
+    {
+      label: "aria-pressed",
+      title: "showPassword",
+      text: "dsVariantFieldActionReveal",
+      demo: <PasswordDemo />,
+    },
+  ],
   props: [
     requiredProp("label", "string", "dsPropFieldActionLabel"),
     prop("children", "ReactNode", "dsPropFieldActionIcon"),
@@ -166,6 +251,8 @@ export const FIELD_ACTION_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsRuleFieldActionInset",
+      why: "dsRuleFieldActionInsetWhy",
       do: { text: "dsDocFieldActionDo", demo: <FieldActionDemo /> },
       dont: { text: "dsDocFieldActionDont", demo: <FieldActionDemo inset={false} /> },
     },
@@ -186,14 +273,47 @@ function PhoneDemo() {
   );
 }
 
+function PlainPhone({ split = false }: { split?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Field label={t("designSystemSamplePhone")}>
+      {(field) => (
+        <div className="flex gap-2">
+          {split && (
+            <Input
+              aria-label={t("dsSamplePhonePrefix")}
+              className="w-16 shrink-0"
+              defaultValue="+34"
+            />
+          )}
+          <Input {...field} type="tel" defaultValue={split ? "600111222" : "+34600111222"} />
+        </div>
+      )}
+    </Field>
+  );
+}
+
 export const PHONE_INPUT_DOC: ComponentDoc = {
   purpose: "dsDocPhoneInputPurpose",
   usage: "dsDocPhoneInputUsage",
   accessibility: "dsDocPhoneInputA11y",
+  playground: (values) => (
+    <FieldPlayground
+      label="designSystemSamplePhone"
+      error="designSystemSamplePhoneError"
+      values={values}
+    >
+      {(field) => (
+        <Held initial="+34 600 11 12 22">
+          {(value, setValue) => <PhoneInput {...field} value={value} onChange={setValue} />}
+        </Held>
+      )}
+    </FieldPlayground>
+  ),
   preview: (
-    <Preview>
+    <InForm before={<SampleEmailField />} submit="saveChanges">
       <PhoneDemo />
-    </Preview>
+    </InForm>
   ),
   states: (
     <FieldStates label="designSystemSamplePhone" error="designSystemSamplePhoneError">
@@ -211,17 +331,31 @@ export const PHONE_INPUT_DOC: ComponentDoc = {
     booleanProp("disabled", "dsPropDisabled"),
     prop("…Input props", "ComponentProps<Input>", "dsPropPhoneInputRest"),
   ],
+  guidelines: [
+    {
+      rule: "dsRulePhoneGroups",
+      why: "dsRulePhoneGroupsWhy",
+      do: { text: "dsRulePhoneGroupsDo", demo: <PhoneDemo /> },
+      dont: { text: "dsRulePhoneGroupsDont", demo: <PlainPhone /> },
+    },
+    {
+      rule: "dsRulePhonePrefix",
+      why: "dsRulePhonePrefixWhy",
+      do: { text: "dsRulePhonePrefixDo", demo: <PhoneDemo /> },
+      dont: { text: "dsRulePhonePrefixDont", demo: <PlainPhone split /> },
+    },
+  ],
   related: ["input", "label"],
 };
 
-function SearchDemo() {
+function SearchDemo({ initial = "" }: { initial?: string }) {
   const { t } = useLocale();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
   const found = SAMPLE_PEOPLE.slice(0, 5).filter((person) =>
     normalizeSearchText(person.name).includes(normalizeSearchText(query)),
   );
   return (
-    <div className="min-h-52 w-full max-w-sm space-y-3">
+    <div className="w-full max-w-sm space-y-3">
       <SearchField label={t("designSystemSampleSearch")} value={query} onValueChange={setQuery} />
       {found.length > 0 ? (
         <ul className="divide-y text-sm">
@@ -238,13 +372,12 @@ function SearchDemo() {
   );
 }
 
-function SearchGuideline({ label }: { label: MessageKey }) {
-  const { t } = useLocale();
+function SearchSample({ label, initial = "" }: { label: string; initial?: string }) {
   return (
-    <Held initial="">
+    <Held initial={initial}>
       {(value, setValue) => (
         <SearchField
-          label={t(label)}
+          label={label}
           value={value}
           onValueChange={setValue}
           className="w-full max-w-sm"
@@ -254,27 +387,51 @@ function SearchGuideline({ label }: { label: MessageKey }) {
   );
 }
 
+function SearchGuideline({ label, initial }: { label: MessageKey; initial?: string }) {
+  const { t } = useLocale();
+  return <SearchSample label={t(label)} initial={initial} />;
+}
+
 export const SEARCH_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocSearchFieldPurpose",
   usage: "dsDocSearchFieldUsage",
   accessibility: "dsDocSearchFieldA11y",
+  playground: ({ label }) => <SearchSample label={String(label)} />,
   preview: (
-    <Preview>
+    <Preview className="min-h-64 items-start">
       <SearchDemo />
     </Preview>
   ),
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label={'value=""'}>
+        <SearchGuideline label="designSystemSampleSearch" />
+      </MatrixRow>
+      <MatrixRow label="value">
+        <SearchGuideline label="designSystemSampleSearch" initial="Ada" />
+      </MatrixRow>
+      <MatrixRow label="0 / 5">
+        <SearchDemo initial="Turing" />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
-    requiredProp("label", "string", "dsPropSearchFieldLabel"),
+    {
+      ...requiredProp("label", "string", "dsPropSearchFieldLabel"),
+      sample: "designSystemSampleSearch",
+    },
     requiredProp("value", "string", "dsPropSearchFieldValue"),
     requiredProp("onValueChange", "(value: string) => void", "dsPropSearchFieldChange"),
     prop("placeholder", "string", "dsPropSearchFieldPlaceholder", "label"),
-    booleanProp("autoFocus", "dsPropSearchFieldAutofocus"),
+    { ...booleanProp("autoFocus", "dsPropSearchFieldAutofocus"), fixed: true },
     prop("inputRef", "RefObject<HTMLInputElement | null>", "dsPropSearchFieldRef"),
     prop("id", "string", "dsPropSearchFieldId"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
     {
+      rule: "dsRuleSearchName",
+      why: "dsRuleSearchNameWhy",
       do: {
         text: "dsDocSearchFieldDo1",
         demo: <SearchGuideline label="designSystemSampleSearch" />,
@@ -442,6 +599,7 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     prop("onClear", "() => void", "dsPropDateTimeInputOnClear"),
     booleanProp("aria-invalid", "dsPropInvalid"),
     booleanProp("disabled", "dsPropDateTimeInputDisabled"),
+    ARIA_REQUIRED,
     ...FIELD_ID_PROPS,
   ],
   related: ["input", "timezone-picker", "label"],
@@ -571,6 +729,7 @@ export const MULTI_SELECT_DOC: ComponentDoc = {
     prop("onOpenChange", "(open: boolean) => void", "dsPropMultiSelectOpenChange"),
     prop("aria-label", "string", "dsPropPickerAriaLabel"),
     prop("name", "string", "dsPropMultiSelectName"),
+    ARIA_REQUIRED,
     ...FIELD_ID_PROPS,
   ],
   guidelines: [
@@ -588,16 +747,57 @@ export const MULTI_SELECT_DOC: ComponentDoc = {
   related: ["select", "checkbox", "entity-combobox", "user-picker", "combobox-shell"],
 };
 
+function LanguageInMenu() {
+  const { t } = useLocale();
+  return (
+    <AccountMenuDemo label={t("language")}>
+      <LanguageMenuItems />
+    </AccountMenuDemo>
+  );
+}
+
+function LanguageNames({ translated = false }: { translated?: boolean }) {
+  const { language } = useLocale();
+  const names = new Intl.DisplayNames(language, { type: "language" });
+  return (
+    <ul className="w-full max-w-48 divide-y rounded-control border text-sm">
+      {LANGS.map((code) => (
+        <li key={code} className="px-3 py-2">
+          {translated ? names.of(code) : languageName(code)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export const LANGUAGE_SELECT_DOC: ComponentDoc = {
   purpose: "dsDocLanguageSelectPurpose",
   usage: "dsDocLanguageSelectUsage",
   accessibility: "dsDocLanguageSelectA11y",
-  preview: (
-    <Preview>
-      <LanguageSelect />
-    </Preview>
-  ),
+  preview: <PublicBar />,
+  variantNotes: [
+    {
+      label: "LanguageSelect",
+      title: "dsVariantLanguageBar",
+      text: "dsVariantLanguageBarText",
+      demo: <LanguageSelect />,
+    },
+    {
+      label: "LanguageMenuItems",
+      title: "dsVariantLanguageMenu",
+      text: "dsVariantLanguageMenuText",
+      demo: <LanguageInMenu />,
+    },
+  ],
   props: [],
+  guidelines: [
+    {
+      rule: "dsRuleLanguageOwnName",
+      why: "dsRuleLanguageOwnNameWhy",
+      do: { text: "dsRuleLanguageOwnNameDo", demo: <LanguageNames /> },
+      dont: { text: "dsRuleLanguageOwnNameDont", demo: <LanguageNames translated /> },
+    },
+  ],
   related: ["select", "writing-language-menu", "theme-toggle", "dropdown-menu"],
 };
 
@@ -614,14 +814,30 @@ function TimezoneDemo({ initial }: { initial: string }) {
   );
 }
 
+const ZONES = [
+  "Europe/Madrid",
+  "Atlantic/Canary",
+  "America/Mexico_City",
+  "Asia/Tokyo",
+  "UTC",
+] as const;
+
+function OffsetField() {
+  const { t } = useLocale();
+  return (
+    <Field label={t("timezoneLabel")}>{(field) => <Input {...field} defaultValue="GMT+1" />}</Field>
+  );
+}
+
 export const TIMEZONE_PICKER_DOC: ComponentDoc = {
   purpose: "dsDocTimezonePickerPurpose",
   usage: "dsDocTimezonePickerUsage",
   accessibility: "dsDocTimezonePickerA11y",
+  playground: ({ value }) => <TimezoneDemo key={String(value)} initial={String(value)} />,
   preview: (
-    <Preview>
+    <InForm before={<SampleEventField />} submit="saveChanges">
       <TimezoneDemo initial="Europe/Madrid" />
-    </Preview>
+    </InForm>
   ),
   states: (
     <Preview className="block">
@@ -631,9 +847,17 @@ export const TIMEZONE_PICKER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("value", "string", "dsPropTimezonePickerValue"),
+    { ...requiredProp("value", "string", "dsPropTimezonePickerValue"), values: ZONES },
     requiredProp("onChange", "(value: string) => void", "dsPropSelectOnvaluechange"),
     ...FIELD_ID_PROPS,
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleTimezonePlace",
+      why: "dsRuleTimezonePlaceWhy",
+      do: { text: "dsRuleTimezonePlaceDo", demo: <TimezoneDemo initial="Europe/Madrid" /> },
+      dont: { text: "dsRuleTimezonePlaceDont", demo: <OffsetField /> },
+    },
   ],
   related: ["select", "datetime-input", "entity-combobox", "combobox-shell"],
 };
@@ -706,6 +930,58 @@ function RadioAsViewSwitch() {
   );
 }
 
+function RangeSample({ kind }: { kind: "good" | "overlap" | "unsorted" }) {
+  const { t } = useLocale();
+  const ranges = {
+    good: ["dsSampleRange1", "dsSampleRange2", "dsSampleRange3"],
+    overlap: ["dsSampleRange1", "dsSampleRange2Bad", "dsSampleRange3Bad"],
+    unsorted: ["dsSampleRange3", "dsSampleRange1", "dsSampleRange2"],
+  } as const satisfies Record<string, readonly MessageKey[]>;
+  return (
+    <Held<string | null> initial={null}>
+      {(value, setValue) => (
+        <RadioGroup label={t("dsSampleTeamSize")} showLabel value={value} onValueChange={setValue}>
+          {ranges[kind].map((range) => (
+            <RadioOption key={range} value={range} label={t(range)} />
+          ))}
+        </RadioGroup>
+      )}
+    </Held>
+  );
+}
+
+function FoodQuestion({ preset = false, failed = false }: { preset?: boolean; failed?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full max-w-md">
+      <Held<"none" | "some" | null> initial={preset ? "none" : null}>
+        {(value, setValue) => (
+          <RadioGroup
+            label={t("dietaryRestrictions")}
+            showLabel
+            required
+            error={failed && !value ? t("onboardingDietaryChoose") : undefined}
+            variant="card"
+            value={value}
+            onValueChange={setValue}
+          >
+            <RadioOption
+              value="none"
+              label={t("onboardingDietaryNone")}
+              description={t("onboardingDietaryNoneBody")}
+            />
+            <RadioOption
+              value="some"
+              label={t("onboardingDietarySome")}
+              description={t("onboardingDietarySomeBody")}
+            />
+          </RadioGroup>
+        )}
+      </Held>
+    </div>
+  );
+}
+
 export const RADIO_GROUP_DOC: ComponentDoc = {
   purpose: "dsDocRadioGroupPurpose",
   usage: "dsDocRadioGroupUsage",
@@ -754,6 +1030,12 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
       <MatrixRow label="RadioOption disabled">
         <RadioGroupDemo lockedOption />
       </MatrixRow>
+      <MatrixRow label="required">
+        <FoodQuestion />
+      </MatrixRow>
+      <MatrixRow label="error">
+        <FoodQuestion failed />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -780,6 +1062,8 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
       description: "dsPropRadioGroupLayout",
     },
     booleanProp("disabled", "dsPropDisabled"),
+    { ...booleanProp("required", "dsPropRequiredMark"), fixed: true },
+    prop("error", "ReactNode", "dsPropGroupError"),
     prop("name", "string", "dsPropRadioGroupName"),
     prop("className / labelClassName", "string", "dsPropClassName"),
     requiredProp("RadioOption value", "string | number", "dsPropRadioOptionValue"),
@@ -792,6 +1076,26 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
     {
       do: { text: "dsDocRadioGroupDo1", demo: <RadioGroupDemo variant="card" descriptions /> },
       dont: { text: "dsDocRadioGroupDont1", demo: <RadioAsViewSwitch /> },
+    },
+    {
+      rule: "dsRuleRadioPreset",
+      why: "dsRuleRadioPresetWhy",
+      do: { text: "dsRuleRadioPresetDo", demo: <FoodQuestion /> },
+      dont: { text: "dsRuleRadioPresetDont", demo: <FoodQuestion preset /> },
+    },
+  ],
+  writing: [
+    {
+      rule: "dsRuleRadioOrder",
+      why: "dsRuleRadioOrderWhy",
+      do: { text: "dsRuleRadioOrderDo", demo: <RangeSample kind="good" /> },
+      dont: { text: "dsRuleRadioOrderDont", demo: <RangeSample kind="unsorted" /> },
+    },
+    {
+      rule: "dsRuleRadioRanges",
+      why: "dsRuleRadioRangesWhy",
+      do: { text: "dsRuleRadioRangesDo", demo: <RangeSample kind="good" /> },
+      dont: { text: "dsRuleRadioRangesDont", demo: <RangeSample kind="overlap" /> },
     },
   ],
   related: ["select", "segmented-control", "checkbox", "form-rows"],
@@ -850,33 +1154,80 @@ function MarkdownLanguages() {
   );
 }
 
+function MarkdownPlayground({ values }: { values: PlaygroundValues }) {
+  return (
+    <div className="w-full max-w-xl">
+      <Held initial="">
+        {(value, setValue) => (
+          <MarkdownField
+            id="ds-markdown-playground"
+            label={String(values.label)}
+            placeholder={String(values.placeholder)}
+            bare={values.bare === true}
+            value={value}
+            onChange={setValue}
+          />
+        )}
+      </Held>
+    </div>
+  );
+}
+
+function RawMarks() {
+  const { t } = useLocale();
+  return (
+    <Field label={t("designSystemSampleDescription")} className="max-w-xl">
+      {(field) => <Textarea {...field} rows={8} defaultValue={t("designSystemSampleMarkdown")} />}
+    </Field>
+  );
+}
+
 export const MARKDOWN_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocMarkdownFieldPurpose",
   usage: "dsDocMarkdownFieldUsage",
   accessibility: "dsDocMarkdownFieldA11y",
+  playground: (values) => <MarkdownPlayground values={values} />,
   preview: (
     <Preview>
       <MarkdownDemo id="ds-markdown" />
     </Preview>
   ),
-  variants: (
-    <Preview className="block space-y-6">
-      <MatrixRow label="action">
-        <MarkdownLanguagesDemo />
-      </MatrixRow>
-      <MatrixRow label="bare">
-        <MarkdownDemo id="ds-markdown-bare" bare />
-      </MatrixRow>
-    </Preview>
-  ),
+  variantNotes: [
+    {
+      label: "action",
+      title: "dsVariantMarkdownAction",
+      text: "dsVariantMarkdownActionText",
+      demo: <MarkdownLanguagesDemo />,
+    },
+    {
+      label: "bare",
+      title: "dsVariantMarkdownBare",
+      text: "dsVariantMarkdownBareText",
+      demo: <MarkdownDemo id="ds-markdown-bare" bare />,
+    },
+  ],
   props: [
     requiredProp("id", "string", "dsPropMarkdownFieldId"),
-    requiredProp("label", "string", "dsPropMarkdownFieldLabel"),
+    {
+      ...requiredProp("label", "string", "dsPropMarkdownFieldLabel"),
+      sample: "designSystemSampleDescription",
+    },
     requiredProp("value", "string", "dsPropMarkdownFieldValue"),
     requiredProp("onChange", "(value: string) => void", "dsPropSelectOnvaluechange"),
-    prop("placeholder", "string", "dsPropPlaceholder"),
+    {
+      ...prop("placeholder", "string", "dsPropPlaceholder"),
+      sample: "dsSampleMarkdownPlaceholder",
+    },
     prop("action", "ReactNode", "dsPropMarkdownFieldAction"),
     booleanProp("bare", "dsPropMarkdownFieldBare"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleMarkdownPreview",
+      why: "dsRuleMarkdownPreviewWhy",
+      do: { text: "dsRuleMarkdownPreviewDo", demo: <MarkdownDemo id="ds-markdown-do" /> },
+      dont: { text: "dsRuleMarkdownPreviewDont", demo: <RawMarks /> },
+    },
   ],
   related: ["textarea", "markdown", "writing-language-menu", "multilingual-input"],
 };
@@ -976,6 +1327,7 @@ function RowStates() {
           <FieldRow
             id="rows-error"
             label={t("email")}
+            required
             error={email ? undefined : t("designSystemSampleError")}
           >
             <Input
@@ -1010,6 +1362,18 @@ function RowStates() {
         </RowGroup>
         {!answer && <FieldError>{t("designSystemSamplePickError")}</FieldError>}
       </div>
+      <MatrixRow label="CheckboxRow">
+        <Held<boolean> initial={false}>
+          {(on, setOn) => (
+            <CheckboxRow
+              label={t("designSystemSampleSwitch")}
+              hint={t("designSystemSampleSwitchHint")}
+              checked={on}
+              onCheckedChange={setOn}
+            />
+          )}
+        </Held>
+      </MatrixRow>
     </Preview>
   );
 }
@@ -1112,6 +1476,15 @@ export const FORM_ROWS_DOC: ComponentDoc = {
     { ...requiredProp("ChoiceRow checked", "boolean", "dsPropFormRowsChoice"), fixed: true },
     prop("ChoiceRow hint", "string", "dsPropFormRowsHint"),
     prop("ChoiceRow …input attributes", "ComponentProps<input>", "dsPropFormRowsChoiceRest"),
+    { ...booleanProp("FieldRow required", "dsPropRequiredMark"), fixed: true },
+    requiredProp("CheckboxRow label", "string", "dsPropFormRowsCheckbox"),
+    requiredProp(
+      "CheckboxRow checked / onCheckedChange",
+      "boolean / (checked: boolean) => void",
+      "dsPropSwitchCheckedDefaultchecked",
+    ),
+    prop("CheckboxRow hint", "string", "dsPropFormRowsHint"),
+    prop("CheckboxRow aside", "ReactNode", "dsPropFormRowsSwitchExtra"),
     prop("Row icon / SwitchRow icon", "Icon", "dsPropFormRowsIcon"),
     prop("Row marker", "ReactNode", "dsPropFormRowsMarker"),
     prop("Row error / errorId", "string", "dsPropFormRowsRowError"),
@@ -1141,10 +1514,16 @@ export const FORM_ROWS_DOC: ComponentDoc = {
   ],
 };
 
-function FormDemo() {
+function FormDemo({ state }: { state?: "error" | "submitting" }) {
   const { t } = useLocale();
+  const sending = state === "submitting";
   const form = useForm<{ name: string; email: string }>({
-    defaultValues: { name: "", email: "" },
+    defaultValues: {
+      name: state ? "Ada Lovelace" : "",
+      email: sending ? "ada@example.com" : state ? "ada@" : "",
+    },
+    errors:
+      state === "error" ? { email: { type: "pattern", message: t("invalidEmail") } } : undefined,
   });
   return (
     <Form {...form}>
@@ -1159,9 +1538,9 @@ function FormDemo() {
           rules={{ required: t("designSystemSampleError") }}
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("name")}</FormLabel>
+              <FormLabel required>{t("name")}</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} disabled={sending} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -1172,22 +1551,64 @@ function FormDemo() {
           name="email"
           rules={{
             required: t("designSystemSampleError"),
-            pattern: { value: /^\S+@\S+\.\S+$/, message: t("invalidEmail") },
+            validate: (value) => isSimpleEmail(value) || t("invalidEmail"),
           }}
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("email")}</FormLabel>
+              <FormLabel required>{t("email")}</FormLabel>
               <FormControl>
-                <Input type="email" {...field} />
+                <Input type="email" {...field} disabled={sending} />
               </FormControl>
               <FormDescription>{t("designSystemSampleEmailHint")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <SubmitButton>{t("designSystemSampleSave")}</SubmitButton>
+        <SubmitButton pending={sending}>{t("designSystemSampleSave")}</SubmitButton>
       </form>
     </Form>
+  );
+}
+
+function ErrorPlace({ onTop = false }: { onTop?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-4 pb-3">
+      {onTop && <ContextualError message={t("invalidEmail")} />}
+      <Field label={t("name")}>{(field) => <Input {...field} defaultValue="Ada Lovelace" />}</Field>
+      <Field label={t("email")} error={onTop ? undefined : t("invalidEmail")}>
+        {(field) => <Input {...field} type="email" aria-invalid={!onTop} defaultValue="ada@" />}
+      </Field>
+    </div>
+  );
+}
+
+function BrowserBubble() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-2">
+      <Field label={t("email")} required>
+        {(field) => <Input {...field} type="email" />}
+      </Field>
+      <p className="w-fit rounded-control border bg-popover px-3 py-2 text-sm shadow-floating">
+        {t("dsSampleBrowserBubble")}
+      </p>
+    </div>
+  );
+}
+
+function MarkedFields({ optional = false }: { optional?: boolean }) {
+  const { t } = useLocale();
+  const phone = t("designSystemSamplePhone");
+  return (
+    <div className="w-full space-y-4">
+      <Field label={t("name")} required={!optional}>
+        {(field) => <Input {...field} />}
+      </Field>
+      <Field label={optional ? t("dsSampleOptionalLabel", { field: phone }) : phone}>
+        {(field) => <Input {...field} type="tel" />}
+      </Field>
+    </div>
   );
 }
 
@@ -1198,6 +1619,16 @@ export const FORM_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <FormDemo />
+    </Preview>
+  ),
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label="FormMessage">
+        <FormDemo state="error" />
+      </MatrixRow>
+      <MatrixRow label="isSubmitting">
+        <FormDemo state="submitting" />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -1215,6 +1646,26 @@ export const FORM_DOC: ComponentDoc = {
     prop("FormControl", "one child element", "dsPropFormControlSlot"),
     prop("FormDescription", "ComponentProps<p>", "dsPropFormDescription"),
     prop("FormMessage", "ComponentProps<p>", "dsPropFormMessage"),
+  ],
+  guidelines: [
+    {
+      rule: "dsRuleFormErrorPlace",
+      why: "dsRuleFormErrorPlaceWhy",
+      do: { text: "dsRuleFormErrorPlaceDo", demo: <ErrorPlace /> },
+      dont: { text: "dsRuleFormErrorPlaceDont", demo: <ErrorPlace onTop /> },
+    },
+    {
+      rule: "dsRuleFormNoValidate",
+      why: "dsRuleFormNoValidateWhy",
+      do: { text: "dsRuleFormNoValidateDo", demo: <ErrorPlace /> },
+      dont: { text: "dsRuleFormNoValidateDont", demo: <BrowserBubble /> },
+    },
+    {
+      rule: "dsRuleFormRequired",
+      why: "dsRuleFormRequiredWhy",
+      do: { text: "dsRuleFormRequiredDo", demo: <MarkedFields /> },
+      dont: { text: "dsRuleFormRequiredDont", demo: <MarkedFields optional /> },
+    },
   ],
   related: ["form-rows", "input", "submit-button", "label", "field-error"],
 };

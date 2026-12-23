@@ -125,8 +125,12 @@
   /* Shared action states; derived from semantic colors so every edition inherits them. */
   --button-primary-hover: color-mix(in srgb, var(--primary) 70%, var(--primary-foreground));
   --button-primary-pressed: color-mix(in srgb, var(--primary) 85%, var(--primary-foreground));
-  --button-secondary-hover: color-mix(in srgb, var(--muted) 88%, var(--foreground));
-  --button-secondary-pressed: color-mix(in srgb, var(--muted) 78%, var(--foreground));
+  --button-selected: color-mix(in srgb, var(--primary) 14%, var(--background));
+  --button-selected-hover: color-mix(in srgb, var(--primary) 22%, var(--background));
+  --button-warning: var(--brand-yellow);
+  --button-warning-foreground: var(--brand-ink);
+  --button-warning-hover: color-mix(in srgb, var(--brand-yellow) 88%, var(--brand-ink));
+  --button-warning-pressed: color-mix(in srgb, var(--brand-yellow) 78%, var(--brand-ink));
   --button-quiet-pressed: color-mix(in srgb, var(--accent) 86%, var(--foreground));
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-ink));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-ink));
@@ -147,13 +151,14 @@
   --button-feedback-duration: var(--motion-fast);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #1d6845;
-  --warning: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-yellow));
+  --warning: #8b6a20;
   /* Status text is used on translucent washes, not a solid warning fill. */
   --chart-1: var(--info);
   --chart-2: var(--success);
   --chart-3: var(--brand-red);
-  --chart-4: var(--brand-yellow);
-  --chart-5: var(--brand-blue);
+  --chart-4: var(--warning);
+  --chart-5: #7753a0;
+  --highlight: var(--brand-yellow);
 }
 
 .dark {

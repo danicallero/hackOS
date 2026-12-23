@@ -14,8 +14,8 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -134,18 +134,21 @@ export default function ApplicationsPage() {
         }
         primaryAction={
           canManage ? (
-            <IconButton asChild size={isMobile ? "icon" : "default"} label={t("newForm")}>
-              <Link href="/applications/new">
-                <PlusIcon aria-hidden="true" />
-                {!isMobile && t("newForm")}
-              </Link>
-            </IconButton>
+            <LinkIconButton
+              size={isMobile ? "icon" : "default"}
+              label={t("newForm")}
+              href="/applications/new"
+            >
+              <PlusIcon aria-hidden="true" />
+              {!isMobile && t("newForm")}
+            </LinkIconButton>
           ) : undefined
         }
       />
 
       <div className="space-y-4">
         <DataTable
+          label={t("applications")}
           columns={columns}
           data={forms}
           hideConstantColumns
@@ -166,10 +169,8 @@ export default function ApplicationsPage() {
                 href={`/applications/${form.id}`}
                 className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="font-semibold wrap-anywhere">{form.name}</span>
-                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                </div>
+                <span className="block type-subheading wrap-anywhere">{form.name}</span>
+                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {[
                     grantedRoleNameLabel(form.granted_role_name, t),
@@ -212,12 +213,10 @@ export default function ApplicationsPage() {
             title: t("noApplicationFormsYet"),
             art: "document",
             action: canManage ? (
-              <Button asChild>
-                <Link href="/applications/new">
-                  <PlusIcon aria-hidden="true" />
-                  {t("newForm")}
-                </Link>
-              </Button>
+              <LinkButton variant="outline" href="/applications/new">
+                <PlusIcon aria-hidden="true" />
+                {t("newForm")}
+              </LinkButton>
             ) : undefined,
           }}
         />

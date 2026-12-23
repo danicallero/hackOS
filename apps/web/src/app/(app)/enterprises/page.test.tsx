@@ -138,11 +138,15 @@ describe("enterprises table (H43, H44, H45)", () => {
     post.mockResolvedValue({ id: 4, name: "Acme" });
     const user = userEvent.setup();
     await act(async () =>
-      user.click(getAllByRole(container, "button", { name: "newEnterprise" })[0]),
+      user.click(getAllByRole(container, "button", { name: "createEnterprise" })[0]),
     );
-    await act(async () => user.type(getByRole(document.body, "textbox", { name: "name" }), "Acme"));
     await act(async () =>
-      user.click(getByRole(document.body, "button", { name: "createEnterprise" })),
+      user.type(getByRole(document.body, "textbox", { name: /^name/ }), "Acme"),
+    );
+    await act(async () =>
+      user.click(
+        getByRole(getByRole(document.body, "dialog"), "button", { name: "createEnterprise" }),
+      ),
     );
     expect(post).toHaveBeenCalledWith(
       "/api/enterprises",

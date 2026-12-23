@@ -2,14 +2,12 @@
 
 // H16-H17
 
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import Link from "next/link";
 import { useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { textForDisplay } from "@/lib/challenges";
@@ -50,8 +48,16 @@ function buildProjectColumns(t: Translate, language: Language): Column<RepoWithE
 
         return (
           <div className="flex flex-wrap gap-2">
-            {demoUrl && <ProjectLink href={demoUrl} label={t("projectLinkDemo")} />}
-            {githubUrl && <ProjectLink href={githubUrl} label={t("projectLinkRepository")} />}
+            {demoUrl && (
+              <ProjectLink href={demoUrl} label={t("projectLinkDemo")} project={project.name} />
+            )}
+            {githubUrl && (
+              <ProjectLink
+                href={githubUrl}
+                label={t("projectLinkRepository")}
+                project={project.name}
+              />
+            )}
             {!demoUrl && !githubUrl && (
               <span className="text-muted-foreground text-sm">{t("none")}</span>
             )}
@@ -62,14 +68,18 @@ function buildProjectColumns(t: Translate, language: Language): Column<RepoWithE
   ];
 }
 
-function ProjectLink({ href, label }: { href: string; label: string }) {
+function ProjectLink({ href, label, project }: { href: string; label: string; project: string }) {
   return (
-    <Button variant="ghost" asChild className="px-2">
-      <a href={href} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
-        <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
-        {label}
-      </a>
-    </Button>
+    <LinkButton
+      variant="ghost"
+      size="xs"
+      href={href}
+      newTab
+      onClick={(event) => event.stopPropagation()}
+    >
+      {label}
+      <span className="sr-only">: {project}</span>
+    </LinkButton>
   );
 }
 
@@ -98,9 +108,9 @@ export function ProjectsTab({ userId }: { userId: number }) {
         art="folder"
         title={t("noProjectsYet")}
         action={
-          <Button variant="outline" asChild>
-            <Link href="/projects">{t("openProjects")}</Link>
-          </Button>
+          <LinkButton variant="outline" href="/projects">
+            {t("projects")}
+          </LinkButton>
         }
       />
     );
@@ -123,6 +133,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
         }}
       />
       <DataTable
+        label={t("projects")}
         columns={projectColumns}
         data={visible}
         getRowId={(project) => String(project.id)}

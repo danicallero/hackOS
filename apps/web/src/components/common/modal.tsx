@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import type { DismissGuard } from "@/components/ui/overlay-guard";
 
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,8 @@ export function Modal({
   headerNavigation,
   floatingContent,
   floatingFocus = true,
+  pending = false,
+  dirty,
   className,
   children,
 }: {
@@ -56,12 +59,20 @@ export function Modal({
   floatingFocus?: boolean;
   className?: string;
   children?: React.ReactNode;
-}) {
+} & DismissGuard) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} modal={!(floatingContent && floatingFocus)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !pending) onOpenChange?.(next);
+      }}
+      modal={!(floatingContent && floatingFocus)}
+    >
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         onKeyDown={onKeyDown}
+        pending={pending}
+        dirty={dirty}
         className={cn(SIZES[size], className)}
         floatingContent={floatingContent}
         floatingFocus={floatingFocus}

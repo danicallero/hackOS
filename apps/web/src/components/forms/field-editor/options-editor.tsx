@@ -2,7 +2,7 @@
 
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export function OptionsEditor({
             onClick={() => remove(i)}
             label={t("removeOptionAria", { index: i + 1 })}
           >
-            <XIcon className="size-4" aria-hidden="true" />
+            <TrashIcon className="size-4" aria-hidden="true" />
           </IconButton>
         </div>
       ))}
@@ -111,9 +111,12 @@ export function OptionsEditor({
                   </div>
                 ))}
                 <div className="space-y-(--space-related)">
-                  <Label htmlFor={`option-value-${uid}-${i}`}>{t("valueLabel")}</Label>
+                  <Label htmlFor={`option-value-${uid}-${i}`} required>
+                    {t("valueLabel")}
+                  </Label>
                   <Input
                     id={`option-value-${uid}-${i}`}
+                    aria-required
                     value={opt.value}
                     disabled={disabled}
                     onChange={(e) => update(i, { value: e.target.value })}

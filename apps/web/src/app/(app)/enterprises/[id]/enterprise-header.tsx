@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
 import { Button } from "@/components/ui/button";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
-import { isScheduled, textForDisplay } from "@/lib/challenges";
+import { isScheduled, textForDisplay, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
@@ -45,7 +45,7 @@ export function EnterpriseHeader({
     ? `${t("dataStatusScheduled")} ${formatEventDate(enterprise.available_from, language, "dayMonthTime")}`
     : t(enterprise.visibility === "visible" ? "visibleLabel" : "hiddenOption");
   const state = (
-    <StatusBadge tone={enterprise.visibility === "visible" ? "success" : "neutral"}>
+    <StatusBadge tone={scheduled ? "warning" : visibilityTone(enterprise.visibility)}>
       {publication}
     </StatusBadge>
   );
@@ -90,7 +90,7 @@ export function EnterpriseHeader({
         primaryAction={
           <Button type="button" variant="outline" onClick={() => onEdit("details")}>
             <PencilSimpleIcon aria-hidden="true" />
-            {t("edit")}
+            {t("editCompany")}
           </Button>
         }
       />

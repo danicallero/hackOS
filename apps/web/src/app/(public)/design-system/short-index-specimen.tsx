@@ -42,7 +42,7 @@ export function ShortIndexSpecimen() {
             key={form.name}
             href={designSystemHref("settings")}
             title={form.name}
-            trailing={
+            status={
               <StatusBadge tone={form.published ? "success" : "neutral"}>
                 {t(form.published ? "designSystemSamplePublished" : "dataStatusDraft")}
               </StatusBadge>
@@ -65,6 +65,7 @@ export function ShortIndexSpecimen() {
         }
       >
         <form
+          noValidate
           id={id}
           className="space-y-2"
           onSubmit={(event) => {

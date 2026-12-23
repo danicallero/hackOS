@@ -21,6 +21,7 @@ export default function AppError({
       title={t("pageCouldNotLoad")}
       description={t("pageCouldNotLoadDescription")}
       onRetry={reset}
+      retrying={false}
     />
   );
 }

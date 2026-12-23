@@ -7,7 +7,14 @@ import { useFormContext } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,7 +43,7 @@ export function DietaryFields({
   const dictionary = useFoodIntolerances();
   const hasRestrictions = form.watch("hasRestrictions");
   const boxId = useId();
-  const clearBoxError = () => form.clearErrors("hasRestrictions");
+  const clearBoxError = () => form.clearErrors(["hasRestrictions", "foodIntolerances"]);
   const intoleranceOptions = dictionary.intolerances.map((i) => ({
     value: String(i.id),
     label: pickText(i.label, language),
@@ -47,7 +54,7 @@ export function DietaryFields({
       <FormField
         control={form.control}
         name="hasRestrictions"
-        render={({ field }) => {
+        render={({ field, fieldState }) => {
           if (question) {
             const answer = (value: boolean) => {
               field.onChange(value);
@@ -57,6 +64,8 @@ export function DietaryFields({
             return (
               <FormItem>
                 <RadioGroup
+                  required
+                  error={fieldState.error?.message}
                   label={t("dietaryRestrictions")}
                   variant="card"
                   size="lg"
@@ -77,12 +86,11 @@ export function DietaryFields({
                     description={t("onboardingDietarySomeBody")}
                   />
                 </RadioGroup>
-                <FormMessage />
               </FormItem>
             );
           }
           return (
-            <FormItem className="flex flex-wrap items-center gap-2">
+            <FormItem className="flex-row flex-wrap items-center">
               <Checkbox
                 id={boxId}
                 checked={field.value}
@@ -139,10 +147,10 @@ export function DietaryFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("otherDietaryNotes")}</FormLabel>
+                <FormDescription>{t("cateringNotes")}</FormDescription>
                 <FormControl>
                   <Textarea
                     rows={3}
-                    placeholder={t("cateringNotes")}
                     disabled={dietaryLocked}
                     {...field}
                     onChange={(event) => {

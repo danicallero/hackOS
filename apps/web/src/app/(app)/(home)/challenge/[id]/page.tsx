@@ -22,7 +22,7 @@ import {
   type PublicApplicationForm,
   type PublicChallenge,
 } from "@/components/public/public-types";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -64,7 +64,7 @@ export default function PublicChallengePage() {
   const applicationsFailed = applicationsError != null;
   const back = {
     href: authenticated ? "/event" : "/",
-    label: t(authenticated ? "eventInformation" : "home"),
+    label: t("home"),
   };
 
   if (challenge === null && !challengeError)
@@ -113,9 +113,9 @@ export default function PublicChallengePage() {
           href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
           primaryAction={
             !authenticated && (applicationsFailed || hasOpenApplications) ? (
-              <Button asChild>
-                <Link href={withReturnPath("/signup", "/my-applications")}>{t("applyNow")}</Link>
-              </Button>
+              <LinkButton href={withReturnPath("/signup", "/my-applications")}>
+                {t("applyNow")}
+              </LinkButton>
             ) : undefined
           }
         />

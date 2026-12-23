@@ -6,8 +6,7 @@ import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
-import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { BackRow, PageHeader } from "@/components/common/page-header";
@@ -24,8 +23,10 @@ import { ShellBanner } from "@/components/common/shell-banner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { ALERT_ACTION, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -37,8 +38,11 @@ import { Surface } from "@/components/ui/surface";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { exportCsv } from "@/lib/csv";
 import { useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
 import { SURFACE_PADDINGS, union } from "./doc-props";
+import { COUNTDOWN_RULE } from "./docs-feedback";
+import { StatusPlacement } from "./docs-status";
 import { PersonEditor } from "./list-specimens";
 import { designSystemHref, SAMPLE_PEOPLE, SAMPLE_ROLE_LABELS } from "./samples";
 
@@ -290,6 +294,10 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       do: { text: "dsDocPageHeaderDo1", demo: <HeaderGuideline /> },
       dont: { text: "dsDocPageHeaderDont1", demo: <HeaderGuideline split /> },
     },
+    {
+      do: { text: "dsDocStatusBadgeDoPlace", demo: <StatusPlacement /> },
+      dont: { text: "dsDocStatusBadgeDontPlace", demo: <StatusPlacement misplaced /> },
+    },
   ],
   related: [
     "page-layout",
@@ -322,6 +330,7 @@ function PageSectionDemo() {
       >
         {adding && (
           <form
+            noValidate
             id="ds-section-add"
             className="flex gap-2 pb-2"
             onSubmit={(event) => {
@@ -485,25 +494,23 @@ function LayoutDemo() {
   );
 }
 
-const WIDTHS = [
-  { width: "workspace", value: "100%", share: "w-full" },
-  { width: "content", value: "80rem", share: "w-4/5" },
-  { width: "reading", value: "56rem", share: "w-[56%]" },
-] as const;
-
 /** The reference column is narrower than all three, so the widths are drawn to scale. */
-function LayoutWidths() {
+function DrawnWidth({ share, children }: { share: string; children?: ReactNode }) {
   return (
-    <div className="space-y-3">
-      {WIDTHS.map(({ width, value, share }) => (
-        <MatrixRow key={width} label={width}>
-          <div className="w-full rounded-control bg-muted">
-            <div className={`${share} rounded-control border bg-background px-3 py-2 text-xs`}>
-              {value}
-            </div>
-          </div>
-        </MatrixRow>
-      ))}
+    <div className="w-full rounded-control bg-muted">
+      <div className={`${share} min-h-9 rounded-control border bg-background px-3 py-2 text-xs`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function PagesInTurn({ drift = false }: { drift?: boolean }) {
+  return (
+    <div className="w-full space-y-2">
+      <DrawnWidth share="w-4/5" />
+      <DrawnWidth share={drift ? "w-3/5" : "w-4/5"} />
+      <DrawnWidth share={drift ? "w-[72%]" : "w-4/5"} />
     </div>
   );
 }
@@ -517,16 +524,38 @@ export const PAGE_LAYOUT_DOC: ComponentDoc = {
       <LayoutDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <LayoutWidths />
-    </Preview>
-  ),
+  variantNotes: [
+    {
+      label: "workspace",
+      title: "dsVariantWidthWorkspace",
+      text: "dsVariantWidthWorkspaceText",
+      demo: <DrawnWidth share="w-full">100%</DrawnWidth>,
+    },
+    {
+      label: "content",
+      title: "dsVariantWidthContent",
+      text: "dsVariantWidthContentText",
+      demo: <DrawnWidth share="w-4/5">80rem</DrawnWidth>,
+    },
+    {
+      label: "reading",
+      title: "dsVariantWidthReading",
+      text: "dsVariantWidthReadingText",
+      demo: <DrawnWidth share="w-[56%]">56rem</DrawnWidth>,
+    },
+  ],
   props: [
     prop("width", '"content" | "reading" | "workspace"', "dsPropPageLayoutWidth", '"content"'),
     prop("className", "string", "dsPropClassName"),
   ],
-  guidelines: [{ do: { text: "dsDocPageLayoutDo1" }, dont: { text: "dsDocPageLayoutDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleLayoutWidth",
+      why: "dsRuleLayoutWidthWhy",
+      do: { text: "dsDocPageLayoutDo1", demo: <PagesInTurn /> },
+      dont: { text: "dsDocPageLayoutDont1", demo: <PagesInTurn drift /> },
+    },
+  ],
   related: ["page-header", "page-section", "record-layout", "surface"],
 };
 
@@ -581,11 +610,11 @@ function VerifyBanner() {
   return (
     <ShellBanner
       tone="warning"
-      icon={<EnvelopeSimpleIcon aria-hidden="true" className="size-4 shrink-0 text-warning" />}
+      icon={<EnvelopeSimpleIcon />}
       action={
-        <Button asChild variant="outline">
-          <Link href={designSystemHref("alert")}>{t("verifyNow")}</Link>
-        </Button>
+        <AlertAction onClick={() => toast.success(t("designSystemSampleSent"))}>
+          {t("resendEmail")}
+        </AlertAction>
       }
     >
       {t("emailNotVerifiedShort")}
@@ -596,11 +625,7 @@ function VerifyBanner() {
 function ClosedBanner() {
   const { t } = useLocale();
   return (
-    <ShellBanner
-      tone="info"
-      icon={<LockSimpleIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />}
-      action={null}
-    >
+    <ShellBanner tone="info" icon={<LockSimpleIcon />} action={null}>
       {t("editionClosedReadOnly", { name: "HackUDC 2027" })}
     </ShellBanner>
   );
@@ -611,11 +636,11 @@ function OnboardingBanner() {
   return (
     <ShellBanner
       tone="info"
-      icon={<ListChecksIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+      icon={<ListChecksIcon />}
       action={
-        <Button asChild variant="outline">
-          <Link href={designSystemHref("index")}>{t("onboardingContinue")}</Link>
-        </Button>
+        <LinkButton {...ALERT_ACTION} href={designSystemHref("index")}>
+          {t("onboardingContinue")}
+        </LinkButton>
       }
     >
       {t("onboardingBanner")}
@@ -675,6 +700,7 @@ export const SHELL_BANNER_DOC: ComponentDoc = {
         ),
       },
     },
+    COUNTDOWN_RULE,
   ],
-  related: ["alert", "stale-data-notice"],
+  related: ["messages", "alert", "stale-data-notice"],
 };

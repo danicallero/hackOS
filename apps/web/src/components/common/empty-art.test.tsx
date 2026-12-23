@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   EMILIA_ART,
+  EMILIA_FRIENDS,
   EMILIA_STANDING,
   GENERIC_LOST_ART,
   LOST_MAP_VARIANT,
@@ -44,7 +45,7 @@ describe("EmptyArt brand gate (H55)", () => {
 
   it("fills every shared drawing with a colour the theme has", () => {
     const theme = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
-    const art = JSON.stringify([EMILIA_ART, EMILIA_STANDING, GENERIC_LOST_ART]);
+    const art = JSON.stringify([EMILIA_ART, EMILIA_FRIENDS, EMILIA_STANDING, GENERIC_LOST_ART]);
     const names = new Set([...art.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name));
     expect(names.size).toBeGreaterThan(0);
     for (const name of names) expect(theme, name).toContain(`${name}:`);

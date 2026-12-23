@@ -4,7 +4,8 @@ import { useTheme } from "next-themes";
 import { type ComponentProps, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Toaster as SileoToaster } from "sileo";
 import { useLocale } from "@/lib/i18n";
-import { toast, toastClosed } from "@/lib/toast";
+import { isApplePlatform, SHORTCUTS, shouldHandleShortcut } from "@/lib/shortcuts";
+import { runLatestUndo, toast, toastClosed } from "@/lib/toast";
 
 type SileoToasterProps = ComponentProps<typeof SileoToaster>;
 type ToastTarget = { id: string; node: HTMLElement };
@@ -140,6 +141,18 @@ function ToastCloseLayer({
   return null;
 }
 
+/** Tab cannot reach the toasts in time, and an open dialog keeps focus away from them. */
+function useUndoShortcut() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldHandleShortcut(event, SHORTCUTS.undo, isApplePlatform(navigator))) return;
+      if (runLatestUndo()) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
+
 const noopSubscribe = () => () => {};
 
 const Toaster = ({ options, theme: requestedTheme, ...props }: SileoToasterProps) => {
@@ -158,6 +171,7 @@ const Toaster = ({ options, theme: requestedTheme, ...props }: SileoToasterProps
         ? "light"
         : "dark";
   const rootRef = useRef<HTMLDivElement>(null);
+  useUndoShortcut();
 
   return (
     <div

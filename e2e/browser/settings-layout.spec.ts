@@ -166,7 +166,7 @@ test("a field's error never shifts the field beside it (H3)", async ({ page }) =
     .getByRole("navigation", { name: webEn.sections, exact: true })
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
   await page.getByLabel("New password", { exact: true }).fill("first-secret");
   await page.getByLabel("Confirm password", { exact: true }).fill("other-secret");
   await page.getByLabel("Confirm password", { exact: true }).blur();
@@ -194,11 +194,11 @@ test("opens password fields on demand and clears dismissed secrets", async ({ pa
     .getByRole("link", { name: webEn.accountTitle, exact: true })
     .click();
   await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
   await page.getByLabel("Current password", { exact: true }).fill("discard-this-secret");
   await page.screenshot({ path: `artifacts/settings/password-${test.info().project.name}.png` });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Update password", exact: true }).click();
+  await page.getByRole("button", { name: "Change password", exact: true }).click();
   await expect(page.getByLabel("Current password", { exact: true })).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -534,7 +534,7 @@ test("expands a message and keeps deletion behind confirmation", async ({ page }
     path: `artifacts/settings/message-open-${test.info().project.name}.png`,
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete message", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
 });
 

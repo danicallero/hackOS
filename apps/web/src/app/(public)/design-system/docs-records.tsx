@@ -6,7 +6,9 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { ExpandableText } from "@/components/common/expandable-text";
 import { FigureList } from "@/components/common/figure-list";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { MobileFacts, MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { PageHeader } from "@/components/common/page-header";
 import { PersonCell } from "@/components/common/person-cell";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -15,6 +17,7 @@ import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -227,10 +230,14 @@ export const MOBILE_FACTS_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsRuleFactsWrap",
+      why: "dsRuleFactsWrapWhy",
       do: { text: "dsDocMobileFactsDo1", demo: <FactsRow /> },
       dont: { text: "dsDocMobileFactsDont1", demo: <FactsRow stacked /> },
     },
     {
+      rule: "dsRuleFactsLabel",
+      why: "dsRuleFactsLabelWhy",
       do: { text: "dsDocMobileFactsDo2", demo: <FactsRow /> },
       dont: { text: "dsDocMobileFactsDont2", demo: <FactsRow labelled={false} /> },
     },
@@ -256,22 +263,38 @@ export const EXPANDABLE_TEXT_DOC: ComponentDoc = {
       <ExpandableTextDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <MatrixRow label={"lines={4}"}>
-        <ExpandableTextDemo lines={4} />
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label="text > 240">
+        <ExpandableTextDemo />
       </MatrixRow>
-      <MatrixRow label={"text < 240"}>
+      <MatrixRow label="text < 240">
         <ExpandableTextDemo text="designSystemSampleInfoBody" />
       </MatrixRow>
     </Preview>
   ),
+  playground: ({ text, lines }) => (
+    <div className="w-full max-w-md">
+      <ExpandableText text={String(text)} lines={lines === "4" ? 4 : 3} />
+    </div>
+  ),
   props: [
-    requiredProp("text", "string", "dsPropExpandableTextText"),
-    prop("lines", "3 | 4", "dsPropExpandableTextLines", "3"),
+    {
+      ...requiredProp("text", "string", "dsPropExpandableTextText"),
+      sample: "designSystemSampleLongText",
+    },
+    { ...prop("lines", "3 | 4", "dsPropExpandableTextLines", "3"), values: ["3", "4"] },
   ],
   guidelines: [
-    { do: { text: "dsDocExpandableTextDo1" }, dont: { text: "dsDocExpandableTextDont1" } },
+    {
+      rule: "dsRuleExpandWhole",
+      why: "dsRuleExpandWholeWhy",
+      do: { text: "dsDocExpandableTextDo1", demo: <ExpandableTextDemo /> },
+      dont: {
+        text: "dsDocExpandableTextDont1",
+        demo: <ExpandableTextDemo text="dsSampleLongPolicy" />,
+      },
+    },
   ],
   related: ["markdown", "collapsible", "limited-section"],
 };
@@ -318,57 +341,61 @@ function MobileRowDemo() {
   );
 }
 
-function MobileRowVariants() {
+const GRACE_AVATAR = (
+  <UserAvatar name={GRACE.name} userId={GRACE.id} image={null} decorative className="size-8" />
+);
+
+function GraceRow(props: Partial<React.ComponentProps<typeof MobileRow>>) {
+  return (
+    <div className="w-full max-w-sm">
+      <MobileRow title={GRACE.name} name={GRACE.name} {...props} />
+    </div>
+  );
+}
+
+function PresentRow() {
   const { t } = useLocale();
   const [present, setPresent] = useState(true);
-  const avatar = (
-    <UserAvatar name={GRACE.name} userId={GRACE.id} image={null} decorative className="size-8" />
-  );
-  const variants = [
-    { name: "leading", row: <MobileRow title={GRACE.name} name={GRACE.name} leading={avatar} /> },
-    {
-      name: "control",
-      row: (
-        <MobileRow
-          title={GRACE.name}
-          name={GRACE.name}
-          control={
-            <Switch
-              aria-label={`${t("present")}: ${GRACE.name}`}
-              checked={present}
-              onCheckedChange={setPresent}
-            />
-          }
-        />
-      ),
-    },
-    {
-      name: "trailing",
-      row: (
-        <MobileRow
-          title={GRACE.name}
-          name={GRACE.name}
-          trailing={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
-        />
-      ),
-    },
-    {
-      name: "MobileLinkRow",
-      row: (
-        <MobileLinkRow title={GRACE.name} leading={avatar} href={designSystemHref("record")}>
-          <span>{t(SAMPLE_ROLE_LABELS[GRACE.role])}</span>
-        </MobileLinkRow>
-      ),
-    },
-  ];
   return (
-    <div className="space-y-3">
-      {variants.map(({ name, row }) => (
-        <MatrixRow key={name} label={name}>
-          <div className="w-full max-w-sm">{row}</div>
-        </MatrixRow>
-      ))}
+    <GraceRow
+      control={
+        <Switch
+          aria-label={`${t("present")}: ${GRACE.name}`}
+          checked={present}
+          onCheckedChange={setPresent}
+        />
+      }
+    />
+  );
+}
+
+function LinkRow() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full max-w-sm">
+      <MobileLinkRow title={GRACE.name} leading={GRACE_AVATAR} href={designSystemHref("record")}>
+        <span>{t(SAMPLE_ROLE_LABELS[GRACE.role])}</span>
+      </MobileLinkRow>
     </div>
+  );
+}
+
+function RowOfFacts({ every = false }: { every?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <GraceRow leading={GRACE_AVATAR}>
+      <span>{t(SAMPLE_ROLE_LABELS[GRACE.role])}</span>
+      <StatusBadge tone="success">{t("confirmed")}</StatusBadge>
+      {every && (
+        <>
+          <span>{GRACE.email}</span>
+          <span>+34 600 11 12 22</span>
+          <span>Open Campus</span>
+          <span>{t("designSystemSampleRoom")}</span>
+          <span className="tabular-nums">27/01/2027</span>
+        </>
+      )}
+    </GraceRow>
   );
 }
 
@@ -381,11 +408,32 @@ export const MOBILE_ROW_DOC: ComponentDoc = {
       <MobileRowDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <MobileRowVariants />
-    </Preview>
-  ),
+  variantNotes: [
+    {
+      label: "leading",
+      title: "dsVariantRowLeading",
+      text: "dsVariantRowLeadingText",
+      demo: <GraceRow leading={GRACE_AVATAR} />,
+    },
+    {
+      label: "control",
+      title: "dsVariantRowControl",
+      text: "dsVariantRowControlText",
+      demo: <PresentRow />,
+    },
+    {
+      label: "trailing",
+      title: "dsVariantRowTrailing",
+      text: "dsVariantRowTrailingText",
+      demo: <GraceRow trailing={<span className="type-meta tabular-nums">12</span>} />,
+    },
+    {
+      label: "MobileLinkRow",
+      title: "dsVariantRowLink",
+      text: "dsVariantRowLinkText",
+      demo: <LinkRow />,
+    },
+  ],
   props: [
     requiredProp("title", "ReactNode", "dsPropMobileRowTitle"),
     requiredProp("name", "string", "dsPropMobileRowName"),
@@ -401,7 +449,14 @@ export const MOBILE_ROW_DOC: ComponentDoc = {
     prop("MobileLinkRow control", "ReactNode", "dsPropMobileRowLinkControl"),
     prop("MobileLinkRow children", "ReactNode", "dsPropMobileRowChildren"),
   ],
-  guidelines: [{ do: { text: "dsDocMobileRowDo1" }, dont: { text: "dsDocMobileRowDont1" } }],
+  guidelines: [
+    {
+      rule: "dsRuleRowFacts",
+      why: "dsRuleRowFactsWhy",
+      do: { text: "dsDocMobileRowDo1", demo: <RowOfFacts /> },
+      dont: { text: "dsDocMobileRowDont1", demo: <RowOfFacts every /> },
+    },
+  ],
   related: ["data-table", "mobile-facts", "row-actions", "page-row", "user-avatar"],
 };
 
@@ -501,13 +556,41 @@ function HistoryDemo({ start = "ready" }: { start?: HistoryState }) {
   );
 }
 
+function RestoreQuestion({ vague = false }: { vague?: boolean }) {
+  const { t } = useLocale();
+  const [asking, setAsking] = useState(false);
+  if (!asking)
+    return (
+      <Button variant="outline" onClick={() => setAsking(true)}>
+        {t("restore")}
+      </Button>
+    );
+  return (
+    <InlineConfirm
+      className="w-full"
+      title={t("restoreVersionTitle")}
+      description={t(vague ? "areYouSureCantBeUndone" : "designSystemSampleRestoreBody")}
+      cancelLabel={t("cancel")}
+      confirmLabel={t("restore")}
+      onCancel={() => setAsking(false)}
+      onConfirm={() => setAsking(false)}
+    />
+  );
+}
+
 export const VERSION_HISTORY_DOC: ComponentDoc = {
   purpose: "dsDocVersionHistoryPurpose",
   usage: "dsDocVersionHistoryUsage",
   accessibility: "dsDocVersionHistoryA11y",
   preview: (
     <Preview>
-      <HistoryDemo />
+      <PageHeader
+        headingLevel={2}
+        reserveNavigation={false}
+        title="Open Campus"
+        secondaryActions={<HistoryDemo />}
+        className="w-full"
+      />
     </Preview>
   ),
   states: (
@@ -540,7 +623,12 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
     requiredProp("trigger", "ReactNode", "dsPropVersionHistoryTrigger"),
   ],
   guidelines: [
-    { do: { text: "dsDocVersionHistoryDo1" }, dont: { text: "dsDocVersionHistoryDont1" } },
+    {
+      rule: "dsRuleRestoreEffect",
+      why: "dsRuleRestoreEffectWhy",
+      do: { text: "dsDocVersionHistoryDo1", demo: <RestoreQuestion /> },
+      dont: { text: "dsDocVersionHistoryDont1", demo: <RestoreQuestion vague /> },
+    },
   ],
   related: ["side-panel-editor", "inline-confirm", "save-status"],
 };

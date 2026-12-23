@@ -7,8 +7,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
-import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
 import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
@@ -187,12 +187,10 @@ export function CvViewer({
               title={state.filename}
               className="flex-1"
               action={
-                <Button asChild>
-                  <a href={state.url} download={state.filename}>
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("downloadCv")}
-                  </a>
-                </Button>
+                <LinkButton href={state.url} download={state.filename}>
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  {t("downloadCv")}
+                </LinkButton>
               }
             />
           )
@@ -207,6 +205,7 @@ export function CvViewer({
             className="flex-1"
             title={t("couldNotLoadCv")}
             onRetry={() => setAttempt((value) => value + 1)}
+            retrying={false}
           />
         )}
       </div>

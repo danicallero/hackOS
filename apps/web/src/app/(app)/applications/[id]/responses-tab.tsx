@@ -10,17 +10,16 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
+import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { ExportIcon } from "@phosphor-icons/react/dist/csr/Export";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
+import { RadioButtonIcon } from "@phosphor-icons/react/dist/csr/RadioButton";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import {
   DecisionChoiceItems,
@@ -30,11 +29,16 @@ import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DataTable } from "@/components/common/data-table";
-import { ListToolbar } from "@/components/common/list-toolbar";
+import {
+  ListToolbar,
+  SelectionStatus,
+  useSelectionBarFocus,
+} from "@/components/common/list-toolbar";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
+import { SplitButton } from "@/components/common/split-button";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -43,6 +47,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
@@ -280,10 +287,12 @@ export function ResponsesTab({
     reading: selectedId === null ? null : String(selectedId),
     source: rowResult?.row ? [rowResult.row] : undefined,
   });
-  const refetch = useCallback(() => {
-    refetchPage();
-    refetchCounts();
-    if (selectedId !== null) refetchRow();
+  const refetch = useCallback(async () => {
+    await Promise.all([
+      refetchPage(),
+      refetchCounts(),
+      ...(selectedId !== null ? [refetchRow()] : []),
+    ]);
   }, [refetchPage, refetchCounts, refetchRow, selectedId]);
   const loadError =
     error && (responsesData === null || isNotFoundError(error))
@@ -473,6 +482,9 @@ export function ResponsesTab({
     [id, query],
   );
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  useSelectionBarFocus(rootRef, selectedIds.size > 0);
+
   async function changeActiveWave(destination?: number, remove = false) {
     setWaveBusy(true);
     try {
@@ -504,7 +516,7 @@ export function ResponsesTab({
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={rootRef} className="space-y-4">
       <ListToolbar
         scopeSelector={
           workspace === "outbox" && counts && numberedWaves ? (
@@ -598,14 +610,15 @@ export function ResponsesTab({
                             if (number !== activeWave) void changeActiveWave(number);
                           }}
                         >
-                          <StarIcon
-                            aria-hidden="true"
-                            weight={number === activeWave ? "fill" : "regular"}
-                          />
+                          {number === activeWave ? (
+                            <RadioButtonIcon aria-hidden="true" weight="fill" />
+                          ) : (
+                            <CircleIcon aria-hidden="true" />
+                          )}
                         </PlainButton>
                       ) : (
                         number === activeWave && (
-                          <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
+                          <RadioButtonIcon aria-hidden="true" weight="fill" className="ml-auto" />
                         )
                       )}
                     </DropdownMenuItem>
@@ -779,72 +792,50 @@ export function ResponsesTab({
           (canExportFiles || canDecide) && (
             <ActionGroup className="justify-end">
               {canExportFiles && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className="min-w-24 @max-2xl:w-(--control-height-default) @max-2xl:min-w-0 @max-2xl:px-0 @max-2xl:has-[>svg:first-child]:pl-0"
-                      loading={panelExporting || exportingKey !== null}
-                      ref={exportTriggerRef}
-                    >
-                      <ExportIcon aria-hidden="true" />
-                      <span className="@max-2xl:sr-only">{t("export")}</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    className="max-w-[calc(100vw-2rem)] [&_[data-slot=dropdown-menu-item]]:whitespace-normal"
-                  >
-                    <DropdownMenuLabel>{t("exportMenuDataGroup")}</DropdownMenuLabel>
-                    <DropdownMenuItem onSelect={() => void openExport()}>
-                      <DownloadSimpleIcon aria-hidden="true" />
-                      {t("exportMenuApplicationData")}
-                    </DropdownMenuItem>
-                    {fileFields.length > 0 && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>{t("exportMenuFilesGroup")}</DropdownMenuLabel>
-                      </>
-                    )}
-                    {fileFields.map((field, index) => (
-                      <div key={field.key}>
+                <SplitButton
+                  className="min-w-24 @max-2xl:w-(--control-height-default) @max-2xl:min-w-0 @max-2xl:px-0 @max-2xl:has-[>svg:first-child]:pl-0"
+                  loading={panelExporting || exportingKey !== null}
+                  ref={exportTriggerRef}
+                  onClick={() => void openExport()}
+                  menuLabel={t("exportMenuFilesGroup")}
+                  menuClassName="max-w-[calc(100vw-2rem)] [&_[data-slot=dropdown-menu-item]]:whitespace-normal"
+                  menu={
+                    fileFields.length > 0 &&
+                    fileFields.map((field, index) => (
+                      <Fragment key={field.key}>
                         {index > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuItem
-                          disabled={exportingKey === `${field.key}:all`}
-                          onClick={() => void exportField(field, "all")}
-                        >
+                        <DropdownMenuItem onSelect={() => void exportField(field, "all")}>
                           {t("exportMenuDownloadAttachment", { field: fileLabel(field) })}
                         </DropdownMenuItem>
                         {field.shareable_with_sponsors && (
-                          <DropdownMenuItem
-                            disabled={exportingKey === `${field.key}:shared`}
-                            onClick={() => void exportField(field, "shared")}
-                          >
+                          <DropdownMenuItem onSelect={() => void exportField(field, "shared")}>
                             {t("exportMenuDownloadSharedAttachment", { field: fileLabel(field) })}
                           </DropdownMenuItem>
                         )}
-                      </div>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      </Fragment>
+                    ))
+                  }
+                >
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  <span className="@max-2xl:sr-only">{t("export")}</span>
+                </SplitButton>
               )}
             </ActionGroup>
           )
         }
       />
       {responseMissing && !loadError && (
-        <Alert>
-          <AlertTitle>{t("responseLinkUnavailable")}</AlertTitle>
-          <Button variant="outline" onClick={() => setSelectedId(null)}>
-            {t("close")}
-          </Button>
-        </Alert>
+        <Alert onDismiss={() => setSelectedId(null)}>{t("responseLinkUnavailable")}</Alert>
       )}
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
+      {canDecide && <SelectionStatus count={selectedIds.size} />}
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-surface bg-muted px-3 py-1.5">
-          <span className="type-label tabular-nums">
+        <div
+          data-selection-bar=""
+          className="flex flex-wrap items-center gap-2 rounded-surface bg-muted px-3 py-1.5"
+        >
+          <span aria-hidden="true" className="type-label tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           {total > selectedIds.size && (
@@ -857,7 +848,6 @@ export function ResponsesTab({
               <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" disabled={batchBusy}>
-                    <ChecksIcon aria-hidden="true" />
                     {t("decide")}
                   </Button>
                 </DropdownMenuTrigger>
@@ -914,35 +904,8 @@ export function ResponsesTab({
                 loading={batchBusy}
               >
                 <PaperPlaneTiltIcon aria-hidden="true" />
-                {t("send")}
+                {t("sendDecisions")}
               </Button>
-            )}
-            {workspace === "outbox" && waves.length > 1 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" disabled={batchBusy || waveBusy}>
-                    {t("moveToDecisionWave")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {waves
-                    .filter((number) => number !== wave)
-                    .map((number) => (
-                      <DropdownMenuItem
-                        key={number}
-                        onSelect={() =>
-                          void batchAction(
-                            t("decisionsMovedToWave", { wave: number }),
-                            `/api/applications/${id}/decision-waves/move`,
-                            { from_wave: wave, to_wave: number },
-                          )
-                        }
-                      >
-                        {t("decisionWave", { wave: number })}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
             )}
             {workspace === "sent" && (
               <Button
@@ -952,11 +915,39 @@ export function ResponsesTab({
                 loading={batchBusy}
               >
                 <PaperPlaneTiltIcon aria-hidden="true" />
-                {t("resend")}
+                {t("resendDecisions")}
               </Button>
             )}
             {(workspace === "outbox" || workspace === "sent") && (
-              <MoreMenu disabled={batchBusy} label={t("more")} showLabel={!isMobile}>
+              <MoreMenu disabled={batchBusy} showLabel={!isMobile}>
+                {workspace === "outbox" && waves.length > 1 && (
+                  <>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger disabled={waveBusy}>
+                        {t("moveToDecisionWave")}
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {waves
+                          .filter((number) => number !== wave)
+                          .map((number) => (
+                            <DropdownMenuItem
+                              key={number}
+                              onSelect={() =>
+                                void batchAction(
+                                  t("decisionsMovedToWave", { wave: number }),
+                                  `/api/applications/${id}/decision-waves/move`,
+                                  { from_wave: wave, to_wave: number },
+                                )
+                              }
+                            >
+                              {t("decisionWave", { wave: number })}
+                            </DropdownMenuItem>
+                          ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuLabel>{t("revert")}</DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() =>
@@ -999,7 +990,7 @@ export function ResponsesTab({
                       variant="destructive"
                       onClick={() => setConfirmBatchRevoke(true)}
                     >
-                      {t("revokeSpot")}
+                      {t("revokeSpots")}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -1008,47 +999,43 @@ export function ResponsesTab({
             <IconButton
               size={isMobile ? "icon" : "default"}
               variant="ghost"
-              label={t("clear")}
+              label={t("clearSelection")}
               disabled={batchBusy}
               onClick={() => setSelectedIds(new Set())}
             >
               <XIcon aria-hidden="true" />
-              {!isMobile && t("clear")}
+              {!isMobile && t("clearSelection")}
             </IconButton>
           </ActionGroup>
         </div>
       )}
 
       {exportFailures && (
-        <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" />
-          <AlertTitle>{t("exportFailuresTitle", { field: exportFailures.fieldLabel })}</AlertTitle>
-          <AlertDescription>
-            <p>{t("exportFailuresDesc", { count: exportFailures.total })}</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {exportFailures.items.map((item) => (
-                <li key={item.responseId} className="flex flex-wrap items-center gap-2">
-                  <span>{item.email}</span>
-                  <Link
-                    href={`/users/${item.userId}?tab=application`}
-                    className="text-primary text-xs underline underline-offset-4"
-                  >
-                    {t("viewProfile")}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {exportFailures.total > exportFailures.items.length && (
-              <p className="mt-2 type-meta">
-                {t("exportFailuresMoreNotShown", {
-                  count: exportFailures.total - exportFailures.items.length,
-                })}
-              </p>
-            )}
-            <Button className="mt-3" variant="outline" onClick={() => setExportFailures(null)}>
-              {t("dismissResult")}
-            </Button>
-          </AlertDescription>
+        <Alert
+          variant="destructive"
+          title={t("exportFailuresTitle", { field: exportFailures.fieldLabel })}
+          onDismiss={() => setExportFailures(null)}
+        >
+          <p>{t("exportFailuresDesc", { count: exportFailures.total })}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {exportFailures.items.map((item) => (
+              <li key={item.responseId} className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/users/${item.userId}?tab=application`}
+                  className="text-primary underline underline-offset-4"
+                >
+                  {item.email}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {exportFailures.total > exportFailures.items.length && (
+            <p className="mt-2 type-meta">
+              {t("exportFailuresMoreNotShown", {
+                count: exportFailures.total - exportFailures.items.length,
+              })}
+            </p>
+          )}
         </Alert>
       )}
 
@@ -1058,7 +1045,7 @@ export function ResponsesTab({
         title={t("resendDecisionsConfirmTitle", { count: selectedIds.size })}
         description={t("resendDecisionsWarning")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("resend")}
+        confirmLabel={t("resendDecisions")}
         pending={batchBusy}
         onConfirm={() => {
           void batchAction(t("decisionsResent"), "/api/responses/batch/resend-decision").finally(
@@ -1073,7 +1060,7 @@ export function ResponsesTab({
         title={t("reacceptConfirmTitle", { count: selectedIds.size })}
         description={t("reacceptWarning")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("reaccept")}
+        confirmLabel={t("reacceptBatch")}
         pending={batchBusy}
         onConfirm={() => {
           void batchAction(t("reaccepted"), "/api/responses/batch/re-accept").finally(() =>
@@ -1088,7 +1075,7 @@ export function ResponsesTab({
         title={t("revokeSpotsConfirmTitle", { count: selectedIds.size })}
         description={t("revokeSpotWarning")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("revokeSpot")}
+        confirmLabel={t("revokeSpots")}
         destructive
         pending={batchBusy}
         onConfirm={() => {
@@ -1113,12 +1100,13 @@ export function ResponsesTab({
         />
       )}
       <DataTable
+        label={t("responsesLabel")}
         renderMobileRow={(row) => (
           <div className="flex min-w-0 items-start gap-3 px-2 py-3">
             {canDecide && (
               <Checkbox
                 className="mt-1"
-                aria-label={`${t("selectRow")}: ${row.name ?? row.email}`}
+                aria-label={t("selectRowNamed", { name: row.name ?? row.email })}
                 checked={selectedIds.has(String(row.id))}
                 onCheckedChange={(checked) =>
                   setSelectedIds((current) => {
@@ -1162,6 +1150,7 @@ export function ResponsesTab({
         columns={columns}
         data={held.items}
         getRowId={(r) => String(r.id)}
+        rowName={(r) => r.name ?? r.email}
         loading={loading && !hasLoaded}
         error={
           loadError

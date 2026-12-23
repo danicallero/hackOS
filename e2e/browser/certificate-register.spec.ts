@@ -125,7 +125,11 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   await expect(page.getByText("Grace Hopper", { exact: true })).toHaveCount(0);
   await search.fill("Compilers");
   await expect(page.getByText("Grace Hopper", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: webEn.certificateDownload, exact: true }).click();
+  const guestDownload = page.getByRole("button", {
+    name: webEn.certificateDownloadOf.replace("{name}", "Grace Hopper"),
+    exact: true,
+  });
+  await guestDownload.click();
   await expect.poll(() => downloads).toBe(1);
   await page.screenshot({
     path: `artifacts/settings/certificate-guest-register-${test.info().project.name}.png`,
@@ -141,20 +145,18 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
         .filter({ hasText: "Grace Hopper" })
         .getByRole("button", { name: webEn.moreActions, exact: true });
   await menu.click();
-  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
+  await page.getByRole("menuitem", { name: webEn.certificateRevokeTitle, exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })
     .fill("Wrong talk");
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: webEn.certificateRevoke, exact: true })
+    .getByRole("button", { name: webEn.certificateRevokeTitle, exact: true })
     .click();
   await expect.poll(() => revokeBody).toEqual({ reason: "Wrong talk" });
   await expect(page.getByText(webEn.certificateRevoked, { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: webEn.certificateDownload, exact: true }),
-  ).toHaveCount(0);
+  await expect(guestDownload).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -318,13 +320,16 @@ test("downloads the predefined accepted spot certificate without any attendance 
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
   const row = page.getByRole("listitem").filter({ hasText: "Accepted spot" });
-  const download = row.getByRole("button", { name: webEn.certificateDownload, exact: true });
+  const download = row.getByRole("button", {
+    name: `${webEn.certificateDownload} Accepted spot`,
+    exact: true,
+  });
   await expect(download).toBeEnabled();
   await download.click();
   await expect.poll(() => request).toEqual({ typeId: 4, locale: "en", refresh: false });
   await expect.poll(() => downloaded).toBe(1);
   await expect(
-    row.getByRole("button", { name: webEn.certificateDownload, exact: true }),
+    row.getByRole("button", { name: `${webEn.certificateDownload} Accepted spot`, exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: `artifacts/settings/certificate-accepted-spot-${test.info().project.name}.png`,

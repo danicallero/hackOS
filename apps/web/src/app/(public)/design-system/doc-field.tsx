@@ -5,21 +5,24 @@ import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { MatrixRow, Preview } from "./doc-kit";
+import { MatrixRow, type PlaygroundValues, Preview } from "./doc-kit";
 
 export interface FieldProps {
   id: string;
   "aria-describedby"?: string;
+  "aria-required"?: true;
 }
 
 export function Field({
   label,
   error,
+  required = false,
   className,
   children,
 }: {
   label: string;
   error?: string;
+  required?: boolean;
   className?: string;
   children: (field: FieldProps) => ReactNode;
 }) {
@@ -27,9 +30,15 @@ export function Field({
   const { language } = useLocale();
   return (
     <div className={cn("w-full min-w-0 max-w-sm space-y-2", className)}>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       <Fragment key={language}>
-        {children({ id, "aria-describedby": error ? `${id}-error` : undefined })}
+        {children({
+          id,
+          "aria-describedby": error ? `${id}-error` : undefined,
+          "aria-required": required || undefined,
+        })}
       </Fragment>
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
@@ -69,6 +78,29 @@ export function FieldStates({
         </MatrixRow>
       ))}
     </Preview>
+  );
+}
+
+/** A field whose `aria-invalid` and `disabled` the reader switches; an invalid one says why. */
+export function FieldPlayground({
+  label,
+  error = "designSystemSampleError",
+  values,
+  children,
+}: {
+  label: MessageKey;
+  error?: MessageKey;
+  values: PlaygroundValues;
+  children: (field: FieldProps & { "aria-invalid": boolean; disabled: boolean }) => ReactNode;
+}) {
+  const { t } = useLocale();
+  const invalid = values["aria-invalid"] === true;
+  return (
+    <Field label={t(label)} error={invalid ? t(error) : undefined}>
+      {(field) =>
+        children({ ...field, "aria-invalid": invalid, disabled: values.disabled === true })
+      }
+    </Field>
   );
 }
 

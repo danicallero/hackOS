@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -11,8 +10,10 @@ import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/comm
 import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
+import { useSplitItem } from "@/hooks/use-split-item";
 import { apiErrorText } from "@/lib/api-error-text";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -98,13 +99,17 @@ export function ReviewList({
   );
   const action = (row: ReviewItem) =>
     row.problem === "pendingRemoval" && canRecordExit ? (
-      <Button variant="outline" onClick={() => setRecordingExit(true)}>
+      <Button variant="outline" size="xs" onClick={() => setRecordingExit(true)}>
         {t("registerExit")}
       </Button>
     ) : null;
   const href = (row: ReviewItem) => (row.userId == null ? null : personAttendanceHref(row.userId));
 
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useSplitItem();
+  // The list has two sources: a linked item may arrive with the second one.
+  const [settled, setSettled] = useState(!loading);
+  if (!loading && !settled) setSettled(true);
+  const awaited = !settled && selectedKey !== null && !items.some((row) => row.id === selectedKey);
   const visible = items.filter((row) =>
     matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
   );
@@ -133,7 +138,7 @@ export function ReviewList({
           />
         ),
       )}
-      {loading && items.length === 0 ? (
+      {(loading && items.length === 0) || awaited ? (
         <SkeletonRegion>
           <SkeletonToolbar filters={0} />
           <SkeletonRows rows={4} meta />
@@ -197,12 +202,9 @@ export function ReviewList({
                   actions={
                     <>
                       {target && (
-                        <Link
-                          href={target}
-                          className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-                        >
-                          {t("openPersonRecord")}
-                        </Link>
+                        <LinkButton variant="link" href={target}>
+                          {t("personRecord")}
+                        </LinkButton>
                       )}
                       {action(row)}
                     </>

@@ -42,7 +42,7 @@ import {
   SortableField,
   SortableSection,
 } from "@/components/forms/questions-dnd";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Surface } from "@/components/ui/surface";
@@ -200,7 +200,7 @@ export function QuestionsCard({
     field_renames: { from: string; to: string }[];
     library_deletions: string[];
   }) => Promise<unknown>;
-  onSaved: () => Promise<void>;
+  onSaved: () => Promise<unknown>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t, language } = useLocale();
@@ -674,7 +674,7 @@ export function QuestionsCard({
         <AlertModal
           open={discardLibraryEdits !== null}
           onOpenChange={(open) => !open && setDiscardLibraryEdits(null)}
-          title={t("unsavedChanges")}
+          title={t("discardLibraryTitle")}
           description={t("unsavedChangesConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t("discardLibraryChanges")}
@@ -693,7 +693,7 @@ export function QuestionsCard({
           onOpenChange={(open) => !open && setLibraryRemoval(null)}
           title={t("deleteFieldLibraryTitle")}
           description={t("deleteFieldLibraryDescription")}
-          confirmLabel={t("remove")}
+          confirmLabel={t("deleteAction")}
           cancelLabel={t("cancel")}
           destructive
           onConfirm={() => {
@@ -895,21 +895,23 @@ export function QuestionsCard({
         )}
       </div>
       {missingReservedKeys.length > 0 && (
-        <Alert variant="warning" role="status" className="mt-(--space-within-section)">
-          <AlertTitle>{t("missingReservedKeyTitle")}</AlertTitle>
-          <AlertDescription>
-            {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
-          </AlertDescription>
+        <Alert
+          variant="warning"
+          role="status"
+          title={t("missingReservedKeyTitle")}
+          className="mt-(--space-within-section)"
+        >
+          {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
         </Alert>
       )}
-      <ActionGroup className="form-action-footer justify-end">
-        <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} className="mr-auto" />
-        {libraryDirty && (
-          <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
-        )}
+      <ActionGroup className="form-action-footer">
         <SubmitButton type="button" pending={saving} disabled={libraryDirty} onClick={save}>
           {t("saveQuestions")}
         </SubmitButton>
+        <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} />
+        {libraryDirty && (
+          <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
+        )}
       </ActionGroup>
     </PageSection>
   );

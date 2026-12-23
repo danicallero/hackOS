@@ -148,7 +148,7 @@ function ReviewAccounts() {
       <div className="flex flex-col gap-(--page-section-gap)">
         <PageHeader
           title={t("reviewFixturesTitle")}
-          context={<BackLink href="/users" label={t("peopleTab")} />}
+          context={<BackLink href="/users" label={t("users")} />}
           meta={
             status.data && status.data.generation > 0 ? (
               <KeyFacts>
@@ -179,6 +179,7 @@ function ReviewAccounts() {
           }
         />
         <DataTable
+          label={t("reviewFixturesTitle")}
           columns={columns}
           data={status.data?.accounts ?? []}
           getRowId={(account) => account.fixtureKey}

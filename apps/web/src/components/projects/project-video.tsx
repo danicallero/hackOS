@@ -1,11 +1,10 @@
 "use client";
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 
 /** H16: an explicit media preview keeps a failed external player from becoming empty space. */
@@ -47,12 +46,9 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
           </PlainButton>
         )}
       </div>
-      <Button asChild variant="link">
-        <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer">
-          {t("watchOnYoutube")}
-          <ArrowSquareOutIcon aria-hidden="true" />
-        </a>
-      </Button>
+      <LinkButton variant="link" href={`https://www.youtube.com/watch?v=${id}`} newTab>
+        {t("youtube")}
+      </LinkButton>
     </div>
   );
 }

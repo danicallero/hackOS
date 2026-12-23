@@ -58,7 +58,15 @@ test("application settings protect a draft when switching sections", async ({ pa
       .getByRole("navigation", { name: "Settings" })
       .getByRole("link", { name: "Late submissions" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(
-    page.locator("[data-slot=page-header]").getByText("Open", { exact: true }),
-  ).toBeVisible();
+  // docs/ui-standard.md §3: the status sits on the title's line, 16 px after its last word.
+  const status = page.locator("[data-slot=page-header] [data-slot=status-badge]");
+  await expect(status).toHaveText("Open");
+  const title = page.getByRole("heading", { level: 1 });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [name, mark] = [await title.boundingBox(), await status.boundingBox()];
+    if (!name || !mark) throw new Error("The header has no title or status");
+    expect(mark.x - (name.x + name.width)).toBeCloseTo(16, 0);
+    expect(Math.abs(mark.y + mark.height / 2 - (name.y + name.height / 2))).toBeLessThan(4);
+  }
 });

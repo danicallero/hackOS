@@ -25,6 +25,30 @@
   scroll-margin-block-end: 6rem;
 }
 
+/* On screen however long the page is, over the strip the page leaves at its end, so reaching that
+   end does not move it. */
+.list-pager {
+  --pager-edge: 1.5rem;
+  position: sticky;
+  bottom: calc(var(--pager-edge) + var(--cookie-notice-inset, 0px));
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--background);
+  padding-block-start: 0.75rem;
+
+  &::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: var(--pager-edge);
+    background: inherit;
+    content: "";
+    pointer-events: none;
+  }
+}
+
 [data-slot="section"]:has(> .form-action-footer) {
   overflow: visible;
 }

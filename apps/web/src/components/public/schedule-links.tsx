@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { AvatarStack } from "@/components/common/avatar-stack";
 import { CompanyMark } from "@/components/common/company-mark";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
@@ -18,66 +19,37 @@ import { cn } from "@/lib/utils";
 
 type Links = Pick<PublicScheduleItem, "speakers" | "guestSpeakers" | "enterprises">;
 
-/** H48 */
+/** H48. Always inside a row or block that opens the activity, where every speaker is listed. */
 export function SpeakerStack({
   speakers,
   guests = [],
-  max = 4,
-  className,
+  max,
   large = false,
 }: {
   speakers: ScheduleSpeaker[];
   /** H69: speakers without an account. */
   guests?: string[];
   max?: number;
-  className?: string;
   /** Sits on a pill in the page background, for stacks drawn over colored blocks. */
   large?: boolean;
 }) {
-  const people = [
-    ...speakers.map((s) => ({
-      key: String(s.userId),
-      userId: s.userId,
-      name: s.name,
-      image: s.avatarUrl,
-    })),
-    ...guests.map((name) => ({ key: `guest:${name}`, userId: undefined, name, image: null })),
-  ];
-  if (people.length === 0) return null;
-  const shown = people.slice(0, max);
-  const rest = people.length - shown.length;
-  const names = people.map((person) => person.name).join(", ");
+  const { t } = useLocale();
   return (
-    <span
-      role="img"
-      aria-label={names}
-      title={names}
-      className={cn(
-        "inline-flex items-center -space-x-(--space-related)",
-        large && "relative z-sticky rounded-full bg-background p-0.5",
-        className,
-      )}
-    >
-      {shown.map((person, i) => (
-        <UserAvatar
-          userId={person.userId}
-          key={person.key}
-          name={person.name}
-          image={person.image}
-          className="relative size-7 ring-2 ring-background"
-          style={{ zIndex: shown.length - i + 1 }}
-          decorative
-        />
-      ))}
-      {rest > 0 && (
-        <span
-          aria-hidden="true"
-          className="relative z-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted pl-2 text-xs leading-none font-semibold text-foreground tabular-nums ring-2 ring-background"
-        >
-          +{rest}
-        </span>
-      )}
-    </span>
+    <AvatarStack
+      nested
+      label={t("scheduleSpeakersLabel")}
+      max={max}
+      people={[
+        ...speakers.map((speaker) => ({
+          key: speaker.userId,
+          userId: speaker.userId,
+          name: speaker.name,
+          image: speaker.avatarUrl,
+        })),
+        ...guests.map((name) => ({ key: `guest:${name}`, name, image: null })),
+      ]}
+      className={large ? "relative z-sticky rounded-full bg-background p-0.5" : undefined}
+    />
   );
 }
 
@@ -118,15 +90,7 @@ export function CompanyMarks({
   );
 }
 
-export function ScheduleLinks({
-  item,
-  className,
-  maxSpeakers,
-}: {
-  item: Links;
-  className?: string;
-  maxSpeakers?: number;
-}) {
+export function ScheduleLinks({ item, className }: { item: Links; className?: string }) {
   const speakers = item.speakers ?? [];
   const guests = item.guestSpeakers ?? [];
   const enterprises = item.enterprises ?? [];
@@ -138,7 +102,7 @@ export function ScheduleLinks({
         className,
       )}
     >
-      <SpeakerStack speakers={speakers} guests={guests} max={maxSpeakers} />
+      <SpeakerStack speakers={speakers} guests={guests} />
       <CompanyMarks enterprises={enterprises} />
     </span>
   );

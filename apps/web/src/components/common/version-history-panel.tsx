@@ -5,9 +5,10 @@ import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { InlineConfirm } from "@/components/common/inline-confirm";
+import { RetryButton } from "@/components/common/retry-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
@@ -44,7 +45,7 @@ export function VersionHistoryPanel({
   entries: VersionHistoryEntry[] | null;
   loading: boolean;
   error?: React.ReactNode;
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
   onRestore: (entry: VersionHistoryEntry, idempotencyKey: string) => Promise<void>;
   description: string;
   restoreWarning?: string;
@@ -101,7 +102,6 @@ export function VersionHistoryPanel({
     <SidePanelEditor
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
         setOpen(next);
         if (!next) {
           setSelected(null);
@@ -114,6 +114,7 @@ export function VersionHistoryPanel({
         event.preventDefault();
         cancelRestore();
       }}
+      pending={pending}
       title={t("versionHistory")}
       description={restoreWarning}
       trigger={trigger}
@@ -122,14 +123,12 @@ export function VersionHistoryPanel({
       {error ? (
         <div className="space-y-3">
           {error}
-          {onRetry && (
-            <Button variant="outline" onClick={onRetry}>
-              {t("retry")}
-            </Button>
-          )}
+          {onRetry && <RetryButton onRetry={onRetry} />}
         </div>
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={3} meta trailing />
+        </SkeletonRegion>
       ) : !entries?.length ? (
         <EmptyState art="history" title={t("noVersionsYetTitle")} />
       ) : (
@@ -170,7 +169,7 @@ export function VersionHistoryPanel({
                     title={t("restoreVersionTitle")}
                     description={description}
                     cancelLabel={t("cancel")}
-                    confirmLabel={t("restore")}
+                    confirmLabel={t("restoreVersion")}
                     pending={pending}
                     onCancel={cancelRestore}
                     onConfirm={() => void restore()}
@@ -194,7 +193,7 @@ export function VersionHistoryPanel({
                       setSelected(entry);
                     }}
                   >
-                    {t("restore")}
+                    {t("restoreVersion")}
                     <span className="sr-only">
                       {" "}
                       {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}

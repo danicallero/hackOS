@@ -67,7 +67,9 @@ it("opens and sends without submitting the challenge editor around it (H44)", as
       );
     }
   }
-  await act(async () => userEvent.click(getByRole(document.body, "button", { name: "send" })));
+  await act(async () =>
+    userEvent.click(getByRole(dialog, "button", { name: "sendChallengeAlert" })),
+  );
   expect(post).toHaveBeenCalledTimes(1);
   expect(post.mock.calls[0][1]).toMatchObject({
     title: { en: "Room", es: "Room", gl: "Room" },

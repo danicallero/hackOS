@@ -113,7 +113,7 @@ export function RecordSpecimen() {
                 href={null}
                 title={team ?? "Open Campus"}
                 subtitle="Best Use of AI"
-                trailing={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
+                status={<StatusBadge tone="success">{t("confirmed")}</StatusBadge>}
               />
               <PageRow href={null} title="LocalLens" subtitle="Hardware" />
             </RowList>
@@ -273,7 +273,7 @@ function SettingsForm({
   };
   return (
     <div className="@container/settings min-w-0 max-w-200 space-y-6">
-      <form onSubmit={save}>
+      <form noValidate onSubmit={save}>
         <FormRowsVariant value="settings">
           <h3 className="type-section-title mb-6">{t(section.label)}</h3>
           <fieldset disabled={pending} className="space-y-(--page-section-gap)">

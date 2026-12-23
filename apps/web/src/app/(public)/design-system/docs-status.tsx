@@ -1,23 +1,23 @@
 "use client";
 
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
+import { DataTable } from "@/components/common/data-table";
 import { EMPTY_ART_KINDS, type EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { PageHeader } from "@/components/common/page-header";
 import { PublicationCell, VisibilityBadge } from "@/components/common/publication-status";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { StatusBadge } from "@/components/common/status-badge";
+import { ContainedStatusContext, RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { QueueStatus } from "@/lib/queue";
+import { toast } from "@/lib/toast";
 import {
   type ComponentDoc,
   MatrixRow,
@@ -27,7 +27,9 @@ import {
   requiredProp,
 } from "./doc-kit";
 import { ALERT_VARIANTS, TONES, union } from "./doc-props";
-import { designSystemHref } from "./samples";
+import { COUNTDOWN_RULE, MESSAGE_ACTION_RULE, MESSAGE_PLACE } from "./docs-feedback";
+import { PersonStatus } from "./people-demo";
+import { designSystemHref, SAMPLE_PEOPLE } from "./samples";
 
 const TONE_LABEL = {
   neutral: "queueStatusWaiting",
@@ -57,9 +59,26 @@ function BadgeVariants() {
     <Preview className="block space-y-3">
       {TONES.map((tone) => (
         <MatrixRow key={tone} label={tone}>
-          <StatusBadge tone={tone}>{t(TONE_LABEL[tone])}</StatusBadge>
+          <span className="w-40">
+            <StatusBadge tone={tone}>{t(TONE_LABEL[tone])}</StatusBadge>
+          </span>
+          <ContainedStatusContext value={true}>
+            <StatusBadge tone={tone}>{t(TONE_LABEL[tone])}</StatusBadge>
+          </ContainedStatusContext>
         </MatrixRow>
       ))}
+      <MatrixRow label="RowStatus">
+        <ul className="w-full divide-y divide-border/60">
+          {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
+            <li key={person.id} className="flex min-h-control items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1 truncate">{person.name}</span>
+              <RowStatus>
+                <PersonStatus confirmed={person.confirmed} />
+              </RowStatus>
+            </li>
+          ))}
+        </ul>
+      </MatrixRow>
       <MatrixRow label="icon">
         <StatusBadge tone="warning" icon={<ClockIcon aria-hidden="true" />}>
           {t("pendingVerification")}
@@ -105,6 +124,65 @@ function BadgePreview() {
   );
 }
 
+/** Drawn with the real header, whose `state` is the only place that contains a status. */
+export function StatusPlacement({ misplaced = false }: { misplaced?: boolean }) {
+  const { t } = useLocale();
+  const status = <StatusBadge tone="success">{t("confirmed")}</StatusBadge>;
+  return (
+    <PageHeader
+      headingLevel={2}
+      reserveNavigation={false}
+      title="Ada"
+      className="w-full"
+      state={misplaced ? undefined : status}
+      meta={<span className="type-meta">ada@example.com</span>}
+      primaryAction={
+        <>
+          {misplaced && status}
+          <Button variant="outline">{t("edit")}</Button>
+        </>
+      }
+    />
+  );
+}
+
+function StatusTable({ glued = false }: { glued?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <DataTable
+      label={t("designSystemSamplePeople")}
+      columns={[
+        {
+          id: "name",
+          header: t("name"),
+          cell: (person) => (
+            <span className="flex items-center gap-2">
+              <span className="truncate type-row-title">{person.name}</span>
+              {glued && <PersonStatus confirmed={person.confirmed} />}
+            </span>
+          ),
+        },
+        ...(glued
+          ? []
+          : [
+              {
+                id: "status",
+                header: t("statusColumn"),
+                width: "w-1/2",
+                cell: (person: (typeof SAMPLE_PEOPLE)[number]) => (
+                  <PersonStatus confirmed={person.confirmed} />
+                ),
+              },
+            ]),
+      ]}
+      data={SAMPLE_PEOPLE.slice(0, 3)}
+      getRowId={(person) => person.id}
+      className="w-full"
+      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+    />
+  );
+}
+
 function BadgeGuideline({ metadata }: { metadata?: boolean }) {
   const { t } = useLocale();
   return (
@@ -131,7 +209,7 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     { label: "danger", text: "dsVariantStatusBadgeDanger" },
     { label: "info", text: "dsVariantStatusBadgeInfo" },
   ],
-  related: ["count-chip", "connection-indicator"],
+  related: ["page-header", "data-table", "count-chip", "connection-indicator"],
   accessibility: "dsDocStatusBadgeA11y",
   playground: (values) => (
     <StatusBadge tone={values.tone as (typeof TONES)[number]}>{values.children}</StatusBadge>
@@ -152,6 +230,8 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       sample: "queueStatusWaiting",
     },
     prop("className", "string", "dsPropClassName"),
+    requiredProp("RowStatus children", "ReactNode", "dsPropRowStatusChildren"),
+    prop("RowStatus className", "string", "dsPropClassName"),
     requiredProp("QueueStatusBadge status", "QueueStatus | string", "dsPropQueueStatusStatus"),
     requiredProp(
       "ReviewStatusBadge status",
@@ -181,6 +261,16 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     ),
   ],
   guidelines: [
+    {
+      rule: "dsDocStatusBadgeRulePlace",
+      do: { text: "dsDocStatusBadgeDoPlace", demo: <StatusPlacement /> },
+      dont: { text: "dsDocStatusBadgeDontPlace", demo: <StatusPlacement misplaced /> },
+    },
+    {
+      rule: "dsDocStatusBadgeRuleTable",
+      do: { text: "dsDocStatusBadgeDoTable", demo: <StatusTable /> },
+      dont: { text: "dsDocStatusBadgeDontTable", demo: <StatusTable glued /> },
+    },
     {
       do: { text: "dsDocStatusBadgeDo1", demo: <BadgeGuideline /> },
       dont: { text: "dsDocStatusBadgeDont1", demo: <BadgeGuideline metadata /> },
@@ -260,44 +350,29 @@ function SampleAlert({ variant }: { variant: (typeof ALERT_VARIANTS)[number] }) 
   const { t } = useLocale();
   if (variant === "destructive")
     return (
-      <Alert variant="destructive">
-        <WarningCircleIcon aria-hidden="true" />
-        <AlertTitle>{t("resetJudgingDataWarning")}</AlertTitle>
-        <AlertDescription>{t("resetJudgingDataUseOnlyWhenNeeded")}</AlertDescription>
+      <Alert variant="destructive" title={t("resetJudgingDataWarning")}>
+        {t("resetJudgingDataUseOnlyWhenNeeded")}
       </Alert>
     );
   if (variant === "warning")
     return (
-      <Alert variant="warning" role="status">
-        <WarningIcon aria-hidden="true" />
-        <AlertTitle>{t("waitlistFormTitle")}</AlertTitle>
-        <AlertDescription>{t("waitlistFormDesc")}</AlertDescription>
+      <Alert variant="warning" role="status" title={t("waitlistFormTitle")}>
+        {t("waitlistFormDesc")}
       </Alert>
     );
   if (variant === "success")
     return (
       <Alert variant="success">
-        <CheckCircleIcon aria-hidden="true" />
-        <AlertDescription>
-          {t("applicationSubmissionNoticeDecision", { sender: "hello@example.com" })}
-        </AlertDescription>
+        {t("applicationSubmissionNoticeDecision", { sender: "hello@example.com" })}
       </Alert>
     );
-  return (
-    <Alert>
-      <XCircleIcon aria-hidden="true" />
-      <AlertTitle>{t("declinedThisPlaceTitle")}</AlertTitle>
-      <AlertDescription>{t("declinedThisPlaceDesc")}</AlertDescription>
-    </Alert>
-  );
+  return <Alert title={t("declinedThisPlaceTitle")}>{t("declinedThisPlaceDesc")}</Alert>;
 }
 
 function AlertPlayground({ values }: { values: PlaygroundValues }) {
-  const { t } = useLocale();
   return (
-    <Alert variant={values.variant as (typeof ALERT_VARIANTS)[number]}>
-      <AlertTitle>{t("confirmationExpiredTitle")}</AlertTitle>
-      <AlertDescription>{t("confirmationExpiredDesc")}</AlertDescription>
+    <Alert variant={values.variant as (typeof ALERT_VARIANTS)[number]} title={String(values.title)}>
+      {values.children}
     </Alert>
   );
 }
@@ -305,12 +380,38 @@ function AlertPlayground({ values }: { values: PlaygroundValues }) {
 function AlertGuideline({ repeats }: { repeats?: boolean }) {
   const { t } = useLocale();
   return (
-    <Alert>
-      <AlertTitle>{t("declinedThisPlaceTitle")}</AlertTitle>
-      <AlertDescription>
-        {t(repeats ? "declinedThisPlaceTitle" : "declinedThisPlaceDesc")}
-      </AlertDescription>
+    <Alert title={t("declinedThisPlaceTitle")}>
+      {t(repeats ? "declinedThisPlaceTitle" : "declinedThisPlaceDesc")}
     </Alert>
+  );
+}
+
+function OutdatedForm() {
+  const { t } = useLocale();
+  return (
+    <Alert
+      variant="warning"
+      role="status"
+      action={
+        <AlertAction onClick={() => toast.info(t("surfaceDecisionHelp"))}>
+          {t("sharedQueueRebuildForm")}
+        </AlertAction>
+      }
+    >
+      {t("sharedQueueFormOutdated")}
+    </Alert>
+  );
+}
+
+function ClosableNotice() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(true);
+  return open ? (
+    <Alert onDismiss={() => setOpen(false)}>{t("responseLinkUnavailable")}</Alert>
+  ) : (
+    <Button variant="outline" onClick={() => setOpen(true)}>
+      {t("designSystemReset")}
+    </Button>
   );
 }
 
@@ -323,8 +424,16 @@ export const ALERT_DOC: ComponentDoc = {
     { label: "warning", text: "dsVariantAlertWarning" },
     { label: "success", text: "dsVariantAlertSuccess" },
   ],
-  related: ["contextual-error", "outcome-panel", "toast", "alert-modal", "shell-banner"],
+  related: [
+    "messages",
+    "contextual-error",
+    "outcome-panel",
+    "toast",
+    "alert-modal",
+    "shell-banner",
+  ],
   accessibility: "dsDocAlertA11y",
+  position: MESSAGE_PLACE,
   playground: (values) => <AlertPlayground values={values} />,
   preview: (
     <Preview>
@@ -338,6 +447,12 @@ export const ALERT_DOC: ComponentDoc = {
           <SampleAlert variant={variant} />
         </MatrixRow>
       ))}
+      <MatrixRow label="action">
+        <OutdatedForm />
+      </MatrixRow>
+      <MatrixRow label="onDismiss">
+        <ClosableNotice />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -349,16 +464,20 @@ export const ALERT_DOC: ComponentDoc = {
       description: "dsPropAlertVariant",
     },
     prop("role", '"alert" | "status" | "none"', "dsPropAlertRole"),
-    prop("children", "ReactNode", "dsPropAlertChildren"),
+    { ...prop("title", "ReactNode", "dsPropAlertTitle"), sample: "confirmationExpiredTitle" },
+    { ...prop("children", "ReactNode", "dsPropAlertChildren"), sample: "confirmationExpiredDesc" },
+    prop("action", "ReactNode", "dsPropAlertAction"),
+    prop("onDismiss", "() => void", "dsPropAlertDismiss"),
+    prop("icon", "ReactNode", "dsPropAlertIcon"),
     prop("className", "string", "dsPropClassName"),
-    prop("AlertTitle children", "ReactNode", "dsPropAlertAlerttitle"),
-    prop("AlertDescription children", "ReactNode", "dsPropAlertAlertdescription"),
   ],
   guidelines: [
     {
       do: { text: "dsDocAlertDo1", demo: <AlertGuideline /> },
       dont: { text: "dsDocAlertDont1", demo: <AlertGuideline repeats /> },
     },
+    MESSAGE_ACTION_RULE,
+    COUNTDOWN_RULE,
   ],
 };
 
@@ -417,7 +536,7 @@ function EmptyVariants() {
 export const EMPTY_STATE_DOC: ComponentDoc = {
   purpose: "dsDocEmptyStatePurpose",
   usage: "dsDocEmptyStateUsage",
-  related: ["load-failure", "skeleton", "outcome-panel", "illustrations"],
+  related: ["messages", "load-failure", "skeleton", "outcome-panel", "illustrations"],
   accessibility: "dsDocEmptyStateA11y",
   playground: (values) => (
     <EmptyState

@@ -116,6 +116,9 @@ export function GroupedEnterprises({
   );
   const nextPriority = Math.max(0, ...enterprises.map((e) => e.priority ?? 0)) + 1;
 
+  const groupTitle = ({ priority }: { priority: number | null }) =>
+    priority != null ? t("priorityGroupLabel", { priority }) : t("noPriority");
+
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || busy || active.id === over.id) return;
     const move = moveEnterprise(enterprises, Number(active.id), String(over.id));
@@ -129,17 +132,14 @@ export function GroupedEnterprises({
           <DropSection
             key={group.priority ?? "none"}
             id={`${GROUP_PREFIX}${group.priority ?? "none"}`}
-            title={
-              group.priority != null
-                ? t("priorityGroupLabel", { priority: group.priority })
-                : t("noPriority")
-            }
+            title={groupTitle(group)}
           >
             <SortableContext
               items={group.items.map((e) => String(e.id))}
               strategy={verticalListSortingStrategy}
             >
               <DataTable
+                label={groupTitle(group)}
                 tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}

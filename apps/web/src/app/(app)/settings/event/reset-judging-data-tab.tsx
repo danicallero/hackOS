@@ -1,11 +1,11 @@
 "use client";
 
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -23,16 +23,22 @@ export function ResetJudgingDataTab() {
   const [pending, setPending] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
   const phraseId = useId();
+  const [phraseError, setPhraseError] = useState(false);
   const phraseLabel = t("resetJudgingDataPhrase");
 
   function openReview() {
     setPhrase("");
+    setPhraseError(false);
     setResetComplete(false);
     setOpen(true);
   }
 
   async function wipeJudgingData() {
-    if (phrase.trim() !== phraseLabel) return;
+    if (phrase.trim() !== phraseLabel) {
+      setPhraseError(true);
+      document.getElementById(phraseId)?.focus();
+      return;
+    }
     setPending(true);
     try {
       await api.post<{ ok: true }>("/api/queue/admin/reset", {
@@ -56,22 +62,16 @@ export function ResetJudgingDataTab() {
           <p className="text-sm text-muted-foreground text-pretty">
             {t("resetJudgingDataDescription")}
           </p>
-          <Alert variant="destructive" role="none">
-            <AlertDescription>
-              <p className="text-destructive type-label">{t("resetJudgingDataWarning")}</p>
-              <p className="text-muted-foreground text-pretty text-sm">
-                {t("resetJudgingDataUseOnlyWhenNeeded")}
-              </p>
-            </AlertDescription>
+          <Alert variant="destructive" role="none" title={t("resetJudgingDataWarning")}>
+            {t("resetJudgingDataUseOnlyWhenNeeded")}
           </Alert>
           {resetComplete && (
             <p role="status" className="text-success text-sm">
               {t("judgingDataReset")}
             </p>
           )}
-          <Button type="button" variant="destructive" onClick={openReview}>
-            <WarningIcon aria-hidden="true" />
-            {t("reviewJudgingDataReset")}
+          <Button type="button" variant="outline" onClick={openReview}>
+            {t("wipeJudgingData")}
           </Button>
         </div>
       </PageSection>
@@ -84,21 +84,29 @@ export function ResetJudgingDataTab() {
         cancelLabel={t("cancel")}
         confirmLabel={t("wipeJudgingData")}
         pending={pending}
-        confirmDisabled={phrase.trim() !== phraseLabel}
         destructive
         onConfirm={() => void wipeJudgingData()}
       >
         <div className="space-y-2">
-          <Label htmlFor={phraseId}>
+          <Label htmlFor={phraseId} required>
             {t("resetJudgingDataPhraseLabel", { phrase: phraseLabel })}
           </Label>
           <Input
             id={phraseId}
+            aria-required
             value={phrase}
-            onChange={(event) => setPhrase(event.target.value)}
+            aria-invalid={phraseError}
+            aria-describedby={phraseError ? `${phraseId}-error` : undefined}
+            onChange={(event) => {
+              setPhrase(event.target.value);
+              setPhraseError(false);
+            }}
             autoComplete="off"
             spellCheck={false}
           />
+          {phraseError && (
+            <FieldError id={`${phraseId}-error`}>{t("resetJudgingDataPhraseError")}</FieldError>
+          )}
         </div>
       </AlertModal>
     </>

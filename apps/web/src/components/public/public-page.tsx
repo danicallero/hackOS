@@ -22,7 +22,7 @@ import {
   type PublicSponsor,
 } from "@/components/public/public-types";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useNow } from "@/hooks/use-now";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -148,7 +148,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
           <LoadFailure
             title={t("publicEventUnavailable")}
             error={error}
-            onRetry={() => void load()}
+            onRetry={() => load()}
             className={embedded ? "py-16" : cn(LANDING_WRAP, "py-16")}
           />
         )}
@@ -161,7 +161,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
               content={offerApply ? content : { ...content, openApplications: [] }}
               projects={projects}
               projectsError={projectsError}
-              onRetryProjects={() => void loadProjects()}
+              onRetryProjects={() => loadProjects()}
               language={language}
               t={t}
               now={now}
@@ -194,7 +194,7 @@ function PublicPageContent({
   content: Content;
   projects: FeaturedProjects | null;
   projectsError: unknown;
-  onRetryProjects: () => void;
+  onRetryProjects: () => Promise<unknown>;
   language: Language;
   t: Translate;
   now: number;
@@ -211,7 +211,7 @@ function PublicPageContent({
   const upcoming = schedule.filter((item) => Date.parse(item.endsAt) >= now).slice(0, 4);
   const onlyForm = openApplications.length === 1 ? openApplications[0] : undefined;
   const gallery = isGalleryPublic(event, now) && { href: "/gallery", label: t("projectGallery") };
-  const timetable = schedule.length > 0 && { href: "/timetable", label: t("viewSchedule") };
+  const timetable = schedule.length > 0 && { href: "/timetable", label: t("schedule") };
   const actions = [
     openApplications.length > 0 && {
       href: withReturnPath(
@@ -326,16 +326,15 @@ function PublicPageContent({
           className="sr-only flex-wrap gap-2 focus-within:not-sr-only focus-within:flex focus-within:py-4"
         >
           {sections.map(({ id, title }) => (
-            <Button
+            <LinkButton
               key={id}
               variant="ghost"
               className="max-w-full whitespace-normal text-left"
-              asChild
+              href={`#${id}`}
+              onClick={(event) => jumpToSection(event, id)}
             >
-              <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
-                {title}
-              </a>
-            </Button>
+              {title}
+            </LinkButton>
           ))}
         </nav>
       )}

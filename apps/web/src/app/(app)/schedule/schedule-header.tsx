@@ -53,7 +53,7 @@ export function ScheduleHeader({
   return (
     <>
       <PageHeader
-        title={t("workspaceProgramme")}
+        title={t("schedule")}
         nav={nav}
         primaryAction={create}
         secondaryActions={overflow}

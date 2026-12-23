@@ -46,6 +46,7 @@ export function MultiSelect({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
   maxVisibleBadges,
   plain = false,
 }: {
@@ -70,6 +71,7 @@ export function MultiSelect({
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
+  "aria-required"?: React.AriaAttributes["aria-required"];
   /** The trigger still announces the full count. */
   maxVisibleBadges?: number;
   /** Reads as wrapping text without a frame and joins its list; `className` styles the trigger. */
@@ -107,6 +109,7 @@ export function MultiSelect({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
+      aria-required={ariaRequired}
       renderTrigger={({ ref, ...triggerProps }) =>
         plain ? (
           <ComboboxTrigger asChild>

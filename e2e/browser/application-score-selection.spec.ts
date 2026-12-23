@@ -107,7 +107,11 @@ for (const manager of [true, false]) {
     await expect(page.getByRole("button", { name: "Select by score", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     const apply = page.getByRole("button", { name: "Select 0 matches", exact: true });
-    await expect(apply).toBeDisabled();
+    await apply.click();
+    await expect(page.getByRole("spinbutton", { name: "Score", exact: true })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     await page.getByRole("spinbutton", { name: "Score", exact: true }).fill("5");
     await page.screenshot({
       path: testInfo.outputPath("score-selection-desktop.png"),

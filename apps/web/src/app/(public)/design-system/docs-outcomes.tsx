@@ -29,7 +29,7 @@ function TitleOnly({ title, art }: { title: MessageKey; art?: OutcomeArt }) {
 export const OUTCOME_PANEL_DOC: ComponentDoc = {
   purpose: "dsDocOutcomePanelPurpose",
   usage: "dsDocOutcomePanelUsage",
-  related: ["celebration", "empty-state", "alert", "illustrations"],
+  related: ["messages", "celebration", "empty-state", "alert", "illustrations"],
   accessibility: "dsDocOutcomePanelA11y",
   playground: (values) => (
     <OutcomePanel
@@ -132,7 +132,7 @@ function DrawnCelebration({ withAction }: { withAction?: boolean }) {
 export const CELEBRATION_DOC: ComponentDoc = {
   purpose: "dsDocCelebrationPurpose",
   usage: "dsDocCelebrationUsage",
-  related: ["outcome-panel", "toast", "motion", "illustrations"],
+  related: ["messages", "outcome-panel", "toast", "motion", "illustrations"],
   accessibility: "dsDocCelebrationA11y",
   preview: (
     <Preview>

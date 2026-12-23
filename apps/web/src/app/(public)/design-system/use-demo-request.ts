@@ -12,10 +12,13 @@ export function useDemoRequest() {
   );
   const run = (onDone?: () => void) => {
     setPending(true);
-    timer.current = setTimeout(() => {
-      setPending(false);
-      onDone?.();
-    }, 1500);
+    return new Promise<void>((resolve) => {
+      timer.current = setTimeout(() => {
+        setPending(false);
+        onDone?.();
+        resolve();
+      }, 1500);
+    });
   };
   return [pending, run] as const;
 }

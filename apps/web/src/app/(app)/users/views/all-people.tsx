@@ -2,9 +2,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ColumnsIcon } from "@phosphor-icons/react/dist/csr/Columns";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ShieldIcon } from "@phosphor-icons/react/dist/csr/Shield";
-import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -522,7 +522,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   return (
     <PageLayout width="workspace">
       <PageHeader
-        title={t("workspacePeople")}
+        title={t("users")}
         nav={nav}
         count={users.length > 0 ? users.length : undefined}
         primaryAction={canInvite && <InviteUserDialog />}
@@ -543,7 +543,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
                     size={isMobile ? "icon" : "default"}
                     label={t(isMobile ? "tagsLabel" : "columnsLabel")}
                   >
-                    {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
+                    {isMobile ? <TagIcon aria-hidden="true" /> : <ColumnsIcon aria-hidden="true" />}
                     {!isMobile && t("columnsLabel")}
                   </IconButton>
                 </DropdownMenuTrigger>
@@ -571,6 +571,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
         )}
 
         <DataTable
+          label={t("users")}
           columns={columns}
           data={filteredUsers}
           getRowId={(u) => String(u.id)}

@@ -33,6 +33,7 @@ export function UserPicker({
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-required": ariaRequired,
   "aria-invalid": ariaInvalid,
 }: {
   value: string;
@@ -46,6 +47,7 @@ export function UserPicker({
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-required"?: boolean;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
 }) {
   const { t } = useLocale();
@@ -99,6 +101,7 @@ export function UserPicker({
       id={id}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-required={ariaRequired}
       aria-invalid={ariaInvalid}
     >
       <CommandGroup>

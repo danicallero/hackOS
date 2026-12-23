@@ -1,12 +1,14 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { isSimpleEmail } from "@hackos/shared/forms";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Celebration } from "@/components/common/celebration";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { FormColumns, SectionProgress } from "@/components/common/form-columns";
@@ -21,6 +23,7 @@ import {
 import { UserAvatar } from "@/components/common/user-avatar";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,7 +41,8 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { validateFieldOnBlur } from "@/lib/application-validation";
 import { API_URL } from "@/lib/env";
-import { pickText, useLocale } from "@/lib/i18n";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
+import { type MessageKey, pickText, useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 import { projectsTitle } from "@/lib/nav";
 import { projectCoverUrl } from "@/lib/project-assets";
@@ -54,7 +58,7 @@ import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
 import { ProjectStatus } from "./project-status";
 import { ProjectVideo } from "./project-video";
 
-const UNDO_MS = 6_000;
+const RETURN_REASON_MAX = 1000;
 
 export function ProjectEditor({
   project: initialProject,
@@ -70,6 +74,7 @@ export function ProjectEditor({
   const [project, setProject] = useState(initialProject);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [reasonMissing, setReasonMissing] = useState(false);
   const [repoUrl, setRepoUrl] = useState(initialProject.githubUrl ?? "");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,6 +88,7 @@ export function ProjectEditor({
           ))),
   );
   const [selectedUser, setSelectedUser] = useState("");
+  const [userMissing, setUserMissing] = useState(false);
   const [removeUser, setRemoveUser] = useState<number | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const draft = useProjectDraft(project, t, staff);
@@ -98,6 +104,8 @@ export function ProjectEditor({
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [nameMissing, setNameMissing] = useState(false);
+  const [emailError, setEmailError] = useState<MessageKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   async function submit() {
     const errors: Record<string, string> = {};
@@ -147,8 +155,7 @@ export function ProjectEditor({
       await reloadAfterTransition("draft", true);
       toast.success(t("projectWithdrawDesc"), {
         compactTitle: t("toastWithdrawSubmission"),
-        duration: UNDO_MS,
-        action: { label: t("undo"), onClick: () => void latestSubmit.current() },
+        undo: () => void latestSubmit.current(),
       });
     } catch (cause) {
       const message = apiErrorText(cause, t, t("couldNotSaveDraft"));
@@ -159,6 +166,11 @@ export function ProjectEditor({
     }
   }
   async function returnToTeam() {
+    if (!returnReason.trim() || overLimit(returnReason, RETURN_REASON_MAX)) {
+      setReasonMissing(!returnReason.trim());
+      document.getElementById("project-return-reason")?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -193,8 +205,13 @@ export function ProjectEditor({
       setBusy(false);
     }
   }
-  async function invite(event: React.FormEvent) {
+  async function invite(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isSimpleEmail(email.trim())) {
+      setEmailError(email.trim() ? "invalidEmail" : "fieldRequired");
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -212,9 +229,8 @@ export function ProjectEditor({
     if (!project.canEdit || busy) return;
     const next = name.trim();
     if (!next) {
-      // A blank name is never sent; restore the saved one so the guard does not block navigation.
-      setName(savedName);
       setNameError(null);
+      setNameMissing(true);
       return;
     }
     if (next === savedName) {
@@ -311,10 +327,12 @@ export function ProjectEditor({
   ) : undefined;
   const returnAction = staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
     <Button
-      variant="ghost"
-      className="-ms-[calc(1.25rem+1px)]"
+      variant="outline"
       disabled={busy}
-      onClick={() => setReturnOpen(true)}
+      onClick={() => {
+        setReasonMissing(false);
+        setReturnOpen(true);
+      }}
     >
       {t("projectReturnCta")}
     </Button>
@@ -382,16 +400,33 @@ export function ProjectEditor({
         description={t("projectReturnDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("projectReturnCta")}
-        confirmDisabled={!returnReason.trim()}
         pending={busy}
         onConfirm={() => void returnToTeam()}
       >
+        <Label htmlFor="project-return-reason" required>
+          {t("projectReturnReason")}
+        </Label>
         <Textarea
-          aria-label={t("projectReturnReason")}
+          id="project-return-reason"
+          aria-required
           value={returnReason}
-          maxLength={1000}
-          onChange={(event) => setReturnReason(event.target.value)}
+          onChange={(event) => {
+            setReturnReason(event.target.value);
+            setReasonMissing(false);
+          }}
+          aria-invalid={reasonMissing || overLimit(returnReason, RETURN_REASON_MAX)}
+          aria-describedby={`project-return-reason-count${reasonMissing ? " project-return-reason-error" : ""}`}
         />
+        <CharacterCount
+          id="project-return-reason-count"
+          value={returnReason}
+          max={RETURN_REASON_MAX}
+        />
+        {reasonMissing && (
+          <FieldError id="project-return-reason-error">
+            {t("projectReturnReasonMissing")}
+          </FieldError>
+        )}
       </AlertModal>
       <AlertModal
         open={leaveOpen}
@@ -449,28 +484,32 @@ export function ProjectEditor({
               { anchor: "project-challenges", title: t("challenges") },
             ]}
           >
-            {draft.error && (
-              <ContextualError message={draft.error} onRetry={() => void draft.save()} />
-            )}
+            {draft.error && <ContextualError message={draft.error} onRetry={() => draft.save()} />}
             {error && <ContextualError message={error} />}
             {project.canEdit && (
               <div className="space-y-2">
-                <Label htmlFor="project-edit-name">{t("projectNameLabel")}</Label>
+                <Label htmlFor="project-edit-name" required>
+                  {t("projectNameLabel")}
+                </Label>
                 <Input
                   id="project-edit-name"
+                  aria-required
                   value={name}
                   maxLength={200}
                   disabled={busy}
-                  aria-invalid={nameError ? true : undefined}
+                  aria-invalid={nameError || nameMissing ? true : undefined}
+                  aria-describedby={nameMissing ? "project-edit-name-error" : undefined}
                   onChange={(event) => {
                     setName(event.target.value);
                     setNameError(null);
+                    setNameMissing(false);
                   }}
                   onBlur={() => void saveName()}
                 />
-                {nameError && (
-                  <ContextualError message={nameError} onRetry={() => void saveName()} />
+                {nameMissing && (
+                  <FieldError id="project-edit-name-error">{t("fieldRequired")}</FieldError>
                 )}
+                {nameError && <ContextualError message={nameError} onRetry={() => saveName()} />}
               </div>
             )}
             {groups.map(({ section, fields, anchor, title }) => {
@@ -578,6 +617,7 @@ export function ProjectEditor({
                           onClick={() => setRemoveUser(member.userId)}
                         >
                           {t("remove")}
+                          <span className="sr-only">: {memberName(member)}</span>
                         </Button>
                       )}
                       {member.status === "invited" && (
@@ -590,11 +630,19 @@ export function ProjectEditor({
               </ul>
               {staff && project.canEdit && editing && (
                 <div className="mt-4 space-y-2">
-                  <Label htmlFor="staff-project-member">{t("addMemberLabel")}</Label>
+                  <Label htmlFor="staff-project-member" required>
+                    {t("addMemberLabel")}
+                  </Label>
                   <UserPicker
                     id="staff-project-member"
                     value={selectedUser}
-                    onChange={setSelectedUser}
+                    onChange={(id) => {
+                      setSelectedUser(id);
+                      setUserMissing(false);
+                    }}
+                    aria-required
+                    aria-invalid={userMissing}
+                    aria-describedby={userMissing ? "staff-project-member-error" : undefined}
                     minQueryLength={2}
                     search={async (q) =>
                       (
@@ -605,32 +653,43 @@ export function ProjectEditor({
                     }
                     disabled={busy}
                   />
+                  {userMissing && (
+                    <FieldError id="staff-project-member-error">{t("fieldRequired")}</FieldError>
+                  )}
                   <Button
                     variant="outline"
-                    disabled={busy || !selectedUser}
-                    onClick={() => void changeMember()}
+                    disabled={busy}
+                    onClick={() => (selectedUser ? void changeMember() : setUserMissing(true))}
                   >
                     {t("addMemberLabel")}
                   </Button>
                 </div>
               )}
               {!staff && editing && (project.canInvite ?? project.canEdit) && (
-                <form className="mt-4 space-y-2" onSubmit={invite}>
-                  <Label htmlFor="invite-email">{t("email")}</Label>
+                <form className="mt-4 space-y-2" onSubmit={invite} noValidate>
+                  <Label htmlFor="invite-email" required>
+                    {t("email")}
+                  </Label>
                   <div className="flex flex-wrap gap-2">
                     <Input
                       id="invite-email"
                       className="min-w-0 flex-1 basis-40"
                       type="email"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setEmailError(null);
+                      }}
                       required
+                      aria-invalid={emailError !== null}
+                      aria-describedby={emailError ? "invite-email-error" : undefined}
                       disabled={busy}
                     />
                     <Button type="submit" variant="outline" disabled={busy}>
                       {t("inviteMemberCta")}
                     </Button>
                   </div>
+                  {emailError && <FieldError id="invite-email-error">{t(emailError)}</FieldError>}
                 </form>
               )}
             </PageSection>
@@ -642,7 +701,9 @@ export function ProjectEditor({
             >
               {editing && (
                 <div className="space-y-2 pt-3">
-                  <Label htmlFor="project-timing">{t("workGroupTiming")}</Label>
+                  <Label htmlFor="project-timing" required>
+                    {t("workGroupTiming")}
+                  </Label>
                   <Select
                     value={timing}
                     onValueChange={(value) =>
@@ -650,7 +711,7 @@ export function ProjectEditor({
                     }
                     disabled={busy || !project.canEdit}
                   >
-                    <SelectTrigger id="project-timing" className="w-full">
+                    <SelectTrigger id="project-timing" aria-required className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

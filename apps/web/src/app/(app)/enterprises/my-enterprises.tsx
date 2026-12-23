@@ -30,7 +30,7 @@ export function MyEnterprises() {
       <LoadFailure
         title={t("couldNotLoadYourEnterprise")}
         error={error}
-        onRetry={() => void refetch()}
+        onRetry={() => refetch()}
       />
     );
   } else if (!data || sole) {

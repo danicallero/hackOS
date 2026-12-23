@@ -42,11 +42,17 @@ The adapter also exposes Sileo's richer flows:
 - `toast.action(...)` for an intentional action-state toast.
 - `toast.icon(...)` when a contextual custom icon communicates better than a
   status icon.
+- `undo` for the way back of a reversible action. The adapter owns its label, its
+  time (`UNDO_MS`) and its shortcut; never build it as an `action`.
+- `showErrorToast(error, title, { retry: { run, loading, success } })` for a failure
+  worth repeating: the same toast goes from the error to loading and to its result.
+  `run` returns a promise that rejects when it fails.
 - `action`, `description`, `icon`, `position`, `duration: null`, and `styles`
   for context-specific feedback.
 
 Routine success/info messages use short defaults (2.4s/2s) so live queue
-updates do not pile up; errors, warnings and actions stay visible longer. The
+updates do not pile up; warnings and actions stay visible longer, and an error stays
+until it is closed, so it takes no `duration`. The
 adapter keeps at most three temporary toasts per position, protects persistent
 loading work, and coalesces identical plain feedback without restarting its
 timeline. A blocking queue-call error opens with its explanation already
@@ -56,9 +62,24 @@ toast arrives.
 A toast closes when its action runs. `onClose` runs once however it leaves (×, swipe,
 timeout, action), so state that waits for a toast resets there, never only in `action`.
 
-Use an action only when it has a real consequence (for example, Undo). Keep
+Use an action only when it has a real consequence (for example, a destination). Keep
 critical failures inline with a retry path; a toast should confirm or guide,
 not be the only error surface.
+
+## Retry
+
+`StaleDataNotice`, `LoadFailure` and `ContextualError` share `RetryButton`, which shows the
+attempt until it ends. `onRetry` returns the reload's promise; a caller that cannot return
+one passes `retrying`. The type rejects a Retry with neither.
+
+## Dialogs that save
+
+`Modal` and `SidePanelEditor` take two props (`components/ui/overlay-guard.tsx`):
+
+- `pending` while saving: nothing closes the dialog. Never write that lock by hand.
+- `dirty` for unsaved changes: a click outside leaves it open; Escape, × and Cancel close it.
+  Typed text counts without the prop, so pass it for the other controls, or `false` when
+  there is nothing to lose.
 
 ## Capability-denied pages
 

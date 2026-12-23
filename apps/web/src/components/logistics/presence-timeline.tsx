@@ -3,14 +3,12 @@ import { LifebuoyIcon } from "@phosphor-icons/react/dist/ssr/Lifebuoy";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PulseIcon } from "@phosphor-icons/react/dist/ssr/Pulse";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { MobileRow } from "@/components/common/mobile-row";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { eventDateFormat, formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type {
@@ -131,32 +129,24 @@ export function PresenceTimeline({
         <Alert
           key={`${conflict.firstLogId}-${conflict.secondLogId}`}
           variant="destructive"
-          aria-live="assertive"
-        >
-          <WarningIcon aria-hidden="true" />
-          <AlertDescription className="min-w-0">
-            <p className="text-destructive font-medium">{t("presenceConflictTitle")}</p>
-            <p className="text-foreground text-pretty text-sm">
-              {t("presenceConflictBody", {
-                from: format(conflict.from),
-                to: format(conflict.to),
-              })}
-            </p>
-            {canEdit && onAddExit && onDeleteSecondEntry && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => onAddExit(conflict)}>
+          role="status"
+          title={t("presenceConflictTitle")}
+          action={
+            canEdit &&
+            onAddExit &&
+            onDeleteSecondEntry && (
+              <>
+                <AlertAction onClick={() => onAddExit(conflict)}>
                   {t("presenceAddExit")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onDeleteSecondEntry(conflict)}
-                >
+                </AlertAction>
+                <AlertAction onClick={() => onDeleteSecondEntry(conflict)}>
                   {t("presenceDeleteEntry", { time: format(conflict.to) })}
-                </Button>
-              </div>
-            )}
-          </AlertDescription>
+                </AlertAction>
+              </>
+            )
+          }
+        >
+          {t("presenceConflictBody", { from: format(conflict.from), to: format(conflict.to) })}
         </Alert>
       ))}
 
@@ -170,6 +160,7 @@ export function PresenceTimeline({
         </ul>
       ) : (
         <DataTable
+          label={t("presenceTimeline")}
           grid="presence-signals"
           columns={columns}
           data={rows}

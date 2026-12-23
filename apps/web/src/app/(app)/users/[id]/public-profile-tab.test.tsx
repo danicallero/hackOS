@@ -125,7 +125,16 @@ describe("staff public profile moderation (#935)", () => {
     await act(async () => {
       await userEvent.clear(textarea);
       await userEvent.type(textarea, "Pending bio");
-      await userEvent.click(button("removeCv", container));
+      await userEvent.click(
+        container.querySelector<HTMLButtonElement>('[aria-label="moreActions"]')!,
+      );
+    });
+    await act(async () => {
+      await userEvent.click(
+        [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+          (item) => item.textContent === "removeCv",
+        )!,
+      );
     });
     expect(api.delete).not.toHaveBeenCalled();
     const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;

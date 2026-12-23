@@ -8,7 +8,7 @@ import { PermissionStateControl } from "@/components/common/permission-state-con
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { FieldError } from "@/components/ui/field-error";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -214,9 +214,8 @@ export function StatsVisibility({
       forgetRole(role.id);
       toast.success(t("statisticsRoleRemoved", { name: role.name }), {
         compactTitle: t("panelVisibility"),
-        duration: 6_000,
         position: "bottom-center",
-        action: { label: t("undo"), onClick: () => void restoreRoleAccess(removed) },
+        undo: () => void restoreRoleAccess(removed),
       });
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotRemoveStatisticsRole")));
@@ -243,10 +242,10 @@ export function StatsVisibility({
           <SkeletonRows rows={3} compact />
         </SkeletonRegion>
       ) : error && roles.length === 0 ? (
-        <FieldError standalone>{error}</FieldError>
+        <FieldError>{error}</FieldError>
       ) : (
         <div className="space-y-4">
-          {error && <FieldError standalone>{error}</FieldError>}
+          {error && <FieldError>{error}</FieldError>}
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
@@ -278,25 +277,27 @@ export function StatsVisibility({
                           aria-hidden="true"
                         />
                         <span className="min-w-0 flex-1 truncate type-subheading">{role.name}</span>
-                        <StatusBadge
-                          tone={
-                            role.general_state === "allow"
-                              ? "success"
-                              : role.general_state === "deny"
-                                ? "danger"
-                                : "neutral"
-                          }
-                        >
-                          {t(
-                            role.general_state === "allow"
-                              ? "statisticsGeneralAllowed"
-                              : role.general_state === "deny"
-                                ? "statisticsGeneralDenied"
-                                : "statisticsGeneralInherited",
-                          )}
-                        </StatusBadge>
+                        <RowStatus className="sm:w-52">
+                          <StatusBadge
+                            tone={
+                              role.general_state === "allow"
+                                ? "success"
+                                : role.general_state === "deny"
+                                  ? "danger"
+                                  : "neutral"
+                            }
+                          >
+                            {t(
+                              role.general_state === "allow"
+                                ? "statisticsGeneralAllowed"
+                                : role.general_state === "deny"
+                                  ? "statisticsGeneralDenied"
+                                  : "statisticsGeneralInherited",
+                            )}
+                          </StatusBadge>
+                        </RowStatus>
                       </PlainButton>
-                      {/* The slot stays so every row's status ends at the same edge. */}
+                      {/* The slot stays so every row's status starts at the same edge. */}
                       <div className="mr-3 flex size-control shrink-0 items-center justify-center">
                         {role.general_state !== "allow" && (
                           <IconButton
@@ -335,15 +336,17 @@ export function StatsVisibility({
                                   {panelLabel(panel, panelLabels, language, t)}
                                 </span>
                                 <div className="flex flex-wrap items-center justify-end gap-2">
-                                  {state === "inherit" && (
-                                    <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
-                                      {t(
-                                        inheritedAllow
-                                          ? "statisticsInheritedAllow"
-                                          : "statisticsInheritedDeny",
-                                      )}
-                                    </StatusBadge>
-                                  )}
+                                  <RowStatus className="sm:w-52">
+                                    {state === "inherit" && (
+                                      <StatusBadge tone={inheritedAllow ? "success" : "danger"}>
+                                        {t(
+                                          inheritedAllow
+                                            ? "statisticsInheritedAllow"
+                                            : "statisticsInheritedDeny",
+                                        )}
+                                      </StatusBadge>
+                                    )}
+                                  </RowStatus>
                                   <PermissionStateControl
                                     label={panelLabel(panel, panelLabels, language, t)}
                                     state={state}

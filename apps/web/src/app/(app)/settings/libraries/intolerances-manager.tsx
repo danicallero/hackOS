@@ -210,6 +210,7 @@ export function IntolerancesManager() {
       />
       <Form {...form}>
         <LibraryTable
+          label={t("foodIntolerances")}
           columns={columns}
           entries={filteredEntries}
           getName={(row) => pickText(row.label, "es")}
@@ -235,26 +236,23 @@ export function IntolerancesManager() {
                       control={form.control}
                       name={column}
                       render={({ field, fieldState }) => {
-                        const name = t(
-                          column === "label" ? "labelField" : "descriptionOptionalLabel",
-                        );
+                        const name = t(column === "label" ? "labelField" : "descriptionLabel");
                         const errorId = `intolerance-${column}-error`;
                         return (
                           <FormItem>
                             <MultilingualInput
                               label={name}
                               hideLabel
+                              required={column === "label"}
                               initialLanguage="es"
-                              placeholder={name}
+                              placeholder={column === "label" ? `${name} *` : name}
                               autoFocus={column === "label"}
                               value={field.value}
                               onChange={field.onChange}
                               errorId={fieldState.invalid ? errorId : undefined}
                             />
                             {fieldState.invalid && (
-                              <FieldError standalone id={errorId}>
-                                {t("allLanguagesRequired")}
-                              </FieldError>
+                              <FieldError id={errorId}>{t("allLanguagesRequired")}</FieldError>
                             )}
                           </FormItem>
                         );
@@ -295,13 +293,19 @@ export function IntolerancesManager() {
 
       <SidePanelEditor
         open={formOpen}
+        pending={form.formState.isSubmitting}
         onOpenChange={(o) => !o && setEditing(undefined)}
         icon={ForkKnifeIcon}
-        title={editing ? t("editIntoleranceTitle") : t("newIntoleranceTitle")}
+        title={editing ? t("editIntoleranceTitle") : t("addIntolerance")}
         description={t("provideLabelEveryLocaleDesc")}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={form.formState.isSubmitting}
+              onClick={() => setEditing(undefined)}
+            >
               {t("cancel")}
             </Button>
             <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
@@ -312,6 +316,7 @@ export function IntolerancesManager() {
       >
         <Form {...form}>
           <form
+            noValidate
             id={FORM_ID}
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
@@ -324,11 +329,17 @@ export function IntolerancesManager() {
                 render={({ field, fieldState }) => (
                   <FormItem>
                     <MultilingualInput
-                      label={t(name === "label" ? "labelField" : "descriptionOptionalLabel")}
+                      label={t(name === "label" ? "labelField" : "descriptionLabel")}
+                      required={name === "label"}
                       value={field.value}
                       onChange={field.onChange}
+                      errorId={fieldState.invalid ? `intolerance-${name}-error` : undefined}
                     />
-                    {fieldState.invalid && <FieldError>{t("allLanguagesRequired")}</FieldError>}
+                    {fieldState.invalid && (
+                      <FieldError id={`intolerance-${name}-error`}>
+                        {t("allLanguagesRequired")}
+                      </FieldError>
+                    )}
                   </FormItem>
                 )}
               />

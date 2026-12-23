@@ -12,6 +12,7 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ import { showErrorToast, toast } from "@/lib/toast";
 import {
   booleanProp,
   type ComponentDoc,
+  type Guideline,
   MatrixRow,
   type PlaygroundValues,
   Preview,
@@ -32,6 +34,7 @@ import {
 import { union } from "./doc-props";
 import { SAMPLE_PEOPLE } from "./samples";
 import { useDemoRequest } from "./use-demo-request";
+import { WindowFrame } from "./window-frame";
 
 const TEAM = SAMPLE_PEOPLE.slice(0, 3);
 
@@ -47,35 +50,128 @@ function TeamRows() {
   );
 }
 
+function Retrying({ busy }: { busy: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ContextualError
+      className="w-full"
+      message={t("couldNotMoveQueueTeam")}
+      retrying={busy}
+      onRetry={async () => {}}
+    />
+  );
+}
+
+function LoudAction({ loud }: { loud?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Alert
+      variant="warning"
+      role="status"
+      action={
+        loud ? (
+          <Button>{t("sharedQueueRebuildForm")}</Button>
+        ) : (
+          <AlertAction>{t("sharedQueueRebuildForm")}</AlertAction>
+        )
+      }
+    >
+      {t("sharedQueueFormOutdated")}
+    </Alert>
+  );
+}
+
+export const MESSAGE_ACTION_RULE: Guideline = {
+  rule: "dsRuleMessageAction",
+  why: "dsRuleMessageActionWhy",
+  do: { text: "dsRuleMessageActionDo", demo: <LoudAction /> },
+  dont: { text: "dsRuleMessageActionDont", demo: <LoudAction loud /> },
+};
+
+function FailedMove({ below }: { below?: boolean }) {
+  const { t } = useLocale();
+  const message = <ContextualError message={t("couldNotMoveQueueTeam")} />;
+  return (
+    <div className="w-full space-y-3">
+      {!below && message}
+      <TeamRows />
+      {below && message}
+    </div>
+  );
+}
+
+export const MESSAGE_PLACE: readonly Guideline[] = [
+  {
+    rule: "dsRuleMessagePlace",
+    why: "dsRuleMessagePlaceWhy",
+    do: { text: "dsRuleMessagePlaceDo", demo: <FailedMove /> },
+    dont: { text: "dsRuleMessagePlaceDont", demo: <FailedMove below /> },
+  },
+];
+
+const RETRY_RULE: Guideline = {
+  rule: "dsRuleRetryBusy",
+  why: "dsRuleRetryBusyWhy",
+  do: { text: "dsRuleRetryBusyDo", demo: <Retrying busy /> },
+  dont: { text: "dsRuleRetryBusyDont", demo: <Retrying busy={false} /> },
+};
+
+export function Countdown({ announced }: { announced?: boolean }) {
+  const { t } = useLocale();
+  const seconds = t("resendIn", { seconds: 42 });
+  return announced ? (
+    <p className="text-sm">{`${t("emailNotVerifiedShort")} ${seconds}`}</p>
+  ) : (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3">
+      <p className="text-sm">{t("emailNotVerifiedShort")}</p>
+      <Button variant="outline" disabled>
+        {seconds}
+      </Button>
+    </div>
+  );
+}
+
+export const COUNTDOWN_RULE: Guideline = {
+  rule: "dsRuleCountdown",
+  why: "dsRuleCountdownWhy",
+  do: { text: "dsRuleCountdownDo", demo: <Countdown /> },
+  dont: { text: "dsRuleCountdownDont", demo: <Countdown announced /> },
+};
+
 function FailedRefresh() {
   const { t } = useLocale();
   const [stale, setStale] = useState(false);
+  const [retrying, retry] = useDemoRequest();
   return (
     <Preview className="block space-y-3">
       <Button variant="outline" disabled={stale} onClick={() => setStale(true)}>
         {t("designSystemSampleFailRefresh")}
       </Button>
       <TeamRows />
-      {stale && <StaleDataNotice onRetry={() => setStale(false)} />}
+      {stale && (
+        <StaleDataNotice retrying={retrying} onRetry={() => retry(() => setStale(false))} />
+      )}
     </Preview>
   );
 }
 
-/** `transform-gpu` makes the box the containing block of the notice, which is fixed to the window. */
 function ContainedStaleData({ blank }: { blank?: boolean }) {
   const { t } = useLocale();
   const [stale, setStale] = useState(true);
+  const [retrying, retry] = useDemoRequest();
   return (
-    <div className="relative min-h-64 w-full transform-gpu pb-28 [--cookie-notice-inset:0px]">
+    <WindowFrame className="min-h-64 pb-28">
       {blank ? (
         <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
       ) : (
         <>
           <TeamRows />
-          {stale && <StaleDataNotice onRetry={() => setStale(false)} />}
+          {stale && (
+            <StaleDataNotice retrying={retrying} onRetry={() => retry(() => setStale(false))} />
+          )}
         </>
       )}
-    </div>
+    </WindowFrame>
   );
 }
 
@@ -84,14 +180,20 @@ export const STALE_DATA_DOC: ComponentDoc = {
   usage: "dsDocStaleDataUsage",
   accessibility: "dsDocStaleDataA11y",
   preview: <FailedRefresh />,
-  props: [requiredProp("onRetry", "() => void", "dsPropStaleDataRetry")],
+  props: [
+    requiredProp("onRetry", "() => Promise<unknown>", "dsPropStaleDataRetry"),
+    booleanProp("retrying", "dsPropContextualErrorRetrying"),
+  ],
   guidelines: [
     {
+      rule: "dsRuleStaleKeep",
+      why: "dsRuleStaleKeepWhy",
       do: { text: "dsDocStaleDataDo1", demo: <ContainedStaleData /> },
       dont: { text: "dsDocStaleDataDont1", demo: <ContainedStaleData blank /> },
     },
+    RETRY_RULE,
   ],
-  related: ["contextual-error", "connection-indicator"],
+  related: ["messages", "contextual-error", "connection-indicator"],
 };
 
 function LiveRoom() {
@@ -187,11 +289,11 @@ function ContextualErrorVariants() {
         <ContextualError
           title={t("couldNotSaveRoom")}
           message={t("surfacePreviewFailed")}
-          onRetry={() => toast.info(t("surfaceDecisionHelp"))}
+          onRetry={async () => toast.info(t("surfaceDecisionHelp"))}
         />
       </MatrixRow>
       <MatrixRow label="retrying">
-        <ContextualError message={t("couldNotMoveQueueTeam")} retrying onRetry={() => {}} />
+        <ContextualError message={t("couldNotMoveQueueTeam")} retrying onRetry={async () => {}} />
       </MatrixRow>
     </Preview>
   );
@@ -211,12 +313,13 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
   purpose: "dsDocContextualErrorPurpose",
   usage: "dsDocContextualErrorUsage",
   accessibility: "dsDocContextualErrorA11y",
+  position: MESSAGE_PLACE,
   playground: (values) => (
     <ContextualError
       title={String(values.title)}
       message={values.message}
       retrying={values.retrying === true}
-      onRetry={() => {}}
+      onRetry={async () => {}}
     />
   ),
   preview: <MoveTeam />,
@@ -232,7 +335,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
       description: "dsPropContextualErrorTitle",
       sample: "couldNotSaveRoom",
     },
-    prop("onRetry", "() => void", "dsPropContextualErrorRetry"),
+    prop("onRetry", "() => Promise<unknown>", "dsPropContextualErrorRetry"),
     booleanProp("retrying", "dsPropContextualErrorRetrying"),
     prop("onDismiss", "() => void", "dsPropContextualErrorDismiss"),
     prop("className", "string", "dsPropClassName"),
@@ -242,8 +345,10 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
       do: { text: "dsDocContextualErrorDo1", demo: <FailedSave /> },
       dont: { text: "dsDocContextualErrorDont1", demo: <FailedSave generic /> },
     },
+    MESSAGE_ACTION_RULE,
+    RETRY_RULE,
   ],
-  related: ["load-failure", "alert", "stale-data-notice", "toast"],
+  related: ["messages", "load-failure", "alert", "stale-data-notice", "toast"],
 };
 
 const UNAVAILABLE = new ApiError(503, "UNAVAILABLE", "");
@@ -286,7 +391,7 @@ function LoadFailureVariants() {
   return (
     <Preview className="block space-y-6">
       <MatrixRow label="ApiError 403">
-        <LoadFailure title={t("couldNotLoadPeople")} error={FORBIDDEN} onRetry={() => {}} />
+        <LoadFailure title={t("couldNotLoadPeople")} error={FORBIDDEN} onRetry={async () => {}} />
       </MatrixRow>
       <MatrixRow label="title">
         <LoadFailure title={t("couldNotLoadPeople")} />
@@ -313,7 +418,8 @@ export const LOAD_FAILURE_DOC: ComponentDoc = {
   props: [
     requiredProp("title", "string", "dsPropLoadFailureTitle"),
     prop("error", "unknown", "dsPropLoadFailureError"),
-    prop("onRetry", "() => void", "dsPropContextualErrorRetry"),
+    prop("onRetry", "() => Promise<unknown>", "dsPropContextualErrorRetry"),
+    booleanProp("retrying", "dsPropContextualErrorRetrying"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
@@ -321,8 +427,9 @@ export const LOAD_FAILURE_DOC: ComponentDoc = {
       do: { text: "dsDocLoadFailureDo1", demo: <FailedList /> },
       dont: { text: "dsDocLoadFailureDont1", demo: <FailedList hidden /> },
     },
+    RETRY_RULE,
   ],
-  related: ["contextual-error", "empty-state", "skeleton"],
+  related: ["messages", "contextual-error", "empty-state", "skeleton"],
 };
 
 const SAVE_STATES = ["unsaved", "saving", "saved", "error"] as const satisfies readonly SaveState[];
@@ -337,6 +444,7 @@ function SavingForm() {
   return (
     <Preview>
       <form
+        noValidate
         className="w-full max-w-md space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
@@ -411,6 +519,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
       do: { text: "dsDocSaveStatusDo1", demo: <SaveFooter /> },
       dont: { text: "dsDocSaveStatusDont1", demo: <SaveFooter twice /> },
     },
+    COUNTDOWN_RULE,
   ],
   related: ["submit-button", "draft-submit-bar", "form", "toast", "spinner"],
 };
@@ -434,12 +543,9 @@ function UndoableNotice() {
           setToastOpen(true);
           toast.success(t("surfacePreviewSaved"), {
             description: t("surfaceDecisionHelp"),
-            action: {
-              label: t("undo"),
-              onClick: () => {
-                setVisible(true);
-                toast.info(t("surfaceUndoNotice"));
-              },
+            undo: () => {
+              setVisible(true);
+              toast.info(t("surfaceUndoNotice"));
             },
             onClose: () => setToastOpen(false),
           });
@@ -506,12 +612,29 @@ function ToastGuideline({ critical }: { critical?: boolean }) {
   );
 }
 
+function RetryToast() {
+  const { t } = useLocale();
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 1500));
+  return (
+    <Button
+      variant="outline"
+      onClick={() =>
+        showErrorToast(UNAVAILABLE, t("couldNotLoadReviews"), {
+          retry: { run: wait, loading: t("loading"), success: t("reviewsLoaded") },
+        })
+      }
+    >
+      {t("couldNotLoadReviews")}
+    </Button>
+  );
+}
+
 const TOAST_METHOD = "(message, options?) => string";
 
 export const TOAST_DOC: ComponentDoc = {
   purpose: "dsDocToastPurpose",
   usage: "dsDocToastUsage",
-  related: ["alert", "contextual-error", "alert-modal", "celebration"],
+  related: ["messages", "alert", "contextual-error", "alert-modal", "celebration"],
   accessibility: "dsDocToastA11y",
   preview: <UndoableNotice />,
   variants: <ToastMethods />,
@@ -521,6 +644,7 @@ export const TOAST_DOC: ComponentDoc = {
     prop("toast.warning", TOAST_METHOD, "dsPropToastWarning"),
     prop("toast.error", TOAST_METHOD, "dsPropToastError"),
     prop("showErrorToast(…)", "(error, title, options?) => string", "dsPropToastShowError"),
+    prop("showErrorToast options.retry", "{ run, loading, success }", "dsPropToastRetry"),
     prop("toast.loading", TOAST_METHOD, "dsPropToastLoading"),
     prop(
       "toast.promise",
@@ -532,6 +656,7 @@ export const TOAST_DOC: ComponentDoc = {
     prop("toast.dismiss", "(id: string) => void", "dsPropToastDismiss"),
     prop("toast.clear", "() => void", "dsPropToastClear"),
     prop("options.description", "ReactNode", "dsPropToastOptionsDescription"),
+    prop("options.undo", "() => void", "dsPropToastOptionsUndo"),
     prop("options.action", "{ label, onClick }", "dsPropToastOptionsAction"),
     prop("options.onClose", "() => void", "dsPropToastOptionsClose"),
     prop("options.compactTitle", "string", "dsPropToastOptionsCompact"),
@@ -541,6 +666,12 @@ export const TOAST_DOC: ComponentDoc = {
     {
       do: { text: "dsDocToastDo1", demo: <ToastGuideline /> },
       dont: { text: "dsDocToastDont1", demo: <ToastGuideline critical /> },
+    },
+    {
+      rule: "dsRuleToastRetry",
+      why: "dsRuleToastRetryWhy",
+      do: { text: "dsRuleToastRetryDo", demo: <RetryToast /> },
+      dont: { text: "dsRuleToastRetryDont" },
     },
   ],
 };

@@ -10,6 +10,7 @@ import { Modal } from "@/components/common/modal";
 import { errorMessage, Field } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
@@ -58,12 +59,14 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
   const accredited = person?.alreadyAccredited ?? false;
   const badgeId = code.trim();
 
   const open = (next: "save" | "remove") => {
     setCode("");
     setError("");
+    setMissing(false);
     setDialog(next);
   };
   const run = async (action: () => Promise<unknown>, done: string, fallback: string) => {
@@ -106,6 +109,10 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
       t("badgeRemoved"),
       t("badgeRemovalFailed"),
     );
+  const submit = () => {
+    setMissing(!badgeId);
+    if (badgeId && !busy) void save();
+  };
   const saveLabel = accredited ? t("rotateBadge") : t("assignBadgeAction");
 
   return {
@@ -133,6 +140,7 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
       <>
         <Modal
           open={dialog === "save"}
+          pending={busy}
           onOpenChange={(next) => !next && setDialog(null)}
           size="sm"
           title={saveLabel}
@@ -144,26 +152,34 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
               <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>
                 {t("cancel")}
               </Button>
-              <Button onClick={() => void save()} disabled={busy || !badgeId} loading={busy}>
+              <Button onClick={submit} loading={busy}>
                 {saveLabel}
               </Button>
             </>
           }
         >
           <form
+            noValidate
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (badgeId && !busy) void save();
+              submit();
             }}
           >
-            <Field id="person-badge" label={t("badgeIdLabel")}>
+            <Field id="person-badge" label={t("badgeIdLabel")} required>
               <Input
                 id="person-badge"
+                aria-required
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                  setMissing(false);
+                }}
                 autoComplete="off"
+                aria-invalid={missing || undefined}
+                aria-describedby={missing ? "person-badge-error" : undefined}
               />
+              {missing && <FieldError id="person-badge-error">{t("fieldRequired")}</FieldError>}
             </Field>
             {error && <ContextualError message={error} />}
           </form>

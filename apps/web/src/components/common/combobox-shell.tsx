@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/command";
 import { selectChevron } from "@/components/ui/field-styles";
 import { FieldTrigger } from "@/components/ui/field-trigger";
-import { attachedList, floatingLayer } from "@/components/ui/surface";
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -195,7 +195,7 @@ export function ComboboxShell({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={attached ? 0 : 4}
-          collisionPadding={8}
+          collisionPadding={WINDOW_MARGIN}
           id={listboxId}
           data-slot="combobox-content"
           className={cn(

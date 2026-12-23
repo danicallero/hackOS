@@ -1,14 +1,14 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { useId, useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 import { InfoHint } from "@/components/common/info-hint";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
 import { ScaleButtons } from "@/components/common/scale-buttons";
 import { ShortcutKbd, ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { SubmitButton } from "@/components/common/submit-button";
-import { ThemeToggle } from "@/components/common/theme-toggle";
+import { ThemeMenuItems, ThemeToggle } from "@/components/common/theme-toggle";
 import { languageLabel, WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,9 @@ import { SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
 import type { Language, PermissionState } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AccountMenuDemo } from "./account-menu-demo";
+import { BUTTON_ANATOMY } from "./button-anatomy";
+import { PublicBar } from "./contexts";
 import {
   booleanProp,
   type ComponentDoc,
@@ -56,15 +59,50 @@ function ExpandingRow() {
   );
 }
 
+function PlainCard({ disabled }: { disabled?: boolean }) {
+  const { t } = useLocale();
+  const [chosen, setChosen] = useState(false);
+  return (
+    <PlainButton
+      aria-pressed={chosen}
+      disabled={disabled}
+      onClick={() => setChosen(!chosen)}
+      className={cn(
+        "w-full max-w-sm rounded-surface border bg-card p-4 text-left hover:border-foreground disabled:opacity-50",
+        chosen && "border-primary",
+      )}
+    >
+      <span className="block font-medium">{"Open Campus"}</span>
+      <span className="text-muted-foreground block text-sm">{t("surfaceProjectSummary")}</span>
+    </PlainButton>
+  );
+}
+
 export const PLAIN_BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocPlainButtonPurpose",
   usage: "dsDocPlainButtonUsage",
   accessibility: "dsDocPlainButtonA11y",
+  anatomy: BUTTON_ANATOMY.plainButton,
+  playground: ({ disabled }) => <PlainCard disabled={disabled === true} />,
   preview: (
     <Preview>
       <ExpandingRow />
     </Preview>
   ),
+  variantNotes: [
+    {
+      label: "row",
+      title: "dsPlainButtonRow",
+      text: "dsVariantPlainButtonRow",
+      demo: <ExpandingRow />,
+    },
+    {
+      label: "card",
+      title: "dsPlainButtonCard",
+      text: "dsVariantPlainButtonCard",
+      demo: <PlainCard />,
+    },
+  ],
   props: [
     prop("type", '"button" | "submit" | "reset"', "dsPropPlainButtonType", '"button"'),
     prop("onClick", "(event: MouseEvent) => void", "dsPropButtonOnClick"),
@@ -73,11 +111,13 @@ export const PLAIN_BUTTON_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsPlainButtonRuleLook",
+      why: "dsPlainButtonRuleLookWhy",
       do: { text: "dsDocPlainButtonDo1", demo: <ExpandingRow /> },
       dont: { text: "dsDocPlainButtonDont1", demo: <BoxedPlainButton /> },
     },
   ],
-  related: ["button", "icon-button", "disclosure"],
+  related: ["button", "disclosure"],
 };
 
 function BoxedPlainButton() {
@@ -96,6 +136,7 @@ function SubmitDemo() {
   return (
     <Preview>
       <form
+        noValidate
         className="w-full max-w-sm space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
@@ -136,12 +177,46 @@ function SubmitWait({ twice }: { twice?: boolean }) {
   );
 }
 
+function SubmitLook(look: Omit<ComponentProps<typeof SubmitButton>, "children">) {
+  const { t } = useLocale();
+  return (
+    <SubmitButton type="button" {...look}>
+      {t("saveChanges")}
+    </SubmitButton>
+  );
+}
+
 export const SUBMIT_BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocSubmitButtonPurpose",
   usage: "dsDocSubmitButtonUsage",
   accessibility: "dsDocSubmitButtonA11y",
+  anatomy: BUTTON_ANATOMY.submitButton,
   playground: (values) => <SubmitSample values={values} />,
   preview: <SubmitDemo />,
+  variantNotes: [
+    {
+      label: "default",
+      title: "designSystemPrimary",
+      text: "dsVariantSubmitButtonDefault",
+      demo: <SubmitLook />,
+    },
+    {
+      label: "outline",
+      title: "designSystemOutline",
+      text: "dsVariantSubmitButtonOutline",
+      demo: <SubmitLook variant="outline" />,
+    },
+  ],
+  states: (
+    <Preview className="block space-y-3">
+      <MatrixRow label="pending">
+        <SubmitLook pending />
+      </MatrixRow>
+      <MatrixRow label="disabled">
+        <SubmitLook disabled />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
     booleanProp("pending", "dsPropSubmitButtonPending"),
     booleanProp("disabled", "dsPropDisabled"),
@@ -150,11 +225,13 @@ export const SUBMIT_BUTTON_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsSubmitButtonRuleOne",
+      why: "dsSubmitButtonRuleOneWhy",
       do: { text: "dsDocSubmitButtonDo1", demo: <SubmitWait /> },
       dont: { text: "dsDocSubmitButtonDont1", demo: <SubmitWait twice /> },
     },
   ],
-  related: ["button", "form", "save-status"],
+  related: ["button", "form", "form-actions", "draft-submit-bar", "save-status"],
 };
 
 function ThemeSwitch() {
@@ -169,18 +246,39 @@ function ThemeSwitch() {
   );
 }
 
+function ThemeInMenu() {
+  const { t } = useLocale();
+  return (
+    <AccountMenuDemo label={t("toggleTheme")}>
+      <ThemeMenuItems />
+    </AccountMenuDemo>
+  );
+}
+
 export const THEME_TOGGLE_DOC: ComponentDoc = {
   purpose: "dsDocThemeTogglePurpose",
   usage: "dsDocThemeToggleUsage",
   accessibility: "dsDocThemeToggleA11y",
-  preview: (
-    <Preview>
-      <ThemeToggle />
-    </Preview>
-  ),
+  preview: <PublicBar />,
+  variantNotes: [
+    {
+      label: "ThemeToggle",
+      title: "dsVariantLanguageBar",
+      text: "dsVariantThemeBarText",
+      demo: <ThemeToggle />,
+    },
+    {
+      label: "ThemeMenuItems",
+      title: "dsVariantLanguageMenu",
+      text: "dsVariantLanguageMenuText",
+      demo: <ThemeInMenu />,
+    },
+  ],
   props: [],
   guidelines: [
     {
+      rule: "dsRuleThemeSystem",
+      why: "dsRuleThemeSystemWhy",
       do: { text: "dsDocThemeToggleDo1", demo: <ThemeToggle /> },
       dont: { text: "dsDocThemeToggleDont1", demo: <ThemeSwitch /> },
     },
@@ -317,6 +415,8 @@ export const INFO_HINT_DOC: ComponentDoc = {
   ],
   guidelines: [
     {
+      rule: "dsRuleInfoHintNew",
+      why: "dsRuleInfoHintNewWhy",
       do: { text: "dsDocInfoHintDo1", demo: <HintedLabel /> },
       dont: { text: "dsDocInfoHintDont1", demo: <HintedLabel repeats /> },
     },
@@ -393,7 +493,6 @@ function PermissionDemo({
 }: {
   label?: MessageKey;
   disabled?: boolean;
-  hints?: boolean;
 }) {
   const { t } = useLocale();
   const [state, setState] = useState<PermissionState>("inherit");
@@ -405,7 +504,6 @@ function PermissionDemo({
         state={state}
         onChange={setState}
         disabled={props.disabled}
-        hints={props.hints ? { inherit: t("capabilityInheritRule") } : undefined}
       />
     </div>
   );
@@ -423,7 +521,7 @@ export const PERMISSION_STATE_DOC: ComponentDoc = {
   accessibility: "dsDocPermissionA11y",
   preview: (
     <Preview>
-      <PermissionDemo hints />
+      <PermissionDemo />
     </Preview>
   ),
   states: (
@@ -437,12 +535,11 @@ export const PERMISSION_STATE_DOC: ComponentDoc = {
     requiredProp("label", "string", "dsPropPermissionLabel"),
     requiredProp("state", union(PERMISSION_STATES), "dsPropPermissionState"),
     requiredProp("onChange", "(state: PermissionState) => void", "dsPropOnChange"),
-    prop("hints", "Partial<Record<PermissionState, string>>", "dsPropPermissionHints"),
     booleanProp("disabled", "dsPropDisabled"),
   ],
   guidelines: [
     {
-      do: { text: "dsDocPermissionDo1", demo: <PermissionDemo hints /> },
+      do: { text: "dsDocPermissionDo1", demo: <PermissionDemo /> },
       dont: {
         text: "dsDocPermissionDont1",
         demo: <PermissionDemo label="designSystemSampleSwitch" />,

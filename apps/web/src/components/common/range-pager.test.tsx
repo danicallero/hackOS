@@ -40,13 +40,13 @@ it("announces the range and moves one page, stopping at both ends (H72)", () => 
   show(0);
   expect(getByRole(host, "navigation", { name: "tablePagination" })).toBeTruthy();
   expect(getByRole(host, "status").textContent).toBe("1-25/60");
-  expect(button("previous").disabled).toBe(true);
+  expect(button("previous").getAttribute("aria-disabled")).toBe("true");
   act(() => button("next").click());
   expect(onOffsetChange).toHaveBeenLastCalledWith(25);
 
   show(50);
   expect(getByRole(host, "status").textContent).toBe("51-60/60");
-  expect(button("next").disabled).toBe(true);
+  expect(button("next").getAttribute("aria-disabled")).toBe("true");
   act(() => button("previous").click());
   expect(onOffsetChange).toHaveBeenLastCalledWith(25);
 });

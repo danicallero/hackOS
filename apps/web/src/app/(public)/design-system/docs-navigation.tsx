@@ -7,10 +7,11 @@ import { ListIcon } from "@phosphor-icons/react/dist/csr/List";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { CountChip } from "@/components/common/count-chip";
 import { EmptyState } from "@/components/common/empty-state";
+import { FilterChip } from "@/components/common/filter-chip";
 import { type FilterDefinition, FilterMenu } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { RangePager } from "@/components/common/range-pager";
@@ -94,14 +95,14 @@ const SECTIONS = [
 ] as const satisfies readonly MessageKey[];
 
 /** Each link sets `tab` in the address, as the app's own views do. */
-function SectionLinks({ narrow }: { narrow?: boolean }) {
+function SectionLinks({ narrow, reversed }: { narrow?: boolean; reversed?: boolean }) {
   const { t } = useLocale();
   const open = useSearchParams()?.get("tab") ?? SECTIONS[0];
   return (
     <div className={narrow ? "w-72 max-w-full" : "w-full min-w-0"}>
       <UnderlineNav
         label={t("designSystemTitle")}
-        items={SECTIONS.map((section) => ({
+        items={(reversed ? [...SECTIONS].reverse() : SECTIONS).map((section) => ({
           label: t(section),
           href: designSystemHref("underline-nav", `&tab=${section}`),
           current: section === open,
@@ -135,6 +136,74 @@ function DisplayAsNavigation() {
       <TabsContent value="list" />
       <TabsContent value="calendar" />
     </Tabs>
+  );
+}
+
+/** Two views with a panel each; `children` receives the open one. */
+function PlainViews({
+  labels,
+  children,
+}: {
+  labels: readonly [MessageKey, MessageKey];
+  children?: (view: number) => ReactNode;
+}) {
+  const { t } = useLocale();
+  const [view, setView] = useState("0");
+  return (
+    <Tabs value={view} onValueChange={setView} className="w-full">
+      <UnderlineNav
+        label="Open Campus"
+        value={view}
+        onValueChange={setView}
+        items={labels.map((label, index) => ({ value: String(index), label: t(label) }))}
+      />
+      {labels.map((label, index) => (
+        <TabsContent key={label} value={String(index)} className="min-h-8 pt-3 text-sm">
+          {children?.(index)}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
+function SharedState({ buried = false }: { buried?: boolean }) {
+  const { t } = useLocale();
+  const state = <StatusBadge tone="success">{t("designSystemSampleSubmitted")}</StatusBadge>;
+  return (
+    <div className="w-full space-y-2">
+      <div className="flex items-center gap-3">
+        <p className="type-label">Open Campus</p>
+        {!buried && state}
+      </div>
+      <PlainViews labels={["designSystemSampleTeam", "notesLabel"]}>
+        {(view) => buried && view === 0 && state}
+      </PlainViews>
+    </div>
+  );
+}
+
+const FIGURES = [
+  ["applications", 534],
+  ["projects", 87],
+] as const;
+
+function Figures({ split = false }: { split?: boolean }) {
+  const { t } = useLocale();
+  if (split)
+    return (
+      <PlainViews labels={[FIGURES[0][0], FIGURES[1][0]]}>
+        {(view) => <span className="tabular-nums">{FIGURES[view][1]}</span>}
+      </PlainViews>
+    );
+  return (
+    <dl className="flex gap-8 text-sm">
+      {FIGURES.map(([label, value]) => (
+        <div key={label}>
+          <dt className="type-meta">{t(label)}</dt>
+          <dd className="tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -179,6 +248,40 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     {
       do: { text: "dsDocUnderlineNavDo1", demo: <ProjectViews keepNotes /> },
       dont: { text: "dsDocUnderlineNavDont1", demo: <DisplayAsNavigation /> },
+    },
+    {
+      rule: "dsRuleViewsOrder",
+      why: "dsRuleViewsOrderWhy",
+      do: { text: "dsRuleViewsOrderDo", demo: <SectionLinks narrow /> },
+      dont: { text: "dsRuleViewsOrderDont", demo: <SectionLinks narrow reversed /> },
+    },
+    {
+      rule: "dsRuleViewsName",
+      why: "dsRuleViewsNameWhy",
+      do: {
+        text: "dsRuleViewsNameDo",
+        demo: <PlainViews labels={["designSystemSampleTeam", "notesLabel"]} />,
+      },
+      dont: {
+        text: "dsRuleViewsNameDont",
+        demo: (
+          <PlainViews
+            labels={["designSystemSampleOpenCampusTeam", "designSystemSampleOpenCampusNotes"]}
+          />
+        ),
+      },
+    },
+    {
+      rule: "dsRuleViewsShared",
+      why: "dsRuleViewsSharedWhy",
+      do: { text: "dsRuleViewsSharedDo", demo: <SharedState /> },
+      dont: { text: "dsRuleViewsSharedDont", demo: <SharedState buried /> },
+    },
+    {
+      rule: "dsRuleViewsCompare",
+      why: "dsRuleViewsCompareWhy",
+      do: { text: "dsRuleViewsCompareDo", demo: <Figures /> },
+      dont: { text: "dsRuleViewsCompareDont", demo: <Figures split /> },
     },
   ],
 };
@@ -535,9 +638,15 @@ export const LIST_TOOLBAR_DOC: ComponentDoc = {
   related: ["search-field", "filter-menu", "segmented-control", "range-pager"],
 };
 
-function FilterDemo({ scrollChips }: { scrollChips?: boolean }) {
-  const { t } = useLocale();
-  const [companies, setCompanies] = useState<string[]>(["Acme", "Globex", "Northwind"]);
+function FilterDemo({
+  selected = ["Acme", "Globex", "Northwind"],
+  scrollChips,
+}: {
+  selected?: string[];
+  scrollChips?: boolean;
+}) {
+  const [companies, setCompanies] = useState(selected);
+  const [status, setStatus] = useState("confirmed");
   const { filters } = useSampleFilters();
   return (
     <FilterMenu
@@ -545,9 +654,36 @@ function FilterDemo({ scrollChips }: { scrollChips?: boolean }) {
       filters={filters.map((filter) =>
         filter.type === "multiple"
           ? { ...filter, value: companies, onChange: setCompanies }
-          : { ...filter, label: t("designSystemSampleStatus") },
+          : { ...filter, value: status, onChange: setStatus },
       )}
     />
+  );
+}
+
+function ChipPerCategory() {
+  const { t } = useLocale();
+  return (
+    <FilterChip
+      label={t("designSystemSampleCompany")}
+      values={["Acme", "Globex", "Northwind"]}
+      onRemove={() => {}}
+    />
+  );
+}
+
+function ChipPerValue() {
+  const { t } = useLocale();
+  return (
+    <>
+      {["Acme", "Globex", "Northwind"].map((company) => (
+        <FilterChip
+          key={company}
+          label={t("designSystemSampleCompany")}
+          values={[company]}
+          onRemove={() => {}}
+        />
+      ))}
+    </>
   );
 }
 
@@ -582,13 +718,17 @@ export const FILTER_MENU_DOC: ComponentDoc = {
   ),
   variants: (
     <Preview className="block space-y-4">
-      {[false, true].map((scrollChips) => (
-        <MatrixRow key={String(scrollChips)} label={`scrollChips={${scrollChips}}`}>
-          <div className="w-72 max-w-full min-w-0">
-            <FilterDemo scrollChips={scrollChips} />
-          </div>
-        </MatrixRow>
-      ))}
+      <MatrixRow label="value={[1]}">
+        <FilterDemo selected={["Acme"]} />
+      </MatrixRow>
+      <MatrixRow label="value={[1, 2, 3]}">
+        <FilterDemo />
+      </MatrixRow>
+      <MatrixRow label="scrollChips">
+        <div className="w-80 max-w-full min-w-0">
+          <FilterDemo scrollChips />
+        </div>
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -613,15 +753,27 @@ export const FILTER_MENU_DOC: ComponentDoc = {
       do: { text: "dsDocFilterMenuDo1", demo: <OneFilterButton /> },
       dont: { text: "dsDocFilterMenuDont1", demo: <ManyControls /> },
     },
+    {
+      do: { text: "dsDocFilterMenuDo2", demo: <ChipPerCategory /> },
+      dont: { text: "dsDocFilterMenuDont2", demo: <ChipPerValue /> },
+    },
   ],
   related: ["list-toolbar", "search-field", "empty-state"],
 };
 
-function PagerDemo() {
-  const [offset, setOffset] = useState(25);
+function PagerDemo({
+  start = 25,
+  pageSize = 25,
+  total = 120,
+}: {
+  start?: number;
+  pageSize?: number;
+  total?: number;
+}) {
+  const [offset, setOffset] = useState(start);
   return (
     <div className="w-full">
-      <RangePager offset={offset} pageSize={25} total={120} onOffsetChange={setOffset} />
+      <RangePager offset={offset} pageSize={pageSize} total={total} onOffsetChange={setOffset} />
     </div>
   );
 }
@@ -640,6 +792,21 @@ function DeadArrows() {
   );
 }
 
+function LastPage({ steady = false }: { steady?: boolean }) {
+  return (
+    <div className="w-full">
+      <ul className={cn("divide-y text-sm", steady && "min-h-40")}>
+        {SAMPLE_PEOPLE.slice(0, 2).map((person) => (
+          <li key={person.name} className="py-2">
+            {person.name}
+          </li>
+        ))}
+      </ul>
+      <RangePager offset={50} pageSize={25} total={52} onOffsetChange={() => undefined} />
+    </div>
+  );
+}
+
 export const RANGE_PAGER_DOC: ComponentDoc = {
   purpose: "dsDocRangePagerPurpose",
   usage: "dsDocRangePagerUsage",
@@ -649,14 +816,46 @@ export const RANGE_PAGER_DOC: ComponentDoc = {
       <PagerDemo />
     </Preview>
   ),
+  playground: ({ pageSize, total }) => (
+    <PagerDemo
+      key={`${pageSize}-${total}`}
+      start={0}
+      pageSize={Number(pageSize)}
+      total={Number(total)}
+    />
+  ),
+  states: (
+    <Preview className="block space-y-6">
+      <MatrixRow label={"offset={0}"}>
+        <PagerDemo start={0} />
+      </MatrixRow>
+      <MatrixRow label={"offset={100}"}>
+        <PagerDemo start={100} />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
     requiredProp("offset", "number", "dsPropRangePagerOffset"),
-    requiredProp("pageSize", "number", "dsPropRangePagerPageSize"),
-    requiredProp("total", "number", "dsPropRangePagerTotal"),
+    {
+      ...requiredProp("pageSize", "number", "dsPropRangePagerPageSize"),
+      values: ["25", "50", "100"],
+    },
+    {
+      ...requiredProp("total", "number", "dsPropRangePagerTotal"),
+      values: ["120", "60", "18"],
+    },
     requiredProp("onOffsetChange", "(offset: number) => void", "dsPropRangePagerChange"),
   ],
   guidelines: [
     {
+      rule: "dsRulePagerSteady",
+      why: "dsRulePagerSteadyWhy",
+      do: { text: "dsRulePagerSteadyDo", demo: <LastPage steady /> },
+      dont: { text: "dsRulePagerSteadyDont", demo: <LastPage /> },
+    },
+    {
+      rule: "dsRulePagerShort",
+      why: "dsRulePagerShortWhy",
       do: { text: "dsDocRangePagerDo1", demo: <PagerDemo /> },
       dont: { text: "dsDocRangePagerDont1", demo: <DeadArrows /> },
     },
