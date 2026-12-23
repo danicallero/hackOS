@@ -19,3 +19,20 @@ export interface CampaignPage {
   items: Campaign[];
   total: number;
 }
+
+export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x"] as const;
+
+export type CampaignNetwork = (typeof CAMPAIGN_NETWORKS)[number];
+
+/** A social account of the organization, connected at the provider. */
+export interface CampaignChannel {
+  /** The provider's id. */
+  id: string;
+  network: CampaignNetwork;
+  name: string;
+  status: "connected" | "needs_reconnection";
+}
+
+export interface CampaignChannelList {
+  items: CampaignChannel[];
+}
