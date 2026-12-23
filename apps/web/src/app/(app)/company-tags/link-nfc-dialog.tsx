@@ -4,6 +4,7 @@ import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/Contactle
 import { useEffect, useId, useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -58,6 +59,10 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!stand) return;
+    if (!uid.trim()) {
+      setError(t("fieldRequired"));
+      return;
+    }
     const normalized = normalizeUid(uid);
     if (!UID_PATTERN.test(normalized)) {
       setError(t("standTagInvalidUid"));
@@ -86,24 +91,29 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
   return (
     <Modal
       open={stand !== null}
+      pending={pending}
+      dirty={dirty}
       onOpenChange={async (open) => {
-        if (pending || (!open && !(await confirmDiscardUnsavedChanges(dirty)))) return;
+        if (!open && !(await confirmDiscardUnsavedChanges(dirty))) return;
         onOpenChange(open);
       }}
       icon={ContactlessPaymentIcon}
       title={stand ? t("standLinkNfcTo", { name: stand.name }) : t("standTagLinkNfc")}
       size="sm"
       footer={
-        <SubmitButton form="link-nfc-form" pending={pending} disabled={uid.trim() === ""}>
+        <SubmitButton form="link-nfc-form" pending={pending}>
           {t("standTagLinkNfc")}
         </SubmitButton>
       }
     >
       <form id="link-nfc-form" onSubmit={submit} noValidate className="space-y-4 pb-1">
         <div className="space-y-2">
-          <Label htmlFor={inputId}>{t("standTagUid")}</Label>
+          <Label htmlFor={inputId} required>
+            {t("standTagUid")}
+          </Label>
           <Input
             id={inputId}
+            aria-required
             value={uid}
             autoComplete="off"
             spellCheck={false}
@@ -118,11 +128,7 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
               setError(null);
             }}
           />
-          {error && (
-            <p id={`${inputId}-error`} className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
+          {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
         </div>
         <div className="space-y-2">
           <Label htmlFor={labelId}>{t("standTagLabel")}</Label>

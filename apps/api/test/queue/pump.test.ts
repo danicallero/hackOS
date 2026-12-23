@@ -310,9 +310,9 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
-    // Pace 5 min/slot, threshold 20: the first four teams are due, the fifth is not.
+    // Pace 10 min/slot, threshold 40: the first four teams are due, the fifth is not.
     await pool.query(
-      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 20 WHERE id = 1`,
+      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 40 WHERE id = 1`,
     );
     const members: number[] = [];
     const entries: number[] = [];
@@ -324,6 +324,8 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     }
 
     await Promise.all([pump(), pump()]);
+    // A warned team still holds its place, so later ticks must not reach the fifth.
+    await pump();
 
     for (const entryId of entries.slice(0, 4)) {
       expect((await getEntry(entryId)).precalled_at).not.toBeNull();

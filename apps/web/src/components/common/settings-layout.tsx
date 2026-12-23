@@ -12,13 +12,13 @@ import { PageLayout } from "@/components/common/page-layout";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export interface SettingsNavItem {
+interface SettingsNavItem {
   id: string;
   label: string;
   href: string;
 }
 
-export interface SettingsNavGroup {
+interface SettingsNavGroup {
   id: string;
   label?: string;
   items: SettingsNavItem[];
@@ -39,7 +39,7 @@ export function SettingsNav({
   const showGroupLabels = groups.length > 1;
   return (
     <nav aria-label={label} className={cn("min-w-0", className)}>
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         {groups.map((group) => (
           <SettingsNavSection
             key={group.id}
@@ -66,14 +66,11 @@ function SettingsNavSection({
   return (
     <section aria-labelledby={label ? id : undefined}>
       {label && (
-        <h2
-          id={id}
-          className="mb-1 font-semibold text-muted-foreground text-xs uppercase tracking-[0.04em] max-lg:mb-2"
-        >
+        <h2 id={id} className="type-label mb-1 text-muted-foreground max-lg:mb-2">
           {label}
         </h2>
       )}
-      <ul className="max-lg:divide-y max-lg:divide-border/60 max-lg:border-y">
+      <ul className="max-lg:divide-y max-lg:divide-border max-lg:border-y">
         {items.map((item) => {
           const isCurrent = item.id === current;
           return (
@@ -82,8 +79,8 @@ function SettingsNavSection({
                 href={item.href}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
-                  "flex min-w-0 items-center gap-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
-                  "max-lg:min-h-12",
+                  "flex min-w-0 items-center gap-3 text-sm focus-inset",
+                  "max-lg:min-h-12 max-lg:px-(--row-inset) max-lg:hover:bg-row-hover max-lg:active:bg-row-pressed",
                   "lg:min-h-8 lg:rounded-control lg:px-2 lg:hover:bg-accent",
                   isCurrent && "lg:bg-accent lg:font-medium",
                 )}
@@ -106,7 +103,6 @@ function SettingsNavSection({
 export function SettingsLayout({
   title,
   back,
-  navLabel,
   groups,
   active,
   indexHref,
@@ -116,7 +112,6 @@ export function SettingsLayout({
 }: {
   title: string;
   back?: { href: string; label: string };
-  navLabel?: string;
   groups: SettingsNavGroup[];
   /** Null shows the index below lg and the first section from lg. */
   active: string | null;
@@ -156,13 +151,13 @@ export function SettingsLayout({
       />
       <div
         className={cn(
-          "grid min-w-0 gap-(--page-section-gap)",
+          "grid min-w-0 gap-x-(--column-gap) gap-y-(--space-within-section)",
           withNav && "lg:grid-cols-[13.75rem_minmax(0,1fr)]",
         )}
       >
         {withNav && (
           <SettingsNav
-            label={navLabel ?? t("sections")}
+            label={t("sections")}
             groups={groups}
             current={shown}
             className={cn("lg:sticky lg:top-6 lg:self-start", !onIndex && "max-lg:hidden")}
@@ -186,36 +181,22 @@ export function SettingsLayout({
   );
 }
 
-export function AnnotatedSection({
-  title,
-  description,
-  className,
-  children,
-}: {
-  title?: ReactNode;
-  description?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+export function AnnotatedSection({ title, children }: { title?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section
       aria-labelledby={title ? id : undefined}
       data-enter=""
       className={cn(
-        "grid min-w-0 gap-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0",
-        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-(--page-section-gap)",
-        className,
+        "grid min-w-0 gap-3 border-t pt-(--space-within-section) first:border-t-0 first:pt-0",
+        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-x-(--column-gap)",
       )}
     >
       {title ? (
-        <div className="min-w-0 space-y-1 @[50rem]/settings:pt-2">
-          <h3 id={id} className="font-semibold text-sm text-balance">
+        <div className="min-w-0 @[50rem]/settings:pt-2">
+          <h3 id={id} className="type-subheading text-balance">
             {title}
           </h3>
-          {description && (
-            <p className="text-muted-foreground text-sm text-pretty">{description}</p>
-          )}
         </div>
       ) : null}
       <div className={cn("min-w-0 space-y-4", !title && "@[50rem]/settings:col-span-2 max-w-132")}>
@@ -232,5 +213,5 @@ export function SettingsSections({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("space-y-(--page-section-gap)", className)}>{children}</div>;
+  return <div className={cn("space-y-(--space-within-section)", className)}>{children}</div>;
 }

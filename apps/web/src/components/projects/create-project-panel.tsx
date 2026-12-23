@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -134,29 +134,25 @@ export function CreateProjectPanel({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !busy && onOpenChange(next)}
+      pending={busy}
+      onOpenChange={onOpenChange}
       size="expanded"
       className="bg-popover"
       title={t("staffCreateProject")}
       description={t("staffCreateProjectNotice")}
       footer={
-        <>
-          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <Button
-            form="staff-create-project"
-            type="submit"
-            loading={busy}
-            disabled={
-              definition.loading ||
-              challenges.loading ||
-              Boolean(definition.error || challenges.error)
-            }
-          >
-            {t("staffCreateProject")}
-          </Button>
-        </>
+        <Button
+          form="staff-create-project"
+          type="submit"
+          loading={busy}
+          disabled={
+            definition.loading ||
+            challenges.loading ||
+            Boolean(definition.error || challenges.error)
+          }
+        >
+          {t("staffCreateProject")}
+        </Button>
       }
     >
       {error ? (
@@ -165,24 +161,23 @@ export function CreateProjectPanel({
         <ContextualError
           message={apiErrorText(loadError, t, t("couldNotLoadProjects"))}
           error={loadError}
-          onRetry={() => {
-            definition.reload();
-            challenges.reload();
-            existing.reload();
-          }}
+          onRetry={() => Promise.all([definition.reload(), challenges.reload(), existing.reload()])}
         />
       ) : null}
       <form
         id="staff-create-project"
         onSubmit={create}
-        className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
+        className="grid items-start gap-x-(--column-gap) gap-y-(--space-within-section) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
         noValidate
       >
-        <div className="min-w-0 space-y-(--page-section-gap)">
+        <div className="min-w-0 space-y-(--space-within-section)">
           <div className="space-y-2">
-            <Label htmlFor="staff-project-name">{t("projectNameLabel")}</Label>
+            <Label htmlFor="staff-project-name" required>
+              {t("projectNameLabel")}
+            </Label>
             <Input
               id="staff-project-name"
+              aria-required
               value={name}
               maxLength={200}
               disabled={busy}
@@ -197,16 +192,14 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.name ? "staff-project-name-error" : undefined}
             />
             {metadataErrors.name && (
-              <FieldError id="staff-project-name-error" className="pb-0">
-                {metadataErrors.name}
-              </FieldError>
+              <FieldError id="staff-project-name-error">{metadataErrors.name}</FieldError>
             )}
           </div>
-          {definition.loading && <Spinner />}
+          {definition.loading && <Spinner label={t("loading")} />}
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
-              className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
+              className="space-y-(--space-within-section) border-t border-border pt-(--space-within-section)"
             >
               {group.section && (
                 <h2 className="type-section-title text-balance">
@@ -244,10 +237,10 @@ export function CreateProjectPanel({
             (field) => field.kind === "file" || field.kind === "images",
           ) && <p className="text-sm text-muted-foreground">{t("projectFilesAfterCreation")}</p>}
         </div>
-        <div className="min-w-0 space-y-(--page-section-gap)">
+        <div className="min-w-0 space-y-(--space-within-section)">
           <section className="space-y-3">
             <Label htmlFor="staff-project-member">{t("surfaceTeam")}</Label>
-            <ul className="divide-y divide-border/60">
+            <ul className="divide-y divide-border">
               {members.map((member) => (
                 <li key={member.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0 space-y-1">
@@ -259,9 +252,14 @@ export function CreateProjectPanel({
                         ),
                       )
                       .map((project) => (
-                        <Button key={project.id} asChild variant="link" className="block text-left">
-                          <Link href={`/projects/${project.id}`}>{project.name}</Link>
-                        </Button>
+                        <LinkButton
+                          key={project.id}
+                          variant="link"
+                          className="block text-left"
+                          href={`/projects/${project.id}`}
+                        >
+                          {project.name}
+                        </LinkButton>
                       ))}
                   </div>
                   <Button
@@ -273,6 +271,7 @@ export function CreateProjectPanel({
                     }
                   >
                     {t("remove")}
+                    <span className="sr-only">: {userOptionLabel(member)}</span>
                   </Button>
                 </li>
               ))}
@@ -307,9 +306,7 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.members ? "staff-project-team-error" : undefined}
             />
             {metadataErrors.members && (
-              <FieldError id="staff-project-team-error" className="pb-0">
-                {metadataErrors.members}
-              </FieldError>
+              <FieldError id="staff-project-team-error">{metadataErrors.members}</FieldError>
             )}
           </section>
           <div className="space-y-2">

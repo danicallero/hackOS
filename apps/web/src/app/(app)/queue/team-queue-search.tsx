@@ -1,16 +1,19 @@
 "use client";
 
 import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
+import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import {
   collapseRepoQueueMemberships,
@@ -35,6 +37,7 @@ import {
   type RoomView,
 } from "@/lib/queue";
 import { normalizeSearchText } from "@/lib/search-text";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { showErrorToast, toast } from "@/lib/toast";
 
 type TeamCandidate = { repoId: number; repoName: string };
@@ -95,7 +98,8 @@ export function TeamQueueSearch({
   const [memberships, setMemberships] = useState<RepoChallenge[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const candidates = useMemo(() => {
     const byRepo = new Map<number, TeamCandidate>();
@@ -114,21 +118,18 @@ export function TeamQueueSearch({
 
   const matchingTeams = useMemo(() => filterTeamCandidates(candidates, query), [candidates, query]);
 
-  const loadMemberships = useCallback(
-    async (repoId: number) => {
-      setLoading(true);
-      setError(null);
-      try {
-        setMemberships(collapseRepoQueueMemberships(await getRepoChallenges(repoId)));
-      } catch (err) {
-        setMemberships([]);
-        setError(apiErrorText(err, t, t("queueTeamSearchFailed")));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [t],
-  );
+  const loadMemberships = useCallback(async (repoId: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setMemberships(collapseRepoQueueMemberships(await getRepoChallenges(repoId)));
+    } catch (err) {
+      setMemberships([]);
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (selectedRepoId === null) return;
@@ -146,6 +147,7 @@ export function TeamQueueSearch({
     roomId?: number,
   ) => {
     if (busyEntryId !== null) return;
+    setRunning(action);
     if (action === "disqualify" && !canAdmin) return;
     if (action !== "disqualify" && !canOperate) return;
     if (action === "manual-call" && roomId == null) return;
@@ -213,11 +215,11 @@ export function TeamQueueSearch({
       : (candidates.find((candidate) => candidate.repoId === selectedRepoId) ?? null);
 
   return (
-    <Surface padding="compact" className="space-y-4" aria-label={t("queueTeamSearch")}>
+    <Surface className="space-y-4" aria-label={t("queueTeamSearch")}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
         <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>
-          <XIcon aria-hidden="true" className="size-4" />
+          <XIcon aria-hidden="true" />
         </IconButton>
       </div>
 
@@ -242,11 +244,12 @@ export function TeamQueueSearch({
               <PlainButton
                 key={candidate.repoId}
                 type="button"
-                className="button-interaction hover:bg-muted focus-visible:bg-muted flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
-                title={candidate.repoName}
+                className="button-interaction flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
                 onClick={() => selectTeam(candidate)}
               >
-                <span className="min-w-0 truncate">{candidate.repoName}</span>
+                <span className="min-w-0 truncate" {...titleWhenCut(candidate.repoName)}>
+                  {candidate.repoName}
+                </span>
               </PlainButton>
             ))
           ) : (
@@ -258,17 +261,24 @@ export function TeamQueueSearch({
       {selectedTeam && (
         <div className="space-y-3" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="type-subheading min-w-0 truncate" title={selectedTeam.repoName}>
+            <h3
+              className="type-subheading min-w-0 truncate"
+              {...titleWhenCut(selectedTeam.repoName)}
+            >
               {selectedTeam.repoName}
             </h3>
-            {!loading && (
-              <span className="text-muted-foreground text-xs">{t("queueTeamQueues")}</span>
-            )}
+            {!loading && <span className="type-meta">{t("queueTeamQueues")}</span>}
           </div>
           {loading ? (
-            <p className="text-muted-foreground text-sm">{t("loading")}</p>
+            <SkeletonRegion>
+              <SkeletonRows rows={2} meta />
+            </SkeletonRegion>
           ) : error ? (
-            <p className="text-destructive text-sm">{error}</p>
+            <LoadFailure
+              title={t("queueTeamSearchFailed")}
+              error={error}
+              onRetry={() => loadMemberships(selectedTeam.repoId)}
+            />
           ) : memberships.length === 0 ? (
             <EmptyState art="list" inline title={t("queueTeamNoQueues")} />
           ) : (
@@ -282,14 +292,14 @@ export function TeamQueueSearch({
                     key={entry.entry_id}
                     className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center"
                   >
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 sm:min-w-56">
                       <p
                         className="min-w-0 truncate type-label"
-                        title={entry.queue_name ?? entry.title}
+                        {...titleWhenCut(entry.queue_name ?? entry.title)}
                       >
                         {entry.queue_name ?? entry.title}
                       </p>
-                      <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-meta">
                         {entry.position != null && (
                           <span>{t("queueTeamPosition", { position: entry.position })}</span>
                         )}
@@ -323,6 +333,7 @@ export function TeamQueueSearch({
                       canAdmin={canAdmin}
                       beingEvaluatedInAnotherRoom={blocksMove}
                       busy={busyEntryId === entry.entry_id}
+                      running={running}
                       onAction={(action, roomId) => void runAction(entry, action, roomId)}
                       t={t}
                     />
@@ -343,6 +354,7 @@ function TeamQueueActions({
   canAdmin,
   beingEvaluatedInAnotherRoom,
   busy,
+  running,
   onAction,
   t,
 }: {
@@ -351,6 +363,7 @@ function TeamQueueActions({
   canAdmin: boolean;
   beingEvaluatedInAnotherRoom: boolean;
   busy: boolean;
+  running: string | null;
   onAction: (
     action: "manual-call" | "move-top" | "move-end" | "disqualify",
     roomId?: number,
@@ -365,18 +378,14 @@ function TeamQueueActions({
   const showManualCall = canOperate && callableRoomIds != null;
   const canManualCall = showManualCall && callableRoomIds.size > 0;
   const canDisqualify = canAdmin && !["completed", "disqualified"].includes(entry.status);
-  const busyReason = t("queueActionBlockedBusy");
+  const blocked = (showMove && !canMove) || (showManualCall && !canManualCall);
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-(--space-related) sm:justify-end">
+    <div className="flex min-w-0 flex-wrap items-center gap-(--space-related) sm:justify-end">
       {showManualCall && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              disabled={busy || !canManualCall}
-              title={canManualCall ? t("queueManualAdd") : busyReason}
-            >
-              <DoorOpenIcon aria-hidden="true" className="size-3.5" />
+            <Button variant="outline" disabled={busy || !canManualCall}>
+              <UsersIcon aria-hidden="true" className="size-3.5" />
               {t("queueManualAdd")}
               <CaretDownIcon className="size-3.5" aria-hidden="true" />
             </Button>
@@ -388,14 +397,9 @@ function TeamQueueActions({
                 <DropdownMenuItem
                   key={room.id}
                   disabled={!callableRoomIds?.has(room.id)}
-                  title={
-                    callableRoomIds?.has(room.id)
-                      ? t("queueManualAddToRoom", { room: room.name })
-                      : busyReason
-                  }
                   onSelect={() => onAction("manual-call", room.id)}
                 >
-                  <DoorOpenIcon aria-hidden="true" className="size-4" />
+                  <UsersIcon aria-hidden="true" className="size-4" />
                   {room.name}
                 </DropdownMenuItem>
               ))}
@@ -407,21 +411,19 @@ function TeamQueueActions({
           <Button
             variant="ghost"
             disabled={busy || !canMove}
-            title={canMove ? t("queuePrioritize") : busyReason}
             onClick={() => onAction("move-top")}
-            loading={busy}
+            loading={busy && running === "move-top"}
           >
-            <ListBulletsIcon aria-hidden="true" className="size-3.5 rotate-180" />
+            <ArrowLineUpIcon aria-hidden="true" className="size-3.5" />
             {t("queuePrioritize")}
           </Button>
           <Button
             variant="ghost"
             disabled={busy || !canMove}
-            title={canMove ? t("queueMoveToEnd") : busyReason}
             onClick={() => onAction("move-end")}
-            loading={busy}
+            loading={busy && running === "move-end"}
           >
-            <ListBulletsIcon aria-hidden="true" className="size-3.5" />
+            <ArrowLineDownIcon aria-hidden="true" className="size-3.5" />
             {t("queueMoveToEnd")}
           </Button>
         </>
@@ -430,13 +432,17 @@ function TeamQueueActions({
         <Button
           variant="ghost"
           disabled={busy}
-          className="text-destructive hover:text-destructive"
           onClick={() => onAction("disqualify")}
-          loading={busy}
+          loading={busy && running === "disqualify"}
         >
           <ProhibitIcon aria-hidden="true" className="size-3.5" />
           {t("queueDisqualify")}
         </Button>
+      )}
+      {blocked && (
+        <p className="basis-full type-meta text-pretty sm:text-right">
+          {t("queueActionBlockedBusy")}
+        </p>
       )}
     </div>
   );

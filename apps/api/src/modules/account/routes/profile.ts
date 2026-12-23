@@ -1015,8 +1015,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "highest-visible role also shown elsewhere; `roles` is that user's complete " +
           "assigned-role set (H8) for a secondary role list — system:superadmin is stripped " +
           "out of it unless the viewer holds PERMISSIONS_MANAGE (irrelevant to an ordinary " +
-          "USERS_READ viewer, and never advertised to them). `isSponsorRep` identifies whether " +
-          "the sponsor-only meal-plan section applies to this user.",
+          "USERS_READ viewer, and never advertised to them). `isSponsorRep` tells whether " +
+          "this user represents a company.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: userResponseSchema.extend({

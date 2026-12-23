@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { useMemo } from "react";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { api } from "@/lib/api";
 import type { Challenge } from "@/lib/challenges";
@@ -12,7 +13,7 @@ import { useCan } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import type { SponsorPage } from "@/lib/sponsor-page";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
-import { companyTalks } from "@/lib/sponsor-talks";
+import { companyTalks, hoursToGive } from "@/lib/sponsor-talks";
 
 export interface MerchRow {
   id: number;
@@ -51,17 +52,21 @@ export function useCompanyMerch(enterpriseId: number) {
 }
 
 export function useCompanyTalks(enterpriseId: number) {
-  return useLiveQuery(
+  const query = useLiveQuery(
     async () => {
       const workspace = await sponsorSlotsApi.workspaceOf(enterpriseId);
       const talks = companyTalks(workspace);
-      const bookable = workspace.claimsLeft > 0 && workspace.slots.some((slot) => !slot.claimedBy);
-      return talks.length > 0 || bookable ? [talks] : [];
+      const { slots, claimsLeft } = workspace;
+      const bookable = hoursToGive(slots, enterpriseId, claimsLeft > 0).length > 0;
+      return talks.length > 0 || bookable ? [{ talks, bookable }] : [];
     },
     REALTIME_SCOPES.PUBLIC_CONTENT,
     [EVENTS.DATA_CHANGED],
     { resourceKey: ["enterprise", enterpriseId, "talks"] },
   );
+  // A draft takes no hour, so only the companies' own stream announces it.
+  useLiveReload(sponsorsScope, [EVENTS.DOMAIN_CHANGED], () => query.refetch("sse"));
+  return query;
 }
 
 /** H71, H73 */
@@ -100,7 +105,8 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
     return companyPending({
       challenges: challenges.data,
       canPublish: canManage,
-      talks: talks.data[0] ?? null,
+      talks: talks.data[0]?.talks ?? null,
+      hourToGive: talks.data[0]?.bookable ?? false,
       merchCount: merch.data.length,
       helper: published === null ? null : { published },
       dueDate: deadlines.data,

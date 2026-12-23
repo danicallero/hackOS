@@ -4,10 +4,13 @@ import { useId, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useEventTimeZone, useEventZoneHint } from "@/lib/event-time";
+import { useEventTimeZone } from "@/lib/event-time";
 import type { AvailabilityInterval } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 
@@ -24,6 +27,7 @@ export function IntervalDialog({
   onClose,
   onSave,
   onRemove,
+  removeLabel,
 }: {
   title: string;
   submitLabel: string;
@@ -36,11 +40,11 @@ export function IntervalDialog({
   onClose: () => void;
   onSave: (interval: AvailabilityInterval) => void;
   onRemove?: () => void;
+  removeLabel: string;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const zone = useEventTimeZone();
-  const zoneHint = useEventZoneHint(language);
   const [from, setFrom] = useState(() =>
     instantToWallClock(initial?.startsAt ?? "", zone).slice(0, 16),
   );
@@ -63,13 +67,29 @@ export function IntervalDialog({
   return (
     <Modal
       open
-      size="sm"
+      pending={pending}
       onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+        if (!open) onClose();
       }}
       title={title}
+      footer={
+        <>
+          {onRemove ? (
+            <Button variant="outline" onClick={onRemove} disabled={pending}>
+              {removeLabel}
+            </Button>
+          ) : null}
+          <Button variant="outline" onClick={onClose} disabled={pending}>
+            {t("cancel")}
+          </Button>
+          <SubmitButton form={id} pending={pending}>
+            {submitLabel}
+          </SubmitButton>
+        </>
+      }
     >
       <form
+        id={id}
         className="space-y-4"
         noValidate
         onSubmit={(event) => {
@@ -82,9 +102,12 @@ export function IntervalDialog({
       >
         <fieldset disabled={pending} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor={`${id}-from`}>{t("helpDeskFrom")}</Label>
+            <Label htmlFor={`${id}-from`} required>
+              {t("helpDeskFrom")}
+            </Label>
             <DateTimeInput
               id={`${id}-from`}
+              aria-required
               type="datetime-local"
               value={from}
               onChange={setFrom}
@@ -92,45 +115,27 @@ export function IntervalDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor={`${id}-to`}>{t("helpDeskTo")}</Label>
+            <Label htmlFor={`${id}-to`} required>
+              {t("helpDeskTo")}
+            </Label>
             <DateTimeInput
               id={`${id}-to`}
+              aria-required
               type="datetime-local"
               value={to}
               onChange={setTo}
               aria-describedby={`${id}-status`}
             />
           </div>
-          <p
-            id={`${id}-status`}
-            role={message ? "alert" : undefined}
-            className={message ? "text-destructive text-sm" : "text-muted-foreground text-sm"}
-          >
-            {message ?? [note, zoneHint].filter(Boolean).join(", ")}
-          </p>
+          {message ? (
+            <FieldError id={`${id}-status`}>{message}</FieldError>
+          ) : (
+            <Hint id={`${id}-status`}>{note}</Hint>
+          )}
         </fieldset>
         {error ? (
           <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />
         ) : null}
-        <div className="flex justify-end gap-2">
-          {onRemove ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive mr-auto"
-              onClick={onRemove}
-              disabled={pending}
-            >
-              {t("remove")}
-            </Button>
-          ) : null}
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            {t("cancel")}
-          </Button>
-          <Button type="submit" loading={pending} disabled={!!message && !!startsAt && !!endsAt}>
-            {submitLabel}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

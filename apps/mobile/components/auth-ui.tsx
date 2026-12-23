@@ -492,18 +492,27 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
       accessibilityRole="alert"
       testID={testID}
       style={{
-        backgroundColor: ink.scheme ? ink.card : colors.destructiveSurface,
+        alignItems: "center",
+        backgroundColor: ink.scheme ? ink.card : colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.container,
+        flexDirection: "row",
+        gap: 8,
         padding: 12,
       }}
     >
+      <SymbolView
+        name="exclamationmark.circle.fill"
+        size={14}
+        tintColor={ink.scheme ? colors.onBackdropDestructive : colors.destructive}
+        accessible={false}
+      />
       <Text
         selectable
         style={{
-          color: ink.scheme ? colors.onBackdropDestructive : colors.onDestructiveSurface,
+          color: ink.scheme ? colors.onBackdropDestructive : colors.label,
+          flex: 1,
           fontSize: type.compact.fontSize,
-          textAlign: "center",
         }}
       >
         {message}

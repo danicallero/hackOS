@@ -6,6 +6,7 @@ import { queueRoomFixtureMarkers } from "./broadcast.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
+import { queuePositionsSql } from "./positions.js";
 import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
 
@@ -79,63 +80,43 @@ async function roomQueueLabels(roomIds: number[]) {
   return labels;
 }
 
-type WaitingQueueEntry = QueueEntryRow & { queued_challenge_ids: number[] } & Record<
-    string,
-    unknown
-  >;
+type RankedQueueEntry = Omit<QueueEntryRow, "position"> & {
+  position: number;
+  call_rank: number | null;
+  queued_challenge_ids: number[];
+} & Record<string, unknown>;
 
 /**
- * H46 "call once": a repo queued for several of the group's challenges is ONE line item at
- * its best position. Deduped at read time only; `queue_entries` keeps one row per
- * (challenge, repo).
+ * H41, H46: the called teams and the queue behind them, one line per team, numbered once for every
+ * room that serves the group.
  */
-async function waitingQueueViews(challengeSets: number[][]) {
-  const result: WaitingQueueEntry[][] = challengeSets.map(() => []);
-  const keys: number[] = [];
-  const ids: number[] = [];
-  challengeSets.forEach((set, key) => {
-    for (const id of set) {
-      keys.push(key);
-      ids.push(id);
-    }
-  });
-  if (ids.length === 0) return result;
-  const { rows } = await pool.query(
-    `WITH sets AS (
-       SELECT k, challenge_id FROM unnest($1::int[], $2::int[]) AS t(k, challenge_id)
-     )
-     SELECT * FROM (
-       SELECT DISTINCT ON (s.k, qe.repo_id) s.k AS set_key, ${QUEUE_ENTRY_SELECT},
-              (SELECT COALESCE(jsonb_agg(DISTINCT o.challenge_id), '[]'::jsonb)
-                 FROM queue_entries o
-                 JOIN sets so ON so.k = s.k AND so.challenge_id = o.challenge_id
-                WHERE o.repo_id = qe.repo_id
-                  AND o.status = 'waiting') AS queued_challenge_ids
-         FROM sets s
-         JOIN queue_entries qe ON qe.challenge_id = s.challenge_id AND qe.status = 'waiting'
-         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
-        WHERE
-          -- H46 "call once", the same filter callNextForRoom applies.
-          NOT EXISTS (
-            SELECT 1 FROM queue_entries sib
-              JOIN sets ss ON ss.k = s.k AND ss.challenge_id = sib.challenge_id
-             WHERE sib.repo_id = qe.repo_id
-               AND sib.id <> qe.id
-               AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
-          )
-        ORDER BY s.k, qe.repo_id, qe.position ASC NULLS LAST, qe.id ASC
-     ) merged
-      ORDER BY merged.set_key, merged.position ASC NULLS LAST, merged.id ASC`,
-    [keys, ids],
+async function queueViewsByGroup(queueGroupIds: number[]) {
+  const { rows } = await pool.query<RankedQueueEntry & { set_key: number }>(
+    `SELECT p.queue_group_id AS set_key, ${QUEUE_ENTRY_SELECT},
+            p.position AS position, p.call_rank,
+            (SELECT COALESCE(jsonb_agg(DISTINCT o.challenge_id), '[]'::jsonb)
+               FROM queue_entries o
+               JOIN queue_group_challenges og ON og.challenge_id = o.challenge_id
+              WHERE og.queue_group_id = p.queue_group_id
+                AND o.repo_id = qe.repo_id
+                AND o.status = 'waiting') AS queued_challenge_ids
+       FROM (${queuePositionsSql("$1::int[]")}) p
+       JOIN queue_entries qe ON qe.id = p.entry_id
+       JOIN repos r ON r.id = qe.repo_id
+      WHERE p.is_test_account = false
+      ORDER BY p.queue_group_id, p.position`,
+    [queueGroupIds],
   );
-  // Rows are the deduped waiting set in queue order, so the index is the displayed rank
-  // (ordering.ts).
-  for (const { set_key, ...row } of rows) {
-    const bucket = result[Number(set_key)] ?? [];
-    bucket.push({ ...row, position: bucket.length + 1 });
-  }
-  return result;
+  return groupBy(
+    rows,
+    (row) => row.set_key,
+    ({ set_key: _group, ...row }) => row,
+  );
 }
+
+/** The first number after the called teams: where a queued team can be moved to at the earliest. */
+const firstWaitingPosition = (entries: { status: string }[]) =>
+  entries.filter((entry) => entry.status === "called").length + 1;
 
 /**
  * H46: the queue-keyed read, needed because `roomView` cannot show a queue no room serves
@@ -171,15 +152,16 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
   );
   const challengeIds = challenges.map((c: { id: number }) => Number(c.id));
   if (challengeIds.length === 0) {
-    return { group, challenges, entries: [] };
+    return { group, challenges, firstWaitingPosition: 1, entries: [] };
   }
 
   // One line per team, taking the entry furthest along so a team in a room never shows as
   // waiting.
   const { rows: entries } = await pool.query(
-    `SELECT * FROM (
+    `WITH positions AS MATERIALIZED (${queuePositionsSql("ARRAY[$3::int]")})
+     SELECT * FROM (
        SELECT DISTINCT ON (qe.repo_id)
-              qe.id, qe.repo_id, qe.challenge_id, qe.status, qe.position,
+              qe.id, qe.repo_id, qe.challenge_id, qe.status, p.position,
               qe.called_at, qe.assigned_room_id,
               r.name AS repo_name,
               rm.name AS room_name, rm.name_i18n AS room_name_i18n,
@@ -198,12 +180,13 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
          JOIN queue_groups qg ON qg.id = qgc.queue_group_id
          LEFT JOIN rooms rm ON rm.id = qe.assigned_room_id
          LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
+         LEFT JOIN positions p ON p.entry_id = qe.id
         WHERE qe.challenge_id = ANY($1)
           AND qe.status NOT IN ('cancelled', 'disqualified')
         ORDER BY qe.repo_id,
                  CASE qe.status
                    WHEN 'presenting' THEN 0 WHEN 'in_room' THEN 1 WHEN 'called' THEN 2
-                   WHEN 'waiting' THEN 3 ELSE 4 END,
+                   WHEN 'completed' THEN 3 ELSE 4 END,
                  qe.position ASC NULLS LAST, qe.id ASC
      ) merged
       ORDER BY CASE merged.status
@@ -213,16 +196,7 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
     [challengeIds, fixtureMarker, queueGroupId],
   );
 
-  // `entries` is ordered active first, then waiting by position, so a running count is the
-  // rank (ordering.ts).
-  let waitingRank = 0;
-  const ranked = entries.map((entry) => {
-    if (entry.status !== "waiting") return { ...entry, position: null };
-    waitingRank += 1;
-    return { ...entry, position: waitingRank };
-  });
-
-  return { group, challenges, entries: ranked };
+  return { group, challenges, firstWaitingPosition: firstWaitingPosition(entries), entries };
 }
 
 /** H40 */
@@ -281,19 +255,15 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
   return view;
 }
 
-function groupByRoom<Row, Value>(
-  rows: Row[],
-  roomId: (row: Row) => unknown,
-  value: (row: Row) => Value,
-) {
-  const byRoom = new Map<number, Value[]>();
+function groupBy<Row, Value>(rows: Row[], key: (row: Row) => unknown, value: (row: Row) => Value) {
+  const byKey = new Map<number, Value[]>();
   for (const row of rows) {
-    const id = Number(roomId(row));
-    const list = byRoom.get(id) ?? [];
+    const id = Number(key(row));
+    const list = byKey.get(id) ?? [];
     list.push(value(row));
-    byRoom.set(id, list);
+    byKey.set(id, list);
   }
-  return byRoom;
+  return byKey;
 }
 
 async function roomStates(roomIds: number[]) {
@@ -334,73 +304,33 @@ async function activeEntryByRoom(roomIds: number[]) {
   );
 }
 
-async function calledEntriesByRoom(roomIds: number[]) {
-  const { rows } = await pool.query(
-    `SELECT ${QUEUE_ENTRY_SELECT}
-       FROM queue_entries qe
-       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
-       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
-       JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
-       JOIN room_queue_groups rqg
-         ON rqg.room_id = qe.assigned_room_id
-        AND rqg.queue_group_id = qgc.queue_group_id
-      WHERE qe.assigned_room_id = ANY($1::int[]) AND qe.status = 'called'
-      ORDER BY qe.called_at ASC NULLS LAST, qe.id ASC`,
+async function queueByRoom(roomIds: number[]) {
+  const { rows } = await pool.query<{ room_id: number; queue_group_id: number }>(
+    `SELECT room_id, queue_group_id FROM room_queue_groups WHERE room_id = ANY($1::int[])`,
     [roomIds],
   );
-  // `called` teams are past the waiting room: never show their stored ordering value.
-  return groupByRoom(
-    rows,
-    (row) => row.assigned_room_id,
-    (row) => ({ ...row, position: null }),
+  const entriesByGroup =
+    rows.length > 0
+      ? await queueViewsByGroup([...new Set(rows.map((row) => Number(row.queue_group_id)))])
+      : new Map<number, RankedQueueEntry[]>();
+  const waiting = await withEtaMinutes(
+    [...entriesByGroup.values()].flat().filter((entry) => entry.status === "waiting"),
   );
-}
-
-async function roomChallengeIds(roomIds: number[]) {
-  const { rows } = await pool.query(
-    `SELECT rqg.room_id, qgc.challenge_id
-       FROM room_queue_groups rqg
-       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-       JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = false
-      WHERE rqg.room_id = ANY($1::int[])
-      ORDER BY rqg.room_id, qgc.challenge_id ASC`,
-    [roomIds],
-  );
-  return groupByRoom(
-    rows,
-    (row) => row.room_id,
-    (row) => Number(row.challenge_id),
-  );
-}
-
-async function waitingQueueByRoom(roomIds: number[], challengeIdsByRoom: Map<number, number[]>) {
-  const setIndexByKey = new Map<string, number>();
-  const challengeSets: number[][] = [];
-  const setIndexByRoom = new Map<number, number>();
-  for (const roomId of roomIds) {
-    const set = challengeIdsByRoom.get(roomId) ?? [];
-    if (set.length === 0) continue;
-    const key = set.join(",");
-    let index = setIndexByKey.get(key);
-    if (index === undefined) {
-      index = challengeSets.length;
-      setIndexByKey.set(key, index);
-      challengeSets.push(set);
-    }
-    setIndexByRoom.set(roomId, index);
-  }
-  const waitingSets = await waitingQueueViews(challengeSets);
-  const withEta = await withEtaMinutes(waitingSets.flat());
-  const etaBySet = new Map<number, typeof withEta>();
-  let offset = 0;
-  waitingSets.forEach((set, index) => {
-    etaBySet.set(index, withEta.slice(offset, offset + set.length));
-    offset += set.length;
-  });
-  return new Map<number, typeof withEta>(
-    roomIds.map((roomId) => {
-      const index = setIndexByRoom.get(roomId);
-      return [roomId, index === undefined ? [] : (etaBySet.get(index) ?? [])];
+  const etaById = new Map(waiting.map((entry) => [entry.id, entry]));
+  return new Map(
+    rows.map((row) => {
+      const roomId = Number(row.room_id);
+      const entries = entriesByGroup.get(Number(row.queue_group_id)) ?? [];
+      return [
+        roomId,
+        {
+          called: entries.filter(
+            (entry) => entry.status === "called" && Number(entry.assigned_room_id) === roomId,
+          ),
+          next: entries.flatMap((entry) => etaById.get(entry.id) ?? []),
+          firstWaitingPosition: firstWaitingPosition(entries),
+        },
+      ] as const;
     }),
   );
 }
@@ -421,19 +351,17 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
 
   const stateByRoom = await roomStates(present);
   const activeByRoom = await activeEntryByRoom(present);
-  const calledByRoom = await calledEntriesByRoom(present);
-  const challengeIdsByRoom = await roomChallengeIds(present);
 
   // H29, H41, H46
   const labelByRoom = await roomQueueLabels(present);
-  const nextByRoom = await waitingQueueByRoom(present, challengeIdsByRoom);
+  const queues = await queueByRoom(present);
 
   // H30, #203: explains why a waiting team was not called into this room, without mutating.
   const skipsByRoom = opts.includeCrossRoomSkips
     ? await crossRoomSkipReasons(
         present.map((roomId) => ({
           roomId,
-          entries: nextByRoom.get(roomId) ?? [],
+          entries: queues.get(roomId)?.next ?? [],
         })),
       )
     : new Map<number, CrossRoomSkip[]>();
@@ -443,13 +371,14 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
     state: (stateByRoom.get(roomId) ?? undefined) as { is_paused?: boolean } | undefined,
     challenge: labelByRoom.get(roomId) ?? null,
     active: activeByRoom.get(roomId) ?? null,
-    called: calledByRoom.get(roomId) ?? [],
-    next: nextByRoom.get(roomId) ?? [],
+    called: queues.get(roomId)?.called ?? [],
+    next: queues.get(roomId)?.next ?? [],
+    firstWaitingPosition: queues.get(roomId)?.firstWaitingPosition ?? 1,
     crossRoomSkips: skipsByRoom.get(roomId) ?? [],
   }));
 }
 
-type WaitingRow = { id: number; repo_id: number; challenge_id: number; position: number | null };
+type WaitingRow = { id: number; repo_id: number; challenge_id: number; position: number };
 
 export type CrossRoomSkip =
   | {
@@ -707,8 +636,8 @@ export async function minutesPerSlotByChallenge(
   return new Map(rows.map((row) => [Number(row.challenge_id), Number(row.minutes_per_slot)]));
 }
 
-/** H38 */
-async function withEtaMinutes<T extends { challenge_id: number; position: number | null }>(
+/** H38: the time until the team is called, so it counts the teams still to be called before it. */
+async function withEtaMinutes<T extends { challenge_id: number; call_rank: number | null }>(
   entries: T[],
 ): Promise<(T & { eta_minutes: number | null })[]> {
   const perSlotByChallengeId = await minutesPerSlotByChallenge([
@@ -717,8 +646,8 @@ async function withEtaMinutes<T extends { challenge_id: number; position: number
   return entries.map((entry) => ({
     ...entry,
     eta_minutes:
-      entry.position != null
-        ? Math.round(entry.position * perSlotByChallengeId.get(entry.challenge_id)!)
+      entry.call_rank != null
+        ? Math.round(entry.call_rank * perSlotByChallengeId.get(entry.challenge_id)!)
         : null,
   }));
 }
@@ -878,48 +807,10 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
         ORDER BY qe.repo_id, qgc.queue_group_id,
                  CASE qe.status
                    WHEN 'presenting' THEN 0 WHEN 'in_room' THEN 1 WHEN 'called' THEN 2
-                   WHEN 'waiting' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END,
+                   WHEN 'completed' THEN 3 WHEN 'waiting' THEN 4 ELSE 5 END,
                  qe.position ASC NULLS LAST, qe.id ASC
-     ), waiting_order AS (
-       SELECT qe.id, qe.repo_id, qe.position,
-              qgc.queue_group_id AS queue_key,
-              ROW_NUMBER() OVER (
-                PARTITION BY qgc.queue_group_id, qe.repo_id
-                ORDER BY qe.position ASC, qe.id ASC
-              ) AS repo_occurrence
-         FROM queue_entries qe
-         JOIN repos repo ON repo.id = qe.repo_id
-         JOIN challenges challenge ON challenge.id = qe.challenge_id
-         JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
-         JOIN visible_queue_groups vq ON vq.queue_group_id = qgc.queue_group_id
-         CROSS JOIN viewer v
-        WHERE qe.status = 'waiting'
-          AND repo.is_test_account = v.is_test_account
-          AND challenge.is_test_account = v.is_test_account
-          AND qgc.queue_group_id IN (
-            SELECT DISTINCT queue_key FROM my_entries
-          )
-          -- H38/H46: a sibling already called or judged consumes this team's
-          -- shared-queue turn, just as in waitingQueueView/callNextForRoom.
-          AND NOT EXISTS (
-            SELECT 1 FROM queue_entries sibling
-            JOIN queue_group_challenges sibling_group
-              ON sibling_group.challenge_id = sibling.challenge_id
-             AND sibling_group.queue_group_id = qgc.queue_group_id
-            WHERE sibling.repo_id = qe.repo_id
-              AND sibling.id <> qe.id
-              AND sibling.status IN ('called', 'in_room', 'presenting', 'completed')
-          )
-     ), waiting_ranks AS (
-       SELECT id,
-              CASE WHEN position IS NULL THEN 1
-                   ELSE SUM((repo_occurrence = 1)::int) OVER (
-                     PARTITION BY queue_key
-                     ORDER BY position ASC, id ASC
-                     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-                   ) + CASE WHEN repo_occurrence = 1 THEN 0 ELSE 1 END
-              END::int AS queue_rank
-         FROM waiting_order
+     ), positions AS (
+       ${queuePositionsSql("SELECT queue_key FROM my_entries")}
      ), queue_pace AS (
        SELECT mine.challenge_id, pace.minutes_per_slot
          FROM (SELECT DISTINCT challenge_id FROM my_entries) mine
@@ -929,9 +820,9 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
      SELECT qe.*, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title, r.name AS repo_name,
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
             ar.name_i18n AS called_room_name_i18n, ar.location_i18n AS called_room_location_i18n,
-            wr.queue_rank,
+            p.position AS queue_position, p.call_rank,
             -- #966 Live Activity progress: every team in this queue (group),
-            -- judged or still to go, counted like queue_rank (one per repo).
+            -- judged or still to go, counted like queue_position (one per repo).
             CASE WHEN qe.status = 'waiting' THEN (
               SELECT COUNT(DISTINCT t.repo_id)
                 FROM queue_entries t
@@ -982,7 +873,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
        AND called_rqg.queue_group_id = qgc_label.queue_group_id
       LEFT JOIN visible_rooms called_vr ON called_vr.room_id = called_rqg.room_id
       LEFT JOIN rooms ar ON ar.id = called_vr.room_id
-      LEFT JOIN waiting_ranks wr ON wr.id = qe.id
+      LEFT JOIN positions p ON p.entry_id = qe.id
       LEFT JOIN queue_pace qp ON qp.challenge_id = qe.challenge_id
       WHERE qe.status NOT IN ('cancelled', 'disqualified')
         AND c.is_test_account = v.is_test_account
@@ -1001,7 +892,8 @@ type QueueStatusSqlRow = {
   repo_id: number;
   repo_name: string;
   status: string;
-  position: number | null;
+  queue_position: number | null;
+  call_rank: number | null;
   called_at: string | null;
   called_room_id: number | null;
   called_room_name: string | null;
@@ -1009,20 +901,12 @@ type QueueStatusSqlRow = {
   called_room_location: string | null;
   called_room_location_i18n: I18nText | null;
   possible_rooms: QueueRoom[];
-  queue_rank: number | null;
   queue_total: number | null;
   called_ahead: number | null;
   minutes_per_slot: string | number;
 };
 
 function queueStatusRow(e: QueueStatusSqlRow) {
-  let position: number | null = null;
-  let etaMinutes: number | null = null;
-  if (e.status === "waiting") {
-    const rank = Number(e.queue_rank);
-    position = rank;
-    etaMinutes = Math.round(rank * Number(e.minutes_per_slot));
-  }
   return {
     entryId: e.id,
     challengeId: e.challenge_id,
@@ -1030,8 +914,8 @@ function queueStatusRow(e: QueueStatusSqlRow) {
     repoId: e.repo_id,
     repoName: e.repo_name,
     status: e.status,
-    position,
-    etaMinutes,
+    position: e.queue_position,
+    etaMinutes: e.call_rank == null ? null : Math.round(e.call_rank * Number(e.minutes_per_slot)),
     // #966
     queueTotal: e.status === "waiting" ? e.queue_total : null,
     // #966
@@ -1333,6 +1217,13 @@ function paceFigures(input: {
 export async function repoChallenges(repoId: number) {
   const { rows } = await pool.query(
     `WITH repo_members AS (${REPO_MEMBER_RELATION_SQL}),
+     positions AS (
+       SELECT ranked.*
+         FROM (${queuePositionsSql(`SELECT own.queue_group_id FROM queue_entries mine
+                 JOIN queue_group_challenges own ON own.challenge_id = mine.challenge_id
+                WHERE mine.repo_id = $1`)}) ranked
+        WHERE ranked.repo_id = $1
+     ),
      -- H30
      member_repos AS (
        SELECT DISTINCT active.repo_id
@@ -1343,24 +1234,8 @@ export async function repoChallenges(repoId: number) {
        SELECT $1::int
      )
      SELECT qe.id AS entry_id, qe.repo_id, qe.challenge_id AS id, c.title, qe.status,
-            CASE WHEN qe.status = 'waiting' THEN (
-              -- The same "teams ahead" rank as ordering.ts.
-              SELECT COUNT(*)::int
-                FROM queue_entries oe
-                JOIN queue_group_challenges oqgc ON oqgc.challenge_id = oe.challenge_id
-               WHERE oqgc.queue_group_id = qgc.queue_group_id
-                 AND oe.status = 'waiting'
-                 AND (oe.position, oe.id) <= (qe.position, qe.id)
-                 AND NOT EXISTS (
-                   SELECT 1
-                     FROM queue_entries earlier
-                     JOIN queue_group_challenges eqgc ON eqgc.challenge_id = earlier.challenge_id
-                    WHERE eqgc.queue_group_id = oqgc.queue_group_id
-                      AND earlier.repo_id = oe.repo_id
-                      AND earlier.status = 'waiting'
-                      AND (earlier.position, earlier.id) < (oe.position, oe.id)
-                 )
-            ) ELSE NULL END AS position,
+            CASE WHEN qe.status IN ('waiting', 'called') THEN p.position END AS position,
+            CASE WHEN qe.status = 'waiting' THEN p.call_rank END AS call_rank,
             qe.called_at, qe.call_count,
             qgc.queue_group_id, qg.display_name AS queue_name,
             qe.assigned_room_id AS room_id, r.name AS room_name, r.name_i18n AS room_name_i18n,
@@ -1383,6 +1258,7 @@ export async function repoChallenges(repoId: number) {
        LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
        CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) pace
        LEFT JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+       LEFT JOIN positions p ON p.queue_group_id = qgc.queue_group_id
        LEFT JOIN rooms r ON r.id = qe.assigned_room_id
        LEFT JOIN project_eligibility prs ON prs.repo_id = qe.repo_id
        -- H30/#931: where a member of this team is occupied elsewhere, using
@@ -1408,6 +1284,7 @@ export async function repoChallenges(repoId: number) {
   return rows.map(
     ({
       minutes_per_slot,
+      call_rank,
       ...row
     }: {
       entry_id: number;
@@ -1418,13 +1295,11 @@ export async function repoChallenges(repoId: number) {
       position: number | null;
       called_at: string | null;
       call_count: number;
+      call_rank: number | null;
       minutes_per_slot: string;
     }) => ({
       ...row,
-      eta_minutes:
-        row.status === "waiting" && row.position != null
-          ? Math.round(Number(row.position) * Number(minutes_per_slot))
-          : null,
+      eta_minutes: call_rank == null ? null : Math.round(call_rank * Number(minutes_per_slot)),
     }),
   );
 }

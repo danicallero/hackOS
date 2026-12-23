@@ -2,7 +2,7 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
@@ -111,11 +111,13 @@ export function VersionHistory({
   onRestored: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
+  // The button is on the challenge's first tab; most visits never open it.
+  const [opened, setOpened] = useState(false);
   const { data, error, refetch } = useLiveQuery(
     () => api.get<{ versions: Version[] }>(`/api/challenges/${challengeId}/versions`),
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["challenge", challengeId, "versions"] },
+    { resourceKey: ["challenge", challengeId, "versions"], enabled: opened },
   );
   const entries = useMemo<VersionHistoryEntry[] | null>(() => {
     if (!data) return null;
@@ -161,12 +163,12 @@ export function VersionHistory({
       entries={entries}
       loading={entries === null && !error}
       error={error}
-      onRetry={() => void refetch()}
+      onRetry={() => refetch()}
       description={t("restoreChallengeVersionDesc")}
       restoreWarning={t("restoreChallengeUnsavedDesc")}
       recordName={challengeName}
       trigger={
-        <IconButton label={t("versionHistory")} variant="outline">
+        <IconButton label={t("versionHistory")} variant="outline" onClick={() => setOpened(true)}>
           <ClockCounterClockwiseIcon aria-hidden="true" />
         </IconButton>
       }

@@ -36,7 +36,7 @@ export function SaveStatus({
       role="status"
       aria-live="polite"
       className={cn(
-        "inline-flex min-h-4 items-center gap-(--space-related) text-xs font-medium",
+        "inline-flex min-h-4 items-center gap-(--space-related) type-label",
         state === "error" ? "text-destructive" : "text-muted-foreground",
         className,
       )}

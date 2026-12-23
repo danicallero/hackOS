@@ -120,7 +120,6 @@ export function CateringRsvpForm({
 
   // The guided step finishes only once every open activity has an answer ("not sure" is one).
   const complete = items.every((item) => item.locked || draft[item.activityId].answer !== null);
-  // Leaving through a progress marker submits too: an incomplete answer set stays, marked.
   const [missing, setMissing] = useState(false);
   const list = useRef<HTMLDivElement>(null);
 
@@ -159,11 +158,11 @@ export function CateringRsvpForm({
   }
 
   const rows = (
-    <div ref={list} className="divide-y divide-border/60">
+    <div ref={list} className="divide-y divide-border">
       {byDay(items, language).map(({ day, label, items: dayItems }) => (
         <section key={day} className="py-3 first:pt-1 last:pb-1">
           <h3 className="type-label text-muted-foreground first-letter:uppercase">{label}</h3>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {dayItems.map((item) => (
               <RsvpRow
                 key={item.activityId}
@@ -184,23 +183,21 @@ export function CateringRsvpForm({
       <form id={id} className="min-w-0 space-y-3" onSubmit={onSubmit} noValidate>
         {saveError && <ContextualError message={saveError} />}
         <JourneyCard className="py-2">{rows}</JourneyCard>
-        <JourneyDock
-          pending={pending}
-          primary={{ label: guided.submitLabel, form: id, disabled: !complete }}
-        />
+        <JourneyDock pending={pending} primary={{ label: guided.submitLabel, form: id }} />
       </form>
     );
 
   return (
     <form id={id} className="min-w-0" onSubmit={onSubmit} noValidate>
       <div className="space-y-(--space-within-section)">
-        {saveError && <ContextualError message={saveError} />}
+        {saveError && !footer && <ContextualError message={saveError} />}
         {rows}
       </div>
       {footer && (
         <ContextualSaveBar
           dirty={changed}
           pending={pending}
+          error={saveError}
           onDiscard={() => {
             setSaveError(null);
             setDraft(draftFromItems(items));
@@ -239,6 +236,7 @@ function RsvpRow({
   const { t, language } = useLocale();
   const [described, setDescribed] = useState(false);
   const descriptionId = useId();
+  const errorId = useId();
   const answers: RsvpAnswer[] = ["yes", "no", "unsure"];
   const labels: Record<RsvpAnswer, string> = {
     yes: t("rsvpYes"),
@@ -259,8 +257,8 @@ function RsvpRow({
       {item.description && (
         <>
           <DisclosureButton open={described} controls={descriptionId} onOpenChange={setDescribed}>
-            {t("rsvpDescription")}
-            <span className="sr-only">{item.name}</span>
+            {t("rsvpReadDescription")}
+            <span className="sr-only">: {item.name}</span>
           </DisclosureButton>
           {described && (
             <div id={descriptionId}>
@@ -274,7 +272,9 @@ function RsvpRow({
       <div
         role="radiogroup"
         aria-label={item.name}
+        aria-required
         aria-invalid={missing || undefined}
+        aria-describedby={missing ? errorId : undefined}
         className="flex flex-wrap gap-2"
       >
         {answers.map((answer) => (
@@ -288,8 +288,8 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
-      {missing && <FieldError className="pb-0">{t("rsvpUnanswered")}</FieldError>}
-      <p className="text-muted-foreground text-xs">
+      {missing && <FieldError id={errorId}>{t("rsvpUnanswered")}</FieldError>}
+      <p className="type-meta">
         {item.locked
           ? t("rsvpClosed")
           : t("rsvpAnswerBy", { when: formatEventDate(item.closesAt, language, "dayMonthTime") })}
@@ -314,7 +314,7 @@ function Choice({
       type="button"
       role="radio"
       aria-checked={checked}
-      variant={checked ? "default" : "outline"}
+      variant="outline"
       disabled={disabled}
       onClick={onSelect}
     >

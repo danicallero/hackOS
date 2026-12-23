@@ -55,7 +55,7 @@ export function BackLink({
       title={targetLabel}
       className={cn(
         // docs/ui-standard.md §3: the parent's name is the arrow's label.
-        "button-interaction inline-flex size-control shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+        "button-interaction inline-flex size-control shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-outline",
         className,
       )}
     >

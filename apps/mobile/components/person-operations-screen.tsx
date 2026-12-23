@@ -863,6 +863,9 @@ export function PersonOperationsScreen({
     </PressableFeedback>
   ) : null;
 
+  // A failed read cannot tell a missing value from an unread one; the notice above says it failed.
+  const noValue = detailsError ? "" : t("accountNotSet");
+
   const presenceRegisterSection =
     canPresence && person.badgeId ? (
       <Section title={t("personPresenceTitle")}>
@@ -1099,14 +1102,14 @@ export function PersonOperationsScreen({
             <Section title={t("personPersonalData")}>
               <InfoRow
                 label={t("personDni")}
-                value={person.dni ?? ""}
+                value={person.dni || noValue}
                 loading={detailsPending && person.dni == null}
                 icon="person.text.rectangle"
               />
               <Separator />
               <InfoRow
                 label={t("personShirt")}
-                value={person.shirtSize ?? ""}
+                value={person.shirtSize || noValue}
                 loading={detailsPending && person.shirtSize == null}
                 icon="tshirt"
               />
