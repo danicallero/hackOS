@@ -66,6 +66,7 @@ import {
 import { PersonStatus, useCopyAndDelete, usePersonColumns } from "./people-demo";
 import { RecordSpecimen } from "./record-specimens";
 import { RequestHeader, RequestItem, RequestsDemo } from "./requests-demo";
+import { ROW_HOVER_RULE } from "./row-hover-rule";
 import {
   designSystemHref,
   SAMPLE_DOOR,
@@ -680,7 +681,7 @@ function PageRowVariants() {
   return (
     <div className="space-y-4">
       <MatrixRow label="href, status">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow
             href={designSystemHref("record")}
             title="Open Campus"
@@ -690,12 +691,12 @@ function PageRowVariants() {
         </div>
       </MatrixRow>
       <MatrixRow label="href={null}">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} title="LocalLens" trailing="12" />
         </div>
       </MatrixRow>
       <MatrixRow label="actions">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow
             href={null}
             title={t("designSystemSampleRoom")}
@@ -710,12 +711,12 @@ function PageRowVariants() {
         </div>
       </MatrixRow>
       <MatrixRow label="live">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} live title="GreenRoutes" subtitle={t("presentingNow")} />
         </div>
       </MatrixRow>
       <MatrixRow label="compact">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 border-y">
           <PageRow href={null} compact title="AquaSense" />
         </div>
       </MatrixRow>
@@ -727,7 +728,7 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
   const { t } = useLocale();
   const href = designSystemHref("record");
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 border-y">
       <PageRow
         href={linked ? href : null}
         title="Open Campus"
@@ -786,6 +787,7 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     requiredProp("RowList children", "ReactNode", "dsPropPageRowList"),
   ],
   guidelines: [
+    ROW_HOVER_RULE,
     {
       do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
       dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },

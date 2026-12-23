@@ -1,6 +1,50 @@
 @layer components {
-  /* The wash runs past the text while the label stays aligned with the section heading;
-     a foreground tint works on plain pages and tinted heroes alike. */
+  /* H72: the row owns its hover, pressed and focus, so they fill it from one end of its hairline to
+     the other. `row-target` is the control the whole row stands for; any other control in the row
+     sits above it and keeps its own click. */
+  .list-row {
+    position: relative;
+    isolation: isolate;
+    padding-inline: var(--row-inset);
+    transition: background-color var(--button-feedback-duration) var(--ease-out);
+  }
+
+  .row-target {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .row-target::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row-target:focus-visible::after {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .row-target:disabled {
+    cursor: not-allowed;
+  }
+
+  .list-row
+    :where(a, button, input, select, textarea, label, [tabindex]):not(.row-target, .row-target *) {
+    position: relative;
+    z-index: var(--z-raised);
+  }
+
+  @media (hover: hover) {
+    .list-row:has(.row-target:not(:disabled)):hover {
+      background-color: var(--row-hover);
+    }
+  }
+
+  .list-row:has(.row-target:not(:disabled):active) {
+    background-color: var(--row-pressed);
+  }
+
   .row-link {
     margin-inline: -0.625rem;
     padding-inline: 0.625rem;
@@ -211,7 +255,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .button,
-    .button-interaction {
+    .button-interaction,
+    .list-row {
       transition: none;
     }
   }
@@ -223,6 +268,7 @@
 
     .button:focus-visible,
     .button-interaction:focus-visible,
+    .row-target:focus-visible::after,
     .button[data-preview-state="focus"] {
       outline-color: Highlight;
     }

@@ -58,6 +58,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-row-hover: var(--row-hover);
+  --color-row-pressed: var(--row-pressed);
   --color-destructive: var(--destructive);
   --color-schedule-activity: var(--schedule-activity);
   --color-schedule-meal: var(--schedule-meal);

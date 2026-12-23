@@ -17,13 +17,18 @@ const open = async (page: Page, address: string) => {
   await page.evaluate(() => document.fonts.ready);
 };
 
-/** How far each fold's text starts from its block, and its chevron ends from the button's edge. */
+/**
+ * How far each fold's text starts from its block, and its chevron ends from the row's edge. A fold
+ * with a hover fills its row, so it sets everything in by the same amount.
+ */
 const foldEdges = (page: Page) =>
   page.locator("[data-example] button[aria-expanded]:visible").evaluateAll((buttons) =>
     buttons.map((button) => {
       const block = button.closest("[data-slot=collapsible], [data-slot=accordion-item]");
       const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode();
       if (!block || !text) return { start: 0, content: 0, end: 0, clearOfRing: true };
+      const row = button.closest("[data-slot=collapsible-row]");
+      const inset = row ? Number.parseFloat(getComputedStyle(row).paddingLeft) : 0;
       const range = document.createRange();
       const startOf = (node: Node) => {
         range.selectNodeContents(node);
@@ -33,14 +38,14 @@ const foldEdges = (page: Page) =>
       const content = block.querySelector(
         "[data-slot=collapsible-content] p, [data-slot=accordion-content] > div",
       );
-      const chevron = button.querySelector("svg")?.getBoundingClientRect();
-      const wide = button.matches("[data-slot=collapsible-trigger], [data-slot=accordion-trigger]");
+      const chevron = (row ?? button).querySelector(":scope > svg")?.getBoundingClientRect();
+      const wide = row !== null || button.matches("[data-slot=accordion-trigger]");
       const right = wide ? box.right : button.getBoundingClientRect().right;
       return {
-        start: Math.round((startOf(text) - box.left) * 10) / 10,
-        content: content ? Math.round((startOf(content) - box.left) * 10) / 10 : 0,
-        end: Math.round(((chevron?.right ?? right) - right) * 10) / 10,
-        clearOfRing: !wide || startOf(text) - button.getBoundingClientRect().left >= 4,
+        start: Math.round((startOf(text) - box.left - inset) * 10) / 10,
+        content: content ? Math.round((startOf(content) - box.left - inset) * 10) / 10 : 0,
+        end: Math.round(((chevron?.right ?? right) - right + inset) * 10) / 10,
+        clearOfRing: !wide || startOf(text) - (row ?? button).getBoundingClientRect().left >= 4,
       };
     }),
   );

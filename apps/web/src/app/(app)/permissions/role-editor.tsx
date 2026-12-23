@@ -431,10 +431,13 @@ function CapabilityGroup({
   const [open, setOpen] = useState(true);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="flex items-center gap-1">
-        <CollapsibleTrigger>{label}</CollapsibleTrigger>
-        <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
-      </div>
+      <CollapsibleTrigger
+        trailing={
+          <InfoHint label={t("capabilityStateInherit")}>{t("capabilityInheritRule")}</InfoHint>
+        }
+      >
+        {label}
+      </CollapsibleTrigger>
       <CollapsibleContent className="divide-border divide-y border-t border-border">
         {capabilities.map((cap) => {
           const state = caps[cap] ?? "inherit";
@@ -442,7 +445,7 @@ function CapabilityGroup({
           return (
             <div
               key={cap}
-              className="flex min-h-12 items-center justify-between gap-3 py-2 sm:flex-wrap"
+              className="list-row flex min-h-12 items-center justify-between gap-3 py-2 sm:flex-wrap"
             >
               <div className="min-w-0 flex-1 sm:basis-60">
                 <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>

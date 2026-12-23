@@ -64,7 +64,7 @@ export function BuilderList({ className, ...props }: React.ComponentProps<"div">
   return (
     <Surface
       padding="none"
-      className={cn("divide-border @container divide-y", className)}
+      className={cn("divide-border @container divide-y overflow-clip", className)}
       {...props}
     />
   );
@@ -97,8 +97,8 @@ export function BuilderRow({
   return (
     <div
       className={cn(
-        "flex min-h-14 items-center gap-1 rounded-surface px-(--inset-compact)",
-        open ? "bg-background sticky top-0 z-raised" : "hover:bg-row-hover",
+        "list-row flex min-h-14 items-center gap-1 px-(--inset-compact)",
+        open && "bg-background sticky top-0 z-raised",
       )}
     >
       {dragHandle}
@@ -113,7 +113,7 @@ export function BuilderRow({
           aria-label={`${t("edit")}: ${title}`}
           disabled={disabled}
           onClick={onToggle}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-control py-2 text-left"
+          className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left"
         >
           <span className="shrink-0">{icon}</span>
           <span className="min-w-0">

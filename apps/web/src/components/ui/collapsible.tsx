@@ -3,6 +3,7 @@
 import type * as React from "react"
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
+import { cn } from "@/lib/utils"
 
 function Collapsible({
   ...props
@@ -11,32 +12,49 @@ function Collapsible({
 }
 
 /**
- * H72: draws the heading itself, so its text and chevron always meet the edges of what it folds.
- * The hover wash runs past them instead of pushing them in.
+ * H72: draws the whole row, so the wash meets the ends of its hairline and the heading, `trailing`,
+ * the chevron and the folded content share one inset.
  */
 function CollapsibleTrigger({
   children,
+  trailing,
   ...props
 }: Omit<React.ComponentProps<typeof CollapsiblePrimitive.Trigger>, "asChild" | "className"> & {
   children: React.ReactNode
+  /** Controls of the row, before the chevron: they keep their own click. */
+  trailing?: React.ReactNode
 }) {
   return (
-    <CollapsiblePrimitive.Trigger
-      data-slot="collapsible-trigger"
-      className="button-interaction -mx-1 flex min-h-10 w-[calc(100%+0.5rem)] min-w-0 items-center justify-between gap-2 rounded-control px-1 text-left type-label text-muted-foreground [&[data-state=open]>svg]:rotate-180"
-      {...props}
+    <div
+      data-slot="collapsible-row"
+      className="list-row flex min-h-10 min-w-0 items-center gap-2 text-muted-foreground [&:has(>[data-state=open])>svg]:rotate-180"
     >
-      {children}
+      <CollapsiblePrimitive.Trigger
+        data-slot="collapsible-trigger"
+        className="row-target flex min-w-0 flex-1 items-center gap-3 py-2 text-left type-label"
+        {...props}
+      >
+        {children}
+      </CollapsiblePrimitive.Trigger>
+      {trailing}
       <CaretDownIcon aria-hidden="true" className="pointer-events-none size-4 shrink-0 transition-transform" />
-    </CollapsiblePrimitive.Trigger>
+    </div>
   )
 }
 
 function CollapsibleContent({
+  className,
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.Content>) {
   return (
-    <CollapsiblePrimitive.Content data-slot="collapsible-content" {...props} />
+    <CollapsiblePrimitive.Content
+      data-slot="collapsible-content"
+      className={cn(
+        "[[data-slot=collapsible-row]~&]:not-has-[>.list-row]:px-(--row-inset)",
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
