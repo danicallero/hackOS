@@ -32,7 +32,7 @@ export function DrawnDialog({
 }) {
   const { t } = useLocale();
   return (
-    <Drawn className={cn(overlayVariants({ elevation: "modal" }), "space-y-4 p-4")}>
+    <Drawn className={cn(overlayVariants({ elevation: "modal" }), "space-y-4 p-(--inset-overlay)")}>
       <div className="space-y-1">
         <p className="type-section-title">{title}</p>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
@@ -67,9 +67,11 @@ export function DrawnPanel({
   const { t } = useLocale();
   return (
     <Drawn className={overlayVariants({ elevation: "modal" })}>
-      <p className="type-section-title border-b px-4 py-3">{title}</p>
-      <div className="space-y-4 p-4">{children}</div>
-      <div className="flex justify-end gap-2 border-t px-4 py-3">
+      <p className="type-section-title border-b px-(--inset-overlay) py-(--inset-surface)">
+        {title}
+      </p>
+      <div className="space-y-4 p-(--inset-overlay)">{children}</div>
+      <div className="flex justify-end gap-2 border-t px-(--inset-overlay) py-(--inset-surface)">
         {cancel && <Button variant="outline">{t("cancel")}</Button>}
         <Button>{confirm}</Button>
       </div>

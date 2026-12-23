@@ -52,7 +52,7 @@ export function HomeOverview({
         <PageSection prominent title={t("publicAnnouncements")}>
           <div className="grid gap-4 md:grid-cols-2">
             {screenAnnouncements.map((item) => (
-              <Surface as="article" padding="compact" key={item.id}>
+              <Surface as="article" key={item.id}>
                 <h3 className="type-subheading">{item.title}</h3>
                 <p className="mt-1 whitespace-pre-wrap text-pretty text-sm text-muted-foreground">
                   {item.body}

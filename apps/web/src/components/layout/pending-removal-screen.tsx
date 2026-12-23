@@ -141,7 +141,7 @@ export function PendingRemovalScreen({
         </Alert>
 
         {!processing && (
-          <div className="rounded-control bg-muted/30 p-4">
+          <div className="rounded-control bg-muted/30 p-(--inset-compact)">
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
             <p className="mt-1 font-mono type-figure">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>

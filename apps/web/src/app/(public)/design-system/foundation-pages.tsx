@@ -20,7 +20,7 @@ export {
   ShadowPage,
   ZIndexPage,
 } from "./shape-pages";
-export { CONTROLS, RHYTHM, SpacingPage, WIDTHS } from "./spacing-page";
+export { CONTROLS, INSETS, RHYTHM, SpacingPage, WIDTHS } from "./spacing-page";
 export { POSTERS, SIZES, TYPES, TypographyPage } from "./typography-page";
 
 interface ArtGroup {

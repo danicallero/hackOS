@@ -485,7 +485,7 @@ function DataTableCell({
           id={descriptionId}
           role="tooltip"
           align="start"
-          className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-3 text-sm"
+          className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-(--inset-compact) text-sm"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           {fullValue}

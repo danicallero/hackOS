@@ -59,7 +59,7 @@ export function Anatomy({
   }, [parts]);
 
   return (
-    <div className="grid items-center gap-x-8 gap-y-4 rounded-surface border bg-background p-6 md:grid-cols-2">
+    <div className="grid items-center gap-x-8 gap-y-4 rounded-surface border bg-background p-(--inset-overlay) md:grid-cols-2">
       <div ref={figure} inert aria-hidden="true" className="relative flex justify-center py-12">
         {children}
         {parts.map((part, index) => (

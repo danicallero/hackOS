@@ -131,7 +131,7 @@ export function RoomFormPanel({
         }}
       >
         {mode === "edit" && room && (
-          <div className="flex items-center gap-3 rounded-control bg-muted/40 px-3 py-2 text-sm">
+          <div className="flex items-center gap-3 rounded-control bg-muted/40 px-(--inset-compact) py-2 text-sm">
             <span className="text-muted-foreground">{t("statusColumn")}</span>
             <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
               {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}

@@ -51,6 +51,9 @@ Common to all:
 - Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
   16 → content. Sections are 24 px apart (`--page-section-gap`) and columns 32 px
   (`--column-gap`), both in `surfaces.css`; pages add no margins of their own.
+- Box insets: 12 px inside another box and in notices, 16 on the page, 24 in dialogs,
+  side panels and whole-screen cards (16 below 640 px). The header, body and footer
+  of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:

@@ -857,7 +857,7 @@ export function QuestionsCard({
                   const section = sections.find((s) => s._id === dragActive.id);
                   return (
                     section && (
-                      <Surface padding="compact" className={LIFTED}>
+                      <Surface className={LIFTED}>
                         <div className="type-row-title">
                           {section.title[language] || section.key}
                         </div>

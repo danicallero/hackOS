@@ -977,7 +977,7 @@ function EmptyRequests() {
 
 function Address({ item }: { item?: string }) {
   return (
-    <p className="w-full rounded-control border bg-muted/50 px-3 py-2">
+    <p className="w-full rounded-control border bg-muted/50 px-(--inset-compact) py-2">
       <Code>{`/help-desk${item ? `?item=${item}` : ""}`}</Code>
     </p>
   );
@@ -1221,7 +1221,7 @@ function StillSaveBar({
   const { t } = useLocale();
   const saved = t("designSystemSampleRoom");
   return (
-    <WindowFrame className="overflow-hidden rounded-surface border bg-background p-4 max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]">
+    <WindowFrame className="overflow-hidden rounded-surface border bg-background p-(--inset-surface) max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]">
       <form noValidate onSubmit={(event) => event.preventDefault()}>
         <Field label={t("name")} required>
           {(field) => (
@@ -1498,7 +1498,7 @@ function ActionGroupDemo({ loose = false, start = false }: { loose?: boolean; st
 function NarrowActions() {
   const { t } = useLocale();
   return (
-    <div className="w-56 rounded-control border border-dashed p-3">
+    <div className="w-56 rounded-control border border-dashed p-(--inset-compact)">
       <ActionGroup>
         <Button>{t("designSystemSampleInvitePeople")}</Button>
         <Button variant="outline">{t("designSystemSampleEdit")}</Button>

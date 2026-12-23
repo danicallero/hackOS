@@ -65,7 +65,7 @@ const WEIGHTS: Record<string, MessageKey> = {
 function Together() {
   const { t } = useLocale();
   return (
-    <div inert className="space-y-4 rounded-surface border p-6">
+    <div inert className="space-y-4 rounded-surface border p-(--inset-overlay)">
       <div className="space-y-1">
         <p className="type-page-title">Open Campus</p>
         <p className="type-meta">{t("designSystemSampleEdited")}</p>

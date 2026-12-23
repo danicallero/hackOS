@@ -137,7 +137,7 @@
   border: 1px solid var(--border);
   border-radius: var(--hackos-radius-surface);
   background-color: var(--card);
-  padding: 1.25rem;
+  padding: var(--inset-surface);
 }
 
 .journey-dock {

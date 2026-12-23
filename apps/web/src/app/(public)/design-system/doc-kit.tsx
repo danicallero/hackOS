@@ -350,7 +350,7 @@ export function Preview({ children, className }: { children: ReactNode; classNam
     <div
       data-example
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-6",
+        "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-(--inset-overlay)",
         className,
       )}
     >
@@ -378,7 +378,7 @@ function Verdict({
 }) {
   const { t } = useLocale();
   return (
-    <div data-verdict className="min-w-0 space-y-3 rounded-surface border p-4">
+    <div data-verdict className="min-w-0 space-y-3 rounded-surface border p-(--inset-surface)">
       <div data-verdict-part>
         <StatusBadge tone={tone}>
           {t(tone === "success" ? "designSystemDo" : "designSystemDont")}

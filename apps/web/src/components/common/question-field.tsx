@@ -78,7 +78,7 @@ export function QuestionField({
     <fieldset
       aria-labelledby={labelId}
       data-question={question.key}
-      className={cn("min-w-0 space-y-2", framed ? surfaceVariants({ padding: "compact" }) : "py-4")}
+      className={cn("min-w-0 space-y-2", framed ? surfaceVariants() : "py-4")}
     >
       <Label
         id={labelId}

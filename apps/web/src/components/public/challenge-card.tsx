@@ -18,7 +18,7 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
     <Link
       href={`/challenge/${challenge.id}`}
       className={cn(
-        surfaceVariants({ padding: "compact" }),
+        surfaceVariants(),
         "button-interaction group flex h-full flex-col gap-3 transition-colors hover:bg-row-hover focus-outline",
       )}
     >

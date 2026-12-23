@@ -47,7 +47,7 @@ export function ProjectListRow({
     <Link
       href={href}
       className={cn(
-        "hover:bg-row-hover flex min-w-0 items-start gap-4 px-4 py-3 transition-colors focus-inset",
+        "hover:bg-row-hover flex min-w-0 items-start gap-4 px-(--inset-surface) py-(--inset-compact) transition-colors focus-inset",
         variant === "surface" && surfaceVariants({ padding: "none" }),
       )}
     >

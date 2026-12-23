@@ -8,11 +8,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { Code, DocSection } from "./doc-kit";
+import { Code, DocSection, DoDont } from "./doc-kit";
 import {
   Note,
   Pixels,
@@ -36,6 +37,12 @@ export const RHYTHM: readonly TokenUse[] = [
     use: "dsUseSpaceSection",
   },
   { token: "--column-gap", utility: "gap-x-(--column-gap)", use: "dsUseSpaceColumn" },
+];
+
+export const INSETS: readonly TokenUse[] = [
+  { token: "--inset-compact", utility: 'Surface padding="compact"', use: "dsUseInsetCompact" },
+  { token: "--inset-surface", utility: "Surface", use: "dsUseInsetSurface" },
+  { token: "--inset-overlay", utility: "Modal, SidePanelEditor", use: "dsUseInsetOverlay" },
 ];
 
 export const CONTROLS: readonly TokenUse[] = [
@@ -176,6 +183,40 @@ function RhythmSample({ token }: { token: string }) {
   );
 }
 
+function InsetSample({ token }: { token: string }) {
+  const { t } = useLocale();
+  const length = `var(${token})`;
+  return (
+    <Pixels length={length}>
+      {(pixels) => (
+        <>
+          <div
+            className="w-full max-w-56 rounded-surface border bg-warning/40"
+            style={{ padding: length }}
+          >
+            <div className="bg-card text-sm">
+              <p className="font-medium">Open Campus</p>
+              <p className="text-muted-foreground">{t("designSystemSampleTeam")}</p>
+            </div>
+          </div>
+          <span className="type-label tabular-nums">{pixels} px</span>
+        </>
+      )}
+    </Pixels>
+  );
+}
+
+function NestedSample({ swapped = false }: { swapped?: boolean }) {
+  return (
+    <Surface padding={swapped ? "compact" : "default"} className="w-full max-w-xs space-y-2">
+      <p className="type-subheading">Open Campus</p>
+      <Surface padding={swapped ? "spacious" : "compact"} className="bg-background text-sm">
+        {SAMPLE_PEOPLE[0].name}
+      </Surface>
+    </Surface>
+  );
+}
+
 const SCALE = [1, 2, 3, 4, 6, 8, 12];
 
 function ScaleSample() {
@@ -198,7 +239,7 @@ function ScaleSample() {
 function HeightColumn({ token, children }: { token: string; children: ReactNode }) {
   return (
     <div>
-      <div className="flex items-end gap-2 px-2">{children}</div>
+      <div className="flex flex-wrap items-end gap-2 px-2">{children}</div>
       <p className="mt-0 border-t border-foreground px-2 pt-1 text-xs tabular-nums">
         <Pixels length={`var(${token})`}>{(pixels) => `${pixels} px`}</Pixels>
       </p>
@@ -371,6 +412,25 @@ export function SpacingPage() {
             </TokenExample>
           ))}
         </TokenExamples>
+      </DocSection>
+      <DocSection id="insets" title="designSystemSpaceInsets">
+        <TokenExamples>
+          {INSETS.map((row) => (
+            <TokenExample key={row.token} {...row}>
+              <InsetSample token={row.token} />
+            </TokenExample>
+          ))}
+        </TokenExamples>
+        <DoDont
+          items={[
+            {
+              rule: "dsRuleInset",
+              why: "dsRuleInsetWhy",
+              do: { text: "dsRuleInsetDo", demo: <NestedSample /> },
+              dont: { text: "dsRuleInsetDont", demo: <NestedSample swapped /> },
+            },
+          ]}
+        />
       </DocSection>
       <DocSection id="scale" title="designSystemSpaceScale">
         <Note text="designSystemScaleNote" />
