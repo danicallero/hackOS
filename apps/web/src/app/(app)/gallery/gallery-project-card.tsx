@@ -39,7 +39,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
     >
       <h2
         id={titleId}
-        className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
+        className="type-section-title wrap-break-word text-balance px-(--inset-surface) pt-(--inset-surface)"
       >
         <Link
           href={`/gallery/${project.id}`}
@@ -48,7 +48,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           {project.name}
         </Link>
       </h2>
-      <div className="flex-1 space-y-3 p-4 sm:p-5">
+      <div className="flex-1 space-y-3 p-(--inset-surface)">
         {cover && (
           <div className="aspect-video overflow-hidden rounded-control bg-muted">
             {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
@@ -125,7 +125,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           </StatusBadge>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+      <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {members.slice(0, 3).map((member) => (
             <UserAvatar

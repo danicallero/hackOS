@@ -59,11 +59,11 @@ export function LogoSlot<T extends FieldValues & { logoUrl: string; logoNegative
   return (
     <fieldset className="min-w-0 space-y-2">
       <legend className="mb-2 type-label">{label}</legend>
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <Surface
           padding="none"
           className={cn(
-            "flex h-28 w-44 shrink-0 items-center justify-center p-3",
+            "flex h-28 w-44 shrink-0 items-center justify-center p-(--inset-compact)",
             dark ? "bg-print-dark" : "bg-print",
           )}
         >

@@ -56,7 +56,7 @@ function VenuePreview({
   const hasPin = lat !== null && lon !== null;
 
   return (
-    <Surface padding="compact">
+    <Surface>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />

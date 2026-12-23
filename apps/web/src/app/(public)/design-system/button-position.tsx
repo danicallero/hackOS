@@ -36,7 +36,12 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("w-full min-w-0 space-y-4 rounded-surface border p-4", className)}>
+    <div
+      className={cn(
+        "w-full min-w-0 space-y-4 rounded-surface border p-(--inset-surface)",
+        className,
+      )}
+    >
       {title && <p className="type-subheading">{title}</p>}
       {children}
     </div>

@@ -41,11 +41,11 @@ export function AuthCard({
       data-auth-card=""
       padding="none"
       className={cn(
-        "shadow-floating flex w-full flex-col gap-(--space-within-section) py-6",
+        "shadow-floating flex w-full flex-col gap-(--space-within-section) py-(--inset-overlay)",
         wide ? "max-w-3xl" : "max-w-md",
       )}
     >
-      <div className="grid auto-rows-min items-start gap-2 px-6">
+      <div className="grid auto-rows-min items-start gap-2 px-(--inset-overlay)">
         {headingLevel === 1 && <PageTitle title={title} />}
         <Heading
           ref={headingRef}
@@ -59,7 +59,9 @@ export function AuthCard({
         ) : null}
         {header}
       </div>
-      {children ? <div className={cn("px-6", contentClassName)}>{children}</div> : null}
+      {children ? (
+        <div className={cn("px-(--inset-overlay)", contentClassName)}>{children}</div>
+      ) : null}
       {footer}
     </Surface>
   );
@@ -78,7 +80,7 @@ export function OrDivider({ className }: { className?: string }) {
 
 export function AuthFooter({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div data-auth-footer="" className={cn("flex flex-col px-6", className)}>
+    <div data-auth-footer="" className={cn("flex flex-col px-(--inset-overlay)", className)}>
       {children}
     </div>
   );
@@ -107,8 +109,8 @@ export function AuthCardFooter({ href, children }: { href: string; children: Rea
 export function AuthLoading({ label }: { label?: string }) {
   const { t } = useLocale();
   return (
-    <Surface padding="none" aria-busy="true" className="w-full max-w-md py-6">
-      <div className="flex flex-col items-start gap-3 px-6 py-10">
+    <Surface padding="none" aria-busy="true" className="w-full max-w-md py-(--inset-overlay)">
+      <div className="flex flex-col items-start gap-3 px-(--inset-overlay) py-10">
         <Spinner className="size-6" label={label ? undefined : t("loading")} />
         {label && (
           <p role="status" className="text-muted-foreground text-sm">

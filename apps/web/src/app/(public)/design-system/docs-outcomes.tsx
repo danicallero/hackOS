@@ -121,7 +121,7 @@ function CelebrationButton({ of }: { of: keyof typeof CELEBRATIONS }) {
 function DrawnCelebration({ withAction }: { withAction?: boolean }) {
   const { t } = useLocale();
   return (
-    <div className="flex w-full flex-col items-center gap-3 rounded-surface border p-4 text-center">
+    <div className="flex w-full flex-col items-center gap-3 rounded-surface border p-(--inset-surface) text-center">
       <EmptyArt kind="party" />
       <p className="type-page-title text-balance">{t("placeConfirmedSeeYou")}</p>
       {withAction && <Button>{t("projects")}</Button>}

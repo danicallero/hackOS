@@ -119,10 +119,10 @@ function LayoutExamples() {
           dont: {
             text: "dsPrincipleLayoutDont",
             demo: (
-              <Surface className="w-full space-y-1 p-3">
+              <Surface padding="compact" className="w-full space-y-1">
                 <p className="type-meta">{t("designSystemSamplePeople")}</p>
                 {rows.map((person) => (
-                  <Surface key={person.id} className="px-2 py-2 text-sm">
+                  <Surface key={person.id} padding="compact" className="text-sm">
                     {person.name}
                   </Surface>
                 ))}

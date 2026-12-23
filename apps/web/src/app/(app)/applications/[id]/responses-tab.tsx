@@ -529,7 +529,7 @@ export function ResponsesTab({
                   disabled={waveBusy}
                   className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-muted p-1 type-label focus-outline disabled:opacity-50"
                 >
-                  <span className="inline-flex h-full items-center gap-(--space-related) rounded-control bg-background px-2 text-foreground shadow-floating">
+                  <span className="inline-flex h-full items-center gap-(--space-related) rounded-mark bg-background px-2 text-foreground shadow-floating">
                     {/* Stacked invisible labels keep the width fixed. */}
                     <span className="inline-grid">
                       {waves.map((number) => (

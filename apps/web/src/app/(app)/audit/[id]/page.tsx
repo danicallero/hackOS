@@ -253,7 +253,7 @@ export default function AuditEntryPage() {
                 {row.before != null && (
                   <div className="space-y-1">
                     <p className="type-meta">{t("beforeLabel")}</p>
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
                       {JSON.stringify(row.before, null, 2)}
                     </pre>
                   </div>
@@ -261,7 +261,7 @@ export default function AuditEntryPage() {
                 {row.after != null && (
                   <div className="space-y-1">
                     <p className="type-meta">{t("afterLabel")}</p>
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
                       {JSON.stringify(row.after, null, 2)}
                     </pre>
                   </div>

@@ -90,6 +90,14 @@ const tokenRules = [
     "opacity outside 5/10…90",
   ],
 ];
+/** The tag whose own `className` holds this text. */
+function styledTag(node, source) {
+  let at = node.parent;
+  while (at && !ts.isJsxAttribute(at) && !ts.isStatement(at)) at = at.parent;
+  return at && ts.isJsxAttribute(at) && at.name.getText(source) === "className"
+    ? at.parent.parent.tagName.getText(source)
+    : null;
+}
 // Native elements that have a shared component. Only the shared component itself (components/ui,
 // the primitives above, these files) and the design-system docs may render them directly.
 const nativeAllowed = new Set([
@@ -966,6 +974,17 @@ function scan(file) {
       node.getText(source).includes("(--page-section-gap)")
     )
       report(node, "page section gap between fields (--space-within-section)");
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      const words = node.text.split(/\s+/);
+      const drawsBox =
+        words.includes("border") &&
+        words.some((word) => /^rounded-(?:surface|overlay|frame)$/.test(word));
+      if (
+        (drawsBox || styledTag(node, source) === "Surface") &&
+        words.some((word) => /^(?:[\w@-]+:)*p[xytbse]?-(?:2\.5|[3-9]|3\.5|1\d)$/.test(word))
+      )
+        report(node, "box padding outside --inset-compact/surface/overlay (Surface padding)");
+    }
     if (
       !tokenExempt.some((path) => file.startsWith(path)) &&
       (ts.isStringLiteral(node) ||

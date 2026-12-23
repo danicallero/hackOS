@@ -40,7 +40,7 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
       <PopoverContent
         align="start"
         aria-label={t("rsvpTabDietary")}
-        className="w-64 space-y-2 p-4 text-sm"
+        className="w-64 space-y-2 text-sm"
       >
         <h3 className="font-medium">{t("rsvpDietaryAttending", { count: activity.attending })}</h3>
         <FigureList size="sm" items={rows} />

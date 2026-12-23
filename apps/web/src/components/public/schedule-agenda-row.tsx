@@ -60,7 +60,7 @@ export function ScheduleAgendaRow({
   const Icon = KIND_ICON[kind];
   const color = `var(--schedule-${kind})`;
   const cardClassName =
-    "button-interaction block w-full min-w-0 rounded-surface bg-muted/60 px-4 py-3 text-left";
+    "button-interaction block w-full min-w-0 rounded-surface bg-muted/60 px-(--inset-surface) py-(--inset-compact) text-left";
   const card = (
     <>
       <span className="flex items-start justify-between gap-2">

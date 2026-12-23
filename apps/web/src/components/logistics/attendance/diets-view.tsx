@@ -100,7 +100,7 @@ export function DietTiles({
                 onClick={() => onToggle(value, label)}
                 className={cn(
                   surfaceVariants({ padding: "none" }),
-                  "button-interaction flex h-full w-full flex-col justify-between gap-2 px-3 py-2 text-left @lg:p-3",
+                  "button-interaction flex h-full w-full flex-col justify-between gap-2 px-(--inset-compact) py-2 text-left @lg:p-(--inset-compact)",
                   "enabled:hover:bg-row-hover disabled:text-muted-foreground",
                   pressed && chosenCard,
                 )}

@@ -94,7 +94,13 @@ export function ReviewPanelCard({
 }: ReviewComposerProps & { className?: string }) {
   const { t } = useLocale();
   return (
-    <div className={cn(overlayVariants({ elevation: "floating" }), "space-y-3 p-4", className)}>
+    <div
+      className={cn(
+        overlayVariants({ elevation: "floating" }),
+        "space-y-3 p-(--inset-surface)",
+        className,
+      )}
+    >
       <div className="flex items-center gap-1">
         {dragHandle}
         <p className="min-w-0 flex-1 type-label">{t("yourReview")}</p>

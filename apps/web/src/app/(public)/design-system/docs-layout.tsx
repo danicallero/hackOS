@@ -549,7 +549,10 @@ export const SURFACE_DOC: ComponentDoc = {
 function LayoutDemo() {
   const { t } = useLocale();
   return (
-    <PageLayout width="reading" className="rounded-surface border border-dashed p-4">
+    <PageLayout
+      width="reading"
+      className="rounded-surface border border-dashed p-(--inset-surface)"
+    >
       <PageSection prominent title={t("eventTitle")}>
         <p className="text-muted-foreground text-sm">{t("surfaceTagline")}</p>
       </PageSection>
@@ -564,7 +567,9 @@ function LayoutDemo() {
 function DrawnWidth({ share, children }: { share: string; children?: ReactNode }) {
   return (
     <div className="w-full rounded-control bg-muted">
-      <div className={`${share} min-h-9 rounded-control border bg-background px-3 py-2 text-xs`}>
+      <div
+        className={`${share} min-h-9 rounded-control border bg-background px-(--inset-compact) py-2 text-xs`}
+      >
         {children}
       </div>
     </div>
@@ -751,7 +756,7 @@ export const SHELL_BANNER_DOC: ComponentDoc = {
       do: {
         text: "dsDocShellBannerDo1",
         demo: (
-          <div className="-mx-4 w-[calc(100%+2rem)] md:-mx-8 md:w-[calc(100%+4rem)]">
+          <div className="-mx-(--inset-surface) w-[calc(100%+2*var(--inset-surface))]">
             <VerifyBanner />
           </div>
         ),
@@ -759,7 +764,7 @@ export const SHELL_BANNER_DOC: ComponentDoc = {
       dont: {
         text: "dsDocShellBannerDont1",
         demo: (
-          <div className="-mx-4 w-[calc(100%+2rem)] md:-mx-8 md:w-[calc(100%+4rem)]">
+          <div className="-mx-(--inset-surface) w-[calc(100%+2*var(--inset-surface))]">
             <VerifyBanner />
             <OnboardingBanner />
           </div>

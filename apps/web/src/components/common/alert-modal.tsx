@@ -97,7 +97,7 @@ export function AlertModal({
             data-slot="alert-dialog-portal-container"
             className="pointer-events-none fixed inset-0 z-overlay"
           />
-          <div className="relative grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
+          <div className="relative grid min-h-0 min-w-0 gap-4 overflow-y-auto p-(--inset-overlay) [&>*]:min-w-0">
             <div className="space-y-2">
               <AlertDialog.Title className="type-section-title text-balance">
                 {shown.title}

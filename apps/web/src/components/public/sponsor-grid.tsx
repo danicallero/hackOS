@@ -27,7 +27,7 @@ export function SponsorGrid({
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
   // Without an edge to centre in, a mark starts at the section's text edge.
-  const tile = boxed ? "h-40 justify-center p-6" : "h-36 justify-start px-3 py-5";
+  const tile = boxed ? "h-40 justify-center p-(--inset-overlay)" : "h-36 justify-start px-3 py-5";
   return (
     <ul
       className={cn(

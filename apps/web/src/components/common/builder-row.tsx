@@ -97,7 +97,7 @@ export function BuilderRow({
   return (
     <div
       className={cn(
-        "flex min-h-14 items-center gap-1 rounded-surface px-3",
+        "flex min-h-14 items-center gap-1 rounded-surface px-(--inset-compact)",
         open ? "bg-background sticky top-0 z-raised" : "hover:bg-row-hover",
       )}
     >
