@@ -31,7 +31,7 @@ const VIDEO_MAX_BYTES = CAMPAIGN_VIDEO_MAX_MB * 1024 * 1024;
 /** Enough for the whole `ftyp` box of an MP4. */
 const HEAD_BYTES = 4096;
 
-type FileFacts = Pick<
+export type FileFacts = Pick<
   CampaignAsset,
   "kind" | "mimeType" | "width" | "height" | "durationMs" | "sizeBytes" | "sha256" | "fileName"
 >;
