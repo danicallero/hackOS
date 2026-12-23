@@ -6,6 +6,7 @@ import { z } from "zod";
 import { pool } from "../../db/pool.js";
 import {
   getRequestAuthorizationContext,
+  requireAnyCapability,
   requireAuth,
   requireCapability,
 } from "../../lib/capabilities.js";
@@ -15,13 +16,13 @@ import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { withPhotoUrls } from "../directory/photo-links.js";
 import { groups } from "./people.routes.js";
-import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
+import { getRsvps, getRsvpsForStaff, submitRsvps, toRsvpItem, toStaffRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
 import { dietaryOverview, rsvpSummaries } from "./summary.js";
 
 const i18nSchema = z.record(z.string(), z.string().max(2000));
 
-export const rsvpItemSchema = z.object({
+const rsvpItemSchema = z.object({
   activityId: z.number(),
   name: z.string(),
   description: z.string().nullable(),
@@ -33,6 +34,9 @@ export const rsvpItemSchema = z.object({
   isMeal: z.boolean(),
 });
 const itemsResponse = z.object({ items: z.array(rsvpItemSchema) });
+const staffItemsResponse = z.object({
+  items: z.array(rsvpItemSchema.extend({ passDue: z.boolean() })),
+});
 
 export const rsvpAnswersBody = z
   .object({
@@ -194,19 +198,24 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
   api.get(
     "/api/users/:id/rsvps",
     {
-      preHandler: requireCapability(CAPABILITIES.MEAL_PLANS_MANAGE),
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.MEAL_PLANS_MANAGE }),
+      preHandler: requireAnyCapability(CAPABILITIES.USERS_READ, CAPABILITIES.MEAL_PLANS_MANAGE),
+      config: routeAccess({
+        kind: "capability",
+        anyOf: [CAPABILITIES.USERS_READ, CAPABILITIES.MEAL_PLANS_MANAGE],
+      }),
       schema: {
         params: idParam,
         summary: "Get a user's RSVPs",
         description:
-          "Staff view of the RSVPs offered to a user, same shape and eligibility as GET /api/me/rsvps, named in the reader's language. Requires meal-plans:manage.",
-        response: { 200: itemsResponse },
+          "Staff view of the RSVPs offered to a user, participants included: the items and eligibility of GET /api/me/rsvps, " +
+          "named in the reader's language, plus `passDue`: the activity has ended and is one people are scanned at, so a " +
+          "missing pass in GET /api/users/:id/activity means nobody scanned them. Requires users:read or meal-plans:manage.",
+        response: { 200: staffItemsResponse },
       },
     },
     async (req) => {
       await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
-      return { items: await getRsvps(pool, req.params.id, req.userId as number) };
+      return { items: await getRsvpsForStaff(pool, req.params.id, req.userId as number) };
     },
   );
 
@@ -223,8 +232,8 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
           "Staff correction. Same body, rules and errors as PUT /api/me/rsvps (locked items stay closed, participants never " +
           "get meals); partial writes leave the omitted items untouched. Writes one `rsvp.updated` audit " +
           "row with the attending activity ids before and after, in the same transaction. Accepts `Idempotency-Key`. " +
-          "Requires meal-plans:manage.",
-        response: { 200: itemsResponse },
+          "Returns the same shape as GET. Requires meal-plans:manage.",
+        response: { 200: staffItemsResponse },
       },
     },
     async (req) => {
@@ -232,7 +241,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
       const { items } = await submitRsvps(req.params.id, req.body.answers, {
         actorId: req.userId as number,
       });
-      return { items: items.map(toRsvpItem) };
+      return { items: items.map(toStaffRsvpItem) };
     },
   );
 
