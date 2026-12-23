@@ -54,6 +54,9 @@ const save = (
   templateVersion = 2,
 ) => call(headers, "POST", `${path}/versions`, { basedOn, templateVersion, content });
 
+const rename = (headers: Headers, path: string, name: string) =>
+  call(headers, "PATCH", path, { name });
+
 async function storedVersions(pieceId: number): Promise<number[]> {
   const { rows } = await pool.query<{ number: number }>(
     "SELECT number FROM campaign_piece_versions WHERE piece_id = $1 ORDER BY number",
@@ -223,6 +226,65 @@ describe("campaign pieces (H53, #1420)", () => {
     expect(await storedVersions(piece.id)).toEqual([1, 2]);
   });
 
+  it("renames a piece without touching its versions, and audits it without the name", async () => {
+    const { editor, headers, piece, path } = await editorWithPiece();
+    const { version, updatedAt: _created, ...before } = piece;
+    const renamed = await rename(headers, path, "  Last places ");
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json()).toEqual({
+      ...before,
+      name: "Last places",
+      updatedAt: expect.any(String),
+    });
+    expect((await call(headers, "GET", path)).json()).toEqual({ ...renamed.json(), version });
+
+    expect((await rename(headers, path, "Last places")).json()).toEqual(renamed.json());
+    const [, ...renames] = await auditRows(piece.id, "campaign_piece");
+    expect(renames).toEqual([
+      { actor_id: editor, action: "updated", before: null, after: null, changed_fields: ["name"] },
+    ]);
+  });
+
+  it("keeps a rename and a save that arrive together", async () => {
+    const { headers, campaign, path } = await editorWithPiece();
+    const results = await whileCampaignIsLocked(campaign.id, 2, () =>
+      Promise.all([rename(headers, path, "Together"), save(headers, path, 1, spanish("Both"))]),
+    );
+    expect(results.map((res) => res.statusCode)).toEqual([200, 201]);
+    expect((await call(headers, "GET", path)).json()).toMatchObject({
+      name: "Together",
+      latestVersion: 2,
+    });
+  });
+
+  it("renames once for a retried request", async () => {
+    const { editor, piece, path } = await editorWithPiece();
+    await expectIdempotentReplay(
+      await getApp(),
+      editor,
+      {
+        method: "PATCH",
+        url: `/api/campaigns${path}`,
+        key: "rename-1",
+        payload: { name: "Once" },
+      },
+      200,
+      { entityType: "campaign_piece", entityId: piece.id, action: "updated" },
+    );
+  });
+
+  it.each([
+    {},
+    { name: "  " },
+    { name: "x".repeat(121) },
+    { name: "Two\nlines" },
+    { name: "Fine", templateId: "sponsor" },
+  ])("refuses to rename a piece with %j", async (body) => {
+    const { headers, piece, path } = await editorWithPiece();
+    expect((await call(headers, "PATCH", path, body)).statusCode).toBe(400);
+    expect((await call(headers, "GET", path)).json()).toEqual(piece);
+  });
+
   it("does not let a stored version change, even with SQL", async () => {
     const { piece } = await editorWithPiece();
     for (const change of ["content = '{}'", "number = 9", "template_version = 9"]) {
@@ -263,6 +325,7 @@ describe("campaign pieces (H53, #1420)", () => {
     const reads = [`/${campaign.id}/pieces`, path, `${path}/versions`, `${path}/versions/1`];
     const writes: [Method, string, Record<string, unknown>?][] = [
       ["POST", `/${campaign.id}/pieces`, newPiece()],
+      ["PATCH", path, { name: "Renamed" }],
       ["POST", `${path}/versions`, { basedOn: 1, templateVersion: 2, content: spanish("New") }],
       ["POST", `${path}/archive`],
       ["POST", `${path}/restore`],
@@ -310,7 +373,8 @@ describe("campaign pieces (H53, #1420)", () => {
     const refused = await save(headers, path, 1, spanish("Late"));
     expect(refused.statusCode).toBe(409);
     expect(reason(refused)).toBe("campaign_piece_archived");
-    expect((await call(headers, "GET", path)).statusCode).toBe(200);
+    expect(reason(await rename(headers, path, "Late"))).toBe("campaign_piece_archived");
+    expect((await call(headers, "GET", path)).json().name).toBe(piece.name);
 
     expect((await call(headers, "POST", `${path}/restore`)).json().status).toBe("active");
     expect((await save(headers, path, 1, spanish("Late"))).statusCode).toBe(201);
@@ -324,6 +388,7 @@ describe("campaign pieces (H53, #1420)", () => {
     const writes = [
       await call(headers, "POST", `/${campaign.id}/pieces`, newPiece()),
       await save(headers, path, 1, spanish("Late")),
+      await rename(headers, path, "Late"),
       await call(headers, "POST", `${path}/archive`),
       await call(headers, "POST", `${path}/restore`),
     ];
@@ -341,6 +406,7 @@ const everyUse = async (headers: Headers, path: string) => [
   await call(headers, "GET", `${path}/versions`),
   await call(headers, "GET", `${path}/versions/1`),
   await save(headers, path, 1, spanish("Taken")),
+  await rename(headers, path, "Taken"),
   await call(headers, "POST", `${path}/archive`),
   await call(headers, "POST", `${path}/restore`),
 ];
@@ -389,9 +455,14 @@ describe("campaign pieces out of reach (H54, #1420)", () => {
 
     const path = `/${id}/pieces/${piece.id}`;
     expect((await call(old, "GET", path)).json()).toEqual(piece);
-    const refused = await save(old, path, 1, spanish("Too late"));
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().error.code).toBe("edition_closed");
+    const writes = [
+      await save(old, path, 1, spanish("Too late")),
+      await rename(old, path, "Too late"),
+    ];
+    for (const refused of writes) {
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error.code).toBe("edition_closed");
+    }
     for (const table of ["campaign_pieces", "campaign_piece_versions"]) {
       await expect(pool.query(`DELETE FROM ${table}`)).rejects.toMatchObject({ code: "HKE01" });
     }
