@@ -473,7 +473,7 @@ const ownRequest = new Set([
 ]);
 function oneSave(file) {
   if (file.startsWith(docSite)) return;
-  const { source, named } = moduleOf(file);
+  const { source } = moduleOf(file);
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const buttonIn = (node, owner, seen) => {
     const isTag = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
