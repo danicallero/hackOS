@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VALUE_BLEED } from "@/components/common/property-list";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/session", () => ({ useMe: () => ({ isSponsorRep: true }), useCan: () => false }));
@@ -398,7 +399,7 @@ describe("sponsor merchandising page", () => {
     await click("versionHistory");
     expect(reads()).toBe(2);
   });
-  it("frames the record panel's choices as full-width fields, never a chip beside a chevron (H72)", async () => {
+  it("reads the record panel's choices as full-width property rows, never a chip beside a chevron (H72)", async () => {
     twoCompanies();
     viewport.mobile = true;
     await renderPage();
@@ -407,9 +408,8 @@ describe("sponsor merchandising page", () => {
     const triggers = [...sheet.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')];
     expect(triggers).toHaveLength(2);
     for (const trigger of triggers) {
-      expect(trigger.classList).toContain("w-full");
+      for (const name of VALUE_BLEED.split(" ")) expect(trigger.classList).toContain(name);
       expect(trigger.classList).not.toContain("w-fit");
-      expect(trigger.classList).not.toContain("border-0");
     }
     expect(triggers[1].textContent).toBe("merchStand");
     expect(triggers[1].querySelector(".rounded-full")).toBeNull();

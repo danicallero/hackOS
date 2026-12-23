@@ -213,7 +213,13 @@ set, goes to a `SidePanelEditor`.
 Text cells commit with Enter or blur, confirm with one toast and its Undo, and
 revert with Escape (`InlineTextCell`); selects save on selection
 (`InlineSelectCell`). A blank required or invalid value keeps the field open with
-its `FieldError` floating under the cell, so the row keeps its height. Moving with
+its `FieldError` floating under the cell, so the row keeps its height. Every state
+is drawn on the cell's own box by `styles/cells.css` (`.cell-control` closed,
+`.cell-editor` open), 1 px inside the cell so no scroll container cuts it. A
+one-line field is exactly its cell and grows over the next ones only while its
+text does not fit. A cut text shows whole in a tooltip through `titleWhenCut`;
+a text that fits has none. `e2e/browser/editable-cell-states.spec.ts` measures
+the box and the text. Moving with
 Tab or the arrows opens the text it reaches; menus, dialogs and dates only take
 focus. Every cell with a typed value builds on `useInlineCell` and
 `InlineCellEditor`. Escape inside an editor in a panel cancels the editor, not the

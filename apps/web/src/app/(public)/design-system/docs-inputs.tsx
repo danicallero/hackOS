@@ -641,7 +641,7 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     prop("step", "number", "dsPropDateTimeInputStep"),
     prop("clearable", "boolean", "dsPropDateTimeInputClear", "true"),
     prop("onClear", "() => void", "dsPropDateTimeInputOnClear"),
-    prop("explains", "boolean", "dsPropDateTimeInputExplains", "true"),
+    prop("explains", "false", "dsPropDateTimeInputExplains"),
     booleanProp("aria-invalid", "dsPropInvalid"),
     booleanProp("disabled", "dsPropDateTimeInputDisabled"),
     ARIA_REQUIRED,

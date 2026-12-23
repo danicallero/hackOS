@@ -57,6 +57,7 @@ const INTERNAL: Record<string, string> = {
   ConfettiBurst: "decorative pieces; shown through Celebration",
   OptionBox: "check box of a multiple choice; shown through MultiSelect and DropdownMenu",
   InlineCellEditor: "frame and error of an open cell; shown through InlineTextCell",
+  ValueTrigger: "closed value of a property row; shown through PropertyList and InlineTextCell",
   InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
   Sketch: "hand-drawn frame of EmptyArt and the footer mascot; shown on the drawings page",
   RowLabel: "label side of a form row; shown through FieldRow",

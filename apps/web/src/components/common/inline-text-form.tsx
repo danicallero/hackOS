@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export const inlineEditorTriggerId = (editorId: string) => `${editorId}-trigger`;
 
 /** 5px plus the border equals the value's 6px, so opening the editor does not move the text. */
-const FIELD = "min-h-8 p-[5px] leading-5 shadow-none focus-visible:ring-1";
+export const VALUE_FIELD = "min-h-8 p-[5px] leading-5 shadow-none focus-visible:ring-1";
 
 export interface InlineTextFormHandle {
   closeIfUnchanged: () => void;
@@ -169,14 +169,14 @@ export function InlineTextForm({
             className="h-8 pr-0.5 pl-[5px] shadow-none has-[input:focus-visible]:ring-1 pointer-coarse:h-control"
           />
         ) : multiline ? (
-          <Textarea {...control} {...typed} rows={1} className={cn(FIELD, "resize-none")} />
+          <Textarea {...control} {...typed} rows={1} className={cn(VALUE_FIELD, "resize-none")} />
         ) : (
           <Input
             {...control}
             {...typed}
             inputMode={numeric ? "numeric" : undefined}
             autoComplete="off"
-            className={cn(FIELD, "data-[size=default]:h-auto")}
+            className={cn(VALUE_FIELD, "data-[size=default]:h-auto")}
           />
         )}
         {counted && <CharacterCount id={countId} value={draft} max={maxLength} />}

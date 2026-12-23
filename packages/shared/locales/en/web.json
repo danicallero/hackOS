@@ -5793,7 +5793,7 @@
   "dsDocVersionHistoryDont1": "“Are you sure?” explains no consequence.",
   "dsPropInlineErrorTitle": "Title of the toast when saving fails, usually the record.",
   "dsPropInlineErrorMessage": "Text of the toast when the server gives no reason.",
-  "dsPropInlineSelectFramed": "Draws the field border, for a panel instead of a table.",
+  "dsPropInlineSelectFramed": "For a panel instead of a table: it looks like a property row.",
   "dsPropSortableAttributes": "ARIA attributes that SortableItem gives its children.",
   "dsPropSortableListeners": "Pointer and keyboard events that SortableItem gives its children.",
   "dsPropSortableHandleDisabled": "Dims the handle and blocks it.",
@@ -6884,8 +6884,7 @@
   "dsPropInlineInvalidMessage": "Shown under the field when parse returns null.",
   "dsPropInlineInputPlaceholder": "An example of the format, inside the open field.",
   "dsPropInlineInputMode": "Keyboard shown on phones.",
-  "dsPropInlineMinWidth": "Width of the open field when the column is narrower.",
-  "dsPropInlineFramed": "For a panel instead of a table: the error takes its own line.",
+  "dsPropInlineFramed": "For a panel instead of a table: it looks like a property row, and the error takes its own line.",
   "dsRuleDateNone": "Say what no date means",
   "dsRuleDateNoneWhy": "An empty date can be forgotten or chosen. Only a name tells them apart.",
   "dsRuleDateNoneDo": "nullOption with its name.",
@@ -7240,7 +7239,7 @@
   "dsDocSidePanelEditorUsage": "Use it for a record with several fields. For one decision use Modal. When the record has views of its own, give it a page.",
   "dsDocEmptyStateUsage": "Use it in place of a list with no rows. Name what is missing: “No users”, never “Nothing to show”. When there is nothing yet offer to create it, and when a filter hides everything, Clear filters. When the content could not load use LoadFailure.",
   "dsDocSkeletonUsage": "Use it for lists and records. When there is no shape to copy use Spinner, and when loading fails LoadFailure.",
-  "dsDocTooltipUsage": "Use it for something people can do without. IconButton already shows its name, and ShortcutTooltip adds the shortcut. For an explanation, use InfoHint.",
+  "dsDocTooltipUsage": "Use it for something people can do without. IconButton already shows its name, and ShortcutTooltip adds the shortcut. For an explanation, use InfoHint. A text that fits needs none.",
   "dsDocToastUsage": "Name the action in the title, and add Undo only when it can really be undone. For a failure the person has to fix use ContextualError, for a message that has to stay Alert, and to ask before the action AlertModal.",
   "dsDocPageSectionUsage": "Use it to divide a page or a record. With prominent it is a section of the page; without it, a smaller group inside one. For settings use AnnotatedSection, and for something that stands alone, Surface.",
   "dsDocSurfaceUsage": "Use it for one bounded object, such as a card in a grid. For lists of rows use PageSection. Tables stay open on the page. When the box is a link or a button, give it surfaceVariants.",
@@ -7792,5 +7791,9 @@
   "dsRuleMenuEvenWhy": "With one icon the texts start at two different places and that item looks more important. The button that opens the menu already names it.",
   "dsRuleMenuEvenDo": "Every text starts at the same place.",
   "dsRuleMenuEvenDont": "A title that repeats the button and one icon out of two.",
-  "dsPropDateTimeInputExplains": "Says under the field why a text is not a date. Turn it off in an editor that shows its own message."
+  "dsPropDateTimeInputExplains": "Says under the field why a text is not a date. Turn it off in an editor that shows its own message.",
+  "dsRuleCellStates": "A cell draws its states on its own box",
+  "dsRuleCellStatesWhy": "The row is already tinted under the pointer, so the cell only adds a line. Open, the field fills the cell and the text stays where it was.",
+  "dsRuleCellStatesDo": "One line around the whole cell, which is all clickable.",
+  "dsRuleCellStatesDont": "A coloured pill inside the tinted row: two hovers for one click."
 }
