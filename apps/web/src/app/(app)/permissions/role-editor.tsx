@@ -383,6 +383,7 @@ export function RoleEditor({
             value={role.name}
             maxLength={200}
             disabled={isProtected}
+            required
             onSave={(name) => onSaveDetails({ name })}
           />
           <SelectProperty

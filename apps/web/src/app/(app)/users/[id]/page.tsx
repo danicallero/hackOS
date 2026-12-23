@@ -304,6 +304,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             value={user.name}
             maxLength={200}
             disabled={!canWrite}
+            required
             onSave={(name) => patch({ name })}
           />
           <TextProperty
@@ -311,6 +312,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             value={user.surname}
             maxLength={200}
             disabled={!canWrite}
+            required
             onSave={(surname) => patch({ surname })}
           />
           <DialogProperty
