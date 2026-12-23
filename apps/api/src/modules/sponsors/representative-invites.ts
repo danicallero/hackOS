@@ -134,7 +134,7 @@ export function registerRepresentativeInviteRoutes(app: FastifyInstance): void {
         WHERE id = $1 AND enterprise_id = $2 AND kind = 'sponsor' AND cardinality(role_ids) = 0 AND revoked_at IS NULL FOR UPDATE`,
           [req.params.linkId, req.params.enterpriseId],
         );
-        if (!rows[0]) throw new NotFoundError("Enterprise invite link not found");
+        if (!rows[0]) throw new NotFoundError("Company invite link not found");
         await client.query("UPDATE user_invite_links SET revoked_at = now() WHERE id = $1", [
           req.params.linkId,
         ]);

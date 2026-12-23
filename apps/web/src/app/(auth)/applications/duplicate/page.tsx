@@ -3,14 +3,13 @@
 // H13, H54: the token stays in the fragment, out of URLs and referrers. Reading a proposal changes
 // nothing; only the buttons POST.
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
+import { LinkButton } from "@/components/ui/link-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
@@ -125,9 +124,9 @@ function DuplicateInner() {
       >
         {/* The link holder's own account may be the one just deleted. */}
         {(outcome.status === "kept_separate" || outcome.yours) && (
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/my-applications">{t("viewApplications")}</Link>
-          </Button>
+          <LinkButton variant="outline" className="w-full" href="/my-applications">
+            {t("myApplications")}
+          </LinkButton>
         )}
       </AuthCard>
     );
@@ -138,9 +137,9 @@ function DuplicateInner() {
     return (
       <AuthCard title={t("duplicateLinkProblemTitle")}>
         <ContextualError message={error} />
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/login">{t("backToSignIn")}</Link>
-        </Button>
+        <LinkButton variant="outline" className="w-full" href="/login">
+          {t("backToSignIn")}
+        </LinkButton>
       </AuthCard>
     );
   }
@@ -152,7 +151,7 @@ function DuplicateInner() {
       <AuthCard
         title={t("duplicateChoiceTitle")}
         description={view.application_name}
-        contentClassName="space-y-(--page-section-gap)"
+        contentClassName="space-y-(--space-within-section)"
       >
         <AccountChoice accounts={view.accounts} keep={keep} onKeep={setKeep} />
         <Answer
@@ -160,7 +159,6 @@ function DuplicateInner() {
           pending={pending}
           confirm="remove"
           confirmLabel={t("duplicateChoiceAction")}
-          disabled={!keep}
           onAnswer={(decision) => void answer(decision)}
         />
       </AuthCard>
@@ -172,7 +170,7 @@ function DuplicateInner() {
       <AuthCard
         title={t("duplicateRemovalTitle")}
         description={view.application_name}
-        contentClassName="space-y-(--page-section-gap)"
+        contentClassName="space-y-(--space-within-section)"
       >
         <ul className="divide-border divide-y border-y">
           {view.accounts.map((account) => (
@@ -220,7 +218,7 @@ function DuplicateInner() {
           )}
         </>
       }
-      contentClassName="space-y-(--page-section-gap)"
+      contentClassName="space-y-(--space-within-section)"
     >
       <div className="space-y-4">
         {groupApplicationFields(fields, view.sections)
@@ -271,7 +269,6 @@ function DuplicateInner() {
         pending={pending}
         confirm="merge"
         confirmLabel={t("duplicateMergeAction")}
-        disabled={!keep}
         onAnswer={(decision) => void answer(decision)}
       />
     </AuthCard>
@@ -320,21 +317,26 @@ function Answer({
   pending,
   confirm,
   confirmLabel,
-  disabled = false,
   onAnswer,
 }: {
   error: string | null;
   pending: Decision | null;
   confirm: "merge" | "remove";
   confirmLabel: string;
-  disabled?: boolean;
   onAnswer: (decision: Decision) => void;
 }) {
   const { t } = useLocale();
   return (
     <>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+      {error && <ContextualError message={error} />}
+      <div className="flex flex-col gap-2">
+        <Button
+          disabled={pending !== null}
+          loading={pending === confirm}
+          onClick={() => onAnswer(confirm)}
+        >
+          {confirmLabel}
+        </Button>
         <Button
           variant="outline"
           disabled={pending !== null}
@@ -342,13 +344,6 @@ function Answer({
           onClick={() => onAnswer("keep_separate")}
         >
           {t("duplicateKeepSeparateAction")}
-        </Button>
-        <Button
-          disabled={pending !== null || disabled}
-          loading={pending === confirm}
-          onClick={() => onAnswer(confirm)}
-        >
-          {confirmLabel}
         </Button>
       </div>
     </>

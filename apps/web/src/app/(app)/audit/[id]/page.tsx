@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
+import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { isNotFoundError } from "@/lib/api";
@@ -77,6 +78,7 @@ export default function AuditEntryPage() {
     (field) => !diff?.some(({ key }) => key === field || key.endsWith(`.${field}`)),
   );
   const lastEditedAt = row.last_edited_at ?? auditLastEditedAt(row.after);
+  const rawSnapshot = !diff && (row.before != null || row.after != null);
   const hasContext = Boolean(row.reason || row.ip || row.user_agent);
 
   return (
@@ -85,24 +87,22 @@ export default function AuditEntryPage() {
         context={<BackLink href="/audit" label={t("auditLog")} />}
         title={entityRef(row, t)}
         meta={
-          <span className="text-muted-foreground text-xs">
-            {formatEventDate(row.created_at, language, "dateTime")}
-          </span>
-        }
-        state={
-          row.source ? (
-            <span className="text-muted-foreground text-xs capitalize">
-              {getAuditSourceLabel(row.source, t)}
-            </span>
-          ) : undefined
+          <KeyFacts>
+            <span key="date">{formatEventDate(row.created_at, language, "dateTime")}</span>
+            {row.source && (
+              <span key="source" className="capitalize">
+                {getAuditSourceLabel(row.source, t)}
+              </span>
+            )}
+          </KeyFacts>
         }
         description={summary}
       />
 
-      <PageSection prominent title={t("colEntity")}>
+      <PageSection prominent title={t("auditDetailsTitle")}>
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground text-xs">{t("colEntity")}</dt>
+            <dt className="type-meta">{t("colEntity")}</dt>
             <dd className="wrap-break-word">
               {entityHref ? (
                 <Link href={entityHref} className="hover:underline">
@@ -114,7 +114,7 @@ export default function AuditEntryPage() {
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">{t("colActor")}</dt>
+            <dt className="type-meta">{t("colActor")}</dt>
             <dd className="wrap-break-word">
               {row.actor_id ? (
                 <Link href={`/users/${row.actor_id}`} className="hover:underline">
@@ -127,7 +127,7 @@ export default function AuditEntryPage() {
           </div>
           {row.initiated_by && (
             <div>
-              <dt className="text-muted-foreground text-xs">{t("auditInitiatedBy")}</dt>
+              <dt className="type-meta">{t("auditInitiatedBy")}</dt>
               <dd>
                 <Link href={`/users/${row.initiated_by}`} className="hover:underline">
                   {row.initiator_name || `#${row.initiated_by}`}
@@ -136,7 +136,7 @@ export default function AuditEntryPage() {
             </div>
           )}
           <div className="sm:col-span-2">
-            <dt className="text-muted-foreground text-xs">{t("auditEntityHistory")}</dt>
+            <dt className="type-meta">{t("auditEntityHistory")}</dt>
             <dd>
               <Link
                 href={`/audit?entityType=${encodeURIComponent(row.entity_type)}&entityId=${encodeURIComponent(row.entity_id)}`}
@@ -148,7 +148,7 @@ export default function AuditEntryPage() {
           </div>
           {row.request_id && (
             <div className="sm:col-span-2">
-              <dt className="text-muted-foreground text-xs">{t("auditRelatedActions")}</dt>
+              <dt className="type-meta">{t("auditRelatedActions")}</dt>
               <dd>
                 <Link href={`/audit?request=${row.request_id}`} className="hover:underline">
                   {t("auditViewRelatedActions")}
@@ -164,19 +164,19 @@ export default function AuditEntryPage() {
           <dl className="grid gap-3 sm:grid-cols-3">
             {row.reason && (
               <div>
-                <dt className="text-muted-foreground text-xs">{t("reasonLabel")}</dt>
+                <dt className="type-meta">{t("reasonLabel")}</dt>
                 <dd className="wrap-break-word">{row.reason}</dd>
               </div>
             )}
             {row.ip && (
               <div>
-                <dt className="text-muted-foreground text-xs">{t("ipLabel")}</dt>
+                <dt className="type-meta">{t("ipLabel")}</dt>
                 <dd className="wrap-break-word">{row.ip}</dd>
               </div>
             )}
             {row.user_agent && (
               <div>
-                <dt className="text-muted-foreground text-xs">{t("userAgentLabel")}</dt>
+                <dt className="type-meta">{t("userAgentLabel")}</dt>
                 <dd className="wrap-break-word text-xs">{row.user_agent}</dd>
               </div>
             )}
@@ -184,7 +184,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
 
-      {(changedFields.length > 0 || (diff && diff.length > 0)) && (
+      {(changedFields.length > 0 || (diff && diff.length > 0) || rawSnapshot) && (
         <PageSection prominent title={t("auditChangedFieldsTitle")}>
           <div className="space-y-3">
             {omittedFields.length > 0 && (
@@ -199,11 +199,11 @@ export default function AuditEntryPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-muted-foreground text-xs">{t("auditPrivateContentOmitted")}</p>
+                <p className="type-meta">{t("auditPrivateContentOmitted")}</p>
               </>
             )}
             {lastEditedAt && (
-              <p className="text-muted-foreground text-xs">
+              <p className="type-meta">
                 {t("auditLastEdited", {
                   time: formatEventDate(lastEditedAt, language, "dateTime"),
                 })}
@@ -211,6 +211,7 @@ export default function AuditEntryPage() {
             )}
             {diff && diff.length > 0 && (
               <DataTable
+                label={t("auditChangedFieldsTitle")}
                 columns={[
                   {
                     id: "field",
@@ -247,34 +248,31 @@ export default function AuditEntryPage() {
                 )}
               />
             )}
+            {rawSnapshot && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {row.before != null && (
+                  <div className="space-y-1">
+                    <p className="type-meta">{t("beforeLabel")}</p>
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
+                      {JSON.stringify(row.before, null, 2)}
+                    </pre>
+                  </div>
+                )}
+                {row.after != null && (
+                  <div className="space-y-1">
+                    <p className="type-meta">{t("afterLabel")}</p>
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-control p-(--inset-compact) text-xs">
+                      {JSON.stringify(row.after, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
         <EmptyState art="history" inline title={t("auditNoChangeDetails")} />
-      )}
-
-      {!diff && (row.before != null || row.after != null) && (
-        <PageSection prominent title={t("auditChangedFieldsTitle")}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {row.before != null && (
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs">{t("beforeLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
-                  {JSON.stringify(row.before, null, 2)}
-                </pre>
-              </div>
-            )}
-            {row.after != null && (
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs">{t("afterLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
-                  {JSON.stringify(row.after, null, 2)}
-                </pre>
-              </div>
-            )}
-          </div>
-        </PageSection>
       )}
     </PageLayout>
   );

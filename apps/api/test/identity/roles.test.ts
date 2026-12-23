@@ -2484,7 +2484,7 @@ describe("H8 role-assignment-triggered grant rules", () => {
       });
     const badCreate = await createRule({ sourceRoleId });
     expect(badCreate.statusCode).toBe(400);
-    expect(badCreate.json().error.message).toMatch(/enterprise scope/i);
+    expect(badCreate.json().error.message).toMatch(/company scope/i);
 
     const valid = await createRule({ triggerEvent: TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED });
     expect(valid.statusCode).toBe(201);
@@ -2496,7 +2496,7 @@ describe("H8 role-assignment-triggered grant rules", () => {
       payload: { sourceRoleId },
     });
     expect(badEdit.statusCode).toBe(400);
-    expect(badEdit.json().error.message).toMatch(/enterprise scope/i);
+    expect(badEdit.json().error.message).toMatch(/company scope/i);
 
     const edit = await app.inject({
       method: "PATCH",

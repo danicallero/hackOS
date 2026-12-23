@@ -3,13 +3,13 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EmptyLine } from "@/components/common/empty-state";
-import { Button } from "@/components/ui/button";
+import { FigureList } from "@/components/common/figure-list";
+import { StatsChart } from "@/components/common/stats-chart";
+import { LinkButton } from "@/components/ui/link-button";
 import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
-import { cn } from "@/lib/utils";
-import { StatsChart } from "./stats-chart";
 
 export type ActivityStatisticsKind = "meals" | "activities";
 
@@ -53,14 +53,14 @@ export function ActivityStatisticsDetail({
 
   const planned = mealPlan
     ? [
-        { label: t("mealPlanAttending"), n: mealPlan.attending },
-        { label: t("mealPlanNotAttending"), n: mealPlan.notAttending },
-        { label: t("columnUnanswered"), n: mealPlan.unanswered },
+        { label: t("mealPlanAttending"), value: mealPlan.attending },
+        { label: t("mealPlanNotAttending"), value: mealPlan.notAttending },
+        { label: t("columnUnanswered"), value: mealPlan.unanswered },
       ]
     : [];
 
   return (
-    <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
+    <div className="grid gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
       <StatsSection title={t("currentPresenceCoverage")} data={coverage} />
       <StatsSection
         title={t(meal ? "mealServingBreakdown" : "activityScanBreakdown")}
@@ -72,17 +72,16 @@ export function ActivityStatisticsDetail({
           <div className={HEADING_ROW}>
             <h2 className="type-section-title">{t("mealPlanBreakdown")}</h2>
             {canExportPlan ? (
-              <Button asChild variant="outline">
-                <a
-                  href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
-                >
-                  <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-                  {t("exportCsv")}
-                </a>
-              </Button>
+              <LinkButton
+                variant="outline"
+                href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
+              >
+                <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+                {t("exportCsv")}
+              </LinkButton>
             ) : null}
           </div>
-          <FigureList rows={planned} />
+          <FigureList items={planned} />
         </section>
       ) : null}
       {mealPlan ? (
@@ -93,18 +92,16 @@ export function ActivityStatisticsDetail({
           {mealPlan.intolerances.length === 0 && (
             <EmptyLine>{t("mealPlanNoRestrictions")}</EmptyLine>
           )}
-          <dl className="divide-y divide-border/60">
-            {mealPlan.intolerances.map((item) => (
-              <div key={item.id} className="flex items-baseline justify-between gap-4 py-2">
-                <dt className="text-sm text-muted-foreground">{pickText(item.label, language)}</dt>
-                <dd className="text-lg tabular-nums">{item.n}</dd>
-              </div>
-            ))}
-            <div className="flex items-baseline justify-between gap-4 py-2">
-              <dt className="text-sm text-muted-foreground">{t("mealPlanWithNotes")}</dt>
-              <dd className="text-lg tabular-nums">{mealPlan.withNotes}</dd>
-            </div>
-          </dl>
+          <FigureList
+            items={[
+              ...mealPlan.intolerances.map((item) => ({
+                id: String(item.id),
+                label: pickText(item.label, language),
+                value: item.n,
+              })),
+              { id: "notes", label: t("mealPlanWithNotes"), value: mealPlan.withNotes },
+            ]}
+          />
         </section>
       ) : null}
     </div>
@@ -136,34 +133,16 @@ function StatsSection({
           <StatsChart height={176} type="pie" title={title} data={data} legend={false} />
         </div>
         <FigureList
-          rows={[
-            ...(total ? [total] : []),
-            ...data.map((row, index) => ({ ...row, swatch: SWATCHES[index % SWATCHES.length] })),
+          items={[
+            ...(total ? [{ label: total.label, value: total.n }] : []),
+            ...data.map(({ label, n }, index) => ({
+              label,
+              value: n,
+              swatch: SWATCHES[index] ?? "bg-chart-rest",
+            })),
           ]}
         />
       </div>
     </section>
-  );
-}
-
-function FigureList({ rows }: { rows: { label: string; n: number; swatch?: string }[] }) {
-  const swatched = rows.some((row) => row.swatch);
-  return (
-    <dl className="divide-y divide-border/60">
-      {rows.map((item) => (
-        <div key={item.label} className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-            {swatched && (
-              <span
-                aria-hidden="true"
-                className={cn("size-2.5 shrink-0 rounded-full", item.swatch ?? "invisible")}
-              />
-            )}
-            {item.label}
-          </dt>
-          <dd className="text-lg tabular-nums">{item.n}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

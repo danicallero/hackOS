@@ -76,7 +76,8 @@ export function useLiveQuery<T>(
   staleError: unknown;
   connected: boolean;
   hasConnected: boolean;
-  refetch: (trigger?: RealtimeRefetchTrigger) => void;
+  /** Settles when the read does, whatever its outcome, so a Retry can show it is running. */
+  refetch: (trigger?: RealtimeRefetchTrigger) => Promise<void>;
 } {
   const resourceKeyValue = JSON.stringify(requestedResourceKey);
   // The key is compared by value, so equal inline arrays do not restart a read.
@@ -104,6 +105,10 @@ export function useLiveQuery<T>(
   const disposedRef = useRef(false);
   const refetchRef = useRef<(trigger?: RealtimeRefetchTrigger) => void>(() => undefined);
   const dataRef = useRef<T | null>(data);
+  const waitingRef = useRef<Array<() => void>>([]);
+  const settleWaiting = useCallback(() => {
+    for (const settle of waitingRef.current.splice(0)) settle();
+  }, []);
 
   const refetch = useCallback(
     (trigger: RealtimeRefetchTrigger = "manual") => {
@@ -168,10 +173,12 @@ export function useLiveQuery<T>(
           requestRef.current = null;
           if (!disposedRef.current && request.queuedTrigger) {
             refetchRef.current(request.queuedTrigger);
+          } else {
+            settleWaiting();
           }
         });
     },
-    [telemetryScope, resourceKey],
+    [telemetryScope, resourceKey, settleWaiting],
   );
 
   useEffect(() => {
@@ -213,8 +220,9 @@ export function useLiveQuery<T>(
       // A cancelled request left here would queue a second read and hide the first failure.
       if (requestRef.current) requestRef.current.cancelled = true;
       requestRef.current = null;
+      settleWaiting();
     };
-  }, [enabled, refetch, queryKeyValue, resourceKey]);
+  }, [enabled, refetch, queryKeyValue, resourceKey, settleWaiting]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waitingSinceRef = useRef<number | null>(null);
@@ -318,7 +326,10 @@ export function useLiveQuery<T>(
         invalidateServerState(resourceKey);
         if (requestRef.current) requestRef.current.cancelled = true;
       }
-      refetch(trigger);
+      return new Promise<void>((resolve) => {
+        waitingRef.current.push(resolve);
+        refetch(trigger);
+      });
     },
     [refetch, resourceKey],
   );

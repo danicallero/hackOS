@@ -62,7 +62,7 @@ describe("speakers without an account (H69)", () => {
     await show(<ScheduleLinks item={{ speakers: speakers(1), guestSpeakers: ["Alan"] }} />);
     expect(container.querySelector('[data-avatar="Alan"]')).not.toBeNull();
     expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe(
-      "Speaker 1, Alan",
+      "scheduleSpeakersLabel: Speaker 1, Alan",
     );
   });
 
@@ -93,7 +93,7 @@ describe("ScheduleLinks (rows)", () => {
     await show(<ScheduleLinks item={{ speakers: speakers(2) }} />);
     expect(container.textContent).not.toContain("Speaker 1");
     expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe(
-      "Speaker 1, Speaker 2",
+      "scheduleSpeakersLabel: Speaker 1, Speaker 2",
     );
     await show(<ScheduleLinks item={{ speakers: speakers(15) }} />);
     expect(container.textContent).toContain("+11");

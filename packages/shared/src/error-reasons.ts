@@ -71,6 +71,7 @@ export const ERROR_REASONS = {
   SPONSOR_SLOT_TAKEN: "sponsor_slot_taken",
   /** 409: the company already holds as many slots as it may (H68). */
   SPONSOR_SLOT_LIMIT: "sponsor_slot_limit",
+  SPONSOR_ACTIVITY_LIMIT: "sponsor_activity_limit",
   /** 403: the company does not hold the slot (H69). */
   SPONSOR_SLOT_NOT_YOURS: "sponsor_slot_not_yours",
   /** 403: a speaker account that does not belong to the company (H69). */
@@ -133,6 +134,10 @@ export const ERROR_REASONS = {
   DUPLICATE_CASE_EXISTS: "duplicate_case_exists",
   /** 409: the duplicate case was already answered or withdrawn (H13). */
   DUPLICATE_CASE_CLOSED: "duplicate_case_closed",
+  /** 404: a library value was deleted or merged meanwhile (H12, H16, H61). */
+  LIBRARY_VALUE_NOT_FOUND: "library_value_not_found",
+  /** 400: the value that stays in a merge is also one of its sources (H12, H16, H61). */
+  LIBRARY_MERGE_TARGET_SELECTED: "library_merge_target_selected",
   /** 409: only draft or in-review applications can be merged (H13). */
   DUPLICATE_MERGE_DECIDED: "duplicate_merge_decided",
   /** 409: a merge must keep the submission date of a submitted application (H13). */

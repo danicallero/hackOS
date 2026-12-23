@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { PlainButton } from "@/components/common/plain-button";
@@ -84,16 +84,16 @@ export function TableDraftRow({
         <div className="flex justify-end gap-1">
           <IconButton
             size="icon-xs"
-            label={t("save")}
+            label={t("saveNewRow")}
             disabled={!ready}
             loading={saving}
             onClick={onSave}
           >
-            <CheckIcon aria-hidden="true" />
+            <FloppyDiskIcon aria-hidden="true" />
           </IconButton>
           <IconButton
             size="icon-xs"
-            label={t("cancel")}
+            label={t("discardNewRow")}
             variant="ghost"
             disabled={saving}
             onClick={onCancel}

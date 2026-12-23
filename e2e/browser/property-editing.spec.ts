@@ -83,8 +83,8 @@ test("a property edits in its own box, grows, and keeps its actions beside the p
   for (const side of ["x", "y", "width", "height"] as const)
     expect(opened[side]).toBeCloseTo(closed[side], 0);
   const panel = await box(details);
-  const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
-  const save = await box(details.getByRole("button", { name: "Save", exact: true }));
+  const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
+  const save = await box(details.getByRole("button", { name: "Save changes", exact: true }));
   expect(save.x).toBeGreaterThanOrEqual(panel.x + panel.width);
   expect(cancel.x + cancel.width).toBeLessThanOrEqual(1800);
   await page.screenshot({ path: info.outputPath("property-open.png") });
@@ -160,7 +160,7 @@ test("a list opened while the previous property saves stays open", async ({ page
   });
   await details.getByRole("button", { name: /^Dietary notes/ }).click();
   await details.getByRole("textbox", { name: "Dietary notes" }).fill("No shellfish");
-  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await details.getByRole("button", { name: "Save changes", exact: true }).click();
   await details.getByRole("combobox", { name: /^Intolerances/ }).click();
   await expect(page.getByRole("option", { name: "Gluten" })).toBeVisible();
   finishSave();
@@ -177,7 +177,7 @@ for (const width of [390, 1280]) {
     const details = await openPerson(page);
     if (width < 768) await details.getByRole("button", { name: /show all/i }).click();
     await details.getByRole("button", { name: /^Dietary notes/ }).click();
-    const cancel = await box(details.getByRole("button", { name: "Cancel", exact: true }));
+    const cancel = await box(details.getByRole("button", { name: "Cancel editing", exact: true }));
     expect(cancel.x + cancel.width).toBeLessThanOrEqual(width);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -213,4 +213,41 @@ test("a dialog field shows its whole focus ring", async ({ page }, info) => {
   expect(room.right).toBeGreaterThanOrEqual(ringWidth);
   expect(room.scrolls).toBe(false);
   await page.screenshot({ path: info.outputPath("dialog-focus.png") });
+});
+
+test("the required mark appears without moving the value column", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "es");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.goto("/design-system?view=record");
+  const email = page.getByRole("button", { name: /^Correo electrónico: / });
+  const team = page.getByRole("button", { name: /^Equipo: / });
+  const before = await box(team);
+  // The page is prerendered: a click before hydration opens nothing.
+  await expect(async () => {
+    await email.click({ timeout: 1000 });
+    await expect(page.getByRole("textbox", { name: /^Correo electrónico/ })).toBeFocused({
+      timeout: 1000,
+    });
+  }).toPass();
+  expect(await box(team)).toEqual(before);
+});
+
+test("the keyboard focus is drawn on a view tab and on an editable value", async ({ page }) => {
+  await page.goto("/design-system?view=record");
+  for (const control of [
+    page.getByRole("tab").last(),
+    page.getByRole("button", { name: /^Equipo: / }),
+  ]) {
+    await control.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    const ring = await control.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { line: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow };
+    });
+    expect(ring.line === "solid" || ring.shadow !== "none").toBe(true);
+  }
 });

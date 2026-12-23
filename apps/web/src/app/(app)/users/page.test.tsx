@@ -50,24 +50,23 @@ describe("People view headers (H24, H54)", () => {
     container.remove();
   });
 
-  const gear = () =>
-    container.querySelector('header button[aria-label="certificateSettingsTitle"]');
+  const certificateMenu = () => container.querySelector('header button[aria-label="moreActions"]');
   const exports = () =>
     [...container.querySelectorAll("header button")].filter(
       (button) => button.textContent === "export",
     );
 
-  it("puts the certificate settings gear on Certificates and no export", async () => {
+  it("puts the certificate menu on Certificates and no export", async () => {
     address.view = "certificates";
     await act(async () => root.render(<PeoplePage />));
-    expect(gear()).not.toBeNull();
+    expect(certificateMenu()).not.toBeNull();
     expect(exports()).toHaveLength(0);
   });
 
-  it("puts the presence export on Presence and no gear", async () => {
+  it("puts the presence export on Presence and no certificate menu", async () => {
     address.view = "presence";
     await act(async () => root.render(<PeoplePage />));
-    expect(gear()).toBeNull();
+    expect(certificateMenu()).toBeNull();
     expect(exports()).toHaveLength(1);
   });
 });

@@ -21,6 +21,7 @@ for (const initial of ["es", "gl", "en"] as const) {
           email: "invite@example.test",
           kind: "staff",
           reusable: false,
+          roleNames: ["Mentor"],
           expired: false,
           requireShirtSize: false,
           requireDietary: true,

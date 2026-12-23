@@ -1,11 +1,11 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { StatsChartDatum, StatsChartType } from "@/components/common/stats-chart";
 import { ChartCard, chartEmptyReason } from "./chart-card";
-import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 
 const drawn = vi.hoisted(() => ({ chart: [] as string[], globe: [] as string[] }));
-vi.mock("./stats-chart", () => ({
+vi.mock("@/components/common/stats-chart", () => ({
   StatsChart: ({ data, note }: { data: StatsChartDatum[]; note?: ReactNode }) => {
     drawn.chart = data.map((row) => row.label);
     return note ?? null;

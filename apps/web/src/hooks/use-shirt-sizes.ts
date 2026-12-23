@@ -11,7 +11,7 @@ export function useShirtSizes(): {
   sizes: string[];
   loading: boolean;
   error: unknown;
-  reload: () => void;
+  reload: () => Promise<unknown>;
 } {
   // Shares the public event read (#1227).
   const { data, loading, error, reload } = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent);

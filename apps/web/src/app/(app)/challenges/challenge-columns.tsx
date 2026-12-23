@@ -35,7 +35,7 @@ export function challengeColumns({
 }): SheetColumn<ChallengeRow, ChallengeDraft>[] {
   const description = (row: ChallengeRow) => textForDisplay(row.description, language);
   const title = (row: ChallengeRow) => (
-    <span className="block truncate font-medium">{challengeTitle(row, language)}</span>
+    <span className="block truncate type-row-title">{challengeTitle(row, language)}</span>
   );
 
   return [
@@ -56,13 +56,14 @@ export function challengeColumns({
           {description(row) && <p className="whitespace-pre-wrap">{description(row)}</p>}
         </div>
       ),
-      draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
+      draft: ({ draft, patch, onKeyDown, autoFocusId, nameProps }) => (
         <Input
+          {...nameProps}
           autoFocus
           id={autoFocusId}
           maxLength={500}
           aria-label={t("colChallenge")}
-          placeholder={t("colChallenge")}
+          placeholder={`${t("colChallenge")} *`}
           value={draft.title}
           onKeyDown={onKeyDown}
           onChange={(event) => patch({ title: event.target.value })}

@@ -79,10 +79,7 @@ export default function HelpdeskPage() {
           error: open.error ?? team.error,
           stale: open.stale || team.stale,
           staleError: open.staleError ?? team.staleError,
-          refetch: () => {
-            open.refetch();
-            team.refetch();
-          },
+          refetch: () => Promise.all([open.refetch(), team.refetch()]),
         }
       : mine;
   if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;

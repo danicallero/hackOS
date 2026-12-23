@@ -14,7 +14,7 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 
 ## Popovers and pickers
 
-Popovers (`MultiSelect`, `UniversityPicker`, `TimezonePicker`, `UserPicker`,
+Popovers (`MultiSelect`, `DirectoryPicker`, `TimezonePicker`, `UserPicker`,
 `EntityCombobox`, `CityPicker`) find the overlay they live in by themselves
 (`useDialogPortal`): call sites pass nothing. Sizing rules are in
 [`docs/design-web.md` § Lists that open](../design-web.md#lists-that-open-select-menu-combobox).
@@ -116,6 +116,6 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 ## Question-owned catalogs
 
 Question-owned catalog controls (`LibraryPicker` and `LibraryManager`) reuse the
-shared MultiSelect and destructive AlertModal. Catalog management is embedded in
+shared MultiSelect, MergeDialog and destructive AlertModal. Catalog management is embedded in
 the question editor, never the general Libraries settings. See
 [question-owned libraries](../form-libraries.md).

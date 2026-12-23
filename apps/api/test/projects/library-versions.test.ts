@@ -80,6 +80,12 @@ it("curates draft library answers by immutable field identity after a key rename
     },
   });
   expect(renamed.statusCode, renamed.body).toBe(200);
+  const listed = await app.inject({
+    method: "GET",
+    url: `/api/applications/${id}/libraries/${field.library_id}/manage`,
+    headers: asUser(staff),
+  });
+  expect(listed.json().items).toEqual([{ id: entry.id, name: "JS", usage: 1 }]);
   const curated = await app.inject({
     method: "POST",
     url: `/api/applications/${id}/libraries/${field.library_id}/manage`,

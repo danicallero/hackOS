@@ -4,8 +4,8 @@ import { expect, shellUser, test } from "./fixtures";
 
 const messages = {
   en: "This degree is used in applications. Merge it into another degree before deleting it.",
-  es: "Este grado se usa en solicitudes. Consolídalo en otro grado antes de eliminarlo.",
-  gl: "Este grao úsase en solicitudes. Consolídao noutro grao antes de eliminalo.",
+  es: "Este grado se usa en solicitudes. Fusiónalo con otro antes de eliminarlo.",
+  gl: "Este grao úsase en solicitudes. Fusiónao con outro antes de eliminalo.",
 };
 
 // H12/H54
@@ -27,8 +27,10 @@ for (const language of ["en", "es", "gl"] as const) {
             json: { ...shellUser, language, capabilities: [CAPABILITIES.INTOLERANCES_MANAGE] },
           });
         }
-        if (path === "/api/public/degrees") {
-          return route.fulfill({ json: { degrees: [{ id: 16, name: "Computer Engineering" }] } });
+        if (path === "/api/degrees") {
+          return route.fulfill({
+            json: { degrees: [{ id: 16, name: "Computer Engineering", usage: 1 }] },
+          });
         }
         if (path === "/api/degrees/16" && route.request().method() === "DELETE") {
           return route.fulfill({
