@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FileLink } from "@/components/common/file-link";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonInline } from "@/components/common/skeletons";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { api } from "@/lib/api";
 import { applicantTimeline } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
@@ -219,6 +220,7 @@ function AnswerValue({
           className="text-primary underline underline-offset-4"
         >
           {text}
+          <NewTabNote />
         </a>
       ) : (
         text

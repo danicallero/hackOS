@@ -44,29 +44,6 @@
     background-color: var(--row-pressed);
   }
 
-  .row-link {
-    margin-inline: -0.625rem;
-    padding-inline: 0.625rem;
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    transition: background-color var(--button-feedback-duration) var(--ease-out);
-  }
-
-  @media (hover: hover) {
-    .row-link:hover {
-      background-color: var(--row-hover);
-    }
-  }
-
-  .row-link:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
-  }
-
-  .row-link:active {
-    background-color: var(--row-pressed);
-  }
-
   /* Rows, editable cells and official badge actions keep their own geometry. */
   .button-interaction {
     cursor: pointer;

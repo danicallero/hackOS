@@ -2,6 +2,7 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { EmptyState } from "@/components/common/empty-state";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import { ProjectDescription } from "./project-description";
 
@@ -43,6 +44,7 @@ export function ProjectDescriptionLinks({
             >
               {link.label}
               <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+              <NewTabNote />
             </a>
           ))}
         </div>

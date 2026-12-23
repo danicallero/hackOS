@@ -1,6 +1,6 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ROW_META } from "@/components/common/data-table";
 import type { SheetColumn, SheetRow } from "@/components/common/sponsor-sheet/types";
+import { PrizeList } from "@/components/public/challenge-view";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
@@ -79,26 +79,9 @@ export function challengeColumns({
       ),
       detail: (row) =>
         row.prizes?.length ? (
-          <ul className="py-1">
-            {row.prizes.map((prize, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
-              <li key={index}>
-                {prize.link ? (
-                  <a
-                    href={prize.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="row-link inline-flex items-center gap-(--space-related)"
-                  >
-                    {prize.name}
-                    <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />
-                  </a>
-                ) : (
-                  prize.name
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="py-1">
+            <PrizeList prizes={row.prizes} compact />
+          </div>
         ) : null,
     },
     {

@@ -41,7 +41,7 @@ export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
           </div>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
-          <Accordion key={index} type="multiple">
+          <Accordion key={index}>
             <AccordionItem value={String(index)}>
               <AccordionTrigger>{textForDisplay(item.heading, language)}</AccordionTrigger>
               <AccordionContent>
