@@ -55,7 +55,7 @@ export default function MyApplicationsPage() {
     setDeleteError(null);
     try {
       await api.delete(`/api/applications/${draftToDelete.application_id}/response`);
-      mine.refetch();
+      void mine.refetch();
       setDraftToDelete(null);
     } catch (error) {
       setDeleteError(error);

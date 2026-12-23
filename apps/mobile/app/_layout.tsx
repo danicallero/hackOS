@@ -81,7 +81,9 @@ export { ErrorBoundary } from "expo-router";
 
 import { zIndex } from "@/theme/tokens";
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch((cause) =>
+  console.warn("Could not hold the splash screen", cause),
+);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -106,7 +108,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded) {
-      SplashScreen.hideAsync();
+      SplashScreen.hideAsync().catch((cause) =>
+        console.warn("Could not hide the splash screen", cause),
+      );
     }
   }, [loaded]);
 

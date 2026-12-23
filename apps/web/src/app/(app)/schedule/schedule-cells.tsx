@@ -580,7 +580,7 @@ export function EditableOwnersCell({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (freeTextName.trim()) add({ freeTextName: freeTextName.trim() });
+                if (freeTextName.trim()) void add({ freeTextName: freeTextName.trim() });
               }
             }}
           />

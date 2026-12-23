@@ -183,7 +183,7 @@ export default function MyApplicationDetailPage() {
   }, [id, me, setFieldErrors]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const status = confirmationExpired ? "expired" : response?.status;

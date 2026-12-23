@@ -255,7 +255,7 @@ function useCompanyAlbum(companyId: number) {
       await api.patch(`/api/me/diary/${entry.id}`, { starred: !entry.starred });
       invalidateServerState(DIARY_SPONSORS_KEY);
       invalidateServerState(DIARY_KEY);
-      reload();
+      void reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryFavourite"));
     } finally {
@@ -270,7 +270,7 @@ function useCompanyAlbum(companyId: number) {
       await api.delete(`/api/me/diary/${entry.id}`);
       invalidateServerState(DIARY_SPONSORS_KEY);
       invalidateServerState(DIARY_KEY);
-      reload();
+      void reload();
       toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
       return true;
     } catch (cause) {

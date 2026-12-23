@@ -160,7 +160,7 @@ export function IntolerancesManager() {
         toast.success(t("intoleranceAdded"), { compactTitle: t("toastSaveDietaryNeed") });
       }
       setEditing(undefined);
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveEntry")), t("toastSaveDietaryNeed"));
     }

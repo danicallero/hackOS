@@ -102,7 +102,7 @@ export function MyProjectsView() {
     setActionError(null);
     try {
       await nativeProjects.respond(id, action);
-      reload();
+      void reload();
     } catch (cause) {
       setActionError(apiErrorText(cause, t, t("couldNotLoadProject")));
     } finally {

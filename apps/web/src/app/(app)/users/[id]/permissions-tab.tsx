@@ -214,7 +214,7 @@ function EnterpriseMemberships({
     try {
       await api.post(`/api/enterprises/${enterpriseId}/members`, { userId });
       toast.success(t("enterpriseAdded"), { compactTitle: t("toastJoinCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotAddEnterprise")), t("toastJoinCompany"));
@@ -228,7 +228,7 @@ function EnterpriseMemberships({
     try {
       await api.delete(`/api/enterprises/${enterpriseId}/members/${userId}`);
       toast.success(t("enterpriseUnlinked"), { compactTitle: t("toastUnassignCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUnlinkEnterprise")), t("toastUnassignCompany"));
