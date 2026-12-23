@@ -5,7 +5,7 @@ videos, screens and email. The epic is #1420; it has no story of its own. The
 audit follows H53 and account removal follows H54.
 
 Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
-`packages/shared/src/campaigns.ts`. Tests: `apps/api/test/campaigns/`.
+`packages/shared/src/campaigns.ts` and, for audiences, `campaign-audience.ts`. Tests: `apps/api/test/campaigns/`.
 
 ## Shared model
 
@@ -484,6 +484,91 @@ its own states. So none of these needs to change what is here:
 Once something is scheduled or sent, editing or canceling the delivery may need a refusal of
 its own. `changeDelivery` is the one place that all of them go through.
 
+## Email audience
+
+Who a campaign email is for: a small JSON value (`campaignAudienceSchema`,
+`version: 1`) that names groups of people, never people or SQL. Today it can be
+built and counted. Nothing stores it yet: it belongs to the email delivery, and
+the send freezes the exact list.
+
+```json
+{
+  "version": 1,
+  "include": [
+    { "type": "attendance", "kinds": ["participant", "mentor"] },
+    { "type": "sponsor_company" }
+  ],
+  "exclude": [{ "type": "checked_in" }],
+  "languages": ["es", "gl"]
+}
+```
+
+How it combines, in one sentence: **everyone in at least one `include` group,
+minus everyone in any `exclude` group, and only those who use one of the
+`languages` when there are any.** Exclude always wins. `include` needs at least
+one group and every list in a group at least one value, so an empty audience is
+an error and never means everyone.
+
+| Group | Who | Definition it reuses |
+|---|---|---|
+| `attendance` | `participant`, `mentor`, `sponsor` or `staff`. A person has one kind: someone who takes part and also mentors is a participant | View `event_attendance_kinds` |
+| `application` | People whose answer to one of `applicationIds` is in one of `statuses` | `application_responses`, with the states the applicant sees |
+| `role` | People who hold one of `roleIds` in the edition. Only publicly visible roles | `listAudienceRoles`, as in the schedule |
+| `sponsor_company` | Everyone linked to a company, whatever their attendance kind | `sponsors` |
+| `checked_in` | People accredited at the event | `check_in_logs` |
+
+- A decision that was not sent yet counts as `review` (H14), so neither an email
+  nor a count reveals it.
+- Health, dietary, age and any other form answer are not offered.
+- A form of another edition, or a role that is hidden or deleted, is refused with
+  `campaign_audience_group_unavailable`, also when the audience is resolved
+  later. It is never skipped: skipping an excluded group would email its people.
+- Everything is read in the campaign's edition.
+
+Each person appears once, and each address once (lower case, trimmed). An
+address is left out when any of its accounts is excluded. People in the audience
+who get no email are counted under the first reason that applies:
+
+| Reason | Who |
+|---|---|
+| `review_account` | Review accounts, in an organizer's campaign. A review account's campaign reaches only review accounts and never reports real people |
+| `account_closed` | Accounts closed or being removed. `attendance` groups already leave them out, so they do not appear here |
+| `no_verified_address` | The address was never verified |
+| `duplicate_address` | Another account in the audience has the same address |
+
+### Consent is not applied yet
+
+Consent for promotional email (H51) is not part of the audience yet. Every count
+says so with `promotionalConsentApplied: false`: people without consent still
+count as recipients. It has one place, `LEFT_OUT_SQL` in `audience.ts`, which the
+count and the recipients share.
+
+### What a count tells (H54)
+
+`POST /api/campaigns/:id/audience/count` stores nothing and gives no names or
+addresses. So that it says nothing about one person:
+
+- Every number is a range of five, such as 120 to 124. Zero and four look the
+  same: 0 to 4.
+- A single choice (one kind, one role, one state of one form) with fewer than
+  five people is ignored in every number, included or excluded, and reported only
+  as `smallGroups`. Otherwise, excluding the role of one known person and
+  comparing two counts would tell whether they were rejected.
+- It is limited to 30 requests per minute and person.
+
+The recipients of a send are exact and do take small groups into account.
+
+### Recipients for a send
+
+`campaignAudienceRecipients(client, campaignId, audience, batchSize)` in
+`audience.ts` runs inside the caller's transaction and yields batches of
+`{ userId, email, language }` ordered by account id. They come from one cursor,
+so every batch sees the same moment. It works without a request: the edition and
+the review-account side come from the campaign.
+
+With 8,000 accounts and two editions, a count takes about 60 to 90 ms and
+reading all the recipients about the same, so no index was added.
+
 ## Routes
 
 Request and response shapes are in `/documentation`.
@@ -525,6 +610,8 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | `campaigns:read` | What a person who reads `language` would receive. Saves nothing |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/email-test` | `campaigns:write` | 202 with how many messages were queued |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
+| `GET /api/campaigns/:id/audience/options` | `campaigns:read` | The forms and roles an audience can use, by id and name |
+| `POST /api/campaigns/:id/audience/count` | `campaigns:read` | Ranges of recipients and of people left out, by reason. Writes nothing |
 
 | Reason (`details.code`) | Status | When |
 |---|---|---|
@@ -555,6 +642,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
 | `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
 | `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
+| `campaign_audience_group_unavailable` | 400 | An audience uses a form or role that cannot be used; `details` lists `applicationIds` and `roleIds` |
 
 ## Permissions (H8)
 
@@ -617,6 +705,8 @@ stay readable with `campaigns:read`. `campaigns:write` is dropped, and the
 shared guard and the table trigger refuse every write with `edition_closed`.
 Reopening makes them editable again. Renders that were pending are canceled with
 `edition_closed`, and not even a superadmin can ask for one there.
+Counting an audience is refused too, because nothing can be sent for a closed
+edition.
 
 ## Account removal and review accounts (H54)
 

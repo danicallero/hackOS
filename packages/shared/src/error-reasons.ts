@@ -218,6 +218,8 @@ export const ERROR_REASONS = {
   EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
   /** 400: the email source is nested too deeply or has too many elements (H52). */
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

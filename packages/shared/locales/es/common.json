@@ -209,6 +209,7 @@
   "apiError_campaign_delivery_not_email": "Esta entrega no es un correo.",
   "apiError_campaign_email_test_recipient_refused": "Solo puedes enviar pruebas a personas con acceso a campañas y el correo verificado.",
   "apiError_campaign_email_test_too_heavy": "Las imágenes de este correo pesan demasiado para una prueba. El máximo es {{maxMb}} MB por idioma.",
+  "apiError_campaign_audience_group_unavailable": "La audiencia usa un formulario o un rol que ya no está disponible. Elige otro.",
   "helpDeskOwnChallengesOnly": "Solo peticiones de los retos de {company}",
   "helpDeskOwnChallengesOnlyHint": "Incluye los que la empresa añada más adelante. No te avisaremos de otras dudas.",
   "apiError_translation_unavailable": "La traducción automática no está configurada en este servidor.",

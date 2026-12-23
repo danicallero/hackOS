@@ -48,6 +48,7 @@ whether the route is Better Auth's own or this app's.
 | meal-batch | `POST /api/activities/:id/meal-scans/batch` | 60/min (default), per **request** (each carries up to 100 scans) | staff user id | `RATE_LIMIT_MEAL_BATCH_MAX`, `RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS` |
 | snapshot | `GET /api/scanner/snapshot` | 20/min (default) | staff user id | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` |
 | diary-scan | `POST /api/me/diary/scan` | 20/min | authenticated user id | fixed — caps badge UID enumeration through the attendee event diary (#935, [`diary.md`](./diary.md)) |
+| campaign audience count | `POST /api/campaigns/:id/audience/count` | 30/min | authenticated user id | fixed: with the ranges of [`campaigns.md`](./campaigns.md), it limits comparing counts to learn about one person (H54, #1420) |
 | project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
 | campaign email preview | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | 30/min | authenticated user id | fixed — reading a hostile body can take a second (H52, #1420) |
 | campaign email save | `PATCH /api/campaigns/:id/deliveries/:deliveryId` when it brings `email` | 30/min | authenticated user id | fixed — same reason; other edits do not count |
