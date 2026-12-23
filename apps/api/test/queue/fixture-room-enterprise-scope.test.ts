@@ -72,7 +72,7 @@ describe("assertFixtureRoomEnterpriseScope (H46, H53)", () => {
       await outcome(async () =>
         assertFixtureRoomEnterpriseScope(pool, await operator(true), room, real.enterpriseId),
       ),
-    ).toBe("403 Synthetic operators may only access synthetic enterprise data.");
+    ).toBe("403 Synthetic operators may only access synthetic company data.");
   });
 
   it("keeps a room already pooled to one side from moving to the other", async () => {
@@ -91,7 +91,7 @@ describe("assertFixtureRoomEnterpriseScope (H46, H53)", () => {
       await outcome(async () =>
         assertFixtureRoomEnterpriseScope(pool, await operator(true), room, real.enterpriseId),
       ),
-    ).toBe("403 Synthetic operators may only access synthetic enterprise data.");
+    ).toBe("403 Synthetic operators may only access synthetic company data.");
     expect(
       await outcome(async () =>
         assertFixtureRoomEnterpriseScope(pool, await operator(true), room, synthetic.enterpriseId),
@@ -117,6 +117,6 @@ describe("assertFixtureRoomEnterpriseScope (H46, H53)", () => {
     );
     expect(
       await outcome(() => assertFixtureRoomEnterpriseScope(pool, actor, room, mixed.enterpriseId)),
-    ).toBe("409 Fixture markers must match across an enterprise graph");
+    ).toBe("409 Fixture markers must match across a company graph");
   });
 });

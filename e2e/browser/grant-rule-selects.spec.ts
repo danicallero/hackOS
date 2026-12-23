@@ -75,9 +75,9 @@ for (const width of [390, 1440]) {
       await expect(trigger).toBeFocused();
     }
     await choose("Trigger type", "Domain event", true);
-    await choose("Trigger", "Sponsor linked to an enterprise");
+    await choose("Trigger", "Sponsor linked to a company");
     await choose("Action", "Revoke");
-    await choose("Enterprise", "Sponsor");
+    await choose("Company", "Sponsor");
     await choose("Trigger type", "Role assigned");
     await choose("Source role", "Participant");
     await expect(dialog.getByRole("combobox", { name: "Company", exact: true })).toHaveCount(0);
