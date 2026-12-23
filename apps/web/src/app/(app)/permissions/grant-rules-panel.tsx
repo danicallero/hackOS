@@ -10,7 +10,7 @@ import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { BARE_FIELD, ChoiceRow, FieldRow, RowGroup } from "@/components/common/form-rows";
+import { ChoiceRow, FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -121,12 +121,13 @@ function RuleSelectField({
           error={fieldState.error ? t("fieldRequired") : undefined}
         >
           <Select
+            bare
             value={emptyLabel && field.value === "" ? EMPTY_VALUE : field.value}
             onValueChange={(value) =>
               field.onChange(emptyLabel && value === EMPTY_VALUE ? "" : value)
             }
           >
-            <SelectTrigger id={id} className={BARE_FIELD}>
+            <SelectTrigger id={id}>
               <SelectValue placeholder={t("selectPlaceholder")} />
             </SelectTrigger>
             <SelectContent>

@@ -95,7 +95,11 @@ test("menus and lists keep a margin from the edges of a phone", async ({ page })
       await expect(list).toBeVisible();
       const box = await list.evaluate((node) => {
         const { left, right } = node.getBoundingClientRect();
-        return { left, right: document.documentElement.clientWidth - right };
+        // Popper places a list on whole pixels, so one of fractional width is off by up to a half.
+        return {
+          left: Math.round(left),
+          right: Math.round(document.documentElement.clientWidth - right),
+        };
       });
       expect(box.left, view).toBeGreaterThanOrEqual(8);
       expect(box.right, view).toBeGreaterThanOrEqual(8);
@@ -104,3 +108,46 @@ test("menus and lists keep a margin from the edges of a phone", async ({ page })
     }
   }
 });
+
+// H72, H55: ComboboxShell is the reference. The multiple choice is measured with values chosen.
+for (const width of [390, 1280]) {
+  test(`every field that opens a list matches the combobox at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 900 });
+    const measured: Record<string, unknown> = {};
+    for (const [view, content] of [
+      ["entity-combobox", "combobox-content"],
+      ["select", "select-content"],
+      ["multi-select", "combobox-content"],
+    ] as const) {
+      await page.goto(`/design-system?view=${view}`);
+      const field = page.getByRole("main").getByRole("combobox").first();
+      // An open select hides the page from roles.
+      const trigger = await field.elementHandle();
+      // By keyboard: the pointer would draw the border of a hovered field.
+      await field.press("ArrowDown");
+      const list = page.locator(`[data-slot=${content}]`);
+      await expect(list).toBeVisible();
+      measured[view] = await list.evaluate(async (node, control) => {
+        await Promise.all(control!.getAnimations().map((animation) => animation.finished));
+        const box = node.getBoundingClientRect();
+        const anchor = control!.getBoundingClientRect();
+        const caret = control!.querySelector("svg")!.getBoundingClientRect();
+        const row = node.querySelector("[role=option]")!;
+        const style = getComputedStyle(control!);
+        return {
+          height: anchor.height,
+          caret: Math.round(anchor.right - caret.right),
+          border: style.borderColor,
+          cursor: style.cursor,
+          left: Math.round(box.left - anchor.left),
+          right: Math.round(box.right - anchor.right),
+          row: getComputedStyle(row).minHeight,
+          inset: Math.round(row.getBoundingClientRect().left - box.left),
+        };
+      }, trigger);
+    }
+    expect(measured.select).toEqual(measured["entity-combobox"]);
+    expect(measured["multi-select"]).toEqual(measured["entity-combobox"]);
+  });
+}
