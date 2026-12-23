@@ -15,6 +15,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useEventZoneHint } from "@/lib/event-time";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -334,7 +335,7 @@ export function ResizableHead({
 
   return (
     <TableHead className="relative overflow-hidden select-none">
-      <span className="block truncate pr-2" title={t(COLUMN_LABEL_KEYS[id])}>
+      <span className="block truncate pr-2" {...titleWhenCut(t(COLUMN_LABEL_KEYS[id]))}>
         {children}
       </span>
       <PlainButton
@@ -375,6 +376,9 @@ const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row][data-state=selected]>td:nth-child(-n+4)]:bg-accent",
   // The hover tone is translucent, so it goes over the background that hides the scrolled columns.
   "md:[&_[data-item-row]:not([data-state=selected]):hover>td:nth-child(-n+4)]:bg-[image:linear-gradient(var(--row-hover),var(--row-hover))]",
+  "md:[&_[data-item-row]:not([data-state=selected]):has([aria-expanded=true])>td:nth-child(-n+4)]:bg-[image:linear-gradient(var(--row-hover),var(--row-hover))]",
+  // The focused cell stops beside the frozen columns, never under them (WCAG 2.2 2.4.11).
+  "md:[&>[data-slot=table-container]]:scroll-pl-(--freeze-end)",
   // An open editor is wider than its column, so its cell goes over the frozen one beside it.
   "md:[&_[data-item-row]>td:nth-child(-n+4):has([data-inline-editor])]:z-sticky",
   "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
@@ -398,6 +402,7 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
       "--freeze-2": `${lead}px`,
       "--freeze-3": `${lead + widths.starts}px`,
       "--freeze-4": `${lead + widths.starts + widths.ends}px`,
+      "--freeze-end": `${lead + widths.starts + widths.ends + widths.item}px`,
     } as React.CSSProperties,
   };
 }
