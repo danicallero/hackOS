@@ -1,10 +1,11 @@
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 import { Dimensions, SectionList } from "react-native";
 
 const mockSetOptions = jest.fn();
 const mockNotificationLoad = jest.fn();
 let mockRunFocus = false;
 let mockHeaderMeasured = true;
+let mockBarHeight = 96;
 let mockBarEdge: "left" | "right" | null = null;
 let mockListProps: Record<string, unknown> = {};
 let mockScrollMarkers = 0;
@@ -76,7 +77,7 @@ jest.mock("@/components/pane-native-stack", () => ({
     return createElement(
       NativeHeaderHeightMeasuredContext.Provider,
       { value: mockHeaderMeasured },
-      createElement(HeaderHeightContext.Provider, { value: 96 }, props.children),
+      createElement(HeaderHeightContext.Provider, { value: mockBarHeight }, props.children),
     );
   },
 }));
@@ -111,6 +112,7 @@ beforeEach(() => {
   mockSetOptions.mockClear();
   mockRunFocus = false;
   mockHeaderMeasured = true;
+  mockBarHeight = 96;
   mockListProps = {};
   mockPanes = [];
   mockScrollMarkers = 0;
@@ -198,6 +200,67 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
 
     expect(mockListProps.topInset).toBe(96);
     expect(mockListProps.stickySectionHeadersEnabled).toBe(true);
+  });
+
+  describe("when the bar grows after the list has opened (#1886)", () => {
+    async function openUnderShortBar() {
+      const now = Date.now();
+      (apiFetch as jest.Mock).mockResolvedValue({
+        items: [
+          {
+            id: 1,
+            title: "Current activity",
+            audiences: [],
+            type: "meal",
+            startsAt: new Date(now - 60_000).toISOString(),
+            endsAt: new Date(now + 60_000).toISOString(),
+          },
+        ],
+      });
+      mockRunFocus = true;
+      mockBarHeight = 54;
+      const scroll = jest
+        .spyOn(SectionList.prototype, "scrollToLocation")
+        .mockImplementation(() => {});
+      let update = () => {};
+      function Screen() {
+        const [, setVersion] = require("react").useState(0);
+        update = () => setVersion((value: number) => value + 1);
+        return <ScheduleScreen />;
+      }
+      await renderMobile(<Screen />);
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+      expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ viewOffset: 62 }));
+      const grow = async () => {
+        mockBarHeight = 116;
+        await act(async () => update());
+      };
+      return { grow, scroll };
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it("opens on the active card again, below the taller bar", async () => {
+      const { grow, scroll } = await openUnderShortBar();
+      await grow();
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+      expect(scroll).toHaveBeenLastCalledWith(
+        expect.objectContaining({ animated: false, viewOffset: 124 }),
+      );
+    });
+
+    it.each([
+      "onScrollBeginDrag",
+      "onScrollToTop",
+    ])("leaves the list alone after %s", async (moved) => {
+      const { grow, scroll } = await openUnderShortBar();
+      await act(async () => (mockListProps[moved] as () => void)());
+      await grow();
+      // Longer than the two frames the initial scroll waits for.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(mockListProps.topInset).toBe(116);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("reveals the initial activity only after an unmeasured target has been positioned", async () => {

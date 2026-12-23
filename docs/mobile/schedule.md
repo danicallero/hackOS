@@ -64,6 +64,8 @@ On a single-pane iOS Liquid Glass screen,
 height, so its sticky section headers stop below the bar. The list mounts only
 after the native bar reports its measured height, with its inset and initial offset already set;
 its initial jump to the current activity completes before the list is shown.
+UIKit can report the bar before placing it under the status bar (54 pt, then 116 pt on an iPhone 18 Pro), so that
+jump is repeated at the new height until the person scrolls (#1886).
 Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)), and the React Native iOS patch reapplies inset and offset after view recycling.
 The native local
 module `scroll-edge-container` renders the date as a UIKit `UILabel`.
@@ -74,7 +76,9 @@ existing soft edge behind it. Putting the protected label inside the source
 scroll content blurs the date itself; registering every inline date extends
 the effect down the entire page. KVO follows native scroll offsets; the pinned state and the push-out by the next
 date come from layout positions, not from React Native's sticky transform,
-which lands frames late and left dates over cards or under the bar. No second
+which lands frames late and left dates over cards or under the bar. The pin line is the lower of the list's inset
+and the scroll view's safe area, so a late or wrong inset never puts a date behind the title, and a date the next
+one has replaced is hidden instead of scrolling on under the bar (#1886). No second
 frosted material is painted. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
 Apple documents custom edge containers in
