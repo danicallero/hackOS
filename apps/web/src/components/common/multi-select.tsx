@@ -168,7 +168,7 @@ export function MultiSelect({
                       key={v}
                       data-slot="multi-select-value"
                       // The pill takes the pointer so the row scrolls under it.
-                      className="pointer-events-auto bg-muted text-foreground inline-flex h-7 shrink-0 items-center gap-1 rounded-full pl-2.25 text-sm whitespace-nowrap pointer-coarse:h-9"
+                      className="pointer-events-auto bg-muted text-foreground inline-flex h-control-xs shrink-0 items-center gap-1 rounded-full pl-2.25 text-sm whitespace-nowrap pointer-coarse:h-9"
                     >
                       {labelOf(v)}
                       <IconButton
@@ -177,7 +177,7 @@ export function MultiSelect({
                         size="icon-xs"
                         variant="ghost"
                         onClick={() => toggle(v)}
-                        className="touch-target text-muted-foreground hover:text-foreground pointer-events-auto relative size-7 rounded-full pointer-coarse:size-9"
+                        className="touch-target text-muted-foreground hover:text-foreground pointer-events-auto relative rounded-full pointer-coarse:size-9"
                       >
                         <XIcon aria-hidden="true" />
                       </IconButton>
