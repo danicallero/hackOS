@@ -127,8 +127,9 @@ starting its new replica before draining the old one.
 
 ### worker — background processing
 - **Stack:** same image, `node dist/worker.js`. No HTTP listener at all.
-- **Network:** the private and egress Compose bridges. It has no host port or
-  HTTP ingress, but its NAT egress reaches Expo Push, mail and APNs.
+- **Network:** the private, egress and render Compose bridges. It has no host port or
+  HTTP ingress, but its NAT egress reaches Expo Push, mail and APNs, and it is the only
+  service that can call the render worker.
 - **What it does:** repeatable BullMQ ticks drain DB-backed tables, while
   event-driven jobs carry explicit payloads for request-started work such as
   account-removal cleanup, meal scans, wallet sync and queue invalidations —
@@ -145,8 +146,8 @@ starting its new replica before draining the old one.
   Off unless the environment sets `COMPOSE_PROFILES=render`.
 - **Network:** only the internal `render` bridge, so it reaches neither the datastores nor
   the internet. It has no host port and answers whoever holds `RENDER_SECRET`.
-- **What it does:** renders one PNG or MP4 per request and streams it back. It holds no
-  other credential and no state: see [campaign rendering](./campaign-render.md#render-worker).
+- **What it does:** renders one PNG or MP4 per request of the `worker` service and streams it
+  back. The queue is `campaign_renders`. It holds no other credential and no state: see [campaign rendering](./campaign-render.md#render-worker).
 - **Health:** `/readyz` answers 200 once it has rendered a sample video by itself and every
   brand file is there.
 - **Scale:** one render at a time by design; it answers `busy` meanwhile.
@@ -186,7 +187,7 @@ starting its new replica before draining the old one.
   H12, served only through the API's owner-or-staff proxied-download route), and
   so are **`profiles/`** (account photos and directory CVs, #934/#935, streamed
   only through the API's access-checked photo and CV routes) and
-  **`campaigns/`** (campaign images and videos, #1420).
+  **`campaigns/`** (campaign images, videos and rendered pieces, #1420).
 - **Network:** private Compose network plus the published host S3 API port
   (`S3_PUBLISH_PORT` → `minio:9000`). When the optional shared ingress network
   is enabled for a host-level tunnel, MinIO joins that network as well; the

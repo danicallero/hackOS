@@ -301,8 +301,8 @@ contenedor.
 | `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BROWSER=off` |
 | `minio-init` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` |
 | `migrate` | `NODE_ENV`, `DATABASE_URL`, `BETTER_AUTH_SECRET` |
-| `api` | base de datos, Valkey, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits y fixtures API-only |
-| `worker` | base de datos, Valkey, `SSE_NAMESPACE`, auth/URLs necesarias para enlaces, almacenamiento, correo, Wallet, Live Activities (APNs) y tuning del worker |
+| `api` | base de datos, Valkey, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits, fixtures API-only y `RENDER_WORKER_URL`/`RENDER_SECRET` |
+| `worker` | base de datos, Valkey, `SSE_NAMESPACE`, auth/URLs necesarias para enlaces, almacenamiento, correo, Wallet, Live Activities (APNs), `RENDER_WORKER_URL`/`RENDER_SECRET` y tuning del worker |
 | `web` | sólo `API_DOMAIN`, `WEB_DOMAIN` y la configuración pública `ANDROID_APP_CERT_SHA256` |
 | `proxy` | sólo su configuración de Caddy, con `PROXY_TRUSTED_PROXIES` |
 | `render` | only `RENDER_SECRET` and `RENDER_TIMEOUT_SECONDS` |
@@ -782,16 +782,20 @@ To enable it on a host:
 
 1. Copy the brand folder, for example to `/srv/hackos-brand/hackudc-2027`, readable by
    uid 1000 (`chmod -R a+rX`). It is not in the repo or in the image.
-2. In the environment file set `COMPOSE_PROFILES=render` and `HACKOS_BRAND_DIR` to that
-   folder, and `RENDER_SECRET` (`openssl rand -base64 32`) where the other secrets are.
+2. In the environment file set `COMPOSE_PROFILES=render`, `HACKOS_BRAND_DIR` to that
+   folder and `RENDER_WORKER_URL=http://render:3002`, and `RENDER_SECRET`
+   (`openssl rand -base64 32`) where the other secrets are. The API and the worker read
+   the last two; without them, asking for a render answers 503.
 3. Leave 2 GiB of RAM free for it, run `check-env.sh`, and deploy an API release published
    after this service existed: older ones have no `hackos-render` image.
 
 A deployment updates it last, once the release is recorded, and an API release replaces it.
 If it does not get healthy the deployment says so and still succeeds: the rest of hackOS
-does not depend on it. A render in course is canceled when its container is replaced.
+does not depend on it. A render in course when its container is replaced goes back to
+the queue and is made again.
 
-To disable it, stop it first and then empty `COMPOSE_PROFILES`:
+To disable it, stop it first and then empty `COMPOSE_PROFILES` and `RENDER_WORKER_URL`.
+What is queued waits until it is enabled again or someone cancels it:
 
 ```sh
 docker compose --env-file /etc/hackos/hackos.env -f /opt/hackos/docker-compose.yml \

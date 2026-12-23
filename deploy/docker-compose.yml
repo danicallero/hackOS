@@ -40,6 +40,11 @@ x-render-image: &render-image "ghcr.io/danicallero/hackos-render:${API_IMAGE_TAG
 x-database-env: &database-env
   DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
 
+# Where the render worker is (#1420). The API only needs to know that there is one.
+x-render-caller-env: &render-caller-env
+  RENDER_WORKER_URL: "${RENDER_WORKER_URL:-}"
+  RENDER_SECRET: "${RENDER_SECRET:-}"
+
 x-valkey-env: &valkey-env
   VALKEY_URL: "redis://:${VALKEY_PASSWORD}@valkey:6379"
   SSE_NAMESPACE: "${SSE_NAMESPACE:-production}"
@@ -134,7 +139,7 @@ x-mail-env: &mail-env
   SMTP_REQUIRE_TLS: "${SMTP_REQUIRE_TLS:-true}"
 
 x-api-env: &api-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   CORS_ORIGINS: "${CORS_ORIGINS}"
@@ -177,7 +182,7 @@ x-api-env: &api-env
   REVIEW_FIXTURE_DELETION_PIN: "${REVIEW_FIXTURE_DELETION_PIN:-}"
 
 x-worker-env: &worker-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
@@ -494,6 +499,7 @@ services:
       private: {}
       egress:
         aliases: [worker-replicas]
+      render: {}
     healthcheck:
       test: ["CMD-SHELL", "pidof node >/dev/null"]
       interval: 15s

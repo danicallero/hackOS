@@ -20,7 +20,7 @@ one MinIO node and one web container. The hard ceilings are declared in
 | Worker | 2 GiB | 1 GiB | BullMQ processors, outbox delivery, queue ticks and wallet sync; watch its worker metrics endpoint and logs. |
 | MinIO | 1 GiB | 1 GiB | S3-compatible assets and exports; watch storage/IO and upload errors. |
 | Web | 1 GiB | 1 GiB | Next.js rendering and runtime configuration; watch web logs and host memory. |
-| Render (optional) | 2 GiB | 1 GiB | One campaign render at a time, with at most 2 CPUs and 512 processes; what it writes in `/tmp` counts as its memory. Watch `docker stats` and `busy` answers. |
+| Render (optional) | 2 GiB | 1 GiB | One campaign render at a time, with at most 2 CPUs and 512 processes; what it writes in `/tmp` counts as its memory. Watch `docker stats` and the `queued` rows of `campaign_renders`. |
 
 The declared production RAM total is 13 GiB and the declared service swap
 total is 6 GiB, without the render worker, which is off by default and adds 2 GiB and 1 GiB. Host swap is a burst safety valve, not extra RAM: sustained
