@@ -436,6 +436,13 @@ export const DOC_SECTIONS = {
 
 export type DocSectionId = keyof typeof DOC_SECTIONS;
 
+/** H72: what the address names can come after the browser looked for it, and WebKit does not look again. */
+export function useAnchor(id: string) {
+  useEffect(() => {
+    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
+  }, [id]);
+}
+
 export function DocSection({
   id,
   title,
@@ -449,11 +456,7 @@ export function DocSection({
   children: ReactNode;
 }) {
   const { t } = useLocale();
-  // H72: the section can come after the browser has looked for the one in the address, and WebKit
-  // does not look again.
-  useEffect(() => {
-    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
-  }, [id]);
+  useAnchor(id);
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6 space-y-3">
       <h2 id={`${id}-heading`} className={named ? "sr-only" : "type-section-title border-b pb-2"}>
