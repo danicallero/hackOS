@@ -676,6 +676,17 @@ function CheckboxGuideline({ label }: { label: MessageKey }) {
   return <CheckboxLine label={t(label)} defaultChecked />;
 }
 
+function AnswerGuideline({ ticked }: { ticked: boolean }) {
+  const { t } = useLocale();
+  if (ticked) return <CheckboxLine label={t("designSystemSampleMeal")} checked disabled />;
+  return (
+    <dl className="flex flex-wrap gap-x-4 text-sm">
+      <dt>{t("designSystemSampleMeal")}</dt>
+      <dd className="text-muted-foreground">{t("rsvpWillAttend")}</dd>
+    </dl>
+  );
+}
+
 export const CHECKBOX_DOC: ComponentDoc = {
   purpose: "dsDocCheckboxPurpose",
   usage: "dsDocCheckboxUsage",
@@ -715,6 +726,10 @@ export const CHECKBOX_DOC: ComponentDoc = {
         text: "dsDocCheckboxDont1",
         demo: <CheckboxGuideline label="designSystemSampleCheckboxNegative" />,
       },
+    },
+    {
+      do: { text: "dsDocCheckboxDo2", demo: <AnswerGuideline ticked={false} /> },
+      dont: { text: "dsDocCheckboxDont2", demo: <AnswerGuideline ticked /> },
     },
   ],
 };

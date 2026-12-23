@@ -142,6 +142,7 @@ function LongTextDemo({ grid, multiline }: { grid: string; multiline: boolean })
 type SelectCellProps = {
   grid: string;
   clearable?: boolean;
+  required?: boolean;
   badges?: boolean;
   empty?: boolean;
 };
@@ -149,6 +150,7 @@ type SelectCellProps = {
 function InlineSelectDemo({
   grid,
   clearable = false,
+  required = false,
   badges = false,
   empty = false,
 }: SelectCellProps) {
@@ -180,7 +182,8 @@ function InlineSelectDemo({
                     ? (role) => <StatusBadge tone="info">{t(SAMPLE_ROLE_LABELS[role])}</StatusBadge>
                     : undefined
                 }
-                emptyLabel={clearable ? t("notSet") : undefined}
+                emptyLabel={clearable || required ? t("notSet") : undefined}
+                required={required}
                 errorMessage={t("designSystemSampleSaveError")}
                 errorTitle={person.name}
                 onSave={async (next) => {
@@ -517,6 +520,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
   ),
   variantNotes: [
     { label: "emptyLabel", text: "dsDocInlineSelectEmpty" },
+    { label: "required", text: "dsDocInlineSelectRequired" },
     { label: "wrap", text: "dsDocInlineSelectWrap" },
   ],
   variants: (
@@ -524,6 +528,10 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
       <div className="space-y-2">
         <p className="type-meta">emptyLabel</p>
         <InlineSelectDemo grid="ds-inline-clear" clearable empty />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">required</p>
+        <InlineSelectDemo grid="ds-inline-must" required empty />
       </div>
       <div className="space-y-2">
         <p className="type-meta">renderValue</p>
@@ -550,6 +558,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
     ),
     ...inlineCellProps,
     prop("emptyLabel", "string", "dsPropInlineSelectEmpty"),
+    booleanProp("required", "dsPropInlineSelectRequired"),
     prop("renderValue", "(value: string) => ReactNode", "dsPropInlineSelectRender"),
     booleanProp("wrap", "dsPropInlineSelectWrap"),
     booleanProp("framed", "dsPropInlineSelectFramed"),
@@ -749,6 +758,17 @@ function BlankProperty({ dash = false }: { dash?: boolean }) {
         value={notes}
         onSave={async (next) => setNotes(next)}
       />
+    </PropertyList>
+  );
+}
+
+function FailedProperty({ blank = false }: { blank?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+      <Property label={t("badge")}>
+        {blank ? undefined : <span className="text-muted-foreground">{t("notAvailable")}</span>}
+      </Property>
     </PropertyList>
   );
 }
@@ -1052,6 +1072,10 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },
       dont: { text: "dsDocPropertyListDont1", demo: <BlankProperty dash /> },
+    },
+    {
+      do: { text: "dsDocPropertyListDo2", demo: <FailedProperty /> },
+      dont: { text: "dsDocPropertyListDont2", demo: <FailedProperty blank /> },
     },
   ],
   related: [
