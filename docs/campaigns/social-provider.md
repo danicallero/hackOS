@@ -93,9 +93,11 @@ What this means for hackOS:
 
 - Our 100 MB video limit fits everywhere. Instagram wants H.264 with the header at the start of the file (`faststart`).
 - A single video on Instagram is always a reel, so a 1080×1350 or 1600×900 MP4 is a poor choice there.
-- Uploaded WebP images are valid only for X. Channel selection must refuse them for the other two, or convert them.
+- Uploaded WebP images are valid only for X. A delivery refuses them for the other two.
 - X's pages disagree on 1080p video: [one](https://docs.x.com/x-api/media/quickstart/best-practices) gives 1280×1024 as the maximum and 1080p playback only to subscribers. Test one before relying on it.
-- Remove EXIF data before sending a photo: uploads keep it.
+- Uploaded images are stored [without their metadata](../campaigns.md#metadata-h54).
+- A video inside an Instagram carousel can last [about 90 seconds](https://docs.zernio.com/platforms/instagram/media.md), and an image in its feed has to be between 4:5 and 1.91:1.
+- The limits that hackOS applies, each with its source, are in `packages/shared/src/campaign-networks.ts`.
 
 ## What the owner does by hand
 
@@ -207,7 +209,7 @@ Webhooks only save time. Verify the signature on the raw body, save the event id
 | Next step of #1420 | Takes from here |
 |---|---|
 | Connector | Operations, errors, channels, webhook, fake provider |
-| Channel selection | One post per channel, placement and the limits in [Our formats](#our-formats) |
+| Channel selection | Built: [Social post](../campaigns.md#social-post) |
 | Scheduled posts | States, idempotency and reconciliation, and what to do with a post whose time passed while the worker was down |
 
 ## Not confirmed

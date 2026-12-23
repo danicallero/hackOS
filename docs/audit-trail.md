@@ -104,7 +104,8 @@ and the version numbers; the content stays in the version history. File changes
 file name. Render requests and cancels (`campaign_render`) keep the campaign, the
 piece, the version, the language, the format and the output. Delivery changes and
 approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
-revision and the ids of the files, never the name.
+revision, the ids of the files and the channel, placement and language of a post,
+never the name or the text.
 
 ## Related actions and editing noise
 

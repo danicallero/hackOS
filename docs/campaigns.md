@@ -15,7 +15,7 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists** |
 | **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** |
 | **Render** | A file asked for from one version of a piece, in one language, format and output, and the background job that makes it | **Exists** |
-| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, without destination, schedule or sending |
+| **Delivery** | An explicit choice of exact files, and the versions they were made from, for one destination. It is approved before it can go out | **Exists**, with the channel and the text of a post, without schedule or sending |
 
 Rules every part follows:
 
@@ -125,7 +125,8 @@ hackOS and `generated` for a [rendered piece](#render).
 | `sizeBytes` | Up to 5 MB for an image, the limit of every other upload, and up to 100 MB for a video (`CAMPAIGN_VIDEO_MAX_MB`) |
 | `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
 | `durationMs` | Videos only |
-| `sha256` | Of the stored bytes, which are never changed or compressed |
+| `sha256` | Of the stored bytes, which never change |
+| `mayCarryLocation` | Only when an uploaded file may say where it was taken: see [metadata](#metadata-h54) |
 | `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
 | `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
 
@@ -145,7 +146,8 @@ API, like every other upload: the bucket is never reachable from the browser.
    (`apps/api/src/lib/mp4.ts`), gives the size and duration. An MP4 that is cut
    short, or has no video track, size or duration, is refused. The frames are not
    decoded, so a file with damaged frames is accepted.
-5. With the campaign locked, the row and the audit entry are written, the object is
+5. An image loses its [metadata](#metadata-h54) before it is stored.
+6. With the campaign locked, the row and the audit entry are written, the object is
    completed and the transaction commits.
 
 If the upload fails or is cut at any point, the parts are discarded and the same
@@ -267,6 +269,25 @@ Off unless `RENDER_WORKER_URL` and `RENDER_SECRET` are set: asking answers 503
 [`deploy/README.md`](../deploy/README.md#render-worker-optional-1420). On your computer, run
 `pnpm --filter @hackos/render worker` and give the API its address and secret.
 
+### Metadata (H54)
+
+A photo can say where and when it was taken, and with which device. `withoutMetadata` in
+`image-metadata.ts` removes EXIF, XMP, IPTC and comments once, when the image is uploaded. So the
+stored file, the one a delivery pins, the one someone approves and the one a network or an email
+gets are the same bytes with the same `sha256`, and nobody has to remember to clean it on the way
+out.
+
+- An image without metadata is stored byte for byte.
+- One with metadata is encoded again: a PNG without loss, a JPEG or WebP at quality 90. The turn
+  of a phone photo becomes part of the pixels, and the color profile stays. Over 50 megapixels it
+  is refused as unreadable.
+- A video is not changed. If its description has a place in one of the ways phones write it, the
+  file is marked.
+
+`mayCarryLocation` marks those videos and the images uploaded before this existed. A marked file
+cannot go out in any delivery (`may_carry_location`): upload the photo again, or export the
+video without its location. Another way of hiding a place in a video is not detected.
+
 ## Delivery
 
 Tables `campaign_deliveries` and `campaign_delivery_items` (migration
@@ -278,9 +299,10 @@ post on two channels is two deliveries.
 | `kind` | `email` or `social`. It never changes |
 | `name` | Same rule as a campaign's name. Internal: nobody outside sees it |
 | `status` | `draft`, `approved` or `canceled` |
-| `revision` | Starts at 1 and grows with every change of the name, the files or the status |
+| `revision` | Starts at 1 and grows with every change of the name, the files, the post or the status |
 | `approval` | Who approved it and when. Null unless it is approved |
-| `items` | Up to 20 files in order, without repeats |
+| `items` | Up to 20 files in order, without repeats. In a social delivery each one can have an `altText` |
+| `post` | Only in a social delivery: [what it says and where](#social-post) |
 
 An item is a file of the campaign (`asset_id`) and, when it was rendered, the version of the
 piece it was made from (`version_id`). The version comes from the file's render: a caller
@@ -303,7 +325,7 @@ draft or approved --cancel--> canceled
   arrives first is never approved unseen, and an edit that arrives later has to be made
   again over the approved one. So the approval always belongs to one exact content.
 - **Canceling** is final. To use the files again, create another delivery.
-- **The database refuses** any change to the name or the items of an approved delivery, and
+- **The database refuses** any change to the name, the items or the post of an approved delivery, and
   any way back from canceled, even with SQL. Only the author and the approver can be
   cleared (H54).
 
@@ -323,13 +345,16 @@ in `approveDelivery`, without changing the tables.
 
 | Reason | When |
 |---|---|
-| `empty` | It has no files |
+| `empty` | It has no files and, in a post, no text either |
 | `file_archived`, `piece_archived` | The file, or the piece it was rendered from, is archived |
 | `source_unknown` | A rendered file without the render that made it from the pinned version |
+| `may_carry_location` | An uploaded file that may say where it was taken: see [metadata](#metadata-h54) |
 | `not_public` | It shows a result or a name that is not public now (H18, H60): see [results and names](#results-and-names-h60-h18) |
 
+A post has [more reasons](#what-a-network-refuses).
+
 With any of them, approving answers 409 `campaign_delivery_not_ready` with the list. The
-approval is not enough later: **`lockDeliveryToSend(client, deliveryId)`** in
+approval is not enough later: **`lockDeliveryToSend(client, deliveryId, channels)`** in
 `deliveries.ts` checks everything again and is the only way for a delivery to go out. It
 refuses an archived campaign, a closed edition, a delivery that is not approved and any
 problem of the table, and returns the delivery with its files. Rules for its callers:
@@ -339,11 +364,64 @@ problem of the table, and returns the delivery with its files. Rules for its cal
   archive. Commit before calling a provider.
 - A worker calls it in the delivery's edition (`runWithRequestContext`), like the render
   worker: another edition's delivery is not found.
+- For a post, `channels` is what `channelsNow()` (`social/channels.ts`) answered before the
+  transaction. An email leaves it out.
 - It does not say who may send. A route checks its capability and `lockActiveCampaign`
   first, and a worker leaves out campaigns of review accounts.
 
 What nobody can check is what an uploaded file shows, or free text: that is what the person
 who approves looks at.
+
+### Social post
+
+Table `campaign_delivery_posts` (migration `1022_campaign_delivery_posts.sql`), one row per
+delivery. A delivery goes to one channel, so a post on two networks is two deliveries: one can be
+out while the other failed, and each one is approved, scheduled and retried alone.
+
+| Field | Rule |
+|---|---|
+| `channel` | The provider's id, chosen from `GET /api/campaigns/channels`, with its network and its name as they were then |
+| `placement` | `feed`, `story` or `reel` |
+| `language` | Of the text and the alternative texts. A post has one: another language is another delivery |
+| `text` | Up to 3,000 characters. Can be blank |
+
+The files are the delivery's `items`, all of them and in their order. `altText` is part of the
+item: up to 1,000 characters, which is what the strictest network takes. It is not required.
+
+It is saved in the same `PATCH` as the rest: `post` has the whole post, with `channelId`, and
+`items` the whole list with its `altText`. Any change raises the revision and drops the approval.
+An email answers 400 `campaign_delivery_not_social`.
+
+**The channel.** Choosing one asks the provider: 400 `campaign_channel_unknown` if it is not there,
+503 if the provider does not answer. After that the text can be changed without the provider.
+Reading, editing and approving look at the list of channels, which is kept for a minute and always
+asked for before the transaction. If the provider does not answer, or is no longer set up, the
+channel is not checked and the approval goes ahead: the approval is about the content, and
+`publish` asks for the account again right before each post.
+
+#### What a network refuses
+
+`packages/shared/src/campaign-networks.ts` has every limit, with its source next to it, and
+`campaignPostProblems`, which the API and the web share. The reasons, in `problems`:
+
+| Reason | When |
+|---|---|
+| `channel_not_chosen` | It has no post yet |
+| `channel_missing`, `channel_disconnected` | The provider no longer has the channel / someone has to connect it again |
+| `placement_not_supported` | A story or a reel outside Instagram |
+| `text_too_long`, `text_not_shown` | Over the limit of the network / text in a story, which shows none |
+| `file_missing`, `too_many_files` | Instagram without files / more than 20, or more than one in a story or a reel |
+| `video_not_alone`, `video_needs_reel`, `reel_needs_video` | A video with other files on LinkedIn or X / a lone video in an Instagram feed / an image as a reel |
+| `type_not_supported` | WebP on Instagram or LinkedIn. It is refused and not converted: what goes out is the file that was approved |
+| `file_too_heavy`, `dimensions_not_supported`, `proportions_not_supported`, `duration_not_supported` | The size in bytes or pixels, the shape or the length of a file |
+| `alt_text_not_supported` | On a video, or in a story, where nobody would get it |
+
+X counts in its own way: a link is 23, an emoji 2 and most of the rest 1. `campaignTextLength`
+does the same, and never says less than X. An account with X Premium could write more; the limit
+here is always 280. Hashtags, mentions and links are not checked.
+
+Review accounts see no channels, so they cannot choose one. A post in one of their campaigns, however
+it got there, has `channel_missing` and never goes out (H54).
 
 ### What happens to it
 
@@ -368,7 +446,7 @@ its own states. So none of these needs to change what is here:
 | Email content | A table with one row per delivery and language. Whatever changes it goes through `changeDelivery` and `writeDelivery`, so it raises the revision and drops the approval. Its own checks go in `deliveryProblems`, and an email without images stops being `empty` |
 | Email audience and send | The send is a row with the delivery and its `revision`, written after `lockDeliveryToSend` in the same transaction |
 | Scheduling, email or social | A row with the delivery, the `revision` that was approved and the time. When it is due, another revision or a refusal of `lockDeliveryToSend` means that it does not go out |
-| Social channel and text | A row per delivery with its channel and text, changed and checked like the email content |
+| Social publishing | A row with the delivery, its `revision` and the key of the attempt. The post, its files and their alternative texts are what `lockDeliveryToSend` returns |
 
 Once something is scheduled or sent, editing or canceling the delivery may need a refusal of
 its own. `changeDelivery` is the one place that all of them go through.
@@ -438,6 +516,8 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
 | `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
 | `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
+| `campaign_delivery_not_social` | 400 | Saving a post or an alternative text in an email |
+| `campaign_channel_unknown` | 400 | Choosing a channel that the provider does not have, or that the caller cannot see |
 | `social_provider_not_configured` | 503 | `details.variable` is not set |
 | `social_provider_refused` | 503 | The provider refuses `details.variable`, or it belongs to another environment |
 | `social_provider_unavailable` | 503 | The provider is down, asks to wait (`Retry-After`) or gave an answer nobody can use |
@@ -503,7 +583,9 @@ the piece, the version, the language, the format and the output.
 
 Entity `campaign_delivery`, actions `created`, `updated`, `approved`,
 `approval_withdrawn` and `canceled`. An entry keeps the campaign, the kind, the status, the
-revision and the ids of the files, never the name. The files are there because a later edit
+revision, the ids of the files and, in a post, the id of the channel, the network, the placement and
+the language, never the name or any text. An edit names what it changed (`post.text`). The files and
+the channel are there because a later edit
 replaces them: the entry of an approval is what says what was approved.
 
 ## Closed editions

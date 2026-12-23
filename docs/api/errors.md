@@ -70,6 +70,7 @@ code when there is no reason.
 | `campaign_result_not_public` | 409 | A rendered file shows a result (H60) or a name (H18) that is not public now (#1420) |
 | `campaign_delivery_not_found` / `campaign_delivery_canceled` | 404/409 | No such delivery in this campaign / it is final (#1420) |
 | `campaign_delivery_changed` | 409 | Someone changed the delivery since it was read; `details.revision` is the current one (#1420) |
+| `campaign_delivery_not_social` / `campaign_channel_unknown` | 400 | A post or an alternative text in an email delivery / the social provider has no such channel, or the caller cannot see it (#1420) |
 | `campaign_delivery_not_ready` / `campaign_delivery_not_approved` | 409 | `details.problems` lists what stops the delivery from going out, by file / only an approved one can go out (#1420) |
 | `campaign_render_unavailable` / `campaign_render_failed` / `campaign_render_timeout` / `campaign_render_refused` | in a render's `error` | Waiting for the render worker / it broke / it took too long / the render worker did not accept the piece (#1420) |
 | `social_provider_not_configured` / `social_provider_refused` | 503 | Social publishing: `details.variable` is not set / is refused by the provider or belongs to another environment (#1420) |
