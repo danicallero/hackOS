@@ -263,7 +263,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Send a team back to called",
         description:
-          "Returns an `in_room` or `presenting` team to the top of the called list, keeping its turn, and resets its clock (H33). Judging decision: needs the judge view, not queue operation alone.",
+          "Returns an `in_room` or `presenting` team to `called`, last at the door but still ahead of every waiting team, and resets its clock (H33). Judging decision: needs the judge view, not queue operation alone.",
         params: entryIdParam,
         body: reasonBody,
       },

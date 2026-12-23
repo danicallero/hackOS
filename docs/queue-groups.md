@@ -193,7 +193,8 @@ and has no number. Calling the next team therefore changes no number, and each
 team that enters moves everyone up one. The count covers the whole group, so with
 several rooms a team alone at one door can be number 2. `move-to` takes this same
 number, and cannot place a team ahead of the called ones
-(`firstWaitingPosition`).
+(`firstWaitingPosition`). A team sent back from the room goes last at the
+door. Pausing the room returns its door to the top of the queue, in the same order.
 
 The estimate is the time until the **call**, so it counts only the teams still to
 be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,

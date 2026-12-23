@@ -133,6 +133,13 @@ describe("queue order (H33, H34)", () => {
     expect(ids().active).toBeNull();
   });
 
+  it("puts a team sent back from the room last at the door", () => {
+    present(1);
+    now += MINUTE;
+    engine.entryAction(1, "send-back");
+    expect(ids().called.at(-1)).toBe(1);
+  });
+
   it("brings a finished team back to the queue", () => {
     engine.entryAction(8, "re-enter", { position: "bottom" });
     expect(ids().waiting.at(-1)).toBe(8);
