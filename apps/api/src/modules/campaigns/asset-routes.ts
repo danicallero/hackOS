@@ -1,0 +1,117 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { sendCampaignFile } from "./asset-files.js";
+import { deleteAsset, getStoredAsset, listAssets, setAssetStatus, uploadAsset } from "./assets.js";
+import { actorOf, canRead, canWrite } from "./route-access.js";
+import { assetParams, campaignListQuery, campaignParams } from "./schemas.js";
+
+export function registerCampaignAssetRoutes(app: FastifyInstance): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns/:id/assets",
+    {
+      ...canRead,
+      schema: {
+        params: campaignParams,
+        querystring: campaignListQuery,
+        summary: "List a campaign's images and videos",
+        description:
+          "Files of one campaign, newest first: `limit` (1..200, 50 by default), `offset` and `total`. `status` keeps only active or archived ones. `origin` tells an uploaded file from a generated one. The author is null once their account is removed (H54, #1420).",
+      },
+    },
+    async (req) => listAssets(actorOf(req), req.params.id, req.query),
+  );
+
+  r.post(
+    "/api/campaigns/:id/assets",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        summary: "Upload an image or a video",
+        description:
+          "Multipart upload of one `file`: a PNG, JPEG or WebP image up to 5 MB, or an MP4 video up to 100 MB. The type comes from the bytes, never from the name or the declared type; anything else, or a damaged file, answers 400 `campaign_asset_unsupported`. Over the limit answers 413 `file_too_large` with `details.maxMb`. The name is cleaned and gets the extension of its real type. The file is private and stored unchanged. A retry with the same `Idempotency-Key` returns the same asset; an interrupted upload stores nothing. Audited without the name (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const asset = await uploadAsset(req, actorOf(req), req.params.id);
+      reply.code(201);
+      return asset;
+    },
+  );
+
+  r.get(
+    "/api/campaigns/:id/assets/:assetId",
+    {
+      ...canRead,
+      schema: {
+        params: assetParams,
+        summary: "Read the details of an image or video",
+        description:
+          "Origin, type, size, dimensions, duration (videos), SHA-256, name, status, author and date of one file, archived or not (#1420).",
+      },
+    },
+    async (req) => (await getStoredAsset(actorOf(req), req.params)).asset,
+  );
+
+  r.get(
+    "/api/campaigns/:id/assets/:assetId/file",
+    {
+      ...canRead,
+      schema: {
+        params: assetParams,
+        summary: "Download an image or video",
+        description:
+          "The bytes as they were stored, after checking access on this request. Always sent as an attachment with its checked type, which still shows in `<img>` and `<video>`. A single `Range` answers 206, so a video can be played from any point (#1420).",
+      },
+    },
+    async (req, reply) =>
+      sendCampaignFile(req, reply, await getStoredAsset(actorOf(req), req.params)),
+  );
+
+  r.post(
+    "/api/campaigns/:id/assets/:assetId/archive",
+    {
+      ...canWrite,
+      schema: {
+        params: assetParams,
+        summary: "Archive an image or video",
+        description:
+          "Takes the file out of the active ones. It stays readable, and the pieces that use it keep it. Archiving an archived file returns it unchanged. Audited (H53, #1420).",
+      },
+    },
+    async (req) => setAssetStatus(actorOf(req), req.params, "archived"),
+  );
+
+  r.post(
+    "/api/campaigns/:id/assets/:assetId/restore",
+    {
+      ...canWrite,
+      schema: {
+        params: assetParams,
+        summary: "Restore an archived image or video",
+        description:
+          "Makes an archived file active again. Restoring an active file returns it unchanged. Audited (H53, #1420).",
+      },
+    },
+    async (req) => setAssetStatus(actorOf(req), req.params, "active"),
+  );
+
+  r.delete(
+    "/api/campaigns/:id/assets/:assetId",
+    {
+      ...canWrite,
+      schema: {
+        params: assetParams,
+        summary: "Delete an image or video",
+        description:
+          "Deletes the file for good and answers 204. If any version of a piece uses it, 409 `campaign_asset_in_use`: a version must be able to render the same later, so the file can only be archived. Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      await deleteAsset(actorOf(req), req.params);
+      return reply.code(204).send();
+    },
+  );
+}

@@ -16,6 +16,8 @@ import { REPO_MEMBER_RELATION_SQL } from "../queue/membership.js";
 
 import type { DeletedQueueEntryNotification } from "../queue/notify.js";
 
+import { deleteAuthoredCampaigns } from "./artifacts.js";
+
 import type { RunAccountRemovalOptions, UserRemovalRow } from "./types.js";
 
 export async function guaranteedMinutesAtRemoval(
@@ -390,12 +392,15 @@ export async function scrubRelationships(
   if (user.is_test_account) {
     // Fixture visibility derives from the author, so delete before detaching it.
     await client.query(`DELETE FROM announcements WHERE author_id = $1`, [userId]);
-    await client.query(`DELETE FROM campaigns WHERE created_by = $1`, [userId]);
+    await deleteAuthoredCampaigns(client, userId);
   } else {
     await client.query(`UPDATE announcements SET author_id = NULL WHERE author_id = $1`, [userId]);
     await client.query(`UPDATE campaigns SET created_by = NULL WHERE created_by = $1`, [userId]);
   }
   await client.query(`UPDATE campaign_piece_versions SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
+  await client.query(`UPDATE campaign_assets SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [

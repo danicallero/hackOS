@@ -13,7 +13,7 @@ Module: `apps/api/src/modules/campaigns/`. Shared types and limits:
 |---|---|---|
 | **Campaign** | Name, objective and status, in one edition. Channels are optional and independent: a campaign can be email only, posts only or any mix | **Exists** |
 | **Piece** | Editable, versioned content for one template, with a variant per language. The format is chosen when it is rendered | **Exists**, not rendered yet |
-| **Asset** | An image or video, generated from a piece or uploaded, with its origin, size, duration, version and state. An uploaded one never needs a render | Planned, not in the database |
+| **Asset** | An image or video, uploaded or generated from a piece, with its origin, size, duration and status. An uploaded one never needs a render | **Exists** for uploads; generated ones are planned |
 | **Delivery** | An explicit choice of one content version and its assets for one destination (a social channel, a screen or an email audience) | Planned, not in the database |
 
 Rules the planned parts follow:
@@ -100,8 +100,8 @@ out. **Two things are not checked on save**, and whoever renders or delivers a
 version must check them:
 
 - that the names, lengths and template version are the ones the template takes;
-- that each image id is an asset of the same campaign. The id is only a number
-  here: never read an asset by it without that check.
+- that each image id is an asset of the same campaign, and an image. The id is
+  only a number here: never read an asset by it without that check.
 
 ### Missing languages
 
@@ -112,6 +112,69 @@ only. A language without a variant cannot be rendered or sent. Using another
 language's text instead is an edit: someone copies it and saves a version.
 `missingCampaignPieceContent` in `packages/shared/src/campaigns.ts` computes it for
 the API and the web.
+
+## Asset
+
+Table `campaign_assets` (migration `1011_campaign_assets.sql`). An image or video
+that belongs to one campaign. `origin` is `uploaded` for a file made outside
+hackOS; `generated` is reserved for rendered pieces, which nothing creates yet.
+
+| Field | Rule |
+|---|---|
+| `kind`, `mimeType` | `image` (PNG, JPEG or WebP) or `video` (MP4), taken from the bytes |
+| `sizeBytes` | Up to 5 MB for an image, the limit of every other upload, and up to 100 MB for a video (`CAMPAIGN_VIDEO_MAX_MB`) |
+| `width`, `height` | In pixels, as the file is seen: a turned photo or phone video has them already swapped |
+| `durationMs` | Videos only |
+| `sha256` | Of the stored bytes, which are never changed or compressed |
+| `fileName` | The original name without folders or special characters, with the extension of the real type. Internal, like the content: the audit does not keep it |
+| `status` | `active` or `archived`. Archiving takes the file out of the active ones and nothing else |
+
+### Uploading
+
+`POST /api/campaigns/:id/assets` takes one multipart file. The bytes go through the
+API, like every other upload: the bucket is never reachable from the browser.
+
+1. The campaign is checked before reading the file, and locked only at the end, so
+   a slow upload does not block anyone else's changes.
+2. The first bytes decide the type and its limit. The file name and the type the
+   browser declares are ignored. SVG, HTML, GIF, QuickTime and HEIC are refused.
+3. The file goes to storage in parts of 8 MB (S3 multipart upload), so a video is
+   never whole in memory. An image is, up to its 5 MB. Until the last step the
+   object does not exist and nothing can read it.
+4. The image header, or the MP4's description of its tracks
+   (`apps/api/src/lib/mp4.ts`), gives the size and duration. An MP4 that is cut
+   short, or has no video track, size or duration, is refused. The frames are not
+   decoded, so a file with damaged frames is accepted.
+5. With the campaign locked, the row and the audit entry are written, the object is
+   completed and the transaction commits.
+
+If the upload fails or is cut at any point, the parts are discarded and the same
+`Idempotency-Key` can be used again. If completing or committing fails, the object
+is deleted unless its row was saved. A process that dies halfway leaves unfinished
+parts, which MinIO deletes after a day. If it dies between completing the object
+and the commit, the object stays without a row, private, until the same request is
+retried or the campaign is deleted.
+
+Any proxy in front of the API must accept a body slightly over 100 MB. The Caddy
+service in `deploy/docker-compose.yml` sets no limit.
+
+### Reading
+
+`GET /api/campaigns/:id/assets/:assetId/file` checks `campaigns:read`, the edition
+and the campaign on every request; there is no public or signed address. Objects
+live under `campaigns/<campaign id>/`, a private prefix of the bucket. The answer
+has the stored type with `nosniff`, a `sandbox` policy and
+`Content-Disposition: attachment`: `<img>` and `<video>` show it, and opening its
+address downloads it, so a file never runs as a page of the API's origin. One
+`Range` is supported, for moving through a video.
+
+### Archiving and deleting
+
+A file that any version of a piece of its campaign uses, even an old one, cannot be
+deleted: 409 `campaign_asset_in_use`. The version must render the same later, and
+deliveries can point at it. Archiving is always possible and changes no version. A
+file that no version uses is deleted for good, row and object, so a wrong or private
+file can be taken back. If storage fails, the row stays and deleting can be retried.
 
 ## Routes
 
@@ -134,6 +197,14 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/pieces/:pieceId/archive` | `campaigns:write` | The archived piece |
 | `POST /api/campaigns/:id/pieces/:pieceId/restore` | `campaigns:write` | The active piece |
 
+| `GET /api/campaigns/:id/assets` | `campaigns:read` | One page of images and videos, newest first, with `total`. Same query as campaigns |
+| `POST /api/campaigns/:id/assets` | `campaigns:write` | 201 with the uploaded asset |
+| `GET /api/campaigns/:id/assets/:assetId` | `campaigns:read` | The asset's details |
+| `GET /api/campaigns/:id/assets/:assetId/file` | `campaigns:read` | The file, or 206 with a range of it |
+| `POST /api/campaigns/:id/assets/:assetId/archive` | `campaigns:write` | The archived asset |
+| `POST /api/campaigns/:id/assets/:assetId/restore` | `campaigns:write` | The active asset |
+| `DELETE /api/campaigns/:id/assets/:assetId` | `campaigns:write` | 204; the file is gone |
+
 | Reason (`details.code`) | Status | When |
 |---|---|---|
 | `campaign_not_found` | 404 | The id does not exist, or belongs to another edition or to the other side of the review-account boundary |
@@ -142,6 +213,10 @@ Request and response shapes are in `/documentation`.
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
 | `campaign_piece_archived` | 409 | Saving a version of an archived piece |
 | `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
+| `campaign_asset_not_found` | 404 | The campaign has no such asset |
+| `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
+| `file_too_large` | 413 | Over the limit of its type; `maxMb` says which one applied |
+| `campaign_asset_in_use` | 409 | Deleting an asset that a version of a piece uses |
 
 ## Permissions (H8)
 
@@ -158,6 +233,9 @@ campaign.
 
 Every change to a piece takes the same lock (`lockActiveCampaign`), so an archive
 of the campaign and a save cannot cross, and one of two simultaneous saves wins.
+Uploads, archives and deletions of assets take it too: a file cannot be deleted
+while a version that uses it is being saved. An upload is stored once even if a
+retry with the same key runs beside the first request.
 
 ## Audit (H53)
 
@@ -170,9 +248,12 @@ Entity `campaign_piece`, actions `created`, `version_saved`, `archived` and
 `restored`. An entry keeps the campaign, the status and the version numbers, never
 the name or the content, which the version history already has.
 
+Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An
+entry keeps the campaign, the status, the kind and the size, never the file name.
+
 ## Closed editions
 
-Closing an edition does not change its campaigns or pieces: they keep their status and
+Closing an edition does not change its campaigns, pieces or assets: they keep their status and
 stay readable with `campaigns:read`. `campaigns:write` is dropped, and the
 shared guard and the table trigger refuse every write with `edition_closed`.
 Reopening makes them editable again.
@@ -181,8 +262,11 @@ Reopening makes them editable again.
 
 A campaign belongs to the organization, not to its author. Removing the author
 clears `created_by` in every edition, closed ones included, and keeps the
-campaign. The versions they saved also stay, with a null author.
+campaign. The versions they saved and the files they uploaded also stay, with a
+null author.
 
 Review accounts see and change only campaigns created by review accounts, and
 nobody else sees those. Removing a review account deletes its campaigns, with
-their pieces and versions, because without an author they would look like real ones.
+their pieces, versions and assets, because without an author they would look like real
+ones. The campaign's whole storage prefix is emptied in the same step, with the
+campaign locked; if storage fails, the removal waits and is retried.

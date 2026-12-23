@@ -2129,6 +2129,7 @@
   "auditEntityBadge": "Badge",
   "auditEntityCampaign": "Campaign",
   "auditEntityCampaignPiece": "Campaign piece",
+  "auditEntityCampaignAsset": "Campaign file",
   "versionLabel": "Version",
   "campaignObjective": "Objective",
   "auditEntityCertificateApproval": "Certificate approval",

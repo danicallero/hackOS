@@ -169,6 +169,12 @@ export const ERROR_REASONS = {
   CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
   /** 409: someone saved another version since the one being edited (#1420). */
   CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 404: no such image or video in this campaign (#1420). */
+  CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
+  /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
+  CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
+  /** 409: a version of a piece uses the file, so it can only be archived (#1420). */
+  CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

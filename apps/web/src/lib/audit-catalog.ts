@@ -196,6 +196,7 @@ export const AUDIT_ENTITIES = {
   attendance_certificate: "auditEntityAttendanceCertificate",
   badge: "auditEntityBadge",
   campaign: "auditEntityCampaign",
+  campaign_asset: "auditEntityCampaignAsset",
   campaign_piece: "auditEntityCampaignPiece",
   certificate_approval: "auditEntityCertificateApproval",
   certificate_export: "auditEntityCertificateExport",

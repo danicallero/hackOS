@@ -16,6 +16,7 @@ import type { PoolClient } from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, presentAuthor } from "./author.js";
 import type {
   CampaignListQuery,
   CreatePieceInput,
@@ -37,14 +38,11 @@ interface PieceRow {
   updated_at: Date;
 }
 
-interface VersionSummaryRow {
+interface VersionSummaryRow extends AuthorRow {
   number: number;
   template_id: string;
   template_version: number;
   languages: string[];
-  has_author: boolean;
-  name: string | null;
-  surname: string | null;
   created_at: Date;
 }
 
@@ -69,11 +67,10 @@ const SELECT_PIECE = `SELECT p.id, p.campaign_id, p.name, p.template_id, p.statu
   WHERE p.event_key = current_edition() AND p.campaign_id = $1`;
 
 const VERSION_COLUMNS = `v.number, v.template_id, v.template_version, v.created_at,
-  author.id IS NOT NULL AS has_author, author.name, author.surname, ${LANGUAGES_OF_VERSION}`;
+  ${AUTHOR_COLUMNS}, ${LANGUAGES_OF_VERSION}`;
 
 const FROM_VERSIONS = `FROM campaign_piece_versions v
-  LEFT JOIN users author ON author.id = v.created_by
-    AND author.account_state = 'active' AND author.anonymized_at IS NULL
+  ${joinAuthor("v")}
   WHERE v.event_key = current_edition() AND v.piece_id = $1`;
 
 function inLanguageOrder(languages: string[]): Language[] {
@@ -99,7 +96,7 @@ function presentSummary(row: VersionSummaryRow): CampaignPieceVersionSummary {
     number: row.number,
     template: { id: row.template_id, version: row.template_version },
     languages: inLanguageOrder(row.languages),
-    author: row.has_author ? { name: row.name, surname: row.surname } : null,
+    author: presentAuthor(row),
     createdAt: row.created_at.toISOString(),
   };
 }
