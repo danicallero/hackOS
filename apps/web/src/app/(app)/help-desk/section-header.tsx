@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import type { HelperCard } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -189,7 +188,6 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const _isMobile = useIsMobile();
   return (
     <div className="space-y-(--space-within-section)">
       <PageHeader

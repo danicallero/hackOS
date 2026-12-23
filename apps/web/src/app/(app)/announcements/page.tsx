@@ -26,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -111,7 +110,6 @@ export default function AnnouncementsPage() {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
-  const _isMobile = useIsMobile();
   const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);

@@ -141,6 +141,30 @@ describe("statistics chart keyboard data alternative (H27)", () => {
     expect(pieNames).toEqual(expect.arrayContaining(legendNames));
   });
 
+  it("never gives two parts the same colour, and turns the ones past the palette neutral", () => {
+    mount(
+      "pie",
+      Array.from({ length: 7 }, (_, index) => ({ label: `Part ${index}`, n: 7 - index })),
+    );
+    let shade = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      clearRect() {},
+      fillRect() {},
+      getImageData: () => ({ data: [++shade, 0, 0, 255] }),
+    } as unknown as CanvasRenderingContext2D);
+    rerender(
+      "pie",
+      Array.from({ length: 7 }, (_, index) => ({ label: `Part ${index}`, n: 8 - index })),
+    );
+    const [option] = chart.setOption.mock.calls.at(-1)!;
+    const colors = option.series[0].data.map(
+      (part: { itemStyle: { color: string } }) => part.itemStyle.color,
+    );
+    expect(new Set(colors.slice(0, 5)).size).toBe(5);
+    expect(colors[5]).toBe(colors[6]);
+    expect(colors.slice(0, 5)).not.toContain(colors[5]);
+  });
+
   it("does not unregister listeners after disposing the chart", () => {
     mount();
     unmount();

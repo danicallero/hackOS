@@ -60,7 +60,7 @@ function BarsSample() {
 
 function SaveButton() {
   const { t } = useLocale();
-  return <Button>{t("save")}</Button>;
+  return <Button>{t("saveChanges")}</Button>;
 }
 
 export const RADII = [
@@ -262,8 +262,8 @@ function DisabledSample() {
   const { t } = useLocale();
   return (
     <>
-      <Button>{t("save")}</Button>
-      <Button disabled>{t("save")}</Button>
+      <Button>{t("saveChanges")}</Button>
+      <Button disabled>{t("saveChanges")}</Button>
     </>
   );
 }

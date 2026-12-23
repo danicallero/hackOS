@@ -6,9 +6,9 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { resolveLocation } from "@hackos/shared/localized-text";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { LIFTED_ROW } from "@/components/common/drag-handle";
@@ -441,7 +441,7 @@ export function ActivityRow({
               label={t("rowActionsAria", { name: item.title })}
             >
               <DropdownMenuItem onSelect={onDuplicate}>
-                <CopyIcon aria-hidden="true" />
+                <StackPlusIcon aria-hidden="true" />
                 {t("scheduleDuplicateItem")}
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>

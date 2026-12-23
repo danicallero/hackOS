@@ -19,7 +19,6 @@ import { RoomManagement } from "@/components/queue/room-management";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -61,7 +60,6 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".

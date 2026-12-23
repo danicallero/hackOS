@@ -160,6 +160,7 @@
   --chart-3: var(--brand-red);
   --chart-4: var(--warning);
   --chart-5: #7753a0;
+  --chart-rest: #80858e;
   --highlight: var(--brand-yellow);
 }
 
@@ -200,7 +201,7 @@
   --chart-2: var(--success);
   --chart-3: var(--destructive);
   --chart-4: var(--brand-yellow);
-  --chart-5: color-mix(in srgb, var(--brand-blue) 65%, var(--brand-cream));
+  --chart-5: #b79ae0;
 }
 
 /*

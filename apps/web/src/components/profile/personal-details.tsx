@@ -128,7 +128,6 @@ function PersonalDetailsForm({
   const formId = useId();
   const { refresh } = useSessionContext();
   const { t } = useLocale();
-  const _lang = (me.language as Language) ?? "es";
   const schema = useMemo(() => profileSchema(t), [t]);
   const shirtSizeList = useShirtSizes();
   const shirtSizes = shirtSizeList.sizes;

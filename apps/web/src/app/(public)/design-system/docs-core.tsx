@@ -1471,7 +1471,7 @@ function ActionGroupDemo({ loose = false, start = false }: { loose?: boolean; st
       {t("discardAction")}
     </Button>
   );
-  const save = <Button onClick={() => setDraft("")}>{t("save")}</Button>;
+  const save = <Button onClick={() => setDraft("")}>{t("saveChanges")}</Button>;
   const buttons = (
     <>
       {start ? save : discard}
@@ -1937,7 +1937,7 @@ function DisclosureDemo() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
-            <Button type="submit">{t("save")}</Button>
+            <Button type="submit">{t("saveChanges")}</Button>
           </form>
         )}
         <RowList>

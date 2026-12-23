@@ -150,7 +150,9 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
     const toggle = audienceSwitch();
     expect(toggle?.checked).toBe(false);
     await act(async () => user.click(toggle as HTMLInputElement));
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    const save = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "saveChanges",
+    );
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ liveActivityAudience: true }),
@@ -164,7 +166,9 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
     const enabled = document.querySelector<HTMLButtonElement>("#schedule-rsvp-enabled");
     await act(async () => user.click(enabled as HTMLButtonElement));
     await act(async () => user.click(document.querySelector("#schedule-rsvp-audience") as Element));
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    const save = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "saveChanges",
+    );
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledWith(expect.anything(), [], {
       enabled: true,
@@ -222,7 +226,9 @@ describe("ScheduleFormModal writing language", () => {
     const title = document.querySelector<HTMLTextAreaElement>("#schedule-title");
     expect(title?.value).toBe("");
     await act(async () => user.type(title as HTMLTextAreaElement, "Obradoiro"));
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    const save = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "saveChanges",
+    );
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: "Workshop" }), []);
     expect(logisticsApi.saveScheduleTranslations).toHaveBeenCalledWith(1, {
@@ -263,7 +269,8 @@ describe("scheduleDuplicateForm", () => {
 });
 
 describe("ScheduleFormModal speakers and companies", () => {
-  const save = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+  const save = () =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "saveChanges");
 
   it("shows the item's speakers and removes one on submit", async () => {
     const user = userEvent.setup();
@@ -319,7 +326,9 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
       '#schedule-view-attendance input[id$="-enabled"]',
     );
     await act(async () => user.click(enabled as HTMLInputElement));
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    const save = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "saveChanges",
+    );
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(document.querySelector("#schedule-view-attendance")?.hasAttribute("hidden")).toBe(false);
@@ -330,7 +339,9 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     );
     const confirm = [...document.querySelectorAll("button")].find((b) => b.textContent === "done");
     await act(async () => user.click(confirm as HTMLButtonElement));
-    const again = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    const again = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "saveChanges",
+    );
     await act(async () => user.click(again as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(rsvpMocks.save).toHaveBeenCalledWith(
@@ -396,7 +407,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
       sponsorReference: false,
     });
     await click(document.querySelector(`#schedule-sponsor-mode-${mode}`));
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(cleanScheduleForm(onSubmit.mock.calls[0][0])).toMatchObject({
       sponsorSlot,
       sponsorReference,
@@ -408,7 +419,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     await render({ ...base, sponsorSlot: true }, 3);
     await choose("#schedule-slot-company", "Globex");
     await choose("#schedule-slot-activity", "Globex demo");
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, { enterpriseId: 8, activityId: 22 });
     expect(slotMocks.assignAsStaff.mock.invocationCallOrder[0]).toBeLessThan(
       onSubmit.mock.invocationCallOrder[0],
@@ -425,7 +436,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     expect(title()).toBe("Sponsored slot");
     await choose("#schedule-slot-company", "Globex");
     await choose("#schedule-slot-activity", "Globex demo");
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Globex demo",
@@ -444,7 +455,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     expect(document.querySelector<HTMLInputElement>("#schedule-sponsor-mode-none")?.disabled).toBe(
       true,
     );
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(slotMocks.assignAsStaff).not.toHaveBeenCalled();
   });
 
@@ -455,7 +466,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     await render({ ...base, sponsorSlot: true }, 3, [], { id: 7, name: "Acme" });
     await choose("#schedule-slot-company", option);
     expect(document.body.textContent).toMatch(/slotReleaseConsequence|slotReassignConsequence/);
-    expect(button("save")).toBeUndefined();
+    expect(button("saveChanges")).toBeUndefined();
     await click(button(verb));
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, expected);
@@ -521,7 +532,7 @@ describe("ScheduleFormModal grouped rows", () => {
 
   it("shows why it cannot save and focuses the field", async () => {
     await render({ ...base, title: "", endsAt: "2026-10-11T09:00" });
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("scheduleTitleRequired");
     expect(document.body.textContent).toContain("scheduleEndBeforeStart");
@@ -533,7 +544,7 @@ describe("ScheduleFormModal grouped rows", () => {
     await click(row("attendance"));
     await click(element("#schedule-rsvp-enabled"));
     await click(button("done"));
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(viewHidden("attendance")).toBe(false);
     expect(document.activeElement?.id).toBe("schedule-rsvp-audience");
@@ -553,7 +564,7 @@ describe("ScheduleFormModal grouped rows", () => {
     expect(row("publishing").textContent).toContain("scheduleVisibilityScheduled");
     await click(choice("shown"));
     expect(publishAt()).toBeNull();
-    await click(button("save"));
+    await click(button("saveChanges"));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ visibility: "shown", publishAt: null }),
       [],

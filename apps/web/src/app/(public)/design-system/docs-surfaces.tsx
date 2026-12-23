@@ -26,7 +26,7 @@ import { DrawnDialog, DrawnPanel, DrawnTooltip } from "./overlay-samples";
 
 function ModalSample({
   title = "designSystemSampleRename",
-  confirm = "save",
+  confirm = "saveChanges",
   fields,
 }: {
   title?: MessageKey;
@@ -197,7 +197,7 @@ function PanelOptions({ rows = false }: { rows?: boolean }) {
     value,
   }));
   return (
-    <DrawnPanel title={t("editProject")} confirm={t("save")}>
+    <DrawnPanel title={t("editProject")} confirm={t("saveChanges")}>
       {rows ? (
         <RowGroup>
           {options.map((option) => (
@@ -226,7 +226,7 @@ function PanelOptions({ rows = false }: { rows?: boolean }) {
 function PanelFooter({ cancel }: { cancel?: boolean }) {
   const { t } = useLocale();
   return (
-    <DrawnPanel title={t("editProject")} confirm={t("save")} cancel={cancel}>
+    <DrawnPanel title={t("editProject")} confirm={t("saveChanges")} cancel={cancel}>
       <p className="text-sm">{t("designSystemSampleTeam")}</p>
     </DrawnPanel>
   );
@@ -330,7 +330,7 @@ function TooltipSample({ instruction }: { instruction: boolean }) {
     <DrawnTooltip
       target={
         instruction ? (
-          <Button variant="outline">{t("save")}</Button>
+          <Button variant="outline">{t("saveChanges")}</Button>
         ) : (
           <span className="max-w-48 truncate text-sm">{t("designSystemSampleLongName")}</span>
         )

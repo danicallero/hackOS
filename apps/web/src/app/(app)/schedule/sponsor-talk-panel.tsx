@@ -158,7 +158,7 @@ export function SponsorTalkPanel({
               );
             }}
           >
-            {t(booked ? "save" : "sponsorBook")}
+            {t(booked ? "saveChanges" : "sponsorBook")}
           </SubmitButton>
         </>
       }

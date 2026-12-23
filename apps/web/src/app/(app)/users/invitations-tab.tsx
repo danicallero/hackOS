@@ -23,7 +23,6 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -85,7 +84,6 @@ export function InvitationsScreen({
   nav?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const _isMobile = useIsMobile();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");

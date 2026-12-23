@@ -58,6 +58,7 @@ type StatsChartOption = ComposeOption<
 
 interface ChartPalette {
   colors: string[];
+  rest: string;
   foreground: string;
   muted: string;
   border: string;
@@ -65,6 +66,10 @@ interface ChartPalette {
   decal: string;
   fontFamily: string;
 }
+
+/** Past the palette every part is neutral: a repeated colour would name two of them. */
+const partColor = (palette: ChartPalette, index: number) =>
+  palette.colors[Math.max(0, index)] ?? palette.rest;
 
 const CHART_COLOR_TOKENS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"];
 
@@ -375,7 +380,7 @@ function createStatsChartOption(
             ...data.map((row, index) => ({
               name: row.series ? `${row.series}: ${row.label}` : row.label,
               value: 0,
-              itemStyle: { color: palette.colors[index % palette.colors.length] },
+              itemStyle: { color: partColor(palette, index) },
             })),
             {
               name: title,
@@ -387,7 +392,7 @@ function createStatsChartOption(
         : data.map((row, index) => ({
             name: row.series ? `${row.series}: ${row.label}` : row.label,
             value: row.n,
-            itemStyle: { color: palette.colors[index % palette.colors.length] },
+            itemStyle: { color: partColor(palette, index) },
           }));
 
     return {
@@ -422,7 +427,7 @@ function createStatsChartOption(
 
   if (type === "flow") {
     const colorOf = (row: StatsChartDatum, index: number) =>
-      palette.colors[(row.colorIndex ?? index) % palette.colors.length];
+      partColor(palette, row.colorIndex ?? index);
     return {
       ...common,
       legend: { show: false },
@@ -512,7 +517,7 @@ function createStatsChartOption(
         barGap: "-100%",
         barMaxWidth: 22,
         itemStyle: {
-          color: palette.colors[seriesOrder.indexOf(row.series ?? "") % palette.colors.length],
+          color: partColor(palette, seriesOrder.indexOf(row.series ?? "")),
           borderRadius: [0, 4, 4, 0],
         },
         label: {
@@ -587,8 +592,12 @@ function createStatsChartOption(
       symbol: "circle",
       symbolSize: 7,
       connectNulls: false,
-      lineStyle: { color: palette.colors[index % palette.colors.length], width: 2.5 },
-      itemStyle: { color: palette.colors[index % palette.colors.length] },
+      lineStyle: {
+        color: partColor(palette, index),
+        width: 2.5,
+        type: index < palette.colors.length ? "solid" : [4 + index, 4],
+      },
+      itemStyle: { color: partColor(palette, index) },
       emphasis: { focus: "series", scale: 1 },
     })),
   };
@@ -602,6 +611,7 @@ function readChartPalette(element: HTMLDivElement): ChartPalette {
   if (!context) throw new Error("Chart colors require a 2D canvas context");
   return {
     colors: CHART_COLOR_TOKENS.map((token) => resolveThemeColor(element, token, context)),
+    rest: resolveThemeColor(element, "--chart-rest", context),
     foreground: resolveThemeColor(element, "--foreground", context),
     muted: resolveThemeColor(element, "--muted-foreground", context),
     border: resolveThemeColor(element, "--border", context),

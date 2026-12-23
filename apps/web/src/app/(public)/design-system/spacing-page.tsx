@@ -136,7 +136,7 @@ function RhythmSample({ token }: { token: string }) {
       <div className="flex pt-5">
         <Button variant="outline">{t("cancel")}</Button>
         <BesideGap length={length} />
-        <Button>{t("save")}</Button>
+        <Button>{t("saveChanges")}</Button>
       </div>
     );
   if (token === "--space-within-section")
@@ -216,7 +216,7 @@ function ControlHeights() {
         </Button>
       </HeightColumn>
       <HeightColumn token="--control-height-default">
-        <Button>{t("save")}</Button>
+        <Button>{t("saveChanges")}</Button>
         <Input readOnly aria-label={t("name")} value="AquaSense" className="w-30" />
       </HeightColumn>
       <HeightColumn token="--control-height-prominent">

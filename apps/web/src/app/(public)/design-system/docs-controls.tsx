@@ -428,10 +428,10 @@ const SHORTCUT_IDS = Object.keys(SHORTCUTS) as ShortcutId[];
 
 function SaveWithShortcut({ typed }: { typed?: boolean }) {
   const { t } = useLocale();
-  if (typed) return <Button variant="outline">{`${t("save")} (⌘S)`}</Button>;
+  if (typed) return <Button variant="outline">{`${t("saveChanges")} (⌘S)`}</Button>;
   return (
     <ShortcutTooltip shortcut="save">
-      <Button variant="outline">{t("save")}</Button>
+      <Button variant="outline">{t("saveChanges")}</Button>
     </ShortcutTooltip>
   );
 }

@@ -57,7 +57,9 @@ async function type(selector: string, value: string) {
   });
 }
 const save = () =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "save");
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent === "saveWaitingRoomLimit",
+  );
 
 describe("ClaimLimitPanel", () => {
   it("opens as a side panel and saves only what changed", async () => {

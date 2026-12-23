@@ -17,7 +17,6 @@ import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form
 import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -45,7 +44,6 @@ export function RoomManagement({
   embedded?: boolean;
   actionHost?: HTMLDivElement | null;
 }) {
-  const _isMobile = useIsMobile();
   const { t, language } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);

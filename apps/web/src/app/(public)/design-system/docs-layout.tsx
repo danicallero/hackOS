@@ -364,7 +364,7 @@ function PageSectionDemo() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
-            <Button type="submit">{t("save")}</Button>
+            <Button type="submit">{t("saveChanges")}</Button>
           </form>
         )}
         <RowList>

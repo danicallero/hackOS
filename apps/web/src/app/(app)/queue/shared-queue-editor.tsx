@@ -18,7 +18,6 @@ import { FieldError } from "@/components/ui/field-error";
 import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label, RequiredMark } from "@/components/ui/label";
-import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import {
   type MergedPanelPreview,
@@ -120,11 +119,6 @@ export function SharedQueueEditor({
       setBusy(false);
     }
   }
-
-  const _transient =
-    !(previewError instanceof ApiError) ||
-    previewError.status >= 500 ||
-    previewError.status === 429;
 
   return (
     <SidePanelEditor

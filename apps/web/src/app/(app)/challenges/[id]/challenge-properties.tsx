@@ -159,7 +159,7 @@ function TitleProperty({
         }}
         footer={
           <SubmitButton form="challenge-title-form" pending={pending}>
-            {t("save")}
+            {t("saveChanges")}
           </SubmitButton>
         }
       >
