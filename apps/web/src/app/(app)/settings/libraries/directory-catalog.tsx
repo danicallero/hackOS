@@ -188,12 +188,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                 <TableDraftCell />
               </TableDraftRow>
             ) : (
-              <TableAddRow
-                label={t(copy.add)}
-                colSpan={4}
-                empty={held.items.length === 0}
-                onClick={openCreate}
-              />
+              <TableAddRow label={t(copy.add)} colSpan={4} onClick={openCreate} />
             )
           }
           rowActions={(row) =>

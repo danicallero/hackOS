@@ -261,7 +261,6 @@ export function IntolerancesManager() {
               <TableAddRow
                 label={t("addIntolerance")}
                 colSpan={3}
-                empty={filteredEntries.length === 0}
                 onClick={() => setEditing(null)}
               />
             )

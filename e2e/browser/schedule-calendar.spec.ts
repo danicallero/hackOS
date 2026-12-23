@@ -162,10 +162,14 @@ test("dragging a free range prefills the creation form and clicking opens an act
   await page.mouse.move(box.x + box.width - 1, box.y + 1.5 * 96, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.locator("#schedule-starts")).toHaveValue("2026-10-13");
-  await expect(page.locator("#schedule-ends")).toHaveValue("2026-10-13");
-  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(0)).toHaveValue("09:30");
-  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(1)).toHaveValue("10:30");
+  await expect(page.locator("#schedule-starts")).toHaveValue("13 Oct 2026");
+  await expect(page.locator("#schedule-ends")).toHaveValue("13 Oct 2026");
+  await expect(page.getByRole("dialog").locator("input[data-part=time]").nth(0)).toHaveValue(
+    "09:30",
+  );
+  await expect(page.getByRole("dialog").locator("input[data-part=time]").nth(1)).toHaveValue(
+    "10:30",
+  );
   await page.screenshot({
     path: "artifacts/schedule-calendar-create.png",
     fullPage: true,
@@ -177,7 +181,7 @@ test("dragging a free range prefills the creation form and clicking opens an act
   await page.getByRole("button", { name: /^Opening workshop,/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("#schedule-title")).toHaveValue("Opening workshop");
-  await page.getByRole("dialog").locator('input[type="time"]').first().fill("09:30");
+  await page.getByRole("dialog").locator("input[data-part=time]").first().fill("09:30");
   await page.getByRole("dialog").getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -269,6 +273,8 @@ test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
 
   test("the calendar controls take one row and the legend one line", async ({ page }) => {
+    // The calendar opens on the current month.
+    await page.clock.setFixedTime("2026-10-13T08:00:00.000Z");
     const { items } = await setup(page, true);
     for (const [index, type] of ["meal", "talk", "ceremony", "games", "deadline"].entries())
       items.push({
@@ -277,7 +283,7 @@ test.describe("touch", () => {
       });
     await page.reload();
     const view = (await page.getByRole("radio", { name: "Calendar" }).locator("..").boundingBox())!;
-    const day = (await page.getByText("Add day", { exact: true }).boundingBox())!;
+    const day = (await page.getByRole("button", { name: "Add day" }).boundingBox())!;
     expect(Math.abs(centre(view) - centre(day))).toBeLessThan(2);
     const legend = page.getByRole("list").filter({ hasText: "Ceremony" });
     expect((await legend.boundingBox())!.height).toBeLessThan(28);
@@ -286,7 +292,8 @@ test.describe("touch", () => {
       true,
     );
     await page.screenshot({ path: "artifacts/schedule-calendar-mobile.png" });
-    await page.getByLabel("Add day").fill("2026-10-15");
+    await page.getByRole("button", { name: "Add day" }).click();
+    await page.locator("[data-day='2026-10-15']").click();
     await expect(page.locator("[data-calendar-track]")).toHaveCount(2);
   });
 

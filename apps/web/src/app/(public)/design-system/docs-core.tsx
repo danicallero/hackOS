@@ -193,7 +193,6 @@ function EditableTableDemo() {
         <TableAddRow
           label={t("addAction")}
           colSpan={3}
-          empty={rows.length === 0}
           onClick={() =>
             setRows((current) => [
               ...current,

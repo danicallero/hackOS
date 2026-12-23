@@ -64,8 +64,8 @@ test("project phases share the event category save and event timezone", async ({
   ]) {
     await page.getByRole("button", { name }).click();
     await page.getByText("Choose date and time", { exact: true }).click();
-    await page.locator("input[type=date]").fill(day);
-    await page.locator("input[type=time]").fill(time);
+    await page.locator("input[data-part=date]").fill(day);
+    await page.locator("input[data-part=time]").fill(time);
   }
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => saved?.projectDraftsOpenAt).toBe("2027-03-05T11:00:00.000Z");
