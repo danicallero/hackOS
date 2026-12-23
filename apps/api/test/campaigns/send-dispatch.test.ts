@@ -1,11 +1,11 @@
 import "./env.js";
 import { describe, expect, it } from "vitest";
-import { pool, withTransaction } from "../../src/db/pool.js";
+import { pool } from "../../src/db/pool.js";
 import { useTestApp } from "../helpers.js";
 import { mail } from "./email-fixtures.js";
 import { agree, auditRows } from "./fixtures.js";
 import { dispatch, dispatchCampaign, fakeRelay, makeMailDue, outbox } from "./mail-fixtures.js";
-import { sendWorld, statusOf } from "./send-fixtures.js";
+import { removeAccount, sendWorld, statusOf } from "./send-fixtures.js";
 import { publishWinners, winnerWorld } from "./winner-fixtures.js";
 
 const getApp = useTestApp();
@@ -256,19 +256,11 @@ describe("stopping a send (H52, H53, #1420)", () => {
 });
 
 describe("accounts removed around a send (H54, #1420)", () => {
-  const remove = async (userId: number | undefined) => {
-    const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
-    await withTransaction(async (client) => {
-      await client.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [userId]);
-      await scrubRelationships(client, { id: userId } as never);
-    });
-  };
-
   it("forgets who the recipients and the sender were and keeps the counts", async () => {
     const { people, sender } = await started(3);
-    await remove(people[2]);
+    await removeAccount(people[2]);
     await dispatchCampaign();
-    await remove(people[0]);
+    await removeAccount(people[0]);
     expect(sent).toHaveLength(2);
     const { rows } = await pool.query(
       "SELECT user_id, status, reason FROM campaign_send_recipients ORDER BY id",
@@ -278,7 +270,7 @@ describe("accounts removed around a send (H54, #1420)", () => {
       { user_id: people[1], status: "accepted", reason: null },
       { user_id: null, status: "left_out", reason: "account_closed" },
     ]);
-    await remove(sender);
+    await removeAccount(sender);
     const { rows: sends } = await pool.query("SELECT created_by FROM campaign_sends");
     expect(sends).toEqual([{ created_by: null }]);
   });
@@ -286,7 +278,7 @@ describe("accounts removed around a send (H54, #1420)", () => {
   it("does not wait for good for somebody removed while the relay refused their message", async () => {
     const { people, senderHeaders, path } = await started(1);
     fail("451 try later", { responseCode: 451 });
-    hold(() => remove(people[0]));
+    hold(() => removeAccount(people[0]));
     await dispatchCampaign();
     expect(await state(senderHeaders, path)).toMatchObject({
       ...{ status: "finished", waiting: 0, leftOut: { account_closed: 1 } },

@@ -587,6 +587,22 @@ Table campaign_renders {
   version_id integer [not null]
 }
 
+Table campaign_scheduled_sends {
+  confirmed_recipients integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  delivery_id integer [not null]
+  error text
+  event_key text [not null, default: `current_edition()`]
+  finished_at "timestamp with time zone"
+  id integer [pk, increment, not null]
+  revision integer [not null]
+  scheduled_by integer
+  send_at "timestamp with time zone" [not null]
+  status text [not null, default: `'scheduled'::text`]
+  time_zone text [not null]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
 Table campaign_send_recipients {
   event_key text [not null, default: `current_edition()`]
   id bigint [pk, increment, not null]
@@ -2248,6 +2264,9 @@ Ref: campaign_renders.campaign_id > campaigns.id
 Ref: campaign_renders.created_by > users.id
 Ref: campaign_renders.event_key > editions.event_key
 Ref: campaign_renders.version_id > campaign_piece_versions.id
+Ref: campaign_scheduled_sends.delivery_id > campaign_deliveries.id
+Ref: campaign_scheduled_sends.event_key > editions.event_key
+Ref: campaign_scheduled_sends.scheduled_by > users.id
 Ref: campaign_send_recipients.event_key > editions.event_key
 Ref: campaign_send_recipients.send_id > campaign_sends.id
 Ref: campaign_send_recipients.user_id > users.id

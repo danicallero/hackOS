@@ -148,6 +148,12 @@
         "location": "Lugar: {{location}}"
       }
     },
+    "campaign": {
+      "scheduleFailed": {
+        "subject": "El correo programado «{{deliveryName}}» no se ha enviado",
+        "body": "No salió a su hora. Abre la campaña en hackOS para ver el motivo y vuelve a programarlo o envíalo ahora."
+      }
+    },
     "helpdesk": {
       "request": {
         "subject": "Piden ayuda: {{topics}}",

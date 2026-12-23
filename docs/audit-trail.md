@@ -108,7 +108,9 @@ revision and the ids of the files, never the name; an edit of an email names the
 languages it changed, never their text, and a test send keeps how many people and
 messages, never the addresses. Starting and stopping a campaign send, and opening the
 list of who would receive it (`send_started`, `send_stopped`, `recipients_viewed`), keep
-only numbers and, for a stop, the reason.
+only numbers and, for a stop, the reason. Scheduling an email (`send_scheduled`,
+`send_rescheduled`, `send_schedule_canceled`, `send_schedule_failed`) keeps the time, the zone, the
+number of recipients and why it was canceled or failed.
 
 ## Related actions and editing noise
 
