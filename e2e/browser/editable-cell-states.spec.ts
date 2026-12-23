@@ -218,3 +218,80 @@ test("a focused programme cell stops beside the frozen columns", async ({ page }
   ];
   expect(focused?.x).toBeGreaterThanOrEqual((frozen?.x ?? 0) + (frozen?.width ?? 0) - 1);
 });
+
+/** The darkest colour of each column of pixels, near the row's top or on its hairline. */
+async function rowPixels(page: Page, row: Locator, at: "wash" | "hairline") {
+  const clip = await row.evaluate((node, line) => {
+    const box = node.getBoundingClientRect();
+    const frame = node.closest('[data-slot="table-container"]')?.getBoundingClientRect() ?? box;
+    const left = Math.ceil(Math.max(box.left, frame.left));
+    const right = Math.floor(Math.min(box.right, frame.right));
+    const y = line === "wash" ? Math.round(box.top) + 4 : Math.round(box.bottom) - 2;
+    return { x: left, y, width: right - left, height: line === "wash" ? 1 : 4 };
+  }, at);
+  const image = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  return page.evaluate(async (source) => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${source}`)).blob(),
+    );
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    return Array.from({ length: bitmap.width }, (_, x) =>
+      Math.min(
+        ...Array.from({ length: bitmap.height }, (_, y) => {
+          const at = (y * bitmap.width + x) * 4;
+          return data[at] + data[at + 1] + data[at + 2];
+        }),
+      ),
+    );
+  }, image);
+}
+
+/** The wash fills the box its hairline spans, whatever the pointer is over in the row. */
+async function expectWholeWash(page: Page, row: Locator) {
+  await page.mouse.move(2, 2);
+  const rest = await rowPixels(page, row, "wash");
+  const paper = rest[Math.floor(rest.length / 2)];
+  const hairline = await rowPixels(page, row, "hairline");
+  expect(hairline.filter((value) => Math.abs(value - paper) < 6).length).toBe(0);
+  const controls = row.locator("button:visible, a:visible, [role=checkbox]:visible");
+  const targets = [row.locator("td").first(), ...(await controls.all()), row.locator("td").last()];
+  for (const target of targets) {
+    await target.scrollIntoViewIfNeeded();
+    await page.mouse.move(2, 2);
+    const before = await rowPixels(page, row, "wash");
+    await target.hover({ force: true });
+    await expect
+      .poll(
+        async () => {
+          const after = await rowPixels(page, row, "wash");
+          return after.flatMap((value, x) => (Math.abs(value - before[x]) < 6 ? [x] : []));
+        },
+        `wash under ${await target.evaluate((node) => node.outerHTML.slice(0, 90))}`,
+      )
+      .toEqual([]);
+  }
+}
+
+// H72, H59
+for (const [name, sheet, text] of [
+  ["merchandising", merch, "Badges"],
+  ["programme", schedule, "Workshop 1"],
+] as const)
+  test(`the ${name} row is tinted as far as its hairline`, async ({ page }) => {
+    await openCells(page, sheet);
+    await expectWholeWash(page, page.getByRole("row").filter({ hasText: text }));
+  });
+
+// H72
+for (const entry of ["data-table", "table-add-row", "row-actions", "sponsor-sheet"])
+  test(`rows of ${entry} are tinted as far as their hairline`, async ({ page }) => {
+    // Tall enough to read the first table without scrolling it under the sticky pager.
+    await page.setViewportSize({ width: 1280, height: 1800 });
+    await page.goto(`/design-system?view=${entry}`);
+    const row = page.locator('[data-slot="table-body"] [data-slot="table-row"]').first();
+    await expect(row).toBeVisible();
+    await expectWholeWash(page, row);
+  });
