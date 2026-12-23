@@ -188,7 +188,8 @@ that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", "Page 1 of N"
+  with the number typed to go to that page, and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
 - `DataTable` requires `label`, which names the list for a screen reader, and
   `empty`, which names what is missing.
