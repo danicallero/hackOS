@@ -629,7 +629,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/users/:id/public-profile/cv` | capability:users:read |
 | GET | `/api/users/:id/removal-eligibility` | capability:* |
 | GET | `/api/users/:id/responses` | capability:users:read |
-| GET | `/api/users/:id/rsvps` | capability:meal-plans:manage |
+| GET | `/api/users/:id/rsvps` | capability:anyOf(users:read,meal-plans:manage) |
 | PUT | `/api/users/:id/rsvps` | capability:meal-plans:manage + email-verification:caller |
 | GET | `/api/users/:userId/roles` | capability:anyOf(permissions:manage,invites:manage) |
 | GET | `/api/users/:userId/ticket` | capability:anyOf(users:read,accredit:scan) |

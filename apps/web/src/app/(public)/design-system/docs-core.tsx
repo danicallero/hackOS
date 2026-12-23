@@ -743,6 +743,27 @@ function PageRowGuideline({ linked }: { linked: boolean }) {
   );
 }
 
+function PageRowStatusGuideline({ apart }: { apart: boolean }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(true);
+  const status = <PersonStatus confirmed />;
+  return (
+    <div className="min-w-0 flex-1 border-y">
+      <PageRow
+        href={null}
+        title="Ada Lovelace"
+        status={apart ? status : undefined}
+        actions={
+          <>
+            {!apart && status}
+            <Switch aria-label={t("open")} checked={open} onCheckedChange={setOpen} />
+          </>
+        }
+      />
+    </div>
+  );
+}
+
 export const PAGE_ROW_DOC: ComponentDoc = {
   purpose: "dsDocPageRowPurpose",
   usage: "dsDocPageRowUsage",
@@ -790,6 +811,10 @@ export const PAGE_ROW_DOC: ComponentDoc = {
     {
       do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
       dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },
+    },
+    {
+      do: { text: "dsDocPageRowDo2", demo: <PageRowStatusGuideline apart /> },
+      dont: { text: "dsDocPageRowDont2", demo: <PageRowStatusGuideline apart={false} /> },
     },
   ],
   related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
