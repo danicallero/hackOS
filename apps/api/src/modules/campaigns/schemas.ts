@@ -2,6 +2,7 @@ import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/cam
 import {
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
@@ -57,13 +58,12 @@ export type AssetParams = z.infer<typeof assetParams>;
  * valid is checked against the template when the piece is rendered.
  */
 const MAX_NAMES = 30;
-const MAX_TEXT_LENGTH = 2000;
 
 const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 
 const fieldText = z
   .string()
-  .max(MAX_TEXT_LENGTH)
+  .max(CAMPAIGN_PIECE_TEXT_MAX_LENGTH)
   // Postgres jsonb cannot store either.
   .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
     message: "Must not contain null characters or broken emoji",
@@ -114,6 +114,8 @@ export const createPieceBody = z
   })
   .strict();
 export type CreatePieceInput = z.infer<typeof createPieceBody>;
+
+export const renamePieceBody = z.object({ name }).strict();
 
 export const savePieceVersionBody = z
   .object({ basedOn: z.number().int().positive().max(MAX_INT4), templateVersion, content })

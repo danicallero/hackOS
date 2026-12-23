@@ -1,4 +1,4 @@
-import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "./campaign-render.js";
+import { CAMPAIGN_FIELD_MAX_LENGTH, type CampaignPublicFact } from "@hackos/shared/campaign-render";
 
 /**
  * #1420: what each campaign template takes, without how it draws it. The render app adds the

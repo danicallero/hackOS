@@ -1,5 +1,5 @@
+import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
-import { LANGS } from "./locale.js";
 
 /**
  * #1420: the engine-independent render contract. A template, a format, a language and its
