@@ -1,4 +1,5 @@
 import { type SpawnOptions, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { isRunning, stopProcessTree } from "./process-tree.js";
 
 const GRACE_MS = 5000;
@@ -6,6 +7,8 @@ const GRACE_MS = 5000;
 export interface RunOptions extends Pick<SpawnOptions, "env" | "stdio"> {
   signal: AbortSignal;
   graceMs?: number;
+  /** Every line the process writes to an output that is a pipe. */
+  onLine?: (line: string) => void;
 }
 
 export interface ProcessEnd {
@@ -23,10 +26,13 @@ export interface ProcessEnd {
 export async function runProcess(
   command: string,
   args: string[],
-  { signal, graceMs = GRACE_MS, ...spawnOptions }: RunOptions,
+  { signal, graceMs = GRACE_MS, onLine, ...spawnOptions }: RunOptions,
 ): Promise<ProcessEnd> {
   if (signal.aborted) return { code: null, stopped: true, survivors: [] };
   const child = spawn(command, args, spawnOptions);
+  for (const input of [child.stdout, child.stderr]) {
+    if (input && onLine) createInterface({ input }).on("line", onLine);
+  }
   const closed = new Promise<{ code: number | null }>((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code) => resolve({ code }));
