@@ -35,7 +35,8 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "flex flex-1 items-start justify-between gap-4 rounded-control py-4 text-left type-label transition-[color,background-color] hover:underline focus-inset disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
+          // The focus ring runs past the text instead of over it.
+          "-mx-1 flex flex-1 items-start justify-between gap-4 rounded-control px-1 py-4 text-left type-label transition-[color,background-color] hover:underline focus-inset disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
           className
         )}
         {...props}

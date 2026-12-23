@@ -459,6 +459,7 @@ function DeskRecord({
               image={desk.data?.image ?? null}
               className="size-10"
               decorative
+              enlarge="control"
             />
           }
           title={name}

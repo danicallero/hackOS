@@ -38,7 +38,7 @@ function ColourRow({ token }: { token: ColourToken }) {
     <li
       id={token.name.slice(2)}
       className={cn(
-        "grid scroll-mt-20 grid-cols-2 items-center gap-x-4 gap-y-2 border-b py-2",
+        "grid scroll-mt-6 grid-cols-2 items-center gap-x-4 gap-y-2 border-b py-2",
         COLUMNS,
       )}
     >
@@ -232,6 +232,10 @@ export function ColourPage() {
   const { t } = useLocale();
   const [groups, setGroups] = useState<ReturnType<typeof colourGroups>>([]);
   useEffect(() => setGroups(colourGroups(readTheme(document.styleSheets))), []);
+  // The sections come after the first paint, too late for the browser to find the one in the address.
+  useEffect(() => {
+    if (groups.length > 0) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [groups]);
   return (
     <div className="space-y-8">
       {groups.map((group) => (

@@ -80,7 +80,7 @@ function SettingsNavSection({
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
                   "flex min-w-0 items-center gap-3 text-sm focus-inset",
-                  "max-lg:min-h-12",
+                  "max-lg:min-h-12 max-lg:px-(--row-inset) max-lg:hover:bg-row-hover max-lg:active:bg-row-pressed",
                   "lg:min-h-8 lg:rounded-control lg:px-2 lg:hover:bg-accent",
                   isCurrent && "lg:bg-accent lg:font-medium",
                 )}

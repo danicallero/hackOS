@@ -586,6 +586,23 @@ function PagesInTurn({ drift = false }: { drift?: boolean }) {
   );
 }
 
+function TableUnderViews({ capped = false }: { capped?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-3 text-sm">
+      <p className="border-b pb-2 type-label">{t("rooms")}</p>
+      <div className={capped ? "w-3/5" : undefined}>
+        {["Aula 1.1", "Aula 1.2", "Aula 2.1"].map((room) => (
+          <div key={room} className="flex justify-between gap-3 border-b px-2 py-2 last:border-b-0">
+            <span className="type-row-title">{room}</span>
+            <StatusBadge tone="warning">{t("roomStatusPaused")}</StatusBadge>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export const PAGE_LAYOUT_DOC: ComponentDoc = {
   purpose: "dsDocPageLayoutPurpose",
   usage: "dsDocPageLayoutUsage",
@@ -625,6 +642,12 @@ export const PAGE_LAYOUT_DOC: ComponentDoc = {
       why: "dsRuleLayoutWidthWhy",
       do: { text: "dsDocPageLayoutDo1", demo: <PagesInTurn /> },
       dont: { text: "dsDocPageLayoutDont1", demo: <PagesInTurn drift /> },
+    },
+    {
+      rule: "dsRuleLayoutTable",
+      why: "dsRuleLayoutTableWhy",
+      do: { text: "dsRuleLayoutTableDo", demo: <TableUnderViews /> },
+      dont: { text: "dsRuleLayoutTableDont", demo: <TableUnderViews capped /> },
     },
   ],
   related: ["page-header", "page-section", "record-layout", "surface"],

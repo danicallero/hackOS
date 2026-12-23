@@ -1,5 +1,5 @@
 {
-  "apiError_degree_in_use": "Este grado se usa en solicitudes. Consolídalo en otro grado antes de eliminarlo.",
+  "apiError_degree_in_use": "Este grado se usa en solicitudes. Fusiónalo con otro antes de eliminarlo.",
   "signOut": "Cerrar sesión",
   "forgotPassword": "¿Has olvidado la contraseña?",
   "checkEmail": "Revisa tu correo",
@@ -143,7 +143,7 @@
   "apiError_help_request_not_claimable": "No puedes atender tu propia solicitud.",
   "apiError_help_request_not_claimer": "Solo quien atendió esta solicitud puede liberarla.",
   "apiError_help_request_not_claimed": "Solo se puede marcar como resuelta una solicitud ya atendida.",
-  "apiError_topic_name_taken": "Ya existe una categoría con este nombre. Combínalas.",
+  "apiError_topic_name_taken": "Ya existe una categoría con este nombre. Fusiónalas.",
   "apiError_topic_reserved": "Otro ya está disponible en todas las solicitudes.",
   "apiError_topic_unknown": "Una de las categorías ya no existe. Recarga e inténtalo de nuevo.",
   "apiError_availability_overlap": "Los intervalos de disponibilidad no pueden solaparse.",
@@ -239,5 +239,7 @@
   "apiError_unsubscribe_link_invalid": "Este enlace de baja no es válido. Puedes desactivar el correo promocional en tus ajustes de notificaciones.",
   "promotionalMail": "Correo promocional",
   "promotionalMailLabel": "Novedades y otras actividades de la organización",
-  "promotionalMailHint": "No cambia los correos sobre tu cuenta, tu solicitud o el evento."
+  "promotionalMailHint": "No cambia los correos sobre tu cuenta, tu solicitud o el evento.",
+  "apiError_library_value_not_found": "Uno de estos valores ya no existe.",
+  "apiError_library_merge_target_selected": "Elige un valor que conservar y al menos otro para fusionar con él."
 }

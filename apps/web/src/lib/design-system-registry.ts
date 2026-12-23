@@ -55,6 +55,7 @@ const SEARCH_WORDS: Record<string, string> = {
   modal: "dialog",
   "alert-modal": "dialog confirm",
   "inline-confirm": "delete confirmation",
+  "merge-dialog": "MergeSelectionButton duplicates library join unify",
   sheet: "drawer",
   disclosure: "collapse",
   "data-table": "list grid sort selection column",
@@ -109,7 +110,7 @@ const COMPONENT_FAMILIES = {
     "spinner Spinner, skeleton Skeleton, progress Progress, meter Meter",
   ],
   overlays: [
-    "modal Modal, alert-modal AlertModal, inline-confirm InlineConfirm",
+    "modal Modal, alert-modal AlertModal, inline-confirm InlineConfirm, merge-dialog MergeDialog",
     "sheet Sheet, side-panel-editor SidePanelEditor",
     "dropdown-menu DropdownMenu",
     "popover Popover",

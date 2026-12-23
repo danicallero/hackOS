@@ -170,7 +170,7 @@ function PermissionsPageContent() {
       ) : (
         <ul className="divide-border divide-y border-y">
           {deletedRoles.map((r) => (
-            <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
+            <li key={r.id} className="list-row flex min-h-12 items-center justify-between gap-3">
               <span className="truncate type-label">{r.name}</span>
               <Button
                 variant="outline"

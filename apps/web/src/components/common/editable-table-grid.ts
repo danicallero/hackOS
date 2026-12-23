@@ -53,11 +53,15 @@ function navigationTarget(
   element: HTMLElement,
   direction: EditableTableNavigationDirection,
   prefix: string,
+  skipsSelection = false,
 ): CellAddress | null {
   const current = cellAddress(element, prefix);
   if (!current) return null;
 
-  const cells = cellElements(prefix);
+  const cells = cellElements(prefix).filter(
+    (cell) =>
+      !skipsSelection || !cell.querySelector(`[role="checkbox"][data-${prefix}-focusable="true"]`),
+  );
   const currentIndex = cells.findIndex((cell) => {
     const rowKey = dataAttribute(prefix, "row");
     const columnKey = dataAttribute(prefix, "column");
@@ -208,7 +212,8 @@ export async function commitAndNavigateEditableTableCell(
 ): Promise<boolean> {
   const direction = editableTableEditingNavigationDirection(event);
   if (!direction) return false;
-  const target = navigationTarget(event.currentTarget, direction, prefix);
+  // Correcting one name after another must not stop at the checkbox of each row (H12).
+  const target = navigationTarget(event.currentTarget, direction, prefix, true);
   if (!target) return false;
   event.preventDefault();
   if (await commit()) requestAnimationFrame(() => focusCell(target, prefix));

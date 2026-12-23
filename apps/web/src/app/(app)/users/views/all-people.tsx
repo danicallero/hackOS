@@ -161,6 +161,7 @@ function buildColumns(
           userId={u.id}
           name={fullName(u)}
           image={u.image}
+          enlarge="nested"
           aside={
             u.isTestAccount && <span className="shrink-0 type-meta">{t("reviewFixture")}</span>
           }
@@ -276,7 +277,14 @@ function UserMobileRow({
     <MobileLinkRow
       href={`/users/${user.id}`}
       leading={
-        <UserAvatar decorative userId={user.id} name={name} image={user.image} className="size-9" />
+        <UserAvatar
+          decorative
+          userId={user.id}
+          name={name}
+          image={user.image}
+          className="size-9"
+          enlarge="nested"
+        />
       }
       title={
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">

@@ -189,7 +189,7 @@ export function StandTagsCard({
         {(rows) => (
           <RowList>
             {rows.map((tag) => (
-              <div key={tag.id} className="flex min-w-0 items-center gap-3 py-3">
+              <div key={tag.id} className="list-row flex min-w-0 items-center gap-3 py-3">
                 {tag.kind === "qr" ? (
                   <div className="shrink-0 rounded-control border bg-print p-1">
                     <QRCodeSVG

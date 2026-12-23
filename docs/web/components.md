@@ -95,7 +95,7 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
 `KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`,
-`InlineConfirm` (the confirmation for an action started inside a dialog or
+`MergeDialog` (the one way to merge library values), `InlineConfirm` (the confirmation for an action started inside a dialog or
 side panel), `Alert` (inline
 notice; one neutral surface, only the circled icon takes the colour of the variant, never
 hand-roll a notice box), `ContextualError` (beside content or after an action),
@@ -121,7 +121,10 @@ panel over all of them ([Translations](../translations.md)).
 people without an account, such as guest speakers (`check:patterns`).
 Without a photo it renders the shared transparent HackUDC mascot on a deterministic
 background chosen from the stable user id (pass `userId`); the social-sharing canvas
-uses the same choice. Several people together are an `AvatarStack`. See [default avatars](../directory.md#default-avatars-934-h55).
+uses the same choice. `enlarge` shows a 80 px photo under the small one, over the page, on hover, focus or tap,
+from the same route, which has a single size: `"control"` makes the photo a button, `"nested"`
+is for a photo inside the link or button of its row (`e2e/browser/enlarge-photo.spec.ts`).
+Lists where staff recognise people pass it, through `PersonCell` too. Several people together are an `AvatarStack`. See [default avatars](../directory.md#default-avatars-934-h55).
 
 ## Badges, sections and save footers
 

@@ -12,13 +12,15 @@ import { useLocale } from "@/lib/i18n";
 export function PositionEditor({
   team,
   position,
+  minPosition,
   movable,
   busy,
   onMove,
 }: {
   team: string;
-  /** A called team has no rank. */
+  /** Null once the team is in the room. */
   position: number | null;
+  minPosition: number;
   movable: boolean;
   busy: boolean;
   onMove: (position: number) => Promise<void>;
@@ -33,11 +35,14 @@ export function PositionEditor({
       <InlineTextForm
         id={id}
         label={label}
-        value={String(position ?? 1)}
+        value={String(position ?? minPosition)}
         required
         numeric
         validate={(next) =>
-          Number.isInteger(Number(next)) && Number(next) >= 1 ? null : t("wholeNumberRequired")
+          Number.isInteger(Number(next)) &&
+          (Number(next) >= minPosition || Number(next) === position)
+            ? null
+            : t("queuePositionFrom", { min: minPosition })
         }
         onSave={async (next) => {
           if (Number(next) !== position) await onMove(Number(next));

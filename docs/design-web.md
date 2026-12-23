@@ -183,7 +183,7 @@ white. Values are in `theme.css`.
 | `--card` | `Surface`, sidebar | `border` |
 | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
 | `--muted` | Count chips, tracks and selected washes | `border` when it is a chip |
-| `--row-hover`, `--row-pressed` | The one wash of every row, editable value and option card under the pointer (`hover:bg-row-hover`) | none |
+| `--row-hover`, `--row-pressed` | The one wash of every row, editable value and option card under the pointer (`list-row`, `hover:bg-row-hover`) | none |
 
 `styles/surface-ladder.test.ts` fails when a rung stops stepping in its theme's
 direction, when `--foreground` or `--muted-foreground` drops under 4.5:1 on a
@@ -303,9 +303,14 @@ Native composite controls (row disclosures, sort headings, picker options) use
 stays intact, never a generic pill button.
 
 A whole list row that navigates (a challenge, person, company, repository or
-activity in an open section) uses `row-link`: the hover wash runs past the text
-by the same amount it is outdented, so the label stays aligned with the section
-heading while the row clearly reads as clickable. The wash is a foreground tint,
+activity in an open section) uses `list-row` on the row and `row-target` on its
+link or button. The row paints hover, pressed and focus over exactly its own box,
+so they meet both ends of its hairline, and the target covers the row: any other
+control in it sits above and keeps its own click. Text, controls and folded
+content share the inset `--row-inset`, the same as a table cell. Never give a row
+a negative margin, and round it (`rounded-control`) only where it has no hairline.
+`PageRow`, `MobileRow`, `MobileLinkRow` and `CollapsibleTrigger` already draw it.
+`e2e/browser/row-hover.spec.ts` measures it. The wash is a foreground tint,
 so it shows on plain pages and over tinted or image heroes alike. Rows leading
 to another page add a trailing `ArrowRight` that nudges on hover. Do not use a
 ghost `Button` with zero padding for this; its wash hugs the text.
@@ -673,8 +678,19 @@ scroll because the dialog is short.
   does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
   `left`/`right`), never a resting `transform`: a transform makes the panel the
   containing block of its lists.
-- Every floating list opens 4 px below its field, at least as wide as it, or
-  above when there is no room below. It never covers the field.
+- Every floating list opens 4 px below its field, or above when there is no room
+  below, and never covers it. It is as wide as the field: a long option wraps
+  instead of widening it. Only a field narrower than 16rem opens a wider list.
+- `ComboboxShell` is the reference look, and `listField` (`ui/field-styles.ts`),
+  `optionRow`, `OptionBox` and `listSearch` (`ui/option-row.tsx`) hold it. An open
+  field keeps the `--ring` border, and its options' text sits under its value.
+- A `Select` inside a row that already has its frame (`FieldRow`) takes `bare`:
+  text until pointed at, focused or open, then `--row-hover`. Never remove the
+  frame with classes on `SelectTrigger`. A table cell draws its own box
+  (`cell-control`) and its list starts at the cell's edge.
+- `MultiSelect` keeps `h-control` with any number of values: they stay on one line
+  that scrolls sideways and fades at the edge.
+- An icon-only trigger is an `IconButton` with a menu, not a `Select`.
 - Lists, menus and popovers share one surface and motion (`floatingLayer` in
   `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
 - Options share one row (`components/ui/option-row.tsx`). A single choice marks
@@ -700,10 +716,10 @@ in-place editing are in [`ui-standard.md` §3](./ui-standard.md#3-components).
 ### Rooms, the reference table
 
 `components/queue/rooms-table.tsx` (on `/queue/rooms`) is the reference for how a
-table looks. A T1s page (reading width, create action in the header, no search)
+table looks. A T1s page (workspace width, create action in the header, no search)
 holding an open `DataTable`: hairlines, no frame, no controls in cells; the name
-in medium weight, supporting columns as text (location muted), state as a dot
-and label in a narrow column; `hideConstantColumns`; the row opens the side
+in medium weight, supporting columns as text (location muted), state as an
+icon and word in a narrow column; rows by name, counting its numbers (2.4, 2.10); `hideConstantColumns`; the row opens the side
 panel; Delete sits in `⋯`; phones get a `MobileRow` with the same facts.
 
 Editable and larger tables keep that look. One export button per view; search,
@@ -719,7 +735,7 @@ heavier rule (`TOTALS_ROW`), never in the header.
   keys each sorted heading shows its priority and a tooltip explains Shift+click;
   `aria-sort` stays on the primary key.
 - `DataTable` switches to `renderMobileRow` when its **container** is under
-  48 rem, adding a field picker and direction toggle that share the persisted
+  48 rem, adding a sort menu and direction toggle that share the persisted
   sort. A fixed-layout table keeps a minimum width (14 rem per unsized column, 9
   per percentage column) and scrolls instead of collapsing a flexible column.
   Size status columns for their longest translation.
