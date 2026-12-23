@@ -219,7 +219,7 @@ test("a focused programme cell stops beside the frozen columns", async ({ page }
   expect(focused?.x).toBeGreaterThanOrEqual((frozen?.x ?? 0) + (frozen?.width ?? 0) - 1);
 });
 
-/** The darkest colour of each column of pixels, near the row's top or on its hairline. */
+/** Per column of pixels, the row's colour near its top, or how far its hairline stands out. */
 async function rowPixels(page: Page, row: Locator, at: "wash" | "hairline") {
   const clip = await row.evaluate((node, line) => {
     const box = node.getBoundingClientRect();
@@ -238,24 +238,22 @@ async function rowPixels(page: Page, row: Locator, at: "wash" | "hairline") {
     if (!context) throw new Error("no canvas");
     context.drawImage(bitmap, 0, 0);
     const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    return Array.from({ length: bitmap.width }, (_, x) =>
-      Math.min(
-        ...Array.from({ length: bitmap.height }, (_, y) => {
-          const at = (y * bitmap.width + x) * 4;
-          return data[at] + data[at + 1] + data[at + 2];
-        }),
-      ),
-    );
+    return Array.from({ length: bitmap.width }, (_, x) => {
+      const column = Array.from({ length: bitmap.height }, (_, y) => {
+        const at = (y * bitmap.width + x) * 4;
+        return data[at] + data[at + 1] + data[at + 2];
+      });
+      return column.length === 1 ? column[0] : Math.max(...column) - Math.min(...column);
+    });
   }, image);
 }
 
 /** The wash fills the box its hairline spans, whatever the pointer is over in the row. */
 async function expectWholeWash(page: Page, row: Locator) {
   await page.mouse.move(2, 2);
-  const rest = await rowPixels(page, row, "wash");
-  const paper = rest[Math.floor(rest.length / 2)];
   const hairline = await rowPixels(page, row, "hairline");
-  expect(hairline.filter((value) => Math.abs(value - paper) < 6).length).toBe(0);
+  // The shade of the scroll cue can cross the hairline's own tone for a pixel.
+  expect(hairline.filter((contrast) => contrast < 6).length).toBeLessThanOrEqual(2);
   const controls = row.locator("button:visible, a:visible, [role=checkbox]:visible");
   const targets = [row.locator("td").first(), ...(await controls.all()), row.locator("td").last()];
   for (const target of targets) {
@@ -275,15 +273,55 @@ async function expectWholeWash(page: Page, row: Locator) {
   }
 }
 
+/** Frozen cells paint their own background, so they must reach the same tone as the rest. */
+async function expectOneTone(page: Page, row: Locator) {
+  const table = row.locator('xpath=ancestor::*[@data-slot="table-container"]');
+  const ends = await table.evaluate((node) => [0, node.scrollWidth - node.clientWidth]);
+  for (const left of new Set(ends)) {
+    await table.evaluate(
+      (node, value) => node.scrollTo({ left: value, behavior: "instant" }),
+      left,
+    );
+    await page.mouse.move(2, 2);
+    const before = await rowPixels(page, row, "wash");
+    const [box, frame] = [await row.boundingBox(), await table.boundingBox()];
+    if (!box || !frame) throw new Error("not rendered");
+    for (const share of [0.01, 0.25, 0.5, 0.75, 0.99]) {
+      await page.mouse.move(frame.x + frame.width * share, box.y + box.height / 2);
+      await expect
+        .poll(async () => {
+          const after = await rowPixels(page, row, "wash");
+          // The scroll cue shades both ends of the table.
+          const clear = after.slice(24, -24);
+          const tone = [...clear].sort((a, b) => a - b)[Math.floor(clear.length / 2)];
+          return {
+            bare: after.filter((value, x) => Math.abs(value - before[x]) < 6).length,
+            // Only the two sides of the hovered cell's own line.
+            odd: clear.filter((value) => Math.abs(value - tone) > 3).length <= 6,
+          };
+        }, `scrolled ${left}px, pointer at ${share}`)
+        .toEqual({ bare: 0, odd: true });
+    }
+  }
+  return ends[1];
+}
+
 // H72, H59
-for (const [name, sheet, text] of [
-  ["merchandising", merch, "Badges"],
-  ["programme", schedule, "Workshop 1"],
-] as const)
-  test(`the ${name} row is tinted as far as its hairline`, async ({ page }) => {
-    await openCells(page, sheet);
-    await expectWholeWash(page, page.getByRole("row").filter({ hasText: text }));
-  });
+for (const theme of ["light", "dark"] as const)
+  for (const [name, sheet, text, narrow] of [
+    ["merchandising", merch, "Badges", 1100],
+    ["programme", schedule, "Workshop 1", 820],
+  ] as const)
+    test(`the ${name} row is tinted as far as its hairline, ${theme}`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.emulateMedia({ colorScheme: theme });
+      await openCells(page, sheet);
+      const row = page.getByRole("row").filter({ hasText: text });
+      await expectWholeWash(page, row);
+      await expectOneTone(page, row);
+      await page.setViewportSize({ width: narrow, height: 900 });
+      expect(await expectOneTone(page, row)).toBeGreaterThan(0);
+    });
 
 // H72
 for (const entry of ["data-table", "table-add-row", "row-actions", "sponsor-sheet"])
