@@ -60,7 +60,7 @@ number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |
 |---|---|
-| `name` | Same rule as a campaign's name |
+| `name` | Same rule as a campaign's name. It labels the piece for the team and is in no version, so renaming it saves none |
 | `templateId` | Chosen on creation and never changed: another template takes other fields, so it is another piece |
 | `status` | `active` or `archived`, with the same archive and restore as a campaign. An archived piece keeps its versions and refuses new ones |
 | `latestVersion` | Starts at 1 and grows by one with each save, without gaps |
@@ -282,6 +282,7 @@ Request and response shapes are in `/documentation`.
 | `GET /api/campaigns/:id/pieces` | `campaigns:read` | One page of pieces, newest first, with `total` and no content. Same query as campaigns |
 | `POST /api/campaigns/:id/pieces` | `campaigns:write` | 201 with the piece and its version 1 |
 | `GET /api/campaigns/:id/pieces/:pieceId` | `campaigns:read` | The piece with its latest version |
+| `PATCH /api/campaigns/:id/pieces/:pieceId` | `campaigns:write` | The renamed piece, with the same versions |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:read` | One page of versions, newest first, with `total` and no content |
 | `GET /api/campaigns/:id/pieces/:pieceId/versions/:number` | `campaigns:read` | One version with its content |
 | `POST /api/campaigns/:id/pieces/:pieceId/versions` | `campaigns:write` | 201 with the piece and its new version, or 200 when nothing changed |
@@ -305,7 +306,7 @@ Request and response shapes are in `/documentation`.
 | `campaign_archived` | 409 | Editing an archived campaign, or anything inside it |
 | `campaign_piece_not_found` | 404 | The campaign has no such piece |
 | `campaign_piece_version_not_found` | 404 | The piece has no version with that number |
-| `campaign_piece_archived` | 409 | Saving a version of an archived piece |
+| `campaign_piece_archived` | 409 | Renaming an archived piece or saving a version of it |
 | `campaign_piece_changed` | 409 | `basedOn` is not the latest version; `latestVersion` says which one is |
 | `campaign_asset_not_found` | 404 | The campaign has no such asset |
 | `campaign_asset_unsupported` | 400 | The bytes are not a PNG, JPEG, WebP or MP4 that can be read |
@@ -333,8 +334,7 @@ them approves or sends anything.
 Programme → Campaigns (`/campaigns`) opens with `campaigns:read` and lists 50
 campaigns a page, newest first, in two views: Active and Archived
 (`?view=archived`). `/campaigns/:id` is the campaign's page: name and dates in
-the side panel, the objective in the main column. Pieces, files and deliveries
-go in that column, as sections under the objective or as views of the record.
+the side panel, the objective and the pieces in the main column.
 
 `campaigns:write` adds New campaign, the edits in place, Archive and Restore.
 Archiving runs at once with Undo. An archived campaign and a closed edition only
@@ -343,7 +343,28 @@ refused, the text stays in the editor and Restore appears so it can be saved.
 
 There is no search: the API does not have one, and the web would only search the
 page on screen. Changes made in another browser appear when the page is opened
-again; campaigns send no realtime event.
+again; only renders send a realtime event.
+
+### Editor of a piece
+
+`/campaigns/:id/pieces/:pieceId` has a form per language and, below it, the files of the
+piece. The form comes from `packages/shared/src/campaign-templates.ts`: a new template needs
+no page. It needs its names in the three languages (`campaignTemplate_`, `campaignField_`,
+`campaignImage_` and `campaignValue_` in `web.json`), and typecheck fails in
+`campaign-template-copy.ts` until they exist.
+
+- **Saving is not rendering.** A text over its limit, or a required one that is missing, can
+  be saved. When a render is refused, each problem appears in its language, beside its field.
+- **What was written is never lost.** The page only takes a newer version by itself when
+  nothing was changed. After a `campaign_piece_changed` it offers to save one's own version
+  on top, to read the other one, or to discard one's own. After an archive it offers Restore, and
+  after a `campaign_template_changed`, to save with the new template version.
+- **History** only reads. Starting from an old version loads it in the form, unsaved.
+- **Images** are the campaign's active, uploaded ones, or one uploaded there. They are read
+  through the API and shown from memory, because `<img>` cannot send the viewed edition.
+- **Files** follow `campaign.render.changed` and are read again after a reconnection. They
+  are made from the saved version, so unsaved changes have to be saved first. Asking and
+  canceling need `campaigns:render`; downloading only needs `campaigns:read`.
 
 ## Concurrency and retries
 
@@ -365,8 +386,8 @@ the same transaction as the change. An entry keeps the status and the names of
 the changed fields, never the name or objective text: a campaign can announce
 something that is not public yet. An edit that changes nothing writes nothing.
 
-Entity `campaign_piece`, actions `created`, `version_saved`, `archived` and
-`restored`. An entry keeps the campaign, the status and the version numbers, never
+Entity `campaign_piece`, actions `created`, `updated` (a new name), `version_saved`,
+`archived` and `restored`. An entry keeps the campaign, the status and the version numbers, never
 the name or the content, which the version history already has.
 
 Entity `campaign_asset`, actions `uploaded`, `archived`, `restored` and `deleted`. An
