@@ -85,7 +85,8 @@ export function OptionsEditor({
         variant="ghost"
         disabled={disabled}
         onClick={() => onChange([...options, newOption()])}
-        className="text-muted-foreground -ml-2"
+        flush="start"
+        className="text-muted-foreground"
       >
         <PlusIcon aria-hidden="true" className="size-4" />
         {t("addOption")}

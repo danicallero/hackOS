@@ -41,6 +41,7 @@ import {
   listInvitations,
 } from "@/lib/invitations";
 import { toast } from "@/lib/toast";
+import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { InviteUserDialog } from "./invite-dialog";
 
@@ -64,6 +65,15 @@ const STATUS_LABEL_KEY = {
   exhausted: "linkStatusExhausted",
 } as const;
 
+const STATUS_FILTERS: readonly InvitationStatusFilter[] = [
+  "active",
+  "expired",
+  "used",
+  "withdrawn",
+  "exhausted",
+  "all",
+];
+
 const labelOf = (row: Record) => row.email ?? row.url ?? "";
 const rowKey = (row: Record) => `${row.source}:${row.id}`;
 
@@ -86,7 +96,11 @@ export function InvitationsScreen({
   const { t, language } = useLocale();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
-  const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
+  const { tab: statusFilter, setTab: setStatusFilter } = useUrlTab<InvitationStatusFilter>({
+    param: "status",
+    values: STATUS_FILTERS,
+    defaultValue: "active",
+  });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey[]>([]);
   const [offset, setOffset] = useState(0);
@@ -270,7 +284,7 @@ export function InvitationsScreen({
             value: statusFilter,
             resetValue: "all",
             onChange: (value) => {
-              setStatusFilter(value as InvitationStatusFilter);
+              setStatusFilter(value);
               setOffset(0);
               setSelected(null);
             },
@@ -361,7 +375,26 @@ export function InvitationsScreen({
         skeletonMeta
         loading={loading && shown === null}
         error={loadFailure ? { ...loadFailure, onRetry: retryLoad } : undefined}
-        empty={{ title: t("noActiveInvitations"), art: "envelope" }}
+        empty={
+          search.trim() || statusFilter !== "active"
+            ? {
+                title: t("noResultsLabel"),
+                art: "search",
+                action: (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearch("");
+                      setStatusFilter("active");
+                      setOffset(0);
+                    }}
+                  >
+                    {t("clearFilters")}
+                  </Button>
+                ),
+              }
+            : { title: t("noActiveInvitations"), art: "envelope" }
+        }
       />
       <RangePager
         offset={offset}

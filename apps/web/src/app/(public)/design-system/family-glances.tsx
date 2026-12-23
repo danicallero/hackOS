@@ -16,7 +16,6 @@ import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PasswordInput } from "@/components/common/password-input";
 import { PersonCell } from "@/components/common/person-cell";
 import { SaveStatus } from "@/components/common/save-status";
-import { ScaleButtons } from "@/components/common/scale-buttons";
 import { SearchField } from "@/components/common/search-field";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -105,11 +104,6 @@ function DateGlance() {
 function ZoneGlance() {
   const [value, setValue] = useState("Europe/Madrid");
   return <TimezonePicker value={value} onChange={setValue} />;
-}
-
-function ScaleGlance() {
-  const [value, setValue] = useState<number | null>(2);
-  return <ScaleButtons min={1} max={3} value={value} onChange={setValue} clearSize="xs" />;
 }
 
 function StatusGlance() {
@@ -210,7 +204,6 @@ export const GLANCES: Record<string, ReactNode> = {
   "language-select": <LanguageSelect />,
   "datetime-input": <DateGlance />,
   "timezone-picker": <ZoneGlance />,
-  "scale-buttons": <ScaleGlance />,
   "status-badge": <StatusGlance />,
   "count-chip": <CountChip>12</CountChip>,
   "save-status": <SaveStatus state="unsaved" />,

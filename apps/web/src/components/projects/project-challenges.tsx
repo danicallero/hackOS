@@ -93,7 +93,7 @@ export function ProjectChallenges({
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
-                  className="-me-[calc(1.25rem+1px)]"
+                  flush="end"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >
