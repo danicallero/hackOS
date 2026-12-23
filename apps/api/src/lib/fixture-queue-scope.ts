@@ -240,18 +240,18 @@ function assertEnterpriseMarker(
   enterpriseId: number,
 ): void {
   if (marker.has_synthetic && marker.has_real) {
-    throw new ConflictError("Fixture markers must match across an enterprise graph", {
+    throw new ConflictError("Fixture markers must match across a company graph", {
       code: "review_fixture_scope",
       enterpriseId,
     });
   }
   if (marker.has_synthetic !== actorIsSynthetic) {
     if (actorIsSynthetic) {
-      throw new ForbiddenError("Synthetic operators may only access synthetic enterprise data.", {
+      throw new ForbiddenError("Synthetic operators may only access synthetic company data.", {
         code: "review_fixture_scope",
       });
     }
-    throw new NotFoundError("Enterprise not found");
+    throw new NotFoundError("Company not found");
   }
 }
 
@@ -357,9 +357,9 @@ export async function assertFixtureRoomEnterpriseScope(
   assertRoomMarkers(room, roomId);
 
   const enterprise = await inspectFixtureEnterpriseScope(db, enterpriseId);
-  if (!enterprise.exists) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (!enterprise.exists) throw new NotFoundError("Company not found", { enterpriseId });
   if (enterprise.has_synthetic && enterprise.has_real) {
-    throw new ConflictError("Fixture markers must match across an enterprise graph", {
+    throw new ConflictError("Fixture markers must match across a company graph", {
       code: "review_fixture_scope",
       enterpriseId,
     });
@@ -370,8 +370,8 @@ export async function assertFixtureRoomEnterpriseScope(
   if (targetIsSynthetic !== actorIsSynthetic) {
     assertSideOrNotFound(
       actorIsSynthetic,
-      "Synthetic operators may only access synthetic enterprise data.",
-      new NotFoundError("Enterprise not found", { enterpriseId }),
+      "Synthetic operators may only access synthetic company data.",
+      new NotFoundError("Company not found", { enterpriseId }),
     );
   }
 

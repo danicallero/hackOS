@@ -228,7 +228,7 @@ async function configureFixtureQueue(
     [`Review fixture ${generation}`],
   );
   const enterpriseId = enterprise.rows[0]?.id;
-  if (!enterpriseId) throw new Error("Review fixture enterprise was not created");
+  if (!enterpriseId) throw new Error("Review fixture company was not created");
 
   const sponsor = await client.query<{ id: number }>(
     `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, NULL) RETURNING id`,

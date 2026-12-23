@@ -473,7 +473,7 @@ const ownRequest = new Set([
 ]);
 function oneSave(file) {
   if (file.startsWith(docSite)) return;
-  const { source, named } = moduleOf(file);
+  const { source } = moduleOf(file);
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const buttonIn = (node, owner, seen) => {
     const isTag = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
@@ -708,9 +708,8 @@ function scan(file) {
     // /design-system?view=side-panel-editor: a status is an icon and a word, never in its own box.
     if (
       ts.isJsxElement(node) &&
-      /\brounded-\w+[^"]*\bbg-|\bbg-[^"]*\brounded-/.test(
-        attributeOf(node.openingElement, "className")?.getText(source) ?? "",
-      ) &&
+      /\bbg-/.test(attributeOf(node.openingElement, "className")?.getText(source) ?? "") &&
+      /\brounded-/.test(attributeOf(node.openingElement, "className")?.getText(source) ?? "") &&
       node.children.some(
         (child) =>
           (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) &&

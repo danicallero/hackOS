@@ -1,14 +1,20 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { setupReactRoot } from "@/test/react-root";
 import UserProfilePage from "./page";
 
-const state = vi.hoisted(() => ({ capabilities: new Set<string>(), requests: [] as string[] }));
+const state = vi.hoisted(() => ({
+  capabilities: new Set<string>(),
+  requests: [] as string[],
+  search: "",
+  lookupFails: false,
+}));
 
 vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "24" }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(state.search),
   usePathname: () => "/users/24",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
@@ -39,6 +45,17 @@ vi.mock("@/lib/api", async (original) => ({
           visibleRoleName: "Participant",
           confirmedSpot: true,
         };
+      if (path === "/api/users/24")
+        return {
+          id: 24,
+          name: "Grace",
+          surname: "Hopper",
+          email: "grace@example.test",
+          emailVerified: true,
+          foodIntolerances: [],
+          language: "en",
+          isSponsorRep: false,
+        };
       if (path === "/api/users/24/certificate-evidence")
         return { person: { name: "Grace", surname: "Hopper" }, signals: [], windows: [] };
       throw new Error(`unexpected ${path}`);
@@ -50,6 +67,7 @@ vi.mock("@/lib/logistics", async (original) => ({
   logisticsApi: {
     lookupUser: vi.fn(async () => {
       state.requests.push("lookup");
+      if (state.lookupFails) throw new Error("offline");
       return {
         userId: 24,
         name: "Grace",
@@ -67,9 +85,15 @@ vi.mock("@/lib/logistics", async (original) => ({
         currentBadge: null,
       };
     }),
-    presenceTimeline: vi.fn(async () => ({ person: null, signals: [] })),
+    presenceTimeline: vi.fn(async () => ({
+      person: { name: "Grace", surname: "Hopper" },
+      signals: [],
+    })),
   },
 }));
+vi.mock("./profile-header", () => ({ ProfileHeader: () => <h1>Grace Hopper</h1> }));
+vi.mock("./qr-tab", () => ({ QrTab: () => <p>qr-section</p> }));
+vi.mock("./physical-activity", () => ({ PhysicalActivity: () => <p>passes</p> }));
 vi.mock("./presence-tab", () => ({ PresenceSection: () => <p>presence-section</p> }));
 vi.mock("@/components/logistics/presence-timeline", () => ({
   PresenceTimeline: () => <p>evidence-timeline</p>,
@@ -85,6 +109,9 @@ describe("person record for scanning volunteers (H8, H22, H25)", () => {
 
   beforeEach(() => {
     state.requests = [];
+    state.search = "";
+    state.lookupFails = false;
+    resetServerStateForTests();
   });
 
   async function openAs(...capabilities: string[]) {
@@ -134,10 +161,69 @@ describe("person record for scanning volunteers (H8, H22, H25)", () => {
     expect(state.requests).toEqual(["/api/users/24/certificate-evidence"]);
   });
 
-  it("keeps the presence section next to certificates when presence is readable", async () => {
+  const tabs = () =>
+    [...dom.container.querySelectorAll("nav[aria-label=profileSections] a")].map(
+      (link) => link.getAttribute("href") ?? "",
+    );
+  const property = (label: string) =>
+    [...dom.container.querySelectorAll("dt")].find((term) => term.textContent === label)
+      ?.nextElementSibling?.textContent;
+
+  it("separates presence and certificates for whoever has both (#1083)", async () => {
     await openAs("presence:manage", "presence:scan");
-    expect(dom.container.textContent).toContain("presence-section");
-    expect(dom.container.textContent).toContain("certificates-24");
+    expect(tabs()).toEqual(["?tab=attendance", "?tab=certificates"]);
+    expectPerson({ shown: ["presence-section"], hidden: ["certificates-24"] });
     expect(state.requests).not.toContain("/api/users/24/certificate-evidence");
+  });
+
+  it("lands a certificates link on the certificates with their evidence (#1083)", async () => {
+    state.search = "tab=certificates";
+    await openAs("presence:manage", "presence:scan");
+    expectPerson({
+      shown: ["certificates-24", "evidence-timeline"],
+      hidden: ["presence-section"],
+    });
+  });
+
+  it.each([
+    "",
+    "tab=attendance",
+  ])("keeps an old link (%s) on the only view a certificate issuer has (#1083)", async (search) => {
+    state.search = search;
+    await openAs("presence:manage");
+    expect(tabs()).toEqual([]);
+    expectPerson({ shown: ["certificates-24"], hidden: ["presence-section"] });
+  });
+
+  it("shows the full record's certificates tab to presence:manage only (#1083)", async () => {
+    state.search = "tab=certificates";
+    await openAs("users:read", "presence:manage");
+    expect(tabs()).toContain("?tab=certificates");
+    expectPerson({ shown: ["certificates-24", "evidence-timeline"], hidden: ["qr-section"] });
+  });
+
+  it("falls back to attendance when the certificates cannot be read (#1083)", async () => {
+    state.search = "tab=certificates";
+    await openAs("users:read");
+    expect(tabs()).not.toContain("?tab=certificates");
+    expectPerson({ shown: ["qr-section"], hidden: ["certificates-24"] });
+  });
+
+  it.each([
+    ["users:read"],
+    ["presence:scan"],
+  ])("never leaves the badge blank for %s (H22)", async (reader) => {
+    await openAs(reader, "accredit:scan");
+    expect(property("badge")).toBe("notSet");
+  });
+
+  it.each([
+    ["users:read"],
+    ["presence:scan"],
+  ])("says a failed lookup is not available, not unset, for %s (H22)", async (reader) => {
+    state.lookupFails = true;
+    await openAs(reader, "accredit:scan");
+    expect(property("badge")).toBe("notAvailable");
+    expect(property("eventAccessProperty")).toBe("notAvailable");
   });
 });

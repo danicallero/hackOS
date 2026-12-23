@@ -137,6 +137,11 @@ export function personAttendanceHref(userId: number): string {
   return `/users/${userId}?tab=attendance`;
 }
 
+/** #1083. */
+export function personCertificatesHref(userId: number): string {
+  return `/users/${userId}?tab=certificates`;
+}
+
 export interface PresenceTimelineData {
   person: { name: string | null; surname: string | null };
   certaintyWindowMinutes: number;
