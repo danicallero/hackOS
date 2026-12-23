@@ -80,7 +80,7 @@ for (const width of [390, 1440]) {
     await choose("Enterprise", "Sponsor");
     await choose("Trigger type", "Role assigned");
     await choose("Source role", "Participant");
-    await expect(dialog.getByRole("combobox", { name: "Enterprise", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("combobox", { name: "Company", exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("grant-rule-role.png") });
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();

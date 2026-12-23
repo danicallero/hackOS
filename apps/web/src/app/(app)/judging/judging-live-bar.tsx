@@ -15,6 +15,7 @@ import { Meter } from "@/components/common/meter";
 import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
+import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenuCheckboxItem,
@@ -186,9 +187,7 @@ export function JudgingHeaderActions({
   if (only === "menu") return menu;
   return (
     <>
-      {hasRoom && isPaused && (only !== "room" || !canPause) && (
-        <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
-      )}
+      {hasRoom && isPaused && (only !== "room" || !canPause) && <RoomStatus status="paused" />}
       {!demo && !only && <LinkButton variant="outline" {...demoLink} />}
       {!demo && hasRoom && !isPaused && (
         <Button

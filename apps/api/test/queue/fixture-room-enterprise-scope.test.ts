@@ -67,7 +67,7 @@ describe("assertFixtureRoomEnterpriseScope (H46, H53)", () => {
       await outcome(async () =>
         assertFixtureRoomEnterpriseScope(pool, await operator(false), room, synthetic.enterpriseId),
       ),
-    ).toBe("404 Enterprise not found");
+    ).toBe("404 Company not found");
     expect(
       await outcome(async () =>
         assertFixtureRoomEnterpriseScope(pool, await operator(true), room, real.enterpriseId),
@@ -113,7 +113,7 @@ describe("assertFixtureRoomEnterpriseScope (H46, H53)", () => {
       "404 Room not found",
     );
     expect(await outcome(() => assertFixtureRoomEnterpriseScope(pool, actor, room, 999_999))).toBe(
-      "404 Enterprise not found",
+      "404 Company not found",
     );
     expect(
       await outcome(() => assertFixtureRoomEnterpriseScope(pool, actor, room, mixed.enterpriseId)),

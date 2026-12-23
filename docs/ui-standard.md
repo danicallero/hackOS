@@ -291,7 +291,8 @@ entry, so the phone's back button returns to the list.
 - In a table the status has its own left-aligned column, one per cell. In rows
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
   in a table's phone rows it joins the facts under the name.
-- The neutral tone has no icon and muted text. Static metadata is plain text.
+- The neutral tone has no icon and muted text, unless its domain gives one. A state
+  somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 
