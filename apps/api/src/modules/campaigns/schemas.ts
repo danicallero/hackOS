@@ -3,11 +3,14 @@ import {
   CAMPAIGN_DELIVERY_KINDS,
   CAMPAIGN_DELIVERY_MAX_ITEMS,
   CAMPAIGN_DELIVERY_STATUSES,
+  CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH,
+  CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
+import { EMAIL_CONTENT_FORMATS, EMAIL_CONTENT_LENGTH } from "@hackos/shared/email-content";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
@@ -64,13 +67,16 @@ const MAX_TEXT_LENGTH = 2000;
 
 const inputName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
 
-const fieldText = z
-  .string()
-  .max(MAX_TEXT_LENGTH)
-  // Postgres jsonb cannot store either.
-  .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
-    message: "Must not contain null characters or broken emoji",
-  });
+/** Postgres jsonb cannot store either. */
+const storableText = (maxLength: number) =>
+  z
+    .string()
+    .max(maxLength)
+    .refine((value) => !value.includes("\0") && !/\p{Cs}/u.test(value), {
+      message: "Must not contain null characters or broken emoji",
+    });
+
+const fieldText = storableText(MAX_TEXT_LENGTH);
 
 const withinNames = (values: object) => Object.keys(values).length <= MAX_NAMES;
 const tooManyNames = { message: `Must not have more than ${MAX_NAMES} names` };
@@ -171,12 +177,55 @@ export const createDeliveryBody = z
   .strict();
 export type CreateDeliveryInput = z.infer<typeof createDeliveryBody>;
 
-export const updateDeliveryBody = z
-  .object({ basedOn: revision, name: name.optional(), items: deliveryItems.optional() })
+/** H52: the subject is a header of the message, so a line break in it could add another one. */
+const emailLine = (maxLength: number) =>
+  storableText(maxLength)
+    .refine((value) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), { message: "Must be a single line" })
+    .trim();
+
+const emailContent = z
+  .object({
+    subject: emailLine(CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH),
+    preheader: emailLine(CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    format: z.enum(EMAIL_CONTENT_FORMATS),
+    body: storableText(EMAIL_CONTENT_LENGTH.html),
+  })
   .strict()
-  .refine((body) => body.name !== undefined || body.items !== undefined, {
+  .refine(({ format, body }) => body.length <= EMAIL_CONTENT_LENGTH[format], {
+    message: "Too long for its format",
+    path: ["body"],
+  });
+
+const languageChange = emailContent.nullable().optional();
+
+export const updateDeliveryBody = z
+  .object({
+    basedOn: revision,
+    name: name.optional(),
+    items: deliveryItems.optional(),
+    email: z
+      .object({ es: languageChange, gl: languageChange, en: languageChange })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(({ basedOn: _, ...change }) => Object.values(change).some(Boolean), {
     message: "Nothing to update",
   });
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
+
+export const previewEmailBody = z
+  .object({
+    language: z.enum(LANGS),
+    content: emailContent.optional(),
+    items: deliveryItems.optional(),
+  })
+  .strict();
+export type PreviewEmailInput = z.infer<typeof previewEmailBody>;
+
+export const emailImageParams = z.object({ token: z.string().max(100) });
 
 export const approveDeliveryBody = z.object({ revision }).strict();

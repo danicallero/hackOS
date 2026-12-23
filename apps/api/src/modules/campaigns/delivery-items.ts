@@ -10,6 +10,8 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
+import { worksInEmail } from "./email-images.js";
+import { type EmailSource, emailProblems } from "./email-render.js";
 import { isStillPublic } from "./renders.js";
 
 interface OfDelivery {
@@ -96,15 +98,21 @@ async function problemsOfItem(
   return reasons;
 }
 
-/** Everything that stops these files from going out now, in one go. */
+interface DeliveryContent extends EmailSource {
+  items: readonly CampaignDeliveryItem[];
+}
+
+/** Everything that stops this content from going out now, in one go. */
 export async function deliveryProblems(
   db: Queryable,
-  items: readonly CampaignDeliveryItem[],
+  content: DeliveryContent,
 ): Promise<CampaignDeliveryProblem[]> {
-  if (items.length === 0) return [{ assetId: null, reason: "empty" }];
-  const problems: CampaignDeliveryProblem[] = [];
+  const { items, email } = content;
+  if (Object.keys(email ?? items).length === 0) return [{ assetId: null, reason: "empty" }];
+  const problems = emailProblems(content);
   for (const item of items) {
     const reasons = await problemsOfItem(db, item);
+    if (email && !worksInEmail(item.asset)) reasons.push("unsupported_in_email");
     problems.push(...reasons.map((reason) => ({ assetId: item.asset.id, reason })));
   }
   return problems;

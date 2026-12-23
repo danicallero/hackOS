@@ -14,6 +14,8 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
+import { emailChanges, readEmail, saveEmail } from "./delivery-emails.js";
+import { deliveryNotReady } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { assertEditionOpen } from "./renders.js";
 import type {
@@ -76,9 +78,11 @@ async function findDelivery(
   if (!rows[0]) throw notFound();
   const delivery = present(rows[0]);
   const items = await readItems(db, delivery);
+  const email = await readEmail(db, delivery);
+  const content = { ...delivery, items, ...(email && { email }) };
   // A canceled delivery never goes out, so nothing can stop it.
-  const problems = delivery.status === "canceled" ? [] : await deliveryProblems(db, items);
-  return { ...delivery, items, problems };
+  const problems = delivery.status === "canceled" ? [] : await deliveryProblems(db, content);
+  return { ...content, problems };
 }
 
 export async function listDeliveries(
@@ -214,11 +218,20 @@ async function changeDelivery(
   });
 }
 
-/** An approved delivery goes back to draft in the same step, before its items change. */
+async function replaceItems(
+  client: PoolClient,
+  delivery: CampaignDelivery,
+  assetIds: readonly number[],
+): Promise<void> {
+  await client.query("DELETE FROM campaign_delivery_items WHERE delivery_id = $1", [delivery.id]);
+  await insertItems(client, delivery, assetIds);
+}
+
+/** An approved delivery goes back to draft in the same step, before its content changes. */
 export async function updateDelivery(
   actorId: number,
   params: DeliveryParams,
-  { basedOn, name, items }: UpdateDeliveryInput,
+  { basedOn, name, items, email }: UpdateDeliveryInput,
 ): Promise<CampaignDeliveryDetail> {
   return changeDelivery(actorId, params, async (client, before) => {
     assertNotCanceled(before);
@@ -226,20 +239,18 @@ export async function updateDelivery(
     const assetIds = items?.map(({ assetId }) => assetId);
     const changesName = name !== undefined && name !== before.name;
     const changesItems = assetIds && !isDeepStrictEqual(assetIds, assetIdsOf(before));
-    if (!changesName && !changesItems) return null;
+    const changesEmail = emailChanges(before, email);
+    const changedFields = [
+      ...(changesName ? ["name"] : []),
+      ...(changesItems ? ["items"] : []),
+      ...changesEmail.map(([language]) => `email.${language}`),
+    ];
+    if (changedFields.length === 0) return null;
     await writeDelivery(client, before, { status: "draft", name: name ?? before.name });
-    if (changesItems) {
-      await client.query("DELETE FROM campaign_delivery_items WHERE delivery_id = $1", [before.id]);
-      await insertItems(client, before, assetIds);
-    }
-    return {
-      action: "updated",
-      changedFields: [
-        ...(changesName ? ["name"] : []),
-        ...(changesItems ? ["items"] : []),
-        ...(before.status === "approved" ? ["status"] : []),
-      ],
-    };
+    if (changesItems) await replaceItems(client, before, assetIds);
+    await saveEmail(client, before.id, changesEmail);
+    if (before.status === "approved") changedFields.push("status");
+    return { action: "updated", changedFields };
   });
 }
 
@@ -248,12 +259,7 @@ async function assertCanGoOut(
   { problems }: CampaignDeliveryDetail,
 ): Promise<void> {
   await assertEditionOpen(client);
-  if (problems.length > 0) {
-    throw new ConflictError("The delivery cannot go out as it is", {
-      code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_READY,
-      problems,
-    });
-  }
+  if (problems.length > 0) throw deliveryNotReady(problems);
 }
 
 export async function approveDelivery(

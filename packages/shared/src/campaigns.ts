@@ -1,5 +1,6 @@
 import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
 import type { CampaignInputProblem } from "./campaign-templates.js";
+import type { EmailContentFormat, EmailContentWarning } from "./email-content.js";
 import { LANGS, type Language } from "./locale.js";
 
 /** #1420: the campaign contract shared by the API and the web. */
@@ -219,8 +220,10 @@ export interface CampaignDeliveryItem {
 
 /** What stops a delivery from being approved, or from going out once approved. */
 export interface CampaignDeliveryProblem {
-  /** Null when it is about the whole delivery. */
+  /** Null when it is about the whole delivery or one language of its email. */
   assetId: number | null;
+  /** Only when it is about one language of the email. */
+  language?: Language;
   reason: /** It has nothing to send. */
     | "empty"
     | "file_archived"
@@ -228,12 +231,61 @@ export interface CampaignDeliveryProblem {
     /** A rendered file whose version is not known any more, so nobody can tell what it shows. */
     | "source_unknown"
     /** It shows a result or a name that is not public (H18, H60). */
-    | "not_public";
+    | "not_public"
+    /** A file that some mail clients cannot show: an email takes PNG and JPEG images. */
+    | "unsupported_in_email"
+    | "subject_missing"
+    | "body_missing"
+    /** The body cannot be read as its format; the preview says why. */
+    | "body_invalid"
+    /** The body shows an image that is not a file of this delivery. */
+    | "image_not_attached";
+}
+
+export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
+export const CAMPAIGN_EMAIL_PREHEADER_MAX_LENGTH = 200;
+
+/** H52, #1420: what an email says in one language. A draft can have a blank subject or body. */
+export interface CampaignEmailContent {
+  subject: string;
+  /** The line an inbox shows after the subject; null for the start of the text. */
+  preheader: string | null;
+  format: EmailContentFormat;
+  /** As it was written. An image is `asset:<id>`, a file of the delivery, never an address. */
+  body: string;
+}
+
+export type CampaignEmail = Partial<Record<Language, CampaignEmailContent>>;
+
+/**
+ * H50, H52: the language a person gets the whole email in: their own, or else English, Spanish or
+ * Galician, the first that exists. Null when there is none.
+ */
+export function campaignEmailLanguage(email: CampaignEmail, wanted: Language): Language | null {
+  return ([wanted, "en", "es", "gl"] as const).find((language) => email[language]) ?? null;
+}
+
+/** What a person would receive, before what is only theirs. */
+export interface CampaignEmailPreview {
+  /** Another one than the asked for when the email does not have it. */
+  language: Language;
+  subject: string;
+  /** A whole page. Show it only in a sandboxed frame. */
+  html: string;
+  text: string;
+  warnings: EmailContentWarning[];
+  /**
+   * The images the body can show. Each `url` only works once the delivery is approved: until then,
+   * read the file from its own route and put it where `html` has the `url`.
+   */
+  images: { assetId: number; url: string }[];
 }
 
 export interface CampaignDeliveryDetail extends CampaignDelivery {
   /** In the order they go out. */
   items: CampaignDeliveryItem[];
+  /** Only in an email: its content by language. */
+  email?: CampaignEmail;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }

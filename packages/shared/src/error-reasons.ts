@@ -204,7 +204,9 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
   /** 409: only an approved delivery can go out (#1420). */
   CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
-  /** 409: `details.problems` says what stops it from going out, by file (#1420). */
+  /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */
+  CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
+  /** 409: `details.problems` says what stops it from going out (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
   /** 400: the email source has no text, image or button left to send (H52). */
   EMAIL_CONTENT_EMPTY: "email_content_empty",

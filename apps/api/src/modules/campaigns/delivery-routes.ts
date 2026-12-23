@@ -1,5 +1,6 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import {
   approveDelivery,
   cancelDelivery,
@@ -16,8 +17,20 @@ import {
   createDeliveryBody,
   deliveryListQuery,
   deliveryParams,
+  type UpdateDeliveryInput,
   updateDeliveryBody,
 } from "./schemas.js";
+
+const emailSaveLimit = rateLimitGuard(
+  "campaign-email-save",
+  { windowSeconds: 60, max: 30 },
+  keyByUser,
+);
+
+/** H52: reading hostile content can take a second, so only a save that brings some counts. */
+async function limitEmailSaves(req: FastifyRequest): Promise<void> {
+  if ((req.body as UpdateDeliveryInput).email) await emailSaveLimit(req);
+}
 
 export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -64,7 +77,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         params: deliveryParams,
         summary: "Read a delivery",
         description:
-          "Its files in order, each with what it was rendered from, who approved it and when. `problems` lists what stops it from being approved or, once approved, from going out right now: no files, an archived file or piece, a file nobody can trace to its version, or a result or name that is not public (H18, H60, #1420).",
+          "Its files in order, each with what it was rendered from, who approved it and when, and in an email its content by language. `problems` lists what stops it from being approved or, once approved, from going out right now: nothing to send, an archived file or piece, a file nobody can trace to its version, a result or name that is not public (H18, H60) and, in an email, a language without subject or body, a body that cannot be read, an image that is not a file of the delivery or a file that is not PNG or JPEG (H52, #1420).",
       },
     },
     async (req) => getDelivery(actorOf(req), req.params),
@@ -74,12 +87,13 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
     "/api/campaigns/:id/deliveries/:deliveryId",
     {
       ...canWrite,
+      preHandler: [...canWrite.preHandler, limitEmailSaves],
       schema: {
         params: deliveryParams,
         body: updateDeliveryBody,
         summary: "Edit a delivery",
         description:
-          "Changes the name, the files or both; `items` is the whole list. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`. Audited (H53, #1420).",
+          "Changes the name, the files, the content of an email or several at once. `items` is the whole list. `email` has the languages to change (`es`, `gl`, `en`): the whole content of each one, or null to remove it. `subject` and `preheader` are a single line; the images of the `body` are written as `asset:<id>` and must be in `items` before approving. A draft can be saved half written. A social delivery answers 400 `campaign_delivery_not_email`. `basedOn` is the `revision` the edit started from: 409 `campaign_delivery_changed` when it is not the current one. An approved delivery goes back to draft and loses its approval in the same step. Sending the current values changes nothing and keeps the approval. A canceled one answers 409 `campaign_delivery_canceled`. Up to 30 saves of email content a minute per person. Audited (H53, #1420).",
       },
     },
     async (req) => updateDelivery(actorOf(req), req.params, req.body),
@@ -94,7 +108,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         body: approveDeliveryBody,
         summary: "Approve a delivery",
         description:
-          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Every file is checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
+          "Approves exactly the `revision` the caller has seen: 409 `campaign_delivery_changed` when somebody changed it since. Its files and its email content are checked first; 409 `campaign_delivery_not_ready` lists what is wrong in `details.problems`. The same is checked again before it goes out. Whoever created or edited it can approve it. Nothing is sent. Audited with who, when and which files (H53, #1420).",
       },
     },
     async (req) => approveDelivery(actorOf(req), req.params, req.body.revision),
