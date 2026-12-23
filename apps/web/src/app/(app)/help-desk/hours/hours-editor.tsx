@@ -75,7 +75,7 @@ export function HoursEditor({
       })
     : null;
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {/* Applies at once (docs/ui-standard.md §4). */}
       <div>
         <SwitchRow
@@ -86,12 +86,17 @@ export function HoursEditor({
           onCheckedChange={(only) => void replace(schedule.windows, only)}
         />
       </div>
-      <div className="space-y-3 border-t pt-(--page-section-gap)">
+      <div className="space-y-3 border-t pt-(--space-within-section)">
         <div className="flex min-h-control items-center justify-between gap-3">
           <p className="text-sm">
             <span className="block font-medium">{status}</span>
             {schedule.configured && change ? (
               <span className="block text-muted-foreground">{change}</span>
+            ) : null}
+            {schedule.windows.length >= MAX_AVAILABILITY_INTERVALS ? (
+              <span className="block text-muted-foreground">
+                {t("helpDeskIntervalLimit", { count: MAX_AVAILABILITY_INTERVALS })}
+              </span>
             ) : null}
           </p>
           <Button
@@ -200,6 +205,7 @@ function WindowDialog({
     <IntervalDialog
       title={t(editing ? "helpDeskHoursEditTitle" : "helpDeskHoursAdd")}
       submitLabel={t(editing ? "saveChanges" : "helpDeskHoursAdd")}
+      removeLabel={t("helpDeskHoursRemove")}
       initial={suggested}
       incompleteMessage={t("helpDeskHoursIncomplete")}
       validate={(window) =>

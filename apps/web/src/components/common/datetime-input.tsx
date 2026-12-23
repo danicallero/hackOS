@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
+import { FieldAction } from "@/components/common/field-action";
 import { Checkbox } from "@/components/ui/checkbox";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useEventZoneHint } from "@/lib/event-time";
@@ -26,9 +26,14 @@ function isSafari(): boolean {
 function useOpenPickerOnKeyboardFocus(): Pick<
   React.ComponentProps<typeof Input>,
   "onPointerDown" | "onFocus"
-> {
+> & { focusQuietly: (input: HTMLInputElement | null) => void } {
   const focusedViaPointer = useRef(false);
   return {
+    focusQuietly: (input) => {
+      focusedViaPointer.current = true;
+      input?.focus();
+      focusedViaPointer.current = false;
+    },
     onPointerDown: () => {
       focusedViaPointer.current = true;
     },
@@ -66,7 +71,6 @@ export function DateTimeInput({
   min,
   max,
   step,
-  size = "default",
   ...props
 }: {
   value: string;
@@ -79,18 +83,23 @@ export function DateTimeInput({
   disabled?: boolean;
   onClear?: () => void;
   clearable?: boolean;
-} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled">) {
+} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled" | "size">) {
   const { t, language } = useLocale();
   const zoneHint = useEventZoneHint(language);
   const checkboxId = useId();
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const showsZone = type === "datetime-local" && Boolean(zoneHint);
+  const describedBy =
+    [props["aria-describedby"], showsZone && `${inputId}-zone`].filter(Boolean).join(" ") ||
+    undefined;
   const isBlank = value === "";
   const [datePart, timePart] = splitDateTimeLocal(value);
   const shownDate = datePart || suggestedDate;
   const isDisabled = disabled || (nullOption ? isBlank : false);
-  const dateFocusHandlers = useOpenPickerOnKeyboardFocus();
-  const timeFocusHandlers = useOpenPickerOnKeyboardFocus();
+  const { focusQuietly, ...dateFocusHandlers } = useOpenPickerOnKeyboardFocus();
+  const { focusQuietly: _, ...timeFocusHandlers } = useOpenPickerOnKeyboardFocus();
+  const dateRef = useRef<HTMLInputElement>(null);
 
   // A lone date or time input cannot express a combined timestamp boundary: the date picker takes
   // the boundary dates, the time picker only on a boundary date.
@@ -138,7 +147,7 @@ export function DateTimeInput({
       <div className="flex min-w-0 items-center gap-2">
         <div className="relative flex min-w-0 flex-1 gap-2">
           <Input
-            size={size}
+            ref={dateRef}
             id={inputId}
             type="date"
             value={shownDate}
@@ -153,16 +162,16 @@ export function DateTimeInput({
             {...dateFocusHandlers}
             className={cn(
               "min-w-0 max-w-full sm:min-w-38",
-              type === "date" && clearable && value && "pr-9",
+              type === "date" && clearable && value && "pr-10",
               className,
             )}
             {...props}
+            aria-describedby={describedBy}
           />
           {/* Two controls because the browser's combined date+time popup can reset the time to
               midnight when a date is picked. */}
           {type === "datetime-local" && (
             <Input
-              size={size}
               type="time"
               value={timePart}
               onChange={(e) => handleTimeChange(e.target.value)}
@@ -174,31 +183,43 @@ export function DateTimeInput({
               max={timeMax}
               step={step}
               {...timeFocusHandlers}
-              aria-label={t("timeLabel")}
-              aria-describedby={props["aria-describedby"]}
+              aria-label={props["aria-label"] && t("timeOfField", { field: props["aria-label"] })}
+              aria-labelledby={
+                props["aria-label"]
+                  ? undefined
+                  : `${props["aria-labelledby"] ?? `${inputId}-label`} ${inputId}-time`
+              }
+              aria-describedby={describedBy}
               aria-invalid={props["aria-invalid"]}
               aria-required={props["aria-required"]}
-              className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-9", className)}
+              className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-10", className)}
             />
           )}
+          {type === "datetime-local" && (
+            <span id={`${inputId}-time`} hidden>
+              {t("timeLabel")}
+            </span>
+          )}
           {clearable && value && !disabled && (
-            <IconButton
-              type="button"
-              variant="ghost"
+            <FieldAction
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 onChange("");
                 onClear?.();
+                // A null option disables the field it empties.
+                if (nullOption) document.getElementById(checkboxId)?.focus();
+                else focusQuietly(dateRef.current);
               }}
-              className="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2"
               label={t("clearDate")}
             >
-              <XIcon aria-hidden="true" className="size-4" />
-            </IconButton>
+              <XIcon aria-hidden="true" />
+            </FieldAction>
           )}
         </div>
-        {type === "datetime-local" && zoneHint && (
-          <span className="text-muted-foreground shrink-0 text-xs">{zoneHint}</span>
+        {showsZone && (
+          <span id={`${inputId}-zone`} className="shrink-0 type-meta">
+            {zoneHint}
+          </span>
         )}
       </div>
     </div>

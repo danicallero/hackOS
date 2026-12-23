@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 import { calendarDays, calendarLanes, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
 
-/** An hour fits a block's three lines. */
-const HOUR_PX = 72;
+/** An hour fits a block's time and name and a title that wraps, as it does beside another. */
+const HOUR_PX = 96;
 
 export function hourRange(
   item: { startsAt: string; endsAt: string },
@@ -45,14 +45,11 @@ export function SponsorHours({
   references,
   busy,
   look,
-  companyKey,
 }: {
   slots: SponsorSlot[];
   references: SponsorReference[];
   busy: boolean;
   look: (slot: SponsorSlot) => HourLook;
-  /** Keys the initial scroll so it runs once per company, not on every refetch. */
-  companyKey?: string;
 }) {
   const zone = useEventTimeZone();
   const days = calendarDays(slots, [], "", zone);
@@ -65,12 +62,9 @@ export function SponsorHours({
   // T7
   const axis = timeAxis(timeWindows(rows.flat(), { pad: 0, minGap: 120 }), HOUR_PX);
 
-  const opensAt = openingMinute(rows, look);
-
   return (
     <TimeGrid
-      scrollKey={companyKey}
-      scrollTo={companyKey === undefined ? undefined : opensAt}
+      whole
       resources={days.map((day) => ({
         key: day,
         label: scheduleDayLabel(dayInstant(day, zone), language, zone),
@@ -101,20 +95,6 @@ export function SponsorHours({
       }}
     />
   );
-}
-
-export function openingMinute(
-  rows: { item: Entry; start: number }[][],
-  look: (slot: SponsorSlot) => HourLook,
-): number | undefined {
-  const starts = (state: HourLook["state"]) =>
-    rows.flatMap((row) =>
-      row
-        .filter(({ item }) => isSlot(item) && look(item).state === state)
-        .map(({ start }) => start),
-    );
-  const [first] = [...starts("filled"), ...starts("free")];
-  return first === undefined ? undefined : Math.max(0, first - 60);
 }
 
 function linesFor(minutes: number): 1 | 2 | 3 {
@@ -153,11 +133,10 @@ function HourBlock({
   const detail = look?.detail;
   const label = [time, look?.action, look?.note, name, detail, place].filter(Boolean).join(", ");
   const className = cn(
-    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs leading-tight",
-    lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1.5",
+    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs",
+    lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1",
     LOOKS[look?.state ?? "reference"],
-    look?.onPress &&
-      "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+    look?.onPress && "cursor-pointer focus-outline disabled:cursor-not-allowed disabled:opacity-50",
     look?.onPress && look.state === "free" && "hover:border-solid hover:bg-accent",
   );
   const body = (

@@ -9,6 +9,7 @@ import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { ActionErrorNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { ApiError, apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -284,21 +285,7 @@ export function QueueOperationsScreen() {
     );
   }
 
-  const actionErrorBanner = actionError ? (
-    <View
-      accessibilityRole="alert"
-      style={{
-        backgroundColor: colors.destructiveSurface,
-        borderCurve: "continuous",
-        borderRadius: radius.control,
-        padding: 12,
-      }}
-    >
-      <Text selectable style={{ ...type.compact, color: colors.onDestructiveSurface }}>
-        {actionError}
-      </Text>
-    </View>
-  ) : null;
+  const actionErrorBanner = actionError ? <ActionErrorNotice message={actionError} /> : null;
 
   if (searchActive) {
     return (
@@ -701,7 +688,10 @@ const RoomCard = memo(function RoomCard({
             </Text>
           </View>
         ) : null}
-        <StatusPill tone={paused ? "warning" : "success"}>
+        <StatusPill
+          tone={paused ? "neutral" : "success"}
+          icon={paused ? "pause.circle" : undefined}
+        >
           {paused ? t("queueOpsPaused") : t("queueOpsLive")}
         </StatusPill>
       </View>

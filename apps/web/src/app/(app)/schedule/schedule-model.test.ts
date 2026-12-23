@@ -4,7 +4,6 @@ import {
   compareScheduleItems,
   DRAFT_DEFAULT_MINUTES,
   draftWindowBetween,
-  editingNavigationDirection,
   filterScheduleItems,
   groupByDay,
   MAX_INLINE_ROLLED_HOURS,
@@ -12,7 +11,6 @@ import {
   parseTimeOfDay,
   scheduleDayKey,
   scheduleDuration,
-  scheduleNavigationDirection,
   scheduleStatus,
   sponsorshipStates,
   timeInputValue,
@@ -73,28 +71,6 @@ describe("scheduleStatus", () => {
       scheduleStatus(item({ audiences: [], visibility: "hidden", publishAt: null }), NOW),
     ).toBe("draft");
     expect(scheduleStatus(item({ audiences: [], visibility: "shown" }), NOW)).toBe("public");
-  });
-});
-
-describe("keyboard grid navigation", () => {
-  it("maps Tab and the four arrows onto grid directions", () => {
-    expect(scheduleNavigationDirection({ key: "Tab" })).toBe("next");
-    expect(scheduleNavigationDirection({ key: "Tab", shiftKey: true })).toBe("previous");
-    expect(scheduleNavigationDirection({ key: "ArrowLeft" })).toBe("previousInRow");
-    expect(scheduleNavigationDirection({ key: "ArrowRight" })).toBe("nextInRow");
-    expect(scheduleNavigationDirection({ key: "ArrowUp" })).toBe("previousInColumn");
-    expect(scheduleNavigationDirection({ key: "ArrowDown" })).toBe("nextInColumn");
-    expect(scheduleNavigationDirection({ key: "Enter" })).toBeNull();
-    expect(scheduleNavigationDirection({ key: "a" })).toBeNull();
-  });
-
-  it("leaves the horizontal arrows to the caret while a cell is being edited", () => {
-    expect(editingNavigationDirection({ key: "ArrowLeft" })).toBeNull();
-    expect(editingNavigationDirection({ key: "ArrowRight" })).toBeNull();
-    expect(editingNavigationDirection({ key: "ArrowUp" })).toBe("previousInColumn");
-    expect(editingNavigationDirection({ key: "ArrowDown" })).toBe("nextInColumn");
-    expect(editingNavigationDirection({ key: "Tab" })).toBe("next");
-    expect(editingNavigationDirection({ key: "Tab", shiftKey: true })).toBe("previous");
   });
 });
 

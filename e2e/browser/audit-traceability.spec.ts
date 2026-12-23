@@ -148,13 +148,15 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
     await expect(
       table.getByRole("link", { name: "Shell Operator", exact: true }).first(),
     ).toBeInViewport();
-    const summary = table.locator("p[title]").first();
+    const summary = table.locator("p[data-row-meta]").first();
     expect(await summary.evaluate((element) => getComputedStyle(element).textOverflow)).toBe(
       "ellipsis",
     );
     expect(await summary.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
       true,
     );
+    await summary.hover();
+    await expect(summary).toHaveAttribute("title", /.+/);
     await page.screenshot({ path: info.outputPath(`audit-columns-${width}.png`), fullPage: true });
   }
 });

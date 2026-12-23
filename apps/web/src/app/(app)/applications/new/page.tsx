@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ActionGroup } from "@/components/common/action-group";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -87,14 +88,14 @@ export default function NewApplicationFormPage() {
       <PageHeader title={t("newApplicationForm")} />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onCreate)}>
+        <form noValidate onSubmit={form.handleSubmit(onCreate)}>
           <div className="space-y-(--space-within-section)">
             <FormField
               control={form.control}
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
+                  <FormLabel required>{t("name")}</FormLabel>
                   <FormControl>
                     <Input placeholder={t("exampleFormNamePlaceholder")} {...field} />
                   </FormControl>
@@ -138,9 +139,9 @@ export default function NewApplicationFormPage() {
                 )}
               />
             </div>
-            <div className="flex justify-end pt-4">
+            <ActionGroup className="pt-4">
               <SubmitButton pending={form.formState.isSubmitting}>{t("createForm")}</SubmitButton>
-            </div>
+            </ActionGroup>
           </div>
         </form>
       </Form>

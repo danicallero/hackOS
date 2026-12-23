@@ -7,8 +7,10 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UserPicker } from "@/components/common/user-picker";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,6 +24,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Certificate, certificateTypesApi } from "@/lib/certificates";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -46,7 +49,7 @@ export function IssueCertificatePanel({
   return (
     <>
       <Button variant={variant} onClick={() => setOpen(true)}>
-        <PlusIcon />
+        <PlusIcon aria-hidden="true" />
         {t("certificateIssueConfigured")}
       </Button>
       {presence.value && (
@@ -92,14 +95,37 @@ function IssueForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issued, setIssued] = useState<Certificate | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const enabled = types.data?.items.filter((type) => type.enabled) ?? [];
   const selected = enabled.find((type) => String(type.id) === typeId);
   const identity =
     selected?.identityPolicy === "required" ||
     (selected?.identityPolicy === "optional" && includeId);
+  const typeMissing = submitted && !selected;
+  const recipientMissing = submitted && (guest ? !name.trim() : !recipient);
+  const activityMissing = submitted && Boolean(selected?.requiresActivity) && !activity.trim();
+  const documentMissing = submitted && identity && guest && !documentNumber.trim();
+  const hoursInvalid = submitted && hours !== "" && !(Number(hours) > 0 && Number(hours) <= 999);
+  const asksReason =
+    Boolean(selected?.attendancePolicy && hours.trim()) ||
+    Boolean(selected?.requiresEventEnd) ||
+    Boolean(selected && selected.demoRequirement !== "none");
+  const reasonRequired = Boolean(hours.trim());
+  const reasonMissing = submitted && asksReason && reasonRequired && !reason.trim();
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    setSubmitted(true);
+    if (
+      !selected ||
+      (guest ? !name.trim() : !recipient) ||
+      (selected.requiresActivity && !activity.trim()) ||
+      (identity && guest && !documentNumber.trim()) ||
+      (hours !== "" && !(Number(hours) > 0 && Number(hours) <= 999)) ||
+      (asksReason && reasonRequired && !reason.trim())
+    ) {
+      focusFirstInvalid(document.getElementById(FORM_ID));
+      return;
+    }
     setError(null);
     setPending(true);
     try {
@@ -126,43 +152,37 @@ function IssueForm({
   return (
     <SidePanelEditor
       open={open}
-      onOpenChange={(next) => !next && !pending && onClose()}
+      pending={pending}
+      dirty={issued ? false : undefined}
+      onOpenChange={(next) => !next && onClose()}
       title={t("certificateIssueConfigured")}
       size="wide"
+      cancel={!issued}
       footer={
         issued ? (
           <>
             <Button variant="outline" onClick={() => setIssued(null)}>
               {t("certificateIssueAnother")}
             </Button>
-            <Button onClick={onClose}>{t("done")}</Button>
+            <Button onClick={onClose}>{t("close")}</Button>
           </>
         ) : (
-          <>
-            <Button variant="outline" onClick={onClose} disabled={pending}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton
-              form={FORM_ID}
-              pending={pending}
-              disabled={!selected || (!guest && !recipient) || (guest && !name.trim())}
-            >
-              {t("certificateIssueAction")}
-            </SubmitButton>
-          </>
+          <SubmitButton form={FORM_ID} pending={pending}>
+            {t("certificateIssueAction")}
+          </SubmitButton>
         )
       }
     >
       {issued ? (
-        <div className="space-y-2" role="status">
-          <p>{t("certificateIssuedToast")}</p>
-          <p className="text-sm text-muted-foreground">{t("certificateGuestRegisterHelp")}</p>
-        </div>
+        <Alert variant="success" title={t("certificateIssuedToast")}>
+          {t("certificateGuestRegisterHelp")}
+        </Alert>
       ) : (
         <form
           id={FORM_ID}
+          noValidate
           onSubmit={(event) => void submit(event)}
-          className="space-y-(--page-section-gap)"
+          className="space-y-(--space-within-section)"
         >
           {error && <ContextualError message={error} />}
           {Boolean(types.error) && (
@@ -172,9 +192,11 @@ function IssueForm({
               onRetry={types.reload}
             />
           )}
-          <fieldset disabled={pending} className="space-y-(--page-section-gap)">
+          <fieldset disabled={pending} className="space-y-(--space-within-section)">
             <div className="grid content-start gap-2">
-              <Label htmlFor="issue-certificate-type">{t("certificateType")}</Label>
+              <Label htmlFor="issue-certificate-type" required>
+                {t("certificateType")}
+              </Label>
               <EntityCombobox
                 id="issue-certificate-type"
                 options={enabled}
@@ -191,7 +213,14 @@ function IssueForm({
                 }}
                 getId={(type) => type.id}
                 getLabel={(type) => type.name[language]}
+                aria-labelledby="issue-certificate-type-label"
+                aria-required
+                aria-invalid={typeMissing || undefined}
+                aria-describedby={typeMissing ? "issue-certificate-type-error" : undefined}
               />
+              {typeMissing && (
+                <FieldError id="issue-certificate-type-error">{t("fieldRequired")}</FieldError>
+              )}
             </div>
             {selected?.allowGuests && userId == null && (
               <div className="flex items-center gap-2">
@@ -205,18 +234,27 @@ function IssueForm({
             )}
             {guest ? (
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-recipient-name">{t("certificateRecipientName")}</Label>
+                <Label htmlFor="issue-recipient-name" required>
+                  {t("certificateRecipientName")}
+                </Label>
                 <Input
                   id="issue-recipient-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={400}
                   required
+                  aria-invalid={recipientMissing || undefined}
+                  aria-describedby={recipientMissing ? "issue-recipient-error" : undefined}
                 />
+                {recipientMissing && (
+                  <FieldError id="issue-recipient-error">{t("fieldRequired")}</FieldError>
+                )}
               </div>
             ) : userId == null ? (
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-recipient-account">{t("certificateRecipientAccount")}</Label>
+                <Label htmlFor="issue-recipient-account" required>
+                  {t("certificateRecipientAccount")}
+                </Label>
                 <UserPicker
                   id="issue-recipient-account"
                   value={recipient}
@@ -228,19 +266,32 @@ function IssueForm({
                       }>("/api/certificates/recipients", { query: { q } })
                     ).items
                   }
+                  aria-required
+                  aria-invalid={recipientMissing || undefined}
+                  aria-describedby={recipientMissing ? "issue-recipient-error" : undefined}
                 />
+                {recipientMissing && (
+                  <FieldError id="issue-recipient-error">{t("fieldRequired")}</FieldError>
+                )}
               </div>
             ) : null}
             {selected?.requiresActivity && (
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-activity">{t("certificateTalkActivity")}</Label>
+                <Label htmlFor="issue-activity" required>
+                  {t("certificateTalkActivity")}
+                </Label>
                 <Input
                   id="issue-activity"
                   value={activity}
                   onChange={(e) => setActivity(e.target.value)}
                   maxLength={500}
                   required
+                  aria-invalid={activityMissing}
+                  aria-describedby={activityMissing ? "issue-activity-error" : undefined}
                 />
+                {activityMissing && (
+                  <FieldError id="issue-activity-error">{t("fieldRequired")}</FieldError>
+                )}
               </div>
             )}
             {selected?.identityPolicy === "optional" && (
@@ -256,7 +307,7 @@ function IssueForm({
               </div>
             )}
             {identity && (
-              <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
+              <div className="grid items-start gap-x-4 gap-y-(--space-within-section) sm:grid-cols-2">
                 <div className="grid content-start gap-2">
                   <Label htmlFor="issue-document-kind">{t("certificateDocumentKind")}</Label>
                   <Select
@@ -273,22 +324,31 @@ function IssueForm({
                   </Select>
                 </div>
                 <div className="grid content-start gap-2">
-                  <Label htmlFor="issue-document-number">{t("certificateDocumentNumber")}</Label>
+                  <Label htmlFor="issue-document-number" required={guest}>
+                    {t("certificateDocumentNumber")}
+                  </Label>
                   <Input
                     id="issue-document-number"
                     value={documentNumber}
                     onChange={(e) => setDocumentNumber(e.target.value)}
                     maxLength={100}
                     required={guest}
+                    aria-invalid={documentMissing}
+                    aria-describedby={documentMissing ? "issue-document-number-error" : undefined}
                   />
+                  {documentMissing && (
+                    <FieldError id="issue-document-number-error">{t("fieldRequired")}</FieldError>
+                  )}
                 </div>
               </div>
             )}
-            <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
+            <div className="grid items-start gap-x-4 gap-y-(--space-within-section) sm:grid-cols-2">
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-certificate-language">{t("language")}</Label>
+                <Label htmlFor="issue-certificate-language" required>
+                  {t("language")}
+                </Label>
                 <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
-                  <SelectTrigger id="issue-certificate-language" className="w-full">
+                  <SelectTrigger id="issue-certificate-language" aria-required className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -307,22 +367,34 @@ function IssueForm({
                     id="issue-certificate-hours"
                     value={hours}
                     onChange={(e) => setHours(e.target.value)}
+                    aria-invalid={hoursInvalid}
+                    aria-describedby={hoursInvalid ? "issue-certificate-hours-error" : undefined}
                   />
+                  {hoursInvalid && (
+                    <FieldError id="issue-certificate-hours-error">
+                      {t("fieldMustBeNumber")}
+                    </FieldError>
+                  )}
                 </div>
               )}
             </div>
-            {((selected?.attendancePolicy && hours.trim()) ||
-              selected?.requiresEventEnd ||
-              (selected && selected.demoRequirement !== "none")) && (
+            {asksReason && (
               <div className="grid content-start gap-2">
-                <Label htmlFor="issue-certificate-reason">{t("certificateOverrideReason")}</Label>
+                <Label htmlFor="issue-certificate-reason" required={reasonRequired}>
+                  {t("certificateOverrideReason")}
+                </Label>
                 <Input
                   id="issue-certificate-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={2000}
-                  required={Boolean(hours.trim())}
+                  required={reasonRequired}
+                  aria-invalid={reasonMissing}
+                  aria-describedby={reasonMissing ? "issue-certificate-reason-error" : undefined}
                 />
+                {reasonMissing && (
+                  <FieldError id="issue-certificate-reason-error">{t("fieldRequired")}</FieldError>
+                )}
               </div>
             )}
           </fieldset>

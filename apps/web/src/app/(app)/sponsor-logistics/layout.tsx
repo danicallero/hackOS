@@ -23,7 +23,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
     <div ref={setActionHost} className="flex items-center gap-(--space-related) empty:hidden" />
   );
 
-  if (me && !current) return <AccessDenied ask={t("sponsorLogistics")} />;
+  if (me && !current) return <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;
 
   const companyTitle =
     current?.tab === "company"
