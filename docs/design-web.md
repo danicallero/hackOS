@@ -298,8 +298,8 @@ another action. Keep labels specific to the action rather than replacing them
 with generic “Loading”. Icon-only actions use `IconButton` with a localized
 `label`; loading replaces the glyph without changing the accessible name.
 
-Native composite controls (editable cells, row disclosures, sort headings,
-picker options) use `button-interaction`. Official Apple/Google Wallet artwork
+Native composite controls (row disclosures, sort headings, picker options) use
+`button-interaction`; editable cells use `cell-control` (`styles/cells.css`). Official Apple/Google Wallet artwork
 stays intact, never a generic pill button.
 
 A whole list row that navigates (a challenge, person, company, repository or

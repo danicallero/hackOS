@@ -45,6 +45,13 @@ it("keeps the room inside its row and names it in full where it is cut (H29)", a
     ),
   );
   const trigger = getByRole(container, "combobox", { name: "roomLabel" });
+  const point = () =>
+    act(async () => trigger.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })));
+  await point();
+  expect(trigger.hasAttribute("title")).toBe(false);
+  const value = trigger.querySelector('[data-slot="select-value"]')!;
+  Object.defineProperty(value, "scrollWidth", { value: 400 });
+  await point();
   expect(trigger.getAttribute("title")).toBe("Main Hall, Best Use of AI in Public Transport");
   expect(trigger.className).toContain("max-w-[min(20rem,100%)]");
 });
