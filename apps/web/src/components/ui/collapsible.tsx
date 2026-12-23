@@ -17,7 +17,9 @@ function Collapsible({
 function CollapsibleTrigger({
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsiblePrimitive.Trigger>, "asChild" | "className">) {
+}: Omit<React.ComponentProps<typeof CollapsiblePrimitive.Trigger>, "asChild" | "className"> & {
+  children: React.ReactNode
+}) {
   return (
     <CollapsiblePrimitive.Trigger
       data-slot="collapsible-trigger"
