@@ -1,6 +1,5 @@
 import {
   CAMPAIGN_ALT_TEXT_MAX_LENGTH,
-  CAMPAIGN_PLACEMENTS,
   CAMPAIGN_POST_TEXT_MAX_LENGTH,
 } from "@hackos/shared/campaign-networks";
 import { CAMPAIGN_FORMAT_IDS, CAMPAIGN_RENDER_OUTPUTS } from "@hackos/shared/campaign-render";
@@ -10,6 +9,7 @@ import {
   CAMPAIGN_DELIVERY_STATUSES,
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
+  CAMPAIGN_PLACEMENTS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";

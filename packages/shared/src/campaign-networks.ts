@@ -1,13 +1,15 @@
-import type { CampaignAsset, CampaignDeliveryProblem, CampaignNetwork } from "./campaigns.js";
+import type {
+  CampaignAsset,
+  CampaignDeliveryProblem,
+  CampaignNetwork,
+  CampaignPlacement,
+} from "./campaigns.js";
 
 /**
  * #1420: what each network takes, the only place with these numbers. Read on 2026-12-23; when a
  * network and the provider (Zernio) disagree, the stricter one that refuses is here. More in
  * docs/campaigns/social-provider.md.
  */
-
-export const CAMPAIGN_PLACEMENTS = ["feed", "story", "reel"] as const;
-export type CampaignPlacement = (typeof CAMPAIGN_PLACEMENTS)[number];
 
 /** The longest text any network takes: LinkedIn's. */
 export const CAMPAIGN_POST_TEXT_MAX_LENGTH = 3000;

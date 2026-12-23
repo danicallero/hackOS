@@ -1,4 +1,3 @@
-import type { CampaignPlacement } from "./campaign-networks.js";
 import type { CampaignFormatId, CampaignRenderOutput } from "./campaign-render.js";
 import type { CampaignInputProblem } from "./campaign-templates.js";
 import { LANGS, type Language } from "./locale.js";
@@ -329,6 +328,10 @@ export function missingCampaignPieceContent(
 export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x"] as const;
 
 export type CampaignNetwork = (typeof CAMPAIGN_NETWORKS)[number];
+
+export const CAMPAIGN_PLACEMENTS = ["feed", "story", "reel"] as const;
+
+export type CampaignPlacement = (typeof CAMPAIGN_PLACEMENTS)[number];
 
 /** A social account of the organization, connected at the provider. */
 export interface CampaignChannel {
