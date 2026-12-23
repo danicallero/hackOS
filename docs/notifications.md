@@ -187,7 +187,7 @@ stays the same and carries no unsubscribe control.
 
 The choice is a `notification_preferences` row like any other, plus the evidence a
 check constraint requires for this category: `decided_at`, `decided_via`
-(`settings`, `email_link`, `one_click`) and `consented_at`, the last time the
+(`settings`, `email_link`, `one_click`, `complaint`) and `consented_at`, the last time the
 person gave consent in their settings. Each change is audited as
 `promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
 ([audit trail](./audit-trail.md)); repeating a choice records nothing. The
@@ -195,7 +195,7 @@ first-run prompt refuses the category, so consent is only given in the settings.
 Like other preferences, it belongs to the account and not to an edition.
 
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
-  `promotional-consent.ts`: active account, verified address, consent on record.
+  `promotional-consent.ts`: active account, verified address that has not failed, consent on record.
   `promotionalConsentSql()` is the consent part alone, for a query over `users`:
   [campaigns](./campaigns.md#consent-h51) use it when they freeze their recipients
   and again before each message leaves.
@@ -214,6 +214,17 @@ Like other preferences, it belongs to the account and not to an edition.
 - **Undo:** for an hour, the link restores consent that a link withdrew. It never
   grants consent the person had not given in their settings, because an email can
   be forwarded.
+- **Spam complaint:** when the mail service reports that the person marked a
+  campaign email as spam, `stopPromotionalMail` takes the consent back. It is
+  audited as done by the system, the link cannot undo it, and the person can
+  turn it on again in their settings.
+- **An address that does not work:** a permanent bounce of a campaign email sets
+  `address_failed_at` through `stopMailToAddress`, for every account with that
+  address that has made this choice. The consent stays, but no promotional email goes
+  there. A trigger clears it when the account changes to another address, so any
+  way of changing it counts. Audited as `promotional_mail.address_failed`. Both
+  come from [campaign results](./campaigns.md#what-the-mail-service-reports) and
+  never touch account or event email.
 
 The answers never tell whether an account exists. Limits:
 [rate limiting](./rate-limiting.md).

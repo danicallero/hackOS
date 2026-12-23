@@ -25,7 +25,8 @@ Consent is the other exception. A person's own change is audited when it grants 
 withdraws consent to share their data: directory visibility, sharing their CV,
 publishing as a helper or mentor, allowing or stopping promotional email, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
-from the member who held it is audited on that member.
+from the member who held it is audited on that member. A spam complaint and an address that
+bounces for good are recorded on the person too, as done by the system: neither says which email it was.
 
 ## Who an entry is about
 

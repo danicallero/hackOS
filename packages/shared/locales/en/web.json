@@ -7793,6 +7793,7 @@
   "unsubscribeUndoClosed": "This can no longer be undone here. You can turn promotional email on in your notification settings.",
   "resubscribedTitle": "You will get promotional email again",
   "unsubscribeLinkProblemTitle": "This link does not work",
+  "auditEventPromotionalMailAddressFailed": "Promotional email stopped: the address does not work",
   "auditEventPromotionalMailAllowed": "Promotional email allowed",
   "auditEventPromotionalMailStopped": "Promotional email stopped"
 }

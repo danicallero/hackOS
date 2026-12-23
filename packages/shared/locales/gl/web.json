@@ -7793,6 +7793,7 @@
   "unsubscribeUndoClosed": "Xa non se pode desfacer desde aquí. Podes activar o correo promocional nos teus axustes de notificacións.",
   "resubscribedTitle": "Volverás recibir correo promocional",
   "unsubscribeLinkProblemTitle": "Esta ligazón non funciona",
+  "auditEventPromotionalMailAddressFailed": "Correo promocional parado: o enderezo non funciona",
   "auditEventPromotionalMailAllowed": "Correo promocional permitido",
   "auditEventPromotionalMailStopped": "Correo promocional desactivado"
 }

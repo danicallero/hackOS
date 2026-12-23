@@ -160,6 +160,7 @@ describe("consent to promotional email", () => {
         decided_at: expect.any(Date),
         decided_via: "email_link",
         consented_at: expect.any(Date),
+        address_failed_at: null,
       },
     ]);
     expect(bundle.audit.map((entry) => entry.action)).toEqual([

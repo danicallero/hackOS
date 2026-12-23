@@ -80,6 +80,7 @@ export const AUDIT_ACTIONS = {
   normalized: "auditEventNormalized",
   primary_email_changed: "auditEventPrimaryEmailChanged",
   profile_update: "auditEventProfileUpdate",
+  "promotional_mail.address_failed": "auditEventPromotionalMailAddressFailed",
   "promotional_mail.allowed": "auditEventPromotionalMailAllowed",
   "promotional_mail.stopped": "auditEventPromotionalMailStopped",
   propose: "auditEventPropose",
