@@ -58,7 +58,8 @@ test("the roster paginates beyond 200 with 50 users per page", async ({ page }) 
   expect(offsets).toEqual([0, 200]);
 });
 
-test("the roster page size survives a reload", async ({ page }) => {
+test("the roster page size survives a reload", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The page size is chosen from 640 px up.");
   const { pagination } = await openRoster(page);
   const size = page.getByRole("combobox", { name: "Rows per page" });
   await size.focus();

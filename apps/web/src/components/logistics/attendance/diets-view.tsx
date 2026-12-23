@@ -135,6 +135,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
   const canReadUsers = useCan(CAPABILITIES.USERS_READ);
   const profileHref = (entry: DietEntry) => `/users/${entry.userId}`;
+  const enlarge = canReadUsers ? "nested" : "control";
   const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));
   const columns: Column<DietEntry>[] = [
     {
@@ -150,6 +151,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
           userId={entry.userId}
           name={memberName(entry)}
           image={entry.photoUrl}
+          enlarge={enlarge}
         />
       ),
     },
@@ -220,6 +222,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
             userId={entry.userId}
             image={entry.photoUrl}
             className="size-7"
+            enlarge={enlarge}
           />
         );
         return canReadUsers ? (

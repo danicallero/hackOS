@@ -35,6 +35,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
                 image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
                 className="size-8"
                 decorative
+                enlarge="control"
               />
               {href ? (
                 <Link href={href} className="min-w-0 wrap-anywhere hover:underline">

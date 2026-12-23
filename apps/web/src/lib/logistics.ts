@@ -254,6 +254,14 @@ export interface ScannableActivity {
   repeats: number;
 }
 
+/** H25-H27: people counted once across activities. */
+export interface ScannableSummary {
+  people: number;
+  activityPeople: number;
+  accredited: number;
+  accreditedPeople: number;
+}
+
 export type { ScheduleAudience };
 /** Either `userId` or `freeTextName`, never both. */
 export interface ScheduleOwner {
@@ -432,9 +440,12 @@ export const logisticsApi = {
   staffScanRanking: () =>
     api.get<{ items: StaffScanRankingRow[] }>("/api/logistics/stats/by-staff"),
   scannableActivities: (category?: "meal" | "activity") =>
-    api.get<{ items: ScannableActivity[] }>("/api/activities/scannable", {
-      query: category ? { category } : undefined,
-    }),
+    api.get<{ items: ScannableActivity[]; summary: ScannableSummary }>(
+      "/api/activities/scannable",
+      {
+        query: category ? { category } : undefined,
+      },
+    ),
   /** Omits cookies to match the endpoint's `*` CORS contract. */
   publicSchedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/public/activities"),
   // H59: viewer's audience permissions; TV stays on the public projection.
