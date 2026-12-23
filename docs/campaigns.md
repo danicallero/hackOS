@@ -416,6 +416,47 @@ ready to send. The text already has the footer: do not add it again.
 - `person` is all that changes between two people: `greeting`, a line such as "Hi Noa,", and
   `unsubscribeUrl`, only for promotional email (H51). Both are optional.
 
+#### Test send
+
+`POST …/deliveries/:deliveryId/email-test` with `{ to, languages }` queues the saved email for
+a few people of the team, to see it in a real inbox. It is not a send: it writes nothing in
+the delivery, so its status, revision and approval stay as they were, and it works in a draft.
+It needs `campaigns:write`.
+
+**Who receives it.** `to` has one to five addresses. Each one has to be the verified address
+of an active account that can read or edit campaigns in this edition, the caller's own
+included: people who can already see the draft in hackOS. So a test neither shows it to
+anyone new nor mails strangers in the organization's name. If one address does not qualify,
+nothing is queued, and `details.refused` gives the positions in `to` with the same reason for
+all, whether the account exists or not. Positions, because the answer is stored for its
+`Idempotency-Key`. `findTestReaders` in `email-test-readers.ts` has the rule.
+
+**What it has.** One message per person and language, made by `emailFor`, with three
+differences from the real one:
+
+- The subject starts with a mark, such as "[Test]", in the language of the email.
+- The images go inside the message (`cid:`), only the ones that language shows and up to 10 MB
+  together. The public address of a draft's images still answers 404.
+- It has no greeting and no unsubscribe link: a link that works would change the real
+  preference of whoever tests it.
+
+`languages` has to be written in the email: nothing falls back to another one.
+
+**What stops it.** Only having nothing to send, or showing what nobody may see now. In the
+languages that were asked for: `empty`, `body_missing` and `body_invalid`, and `not_public` and
+`source_unknown` in an image they show (H18, H60). The rest of `problems` does not: seeing
+them is what a test is for. A canceled delivery, an archived campaign and a closed edition
+stop it too.
+
+**How it leaves.** Each message is a row of the outbox, `campaign.test`, with the delivery and
+the language but no text and no address. The dispatcher reads the delivery when the row leaves and
+checks everything again, the recipient included. So a save made in between is what arrives, and a
+result hidden in between does not: that row ends as `superseded`. A failure of the relay or of
+storage is tried again like any other mail.
+
+**Limits.** 10 requests an hour per person, where refused ones count, and 30 an hour per
+campaign. Like every limit of the API, they let requests through while Valkey is down.
+
 ### What happens to it
 
 | Event | Effect |
@@ -482,6 +523,7 @@ Request and response shapes are in `/documentation`.
 | `POST /api/campaigns/:id/deliveries/:deliveryId/withdraw-approval` | `campaigns:approve` | The draft |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/cancel` | `campaigns:write` | The canceled delivery |
 | `POST /api/campaigns/:id/deliveries/:deliveryId/email-preview` | `campaigns:read` | What a person who reads `language` would receive. Saves nothing |
+| `POST /api/campaigns/:id/deliveries/:deliveryId/email-test` | `campaigns:write` | 202 with how many messages were queued |
 | `GET /api/public/campaign-images/:token` | None, a signed address | An image of an approved email |
 
 | Reason (`details.code`) | Status | When |
@@ -508,7 +550,9 @@ Request and response shapes are in `/documentation`.
 | `campaign_delivery_changed` | 409 | Editing or approving a revision that is not the current one; `revision` says which one is |
 | `campaign_delivery_canceled` | 409 | Editing, approving or withdrawing the approval of a canceled delivery |
 | `campaign_delivery_not_ready` | 409 | Approving or sending a delivery with `problems` |
-| `campaign_delivery_not_email` | 400 | Saving or previewing email content in a social delivery |
+| `campaign_delivery_not_email` | 400 | Saving, previewing or testing email content in a social delivery |
+| `campaign_email_test_recipient_refused` | 400 | An address of a test does not belong to someone who can see campaigns; `refused` has their positions |
+| `campaign_email_test_too_heavy` | 409 | The images of one language of a test are over `maxMb` together |
 | `email_content_empty`, `email_content_too_long`, `email_content_too_complex` | 400 | Previewing a body that cannot be read |
 | `campaign_delivery_not_approved` | 409 | Sending a delivery that is not approved. No route answers it yet |
 
@@ -520,8 +564,9 @@ both, and also `campaigns:render`, which asks for renders and cancels anyone's. 
 its own capability because a render takes the only render worker for minutes.
 
 `campaigns:approve` is only the Event Director's by default: it decides what the
-organization says in public. It includes neither reading nor writing. Nothing sends or
-publishes yet.
+organization says in public. It includes neither reading nor writing. Nothing sends to an
+audience or publishes yet; a [test](#test-send) is part of writing, because it only reaches
+people who can already see the draft.
 
 ## Concurrency and retries
 
@@ -559,7 +604,8 @@ Entity `campaign_render`, actions `requested` and `canceled`. An entry keeps the
 the piece, the version, the language, the format and the output.
 
 Entity `campaign_delivery`, actions `created`, `updated`, `approved`,
-`approval_withdrawn` and `canceled`. An entry keeps the campaign, the kind, the status, the
+`approval_withdrawn`, `canceled` and `test_requested`, which keeps the revision and how many
+people and messages, never who they were. An entry keeps the campaign, the kind, the status, the
 revision and the ids of the files, never the name. A change of an email names the languages
 (`email.es`), never what they say. The files are there because a later edit
 replaces them: the entry of an approval is what says what was approved.

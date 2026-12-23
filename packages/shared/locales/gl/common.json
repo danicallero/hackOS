@@ -207,6 +207,8 @@
   "apiError_campaign_delivery_not_approved": "Esta entrega non está aprobada.",
   "apiError_campaign_delivery_not_ready": "Esta entrega aínda non pode saír. Revisa o seu contido.",
   "apiError_campaign_delivery_not_email": "Esta entrega non é un correo.",
+  "apiError_campaign_email_test_recipient_refused": "Só podes enviar probas a persoas con acceso a campañas e o correo verificado.",
+  "apiError_campaign_email_test_too_heavy": "As imaxes deste correo pesan demasiado para unha proba. O máximo é {{maxMb}} MB por idioma.",
   "helpDeskOwnChallengesOnly": "Só peticións dos retos de {company}",
   "helpDeskOwnChallengesOnlyHint": "Inclúe os que a empresa engada máis adiante. Non te avisaremos doutras dúbidas.",
   "apiError_translation_unavailable": "A tradución automática non está configurada neste servidor.",

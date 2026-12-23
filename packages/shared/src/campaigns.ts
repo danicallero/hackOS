@@ -281,6 +281,17 @@ export interface CampaignEmailPreview {
   images: { assetId: number; url: string }[];
 }
 
+export const CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS = 5;
+/** Of one language, together: mail services refuse heavier messages. */
+export const CAMPAIGN_EMAIL_TEST_IMAGES_MAX_MB = 10;
+
+export interface CampaignEmailTest {
+  /** The one that was checked. A later save is what goes out if it comes before the message. */
+  revision: number;
+  /** Queued, one per person and language. Not delivered yet. */
+  messages: number;
+}
+
 export interface CampaignDeliveryDetail extends CampaignDelivery {
   /** In the order they go out. */
   items: CampaignDeliveryItem[];

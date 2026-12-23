@@ -208,6 +208,10 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
   /** 409: `details.problems` says what stops it from going out (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: `details.refused` has the positions of the addresses a test cannot go to (H54, #1420). */
+  CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
+  /** 409: the images of a test are over `details.maxMb` together (#1420). */
+  CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
   /** 400: the email source has no text, image or button left to send (H52). */
   EMAIL_CONTENT_EMPTY: "email_content_empty",
   /** 400: the email source, or the email it makes, is over a size limit (H52). */

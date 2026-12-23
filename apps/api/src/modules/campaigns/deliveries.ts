@@ -67,7 +67,7 @@ function present(row: DeliveryRow): CampaignDelivery {
 const notFound = () =>
   new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
 
-async function findDelivery(
+export async function findDelivery(
   db: Queryable,
   { id: campaignId, deliveryId }: DeliveryParams,
 ): Promise<CampaignDeliveryDetail> {
@@ -171,7 +171,7 @@ async function writeDelivery(
   );
 }
 
-function assertNotCanceled({ status }: CampaignDelivery): void {
+export function assertNotCanceled({ status }: CampaignDelivery): void {
   if (status === "canceled") {
     throw new ConflictError("Delivery is canceled", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_CANCELED,

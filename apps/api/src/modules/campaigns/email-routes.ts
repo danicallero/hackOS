@@ -7,8 +7,9 @@ import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sendCampaignFile } from "./asset-files.js";
 import { findEmailImage } from "./email-images.js";
 import { previewEmail } from "./email-preview.js";
-import { actorOf } from "./route-access.js";
-import { deliveryParams, emailImageParams, previewEmailBody } from "./schemas.js";
+import { requestEmailTest } from "./email-tests.js";
+import { actorOf, canWrite } from "./route-access.js";
+import { deliveryParams, emailImageParams, emailTestBody, previewEmailBody } from "./schemas.js";
 
 export function registerCampaignEmailRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -35,6 +36,30 @@ export function registerCampaignEmailRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => previewEmail(actorOf(req), req.params, req.body),
+  );
+
+  r.post(
+    "/api/campaigns/:id/deliveries/:deliveryId/email-test",
+    {
+      ...canWrite,
+      preHandler: [
+        ...canWrite.preHandler,
+        // Refused ones count too: the answer tells who can read campaigns.
+        rateLimitGuard("campaign-email-test", { windowSeconds: 3600, max: 10 }, keyByUser),
+      ],
+      schema: {
+        params: deliveryParams,
+        body: emailTestBody,
+        summary: "Send a test of a campaign email",
+        description:
+          "Queues the saved email, approved or not, for the addresses of `to` (up to 5), one message for each of `languages`. The subject starts with a mark that says it is a test, the images go inside the message and there is no unsubscribe link. It changes nothing in the delivery and is not a send. Every address must be the verified one of an account that can read or edit campaigns in this edition; otherwise nothing is queued and 400 `campaign_email_test_recipient_refused` gives in `details.refused` their positions in `to`. A draft with `problems` can be tested, except when a language has nothing to send or shows a file that nobody may see now (H18, H60): 409 `campaign_delivery_not_ready`. Other answers: 400 `campaign_delivery_not_email`, 409 `campaign_delivery_canceled` and 409 `campaign_email_test_too_heavy` when the images of a language add up to more than `details.maxMb`. The answer is 202 with how many `messages` were queued, which does not mean delivered. The message has what is saved when it leaves, normally within seconds, and does not leave if it could not be asked for by then. Up to 10 requests an hour per person and 30 per campaign. Audited without addresses (H53, H54, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const queued = await requestEmailTest(actorOf(req), req.params, req.body);
+      reply.code(202);
+      return queued;
+    },
   );
 
   r.get(

@@ -99,8 +99,8 @@ function assertRenderConfigured(): void {
 }
 
 /** Nothing is made or sent in a closed edition, not even by a superadmin, who can write there. */
-export async function assertEditionOpen(client: PoolClient): Promise<void> {
-  const edition = await readScopedEdition(client);
+export async function assertEditionOpen(db: Queryable): Promise<void> {
+  const edition = await readScopedEdition(db);
   if (edition?.status === "closed") throw new EditionClosedError(edition.key);
 }
 
