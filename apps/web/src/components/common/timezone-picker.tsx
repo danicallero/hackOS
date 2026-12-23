@@ -74,11 +74,14 @@ export function TimezonePicker({
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
-    if (!q) return zones.slice(0, 50);
+    if (!q) {
+      const first = zones.slice(0, 50);
+      return value && !first.includes(value) ? [value, ...first] : first;
+    }
     return zones
       .filter((zone) => normalizeSearchText(zone).replace(/_/g, " ").includes(q))
       .slice(0, 50);
-  }, [zones, query]);
+  }, [zones, query, value]);
 
   const currentOffset = value ? offsetLabel(value) : "";
 
@@ -87,6 +90,7 @@ export function TimezonePicker({
       open={open}
       onOpenChange={setOpen}
       label={value ? value.replace(/_/g, " ") : null}
+      current={value || null}
       placeholder={t("selectTimezonePlaceholder")}
       adornment={currentOffset && <span className="type-meta tabular-nums">{currentOffset}</span>}
       searchPlaceholder={t("searchTimezonePlaceholder")}
@@ -102,7 +106,6 @@ export function TimezonePicker({
         {filtered.map((zone) => (
           <ComboboxItem
             key={zone}
-            selected={zone === value}
             value={zone}
             onSelect={() => {
               onChange(zone);
