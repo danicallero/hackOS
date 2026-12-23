@@ -154,6 +154,74 @@ describe("GET /api/activities/scannable (H25/H26)", () => {
     expect(activities.json().items.map((i: { name: string }) => i.name)).toEqual(["Workshop"]);
   });
 
+  it("counts a person once across activities, beside who is accredited (H25-H27)", async () => {
+    const lunch = await createMeal("Lunch");
+    const dinner = await createMeal("Dinner");
+    const talk = await createActivity({ requiresScan: true, name: "Talk" });
+    const unscanned = await createActivity({ requiresScan: false, name: "Opening" });
+    const { pool } = await import("../../src/db/pool.js");
+
+    const everywhere = await createUser();
+    const eater = await createUser();
+    const idle = await createUser();
+    const tester = await createUser();
+    const ticketOnly = await createUser();
+    for (const id of [everywhere, eater, idle, tester]) await assignBadge(id, `S-${id}`);
+    await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [tester]);
+    await pool.query(
+      `INSERT INTO activity_logs (activity_id, user_id) SELECT * FROM unnest($1::int[], $2::int[])`,
+      [
+        [lunch, lunch, dinner, talk, lunch, lunch, talk, unscanned],
+        [everywhere, everywhere, everywhere, everywhere, eater, tester, ticketOnly, idle],
+      ],
+    );
+
+    const summary = async (query = "", edition = "default") => {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/activities/scannable${query}`,
+        headers: { ...asUser(scanner), "x-edition": edition },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json().summary;
+    };
+    expect(await summary()).toEqual({
+      people: 3,
+      activityPeople: 2,
+      accredited: 3,
+      accreditedPeople: 2,
+    });
+    expect(await summary("?category=meal")).toEqual({
+      people: 2,
+      activityPeople: 0,
+      accredited: 3,
+      accreditedPeople: 2,
+    });
+
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('e2', 'E2', 'active')`,
+    );
+    await pool.query(
+      `INSERT INTO user_roles (user_id, role_id, event_key)
+         SELECT user_id, role_id, 'e2' FROM user_roles WHERE user_id = $1`,
+      [scanner],
+    );
+    await pool.query(
+      `WITH meal AS (
+         INSERT INTO activities (name, category, requires_scan, event_key)
+         VALUES ('Lunch', 'meal', true, 'e2') RETURNING id
+       ) INSERT INTO activity_logs (activity_id, user_id) SELECT id, $1 FROM meal`,
+      [idle],
+    );
+    expect(await summary("", "e2")).toEqual({
+      people: 1,
+      activityPeople: 0,
+      accredited: 0,
+      accreditedPeople: 0,
+    });
+    expect((await summary()).people).toBe(3);
+  });
+
   it("does NOT require the LOGISTICS_STATS capability", async () => {
     const res = await app.inject({
       method: "GET",

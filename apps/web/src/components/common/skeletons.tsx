@@ -197,10 +197,10 @@ export function SkeletonPage() {
   );
 }
 
-export function SkeletonKpiStrip() {
+export function SkeletonKpiStrip({ figures = 5 }: { figures?: number }) {
   return (
     <div className={KPI_STRIP}>
-      {keys("kpi", 5).map((key) => (
+      {keys("kpi", figures).map((key) => (
         <div key={key} className={KPI_CELL}>
           <div className={cn("flex items-center", KPI_LABEL)}>
             <Skeleton className="h-3.5 w-20" />
