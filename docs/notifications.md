@@ -418,7 +418,11 @@ a new template, update the record in the same commit:
 
 `renderRichEmail({ subject, preheader, body }, language)` in
 `notifications/rich-email.ts` returns the same `{ subject, html, text }` as a
-template, inside the same wrapper. Nothing sends it yet. Two optional parts belong
+template, inside the same wrapper. Only the [test of a campaign email](./campaigns.md#test-send)
+sends it today: its outbox rows (`campaign.test`) name the delivery instead of a template of
+`email.json`, the campaigns module registers who makes them with `registerEmailSender`
+(`email-senders.ts`), and `sendRenderedEmail` in `channels/email.ts` sends the result from the notices
+sender. Two optional parts belong
 to one person: `greeting`, a line before the body, and `unsubscribeUrl`, a link in
 the footer that only promotional mail may have (H51).
 
