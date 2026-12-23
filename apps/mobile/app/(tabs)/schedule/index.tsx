@@ -212,7 +212,8 @@ export default function ScheduleScreen() {
   const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
   const nativeHeaderMeasured = useContext(NativeHeaderHeightMeasuredContext);
   const listRef = useRef<SectionList<SectionRow, ScheduleSection>>(null);
-  const scrolledOnLoad = useRef(false);
+  const positionedAtOffset = useRef<number | null>(null);
+  const userScrolled = useRef(false);
   const initialScrollPending = useRef(false);
   const [initialPositioned, setInitialPositioned] = useState(false);
   const scrollRetries = useRef(0);
@@ -285,6 +286,9 @@ export default function ScheduleScreen() {
   const listHeaderHeight = nativePane ? paneBarHeight : nativeHeaderHeight;
   const listReady =
     !insetListForNativeHeader || (listHeaderHeight > 0 && (nativePane || nativeHeaderMeasured));
+  const activeViewOffset = insetListForNativeHeader ? listHeaderHeight + 8 : 80;
+  const latestActiveViewOffset = useRef(activeViewOffset);
+  latestActiveViewOffset.current = activeViewOffset;
   const listInsetAdjustment = twoPane || glassAvailable ? "never" : "automatic";
   const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
   const listPaneStyle = useAnimatedPaneWidth(listWidth);
@@ -453,7 +457,7 @@ export default function ScheduleScreen() {
             // so the row at data index N lives at itemIndex N + 1. Passing the raw
             // data index lands one card above the active one.
             itemIndex: rowIndex + 1,
-            viewOffset: insetListForNativeHeader ? listHeaderHeight + 8 : 80,
+            viewOffset: latestActiveViewOffset.current,
             animated,
           });
           if (initialScrollPending.current && scrollRetries.current === retriesBeforeScroll) {
@@ -465,7 +469,7 @@ export default function ScheduleScreen() {
         }),
       );
     },
-    [sections, todayKey, insetListForNativeHeader, listHeaderHeight],
+    [sections, todayKey],
   );
 
   // scrollToLocation is a silent no-op whenever the target sits past the list's
@@ -501,12 +505,16 @@ export default function ScheduleScreen() {
   );
 
   useEffect(() => {
-    if (scrolledOnLoad.current || !listReady || loading || sections.length === 0) return;
-    scrolledOnLoad.current = true;
+    if (!listReady || loading || sections.length === 0) return;
+    // H47: UIKit first reports the bar without the status bar above it, so the opening position is
+    // taken again when the height settles, until the person scrolls.
+    const opened = positionedAtOffset.current !== null;
+    if (opened && (userScrolled.current || positionedAtOffset.current === activeViewOffset)) return;
+    positionedAtOffset.current = activeViewOffset;
     initialScrollPending.current = true;
     scrollRetries.current = 0;
     scrollToActive();
-  }, [sections, scrollToActive, loading, listReady]);
+  }, [sections, scrollToActive, loading, listReady, activeViewOffset]);
 
   // Mirrors expo-router's own bundled `useScrollToTop`. The tab navigator emits
   // "tabPress" from the parent tab navigation, so the listener belongs there
@@ -850,6 +858,12 @@ export default function ScheduleScreen() {
                         <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
                       }
                       stickySectionHeadersEnabled
+                      onScrollBeginDrag={() => {
+                        userScrolled.current = true;
+                      }}
+                      onScrollToTop={() => {
+                        userScrolled.current = true;
+                      }}
                       onScrollToIndexFailed={(info) => retryScrollToActive(info)}
                       ListHeaderComponent={
                         <View style={{ gap: 8 }}>

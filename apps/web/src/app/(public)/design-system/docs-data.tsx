@@ -183,6 +183,29 @@ function StackSample({
   );
 }
 
+function NamedStack({ squeezed = false }: { squeezed?: boolean }) {
+  const { t } = useLocale();
+  const names = STACK_PEOPLE.slice(0, 4).map(({ name }) => (squeezed ? name : name.split(" ")[0]));
+  return (
+    <div className="flex w-full max-w-xs items-center gap-2 text-sm">
+      <span className="shrink-0">
+        <StackSample nested />
+      </span>
+      <span
+        aria-hidden="true"
+        className={squeezed ? "min-w-0 truncate" : "min-w-0 wrap-break-word"}
+      >
+        {names.join(", ")}
+      </span>
+      {squeezed && (
+        <Button variant="outline" className="shrink-0">
+          {t("projectPage")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export const AVATAR_STACK_DOC: ComponentDoc = {
   purpose: "dsDocAvatarStackPurpose",
   usage: "dsDocAvatarStackUsage",
@@ -218,6 +241,12 @@ export const AVATAR_STACK_DOC: ComponentDoc = {
       dont: { text: "dsDocAvatarStackDont1", demo: <StackSample max={7} /> },
     },
     { do: { text: "dsDocAvatarStackDo2" }, dont: { text: "dsDocAvatarStackDont2" } },
+    {
+      rule: "dsRuleStackNames",
+      why: "dsRuleStackNamesWhy",
+      do: { text: "dsRuleStackNamesDo", demo: <NamedStack /> },
+      dont: { text: "dsRuleStackNamesDont", demo: <NamedStack squeezed /> },
+    },
   ],
   related: ["user-avatar", "person-cell", "popover"],
 };

@@ -446,7 +446,9 @@ HIG](https://developer.apple.com/design/human-interface-guidelines/live-activiti
   corners. Leading and trailing sit beside the TrueDepth camera: their
   content must shrink to the region the system gives it (never `fixedSize`),
   or it grows into the sensor housing; a ratio too wide for it shows only the
-  count. Preserve the relative placement of changing values
+  count. A room or a name never goes there, because shrinking still cuts it: it
+  takes the full width of the bottom region, on a second line if needed (#1885),
+  with the 4 pt bottom inset. Preserve the relative placement of changing values
   across compact, expanded and Lock Screen presentations.
 - System typography: 17 pt semibold Lock Screen titles, 15 pt semibold
   expanded titles, 28 pt primary metrics, 17 pt secondary values, 12 pt medium
