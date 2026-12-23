@@ -24,7 +24,7 @@ import { pieceRendersKey, piecesApi, RENDER_PAGE_SIZE, renderReason } from "@/li
 import { formatName, outputName } from "@/lib/campaign-template-copy";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { PieceNotice } from "./piece-notices";
+import { CampaignNotice } from "../../campaign-notice";
 import { RenderPanel } from "./render-panel";
 import { RenderPreview } from "./render-preview";
 
@@ -169,9 +169,9 @@ export function PieceFiles({
       }
     >
       {notConfigured && (
-        <PieceNotice title={t("campaignRenderNotConfigured")}>
+        <CampaignNotice title={t("campaignRenderNotConfigured")}>
           {t("campaignRenderNotConfiguredHint")}
-        </PieceNotice>
+        </CampaignNotice>
       )}
       {canRender && !notConfigured && blocked && (
         <p className="py-1 text-sm text-muted-foreground">{blocked}</p>

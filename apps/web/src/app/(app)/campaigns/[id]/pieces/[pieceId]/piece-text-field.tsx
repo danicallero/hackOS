@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fieldName, problemText, valueName } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { TextLength } from "../../text-length";
 import { type PieceInput, pieceInputId } from "./use-piece-draft";
 
 /** The longest text that fits in one line of the form. */
@@ -105,13 +106,7 @@ export function PieceTextField({
       )}
       <div id={`${id}-note`} className="grid gap-1 text-xs text-muted-foreground">
         {problem && <FieldError className="pb-0">{problemText(problem, t)}</FieldError>}
-        {!values && (value !== "" || over > 0) && (
-          <p className={cn("tabular-nums", over > 0 && "text-destructive")}>
-            {over > 0
-              ? t("campaignPieceTextOver", { count: over })
-              : t("campaignPieceTextLength", { length: value.length, max })}
-          </p>
-        )}
+        {!values && <TextLength length={value.length} max={max} />}
         {value.trim() === "" && <OtherLanguages input={input} content={content} />}
       </div>
     </div>

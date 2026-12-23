@@ -37,10 +37,10 @@ import { LANGS, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useCampaignStatus, usePieceStatus } from "../../../use-campaign-status";
+import { CampaignNotice } from "../../campaign-notice";
 import { PieceFiles } from "./piece-files";
 import { PieceForm } from "./piece-form";
 import { PieceHistory } from "./piece-history";
-import { PieceNotice } from "./piece-notices";
 import { pieceInputId, usePieceDraft } from "./use-piece-draft";
 
 /** What the page answers by reading the records again: a notice then says how to go on. */
@@ -223,7 +223,7 @@ export function PieceEditor({
         }}
       >
         {archived && (
-          <PieceNotice
+          <CampaignNotice
             title={t(campaignArchived ? "campaignIsArchived" : "campaignPieceIsArchived")}
             urgent={draft.dirty}
             actions={
@@ -244,10 +244,10 @@ export function PieceEditor({
             }
           >
             {t(draft.dirty ? "campaignRestoreToSave" : "campaignRestoreToEdit")}
-          </PieceNotice>
+          </CampaignNotice>
         )}
         {draft.conflict && (
-          <PieceNotice
+          <CampaignNotice
             title={t("campaignPieceConflict", { name: savedBy, number: latest.number })}
             urgent
             actions={[
@@ -269,15 +269,15 @@ export function PieceEditor({
             ]}
           >
             {t("campaignPieceConflictHint")}
-          </PieceNotice>
+          </CampaignNotice>
         )}
         {template === null && (
-          <PieceNotice title={t("apiError_campaign_template_unknown")}>
+          <CampaignNotice title={t("apiError_campaign_template_unknown")}>
             {t("campaignPieceTemplateUnknownHint")}
-          </PieceNotice>
+          </CampaignNotice>
         )}
         {template !== null && isOldVersion && !readOnly && !draft.conflict && (
-          <PieceNotice
+          <CampaignNotice
             title={t("campaignPieceTemplateChanged")}
             actions={[
               {
@@ -288,15 +288,15 @@ export function PieceEditor({
             ]}
           >
             {t("campaignPieceTemplateChangedHint")}
-          </PieceNotice>
+          </CampaignNotice>
         )}
         {isOldPage && !isOldVersion && (
-          <PieceNotice
+          <CampaignNotice
             title={t("campaignPieceOldPage")}
             actions={[{ label: t("campaignPieceReload"), onClick: () => window.location.reload() }]}
           >
             {t("campaignPieceOldPageHint")}
-          </PieceNotice>
+          </CampaignNotice>
         )}
         {failure !== null && !draft.conflict && !archived && !isOldVersion && (
           <ContextualError message={apiErrorText(failure, t, t("couldNotSaveCampaignPiece"))} />

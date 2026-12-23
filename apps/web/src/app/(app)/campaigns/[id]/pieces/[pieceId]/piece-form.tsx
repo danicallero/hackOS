@@ -3,7 +3,6 @@
 import { type CampaignTemplateSpec, campaignTemplate } from "@hackos/shared/campaign-templates";
 import type { CampaignPieceVariant, CampaignRenderProblem } from "@hackos/shared/campaigns";
 import type { Language } from "@hackos/shared/locale";
-import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { sameVariant } from "@/lib/campaign-pieces";
 import { fieldName, imageName, problemText } from "@/lib/campaign-template-copy";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { MissingLanguage } from "../../missing-language";
 import { inputNames, PieceContent } from "./piece-content";
 import { PieceImageField } from "./piece-image-field";
 import { PieceTextField } from "./piece-text-field";
@@ -64,7 +64,14 @@ function LanguagePanel({ language, ...props }: LanguageProps & { language: Langu
   const variant = draft.content[language];
   const template = campaignTemplate(templateId);
   if (!variant) {
-    return <MissingLanguage language={language} draft={draft} canAdd={showsForm && !readOnly} />;
+    return (
+      <MissingLanguage
+        title={t("campaignPieceNoLanguage", { language: languageName(language) })}
+        written={LANGS.filter((lang) => draft.content[lang])}
+        canAdd={showsForm && !readOnly}
+        onAdd={(from) => draft.addLanguage(language, from && draft.content[from])}
+      />
+    );
   }
   if (!showsForm || !template) {
     return (
@@ -87,45 +94,6 @@ function LanguagePanel({ language, ...props }: LanguageProps & { language: Langu
         </Button>
       )}
     </div>
-  );
-}
-
-function MissingLanguage({
-  language,
-  draft,
-  canAdd,
-}: {
-  language: Language;
-  draft: PieceDraft;
-  canAdd: boolean;
-}) {
-  const { t } = useLocale();
-  const others = LANGS.filter((lang) => draft.content[lang]);
-  return (
-    <EmptyState
-      inline
-      art="document"
-      title={t("campaignPieceNoLanguage", { language: languageName(language) })}
-      action={
-        canAdd && (
-          <div className="flex flex-wrap justify-center gap-2">
-            {others.map((other) => (
-              <Button
-                key={other}
-                type="button"
-                variant="outline"
-                onClick={() => draft.addLanguage(language, draft.content[other])}
-              >
-                {t("campaignPieceCopyLanguage", { language: languageName(other) })}
-              </Button>
-            ))}
-            <Button type="button" variant="outline" onClick={() => draft.addLanguage(language)}>
-              {t("campaignPieceBlankLanguage")}
-            </Button>
-          </div>
-        )
-      }
-    />
   );
 }
 

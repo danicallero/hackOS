@@ -13,8 +13,8 @@ export interface NoticeAction {
   disabled?: boolean;
 }
 
-/** Something about the piece that the person decides on, with every way out beside it. */
-export function PieceNotice({
+/** Something about a record that the person decides on, with every way out beside it. */
+export function CampaignNotice({
   title,
   children,
   urgent = false,

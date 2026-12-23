@@ -7,15 +7,11 @@ import type {
   CampaignRender,
 } from "@hackos/shared/campaigns";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getAllByRole, getByRole, getByText, queryByRole, queryByText } from "@testing-library/dom";
-import userEvent from "@testing-library/user-event";
+import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DISCARD_CONFIRMATION_EVENT } from "@/hooks/use-unsaved-changes-guard";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiDownload, apiFile, apiUpload } from "@/lib/api";
-import { resetServerStateForTests } from "@/lib/server-state";
-import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
-import { setupReactRoot } from "@/test/react-root";
+import { setupEditorPage } from "../editor-test-kit";
 import CampaignPage from "../page";
 import CampaignPiecePage from "./[pieceId]/page";
 
@@ -33,8 +29,10 @@ vi.mock("@/lib/api", async (original) => ({
   apiUpload: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: view.push }),
+  useRouter: () => ({ push: view.push, replace: vi.fn() }),
   useParams: () => ({ id: "7", pieceId: "3" }),
+  usePathname: () => "/campaigns/7",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("next/link", () => import("@/test/next-link-mock"));
 vi.mock("@/lib/session", () => ({
@@ -47,15 +45,7 @@ vi.mock("@/lib/use-event-source", () => ({
   },
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/i18n", () => {
-  const t = (key: string, values: Record<string, string | number> = {}) =>
-    [key, ...Object.values(values)].join(" ");
-  return {
-    LANGS: ["es", "gl", "en"],
-    languageName: (language: string) => language.toUpperCase(),
-    useLocale: () => ({ t, language: "en" }),
-  };
-});
+vi.mock("@/lib/i18n", () => import("@/test/i18n-keys-mock"));
 
 const at = "2026-12-01T10:00:00.000Z";
 const text = (fields: Record<string, string>, images: Record<string, number> = {}) => ({
@@ -149,47 +139,37 @@ const stored = {
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
 const patch = vi.mocked(api.patch);
-const dom = setupReactRoot();
-let user: ReturnType<typeof userEvent.setup>;
-let discard = true;
+const {
+  dom,
+  person,
+  button,
+  input,
+  render: open,
+  noButton,
+  press,
+  choose,
+  shows,
+  hides,
+  save,
+  write,
+} = setupEditorPage();
 
-function answer(path: string, query: { status?: string } = {}): unknown {
+function answer(path: string, query: { status?: string; kind?: string } = {}): unknown {
   const version = /versions\/(\d+)$/.exec(path)?.[1];
   if (version) return stored.versions[Number(version)];
   if (path.endsWith("/versions")) return listOf(...Object.values(stored.versions));
   if (path.endsWith("/renders")) return stored.renders;
-  if (path.endsWith("/assets")) return stored.assets;
+  if (path.endsWith("/assets"))
+    return listOf(...stored.assets.items.filter(({ kind }) => !query.kind || kind === query.kind));
+  if (path.endsWith("/deliveries")) return listOf();
   if (path.endsWith("/pieces"))
     return query.status === "archived" ? stored.archived : stored.pieces;
   return path.endsWith("/pieces/3") ? stored.piece : stored.campaign;
 }
 
-const open = (element: React.ReactNode) => act(async () => dom.root.render(element));
-const button = (name: string | RegExp) => getByRole(document.body, "button", { name });
-const noButton = (name: string | RegExp) =>
-  expect(queryByRole(document.body, "button", { name })).toBeNull();
-const press = (name: string | RegExp) => act(async () => user.click(button(name)));
-const choose = (role: string, name: string | RegExp) =>
-  act(async () => user.click(getByRole(document.body, role, { name })));
-const input = (name: string) =>
-  getByRole(document.body, "textbox", { name: new RegExp(`^${name}`) }) as HTMLInputElement;
-const shows = (content: string | RegExp) => expect(getByText(document.body, content)).toBeTruthy();
-const hides = (content: string | RegExp) => expect(queryByText(document.body, content)).toBeNull();
-async function write(name: string, value: string) {
-  await act(async () => user.clear(input(name)));
-  await act(async () => user.type(input(name), value));
-}
-const save = () =>
-  act(async () =>
-    user.click(document.querySelector<HTMLElement>("[data-shortcut-save]") as HTMLElement),
-  );
 const lastPost = () => post.mock.calls.at(-1) as [string, Record<string, unknown>];
-const onDiscard = (event: Event) => (event as CustomEvent<(ok: boolean) => void>).detail(discard);
 
 beforeEach(() => {
-  stubRadixPointerMethods();
-  window.sessionStorage.clear();
-  resetServerStateForTests();
   view.caps = new Set([
     CAPABILITIES.CAMPAIGNS_READ,
     CAPABILITIES.CAMPAIGNS_WRITE,
@@ -204,27 +184,11 @@ beforeEach(() => {
     renders: listOf(),
     assets: listOf(),
   });
-  get.mockImplementation((async (path: string, options?: { query?: { status?: string } }) =>
-    answer(path, options?.query)) as typeof api.get);
+  get.mockImplementation((async (
+    path: string,
+    options?: { query?: { status?: string; kind?: string } },
+  ) => answer(path, options?.query)) as typeof api.get);
   vi.mocked(apiFile).mockResolvedValue(new Blob(["x"]));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  URL.createObjectURL = vi.fn(() => "blob:made-up");
-  URL.revokeObjectURL = vi.fn();
-  discard = true;
-  window.addEventListener(DISCARD_CONFIRMATION_EVENT, onDiscard);
-  user = userEvent.setup();
-});
-afterEach(() => {
-  window.removeEventListener(DISCARD_CONFIRMATION_EVENT, onDiscard);
-  vi.unstubAllGlobals();
-  vi.resetAllMocks();
 });
 
 describe("pieces of a campaign (#1420)", () => {
@@ -250,7 +214,7 @@ describe("pieces of a campaign (#1420)", () => {
 
     await choose("combobox", "campaignPieceTemplate");
     await choose("option", "campaignTemplate_announcement");
-    await act(async () => user.type(input("name"), " Launch{Enter}{Enter}"));
+    await act(async () => person.user.type(input("name"), " Launch{Enter}{Enter}"));
     await act(async () => finish(piece()));
     expect(post.mock.calls).toEqual([
       [
@@ -327,7 +291,7 @@ describe("writing a piece (#1420)", () => {
     await choose("tab", /GL/);
     shows("campaignPieceNoLanguage GL");
     await press("campaignPieceCopyLanguage EN");
-    await act(async () => user.clear(input("campaignField_headline")));
+    await act(async () => person.user.clear(input("campaignField_headline")));
     shows("Hello");
     await write("campaignField_headline", "Ola");
     post.mockResolvedValue(piece());
@@ -344,7 +308,7 @@ describe("writing a piece (#1420)", () => {
     await open(<CampaignPiecePage />);
     await write("campaignField_headline", "First");
     await save();
-    await act(async () => user.type(input("campaignField_headline"), " and more"));
+    await act(async () => person.user.type(input("campaignField_headline"), " and more"));
     const saved = { en: text({ headline: "First", sponsor: "Example Labs" }) };
     await act(async () => finish(piece(saved, { number: 2 })));
     expect(input("campaignField_headline").value).toBe("First and more");
@@ -357,8 +321,8 @@ describe("writing a piece (#1420)", () => {
     patch.mockResolvedValue(renamed);
     await open(<CampaignPiecePage />);
     await press("name: Example Labs");
-    await act(async () => user.clear(input("name")));
-    await act(async () => user.type(input("name"), "Welcome{Enter}"));
+    await act(async () => person.user.clear(input("name")));
+    await act(async () => person.user.type(input("name"), "Welcome{Enter}"));
     expect(patch).toHaveBeenCalledWith("/api/campaigns/7/pieces/3", { name: "Welcome" });
     expect(getByRole(dom.container, "heading", { level: 1 }).textContent).toBe("Welcome");
     expect(input("campaignField_headline").value).toBe("Hello");
@@ -409,7 +373,7 @@ describe("a piece that changes while someone writes (#1420)", () => {
     patch.mockRejectedValue(refusal("campaign_piece_changed"));
     stored.piece = theirs();
     await press("name: Example Labs");
-    await act(async () => user.type(input("name"), " 2{Enter}"));
+    await act(async () => person.user.type(input("name"), " 2{Enter}"));
     expect(input("campaignField_headline").value).toBe("Theirs");
     hides(/campaignPieceConflict/);
   });
@@ -427,10 +391,10 @@ describe("a piece that changes while someone writes (#1420)", () => {
 
   it("discards mine only after confirming it", async () => {
     await refused("campaign_piece_changed", { piece: theirs() });
-    discard = false;
+    person.discard = false;
     await press("campaignPieceUseTheirs");
     expect(input("campaignField_headline").value).toBe("Mine");
-    discard = true;
+    person.discard = true;
     await press("campaignPieceUseTheirs");
     expect(input("campaignField_headline").value).toBe("Theirs");
     hides(/campaignPieceConflict/);
@@ -516,10 +480,12 @@ describe("images of a piece (#1420)", () => {
     await press("campaignChooseImage");
     const big = new File(["x"], "big.png", { type: "image/png" });
     Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
-    await act(async () => user.upload(picker(), big));
+    await act(async () => person.user.upload(picker(), big));
     shows("fileTooLarge 5");
     expect(apiUpload).not.toHaveBeenCalled();
-    await act(async () => user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })));
+    await act(async () =>
+      person.user.upload(picker(), new File(["x"], "a.png", { type: "image/png" })),
+    );
     expect(vi.mocked(apiUpload).mock.calls[0][0]).toBe("/api/campaigns/7/assets");
     expect(getByRole(document.body, "img", { name: "campaignImage_logo" })).toBeTruthy();
   });

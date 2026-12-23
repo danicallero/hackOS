@@ -6,7 +6,7 @@ import type { Language } from "@hackos/shared/locale";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { fieldName, imageName, valueName } from "@/lib/campaign-template-copy";
 import { useLocale } from "@/lib/i18n";
-import { CampaignImage } from "./campaign-image";
+import { CampaignImage } from "../../campaign-image";
 
 /** What a template declares, in its order, and then what it no longer takes. */
 export function inputNames(templateId: string, variant: CampaignPieceVariant | undefined) {
