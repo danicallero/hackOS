@@ -16,10 +16,10 @@ import {
   AnswerCell,
   askedActivities,
   CompactTotals,
+  MemberCell,
   type MemberItem,
   memberName,
   ownFirst,
-  PersonCell,
   STICKY,
 } from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
@@ -283,9 +283,9 @@ function AskedSheet({
       header: t("columnPerson"),
       footer: t("sponsorRsvpTotal"),
       headerClassName: cn(STICKY, "min-w-36 bg-muted py-2 pl-4 align-bottom md:w-64 md:min-w-56"),
-      className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 font-medium"),
+      className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 type-row-title"),
       cell: (person) => (
-        <PersonCell
+        <MemberCell
           member={person}
           description={[optionNames(roleOptions(person, t)), groupNames(person.enterprises)]
             .filter(Boolean)
@@ -312,6 +312,7 @@ function AskedSheet({
   ];
   return (
     <DataTable
+      label={t("attendanceTab")}
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}

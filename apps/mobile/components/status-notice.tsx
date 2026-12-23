@@ -85,7 +85,7 @@ function StatusNotice({
   );
 
   const error = tone === "error";
-  const color = error ? colors.onDestructiveSurface : colors.secondaryLabel;
+  const color = error ? colors.label : colors.secondaryLabel;
   const textStyle = [type.footnote, { color }];
   return (
     <View
@@ -94,7 +94,7 @@ function StatusNotice({
       style={{
         alignItems: "center",
         alignSelf: "stretch",
-        backgroundColor: error ? colors.destructiveSurface : colors.hover,
+        backgroundColor: colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.sheet,
         flexDirection: "row",
@@ -105,7 +105,12 @@ function StatusNotice({
         paddingVertical: 8,
       }}
     >
-      <SymbolView name={icon} size={14} tintColor={color} accessible={false} />
+      <SymbolView
+        name={icon}
+        size={14}
+        tintColor={error ? colors.destructive : color}
+        accessible={false}
+      />
       <Text selectable style={[textStyle, { flex: 1 }]}>
         {text}
       </Text>
@@ -261,6 +266,13 @@ export function OfflineNotice({
 
 export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
   return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
+}
+
+/** A failed action, outside the one-per-screen slot that load failures share. */
+export function ActionErrorNotice({ message }: { message: string }) {
+  return (
+    <StatusNotice tone="error" icon="exclamationmark.circle.fill" text={message} actionLabel="" />
+  );
 }
 
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {

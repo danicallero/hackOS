@@ -51,35 +51,6 @@ export function scheduleAudienceLabel(
 
 // H59
 
-type ScheduleNavigationDirection =
-  | "next"
-  | "previous"
-  | "nextInRow"
-  | "previousInRow"
-  | "nextInColumn"
-  | "previousInColumn";
-
-export function scheduleNavigationDirection(event: {
-  key: string;
-  shiftKey?: boolean;
-}): ScheduleNavigationDirection | null {
-  if (event.key === "Tab") return event.shiftKey ? "previous" : "next";
-  if (event.key === "ArrowLeft") return "previousInRow";
-  if (event.key === "ArrowRight") return "nextInRow";
-  if (event.key === "ArrowUp") return "previousInColumn";
-  if (event.key === "ArrowDown") return "nextInColumn";
-  return null;
-}
-
-/** While editing, Left/Right belong to the caret or native date segments. */
-export function editingNavigationDirection(event: {
-  key: string;
-  shiftKey?: boolean;
-}): ScheduleNavigationDirection | null {
-  const direction = scheduleNavigationDirection(event);
-  return direction === "nextInRow" || direction === "previousInRow" ? null : direction;
-}
-
 // Days and clock readings are the event's (H45, H47).
 
 export function scheduleDayLabel(

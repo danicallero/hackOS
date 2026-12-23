@@ -73,11 +73,12 @@ switch off makes it return 403 to representatives; a representative's own
 records stay editable.
 
 When the talks page is shared, `GET /api/sponsor-activities` returns other
-companies' activities, placed or not, with title, description, type and speaker
+companies' activities that have an hour, with title, description, type and speaker
 names (never their accounts). `?enterpriseId=` names the company being planned
 for and leaves out only that one, so a representative of several companies also
 sees the talks of their other companies; without it every company they
-represent is left out. Representatives see each talk's title, next to its
+represent is left out. A talk without an hour is a draft and is never shared
+(H69). Representatives see each talk's title, next to its
 company, on the hour it takes, and nothing more; they cannot edit them.
 
 ## Planning sheets (H71, H72)

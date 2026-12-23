@@ -11,17 +11,11 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
+import { SplitButton } from "@/components/common/split-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -35,7 +29,7 @@ import {
 } from "@/lib/certificates";
 import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
-import { personAttendanceHref } from "@/lib/logistics";
+import { personCertificatesHref } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 
 const personName = (person: CertificateParticipant) =>
@@ -130,7 +124,7 @@ export function AttendanceCertificatesTab() {
     {
       id: "name",
       header: t("columnUser"),
-      className: "font-medium",
+      className: "type-row-title",
       cell: personName,
       sortable: true,
     },
@@ -195,39 +189,36 @@ export function AttendanceCertificatesTab() {
         actions={
           <div className="flex flex-wrap gap-2">
             {(canExport || canExportActivities) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" loading={exporting}>
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("exportCsv")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-w-80">
-                  {canExport && (
+              <SplitButton
+                loading={exporting}
+                onClick={() => (canExport ? void download("general") : setActivityExportOpen(true))}
+                menuLabel={t("otherExports")}
+                menuClassName="max-w-80"
+                menu={
+                  canExport && (
                     <>
-                      <DropdownMenuItem onSelect={() => void download("general")}>
-                        {t("certificateAttendanceCsv")}
-                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void download("udc")}>
                         {t("certificateUdcCsv")}
                       </DropdownMenuItem>
-                      <p className="text-muted-foreground px-2 py-1.5 text-xs text-pretty">
+                      <p className="px-2 py-1.5 type-meta text-pretty">
                         {t("certificateExportScope")}
                       </p>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onSelect={() => setPresenceExportOpen(true)}>
                         {t("presenceExportTitle")}
                       </DropdownMenuItem>
+                      {canExportActivities && (
+                        <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
+                          {t("activityAttendanceExport")}
+                        </DropdownMenuItem>
+                      )}
                     </>
-                  )}
-                  {canExport && canExportActivities && <DropdownMenuSeparator />}
-                  {canExportActivities && (
-                    <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
-                      {t("activityAttendanceExport")}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  )
+                }
+              >
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t(canExport ? "exportCsv" : "activityAttendanceExport")}
+              </SplitButton>
             )}
             <IssueCertificatePanel onIssued={roster.reload} />
           </div>
@@ -241,13 +232,14 @@ export function AttendanceCertificatesTab() {
       )}
       {error && <ContextualError message={error} />}
       <DataTable
+        label={t("certificates")}
         hideConstantColumns
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}
-        getRowHref={(p) => personAttendanceHref(p.userId)}
+        getRowHref={(p) => personCertificatesHref(p.userId)}
         renderMobileRow={(p) => (
-          <MobileLinkRow title={personName(p)} href={personAttendanceHref(p.userId)}>
+          <MobileLinkRow title={personName(p)} href={personCertificatesHref(p.userId)}>
             {p.universityName && <span>{p.universityName}</span>}
             <span className="tabular-nums">
               {t("certificateMeasuredHours")}: {p.eligibility.hours}

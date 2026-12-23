@@ -17,6 +17,7 @@ import {
 import { hasEventAccess } from "../access/role.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
+import { queuePositionsSql } from "../queue/positions.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 import {
   assertProjectWindow,
@@ -380,7 +381,7 @@ export async function nativeProjects(
       [ids],
     ),
     pool.query(
-      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,qe.position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
+      `SELECT pc.repo_id,c.id,c.title,c.mandatory,c.visibility,qe.status,CASE WHEN qe.status IN ('waiting','called') THEN turn.position END AS position,qe.assigned_room_id AS "assignedRoomId",room.name AS "assignedRoomName",room.name_i18n AS "assignedRoomNameI18n" FROM project_challenges pc JOIN challenges c ON c.id=pc.challenge_id LEFT JOIN queue_entries qe ON qe.repo_id=pc.repo_id AND qe.challenge_id=c.id LEFT JOIN rooms room ON room.id=qe.assigned_room_id LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id=qe.challenge_id LEFT JOIN (${queuePositionsSql("SELECT own.queue_group_id FROM queue_entries mine JOIN queue_group_challenges own ON own.challenge_id=mine.challenge_id WHERE mine.repo_id=ANY($1::int[])")}) turn ON turn.queue_group_id=qgc.queue_group_id AND turn.repo_id=qe.repo_id WHERE pc.repo_id=ANY($1::int[]) ORDER BY c.id`,
       [ids],
     ),
     pool.query(

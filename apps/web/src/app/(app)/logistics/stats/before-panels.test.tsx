@@ -45,7 +45,7 @@ async function resetLayout() {
         stats={null}
         loading={false}
         error={null}
-        onRetry={() => {}}
+        onRetry={async () => {}}
         editMode
       />,
     ),

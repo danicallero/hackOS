@@ -5,9 +5,9 @@
 import { fieldUploadMaxMb } from "@hackos/shared/forms";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { PaperclipIcon } from "@phosphor-icons/react/dist/csr/Paperclip";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FileLink } from "@/components/common/file-link";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
@@ -66,6 +66,15 @@ export function FileUploadField({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { t } = useLocale();
+
+  // The removed file takes its focused button with it.
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  const removed = useRef(false);
+  useEffect(() => {
+    if (value || !removed.current) return;
+    removed.current = false;
+    chooseRef.current?.focus();
+  }, [value]);
 
   const accept = allowedTypes?.length ? allowedTypes.join(",") : undefined;
   const maxMb = fieldUploadMaxMb({ max_file_size_mb: maxSizeMb });
@@ -155,7 +164,7 @@ export function FileUploadField({
         }}
       />
       {value ? (
-        <div className="flex items-center gap-2 rounded-control border px-3 py-2 text-sm">
+        <div className="flex items-center gap-2 rounded-control border px-(--inset-compact) py-2 text-sm">
           <FileIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
           <FileLink value={uploadedUrl ?? downloadUrl ?? value} className="min-w-0 flex-1 truncate">
             <span className="truncate">{fileName}</span>
@@ -165,14 +174,18 @@ export function FileUploadField({
               type="button"
               variant="ghost"
               label={t("removeFile")}
-              onClick={() => onChange("")}
+              onClick={() => {
+                removed.current = true;
+                onChange("");
+              }}
             >
-              <XIcon aria-hidden="true" className="size-4" />
+              <TrashIcon aria-hidden="true" />
             </IconButton>
           )}
         </div>
       ) : (
         <Button
+          ref={chooseRef}
           id={id}
           type="button"
           variant="outline"
@@ -199,15 +212,14 @@ export function FileUploadField({
           {ariaLabel}
         </span>
       )}
-      {uploadError && (
-        <FieldError id={uploadErrorId} className="pb-0">
-          {uploadError}
-        </FieldError>
+      {uploadError ? (
+        <FieldError id={uploadErrorId}>{uploadError}</FieldError>
+      ) : (
+        <p className="flex items-center gap-1 type-meta">
+          <PaperclipIcon aria-hidden="true" className="size-3" />
+          {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
+        </p>
       )}
-      <p className="text-muted-foreground flex items-center gap-1 text-xs">
-        <PaperclipIcon aria-hidden="true" className="size-3" />
-        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
-      </p>
     </div>
   );
 }

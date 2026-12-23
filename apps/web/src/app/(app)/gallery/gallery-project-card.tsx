@@ -8,7 +8,7 @@ import { useId } from "react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Surface } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
@@ -18,7 +18,7 @@ import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 
 export const GALLERY_GRID =
-  "grid items-start gap-(--page-section-gap) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+  "grid items-start gap-(--space-within-section) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
 /** H18, H60 */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {
@@ -39,16 +39,16 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
     >
       <h2
         id={titleId}
-        className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
+        className="type-section-title wrap-break-word text-balance px-(--inset-surface) pt-(--inset-surface)"
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-outline"
         >
           {project.name}
         </Link>
       </h2>
-      <div className="flex-1 space-y-3 p-4 sm:p-5">
+      <div className="flex-1 space-y-3 p-(--inset-surface)">
         {cover && (
           <div className="aspect-video overflow-hidden rounded-control bg-muted">
             {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
@@ -72,7 +72,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                   {index > 0 && ", "}
                   <Link
                     href={`/challenge/${challenge.id}`}
-                    className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="hover:underline focus-outline"
                   >
                     {challenge.title}
                   </Link>
@@ -90,18 +90,20 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
+                  aria-label={t("challenges")}
                   className="max-h-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
                 >
-                  <h3 className="type-subheading mb-3">{t("challenges")}</h3>
                   <ul className="space-y-3">
                     {challenges.map((challenge) => (
                       <li key={challenge.id} className="flex items-start justify-between gap-3">
                         <span className="min-w-0 wrap-anywhere text-sm">{challenge.title}</span>
-                        <IconButton asChild variant="ghost" label={challenge.title}>
-                          <Link href={`/challenge/${challenge.id}`} aria-label={challenge.title}>
-                            <ArrowRightIcon aria-hidden="true" />
-                          </Link>
-                        </IconButton>
+                        <LinkIconButton
+                          variant="ghost"
+                          label={challenge.title}
+                          href={`/challenge/${challenge.id}`}
+                        >
+                          <ArrowRightIcon aria-hidden="true" />
+                        </LinkIconButton>
                       </li>
                     ))}
                   </ul>
@@ -123,7 +125,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           </StatusBadge>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+      <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {members.slice(0, 3).map((member) => (
             <UserAvatar
@@ -142,12 +144,13 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
               .join(", ")}
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href={`/gallery/${project.id}`} aria-label={`${t("openProject")}: ${project.name}`}>
-            {t("openProject")}
-            <ArrowRightIcon aria-hidden="true" />
-          </Link>
-        </Button>
+        <LinkButton
+          variant="outline"
+          href={`/gallery/${project.id}`}
+          aria-label={`${t("projectPage")}: ${project.name}`}
+        >
+          {t("projectPage")}
+        </LinkButton>
       </div>
     </Surface>
   );

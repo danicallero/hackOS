@@ -50,7 +50,7 @@ it("adds criteria as required and leaves the existing ones alone (H44)", async (
 });
 
 it("opens multilingual content in a language containing text (H44)", async () => {
-  const { MultilingualInput } = await import("@/components/forms/questionnaire-builder");
+  const { MultilingualInput } = await import("@/components/common/multilingual-input");
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -64,6 +64,9 @@ it("opens multilingual content in a language containing text (H44)", async () =>
     ),
   );
   expect((container.querySelector("input") as HTMLInputElement).value).toBe("Texto español");
+  expect(getByText(container, "Description").closest("label")?.control).toBe(
+    container.querySelector("input"),
+  );
   act(() => root.unmount());
   container.remove();
 });
@@ -105,6 +108,9 @@ it("keeps an option's value and translations when the one above is removed or it
   await act(async () => user.click(getByText(container, "Track")));
   await act(async () =>
     user.click(getAllByRole(container, "button", { name: "removeOptionAria" })[0] as HTMLElement),
+  );
+  await act(async () =>
+    user.click(getByRole(container, "button", { name: "optionTranslationsAndValues" })),
   );
   expect(getByDisplayValue(container, "second-es")).toBeTruthy();
   const name = getByRole(container, "textbox", { name: "optionApplicantLabel 1" });

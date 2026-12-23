@@ -5,10 +5,13 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -144,21 +147,21 @@ export function AnswersSection({
               </div>
             ))}
           {editing && (
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
-                {t("cancel")}
-              </Button>
+            <ActionGroup>
               <Button disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
                 {t("saveAnswers")}
               </Button>
-            </div>
+              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
+                {t("cancel")}
+              </Button>
+            </ActionGroup>
           )}
         </div>
       ) : Object.keys(response.responses).length > 0 ? (
         <div className="divide-border divide-y">
           {Object.entries(response.responses).map(([k, v]) => (
             <div key={k} className="py-3 first:pt-0 last:pb-0">
-              <p className="text-muted-foreground mb-1 text-xs font-medium">{k}</p>
+              <p className="text-muted-foreground mb-1 type-label">{k}</p>
               <div className="whitespace-pre-wrap text-sm">
                 {typeof v === "object" ? JSON.stringify(v) : String(v)}
               </div>
@@ -177,31 +180,33 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
   const { t, language } = useLocale();
   if (rejections.length === 0) return null;
   return (
-    <Alert variant="warning" role="status">
-      <ArrowCounterClockwiseIcon aria-hidden="true" />
-      <AlertTitle>{t("rejectedBefore")}</AlertTitle>
-      <AlertDescription>
-        <ul className="w-full space-y-2">
-          {rejections.map((rejection) => (
-            <li key={`${rejection.rejected_at}-${rejection.reason ?? ""}`} className="space-y-0.5">
-              <p className="text-xs">
-                {[
-                  formatEventDate(rejection.rejected_at, language, "dateTime"),
-                  rejection.rejected_by_name,
-                  rejection.notified ? null : t("rejectionNotNotified"),
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
+    <Alert
+      variant="warning"
+      role="status"
+      icon={<ArrowCounterClockwiseIcon />}
+      title={t("rejectedBefore")}
+    >
+      <ul className="w-full space-y-2">
+        {rejections.map((rejection) => (
+          <li key={`${rejection.rejected_at}-${rejection.reason ?? ""}`} className="space-y-0.5">
+            <p className="text-xs">
+              {[
+                formatEventDate(rejection.rejected_at, language, "dateTime"),
+                rejection.rejected_by_name,
+                rejection.notified ? null : t("rejectionNotNotified"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
+          </li>
+        ))}
+      </ul>
     </Alert>
   );
 }
 
+const REASON_MAX = 1000;
 const LANGUAGE_TAGS = { es: "spanishTag", gl: "galicianTag", en: "englishTag" } as const;
 
 /** H14 */
@@ -235,24 +240,26 @@ export function RejectionReasonCard({
       <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
+      <Hint id="rejection-reason-help">{t("rejectionReasonLanguage", { language: t(tag) })}</Hint>
       <Textarea
         id="rejection-reason"
         rows={2}
-        maxLength={1000}
+        aria-invalid={overLimit(value, REASON_MAX) || undefined}
+        aria-describedby="rejection-reason-help rejection-reason-count"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={t("rejectionReasonPlaceholder", { language: t(tag) })}
       />
-      <div className="flex justify-end">
+      <CharacterCount id="rejection-reason-count" value={value} max={REASON_MAX} />
+      <ActionGroup>
         <Button
           variant="outline"
-          disabled={saving || value.trim() === reason.trim()}
+          disabled={saving || value.trim() === reason.trim() || overLimit(value, REASON_MAX)}
           onClick={() => onSave(value)}
           loading={saving}
         >
           {t("saveReason")}
         </Button>
-      </div>
+      </ActionGroup>
     </div>
   );
 }
@@ -274,14 +281,15 @@ export function StaffNotesCard({
       <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
+      <Hint id="review-internal-notes-help">{t("visibleToAllReviewers")}</Hint>
       <Textarea
         id="review-internal-notes"
         rows={2}
         value={staffNotes}
         onChange={(e) => setStaffNotes(e.target.value)}
-        placeholder={t("visibleToAllReviewersPlaceholder")}
+        aria-describedby="review-internal-notes-help"
       />
-      <div className="flex justify-end">
+      <ActionGroup>
         <Button
           variant="outline"
           disabled={savingNotes}
@@ -290,7 +298,7 @@ export function StaffNotesCard({
         >
           {t("saveNotes")}
         </Button>
-      </div>
+      </ActionGroup>
     </div>
   );
 }
@@ -325,7 +333,7 @@ export function ReviewsPage({
         </div>
       </div>
       {reviews.length > 0 ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="divide-y">
           {reviews.map((review) => (
             <ReviewBubble key={review.author_id} review={review} />
           ))}
@@ -340,16 +348,14 @@ export function ReviewsPage({
 function ReviewBubble({ review }: { review: ReviewEntry }) {
   const { t, language } = useLocale();
   return (
-    <li className="border-border bg-muted/20 space-y-2 rounded-surface border p-4">
+    <li className="space-y-2 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="type-label">{review.author_name ?? t("unknownReviewer")}</p>
         <div className="flex items-center gap-2">
           {review.score != null && (
             <span className="type-label tabular-nums">{review.score}/5</span>
           )}
-          <span className="text-muted-foreground text-xs">
-            {formatEventDate(review.updated_at, language, "date")}
-          </span>
+          <span className="type-meta">{formatEventDate(review.updated_at, language, "date")}</span>
         </div>
       </div>
       {review.notes && (
