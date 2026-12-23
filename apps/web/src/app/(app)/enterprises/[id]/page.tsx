@@ -13,7 +13,7 @@ import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { companyAmbient } from "@/lib/company";
 import type { Enterprise } from "@/lib/enterprises";
@@ -23,6 +23,7 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
 import { EnterpriseAbout, EnterpriseHeader } from "./enterprise-header";
 import { EnterpriseOverview } from "./enterprise-overview";
+import { EnterpriseProperties } from "./enterprise-properties";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
@@ -33,12 +34,7 @@ const TAB_ANCHORS: Record<string, string> = {
   stand: "enterprise-tags",
 };
 
-function useOldTabLinks(
-  loaded: boolean,
-  canManage: boolean,
-  openDetails: () => void,
-  enabled = true,
-) {
+function useOldTabLinks(loaded: boolean, canManage: boolean, enabled = true) {
   const router = useRouter();
   const tab = useSearchParams().get("tab");
   const handled = useRef(false);
@@ -49,7 +45,6 @@ function useOldTabLinks(
       router.replace("/users?view=invites");
       return;
     }
-    if (tab === "profile" || tab === "overview") openDetails();
     const anchor = TAB_ANCHORS[tab] && document.getElementById(TAB_ANCHORS[tab]);
     if (anchor) {
       anchor.scrollIntoView({ block: "start" });
@@ -58,7 +53,7 @@ function useOldTabLinks(
     const url = new URL(window.location.href);
     url.searchParams.delete("tab");
     window.history.replaceState(window.history.state, "", url);
-  }, [enabled, loaded, tab, canManage, openDetails, router]);
+  }, [enabled, loaded, tab, canManage, router]);
 }
 
 export default function EnterpriseDetailPage({
@@ -83,6 +78,7 @@ export default function EnterpriseDetailPage({
     data: enterprise,
     error,
     stale,
+    staleError,
     refetch,
   } = useLiveQuery(
     (signal) => api.get<Enterprise>(`/api/enterprises/${id}`, { signal }),
@@ -93,8 +89,7 @@ export default function EnterpriseDetailPage({
   const shownError = error && (enterprise === null || isNotFoundError(error)) ? error : null;
   const notFound = !validId || isNotFoundError(shownError);
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadEnterprise")) : "";
-  const [openDetails] = useState(() => () => setDialog("details"));
-  useOldTabLinks(Boolean(enterprise), canManage, openDetails, !embedded);
+  useOldTabLinks(Boolean(enterprise), canManage, !embedded);
 
   if (validId && !shownError && !enterprise) {
     return (
@@ -108,9 +103,6 @@ export default function EnterpriseDetailPage({
   }
 
   if (!validId || shownError || !enterprise) {
-    const transient =
-      !notFound &&
-      (!(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500);
     return (
       <PageState
         art={notFound ? "lost" : "warning"}
@@ -123,7 +115,8 @@ export default function EnterpriseDetailPage({
               ? { href: "/enterprises", label: t("enterprises") }
               : undefined
         }
-        onRetry={transient ? () => refetch() : undefined}
+        error={shownError}
+        onRetry={notFound ? undefined : () => refetch()}
       />
     );
   }
@@ -133,6 +126,7 @@ export default function EnterpriseDetailPage({
       enterprise={enterprise}
       canManage={canManage}
       stale={stale}
+      staleError={staleError}
       refetch={refetch}
       setDialog={setDialog}
       embedded={embedded}
@@ -154,7 +148,6 @@ export default function EnterpriseDetailPage({
           open={dialogOpen}
           kind={displayedDialog}
           enterprise={enterprise}
-          canManage={canManage}
           onClose={() => setDialog(null)}
           onSaved={() => refetch()}
         />
@@ -167,6 +160,7 @@ function EnterpriseRecord({
   enterprise,
   canManage,
   stale,
+  staleError,
   refetch,
   setDialog,
   embedded,
@@ -176,7 +170,8 @@ function EnterpriseRecord({
   enterprise: Enterprise;
   canManage: boolean;
   stale: boolean;
-  refetch: () => void;
+  staleError: unknown;
+  refetch: () => Promise<unknown>;
   setDialog: (kind: EnterpriseDialogKind | null) => void;
   embedded: boolean;
   backHref?: string;
@@ -189,7 +184,7 @@ function EnterpriseRecord({
           logoUrl: enterprise.logo_url,
           logoNegativeUrl: enterprise.logo_negative_url,
         })}
-        className="space-y-(--page-section-gap)"
+        className="space-y-(--space-within-section)"
       >
         <EnterpriseHeader
           enterprise={enterprise}
@@ -199,15 +194,18 @@ function EnterpriseRecord({
           backHref={backHref}
           backLabel={backLabel}
           embedded={embedded}
-          about={<EnterpriseAbout enterprise={enterprise} />}
+          about={<EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />}
+          properties={
+            <EnterpriseProperties enterprise={enterprise} canManage={canManage} onSaved={refetch} />
+          }
         />
-        {stale && <StaleDataNotice onRetry={() => refetch()} />}
+        {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
       </HeroBackdrop>
       <div className="relative z-raised">
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
-          onEdit={() => setDialog("details")}
+          onAddDescription={() => setDialog("description")}
           members={
             <MembersCard
               enterpriseId={enterprise.id}

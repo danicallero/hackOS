@@ -2,6 +2,7 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { EmptyState } from "@/components/common/empty-state";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import { ProjectDescription } from "./project-description";
 
@@ -32,17 +33,18 @@ export function ProjectDescriptionLinks({
         </div>
       )}
       {externalLinks.length > 0 ? (
-        <div className="flex flex-wrap gap-x-(--page-section-gap) gap-y-3">
+        <div className="flex flex-wrap gap-x-(--space-within-section) gap-y-3">
           {externalLinks.map((link) => (
             <a
               key={link.label}
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-(--space-related) text-sm underline underline-offset-4 decoration-muted-foreground/50 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+              className="inline-flex items-center gap-(--space-related) text-sm underline underline-offset-4 decoration-muted-foreground/50 hover:decoration-foreground focus-outline"
             >
               {link.label}
               <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+              <NewTabNote />
             </a>
           ))}
         </div>

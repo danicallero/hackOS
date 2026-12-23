@@ -2,6 +2,24 @@
 
 Part of the [web conventions](../../apps/web/README.md).
 
+## Applicant form (H12)
+
+`/my-applications/:id` shows each form section under its own title, with an index
+beside it (from `lg`) that counts answered required questions and flags sections
+with errors. Questions run in one column (`--page-width-form`). Save draft and
+Submit stay in view at the bottom, under a line that fills as required questions
+are answered. Submitting plays `Celebration` once. After submitting, the same sections and index show the answers as
+text. Every state except under review (draft, offered, confirmed, waitlisted,
+rejected, given up, expired) opens with `OutcomePanel`.
+
+The progress row has three steps: Application, Review and Place
+(`applicantTimeline`). The current step is the one still waiting on someone. A
+rejection ends at Review; a place given up or expired ends at Place.
+
+Shirt size and dietary questions form the Logistics section. It comes last unless
+the organizer moves it in the form builder, by drag or its menu, for example
+before a legal section. The builder places it but does not edit its questions.
+
 ## Application review layout (H13/H14)
 
 The modal keeps candidate navigation beside the close button on mobile. At

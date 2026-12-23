@@ -44,6 +44,7 @@ describe("applicant application read view (H12, H15)", () => {
             field("github", "text", { validation: { text_condition: "url" } }),
           ]}
           sections={[]}
+          title="Answers"
           values={{
             motivation: "Build things",
             size: "m",
@@ -62,14 +63,21 @@ describe("applicant application read view (H12, H15)", () => {
       ["Q motivation", "Build things"],
       ["Q size", "Medium"],
       ["Q rules", "yesLabel"],
-      ["Q github", "https://github.com/example"],
+      ["Q github", "https://github.com/example opensInNewTab"],
     ]);
     expect(container.querySelector("a")?.getAttribute("href")).toBe("https://github.com/example");
   });
 
   it("says when nothing was answered", () => {
     act(() =>
-      root.render(<ApplicationAnswers template={[field("a", "text")]} sections={[]} values={{}} />),
+      root.render(
+        <ApplicationAnswers
+          template={[field("a", "text")]}
+          sections={[]}
+          values={{}}
+          title="Answers"
+        />,
+      ),
     );
     expect(container.textContent).toContain("noAnswersSaved");
   });
@@ -90,7 +98,8 @@ describe("applicant application read view (H12, H15)", () => {
       return container.querySelector('[aria-current="step"]')?.textContent;
     };
     expect(steps("draft", null)).toBe("1timelineApplication");
-    expect(steps("review", "2026-10-30")).toBe("3review");
-    expect(steps("confirmed", "2026-10-30")).toBe("timelinePlace");
+    expect(steps("review", "2026-10-30")).toBe("2review");
+    expect(steps("accepted", "2026-10-30")).toBe("3timelinePlace");
+    expect(steps("confirmed", "2026-10-30")).toBeUndefined();
   });
 });

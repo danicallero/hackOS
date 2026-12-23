@@ -25,7 +25,6 @@ import {
   transparentDetailHeaderOptions,
 } from "@/components/navigation";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
-import { RequestFeedback } from "@/components/RequestFeedback";
 import { SessionState } from "@/components/session-state";
 import { UpgradeRequiredScreen } from "@/components/upgrade-required-screen";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -82,7 +81,9 @@ export { ErrorBoundary } from "expo-router";
 
 import { zIndex } from "@/theme/tokens";
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch((cause) =>
+  console.warn("Could not hold the splash screen", cause),
+);
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -107,7 +108,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded) {
-      SplashScreen.hideAsync();
+      SplashScreen.hideAsync().catch((cause) =>
+        console.warn("Could not hide the splash screen", cause),
+      );
     }
   }, [loaded]);
 
@@ -762,6 +765,7 @@ function RootLayoutNav({
       <View style={[{ flex: 1 }, sidePadding]}>
         <SessionState
           loading={loading}
+          error={error}
           offlineAvailable={offlineEntryAvailable}
           onContinueOffline={() => void enterOffline()}
           onRetry={() => void refetch()}
@@ -789,7 +793,11 @@ function RootLayoutNav({
   // screen during the frame(s) before MobileAccessGate revokes its session.
   if (isMobileAccessDenied(authenticated, me?.hasEventAccess) && !helperAccess.eligible) {
     if (helperAccess.error)
-      return <RequestFeedback error={helperAccess.error} onRetry={helperAccess.retry} />;
+      return (
+        <View style={[{ flex: 1 }, sidePadding]}>
+          <SessionState loading={false} error={helperAccess.error} onRetry={helperAccess.retry} />
+        </View>
+      );
     return <View style={{ backgroundColor: colors.background, flex: 1 }} />;
   }
 

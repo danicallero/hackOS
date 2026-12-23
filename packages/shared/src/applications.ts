@@ -19,3 +19,10 @@ export function sponsorShareKey(fieldKey: string): string {
  * `RESERVED_KEY_DESC` (apps/web/src/components/forms/questions-card.tsx).
  */
 export const RESERVED_FIELD_KEYS = [{ key: "dni" }] as const;
+
+/**
+ * H11, H12: the section of the shirt size and dietary questions the platform adds to a form. A form
+ * stores it only to place it before another section; otherwise it comes last. The `__` prefix cannot
+ * collide with builder-generated section keys.
+ */
+export const LOGISTICS_SECTION_KEY = "__logistics__";

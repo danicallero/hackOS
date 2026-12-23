@@ -15,7 +15,7 @@ import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type Challenge,
@@ -64,6 +64,7 @@ export function ChallengesSheet({
     error,
     loading,
     stale,
+    staleError,
     refetch: load,
   } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
@@ -134,26 +135,24 @@ export function ChallengesSheet({
 
   const sharingError = sharing.data === null ? sharing.error : null;
   const loadError = error && (data === null || isNotFoundError(error)) ? error : null;
-  const transient = (err: unknown) =>
-    !(err instanceof ApiError) || err.status === 429 || err.status >= 500;
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
+      label={t("challenges")}
       header={header}
       notice={
         <>
           {(stale || sharing.stale) && (
             <StaleDataNotice
-              onRetry={() => {
-                load();
-                sharing.refetch();
-              }}
+              error={staleError ?? sharing.staleError}
+              onRetry={() => Promise.all([load(), sharing.refetch()])}
             />
           )}
           {sharingError ? (
             <ContextualError
               message={apiErrorText(sharingError, t, t("sharedChallengesLoadError"))}
-              onRetry={transient(sharingError) ? () => sharing.refetch() : undefined}
+              error={sharingError}
+              onRetry={() => sharing.refetch()}
             />
           ) : null}
           {sharing.data && (
@@ -205,13 +204,13 @@ export function ChallengesSheet({
       companies={companies}
       rows={rows}
       loading={loading}
-      empty={{ title: t("noChallengesYetTitle"), art: "trophy" }}
+      empty={{ title: t("noChallengesYetTitle"), art: "challenges" }}
       writable={writable}
       rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title, language)}
       add={
         canAdmin && readsEnterprises
           ? {
-              label: t("newChallenge"),
+              label: t("createChallenge"),
               companies: companies.filter(
                 (company) => company.id > 0 && inScope(scope, company.id),
               ),
@@ -232,7 +231,7 @@ export function ChallengesSheet({
                 await load();
               },
               errorMessage: t("sponsorPageSaveError"),
-              errorTitle: () => t("newChallenge"),
+              errorTitle: () => t("createChallenge"),
             }
           : undefined
       }

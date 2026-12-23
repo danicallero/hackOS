@@ -155,7 +155,8 @@ On a project, a team member who is one of the reader's contacts opens their prof
 ## My queue (H38)
 
 `components/my-queue-screen.tsx` refetches immediately on a "queue" push and also polls `GET /api/queue/me` every 15s while focused as a
-fallback. Participant ranks exclude waiting sibling entries of teams already
+fallback. Position 1 is the next team to enter, so teams at the door count
+([queue groups](../queue-groups.md#ordering)); ranks exclude waiting sibling entries of teams already
 called, in a room, presenting or completed in the same shared queue. My queue
 refreshes when the tab regains focus and keeps its last response on the device
 (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
@@ -190,12 +191,12 @@ rows with the row's geometry; a successful empty read shows the empty state.
 
 #### Queue ladder
 
-The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
+The ladder lives in `@hackos/shared/queue-ladder` (`queueStepOf`), shared with web, and maps every `queue_status`
 to exactly one step, with the same name, symbol and colour in the list, the accessibility label
 and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
 `user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
 the room, do not enter), Your turn (`called` after the `user.notification` push of type
-`notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
+`notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Presented (`completed`,
 `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
 The
 pre-call and enter signals are session pushes: the read model carries neither, so a row

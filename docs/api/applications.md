@@ -23,7 +23,9 @@ place does not. Owners can permanently delete a never-submitted draft from
 operation never deletes submitted responses or drafts returned by staff.
 The list, response read and draft-save endpoints expose `can_delete_draft` from the status and
 audit history (returning a response clears its submission timestamp).
-An actionable draft shows its discard action instead of a duplicate status badge.
+The page has two columns, one below the other under 1280 px: the person's responses, each
+row a link with its status and discarding in its `⋯` menu, and the open forms, each with its
+Apply button. Closed forms go in their own group below.
 The open form also offers discard beside its title on desktop and mobile;
 the global email-verification banner is the only verification notice, and
 submission stays disabled until verification. Discarding stops new autosaves, waits
@@ -149,6 +151,11 @@ update validate the complete resulting template against the sections, and the
 anchor is preserved in the immutable form-version JSON alongside the other
 field definitions. No database migration is needed for this layout metadata.
 
+The shirt size and dietary questions the platform adds carry `section_key`
+`__logistics__`. A form's `sections` may list that key to place them before another
+section; without it, clients show them last. `LOGISTICS_SECTION_KEY` lives in
+`packages/shared/src/applications.ts`.
+
 The form catalog also supports curated university-degree IDs and city
 suggestions. The city picker (`apps/web/src/lib/city-search.ts`) answers from a
 bundled offline index of Spanish places first (~1,600, GeoNames, CC BY 4.0; rebuild with
@@ -172,7 +179,7 @@ Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
 return 409 with `details.reason` and `details.code` set to
 `university_in_use` or `degree_in_use`. Clients show localized guidance
-to consolidate into another catalog value first. Creation and rename
+to merge into another catalog value first. Creation and rename
 trim surrounding whitespace and collapse internal whitespace. Account
 removal detaches degree/university proposal authorship while preserving
 catalog entries used by other applicants.

@@ -13,19 +13,34 @@ import {
   useOverlayPortalState,
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
-import { attachedList } from "@/components/ui/surface"
+import { optionRow, optionRowFocus } from "@/components/ui/option-row"
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
-import { fieldControl, selectChevron } from "./field-styles"
+import { listField, selectChevron } from "./field-styles"
+
+/** Reads as text in a row until it is pointed at, focused or open; its value keeps the row's edge. */
+const bareTrigger =
+  "-mx-1.5 border-0 bg-transparent px-1.5 shadow-none hover:not-disabled:bg-row-hover data-[state=open]:bg-row-hover"
+/** Puts the options' text under the value: a framed field does it on its own. */
+const BARE_ALIGN_OFFSET = -7
+
+const BareContext = React.createContext(false)
 
 function Select({
+  bare = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+}: React.ComponentProps<typeof SelectPrimitive.Root> & {
+  /** No frame: for a value inside a row that already has its own. */
+  bare?: boolean
+}) {
   const overlay = useOverlayPortalState()
 
   return (
     <OverlayPortalContext.Provider value={overlay}>
-      <SelectPrimitive.Root data-slot="select" {...props} />
+      <BareContext.Provider value={bare}>
+        <SelectPrimitive.Root data-slot="select" {...props} />
+      </BareContext.Provider>
     </OverlayPortalContext.Provider>
   )
 }
@@ -36,9 +51,10 @@ function SelectGroup({
   return <SelectPrimitive.Group data-slot="select-group" {...props} />
 }
 
+/** Radix drops `className` and `style` here, so the type refuses them: style the children. */
 function SelectValue({
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Value>) {
+}: Omit<React.ComponentProps<typeof SelectPrimitive.Value>, "className" | "style">) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
 
@@ -54,6 +70,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
   ...props
 }, forwardedRef) {
   const { container, registerAnchor } = useOverlayPortalContext() ?? {}
+  const bare = React.useContext(BareContext)
   const fieldProps = useFieldControlProps(props)
   const triggerRef = React.useCallback(
     (node: HTMLButtonElement | null) => {
@@ -68,8 +85,9 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        fieldControl,
-        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-sm whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 data-[size=content]:text-left *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        listField,
+        "w-fit whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:has-[>*]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        bare && bareTrigger,
         className
       )}
       {...props}
@@ -87,60 +105,43 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
   )
 })
 
-const PANEL_LAYER_SLOTS = new Set([
-  "dialog-portal-container",
-  "alert-dialog-portal-container",
-  "sheet-portal-container",
-])
-
-function isPanelLayer(container: HTMLElement) {
-  return PANEL_LAYER_SLOTS.has(container.dataset.slot ?? "")
-}
-
 function SelectContent({
   className,
   children,
-  position,
-  align = "center",
+  align = "start",
+  alignOffset,
+  sideOffset = 4,
   attached = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+}: Omit<React.ComponentProps<typeof SelectPrimitive.Content>, "position"> & {
   /** Joins the list to a frameless trigger; the trigger adds `attachedTrigger`. */
   attached?: boolean
 }) {
   const { container } = useOverlayPortalContext() ?? {}
-  // H8, H68: item-aligned lets a long list cover its trigger to fit the window, but
-  // it positions in viewport coordinates, so it needs a layer fixed to the window: a
-  // panel's layer is one, a popover's or menu's translated content is not.
-  const resolvedPosition =
-    position ?? (attached ? "popper" : null) ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
-
+  const bare = React.useContext(BareContext)
   return (
     <SelectPrimitive.Portal container={container ?? undefined}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "pointer-events-auto relative z-overlay max-h-(--radix-select-content-available-height) max-w-(--radix-select-content-available-width) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-control border bg-popover text-popover-foreground shadow-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none! motion-reduce:transition-none!",
-          resolvedPosition === "popper" &&
-            !attached &&
-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          floatingLayer,
+          "relative max-h-(--radix-select-content-available-height) max-w-[min(var(--radix-select-content-available-width),max(var(--radix-select-trigger-width),16rem))] min-w-(--radix-select-trigger-width) overflow-x-hidden overflow-y-auto",
           attached && [
             attachedList,
-            "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[side=bottom]:slide-in-from-top-0 data-[side=top]:slide-in-from-bottom-0",
+            "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)]",
           ],
           className
         )}
-        position={resolvedPosition}
+        position="popper"
         align={align}
+        alignOffset={alignOffset ?? (bare && align === "start" ? BARE_ALIGN_OFFSET : 0)}
+        sideOffset={attached ? 0 : sideOffset}
+        collisionPadding={WINDOW_MARGIN}
         {...props}
       >
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
-          className={cn(
-            "p-1",
-            resolvedPosition === "popper" &&
-              "h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1"
-          )}
+          className="h-(--radix-select-trigger-height) w-full scroll-my-1 p-1"
         >
           {children}
         </SelectPrimitive.Viewport>
@@ -157,7 +158,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn("px-2 py-1.5 text-xs text-muted-foreground", className)}
+      className={cn("px-2 py-1.5 type-meta", className)}
       {...props}
     />
   )
@@ -172,14 +173,16 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-control w-full cursor-default items-center gap-2 rounded-control py-1.5 pr-8 pl-2 text-sm wrap-anywhere outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        optionRow,
+        optionRowFocus,
+        "w-full pr-8 wrap-anywhere [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
     >
       <span
         data-slot="select-item-indicator"
-        className="absolute right-2 flex size-3.5 items-center justify-center"
+        className="absolute right-2 flex size-4 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
           <CheckIcon aria-hidden="true" className="size-4" />
@@ -198,7 +201,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpButton
       data-slot="select-scroll-up-button"
       className={cn(
-        "flex cursor-default items-center justify-center py-1",
+        "flex items-center justify-center py-1",
         className
       )}
       {...props}
@@ -216,7 +219,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownButton
       data-slot="select-scroll-down-button"
       className={cn(
-        "flex cursor-default items-center justify-center py-1",
+        "flex items-center justify-center py-1",
         className
       )}
       {...props}

@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback } from "react";
 import { ReviewForm } from "@/app/(app)/judging/review-form";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/ui/spinner";
+import { FullPageSpinner } from "@/components/layout/full-page-spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { getRoomView, type QueueEntry } from "@/lib/queue";
@@ -21,12 +21,7 @@ function JudgingPopupInner() {
   );
   const close = useCallback(() => window.close(), []);
 
-  if (view.loading && !view.data)
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <Spinner className="size-6" />
-      </div>
-    );
+  if (view.loading && !view.data) return <FullPageSpinner />;
   const entry: QueueEntry | undefined = [view.data?.active, ...(view.data?.called ?? [])].find(
     (candidate): candidate is QueueEntry => candidate?.id === entryId,
   );

@@ -45,7 +45,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /** `--hero-mix` lets dark mode soften the wash. */
 export function heroGradient(color: string | null | undefined): string {
-  const base = color && HEX.test(color) ? color : "var(--hero-default)";
+  const base = color && HEX.test(color) ? color : "var(--brand-blue)";
   return `linear-gradient(to bottom, color-mix(in srgb, ${base} var(--hero-mix, 40%), transparent) 0%, transparent 100%)`;
 }
 

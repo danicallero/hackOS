@@ -1,27 +1,47 @@
 @layer components {
-  /* The wash runs past the text while the label stays aligned with the section heading;
-     a foreground tint works on plain pages and tinted heroes alike. */
-  .row-link {
-    margin-inline: -0.625rem;
-    padding-inline: 0.625rem;
-    border-radius: var(--radius-control);
+  /* H72: the row owns its hover, pressed and focus, so they fill it from one end of its hairline to
+     the other. `row-target` is the control the whole row stands for; any other control in the row,
+     a label's own checkbox included, sits above it and keeps its own click. */
+  .list-row {
+    position: relative;
+    isolation: isolate;
+    padding-inline: var(--row-inset);
+    transition: background-color var(--button-feedback-duration) var(--ease-out);
+  }
+
+  .row-target {
     cursor: pointer;
-    transition: background-color var(--button-feedback-duration) ease-out;
+    outline: none;
   }
 
-  @media (hover: hover) {
-    .row-link:hover {
-      background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
-    }
+  .row-target::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 
-  .row-link:focus-visible {
+  .row-target:focus-visible::after {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
   }
 
-  .row-link:active {
-    background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  .row-target:disabled {
+    cursor: not-allowed;
+  }
+
+  .list-row :where(a, button, input, select, textarea, label, [tabindex]):not(.row-target) {
+    position: relative;
+    z-index: var(--z-raised);
+  }
+
+  @media (hover: hover) {
+    .list-row:has(.row-target:not(:disabled)):hover {
+      background-color: var(--row-hover);
+    }
+  }
+
+  .list-row:has(.row-target:not(:disabled):active) {
+    background-color: var(--row-pressed);
   }
 
   /* Rows, editable cells and official badge actions keep their own geometry. */
@@ -29,7 +49,7 @@
     cursor: pointer;
     transition-property: background-color, color;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: ease-out;
+    transition-timing-function: var(--ease-out);
   }
 
   .button-interaction:focus-visible {
@@ -39,7 +59,7 @@
 
   .button-interaction:not(:disabled, [aria-disabled="true"]):active {
     background-color: var(--button-quiet-pressed);
-    box-shadow: inset 0 0 0 1px var(--button-outline-border);
+    box-shadow: inset 0 0 0 1px var(--input);
   }
 
   .button-interaction[aria-pressed="true"]:active {
@@ -57,7 +77,7 @@
         [aria-pressed="true"],
         [aria-selected="true"]
       ):hover {
-      background-color: var(--button-quiet-hover);
+      background-color: var(--row-hover);
     }
   }
 
@@ -65,7 +85,7 @@
     --button-background: transparent;
     --button-foreground: var(--foreground);
     --button-border: transparent;
-    --button-hover: var(--button-quiet-hover);
+    --button-hover: var(--accent);
     --button-pressed: var(--button-quiet-pressed);
     position: relative;
     background-color: var(--button-background);
@@ -74,7 +94,7 @@
     cursor: pointer;
     transition-property: background-color, border-color, color, box-shadow, transform;
     transition-duration: var(--button-feedback-duration);
-    transition-timing-function: ease-out;
+    transition-timing-function: var(--ease-out);
   }
 
   .button-primary {
@@ -85,23 +105,42 @@
     @apply shadow-floating;
   }
 
-  .button-secondary {
-    --button-background: var(--secondary);
-    --button-foreground: var(--secondary-foreground);
-    --button-hover: var(--button-secondary-hover);
-    --button-pressed: var(--button-secondary-pressed);
-  }
-
   .button-outline {
     --button-background: var(--background);
-    --button-border: var(--button-outline-border);
+    --button-border: var(--input);
   }
 
   .button-destructive {
     --button-background: var(--destructive);
-    --button-foreground: var(--destructive-foreground);
+    --button-foreground: var(--primary-foreground);
     --button-hover: var(--button-destructive-hover);
     --button-pressed: var(--button-destructive-pressed);
+  }
+
+  .button-warning {
+    --button-background: var(--button-warning);
+    --button-foreground: var(--button-warning-foreground);
+    --button-hover: var(--button-warning-hover);
+    --button-pressed: var(--button-warning-pressed);
+  }
+
+  /* One look for on, chosen and open, so no caller swaps the variant to say it. */
+  .button:not([data-selected-look="none"]):is(
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-expanded="true"]
+  ):is(.button-outline, .button-ghost) {
+    --button-background: var(--button-selected);
+    --button-hover: var(--button-selected-hover);
+    --button-pressed: var(--button-selected-hover);
+  }
+
+  .button-outline:not([data-selected-look="none"]):is(
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-expanded="true"]
+  ) {
+    --button-border: var(--primary);
   }
 
   .button-link {
@@ -164,7 +203,7 @@
   .button[data-focus-visible]:focus,
   .button[data-preview-state="focus"] {
     outline: 2px solid var(--ring);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   .button:disabled,
@@ -192,7 +231,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .button,
-    .button-interaction {
+    .button-interaction,
+    .list-row {
       transition: none;
     }
   }
@@ -204,6 +244,7 @@
 
     .button:focus-visible,
     .button-interaction:focus-visible,
+    .row-target:focus-visible::after,
     .button[data-preview-state="focus"] {
       outline-color: Highlight;
     }

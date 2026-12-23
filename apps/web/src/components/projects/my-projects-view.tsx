@@ -14,6 +14,7 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -63,6 +64,7 @@ export function MyProjectsView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [nameMissing, setNameMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   // Direct visits only: the navigation already opens the gallery for pure applicants.
   useEffect(() => {
@@ -78,6 +80,11 @@ export function MyProjectsView() {
   }, [data, router]);
   async function create(event: React.FormEvent) {
     event.preventDefault();
+    if (!name.trim()) {
+      setNameMissing(true);
+      document.getElementById("project-name")?.focus();
+      return;
+    }
     setBusy(true);
     setActionError(null);
     try {
@@ -95,7 +102,7 @@ export function MyProjectsView() {
     setActionError(null);
     try {
       await nativeProjects.respond(id, action);
-      reload();
+      void reload();
     } catch (cause) {
       setActionError(apiErrorText(cause, t, t("couldNotLoadProject")));
     } finally {
@@ -125,7 +132,7 @@ export function MyProjectsView() {
       )}
       {invites.length > 0 && (
         <PageSection prominent title={t("pendingInvitesTitle")}>
-          <ul className="divide-y divide-border/60">
+          <ul className="divide-y divide-border">
             {invites.map((invite) => (
               <li
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -133,15 +140,21 @@ export function MyProjectsView() {
               >
                 <span>{invite.name}</span>
                 <div className="flex gap-2">
-                  <Button disabled={busy} onClick={() => void respond(invite.projectId, "accept")}>
-                    {t("acceptInvite")}
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => void respond(invite.projectId, "accept")}
+                  >
+                    {t("toastAcceptInvite")}
+                    <span className="sr-only">: {invite.name}</span>
                   </Button>
                   <Button
                     disabled={busy}
                     variant="outline"
                     onClick={() => void respond(invite.projectId, "decline")}
                   >
-                    {t("declineInvite")}
+                    {t("toastDeclineInvite")}
+                    <span className="sr-only">: {invite.name}</span>
                   </Button>
                 </div>
               </li>
@@ -165,29 +178,33 @@ export function MyProjectsView() {
       )}
       <SidePanelEditor
         open={open}
-        onOpenChange={(value) => !busy && setOpen(value)}
+        pending={busy}
+        onOpenChange={setOpen}
         title={t("createMyProjectCta")}
         footer={
-          <>
-            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="submit" form="create-project" loading={busy} disabled={!name.trim()}>
-              {t("createMyProjectCta")}
-            </Button>
-          </>
+          <Button type="submit" form="create-project" loading={busy}>
+            {t("createMyProjectCta")}
+          </Button>
         }
       >
-        <form id="create-project" onSubmit={create} className="space-y-2">
-          <Label htmlFor="project-name">{t("projectNameLabel")}</Label>
+        <form id="create-project" onSubmit={create} className="space-y-2" noValidate>
+          <Label htmlFor="project-name" required>
+            {t("projectNameLabel")}
+          </Label>
           <Input
             id="project-name"
             value={name}
             maxLength={200}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setNameMissing(false);
+            }}
             required
             disabled={busy}
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? "project-name-error" : undefined}
           />
+          {nameMissing && <FieldError id="project-name-error">{t("fieldRequired")}</FieldError>}
         </form>
         {actionError && <ContextualError message={actionError} />}
       </SidePanelEditor>

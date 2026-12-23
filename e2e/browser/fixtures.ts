@@ -1,4 +1,5 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { UI_TEST_IDS } from "../../packages/shared/src/ui-test-ids";
 
 /** H1-H5 */
@@ -71,5 +72,17 @@ export const test = base.extend<UiFixtures>({
     await use(new SignInPage(page));
   },
 });
+
+/**
+ * dnd-kit announces a keyboard drag before it listens for arrows: it attaches that listener in a
+ * timer. A timer set after the announcement runs after it.
+ */
+export async function keyboardDragReady(
+  page: Page,
+  announced = page.locator('[id^="DndLiveRegion"]').filter({ hasText: webEn.sortableLifted }),
+) {
+  await expect(announced).toBeAttached();
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
 
 export { expect };

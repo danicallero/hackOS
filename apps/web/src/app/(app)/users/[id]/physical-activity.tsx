@@ -3,16 +3,13 @@
 // H25-H26
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
-import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { useLiveQuery } from "@/hooks/use-live-query";
-import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
-import type { ActivityPass, UserActivity } from "./logs-tab";
 import { formatUserDate } from "./shared";
+import { type ActivityPass, useActivityPasses } from "./use-activity-passes";
 
 export function PhysicalActivity({
   userId,
@@ -22,14 +19,9 @@ export function PhysicalActivity({
   embedded?: boolean;
 }) {
   const { language, t } = useLocale();
-  const { data, error, loading, refetch } = useLiveQuery(
-    (signal) => api.get<UserActivity>(`/api/users/${userId}/activity`, { signal }),
-    domainScope(SSE_TOPICS.IDENTITY),
-    [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["users", "activity", userId] },
-  );
+  const { data, error, loading, reload } = useActivityPasses(userId);
 
-  if (loading && !error) {
+  if (loading) {
     return (
       <SkeletonRegion>
         <SkeletonSection prominent>
@@ -39,13 +31,7 @@ export function PhysicalActivity({
     );
   }
   if (!data) {
-    return (
-      <LoadFailure
-        title={t("couldNotLoadActivityTitle")}
-        error={error}
-        onRetry={() => void refetch()}
-      />
-    );
+    return <LoadFailure title={t("couldNotLoadActivityTitle")} error={error} onRetry={reload} />;
   }
 
   const passColumns: Column<ActivityPass>[] = [
@@ -73,6 +59,7 @@ export function PhysicalActivity({
 
   const table = (
     <DataTable
+      label={t("activityPasses")}
       columns={passColumns}
       data={data.passes}
       getRowId={(p) => String(p.id)}

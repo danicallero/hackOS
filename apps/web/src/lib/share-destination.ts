@@ -1,3 +1,4 @@
+import { DESIGN_SYSTEM_ENTRIES, type DesignSystemEntry } from "@/lib/design-system-registry";
 import type { MessageKey } from "@/lib/i18n";
 import { safeReturnPath } from "@/lib/return-path";
 
@@ -5,6 +6,7 @@ import { safeReturnPath } from "@/lib/return-path";
 export type Destination =
   | { kind: "home" }
   | { kind: "page"; page: MessageKey }
+  | { kind: "designSystem"; entry: DesignSystemEntry | null }
   | { kind: RecordKind; id: number };
 
 /** Names an anonymous visitor may already read. */
@@ -60,7 +62,7 @@ const PAGES: [string, MessageKey][] = [
   ["/reset-password", "shareResetPassword"],
   ["/review-popup", "reviewsOverview"],
   ["/s", "companyTagSignInTitle"],
-  ["/schedule", "manageSchedule"],
+  ["/schedule", "schedule"],
   ["/settings/event", "eventSettings"],
   ["/settings/libraries", "libraries"],
   ["/settings/profile", "myProfile"],
@@ -87,8 +89,22 @@ function destinationOfPath(path: string): Destination {
   return page ? { kind: "page", page } : { kind: "home" };
 }
 
+const DESIGN_SYSTEM = "design-system";
+
+function designSystemView(view: string | null | undefined): Destination {
+  return {
+    kind: "designSystem",
+    entry: DESIGN_SYSTEM_ENTRIES.find((entry) => entry.id === view) ?? null,
+  };
+}
+
 /** A sign-in or sign-up link previews the `?next=` page behind it (#188). */
-export function destinationOf(pathname: string, next: string | null): Destination {
+export function destinationOf(
+  pathname: string,
+  next: string | null,
+  view?: string | null,
+): Destination {
+  if (pathname === `/${DESIGN_SYSTEM}`) return designSystemView(view);
   if ((pathname === "/login" || pathname === "/signup") && next) {
     const behind = destinationOfPath(safeReturnPath(next, "").split(/[?#]/)[0] ?? "");
     if (behind.kind !== "home") return behind;
@@ -99,6 +115,8 @@ export function destinationOf(pathname: string, next: string | null): Destinatio
 export function encodeDestination(destination: Destination): string {
   if (destination.kind === "home") return "home";
   if (destination.kind === "page") return destination.page;
+  if (destination.kind === "designSystem")
+    return destination.entry ? `${DESIGN_SYSTEM}-${destination.entry.id}` : DESIGN_SYSTEM;
   return `${destination.kind}-${destination.id}`;
 }
 
@@ -106,6 +124,8 @@ export function encodeDestination(destination: Destination): string {
 export function decodeDestination(value: string | null): Destination {
   const record = /^(form|challenge|project)-(\d{1,9})$/.exec(value ?? "");
   if (record) return { kind: record[1] as RecordKind, id: Number(record[2]) };
+  if (value === DESIGN_SYSTEM || value?.startsWith(`${DESIGN_SYSTEM}-`))
+    return designSystemView(value.slice(DESIGN_SYSTEM.length + 1));
   const page = PAGES.find(([, key]) => key === value)?.[1];
   return page ? { kind: "page", page } : { kind: "home" };
 }

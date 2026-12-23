@@ -95,7 +95,7 @@ describe("My projects reads through the shared cache (#1495)", () => {
     invites = [{ id: 9, projectId: 3, name: "Rocket", invitedBy: "Ana" }];
     await mount();
     const accept = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "acceptInvite",
+      (button) => button.textContent === "toastAcceptInvite: Rocket",
     ) as HTMLButtonElement;
     invites = [];
     projects = [...projects, project(3, "Rocket")];

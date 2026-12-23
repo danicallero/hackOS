@@ -4,6 +4,7 @@ import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-k
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
+import { LIFTED } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import {
   DayHeading,
@@ -16,6 +17,7 @@ import {
 } from "@/components/common/time-grid";
 import { dayInstant } from "@/components/help-desk/schedule";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import { useEdgeFade } from "@/hooks/use-edge-fade";
 import { usePickUp } from "@/hooks/use-pick-up";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -138,6 +140,8 @@ export function ScheduleCalendar({
   const [refocus, setRefocus] = useState<{ id: number; preventScroll: boolean } | null>(null);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
+  const legend = useRef<HTMLUListElement>(null);
+  useEdgeFade(legend);
   const saving = useRef(new Set<number>());
   const scroller = useRef<HTMLDivElement>(null);
   const pointer = useRef<Point>({ clientX: 0, clientY: 0 });
@@ -316,7 +320,10 @@ export function ScheduleCalendar({
     return (
       <span
         data-calendar-preview=""
-        className="pointer-events-none absolute z-2 overflow-hidden rounded-control bg-background shadow-overlay outline-2 outline-primary transition-[top,height] duration-(--motion-instant) motion-reduce:transition-none"
+        className={cn(
+          "pointer-events-none absolute z-2 overflow-hidden rounded-control bg-background transition-[top,height] duration-(--motion-instant) motion-reduce:transition-none",
+          LIFTED,
+        )}
         style={{ ...box, ...(lane ? laneBox(lane, row) : { left: 2, right: 2 }) }}
       >
         <span
@@ -330,7 +337,7 @@ export function ScheduleCalendar({
             <span className={cn(timeBlockTitleClass(box.height), "w-full")}>{drag.item.title}</span>
           )}
           {(!drag.item || box.height >= 42) && (
-            <span className="w-full truncate text-xs font-medium tabular-nums">
+            <span className="w-full truncate type-label tabular-nums">
               {clock(span.start)}–{clock(span.end)}
             </span>
           )}
@@ -342,7 +349,10 @@ export function ScheduleCalendar({
   return (
     <div ref={root} className="space-y-2">
       {kinds.length > 0 && (
-        <ul className="type-label flex items-center gap-x-4 gap-y-1 max-sm:relative max-sm:overflow-x-auto max-sm:scrollbar-none sm:flex-wrap">
+        <ul
+          ref={legend}
+          className="type-label flex items-center gap-x-4 gap-y-1 max-sm:edge-fade max-sm:relative max-sm:overflow-x-auto max-sm:scrollbar-none sm:flex-wrap"
+        >
           {kinds.map((kind) => (
             <li
               key={kind}

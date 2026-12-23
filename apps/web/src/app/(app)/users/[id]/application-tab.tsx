@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
+import { RowStatus, StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
@@ -152,7 +152,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
           <li key={r.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="truncate type-label">{r.application_name}</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="type-meta">
                 {grantedRoleNameLabel(r.application_granted_role_name, t)}
                 {r.submitted_at
                   ? t("submittedOnInline", {
@@ -161,17 +161,21 @@ export function ApplicationTab({ userId }: { userId: number }) {
                   : t("draftInline")}
               </p>
             </div>
-            <StatusBadge tone={applicationStatusTone(r.status)}>
-              {applicationStatusLabel(r.status, t)}
-            </StatusBadge>
+            <RowStatus>
+              <StatusBadge tone={applicationStatusTone(r.status)}>
+                {applicationStatusLabel(r.status, t)}
+              </StatusBadge>
+            </RowStatus>
             <Button
               type="button"
               variant="outline"
+              size="xs"
               disabled={openingId === r.id}
               onClick={() => openResponse(r.id)}
               loading={openingId === r.id}
             >
               {t("open")}
+              <span className="sr-only"> {r.application_name}</span>
             </Button>
           </li>
         ))}

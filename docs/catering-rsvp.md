@@ -66,6 +66,24 @@ someone who could not have answered.
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
 
+## On the person record
+
+Attendance on `/users/:id` has an RSVP section with every item offered to that
+person, meals or not, in time order. It is hidden when nothing is offered.
+
+- It reads `GET /api/users/:id/rsvps`, open to `users:read` or
+  `meal-plans:manage`, for anybody, participants included.
+- Correcting needs `meal-plans:manage` (`PUT` on the same path), one answer per
+  request. Closed items, and every item without that capability, only read.
+- A status of its own, apart from the answer, says whether the person came:
+  "Served" for a meal and "Attended" for an activity when there is a pass
+  (`activityId` in `GET /api/users/:id/activity`). Repeated servings count once;
+  each one is listed in Activity passes.
+- "No pass" appears only when `passDue` is true: the activity has ended and
+  people are scanned at it (a meal, or `requires_scan`). Otherwise a missing pass
+  says nothing, so the row shows none. `passDue` is only in the staff routes.
+- Names are in the reader's language.
+
 ## Company members
 
 Sponsor logistics › RSVP (`/sponsor-logistics?tab=rsvp`, H43, H55).
@@ -105,7 +123,8 @@ intolerances and dietary notes.
 
 `GET`/`PUT /api/me/meal-plan` and `/api/users/:id/meal-plan` keep their yes/no
 shape over the meal RSVPs. `not_sponsor` became `meal_plan_not_eligible` (403:
-participants and unclassified accounts). "Unsure" reads as unanswered.
+participants and unclassified accounts). "Unsure" reads as unanswered in `meals`; the RSVP routes
+keep it apart.
 `meal_plan_incomplete`, `meal_plan_locked` and `meal_not_offered` are unchanged.
 The facade still requires every open meal in a self submission.
 

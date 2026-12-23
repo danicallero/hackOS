@@ -141,6 +141,7 @@ import {
   accreditationCountsByRole,
   logisticsStats,
   scannableActivities,
+  scannableSummary,
   scannerRoleStats,
 } from "./stats.js";
 
@@ -275,7 +276,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
       // One query serves every caller with the same audience set.
-      const audienceKey = caller.isStaff ? "staff" : [...caller.audiences].sort().join(",");
+      const audienceKey = caller.isStaff
+        ? "staff"
+        : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
       return {
         items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
           listScheduleForAudiences(caller),
@@ -684,9 +687,20 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     {
       ...routeAccess(access.scanRead),
       preHandler: scanRead,
-      schema: { querystring: scannableActivitiesQuery },
+      schema: {
+        querystring: scannableActivitiesQuery,
+        summary: "Scannable activities and their attendance",
+        description:
+          "Meals and activities that record scans in the current edition, each with its scans (`count`), distinct people and repeats (H25, H26). `summary` counts people once across all the listed activities, which adding up the items cannot do: `people` with at least one scan, `activityPeople` with at least one scan outside meals, `accredited` (people with a badge in the edition) and `accreditedPeople`, those of them with at least one scan. A scan with an entry ticket counts in `people` without being accredited. `category` narrows both the items and the summary. Test, removed and anonymized accounts are left out.",
+      },
     },
-    async (req) => ({ items: await scannableActivities(req.query.category) }),
+    async (req) => {
+      const [items, summary] = await Promise.all([
+        scannableActivities(req.query.category),
+        scannableSummary(req.query.category),
+      ]);
+      return { items, summary };
+    },
   );
 
   typed.post(

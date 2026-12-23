@@ -46,8 +46,8 @@ sibling navigation while still exposing anonymous record views. My projects load
 initial records on the server and keeps client reads for invitation mutation refreshes.
 
 Gallery records give the project name page-title emphasis with a contextual back-to-
-gallery action. The sidebar leads with team avatars, then challenge links as aligned
-rows; external project fields use their human label rather than a raw URL as the CTA.
+gallery action. The side column leads with the team, then challenges and links; a link
+shows its question as the label and its site under it.
 
 Challenge records put the challenge title and sponsor identity before all content,
 with a header back action. Description/criteria occupy the main column; published

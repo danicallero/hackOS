@@ -6,8 +6,8 @@ import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
 import { recordsToCsv, sendCsv, toCsv } from "../../lib/csv.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { BadRequestError } from "../../runtime/errors.js";
-import { scannableActivitySql, scannableCategoriesParam } from "../logistics/scannable.js";
 import { activitiesExportBody, activitiesExportCatalogQuery } from "./schemas.js";
 
 type ExportLanguage = "es" | "gl" | "en";

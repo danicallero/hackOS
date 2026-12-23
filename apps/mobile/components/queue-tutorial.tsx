@@ -1,10 +1,10 @@
+import type { QueueEntry, QueueRoom, QueueStep } from "@hackos/shared/queue-ladder";
 import { Text, View } from "react-native";
 import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
 import { ActionTile, ActionTiles } from "@/components/project-ui";
 import { QueueMark, type QueueMarks, QueueRow } from "@/components/queue-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import type { QueueEntry, QueueRoom, QueueStep } from "@/lib/queue-ladder";
 import { colors, space, type } from "@/theme";
 
 const ROOM: QueueRoom = { id: 1, name: "Room 2.4", location: "Floor 2" };
@@ -22,7 +22,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
       return {
         ...base,
         status: "waiting",
-        position: 3,
+        position: 6,
         etaMinutes: 20,
         room: null,
         rooms: [ROOM, OTHER_ROOM],
@@ -31,7 +31,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
       return {
         ...base,
         status: "waiting",
-        position: 1,
+        position: 3,
         etaMinutes: 3,
         room: null,
         rooms: [ROOM, OTHER_ROOM],

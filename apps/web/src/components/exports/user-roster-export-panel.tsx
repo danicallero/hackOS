@@ -115,7 +115,7 @@ export function UserRosterExportPanel({
               <label
                 key={field}
                 htmlFor={`user-roster-field-${field}`}
-                className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-muted/50"
+                className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-row-hover"
               >
                 <Checkbox
                   id={`user-roster-field-${field}`}
@@ -130,7 +130,7 @@ export function UserRosterExportPanel({
         </fieldset>
         <label
           htmlFor="user-roster-dietary-only"
-          className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-muted/50"
+          className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-row-hover"
         >
           <Checkbox
             id="user-roster-dietary-only"

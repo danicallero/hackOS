@@ -54,6 +54,7 @@ jest.mock("@/lib/use-scanner", () => ({
   }),
   isSyncConflict: (error: { conflict: boolean; status: number | null } | null) =>
     error?.conflict && error.status === 409,
+  retriableSyncFailure: (error: { message: string }) => new Error(error.message),
 }));
 jest.mock("@/components/stale-data-banner", () => {
   const ReactLib = require("react");

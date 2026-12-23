@@ -64,7 +64,7 @@ Critical notes:
 - Hard guarantee: never call a team with members occupied in another room.
 - Pause room reinjects `called` to top of queue; `in_room` or `presenting` stay.
 - `in_room` and `presenting` can be reinjected to `called` to remove them from the room, but cannot be reinjected to `waiting` without passing through `called`.
-- Arrival order is always maintained on reinjection. Someone coming from `in_room` to `called` goes to top of queue; from reinjection to `waiting`, the one longest in `called` goes to top of `waiting`.
+- Arrival order is always maintained on reinjection. Someone coming from `in_room` to `called` goes last at the door, not to the top. Only a pause returns teams to the top of the queue: the one longest in `called` goes to top of `waiting`.
 - When manually requeuing a team because they weren't there when called, it flags a project instance visible for potential disqualification if repeated. This can be done from staff or judge UI, and the team's requeue history must be viewable. Staff can also manually send someone to the end on request without incrementing no-show.
 - It is possible to manually call a team to the room or waiting room (`called`) regardless of their position in the queue.
 

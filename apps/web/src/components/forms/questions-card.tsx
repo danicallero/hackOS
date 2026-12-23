@@ -5,14 +5,12 @@
 import {
   type CollisionDetection,
   closestCenter,
-  DndContext,
   type DragEndEvent,
   type DragStartEvent,
   pointerWithin,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { RESERVED_FIELD_KEYS } from "@hackos/shared/applications";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { LOGISTICS_SECTION_KEY, RESERVED_FIELD_KEYS } from "@hackos/shared/applications";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useRef, useState } from "react";
@@ -25,15 +23,17 @@ import {
   closeForDrag,
   rowUnderPointer,
 } from "@/components/common/builder-row";
-import { SortableOverlay } from "@/components/common/drag-handle";
+import { Disclosure } from "@/components/common/disclosure-button";
+import { LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
+import { SortableArea } from "@/components/common/sortable-area";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TranslateButton } from "@/components/common/translation-review";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor, fieldMeta } from "@/components/forms/field-editor/field-editor";
 import { AddFieldMenu, FieldKindIcon } from "@/components/forms/field-editor/field-kinds";
+import { LogisticsSectionRow } from "@/components/forms/field-editor/logistics-section";
 import { SectionEditor } from "@/components/forms/field-editor/section-editor";
 import { FormPreviewSheet } from "@/components/forms/form-preview";
 import {
@@ -42,16 +42,19 @@ import {
   SortableField,
   SortableSection,
 } from "@/components/forms/questions-dnd";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Surface } from "@/components/ui/surface";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { hasI18nText, serializeApplicationField } from "@/lib/application-field-serialize";
-import { logisticsPreviewFields, withLogisticsSection } from "@/lib/application-form";
+import {
+  logisticsPreviewFields,
+  storedSections,
+  withLogisticsSection,
+} from "@/lib/application-form";
 import { generatedFieldKey } from "@/lib/application-workflow";
 import {
   type ApplicationForm,
@@ -103,6 +106,11 @@ export function newField(index: number, kind: FieldKind = "text"): EditableField
     retention_mode: "none",
     ...(OPTION_KINDS.includes(kind) ? { options: [{ value: "", label: { ...EMPTY_I18N } }] } : {}),
   };
+}
+
+/** Logistics stays in the list while its questions are off, so turning them on keeps its place. */
+function editableSections(sections: FormSection[]): EditableSection[] {
+  return withIds(withLogisticsSection(sections, true));
 }
 
 function newSection(index: number): EditableSection {
@@ -191,13 +199,15 @@ export function QuestionsCard({
     field_renames: { from: string; to: string }[];
     library_deletions: string[];
   }) => Promise<unknown>;
-  onSaved: () => Promise<void>;
+  onSaved: () => Promise<unknown>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t, language } = useLocale();
   const [fields, setFields] = useState<EditableField[]>(() => withIds(form.template));
   const originalFieldsRef = useRef(new Map<string, { key: string; kind: string }>());
-  const [sections, setSections] = useState<EditableSection[]>(() => withIds(form.sections));
+  const [sections, setSections] = useState<EditableSection[]>(() =>
+    editableSections(form.sections),
+  );
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
   // Set only while dragging: drives the drop placeholders and the DragOverlay clone.
   const [dragActive, setDragActive] = useState<{ id: string; type: "field" | "section" } | null>(
@@ -220,7 +230,6 @@ export function QuestionsCard({
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const { intolerances } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
-  const dndSensors = useSortableSensors();
 
   useEffect(() => {
     if (saveState !== "saved") return;
@@ -229,7 +238,7 @@ export function QuestionsCard({
       seededFields.map((field) => [field._id, { key: field.key, kind: field.kind }]),
     );
     setFields(seededFields);
-    setSections(withIds(form.sections));
+    setSections(editableSections(form.sections));
   }, [form.template, form.sections, saveState]);
 
   useEffect(() => {
@@ -239,15 +248,15 @@ export function QuestionsCard({
   // Mirrors the server's enrichTemplate (H12): previewing only `fields` would hide the shirt-size
   // and dietary fields the logistics toggles add at submit.
   const hasLogisticsFields = Boolean(form.ask_shirt_size || form.ask_food_intolerances);
-  const previewFields = [
-    ...fields,
-    ...logisticsPreviewFields(
-      form.ask_shirt_size ?? false,
-      form.ask_food_intolerances ?? false,
-      intolerances,
-      shirtSizes,
-    ),
-  ];
+  const logisticsFields = logisticsPreviewFields(
+    form.ask_shirt_size ?? false,
+    form.ask_food_intolerances ?? false,
+    intolerances,
+    shirtSizes,
+  );
+  const previewFields = [...fields, ...logisticsFields];
+  const ownSections = sections.filter((s) => s.key !== LOGISTICS_SECTION_KEY);
+  const shownSections = hasLogisticsFields ? sections : ownSections;
   const previewSections = withLogisticsSection(sections, hasLogisticsFields);
 
   // H11/H12: a form without the reserved profile keys still saves; it only stops syncing them.
@@ -359,16 +368,10 @@ export function QuestionsCard({
     setSections((prev) => prev.map((s) => (s._id === id ? { ...s, ...patch } : s)));
   };
 
-  const moveSection = (id: string, dir: -1 | 1) =>
-    setSections((prev) => {
-      const i = prev.findIndex((s) => s._id === id);
-      const j = i + dir;
-      if (i === -1 || j < 0 || j >= prev.length) return prev;
-      const next = [...prev];
-      [next[i], next[j]] = [next[j], next[i]];
-      setSaveState("unsaved");
-      return next;
-    });
+  const moveSection = (id: string, dir: -1 | 1) => {
+    const neighbor = shownSections[shownSections.findIndex((s) => s._id === id) + dir];
+    if (neighbor) handleSectionDragEnd(id, neighbor._id);
+  };
 
   const removeSection = (id: string) => {
     setSaveState("unsaved");
@@ -385,7 +388,10 @@ export function QuestionsCard({
 
   const addSection = () => {
     setSaveState("unsaved");
-    setSections((prev) => [...prev, newSection(prev.length)]);
+    setSections((prev) => {
+      const placed = storedSections(prev);
+      return [...placed, newSection(ownSections.length), ...prev.slice(placed.length)];
+    });
   };
 
   const setKind = (id: string, kind: FieldKind) => {
@@ -539,7 +545,7 @@ export function QuestionsCard({
             ? [{ from: previous.key, to: field.key }]
             : [];
         }),
-        sections: sections.map((s) => ({
+        sections: storedSections(sections).map((s) => ({
           key: s.key.trim(),
           title: s.title,
           ...(hasI18nText(s.description) ? { description: s.description } : {}),
@@ -560,10 +566,11 @@ export function QuestionsCard({
   }
 
   function applyTranslations(approved: ReviewedText[]) {
-    const next = applyReviewedTexts({ fields, sections }, approved);
+    const next = applyReviewedTexts({ fields, sections: ownSections }, approved);
+    const translated = new Map(next.sections.map((s) => [s._id, s]));
     setSaveState("unsaved");
     setFields(next.fields);
-    setSections(next.sections);
+    setSections((prev) => prev.map((s) => translated.get(s._id) ?? s));
   }
 
   function renderFields(block: Block) {
@@ -578,7 +585,7 @@ export function QuestionsCard({
               <FieldEditor
                 fieldId={field._id}
                 field={field}
-                availableSections={sections}
+                availableSections={ownSections}
                 index={i}
                 count={block.fields.length}
                 primaryLocale={language}
@@ -639,7 +646,7 @@ export function QuestionsCard({
       action={
         <>
           <TranslateButton
-            texts={reviewTextsOf({ fields, sections }, t)}
+            texts={reviewTextsOf({ fields, sections: ownSections }, t)}
             onApply={applyTranslations}
             disabled={saving}
           />
@@ -666,7 +673,7 @@ export function QuestionsCard({
         <AlertModal
           open={discardLibraryEdits !== null}
           onOpenChange={(open) => !open && setDiscardLibraryEdits(null)}
-          title={t("unsavedChanges")}
+          title={t("discardLibraryTitle")}
           description={t("unsavedChangesConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t("discardLibraryChanges")}
@@ -685,7 +692,7 @@ export function QuestionsCard({
           onOpenChange={(open) => !open && setLibraryRemoval(null)}
           title={t("deleteFieldLibraryTitle")}
           description={t("deleteFieldLibraryDescription")}
-          confirmLabel={t("remove")}
+          confirmLabel={t("deleteAction")}
           cancelLabel={t("cancel")}
           destructive
           onConfirm={() => {
@@ -698,7 +705,7 @@ export function QuestionsCard({
             setLibraryRemoval(null);
           }}
         />
-        {fields.length === 0 && sections.length === 0 ? (
+        {fields.length === 0 && ownSections.length === 0 ? (
           <EmptyState
             art="list"
             title={t("noQuestionsYet")}
@@ -721,8 +728,7 @@ export function QuestionsCard({
             }
           />
         ) : (
-          <DndContext
-            sensors={dndSensors}
+          <SortableArea
             modifiers={[rowUnderPointer]}
             collisionDetection={questionCollision}
             onDragStart={handleDragStart}
@@ -730,14 +736,34 @@ export function QuestionsCard({
             onDragCancel={() => setDragActive(null)}
           >
             <div className="space-y-4">
-              <DroppableBlock id="ungrouped" empty={ungroupedBlock.fields.length === 0}>
+              <DroppableBlock
+                id="ungrouped"
+                empty={ungroupedBlock.fields.length === 0}
+                label={t("noSection")}
+              >
                 {renderBlock(ungroupedBlock, (kind) => add(kind))}
               </DroppableBlock>
               <SortableContext
-                items={sections.map((s) => s._id)}
+                items={shownSections.map((s) => s._id)}
                 strategy={verticalListSortingStrategy}
               >
-                {sections.map((section, sectionIdx) => {
+                {shownSections.map((section, sectionIdx) => {
+                  if (section.key === LOGISTICS_SECTION_KEY)
+                    return (
+                      <SortableSection key={section._id} id={section._id}>
+                        {(sectionDrag) => (
+                          <LogisticsSectionRow
+                            fields={logisticsFields}
+                            index={sectionIdx}
+                            count={shownSections.length}
+                            dragHandle={
+                              <DragHandle {...sectionDrag} label={t("dragSectionToReorder")} />
+                            }
+                            onMove={(dir) => moveSection(section._id, dir)}
+                          />
+                        )}
+                      </SortableSection>
+                    );
                   const block = blocks.find((b) => b.id === `section:${section.key}`)!;
                   const after = blocks.find((b) => b.id === `after-section:${section.key}`)!;
                   const name = section.title[language] || section.key;
@@ -745,12 +771,16 @@ export function QuestionsCard({
                     <SortableSection key={section._id} id={section._id}>
                       {(sectionDrag) => (
                         <>
-                          <DroppableBlock id={block.id} empty={block.fields.length === 0}>
+                          <DroppableBlock
+                            id={block.id}
+                            empty={block.fields.length === 0}
+                            label={name}
+                          >
                             <section aria-label={name}>
                               <SectionEditor
                                 section={section}
                                 index={sectionIdx}
-                                count={sections.length}
+                                count={shownSections.length}
                                 primaryLocale={language}
                                 existingKeys={sections
                                   .filter((s) => s._id !== section._id)
@@ -770,6 +800,7 @@ export function QuestionsCard({
                           <DroppableBlock
                             id={after.id}
                             empty={after.fields.length === 0}
+                            label={t("applicationDropAfterSection", { name })}
                             className={cn(
                               "mt-4 flex h-10 items-center justify-center border border-dashed px-3 text-sm",
                               dragActive?.type === "field"
@@ -826,27 +857,20 @@ export function QuestionsCard({
                   const section = sections.find((s) => s._id === dragActive.id);
                   return (
                     section && (
-                      <Surface
-                        padding="compact"
-                        className="shadow-overlay outline-2 outline-primary"
-                      >
-                        <div className="font-medium">{section.title[language] || section.key}</div>
+                      <Surface className={LIFTED}>
+                        <div className="type-row-title">
+                          {section.title[language] || section.key}
+                        </div>
                       </Surface>
                     )
                   );
                 })()}
             </SortableOverlay>
-          </DndContext>
+          </SortableArea>
         )}
         {!saveDefinition && (
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
-                <CaretDownIcon aria-hidden="true" className="size-4" />
-                {t("reservedKeysToggle")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="text-muted-foreground space-y-2 pt-2 pb-2 text-sm text-pretty">
+          <Disclosure label={t("reservedKeysToggle")}>
+            <div className="text-muted-foreground space-y-2 pb-2 text-sm text-pretty">
               <p>{t("reservedKeysDesc")}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {RESERVED_FIELD_KEYS.map((r) => (
@@ -856,26 +880,28 @@ export function QuestionsCard({
                   </li>
                 ))}
               </ul>
-            </CollapsibleContent>
-          </Collapsible>
+            </div>
+          </Disclosure>
         )}
       </div>
       {missingReservedKeys.length > 0 && (
-        <Alert variant="warning" role="status" className="mt-(--space-within-section)">
-          <AlertTitle>{t("missingReservedKeyTitle")}</AlertTitle>
-          <AlertDescription>
-            {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
-          </AlertDescription>
+        <Alert
+          variant="warning"
+          role="status"
+          title={t("missingReservedKeyTitle")}
+          className="mt-(--space-within-section)"
+        >
+          {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
         </Alert>
       )}
-      <ActionGroup className="form-action-footer justify-end">
-        <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} className="mr-auto" />
-        {libraryDirty && (
-          <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
-        )}
+      <ActionGroup className="form-action-footer">
         <SubmitButton type="button" pending={saving} disabled={libraryDirty} onClick={save}>
           {t("saveQuestions")}
         </SubmitButton>
+        <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} />
+        {libraryDirty && (
+          <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
+        )}
       </ActionGroup>
     </PageSection>
   );

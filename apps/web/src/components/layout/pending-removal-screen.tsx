@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ContextualError } from "@/components/common/contextual-error";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
+import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api } from "@/lib/api";
-import { errorText } from "@/lib/api-error-text";
+import { canRetry, errorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { clearAccountRemovalProgress } from "@/lib/privacy-removal";
@@ -31,7 +32,7 @@ export function PendingRemovalScreen({
   const [cancelling, setCancelling] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refreshFailure, setRefreshFailure] = useState(false);
+  const [refreshFailure, setRefreshFailure] = useState<unknown>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
   const expiresAt = removal.expiresAt ? Date.parse(removal.expiresAt) : Number.NaN;
@@ -45,6 +46,7 @@ export function PendingRemovalScreen({
         : formatCountdown(secondsRemaining),
     [secondsRemaining, t],
   );
+  const refreshCause = refreshFailure ?? refreshError;
   const pendingExit = removal.status === "pending_exit";
   const processing = removal.status === "processing" || secondsRemaining === 0;
   const canCancel = pendingExit && !processing;
@@ -55,10 +57,10 @@ export function PendingRemovalScreen({
     setRefreshing(true);
     try {
       await onRefresh();
-      setRefreshFailure(false);
-    } catch {
+      setRefreshFailure(null);
+    } catch (cause) {
       // A failed refresh is not a sign-out: AuthGuard redirects only on a confirmed 401.
-      setRefreshFailure(true);
+      setRefreshFailure(cause);
     } finally {
       refreshInFlight.current = false;
       setRefreshing(false);
@@ -114,12 +116,14 @@ export function PendingRemovalScreen({
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <section
+      <Surface
+        as="section"
+        padding="spacious"
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-(--space-within-section) shadow-floating"
       >
         <div className="space-y-2">
-          <p className="text-primary text-sm font-semibold">hackOS</p>
+          <p className="text-primary type-subheading">hackOS</p>
           <h1 id="pending-removal-title" className="type-page-title text-balance">
             {t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
           </h1>
@@ -132,25 +136,23 @@ export function PendingRemovalScreen({
           </p>
         </div>
 
-        <Alert variant="destructive">
-          <AlertDescription className="text-foreground">
-            {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
-          </AlertDescription>
+        <Alert variant="destructive" role="status">
+          {t(processing ? "accountRemovalProcessingBody" : "accountRemovalPendingBody")}
         </Alert>
 
         {!processing && (
-          <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
+          <div>
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{countdown}</p>
+            <p className="mt-1 font-mono type-figure">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>
           </div>
         )}
 
-        {(error || refreshError || refreshFailure) && (
-          <FieldError className="pb-0">{error ?? t("accountRemovalRefreshError")}</FieldError>
+        {Boolean(error || refreshCause) && (
+          <ContextualError message={error ?? t("accountRemovalRefreshError")} />
         )}
 
-        {(refreshError || refreshFailure) && (
+        {Boolean(refreshCause) && canRetry(refreshCause) && (
           <Button
             type="button"
             variant="outline"
@@ -189,7 +191,7 @@ export function PendingRemovalScreen({
             {t("signOut")}
           </Button>
         </div>
-      </section>
+      </Surface>
 
       <AlertModal
         open={cancelOpen}

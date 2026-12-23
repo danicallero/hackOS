@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { StatusBadge } from "@/components/common/status-badge";
+import { surfaceVariants } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -46,8 +47,8 @@ export function ProjectListRow({
     <Link
       href={href}
       className={cn(
-        "hover:bg-muted/50 flex min-w-0 items-start gap-4 px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        variant === "surface" && "rounded-surface border",
+        "hover:bg-row-hover flex min-w-0 items-start gap-4 px-(--inset-surface) py-(--inset-compact) transition-colors focus-inset",
+        variant === "surface" && surfaceVariants({ padding: "none" }),
       )}
     >
       {cover && (
@@ -59,19 +60,15 @@ export function ProjectListRow({
         />
       )}
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <span className="truncate font-medium">{project.name}</span>
-          <StatusBadge className="shrink-0" tone={submitted ? "success" : "neutral"}>
-            {t(submitted ? "dataStatusSubmitted" : "dataStatusDraft")}
-          </StatusBadge>
-        </div>
+        <span className="block truncate type-row-title">{project.name}</span>
+        <StatusBadge tone={submitted ? "success" : "neutral"}>
+          {t(submitted ? "projectShipped" : "dataStatusDraft")}
+        </StatusBadge>
         {summary && (
           <p className="text-muted-foreground line-clamp-2 text-sm text-pretty">{summary}</p>
         )}
         {(challenges || team) && (
-          <p className="text-muted-foreground truncate text-xs">
-            {[challenges, team].filter(Boolean).join(", ")}
-          </p>
+          <p className="truncate type-meta">{[challenges, team].filter(Boolean).join(", ")}</p>
         )}
       </div>
     </Link>

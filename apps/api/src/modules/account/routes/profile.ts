@@ -1015,8 +1015,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           "highest-visible role also shown elsewhere; `roles` is that user's complete " +
           "assigned-role set (H8) for a secondary role list — system:superadmin is stripped " +
           "out of it unless the viewer holds PERMISSIONS_MANAGE (irrelevant to an ordinary " +
-          "USERS_READ viewer, and never advertised to them). `isSponsorRep` identifies whether " +
-          "the sponsor-only meal-plan section applies to this user.",
+          "USERS_READ viewer, and never advertised to them). `isSponsorRep` tells whether " +
+          "this user represents a company.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: userResponseSchema.extend({
@@ -1360,13 +1360,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read a user's activity history",
         description:
-          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26).",
+          "Staff read (USERS_READ) of the user's activity and meal passes, badge check-ins and door scans (H24-H26). Each pass carries the `activityId` that RSVPs and the schedule use.",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
             passes: z.array(
               z.object({
                 id: z.number(),
+                activityId: z.number(),
                 activityName: z.string(),
                 category: z.string(),
                 loggedAt: z.string(),
@@ -1399,7 +1400,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const [passes, checkIns, doorScans] = await Promise.all([
         pool
           .query(
-            `SELECT al.id, a.name AS activity_name, a.category, al.logged_at, al.notes
+            `SELECT al.id, al.activity_id, a.name AS activity_name, a.category, al.logged_at, al.notes
                FROM activity_logs al JOIN activities a ON a.id = al.activity_id
               WHERE al.user_id = $1 ORDER BY al.logged_at DESC LIMIT 500`,
             [id],
@@ -1408,12 +1409,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             r.rows.map(
               (x: {
                 id: number;
+                activity_id: number;
                 activity_name: string;
                 category: string;
                 logged_at: Date;
                 notes: string | null;
               }) => ({
                 id: x.id,
+                activityId: x.activity_id,
                 activityName: x.activity_name,
                 category: x.category,
                 loggedAt: x.logged_at.toISOString(),

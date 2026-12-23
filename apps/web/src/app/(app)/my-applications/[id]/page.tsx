@@ -5,7 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { EmptyState } from "@/components/common/empty-state";
 // H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
 import { LoadFailure } from "@/components/common/load-failure";
@@ -13,10 +15,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { SaveStatus } from "@/components/common/save-status";
-import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
-import { Button } from "@/components/ui/button";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -34,19 +33,16 @@ import {
   type PublicForm,
   seedApplicationValues,
 } from "@/lib/my-applications";
-import { onboardingAfterConfirm } from "@/lib/onboarding";
+import { markOnboardingOffered, onboardingAfterConfirm } from "@/lib/onboarding";
+import { requiredProgress } from "@/lib/required-answers";
 import type { SaveState } from "@/lib/save-state";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
+import { ApplicationFields } from "./application-fields";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationLoading } from "./application-loading";
-import {
-  ApplicationAnswers,
-  ApplicationFields,
-  ApplicationTimeline,
-  ReadOnlyAnswers,
-} from "./application-sections";
+import { ApplicationAnswers, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
@@ -76,14 +72,17 @@ export default function MyApplicationDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [acting, setActing] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [justConfirmed, setJustConfirmed] = useState<{ next: string | null } | null>(null);
   const [submissionNotice, setSubmissionNotice] = useState(false);
   const [waitlistAck, setWaitlistAck] = useState(false);
+  const [ackMissing, setAckMissing] = useState(false);
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
   const [decisionSender, setDecisionSender] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [responseError, setResponseError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [formError, setFormError] = useState<unknown>(null);
+  const [responseError, setResponseError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [confirmationExpired, setConfirmationExpired] = useState(false);
   const confirmKeyRef = useRef<MutationKey | null>(null);
@@ -152,17 +151,10 @@ export default function MyApplicationDetailPage() {
     }
 
     const nextFormError =
-      formRes.status === "rejected" && !isNotFoundError(formRes.reason)
-        ? apiErrorText(formRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
+      formRes.status === "rejected" && !isNotFoundError(formRes.reason) ? formRes.reason : null;
     const nextResponseError =
-      respRes.status === "rejected" && !isNotFoundError(respRes.reason)
-        ? apiErrorText(respRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
-    const nextIntolerancesError =
-      intolRes.status === "rejected"
-        ? apiErrorText(intolRes.reason, tRef.current, tRef.current("couldNotLoadApplication"))
-        : null;
+      respRes.status === "rejected" && !isNotFoundError(respRes.reason) ? respRes.reason : null;
+    const nextIntolerancesError = intolRes.status === "rejected" ? intolRes.reason : null;
     setFormError(nextFormError);
     setResponseError(nextResponseError);
     setLoadError(
@@ -191,7 +183,7 @@ export default function MyApplicationDetailPage() {
   }, [id, me, setFieldErrors]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const status = confirmationExpired ? "expired" : response?.status;
@@ -264,11 +256,61 @@ export default function MyApplicationDetailPage() {
     setActionError,
   });
 
-  async function handleSubmit() {
+  function readyToSubmit() {
     if (!validateFields()) {
       toast.warning(t("fillRequiredFields"), { compactTitle: t("submitApplication") });
-      return;
+      return false;
     }
+    if (joiningWaitlist && !waitlistAck) {
+      setAckMissing(true);
+      document.getElementById("waitlist-ack")?.focus();
+      return false;
+    }
+    if (me?.emailVerified !== true) {
+      setActionError({
+        action: "submit",
+        cause: new ApiError(403, "email_not_verified", ""),
+        message: t("emailNotVerified"),
+      });
+      return false;
+    }
+    return true;
+  }
+
+  async function handleSubmit() {
+    if (!readyToSubmit()) return;
+    try {
+      await submit();
+    } catch (err) {
+      showErrorToast(err, t("couldNotSubmitApplication"), {
+        compactTitle: t("submitApplication"),
+        autopilot: { expand: 0, collapse: 0 },
+        description: describeSubmitFailure(err),
+        retry: {
+          ready: () => latestSubmit.current.ready(),
+          run: () => latestSubmit.current.run(),
+          loading: t("sending"),
+          success: t("applicationSubmittedTitle"),
+          describe: describeSubmitFailure,
+        },
+      });
+    }
+  }
+
+  function describeSubmitFailure(err: unknown) {
+    if (!(err instanceof ApiError)) return undefined;
+    const summary = validationErrorSummary(
+      fieldErrorsFromApi(err, t, template, lang),
+      template,
+      lang,
+    );
+    if (summary) return summary;
+    return err.code === "validation_error"
+      ? undefined
+      : apiErrorText(err, t, t("couldNotSubmitApplication"));
+  }
+
+  async function submit() {
     setSubmitting(true);
     setSaveState("saving");
     setActionError(null);
@@ -306,6 +348,7 @@ export default function MyApplicationDetailPage() {
       setDecisionSender(res.decision_sender);
       setJoinedWaitlist(res.response.status === "waitlist");
       setSubmissionNotice(true);
+      setJustSubmitted(true);
     } catch (err) {
       setSaveState("error");
       // H11: the form became a waitlist mid-fill; reload so nobody joins one without being warned.
@@ -319,37 +362,17 @@ export default function MyApplicationDetailPage() {
             document.getElementById(templateFieldId(firstInvalid.key, id))?.focus();
           });
         }
-        const summary = validationErrorSummary(nextErrors, template, lang);
-        const isTemplateValidation = err.code === "validation_error";
-        showErrorToast(err, t("couldNotSubmitApplication"), {
-          ...(summary
-            ? {
-                description: summary,
-                duration: 12_000,
-                autopilot: { expand: 0, collapse: 0 },
-              }
-            : !isTemplateValidation
-              ? {
-                  description: apiErrorText(err, t, t("couldNotSubmitApplication")),
-                  duration: 12_000,
-                  autopilot: { expand: 0, collapse: 0 },
-                  action: { label: t("retry"), onClick: () => void handleSubmit() },
-                }
-              : undefined),
-          compactTitle: t("submitApplication"),
-        });
-        if (!isTemplateValidation) {
+        if (err.code !== "validation_error") {
           setActionError({
             action: "submit",
+            cause: err,
             message: apiErrorText(err, t, t("couldNotSubmitApplication")),
           });
         }
       } else {
-        setActionError({ action: "submit", message: t("couldNotSubmitApplication") });
-        showErrorToast(err, t("couldNotSubmitApplication"), {
-          compactTitle: t("submitApplication"),
-        });
+        setActionError({ action: "submit", cause: err, message: t("couldNotSubmitApplication") });
       }
+      throw err;
     } finally {
       setSubmitting(false);
     }
@@ -373,12 +396,12 @@ export default function MyApplicationDetailPage() {
       await api.post(`/api/me/responses/${response.id}/confirm`, undefined, {
         headers: { "Idempotency-Key": confirmKeyRef.current.key },
       });
-      toast.success(t("placeConfirmedSeeYou"), { compactTitle: t("confirmPlace") });
-      // H15
+      // H15: the celebration leads there; the automatic offer would cut it short.
+      if (me) markOnboardingOffered(me.id);
       await refresh();
       const journey = me ? await onboardingAfterConfirm(me, `/my-applications/${id}`) : null;
-      if (journey) return void router.push(journey);
       await load();
+      setJustConfirmed({ next: journey });
     } catch (err) {
       if (isConfirmationExpiredError(err)) {
         setConfirmationExpired(true);
@@ -386,6 +409,7 @@ export default function MyApplicationDetailPage() {
       } else {
         setActionError({
           action: "confirm",
+          cause: err,
           message: apiErrorText(err, t, t("couldNotConfirmPlace")),
         });
       }
@@ -419,6 +443,7 @@ export default function MyApplicationDetailPage() {
     } catch (err) {
       setActionError({
         action: "decline",
+        cause: err,
         message: apiErrorText(err, t, t("couldNotReleasePlace")),
       });
     } finally {
@@ -426,18 +451,20 @@ export default function MyApplicationDetailPage() {
     }
   }
 
-  function retryAction() {
+  // The toast outlives the render that showed it, and a retry sends what is on the page now.
+  const latestSubmit = useRef({ ready: readyToSubmit, run: submit });
+  latestSubmit.current = { ready: readyToSubmit, run: submit };
+
+  async function retryFailedAction() {
     if (!actionError) return;
-    if (actionError.action === "save") return void handleSaveDraft();
-    if (actionError.action === "submit") return void handleSubmit();
-    if (actionError.action === "confirm") return void handleConfirm();
-    if (actionError.action === "withdraw") return void withdraw();
-    return void handleDecline();
+    if (actionError.action === "save") return handleSaveDraft();
+    if (actionError.action === "submit") return handleSubmit();
+    if (actionError.action === "confirm") return handleConfirm();
+    if (actionError.action === "withdraw") return withdraw();
+    return handleDecline();
   }
 
   if (loading) return <ApplicationLoading />;
-
-  const retry = () => void load();
 
   if (!form && !response) {
     return loadError ? (
@@ -446,7 +473,7 @@ export default function MyApplicationDetailPage() {
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        <LoadFailure title={t("couldNotLoadApplication")} error={loadError} onRetry={retry} />
+        <LoadFailure title={t("couldNotLoadApplication")} error={loadError} onRetry={load} />
       </PageLayout>
     ) : (
       <PageState
@@ -468,6 +495,12 @@ export default function MyApplicationDetailPage() {
       form?.ask_shirt_size ||
       form?.ask_food_intolerances,
   );
+  const sections = withLogisticsSection(
+    response?.sections ?? form?.sections ?? [],
+    asksForLogistics,
+  );
+
+  const answersTitle = t(response?.submitted_at ? "yourSubmittedAnswers" : "yourAnswers");
 
   return (
     <PageLayout width="content">
@@ -490,7 +523,13 @@ export default function MyApplicationDetailPage() {
         onRelease={() => setReleaseOpen(true)}
       />
 
-      {loadError && <ContextualError message={loadError} onRetry={retry} />}
+      {Boolean(loadError) && (
+        <ContextualError
+          message={apiErrorText(loadError, t, t("couldNotLoadApplication"))}
+          error={loadError}
+          onRetry={load}
+        />
+      )}
 
       {joiningWaitlist && <WaitlistFormNotice />}
 
@@ -500,107 +539,90 @@ export default function MyApplicationDetailPage() {
         response={response}
         status={status}
         canConfirm={canConfirm}
+        drafting={editable && !joiningWaitlist}
+        closesAt={form && !form.late_grant ? form.close_at : null}
         acting={acting || withdrawing}
         actionError={actionError}
         onConfirm={() => void handleConfirm()}
         onOpenRelease={() => setReleaseOpen(true)}
         onOpenWithdraw={() => setWithdrawOpen(true)}
-        onRetry={retryAction}
+        onRetry={retryFailedAction}
       />
 
       {submissionNotice && (joinedWaitlist ? status === "waitlist" : status !== "draft") && (
         <SubmissionNotice waitlist={joinedWaitlist} sender={decisionSender} />
       )}
 
-      <PageSection
-        prominent
-        title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-      >
-        <div className="space-y-(--space-within-section)">
-          {actionError && (actionError.action === "save" || actionError.action === "submit") && (
-            <ContextualError message={actionError.message} onRetry={retryAction} />
-          )}
-
-          {template.length > 0 && !editable ? (
-            <ApplicationAnswers
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-            />
-          ) : template.length > 0 ? (
-            <ApplicationFields
-              applicationId={id}
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-              fieldErrors={fieldErrors}
-              disabled={!editable || discarding}
-              onChange={setValue}
-              onBlur={validateOnBlur}
-            />
-          ) : form || response?.template ? (
+      {editable && template.length > 0 ? (
+        <ApplicationFields
+          applicationId={id}
+          template={template}
+          sections={sections}
+          values={values}
+          fieldErrors={fieldErrors}
+          disabled={discarding}
+          onChange={setValue}
+          onBlur={validateOnBlur}
+        />
+      ) : template.length > 0 ? (
+        <ApplicationAnswers
+          template={template}
+          sections={sections}
+          values={values}
+          title={answersTitle}
+        />
+      ) : (
+        <PageSection prominent title={answersTitle}>
+          {form || response?.template ? (
             <EmptyState art="document" inline title={t("formHasNoQuestions")} />
           ) : (
             <ReadOnlyAnswers responses={response?.responses ?? {}} />
           )}
-          {editable && (
-            <div>
-              <div className="flex w-full flex-wrap items-center gap-2">
-                {joiningWaitlist && (
-                  <WaitlistAck
-                    checked={waitlistAck}
-                    disabled={submitting}
-                    onChange={setWaitlistAck}
-                  />
-                )}
-                <SaveStatus
-                  state={saving || submitting ? "saving" : saveState}
-                  showIcon={!saving && !submitting}
-                  className="mr-auto"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSaveDraft}
-                  disabled={saving || submitting || discarding}
-                  className="w-full sm:w-auto"
-                  loading={saving}
-                >
-                  {t("saveDraft")}
-                </Button>
-                <SubmitButton
-                  type="button"
-                  onClick={handleSubmit}
-                  pending={submitting}
-                  disabled={
-                    saving ||
-                    discarding ||
-                    me?.emailVerified !== true ||
-                    (joiningWaitlist && !waitlistAck)
-                  }
-                  className="w-full sm:w-auto"
-                >
-                  {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
-                </SubmitButton>
-              </div>
-            </div>
+        </PageSection>
+      )}
+
+      {editable && (
+        <DraftSubmitBar
+          saveState={saveState}
+          saving={saving}
+          submitting={submitting}
+          disabled={discarding}
+          canSubmit
+          progress={requiredProgress(template, values)}
+          submitLabel={joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
+          error={
+            actionError && (actionError.action === "save" || actionError.action === "submit") ? (
+              <ContextualError
+                message={actionError.message}
+                error={actionError.cause}
+                onRetry={retryFailedAction}
+              />
+            ) : undefined
+          }
+          onSave={() => void handleSaveDraft()}
+          onSubmit={() => void handleSubmit()}
+        >
+          {joiningWaitlist && (
+            <WaitlistAck
+              checked={waitlistAck}
+              missing={ackMissing}
+              disabled={submitting}
+              onChange={(checked) => {
+                setWaitlistAck(checked);
+                setAckMissing(false);
+              }}
+            />
           )}
-        </div>
-      </PageSection>
+        </DraftSubmitBar>
+      )}
 
       <AlertModal
         open={releaseOpen}
         onOpenChange={setReleaseOpen}
-        title={t("releaseYourPlace")}
-        description={t("releaseYourPlaceDesc")}
+        title={t(canConfirm ? "declinePlaceQuestion" : "releaseYourPlace")}
+        description={t(canConfirm ? "releaseEmailPlaceDesc" : "releaseYourPlaceDesc")}
         cancelLabel={t("keepMyPlace")}
-        confirmLabel={t("yesReleaseMyPlace")}
+        confirmLabel={t(canConfirm ? "declinePlace" : "toastReleasePlace")}
         destructive
         pending={acting}
         onConfirm={handleDecline}
@@ -614,6 +636,23 @@ export default function MyApplicationDetailPage() {
         onOpenChange={setWithdrawOpen}
         onConfirm={withdraw}
       />
+      {justConfirmed && (
+        <Celebration
+          title={t("placeConfirmedSeeYou")}
+          onDone={() => {
+            setJustConfirmed(null);
+            if (justConfirmed.next) router.push(justConfirmed.next);
+          }}
+        />
+      )}
+      {justSubmitted && (
+        <Celebration
+          art="ship"
+          title={t("applicationSubmittedTitle")}
+          description={t("applicationSubmittedShore")}
+          onDone={() => setJustSubmitted(false)}
+        />
+      )}
     </PageLayout>
   );
 }

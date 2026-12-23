@@ -25,7 +25,7 @@ export function useRsvpSettings(scheduleId: number | null) {
   return {
     settings: data,
     loading: scheduleId !== null && data === null && !error,
-    loadError: data === null && Boolean(error),
+    loadError: data === null ? error : null,
     reload,
     save,
   };

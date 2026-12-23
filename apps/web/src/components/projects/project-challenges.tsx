@@ -17,18 +17,17 @@ import { PresentationStatus } from "./presentation-status";
 type Challenge = NativeProject["challenges"][number] & {
   status?: string | null;
   position?: number | null;
-  etaMinutes?: number | null;
 };
 export function ProjectChallenges({
   project,
   staff,
-  children,
+  anchor,
   onChange,
 }: {
   project: NativeProject;
   staff: boolean;
+  anchor?: string;
   onChange?: (challenges: NativeProject["challenges"]) => void;
-  children?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const [challenges, setChallenges] = useState(project.challenges);
@@ -73,43 +72,49 @@ export function ProjectChallenges({
   }
   const title = (challenge: Challenge) => textForDisplay(challenge.title, language);
   return (
-    <PageSection prominent title={t("challenges")}>
-      {Boolean(error || catalogueResource.error) && (
+    <PageSection prominent title={t("challenges")} anchor={anchor}>
+      {error ? (
+        <ContextualError message={error} />
+      ) : catalogueResource.error ? (
         <ContextualError
-          message={error ?? apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
+          error={catalogueResource.error}
+          message={apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
           onRetry={catalogueResource.reload}
         />
-      )}
-      <ul className="divide-y divide-border/60">
+      ) : null}
+      <ul className="divide-y divide-border">
         {challenges.map((challenge) => (
           <li className="space-y-2 py-3" key={challenge.id}>
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 flex-1 wrap-anywhere">{title(challenge)}</span>
               {challenge.mandatory && (
-                <span className="text-muted-foreground px-3 text-sm">{t("required")}</span>
+                <span className="text-sm text-muted-foreground">{t("required")}</span>
               )}
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
+                  flush="end"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >
                   {t("remove")}
+                  <span className="sr-only">: {title(challenge)}</span>
                 </Button>
               )}
             </div>
-            <PresentationStatus
-              status={challenge.status ?? null}
-              position={challenge.position ?? null}
-              etaMinutes={challenge.etaMinutes ?? null}
-              assignedRoomName={challenge.assignedRoomName}
-              assignedRoomNameI18n={challenge.assignedRoomNameI18n}
-            />
+            {!project.isMember && (
+              <PresentationStatus
+                status={challenge.status ?? null}
+                position={challenge.position ?? null}
+                assignedRoomName={challenge.assignedRoomName}
+                assignedRoomNameI18n={challenge.assignedRoomNameI18n}
+              />
+            )}
           </li>
         ))}
       </ul>
       {editable && (
-        <div className="space-y-2">
+        <div className="space-y-2 pt-3">
           <Label htmlFor="project-challenge">{t("addChallenge")}</Label>
           <EntityCombobox
             id="project-challenge"
@@ -128,7 +133,6 @@ export function ProjectChallenges({
           />
         </div>
       )}
-      {children}
     </PageSection>
   );
 }

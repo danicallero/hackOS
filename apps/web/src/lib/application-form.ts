@@ -1,3 +1,4 @@
+import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import type { I18nText } from "@/lib/types";
 
@@ -7,12 +8,6 @@ interface IntoleranceOption {
   id: number;
   label: I18nText;
 }
-
-/**
- * H11: synthetic, never stored. The `__` prefix cannot collide with builder-generated
- * section keys.
- */
-export const LOGISTICS_SECTION_KEY = "__logistics__";
 
 const LOGISTICS_SECTION: FormSection = {
   key: LOGISTICS_SECTION_KEY,
@@ -72,11 +67,23 @@ export function logisticsPreviewFields(
   return extra;
 }
 
+const isLogisticsSection = (section: FormSection) => section.key === LOGISTICS_SECTION_KEY;
+
+/** H11: Logistics keeps the place the builder gave it, or comes last. */
 export function withLogisticsSection(
   sections: FormSection[],
   hasLogisticsFields: boolean,
 ): FormSection[] {
-  return hasLogisticsFields ? [...sections, LOGISTICS_SECTION] : sections;
+  if (!hasLogisticsFields) return sections.filter((section) => !isLogisticsSection(section));
+  return sections.some(isLogisticsSection)
+    ? sections.map((section) => (isLogisticsSection(section) ? LOGISTICS_SECTION : section))
+    : [...sections, LOGISTICS_SECTION];
+}
+
+/** H11: last is the default place, so storing it would pin Logistics above later sections. */
+export function storedSections<T extends FormSection>(sections: T[]): T[] {
+  const last = sections.at(-1);
+  return last && isLogisticsSection(last) ? sections.slice(0, -1) : sections;
 }
 
 /** Mirrors the API's `enrichTemplate`: the public form endpoint serves the raw template. */

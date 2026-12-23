@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { BuilderRowMenu } from "@/components/common/builder-row";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCALES } from "@/lib/application-form";
@@ -62,21 +63,18 @@ export function SectionEditor({
           placeholder={t("sectionTitleLabel")}
           value={section.title[primaryLocale]}
           onChange={(e) => setTitle(primaryLocale, e.target.value)}
-          className={cn(QUIET_INPUT, "text-base font-semibold")}
+          className={cn(QUIET_INPUT, "type-section-title")}
         />
         <Input
           aria-label={t("sectionDescriptionLabel")}
-          placeholder={`${t("sectionDescriptionLabel")}${t("optionalSuffix")}`}
+          placeholder={t("sectionDescriptionLabel")}
           value={section.description?.[primaryLocale] ?? ""}
           onChange={(e) => setDescription(primaryLocale, e.target.value)}
           className={cn(QUIET_INPUT, "text-muted-foreground")}
         />
 
-        <details className="px-2 pt-1">
-          <summary className="text-muted-foreground cursor-pointer text-xs">
-            {t("translationsAndSettings")}
-          </summary>
-          <div className="mt-4 space-y-4">
+        <Disclosure label={t("translationsAndSettings")} className="px-2 pt-1">
+          <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
                 <div key={loc} className="space-y-(--space-related)">
@@ -106,15 +104,18 @@ export function SectionEditor({
               ))}
             </div>
             <div className="space-y-(--space-related)">
-              <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
+              <Label htmlFor={`section-key-${uid}`} required>
+                {t("fieldKeyLabel")}
+              </Label>
               <Input
                 id={`section-key-${uid}`}
+                aria-required
                 value={section.key}
                 onChange={(e) => onChange({ key: e.target.value })}
               />
             </div>
           </div>
-        </details>
+        </Disclosure>
       </div>
       <BuilderRowMenu
         name={section.title[primaryLocale] || section.key}

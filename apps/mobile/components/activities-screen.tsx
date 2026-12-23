@@ -44,7 +44,7 @@ import { useTabReselect } from "@/lib/tab-reselect";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
-import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
+import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -394,7 +394,7 @@ export function ActivitiesScreen({
                     ) : null}
                     {syncError && isSyncConflict(syncError) ? (
                       <RequestFeedback
-                        error={new Error(syncError.message)}
+                        error={retriableSyncFailure(syncError)}
                         message={t("scannerSyncRejected")}
                         onRetry={() => void sync.sync()}
                       />

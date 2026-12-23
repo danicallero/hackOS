@@ -30,11 +30,12 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
-import { scanFailureText } from "@/lib/api-error-reason";
+import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
 import { eventDayKey, formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { isTransientError } from "@/lib/offline-error";
 import { durationMinutes, guaranteedMinutesTotal } from "@/lib/presence-timeline";
 import type {
   CertaintyWindow,
@@ -87,7 +88,7 @@ export function PresenceManagement({
   const canEdit = has(me?.capabilities ?? [], CAPABILITIES.PRESENCE_SCAN);
   const [timeline, setTimeline] = useState<PresenceTimeline | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [draft, setDraft] = useState<SignalDraft | null>(null);
   const autoOpenedDraft = useRef(false);
 
@@ -101,12 +102,12 @@ export function PresenceManagement({
       onDoorState?.(
         lastDoor ? { kind: lastDoor.kind as "in" | "out", at: lastDoor.occurredAt } : null,
       );
-    } catch {
-      setError(t("presenceCouldNotLoad"));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
     } finally {
       setLoading(false);
     }
-  }, [onDoorState, t, userId]);
+  }, [onDoorState, userId]);
 
   useEffect(() => {
     void refreshKey;
@@ -225,7 +226,11 @@ export function PresenceManagement({
 
       <View style={{ gap: 16 }}>
         {error && timeline ? (
-          <RequestFeedback error={new Error(error)} message={error} onRetry={() => void load()} />
+          <RequestFeedback
+            error={error}
+            message={t("presenceCouldNotLoad")}
+            onRetry={() => void load()}
+          />
         ) : null}
         <Section title={t("presenceTimeline")}>
           {canEdit ? (
@@ -245,9 +250,21 @@ export function PresenceManagement({
           ) : error && !timeline ? (
             <>
               <Separator />
-              <InfoRow icon="exclamationmark.triangle" label={error} value="" />
-              <Separator />
-              <ActionButton icon="arrow.clockwise" label={t("retry")} onPress={() => void load()} />
+              <InfoRow
+                icon="exclamationmark.triangle"
+                label={apiErrorText(error, t, t("presenceCouldNotLoad"))}
+                value=""
+              />
+              {isTransientError(error) ? (
+                <>
+                  <Separator />
+                  <ActionButton
+                    icon="arrow.clockwise"
+                    label={t("retry")}
+                    onPress={() => void load()}
+                  />
+                </>
+              ) : null}
             </>
           ) : rows.length === 0 ? (
             <>

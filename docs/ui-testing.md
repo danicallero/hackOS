@@ -304,7 +304,7 @@ up the room beside the sidebar control, and the control covers the title.
 #    worktrees on the same machine may already hold :3000/:3001.
 lsof -nP -iTCP:3000 -sTCP:LISTEN
 printf 'EXPO_PUBLIC_API_URL=http://127.0.0.1:3005\n' > apps/mobile/.env
-cd apps/api && PORT=3005 BETTER_AUTH_URL=http://127.0.0.1:3005 WORKERS_INLINE=1 pnpm dev
+cd apps/api && PORT=3005 BETTER_AUTH_URL=http://127.0.0.1:3005 WORKERS_INLINE=true pnpm dev
 
 # 2. Build and launch the dev client (first run compiles RN from source, ~15 min)
 cd apps/mobile && APP_VARIANT=development pnpm exec expo run:ios --device "iPhone 17 Pro"

@@ -4,13 +4,14 @@ One generation per element. This file is the contract: every web screen is
 built from the components named here, with no local variants. Other web rules
 (tokens, brand, layout, overlays) are in [`design-web.md`](./design-web.md) and
 cross-surface ones (accessibility, copy) in [`DESIGN.md`](./DESIGN.md); where
-they disagree about a component, this file wins. `pnpm check:patterns` enforces the
+those two disagree about a component, this file wins. `pnpm check:patterns` enforces the
 bans in the last section.
 
-Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
-(DataTable, Button, SegmentedControl), IBM Carbon (data table, motion, loading),
-Shopify Polaris (IndexTable), NN/g (tabs, toggles, confirmation dialogs,
-skeletons), measured against 50 organiser screens on 2026-12-20.
+The numbers come from WCAG 2.2 (2.5.8 target size) and from measuring 50 organiser
+screens on 2026-12-20.
+
+When and how to use each component is in `/design-system`, which wins over this
+file (`pnpm design-system [entry…]`).
 
 ## 1. Seven page templates
 
@@ -21,7 +22,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
 | **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
-| **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
+| **T2 Record** | One person, company, project, challenge, role, form | way back + title → its status right after it → the key facts on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
@@ -31,38 +32,49 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 Common to all:
 - Floating 240 px sidebar (an 8 px inset card with the frame radius and
   floating shadow); labels of one or two words
-  (`navTitle`), never truncated. Group labels 12 px semibold uppercase,
-  0.04em tracking; items 14/20, 32 px high. A group header folds its group;
+  (`navTitle`), never truncated. Group labels are `type-label`, muted,
+  never uppercase; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
 - Layers follow the elevation ladder ([`design-web.md`](./design-web.md#elevation-ladder-h72-h55)): canvas, then
-  `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
+  `Surface` (`--card`, hairline), then overlays (`--popover`, floating
   or modal shadow). Higher is lighter in dark and
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
-  washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
+  washes on `--muted`. A `CountChip` is a neutral inset pill with a
   hairline.
 - Tables, lists, inboxes and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum. `check:patterns`
-  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
-  without a `width`.
+  rejects a `DataTable`, `ListToolbar`, `SplitView` or a page of `RowList`s under a
+  `PageLayout` without a `width` or with `reading`. A person's own short lists
+  (My companies, My applications) are no exception; a `RowList` that is a section
+  of a record keeps the record's width.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
-- Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
-  16 → content. Every gap between page sections is the one `--page-section-gap`
-  (16 px, `surfaces.css`); pages add no margins of their own.
+- Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
+  16 → content. Sections are 24 px apart (`--page-section-gap`) and columns 32 px
+  (`--column-gap`), both in `surfaces.css`; pages add no margins of their own.
+- Box insets: 12 px inside another box and in notices, 16 on the page, 24 in dialogs,
+  side panels and whole-screen cards (16 below 640 px). The header, body and footer
+  of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
   actions never get a row of their own there.
 - A person profile is one centred column: photo, name, one line, facts, bio,
   links with their network's symbol (`SocialLinks`), then its sections.
-- `h1` uses the display face; nothing below it does: section 16/24
-  semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
-  muted, status text regular.
-- Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
+- `h1` uses the display face; in the app nothing below it does,
+  except the state under a project's drawing (`ProjectStatus`): section 16/24
+  semibold, group 14/20 semibold, record name and field label 14/20 medium, meta
+  13/18 muted, table head and view tab 13/18 medium muted, status text regular.
+  Roles, sizes and exceptions:
+  [`design-web.md`](./design-web.md#type).
+- Sibling views: one `UnderlineNav` (36 px, hairline across the canvas)
   under the title. It is the ONLY view switcher. A segmented control only
   changes the representation of the same data (Table | Calendar) and sits at
   the toolbar's end.
+- A row that scrolls sideways fades only on the side that hides something
+  (`useEdgeFade` + `edge-fade`): filter chips at any width, views and table
+  columns on phones (`max-md:edge-fade`).
 
 ## 2. Sizes
 
@@ -84,7 +96,9 @@ view row, one row of controls. Below 768 px:
 - Header and section actions stay on their title's row. `PageHeader` and
   `PageSection` turn labels into icons, secondary actions first
   (`useCompactActions`), so every action there has an icon before its label. Only
-  when icons do not fit either do they take a row, with their labels.
+  when icons do not fit either do they take a row, with their labels. A
+  `PageSection` does the same in a narrow column at any width, so the rules of
+  side-by-side columns stay level.
 - The header holds what people open the record for. A rare command (delete, return
   to the team) is a text button at the foot of the record.
 - The facts of a row wrap on one line (`MobileRow`, `MobileLinkRow`), never one
@@ -105,14 +119,21 @@ view row, one row of controls. Below 768 px:
 | Radius | px | Used for |
 | --- | --- | --- |
 | control | 6 | Inputs, selects, search, filter and every toolbar button |
-| surface | 8 | `Surface`, menus, popovers |
+| surface | 8 | `Surface` |
+| overlay | 8 | Menus, popovers, dialogs, side panels |
 | full | pill | Chips, avatars, and the brand pill buttons in headers and form actions only; never mixed with control radius in one row |
+
+A control inside another keeps the same gap on every side it is near (4 px in a
+field) and a concentric corner: the outer radius minus the gap, or a pill in a pill.
+Its hover wash never touches the outer border. `FieldAction` is the only button at
+the end of a field.
 
 ## 3. Components
 
-**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), then
+**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), the
+status right after it (`state`), the facts on the line under the title (`meta`), then
 actions at the trailing edge: one primary (the page's create action lives
-here, never in the toolbar), at most two secondary, the rest in `⋯`. No
+here, never in the toolbar), at most two secondary, the rest in `⋯` (`MoreMenu`). No
 subtitle unless it states a policy or consequence.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
@@ -123,7 +144,7 @@ toolbar filter or toggle (the URL may still say `?view=`). Never separate pages.
 An object's `?view=` set is `ObjectViewsNav`.
 
 **Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
-section it switches): 40 px row, hairline across the canvas, 2 px indicator
+section it switches): 36 px row, hairline across the canvas, 2 px indicator
 under the current view, optional count or unsaved dot. Views that do not fit
 fold into "More ▾" (the current view always stays in the row); below 768 px
 the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
@@ -133,13 +154,15 @@ root and get the ARIA tabs pattern.
 **Toolbar.** `ListToolbar` only (below 768 px the applied chips scroll in
 their own row): `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` clears with ✕ or
-Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
-buttons are outline, never primary.
+Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button. Each applied
+category is one tinted `FilterChip` with its first two values and `+N`: its name reopens
+that filter and its ✕ clears it. Toolbar buttons are outline, never primary.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
 - The whole row opens the record; the first cell is a real link. No chevron.
-  (Editable sheets have no row click.)
+  (Editable sheets have no row click.) A press on a cut cell opens the record
+  too: its full text shows on hover, or while the link has the focus.
 - Cells are read-only by default: change a field in the record (`PropertyList`)
   or a `SidePanelEditor`. The tables that edit in place on purpose are listed
   under [In-place editing](#in-place-editing).
@@ -161,13 +184,17 @@ buttons are outline, never primary.
   (`ROW_META`) makes the row 56 px.
 - Selection: a checkbox column only if bulk actions exist. Selecting replaces
   the toolbar with "N selected · actions · Clear" (`ListToolbar` `selection`).
+  A `selectionMenu` sits beside Select all: in the header on a table, in a row
+  above the list on phones, never in the toolbar.
 - Creating in an editable table (merchandising, catalogues) happens in the
-  table: a "+" under it, shown on hover, and the header's create action append
+  table: a "+" under it, always in view and with a box only on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", "Page 1 of N"
+  with the number typed to go to that page, and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
-- `DataTable` requires `empty`: the list names what is missing.
+- `DataTable` requires `label`, which names the list for a screen reader, and
+  `empty`, which names what is missing.
 - Loading shows 8 skeleton rows.
 
 #### In-place editing
@@ -181,13 +208,25 @@ set, goes to a `SidePanelEditor`.
 | --- | --- | --- |
 | Programme sheet (`schedule/`, `schedule-cells.tsx`) | Status, times, type, audience, scanning, publish date, texts, owners | Organisers work the run-of-show as a spreadsheet |
 | Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
-| `SponsorSheet` detail panel (merchandising, challenges sheet) | The record's fields and its company | The panel is the record; the challenges rows themselves only read |
+| `SponsorSheet` detail panel (merchandising) | The record's fields and its company | The panel is the record. The challenges sheet only reads |
 | Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
-| Record properties (`PropertyList`: person, role) | One property at a time | The reader changes what they are looking at |
+| Record properties (`PropertyList`: person, role, company, challenge, project, application form) | Every simple field, name included, one at a time | The reader changes what they are looking at |
 | Single settings | Switches, applied at once | No form to submit |
 
-Text cells commit with Enter or blur and revert with Escape
-(`InlineTextCell`); selects save on selection (`InlineSelectCell`). Only the
+Text cells commit with Enter or blur, confirm with one toast and its Undo, and
+revert with Escape (`InlineTextCell`); selects save on selection
+(`InlineSelectCell`). A blank required or invalid value keeps the field open with
+its `FieldError` floating under the cell, so the row keeps its height. Every state
+is drawn on the cell's own box by `styles/cells.css` (`.cell-control` closed,
+`.cell-editor` open), 1 px inside the cell so no scroll container cuts it. A
+one-line field is exactly its cell and grows over the next ones only while its
+text does not fit. A cut text shows whole in a tooltip through `titleWhenCut`;
+a text that fits has none. `e2e/browser/editable-cell-states.spec.ts` measures
+the box and the text. Moving with
+Tab or the arrows opens the text it reaches; menus, dialogs and dates only take
+focus. Every cell with a typed value builds on `useInlineCell` and
+`InlineCellEditor`. Escape inside an editor in a panel cancels the editor, not the
+panel (`data-inline-editor`, `overlay-guard.tsx`). Only the
 caller's writable rows show editors. In `PropertyList`, click a text value to
 edit in its row, save with the disk button or Enter (multiline keeps Enter for a
 newline) and cancel with Escape; selects save on selection, with a toast and
@@ -201,10 +240,12 @@ Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
 
 **Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
-rows 32); main column sections are `PageSection`s.
+rows 32; `compact` for read-only facts inside a list row or panel); main column
+sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
-`MultiSelectProperty`.
+`MultiSelectProperty`, `NumberProperty`, `DateProperty`, `DialogProperty` (the
+change warns or needs more than the value) and `PublicationProperties`.
 One record per object across audiences: `ProjectRecord` (gallery, team,
 staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 `ChallengeRecordHeader`.
@@ -214,11 +255,14 @@ it stays in place until the person leaves the view or changes the search,
 filter or page. Only an explicit delete or archive removes it. Every list whose
 filter can depend on what a row action changes goes through `useHeldList`
 (`@hackos/shared/held-list`, web `hooks/`, mobile `lib/`); `check:patterns`
-requires it beside every `SplitView`.
+requires it beside every `SplitView`. The open item lives in `?item=` through
+`useSplitItem`, which `check:patterns` requires too; on phones it adds a history
+entry, so the phone's back button returns to the list.
 
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
 **Sections.**
+- Each thing is said once (`/design-system`, Principles, "Each thing once").
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
   is the only titled section.
 - `Surface` is the only bordered box, for an independent object (a judging
@@ -235,9 +279,24 @@ requires it beside every `SplitView`.
 `ContextualSaveBar`.
 
 **Status.**
-- `StatusBadge` for state that changes: regular weight, coloured dot, from
-  one tone map per domain.
-- The neutral tone has no dot and muted text. Static metadata is plain text.
+- A record's status sits on its title's line, right after the last word
+  (`PageHeader` `state`), never under the title or among the actions. It follows
+  the title when it wraps. `state` holds only a status: facts and save states go
+  in `meta`, the unsaved mark on its view (`UnderlineNav` `unsaved`).
+  `titleControl` holds a control, such as the judging room selector.
+- `StatusBadge` for state that changes: one icon per tone (check, warning, cross,
+  info, record) in the tone's colour and the word in the text colour, from one tone
+  map per domain. An `icon` of its own replaces the tone's. A domain wrapper
+  (`QueueStatusBadge`) only picks the word and tone and renders `StatusBadge`; it
+  never draws its own marker.
+- Only the page header contains it: 22 px, `rounded-mark`, a quiet wash of the
+  tone. Callers do not choose. Everywhere else it is icon and text.
+- In a table the status has its own left-aligned column, one per cell. In rows
+  drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
+  in a table's phone rows, and in a `PageRow` with `actions` on a phone, it joins
+  the facts under the name.
+- The neutral tone has no icon and muted text, unless its domain gives one. A state
+  somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 
@@ -252,7 +311,8 @@ requires it beside every `SplitView`.
   its row with `InlineTextForm` (contact note, stand tag label), and a picker
   opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
-  list.
+  list. One save, in the footer, sends every field in one request; the record's
+  status goes in `state`. `check:patterns` refuses a second save inside.
 - `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
 - `AlertModal` for an irreversible action, naming the target and the
   consequence, with Cancel focused. A reversible one runs at once with Undo
@@ -289,8 +349,9 @@ requires it beside every `SplitView`.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).
 - Loading: nothing for loads under 300 ms, then skeletons; actions use the
-  button's own spinner.
-- Errors show in the failed region with a translated cause and Retry (R038).
+  button's own spinner. A whole page shows a lone `Spinner` only while the
+  session is checked, before there is a shape to reserve.
+- Errors show in the failed region with a translated cause. Pass the caught error, never its text, beside `onRetry`: the component hides Retry when trying again cannot help (R038).
   Backend text is never shown raw.
 
 ## 4. Action intention
@@ -299,8 +360,9 @@ requires it beside every `SplitView`.
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
 | Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
+| One usual action with variations (export, and other exports) | `SplitButton`; a `DropdownMenu` when no option leads |
 | Single setting | Switch, applies at once, inline "Saved" |
-| Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Multi-field form | Explicit Save in `FormActions` (Save first, status last), dirty guard |
 | Reversible for some records only (deleting a role whose members would lose their Wallet passes) | Undo where the API restores everything, `AlertModal` for the rest |
 | Critical mutation | Button locks while in flight, idempotency key |
 
@@ -322,8 +384,8 @@ on the confirming button.
 Animate:
 - Side panels slide in from their edge over `--motion-slow` with `--ease-out`
   (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and selects
-  use `--motion-base`. The timing lives in one place (`globals.css`, by
+  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
+  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
   `data-slot`), never in a component's classes.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.
@@ -343,7 +405,7 @@ animate on their own.
 
 ## 6. Enforced bans (`pnpm check:patterns`)
 
-In `apps/web/src/app` and domain components:
+In `apps/web/src/app` and domain components (the Retry rule also covers mobile):
 
 - `SectionCard`, `Card`, `ui/badge`, raw `ui/dialog`, raw `<table>` / `ui/table`
   outside `DataTable` and the documented grids (schedule, RSVP matrix).
@@ -352,7 +414,28 @@ In `apps/web/src/app` and domain components:
 - A default-variant button as a `PageSection` action (one primary per view).
 - `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
+- A status in `PageHeader` `titleControl`, anything but a status in its `state`, a
+  status in a row's `trailing`, in a right-aligned column or in the `name` column, and
+  `ContainedStatusContext` outside `PageHeader`.
+- A second status presentation: a component named `…StatusDot`, `…StatusPill`,
+  `…StatusChip` or `…StatusTag`, or `TONE_DOT` / `TONE_ICON` / `TONE_WASH` used outside `Dot`
+  and `StatusBadge`.
+- A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
+  and the other pairs in the script), `leading-*` beside a type size (`leading-none`
+  in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
+  wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
+  token.
+- A colour outside `styles/theme.css`, or a retired second name for one
+  (`bg-shell`, `text-card-foreground`, `bg-sidebar`).
 - `Button` without text used as an icon button (use `IconButton`).
+- `Button asChild` or `IconButton asChild` around a `Link` or `<a>` (use `LinkButton`
+  or `LinkIconButton`).
+- `DotsThreeIcon` outside `MoreMenu`: a hand-built `⋯` trigger (use `MoreMenu`, or
+  `RowActions` in a list row).
+- `<Alert variant="destructive">` outside `ContextualError`. The few alerts that hold
+  a list, a choice or a warning are named in the script.
+- An `Alert` restyled through `className` (colour, border, radius, padding), or a
+  `Button` in its `action` (use `AlertAction`, or `LinkButton` with `ALERT_ACTION`).
 - `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared
   components themselves and the design-system docs: `<input>` other than radio,
@@ -369,4 +452,10 @@ In `apps/web/src/app` and domain components:
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.
 - Two view switcher rows on one route.
+- A section or page title with the same words as the view that opens it (`namedBy`), or
+  repeated by a `CountFacts`, a heading, a label or the first column of its section.
 - A list or table capped at the content width.
+- A hand-drawn Retry in a file that never asks `canRetry` (web) or `isTransientError`
+  (mobile), and `error={new Error(…)}` beside `onRetry`. The exceptions and their reasons
+  are in the script. The types of `ContextualError`, `LoadFailure` and `PageState` also
+  reject `onRetry` without the caught error, or with its text.

@@ -18,3 +18,12 @@ export const TONE_ICON: Record<Tone, string> = {
   danger: "text-destructive",
   info: "text-info",
 };
+
+export const TONE_WASH: Record<Tone, string> = {
+  neutral: "bg-muted",
+  brand: "bg-primary/10",
+  success: "bg-success/10",
+  warning: "bg-warning/20 dark:bg-warning/10",
+  danger: "bg-destructive/10",
+  info: "bg-info/10",
+};

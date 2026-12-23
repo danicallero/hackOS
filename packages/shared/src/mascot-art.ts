@@ -5,14 +5,16 @@
  * mascot and are NOT covered by the AGPL (BRANDING.md): apps reach them only
  * through their `brand-artwork.ts`.
  */
-const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--secondary)" stroke="none"/>
+const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
-const OPEN_EYES = `<g fill="currentColor" stroke="none"><ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/><ellipse cx="63.5" cy="15" rx="2.6" ry="4.2" transform="rotate(22 63.5 15)"/></g>`;
+const LEFT_EYE = `<ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/>`;
+const RIGHT_EYE = `<ellipse cx="63.5" cy="15" rx="2.6" ry="4.2" transform="rotate(22 63.5 15)"/>`;
+const OPEN_EYES = `<g fill="currentColor" stroke="none">${LEFT_EYE}${RIGHT_EYE}</g>`;
 const BEAK = `<g transform="rotate(14 54.5 16)"><path d="M50.5 13.5q4-2.5 8 0q-2 4.500-4 6.500q-2-2-4-6.500z" fill="currentColor" stroke-width="1.4"/></g>`;
 const FEET = `<path d="M56 75l-2 10m0 0l-8 2m8-2l6 2M69 75l3 9m0 0l-6 3m6-3l8 1"/>`;
 const WING = `<path d="M59 55c11-2 23 3 32 13-12 2-26-1-32-13z"/>
 <path d="M69 61l11 6" stroke-width="2"/>`;
-const HELD_WING = `<g transform="translate(3 3)"><path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--secondary)" stroke="none" /></g><path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--secondary)" /><path d="M69 59c7-2 12-6 16-12" fill="none" stroke-width="2" />`;
+const HELD_WING = `<g transform="translate(3 3)"><path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--muted)" stroke="none" /></g><path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--muted)" /><path d="M69 59c7-2 12-6 16-12" fill="none" stroke-width="2" />`;
 
 const NOT_FOUND = `${BODY}
 ${OPEN_EYES}
@@ -25,72 +27,201 @@ const NOT_FOUND_MAP = `${BODY}
 ${OPEN_EYES}
 ${BEAK}
 ${FEET}
-<path d="M33 46l15-6 14 6 15-6 3 22-15 6-14-6-15 6z" fill="var(--secondary)"/><path d="M48 40l2 22M62 46l2 22" stroke-width="2"/><path d="M39 56c4-5 7 3 12-1s6 6 14 1" stroke-width="2" stroke-dasharray="2 4"/><path d="M70 53l5 5m0-5l-5 5" stroke-width="2.4"/>
-<path d="M78 62c9-4 16 0 20 7-8 1-15 0-19-3" fill="var(--secondary)"/><path d="M33 58c-5-2-8 1-7 5 2 2 6 3 9 1" fill="var(--secondary)"/>
+<path d="M33 46l15-6 14 6 15-6 3 22-15 6-14-6-15 6z" fill="var(--muted)"/><path d="M48 40l2 22M62 46l2 22" stroke-width="2"/><path d="M39 56c4-5 7 3 12-1s6 6 14 1" stroke-width="2" stroke-dasharray="2 4"/><path d="M70 53l5 5m0-5l-5 5" stroke-width="2.4"/>
+<path d="M78 62c9-4 16 0 20 7-8 1-15 0-19-3" fill="var(--muted)"/><path d="M33 58c-5-2-8 1-7 5 2 2 6 3 9 1" fill="var(--muted)"/>
 <path d="M82 14c0-8 13-8 13-1 0 5-7 5-7 11"/><path d="M88 32v.5" stroke-width="4"/><path d="M32 9l-6-3M31 18l-7 1"/>`;
 const NOT_FOUND_BOX = `<g transform="translate(4 8) scale(.92)">${BODY}
 ${WING}
 ${FEET}
-<g transform="translate(3 3)"><path d="M34 -2l10-8h38l-10 8z" fill="var(--secondary)" stroke="none" /></g><path d="M34 -2l10-8h38l-10 8z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 -2l10-8h38l-10 8z" fill="var(--secondary)" stroke="none" /></g><path d="M34 -2l10-8h38l-10 8z" fill="none" /><g transform="translate(3 3)"><path d="M72 -2l10-8v31l-10 9z" fill="var(--secondary)" stroke="none" /></g><path d="M72 -2l10-8v31l-10 9z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M72 -2l10-8v31l-10 9z" fill="var(--secondary)" stroke="none" /></g><path d="M72 -2l10-8v31l-10 9z" fill="none" /><g transform="translate(3 3)"><path d="M34 -2h38v32H34z" fill="var(--secondary)" stroke="none" /></g><path d="M34 -2h38v32H34z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 -2h38v32H34z" fill="var(--secondary)" stroke="none" /></g><path d="M34 -2h38v32H34z" fill="none" /><g transform="translate(3 3)"><path d="M34 30l-13 8 6 4 14-12z" fill="var(--secondary)" stroke="none" /></g><path d="M34 30l-13 8 6 4 14-12z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 30l-13 8 6 4 14-12z" fill="var(--secondary)" stroke="none" /></g><path d="M34 30l-13 8 6 4 14-12z" fill="none" /><g transform="translate(3 3)"><path d="M72 30l13 5-5 6-15-11z" fill="var(--secondary)" stroke="none" /></g><path d="M72 30l13 5-5 6-15-11z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M72 30l13 5-5 6-15-11z" fill="var(--secondary)" stroke="none" /></g><path d="M72 30l13 5-5 6-15-11z" fill="none" /><path d="M46 24v-14m-5 8l5 7 5-7M61 24v-14m-5 8l5 7 5-7" fill="none" stroke-width="2.4" /><path d="M40 5h26" fill="none" stroke-width="2.4" /><g class="q"><path d="M92 16c0-10 14-10 14-1 0 7-8 6-8 13" fill="none" /><path d="M98 37v.5" fill="none" stroke-width="5" /></g><path d="M24 6l-7-3M24 17l-8 1" fill="none" /></g>`;
+<g transform="translate(3 3)"><path d="M34 -2l10-8h38l-10 8z" fill="var(--muted)" stroke="none" /></g><path d="M34 -2l10-8h38l-10 8z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 -2l10-8h38l-10 8z" fill="var(--muted)" stroke="none" /></g><path d="M34 -2l10-8h38l-10 8z" fill="none" /><g transform="translate(3 3)"><path d="M72 -2l10-8v31l-10 9z" fill="var(--muted)" stroke="none" /></g><path d="M72 -2l10-8v31l-10 9z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M72 -2l10-8v31l-10 9z" fill="var(--muted)" stroke="none" /></g><path d="M72 -2l10-8v31l-10 9z" fill="none" /><g transform="translate(3 3)"><path d="M34 -2h38v32H34z" fill="var(--muted)" stroke="none" /></g><path d="M34 -2h38v32H34z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 -2h38v32H34z" fill="var(--muted)" stroke="none" /></g><path d="M34 -2h38v32H34z" fill="none" /><g transform="translate(3 3)"><path d="M34 30l-13 8 6 4 14-12z" fill="var(--muted)" stroke="none" /></g><path d="M34 30l-13 8 6 4 14-12z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M34 30l-13 8 6 4 14-12z" fill="var(--muted)" stroke="none" /></g><path d="M34 30l-13 8 6 4 14-12z" fill="none" /><g transform="translate(3 3)"><path d="M72 30l13 5-5 6-15-11z" fill="var(--muted)" stroke="none" /></g><path d="M72 30l13 5-5 6-15-11z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M72 30l13 5-5 6-15-11z" fill="var(--muted)" stroke="none" /></g><path d="M72 30l13 5-5 6-15-11z" fill="none" /><path d="M46 24v-14m-5 8l5 7 5-7M61 24v-14m-5 8l5 7 5-7" fill="none" stroke-width="2.4" /><path d="M40 5h26" fill="none" stroke-width="2.4" /><g class="q"><path d="M92 16c0-10 14-10 14-1 0 7-8 6-8 13" fill="none" /><path d="M98 37v.5" fill="none" stroke-width="5" /></g><path d="M24 6l-7-3M24 17l-8 1" fill="none" /></g>`;
 const SEARCH = `${BODY}
 <g fill="currentColor" stroke="none"><ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/></g>
 ${BEAK}
 ${FEET}
-<circle cx="71" cy="15" r="12" fill="var(--secondary)"/>
+<circle cx="71" cy="15" r="12" fill="var(--muted)"/>
 <ellipse cx="70" cy="15.5" rx="4.6" ry="7" fill="currentColor" stroke="none" transform="rotate(20 70 15.5)"/>
 <path d="M64.5 10c2-3 4-4 7-4" stroke-width="2"/>
 <path d="M79 24l12 17" stroke-width="5"/>
-<path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--secondary)"/>
+<path d="M59 58c11 0 19-7 26-20 3-5 9-4 9 1 0 5-4 6-3 9-1 5-4 6-7 7-3 7-12 12-25 3z" fill="var(--muted)"/>
 <path d="M69 59c7-2 12-6 16-12" stroke-width="2"/>
 <path d="M92 7l4-5M97 17l7-2M30 12l-6-3M29 21l-7 1"/>`;
 const SEARCH_BINO = `${BODY}
 ${BEAK}
 ${FEET}
-<circle cx="44" cy="12" r="9" fill="var(--secondary)"/><circle cx="67" cy="17" r="9" fill="var(--secondary)"/><path d="M52 12c2-2 5-1 7 2"/>
+<circle cx="44" cy="12" r="9" fill="var(--muted)"/><circle cx="67" cy="17" r="9" fill="var(--muted)"/><path d="M52 12c2-2 5-1 7 2"/>
 <circle cx="43" cy="11.5" r="3.5" fill="currentColor" stroke="none"/><circle cx="68" cy="17.5" r="3.5" fill="currentColor" stroke="none"/>
-<path d="M59 58c10 0 18-8 20-24 0-5-7-7-9-3-2 3 0 5-1 8-2 6-6 9-12 10" fill="var(--secondary)"/><path d="M46 56c-8-4-13-16-13-30 1-5 7-5 8-1 1 4 0 6 1 9 1 5 3 8 7 11" fill="var(--secondary)"/>
+<path d="M59 58c10 0 18-8 20-24 0-5-7-7-9-3-2 3 0 5-1 8-2 6-6 9-12 10" fill="var(--muted)"/><path d="M46 56c-8-4-13-16-13-30 1-5 7-5 8-1 1 4 0 6 1 9 1 5 3 8 7 11" fill="var(--muted)"/>
 <path d="M88 6l4-5M93 16l7-2M22 8l-6-3M21 17l-7 1"/>`;
 const INBOX = `<g transform="translate(-2 4) rotate(-7 56 60)">${BODY}
 <g class="eyes"><path d="M45.5 12c1 3 5 3 6 0M59.5 12c1 3 5 3 6 0" fill="none" stroke-width="2" /></g>${BEAK}
-</g><g transform="translate(3 3)"><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--secondary)" stroke="none" /></g><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--secondary)" stroke="none" /></g><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="none" /><g class="zz"><path d="M76 6h8l-8 9h8M90 -4h6l-6 7h6" fill="none" stroke-width="2.4" /></g>`;
+</g><g transform="translate(3 3)"><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--muted)" stroke="none" /></g><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="var(--muted)" stroke="none" /></g><path d="M20 58h20c3 14 29 14 32 0h36l-6 25q-1 4-5 4H31q-4 0-5-4z" fill="none" /><g class="zz"><path d="M76 6h8l-8 9h8M90 -4h6l-6 7h6" fill="none" stroke-width="2.4" /></g>`;
 const LIST = `${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${FEET}
-<g transform="translate(3 3)"><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--secondary)" stroke="none" /></g><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--secondary)" stroke="none" /></g><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="none" /><g transform="translate(3 3)"><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="none" /><path d="M84 22l2 2 4-4M84 33l2 2 4-4M95 23h11M95 34h11M85 43h21" fill="none" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
+<g transform="translate(3 3)"><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--muted)" stroke="none" /></g><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="var(--muted)" stroke="none" /></g><path d="M82 8h26q4 0 4 4v34q0 4-4 4h-26q-4 0-4-4v-34q0-4 4-4z" fill="none" /><g transform="translate(3 3)"><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--muted)" stroke="none" /></g><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="var(--muted)" stroke="none" /></g><path d="M91 3h8q3 0 3 3v3q0 3-3 3h-8q-3 0-3-3v-3q0-3 3-3z" fill="none" /><path d="M84 22l2 2 4-4M84 33l2 2 4-4M95 23h11M95 34h11M85 43h21" fill="none" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
 const FOLDER = `${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${WING}
 ${FEET}
-<g transform="translate(3 3)"><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--secondary)" stroke="none" /></g><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--secondary)" stroke="none" /></g><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="none" /><path d="M23 58h72" fill="none" /><path d="M32 9l-6-3M31 18l-7 1"/>`;
+<g transform="translate(3 3)"><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--muted)" stroke="none" /></g><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="var(--muted)" stroke="none" /></g><path d="M22 46q0-4 4-4h20l7 8h41q4 0 4 4l-3 30q0 3-4 3H27q-4 0-4-3z" fill="none" /><path d="M23 58h72" fill="none" /><path d="M32 9l-6-3M31 18l-7 1"/>`;
 const CLOCK = `<g transform="translate(-10 4)">${BODY}
 <g class="eyes"><path d="M45.5 12c1 3 5 3 6 0M59.5 12c1 3 5 3 6 0" fill="none" stroke-width="2" /></g><g transform="translate(0 2.5)">${BEAK}
 </g>${WING}
 ${FEET}
-<g transform="translate(0 -4)"><g transform="translate(3 3)"><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--secondary)" stroke="none" /></g><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--secondary)" stroke="none" /></g><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="none" /><g transform="translate(3 3)"><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--secondary)" stroke="none" /></g><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--secondary)" stroke="none" /></g><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="none" /><g transform="translate(3 3)"><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--secondary)" stroke="none" /></g><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--secondary)" stroke="none" /></g><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="none" /></g></g><g transform="translate(68 39) scale(.55)" stroke-width="5"><circle cx="60" cy="50" r="28" fill="var(--secondary)" stroke="none"></circle><circle cx="58" cy="48" r="27"></circle><path d="M58 48V30M58 48l12 8"></path><path d="M58 24v3M58 69v3M31 48h3M82 48h3" stroke-width="2.2"></path><path d="M36 24c-6-3-11 0-12 5"></path><path d="M80 24c6-3 11 0 12 5"></path><path d="M44 76l-6 9M72 76l6 9"></path></g><g class="zz"><path d="M92 6h8l-8 9h8M106 -4h6l-6 7h6" fill="none" stroke-width="2.4" /></g>`;
+<g transform="translate(0 -4)"><g transform="translate(3 3)"><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--muted)" stroke="none" /></g><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="var(--muted)" stroke="none" /></g><path d="M44 8C45-4 57-10 68-7C78-4 84 6 85 16L77 17C76 9 72 5 65 6z" fill="none" /><g transform="translate(3 3)"><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--muted)" stroke="none" /></g><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="var(--muted)" stroke="none" /></g><path d="M42 9q12-8 25-1l-1 5q-12-6-23 1z" fill="none" /><g transform="translate(3 3)"><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--muted)" stroke="none" /></g><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--muted)" stroke="none" /></g><path d="M77 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="none" /></g></g><g transform="translate(68 39) scale(.55)" stroke-width="5"><circle cx="60" cy="50" r="28" fill="var(--muted)" stroke="none"></circle><circle cx="58" cy="48" r="27"></circle><path d="M58 48V30M58 48l12 8"></path><path d="M58 24v3M58 69v3M31 48h3M82 48h3" stroke-width="2.2"></path><path d="M36 24c-6-3-11 0-12 5"></path><path d="M80 24c6-3 11 0 12 5"></path><path d="M44 76l-6 9M72 76l6 9"></path></g><g class="zz"><path d="M92 6h8l-8 9h8M106 -4h6l-6 7h6" fill="none" stroke-width="2.4" /></g>`;
 const ENVELOPE = `${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${WING}
 ${FEET}
-<g class="carried"><g transform="translate(20 20) rotate(-14 20 13)"><g transform="translate(3 3)"><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="none" /><path d="M3 2l17 14 17-14" fill="none" /></g></g>${BEAK}
+<g class="carried"><g transform="translate(20 20) rotate(-14 20 13)"><g transform="translate(3 3)"><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--muted)" stroke="none" /></g><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="var(--muted)" stroke="none" /></g><path d="M2 3q0-3 3-3h30q3 0 3 3v20q0 3-3 3H5q-3 0-3-3z" fill="none" /><path d="M3 2l17 14 17-14" fill="none" /></g></g>${BEAK}
 <path d="M32 9l-6-3M31 18l-7 1"/><g class="spark"><path d="M20 66H8M26 76H12" fill="none" /></g>`;
 const DIPLOMA = `${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${FEET}
-<path d="M34 0l20-10 22 10-22 9z" fill="currentColor" /><path d="M45 4c4 4 14 4 19 0" fill="none" stroke-width="4" /><path d="M75 1v12M75 13l-3 6M75 13l3 6" fill="none" stroke-width="2.4" /><g transform="translate(3 3)"><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--secondary)" stroke="none" /></g><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="none" /><path d="M87 20h22M87 28h16" fill="none" /><g transform="translate(3 3)"><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--secondary)" stroke="none" /></g><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--secondary)" stroke="none" /></g><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="none" /><path d="M103 42l-2 8 5-3 4 3-1-8" fill="none" stroke-width="2" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
+<path d="M34 0l20-10 22 10-22 9z" fill="currentColor" /><path d="M45 4c4 4 14 4 19 0" fill="none" stroke-width="4" /><path d="M75 1v12M75 13l-3 6M75 13l3 6" fill="none" stroke-width="2.4" /><g transform="translate(3 3)"><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--muted)" stroke="none" /></g><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="var(--muted)" stroke="none" /></g><path d="M80 14q0-3 3-3h30q3 0 3 3v26q0 3-3 3H83q-3 0-3-3z" fill="none" /><path d="M87 20h22M87 28h16" fill="none" /><g transform="translate(3 3)"><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--muted)" stroke="none" /></g><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="var(--muted)" stroke="none" /></g><path d="M101 37a5 5 0 1 0 10 0a5 5 0 1 0-10 0z" fill="none" /><path d="M103 42l-2 8 5-3 4 3-1-8" fill="none" stroke-width="2" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
 const MEGAPHONE = `<g transform="translate(12 0)">${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${WING}
 ${FEET}
-</g><g transform="translate(68 -8) scale(-.6 .6)" stroke-width="4.6"><path d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z" fill="var(--secondary)"></path><path d="M40 42v20M34 62l4 18h10l-4-18"></path><path d="M74 26v52"></path><path d="M84 40c5 6 5 14 0 20"></path><path d="M92 30c9 10 9 30 0 40"></path></g><g class="spark"><path d="M90 8l6-4M92 18l8-1" fill="none" /></g>`;
+</g><g transform="translate(68 -8) scale(-.6 .6)" stroke-width="4.6"><path d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z" fill="var(--muted)"></path><path d="M40 42v20M34 62l4 18h10l-4-18"></path><path d="M74 26v52"></path><path d="M84 40c5 6 5 14 0 20"></path><path d="M92 30c9 10 9 30 0 40"></path></g><g class="spark"><path d="M90 8l6-4M92 18l8-1" fill="none" /></g>`;
 const TROPHY = `${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${FEET}
-<g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--secondary)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--secondary)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="none" /><path d="M80 16c-10 0-10 15 4 15M110 16c10 0 10 15-4 15M95 40v9M85 52h20" fill="none" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
+<g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--muted)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--muted)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="none" /><path d="M80 16c-10 0-10 15 4 15M110 16c10 0 10 15-4 15M95 40v9M85 52h20" fill="none" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
+
+/** The paper slides out of the mouthpiece through the inner canvas, which clips it (`.blower-*`). */
+const BLOWER = `<g transform="translate(52 23) rotate(7)"><svg x="-90" y="-30" width="81" height="60" viewBox="-90 -30 81 60" overflow="hidden"><g transform="translate(-50 0)"><g class="blower-paper"><g transform="translate(3 3)"><path d="M0-5H60V5H0z" fill="var(--muted)" stroke="none"/></g><path d="M0-5H60V5H0z" fill="var(--muted)"/><path d="M13-5h5V5h-5zM23-5h5V5h-5zM33-5h5V5h-5zM43-5h5V5h-5zM53-5h5V5h-5z" fill="currentColor" stroke="none"/><g transform="translate(0 -5)"><g class="blower-coil" transform="scale(.8)"><g transform="translate(3 3)"><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)" stroke="none"/></g><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)"/><g transform="translate(0 10)"><g class="blower-spiral"><path d="M10 0A7.500 7.500 0 0 0-5 0A5 5 0 0 0 5 0A2.500 2.500 0 0 0 0 0" stroke-width="2.200"/></g></g></g></g></g></g></svg>
+<path d="M2-2L-9-3.500V3.500L2 2z" fill="var(--muted)" stroke-width="2.400"/>
+<path class="blower-sound" d="M-63-6l-5-3M-64 3h-6M-63 12l-5 3" stroke-width="2.400"/></g>`;
+const PARTY = `<g transform="translate(19 9) scale(.92)">${BODY}
+${WING}
+${FEET}
+<path d="M45 6.500C51-1 57-8 62-15C66-7 69 1 71 10C63 4 54 3 45 6.500z" fill="var(--muted)"/><path d="M53-2.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/>
+<path d="M62-15c-3-4-7-5-10-2M62-15c-1-5-1-7 1-10M62-15c3-4 7-5 10-2" stroke-width="2.400"/>
+${BLOWER}
+<g transform="translate(0 2.500)">${BEAK}</g>
+<g class="eyes"><path d="M45 11.500c.8-3.600 4.400-3.600 5.400-.6M59.800 14.500c1.300-3.400 4.700-3 5.200.6" stroke-width="2.400"/></g>
+<g class="spark"><path d="M84 2l5-5M90 13l7-2M88 25c4-3 5 3 9 0"/></g></g>`;
+
+const SAD = `<g transform="translate(16 24) scale(.74)" stroke-width="3.400">${BODY}
+<g class="eyes"><path d="M43.500 11c1.500 3 5 3 6.500 0M59.500 14.500c1 3 5 3.500 7 1" stroke-width="2.800"/></g>${BEAK}
+${WING}
+${FEET}
+<path d="M76 20c-3.500 5-4 9 0 9s3.500-4 0-9z" fill="var(--muted)" stroke-width="2.400"/></g>
+<g transform="translate(3 3)"><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z" fill="var(--muted)" stroke="none"/></g><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z"/>
+<path d="M38 17l-3 7M85 15l-3 7M30 32l-3 7M91 30l-3 7" stroke-width="2.400"/>`;
+/** The train leaves towards a vanishing point at 170 18: every receding edge aims there. */
+const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200"><path d="M34 90.700L54 80M62 90.800L78 80L134 42.500" stroke-width="2.400"/><path d="M30 91H67M43 85H75" stroke-width="2.200"/>
+<path d="M-20 90H12L42 76.500M12 90v5"/>
+<g fill="var(--muted)" stroke-width="2.600"><ellipse cx="97" cy="67" rx="4.500" ry="6"/><ellipse cx="108" cy="60" rx="4" ry="5.300"/><ellipse cx="125" cy="49" rx="3" ry="4"/></g>
+<path d="M88-8L136 7V40L88 70z" fill="var(--muted)"/><path d="M95 10.700L110 12.100V29.700L95 32.600zM116 12.700L128 13.900V26.200L116 28.500z" fill="var(--background)" stroke-width="2.600"/><path d="M88 48L136 30.500" stroke-width="2.200"/>
+<path d="M48 72v7h10v-7M74 72v7h10v-7" fill="var(--muted)" stroke-width="2.600"/>
+<path d="M42 70V-2q0-6 6-6H88V70z" fill="var(--background)" stroke="none"/><path d="M45 70V1q0-6 6-6H88V70z" fill="var(--muted)" stroke="none"/><path d="M42 70V-2q0-6 6-6H88V70z"/>
+<path d="M50 70V10q0-6 6-6H75q6 0 6 6V70z" fill="var(--background)"/><path d="M39 69H90v5H39z" fill="var(--background)" stroke-width="2.600"/>
+<g transform="translate(104.500 8.500) scale(-.64 .64)" stroke-width="3.800">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${FEET}
+${HELD_WING}</g>
+<path d="M45 33c-5-5-9-2-15-5 2 5-1 8 1 12 5-2 9 1 13-2z" fill="var(--background)" stroke-width="2.400"/>
+<g transform="translate(2.500 2.500)"><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z" fill="var(--muted)" stroke="none"/></g><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z"/><path d="M-6 57v-4q0-3 3-3h4q3 0 3 3v4"/><path d="M-9 57v26M7 57v26" stroke-width="2.200"/>
+<path d="M14 25C9 21 6 18 8 14C10 11 13 12 14 15C15 12 18 11 20 14C22 18 19 21 14 25z" fill="var(--muted)" stroke-width="2.400"/>
+<path d="M126-2C121-2 120-8 124-9C125-13 131-13 132-9M110-7C104-7 103-14 108-15C109-20 117-20 118-15" stroke-width="2.400"/></g>`;
+const GIFT = `<g transform="translate(14 0)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${WING}
+${FEET}</g>
+<g transform="translate(-2 2)"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--background)" stroke="none"/><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--background)" stroke="none"/><g transform="translate(2.500 2.500)"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--muted)" stroke="none"/></g><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z"/><g transform="translate(2.500 2.500)"><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--muted)" stroke="none"/></g><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z"/><path d="M21 46v39M31 46v39" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z" fill="var(--muted)" stroke="none"/></g><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z"/><path d="M26 45l-6 1M26 45l6 1" stroke-width="2.200"/></g>
+<path d="M6 22l4 5M22 14v6M-4 36l6 2" stroke-width="2.400"/>`;
+const SHIP = `<g transform="translate(2 11) scale(.84)" stroke-width="3.300"><path class="ship-wave-back" d="M4 73q7-7 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0" stroke-width="2.200"/><g class="ship"><path d="M99 56V-20"/><g class="ship-flag"><g class="ship-flag-tail"><path d="M141-19H150L146-.500 150 18H141z" fill="currentColor"/></g><path d="M99-19H141V18H99z" fill="currentColor"/><g transform="translate(101.06 -17.60) scale(0.09)" stroke="var(--background)" stroke-width="21"><path d="M232 176V138L212 108 190 138V166L176 178V288H130V328H302V288H250V188H424L320 8H112L8 190 112 372H322M416 224L354 330M148 116L128 150M78 206L118 268M276 62H300L350 148M320 228L302 258M370 228L344 272M74 160L130 62H224M284 118L302 148M122 186L140 216"/><path d="M148 116v.5M118 268v.5M276 62v.5M302 258v.5M344 272v.5M354 330v.5M224 62v.5M284 118v.5M140 216v.5" stroke-width="35"/></g></g>
+${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${HELD_WING}
+<g transform="rotate(9 56 2)"><path d="M32 8C35 0 43-3 46-8C50-15 62-15 66-7C69-2 77 0 80 8C71 4 63 3 56 3C48 3 40 4 32 8z" fill="currentColor"/><path d="M50-7l12 6M62-7l-12 6" stroke="var(--background)" stroke-width="1.800"/><circle cx="56" cy="-5.500" r="3.400" fill="var(--background)" stroke="none"/></g>
+<path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--muted)" stroke="none"/></g><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z"/><path d="M16 67H108" stroke-width="2.200"/></g>
+<g class="ship-wave"><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0V83Q59 101-4 83z" fill="var(--muted)" stroke="none"/><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/><path d="M20 86q5-4 10 0M54 89q5-4 10 0M88 86q5-4 10 0" stroke-width="2.200"/></g></g>`;
+const BLOCKS = `<g transform="translate(-7 1)"><g transform="translate(-14 0)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${FEET}</g>
+<g transform="translate(-7 0)"><g class="blocks-tower"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--muted)" stroke="none"/></g><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--muted)" stroke="none"/></g><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--muted)" stroke="none"/></g><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 71.500l-5 4.500 5 4.500M109 71.500l5 4.500-5 4.500M105.500 54.500l-5 9" stroke-width="2.200"/></g></g>
+<g class="blocks-roof"><g transform="rotate(-10 82 31)"><path d="M72 31L82 15L92 31z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M72 31L82 15L92 31z" fill="var(--muted)" stroke="none"/></g><path d="M72 31L82 15L92 31z"/></g></g>
+<g class="blocks-wing"><g transform="translate(-14 0)">${HELD_WING}</g></g></g>`;
+/** Each creature stands on y = 0. */
+const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--muted)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--muted)" stroke-width="2.200" transform="scale(-1 1)"/><path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
+const SCALLOP_EYES = `<path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/>`;
+const SCALLOP_BODY = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--muted)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
+const SCALLOP = `${SCALLOP_BODY}${SCALLOP_EYES}`;
+const SHRIMP = `<path d="M-2-20l-7 3M-1-15l-7 4M-2-10l-6 5" stroke-width="2"/><path d="M-12-30c-6-1-9-5-9-10M-12-30c-5 1-9 0-12-3" stroke-width="2"/><g transform="translate(2.500 2.500)"><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z" fill="var(--muted)" stroke="none"/></g><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z"/><path d="M11-3l8-3-2 6-7-1" fill="var(--muted)"/><path d="M0-24c4-1 8 0 11 3M0-15c3-1 6-1 9 1" stroke-width="2"/><path d="M-6-32.500l6 1.500" stroke-width="5"/><path d="M-10-37C-4-41 6-42 15-34" stroke-width="3"/><path d="M-3-40C-2-48 9-48 10-38" fill="var(--muted)"/>`;
+/** The line recedes to the door between two belts, so whoever waits longest is nearest and largest. */
+const QUEUE = `<g transform="translate(9 0) scale(.81)" stroke-width="3.200"><g transform="translate(-2 -4) scale(.8)"><path d="M-16 40V6q0-5 5-5H1q5 0 5 5v34z" fill="var(--muted)"/><path d="M0 21v2" stroke-width="2.400"/></g>
+<path d="M21 17q14 11 31 10M52 27q14 12 26 12" stroke-width="2"/>
+<g transform="translate(21 31) scale(0.55)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(52 46) scale(0.75)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g>
+<g transform="translate(15 47) scale(.48)" stroke-width="3.800">${CRAB}</g>
+<g transform="translate(33 58) scale(.6)" stroke-width="3.400">${SCALLOP}</g>
+<g transform="translate(58 73) scale(.8)" stroke-width="3">${SHRIMP}</g>
+<g transform="translate(34 6) scale(.95)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${WING}
+${FEET}</g>
+<path d="M-8 43q8 16 26 20M18 63q12 22 40 23" stroke-width="2.400"/>
+<g transform="translate(-8 57) scale(0.55)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(18 82) scale(0.8)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(58 111) scale(1.05)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g></g>`;
+/** H38: what a team does in each step of a judging queue. */
+/** An outlined shape that hides what is behind it. */
+const solid = (d: string) =>
+  `<path d="${d}" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="${d}" fill="var(--muted)" stroke="none"/></g><path d="${d}"/>`;
+const BODY_MASK = BODY.slice(BODY.lastIndexOf("<path")).replace(
+  "/>",
+  ` fill="var(--background)" stroke="none"/>`,
+);
+const HAPPY_EYES = `<g class="eyes"><path d="M44.500 11c.8-3.600 4.400-3.600 5.400-.6M60.500 15.500c1.300-3.400 4.700-3 5.200.6" stroke-width="2.400"/></g>`;
+const QUEUE_WAITING = `<g transform="translate(-8 2)">${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+<g class="turn-snack"><g transform="translate(-2 5)">${solid("M74 21L106 7C112 15 113 27 109 37z")}<path d="M101 10C106 17 107 26 104 34" stroke-width="2.200"/><g fill="currentColor" stroke="none"><circle cx="89" cy="20" r="2.800"/><circle cx="97" cy="28" r="2.800"/><circle cx="98" cy="17" r="2.200"/></g></g>
+${HELD_WING}</g><path d="M32 9l-6-3M31 18l-7 1"/></g>`;
+/** A creature that hides whatever stands behind it. */
+const opaque = (creature: string) =>
+  `<path d="${/<path d="([^"]+)" fill="var\(--muted\)" stroke="none"/.exec(creature)?.[1]}" fill="var(--background)" stroke="none"/>${creature}`;
+const QUEUE_GET_READY = `<g transform="translate(-6 23) scale(.74)" stroke-width="3.500">${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+<g transform="rotate(-24 59 58)"><g class="turn-wave">${HELD_WING}</g></g>
+<path class="turn-blink" d="M32 9l-6-3M31 18l-7 1"/></g>
+<g class="turn-hop"><g transform="translate(7 87) scale(1.06)" stroke-width="2.600">${opaque(SCALLOP)}</g></g>
+<g class="turn-hop turn-hop-second"><g transform="translate(84 87) scale(1.02)">${opaque(SHRIMP)}</g></g>
+<g class="turn-hop turn-hop-third"><g transform="translate(113 87) scale(.88)">${opaque(CRAB)}</g></g>`;
+const QUEUE_DOOR = `${solid("M86 84V0q0-4 4-4H116q4 0 4 4V84z")}<path d="M93 5H113V34H93zM93 44H113V75H93z" stroke-width="2.200"/><path d="M91.500 39.500v.5" stroke-width="5.500"/><path d="M78 85H128"/>
+<g transform="translate(106 0) scale(-1 1)">${BODY}
+<g class="turn-lids" fill="currentColor" stroke="none"><ellipse cx="49.500" cy="9.500" rx="2.300" ry="3.400" transform="rotate(14 49.500 9.500)"/><ellipse cx="61.500" cy="12.500" rx="2.300" ry="3.400" transform="rotate(14 61.500 12.500)"/></g>${BEAK}
+${FEET}
+<g transform="translate(1 5) rotate(-61 59 58)"><g class="turn-hush">${HELD_WING}</g></g></g>
+<path class="turn-blink" d="M30 6l-6-3M29 15l-7 1"/>`;
+const QUEUE_ENTER = `<g transform="translate(-5 0)"><path d="M84 85V0q0-4 4-4H108q4 0 4 4V85z" fill="var(--muted)"/><g class="turn-door">${solid("M112-4L131-12V95L112 85z")}<path d="M117 42v.5" stroke-width="5.500"/></g><path d="M76 85H112"/>
+<g transform="translate(143 0) scale(-1 1)"><g class="turn-walk">${BODY_MASK}${BODY}
+${HAPPY_EYES}${BEAK}
+${WING}
+${FEET}</g></g>
+<path class="turn-blink" d="M22 40H8M26 52H14M20 64H4" stroke-width="2.400"/></g>`;
+const QUEUE_PRESENTING = `<g transform="translate(-14 2)">${solid("M84-12H134q3 0 3 3V31q0 3-3 3H84q-3 0-3-3V-9q0-3 3-3z")}<path d="M109 34V50M109 50L97 85M109 50L121 85M109-12V-17"/><g stroke-width="4.500"><path class="turn-bar" d="M112 26V15"/><path class="turn-bar" d="M120 26V6"/><path class="turn-bar" d="M128 26V-3"/></g><path d="M89-3H103M89 5H99" stroke-width="2.400"/>
+${BODY}
+<g class="eyes">${OPEN_EYES}</g>${BEAK}
+${FEET}
+<g class="turn-point"><path d="M92 42L107 14" stroke-width="2.600"/>${HELD_WING}</g><path d="M32 9l-6-3M31 18l-7 1"/></g>`;
+const QUEUE_DONE = `<g transform="translate(-6 2)">${BODY}
+${OPEN_EYES}
+<g class="turn-shades"><g transform="rotate(14 55 11)"><path d="M40.500 8H69.500" stroke-width="2.400"/><path d="M42.500 8H53C53 16.500 43.500 16.500 42.500 8zM57 8H67.500C66.500 16.500 57 16.500 57 8z" fill="currentColor" stroke-width="1.600"/></g></g><g transform="translate(-.5 4)">${BEAK}</g>
+${FEET}
+<g class="turn-cheers"><path d="M98 18L104 2L111 0" stroke-width="2.400"/>${solid("M82 16H108L104 42q0 3-3 3H89q-3 0-3-3z")}<path d="M84 25H107" stroke-width="2.200"/>
+${HELD_WING}</g><path class="turn-blink" d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g>`;
 
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
@@ -103,7 +234,63 @@ export const EMILIA_ART = {
   diploma: [DIPLOMA],
   megaphone: [MEGAPHONE],
   trophy: [TROPHY],
+  party: [PARTY],
+  sad: [SAD],
+  gift: [GIFT],
+  goodbye: [GOODBYE],
+  ship: [SHIP],
+  blocks: [BLOCKS],
+  queue: [QUEUE],
+  queueWaiting: [QUEUE_WAITING],
+  queueGetReady: [QUEUE_GET_READY],
+  queueGoToDoor: [QUEUE_DOOR],
+  queueEnterNow: [QUEUE_ENTER],
+  queuePresenting: [QUEUE_PRESENTING],
+  queueDone: [QUEUE_DONE],
+  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };
+
+/** The mascot in parts, so it can walk, look and blink. Soles rest on the box's bottom edge. */
+export const EMILIA_STANDING = {
+  box: { x: 34, y: -4, width: 68, height: 92 },
+  body: `${BODY}${WING}`,
+  beak: BEAK,
+  eyes: {
+    open: OPEN_EYES,
+    closed: `<path d="M43.5 9.5c1.5 2.5 4.5 2.5 6 0M60 15c1.5 2.5 4.5 2.5 6 0" stroke-width="2"/>`,
+    /** One eye, to check whether the password is done. */
+    peek: `<g fill="currentColor" stroke="none">${LEFT_EYE}</g><path d="M60 15c1.5 2.5 4.5 2.5 6 0" stroke-width="2"/>`,
+  },
+  /** Each swings around its hip. */
+  legs: [
+    { markup: `<path d="M56 75l-2 10m0 0l-8 2m8-2l6 2"/>`, hip: [56, 75] },
+    { markup: `<path d="M69 75l3 9m0 0l-6 3m6-3l8 1"/>`, hip: [69, 75] },
+  ],
+} as const;
+
+/**
+ * Her friends in a row at her scale, each with its slice of the row so it can move on its own; `at`
+ * is where it stands. Only the scallop closes its eyes: the crab's are part of its outline and the
+ * shrimp wears glasses.
+ */
+export const EMILIA_FRIENDS = {
+  height: 52,
+  members: [
+    { name: "crab", x: 0, width: 45, at: [22, 50.8], markup: CRAB, eyes: null },
+    {
+      name: "scallop",
+      x: 45,
+      width: 46,
+      at: [68, 50.5],
+      markup: SCALLOP_BODY,
+      eyes: {
+        open: SCALLOP_EYES,
+        closed: `<path d="M-4-17.500q1.500 1.800 3 0M1-17.500q1.500 1.800 3 0" stroke-width="1.800"/>`,
+      },
+    },
+    { name: "shrimp", x: 91, width: 47, at: [116, 50.5], markup: SHRIMP, eyes: null },
+  ],
+} as const;
 
 /** The `lost` drawing where the mascot holds a map. */
 export const LOST_MAP_VARIANT = 1;
@@ -111,7 +298,7 @@ export const LOST_MAP_VARIANT = 1;
 export type MascotArtKind = keyof typeof EMILIA_ART;
 
 /** What a deployment without its own mascot draws for a missing page or record. */
-export const GENERIC_LOST_ART = `<circle cx="60" cy="48" r="30" fill="var(--secondary)" stroke="none"/>
+export const GENERIC_LOST_ART = `<circle cx="60" cy="48" r="30" fill="var(--muted)" stroke="none"/>
 <path d="M49 34c0-15 23-15 23-1 0 10-12 10-12 22"/>
 <path d="M60 68v.5" stroke-width="4"/>
 <path d="M96 14l4-5M102 22l7-2M24 14l-4-5"/>`;

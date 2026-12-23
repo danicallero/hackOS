@@ -150,7 +150,7 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await shot(page, "duplicates-confirm");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(confirmation.getByRole("button", { name: "Send" })).toBeInViewport();
+  await expect(confirmation.getByRole("button", { name: "Propose merge" })).toBeInViewport();
   await shot(page, "duplicates-confirm-narrow");
 
   await confirmation.getByRole("button", { name: "Cancel" }).click();
@@ -215,6 +215,9 @@ test("submitting an application shows the decision sender inline", async ({ page
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/my-applications/3");
   await page.getByRole("button", { name: "Submit application" }).click();
+  const celebration = page.getByRole("status").filter({ hasText: "Application submitted!" });
+  await expect(celebration).toBeVisible();
+  await expect(celebration).toHaveCount(0);
 
   const notice = page.getByRole("status").filter({ hasText: "applications@example.test" });
   await expect(notice).toBeVisible();
@@ -223,3 +226,71 @@ test("submitting an application shows the decision sender inline", async ({ page
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await shot(page, "submission-notice");
 });
+
+for (const next of ["stay", "onboarding"] as const)
+  test(`confirming a place celebrates, then leads to ${next} (H15)`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+    let status = "accepted";
+    await page.route("**/api/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/me/public-profile") return route.fallback();
+      if (path === "/api/me")
+        return route.fulfill({
+          json: { ...shellUser, id: 7, hasEventAccess: status === "confirmed" },
+        });
+      if (path === "/api/me/responses/51/confirm") {
+        status = "confirmed";
+        return route.fulfill({ json: { id: 51, status } });
+      }
+      if (path === "/api/me/onboarding")
+        return route.fulfill({
+          json: {
+            eventKey: "hackudc-2027",
+            revision: 1,
+            steps: [
+              {
+                step: "networking",
+                status: next === "stay" ? "completed" : "pending",
+                required: false,
+                deferredUntil: null,
+                decided: next === "stay",
+                actions: next === "stay" ? [] : ["complete", "defer", "skip"],
+              },
+            ],
+          },
+        });
+      if (path === "/api/applications/3/response")
+        return route.fulfill({
+          json: {
+            id: 51,
+            user_id: 7,
+            application_id: 3,
+            application_name: "Participant form",
+            status,
+            template: [],
+            sections: [],
+            responses: {},
+            decision_sent_at: "2026-01-03T00:00:00.000Z",
+            confirmation_expires_at: "2099-01-01T00:00:00.000Z",
+            confirmed_at: status === "confirmed" ? "2026-01-04T00:00:00.000Z" : null,
+            declined_at: null,
+            submitted_at: "2026-01-02T00:00:00.000Z",
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            can_delete_draft: false,
+          },
+        });
+      if (path === "/api/public/applications/3") return route.fulfill({ status: 404, json: {} });
+      return route.fulfill({ json: { items: [], intolerances: [], unreadCount: 0 } });
+    });
+    await page.goto("/my-applications/3");
+    await page
+      .getByRole("button", { name: /^Confirm/ })
+      .first()
+      .click();
+    const celebration = page.locator(".celebration");
+    await expect(celebration).toContainText("Your place is confirmed");
+    await expect(page).toHaveURL(/\/my-applications\/3$/);
+    await expect(celebration).toHaveCount(0);
+    await expect(page).toHaveURL(next === "stay" ? /\/my-applications\/3$/ : /\/onboarding\?next=/);
+  });

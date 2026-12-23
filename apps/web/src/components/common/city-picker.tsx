@@ -8,10 +8,12 @@ import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { optionRow } from "@/components/ui/option-row";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { type CityValue, formatCityValue, searchCities } from "@/lib/city-search";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
+import { cn } from "@/lib/utils";
 
 type Props = {
   value: CityValue;
@@ -131,7 +133,11 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
           const fieldId = field === "city" ? (id ?? `${listId}-city`) : `${listId}-${field}`;
           return (
             <div key={field} className="space-y-1">
-              <Label id={`${listId}-${field}-label`} htmlFor={fieldId}>
+              <Label
+                id={`${listId}-${field}-label`}
+                htmlFor={fieldId}
+                required={Boolean(aria["aria-required"])}
+              >
                 {t(
                   field === "city"
                     ? "cityLabel"
@@ -147,6 +153,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
                 onChange={(event) => onChange({ ...value, [field]: event.target.value })}
                 onBlur={onBlur}
                 {...aria}
+                aria-required={aria["aria-required"]}
                 aria-labelledby={`${listId}-${field}-label`}
               />
             </div>
@@ -226,11 +233,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
           onOpenAutoFocus={(event) => event.preventDefault()}
           onEscapeKeyDown={() => setOpen(false)}
         >
-          <div
-            id={listId}
-            role="listbox"
-            className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
-          >
+          <div id={listId} role="listbox" className="max-h-64 overflow-y-auto p-1">
             {options.map((city, index) => (
               <PlainButton
                 key={`${city.city}-${city.province}-${city.country}`}
@@ -239,7 +242,10 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
                 role="option"
                 tabIndex={-1}
                 aria-selected={index === activeIndex}
-                className="button-interaction hover:bg-muted aria-selected:bg-muted w-full px-3 py-2 text-left text-sm"
+                className={cn(
+                  optionRow,
+                  "w-full text-left hover:bg-accent hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground",
+                )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectCity(city)}
               >
@@ -263,6 +269,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
       <Button
         type="button"
         variant="link"
+        className="h-auto min-h-(--target-min) py-1 pointer-coarse:min-h-control"
         disabled={disabled}
         onClick={() => {
           setOpen(false);

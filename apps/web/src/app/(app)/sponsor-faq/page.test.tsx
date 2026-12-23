@@ -17,7 +17,7 @@ vi.mock("@/lib/i18n", () => {
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/components/common/page-header", () => ({ PageHeader: () => null }));
-vi.mock("@/components/forms/questionnaire-builder", async () => {
+vi.mock("@/components/common/multilingual-input", async () => {
   const { useState } = await import("react");
   return {
     // Stands in for the real input's per-instance writing language.
@@ -61,7 +61,7 @@ function rows() {
 }
 
 async function press(label: string, index: number) {
-  const button = container.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"]`)[index];
+  const button = container.querySelectorAll<HTMLButtonElement>(`[aria-label^="${label}: "]`)[index];
   await act(async () => userEvent.setup().click(button));
 }
 

@@ -5,23 +5,19 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
 import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { CountChip } from "@/components/common/count-chip";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
-import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { IconButton } from "@/components/ui/icon-button";
+import { UnderlineNav } from "@/components/common/underline-nav";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
-import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import type { Challenge } from "@/lib/challenges";
 import { useCompanionWindowPreference } from "@/lib/companion-window";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -86,9 +82,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
-  const [roomsError, setRoomsError] = useState<{ message: string; retryable: boolean } | null>(
-    null,
-  );
+  const [roomsError, setRoomsError] = useState<unknown>(null);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -194,14 +188,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setRooms(roomRows);
       setChallenges(challengeRows);
     } catch (err) {
-      setRoomsError({
-        message: apiErrorText(err, t, t("couldNotLoadQueueSetup")),
-        retryable: !(err instanceof ApiError) || err.status === 429 || err.status >= 500,
-      });
+      setRoomsError(err);
     } finally {
       setRoomsLoading(false);
     }
-  }, [api, canUse, canListChallenges, t]);
+  }, [api, canUse, canListChallenges]);
 
   useEffect(() => {
     void loadRooms();
@@ -211,7 +202,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   // emits, and reading them here would double the requests.
   const refreshRoomView = useCallback(() => {
     if (activeRoomId) invalidateServerState([cacheScope, "room-view", activeRoomId]);
-    roomView.refetch();
+    void roomView.refetch();
   }, [activeRoomId, cacheScope, roomView]);
 
   // No queue event covers a timing change, which affects pace.
@@ -222,9 +213,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     }
     if (effectiveChallengeId)
       invalidateServerState([cacheScope, "challenge-progress", effectiveChallengeId]);
-    roomView.refetch();
-    pace.refetch();
-    progress.refetch();
+    void roomView.refetch();
+    void pace.refetch();
+    void progress.refetch();
   }, [activeRoomId, cacheScope, effectiveChallengeId, roomView, pace, progress]);
 
   const onLocalChange = useEffectEvent(() => refreshLive());
@@ -236,10 +227,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       setActionError(null);
       try {
         await action();
-        toast.success(success, {
-          compactTitle: t("judging"),
-          ...(undo && { duration: 6_000, action: { label: t("undo"), onClick: undo } }),
-        });
+        toast.success(success, { compactTitle: t("judging"), undo });
         refreshRoomView();
       } catch (err) {
         showQueueError(t, err, t("queueActionFailed"));
@@ -404,12 +392,12 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const queueCount = view?.next.length ?? 0;
   const stage = !view ? null : active ? (
     focusing && formEntry ? (
-      <div className="grid min-h-0 gap-(--page-section-gap) xl:h-full xl:grid-cols-2">
-        <div className="min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
+      <div className="grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-full xl:grid-cols-2">
+        <div className="relative min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
         <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
       </div>
     ) : (
-      <div className="space-y-(--page-section-gap)">
+      <div className="space-y-(--space-within-section)">
         {projectPanel}
         {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
       </div>
@@ -470,7 +458,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       <PageHeader
         title={t(demo ? "judgingDemoTitle" : "judging")}
         // Phones put the room under the title so a long name gets its own line.
-        titleState={isMobile ? undefined : roomSelect}
+        titleControl={isMobile ? undefined : roomSelect}
         nav={
           isMobile ? (
             <div className="flex min-w-0 items-center justify-between gap-2">
@@ -494,21 +482,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       )}
 
       {actionError && (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-start justify-between gap-3">
-            <span>{actionError}</span>
-            <IconButton
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              label={t("dismiss")}
-              onClick={() => setActionError(null)}
-              className="shrink-0"
-            >
-              <XIcon aria-hidden="true" />
-            </IconButton>
-          </AlertDescription>
-        </Alert>
+        <ContextualError message={actionError} onDismiss={() => setActionError(null)} />
       )}
 
       {roomsLoading || (activeRoomId !== null && roomView.loading && !roomsError) ? (
@@ -518,47 +492,40 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       ) : roomsError ? (
         <LoadFailure
           title={t("couldNotLoadQueueSetup")}
-          error={roomsError.message}
-          onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
+          error={roomsError}
+          onRetry={() => loadRooms()}
         />
       ) : !view ? (
         <EmptyState inline art="hand" title={t("noRoomSelected")} />
       ) : (
-        <>
-          <div
-            role="tablist"
-            aria-label={t("judging")}
-            className="flex h-10 gap-(--page-section-gap) border-b lg:hidden"
-          >
-            {(["queue", "stage"] as const).map((tab) => (
-              <PlainButton
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={mobileTab === tab}
-                onClick={() => setMobileTab(tab)}
-                className={cn(
-                  "-mb-px flex items-center gap-2 border-b-2 type-label",
-                  mobileTab === tab
-                    ? "border-foreground text-foreground"
-                    : "text-muted-foreground border-transparent",
-                )}
-              >
-                {tab === "stage" ? t("judgingTeamTab") : t("judgingQueue")}
-                {tab === "queue" && <CountChip>{queueCount}</CountChip>}
-              </PlainButton>
-            ))}
-          </div>
+        <Tabs
+          value={mobileTab}
+          onValueChange={(tab) => setMobileTab(tab as typeof mobileTab)}
+          className="contents"
+        >
+          <UnderlineNav
+            label={t("judging")}
+            className="lg:hidden"
+            value={mobileTab}
+            onValueChange={setMobileTab}
+            items={[
+              { value: "queue", label: t("judgingQueue"), count: queueCount },
+              { value: "stage", label: t("judgingTeamTab") },
+            ]}
+          />
           <div
             className={cn(
-              "grid min-h-0 gap-(--page-section-gap) xl:h-0 xl:flex-1",
+              "grid min-h-0 gap-x-(--column-gap) gap-y-(--space-within-section) xl:h-0 xl:flex-1",
               focusing ? "lg:grid-cols-1" : "lg:grid-cols-[22.5rem_minmax(0,1fr)]",
             )}
           >
             {!focusing && (
-              <div
+              <TabsContent
+                value="queue"
+                forceMount
+                tabIndex={-1}
                 className={cn(
-                  "min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
+                  "relative min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
                   mobileTab !== "queue" && "max-lg:hidden",
                 )}
               >
@@ -625,18 +592,21 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                   }
                   onOpenReview={selectReviewEntry}
                 />
-              </div>
+              </TabsContent>
             )}
-            <div
+            <TabsContent
+              value="stage"
+              forceMount
+              tabIndex={-1}
               className={cn(
-                "min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
+                "relative min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
                 mobileTab !== "stage" && "max-lg:hidden",
               )}
             >
               {stage}
-            </div>
+            </TabsContent>
           </div>
-        </>
+        </Tabs>
       )}
     </div>
   );

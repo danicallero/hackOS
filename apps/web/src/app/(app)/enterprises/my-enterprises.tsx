@@ -10,7 +10,6 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
-import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 
 /** H44, H73 */
@@ -25,12 +24,11 @@ export function MyEnterprises() {
 
   let body: React.ReactNode;
   if (!data && error) {
-    const _transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     body = (
       <LoadFailure
         title={t("couldNotLoadYourEnterprise")}
         error={error}
-        onRetry={() => void refetch()}
+        onRetry={() => refetch()}
       />
     );
   } else if (!data || sole) {
@@ -43,29 +41,27 @@ export function MyEnterprises() {
     body = <EmptyState art="shop" title={t("notInAnyEnterprise")} />;
   } else {
     body = (
-      <div className="max-w-(--page-width-reading)">
-        <RowList>
-          {data.map((enterprise) => (
-            <PageRow
-              key={enterprise.id}
-              href={`/enterprises/${enterprise.id}`}
-              leading={
-                <CompanyMark
-                  name={enterprise.name}
-                  logoUrl={enterprise.logo_url}
-                  logoNegativeUrl={enterprise.logo_negative_url}
-                />
-              }
-              title={enterprise.name}
-            />
-          ))}
-        </RowList>
-      </div>
+      <RowList>
+        {data.map((enterprise) => (
+          <PageRow
+            key={enterprise.id}
+            href={`/enterprises/${enterprise.id}`}
+            leading={
+              <CompanyMark
+                name={enterprise.name}
+                logoUrl={enterprise.logo_url}
+                logoNegativeUrl={enterprise.logo_negative_url}
+              />
+            }
+            title={enterprise.name}
+          />
+        ))}
+      </RowList>
     );
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("myEnterprises")}
         count={data && data.length > 1 ? data.length : undefined}

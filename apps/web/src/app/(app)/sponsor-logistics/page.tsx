@@ -71,7 +71,8 @@ function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) 
       <PageState
         title={t("couldNotLoadYourEnterprise")}
         description={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
-        onRetry={transient ? () => void refetch() : undefined}
+        error={error}
+        onRetry={transient ? () => refetch() : undefined}
       />
     );
   }

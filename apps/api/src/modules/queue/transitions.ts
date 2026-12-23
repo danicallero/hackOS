@@ -35,7 +35,7 @@ import {
   transitionEntry,
 } from "./internal.js";
 import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "./notify.js";
-import { placeEntry, placeEntryAtWaitingRank, type RequeuePosition } from "./ordering.js";
+import { placeEntry, placeEntryBehindHead, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
 import type { QueueEntryRow } from "./types.js";
@@ -130,8 +130,9 @@ async function roomMayCall(
 }
 
 /**
- * H34 ladder: priority, then fewer failed calls (never eliminated), then position. SKIP
- * LOCKED skips a candidate mid-transition elsewhere.
+ * H29, H38: in the order of the shown position (positions.ts), so a team is never passed by a
+ * higher number unless it cannot be called (H30). A no-show already lost its place when it was
+ * sent to the end (H34). SKIP LOCKED skips a candidate mid-transition elsewhere.
  *
  * H46 "call once": a repo already called, in a room or judged for another challenge of the
  * group is not a candidate.
@@ -158,7 +159,7 @@ async function selectCallCandidates(
              AND sib.id <> qe.id
              AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
         )
-      ORDER BY qe.priority DESC, qe.call_count ASC, qe.position ASC NULLS LAST, qe.id ASC
+      ORDER BY qe.position ASC NULLS LAST, qe.id ASC
       LIMIT 50
       FOR UPDATE SKIP LOCKED`,
     [challengeIds, fixtureMarker],
@@ -654,7 +655,7 @@ export async function requeue(
     // same team is not called straight back.
     const pos =
       position === "top"
-        ? await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, 2)
+        ? await placeEntryBehindHead(client, entry.challenge_id, entryId)
         : await placeEntry(client, entry.challenge_id, entryId, position);
     const res = await client.query(
       `UPDATE queue_entries

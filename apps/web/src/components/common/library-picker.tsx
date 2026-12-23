@@ -18,8 +18,6 @@ export function LibraryPicker({
   onBlur,
   disabled,
   id,
-  placeholder,
-  searchPlaceholder,
   ...aria
 }: {
   libraryId?: string;
@@ -28,11 +26,10 @@ export function LibraryPicker({
   onBlur?: () => void;
   disabled?: boolean;
   id?: string;
-  placeholder?: string;
-  searchPlaceholder?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
 }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
@@ -72,20 +69,21 @@ export function LibraryPicker({
         onChange={onChange}
         onBlur={onBlur}
         disabled={disabled || busy || !libraryId}
-        placeholder={placeholder}
-        searchPlaceholder={searchPlaceholder ?? placeholder}
         searchQuery={query}
         onSearchChange={setQuery}
         onCreateOption={libraryId ? (name) => void propose(name) : undefined}
         creating={busy}
         maxVisibleBadges={6}
       />
-      {(error || Boolean(catalogue.error)) && (
+      {error ? (
+        <ContextualError message={error} />
+      ) : catalogue.error ? (
         <ContextualError
-          message={error ?? apiErrorText(catalogue.error, t, t("couldNotLoadLibrary"))}
+          message={apiErrorText(catalogue.error, t, t("couldNotLoadLibrary"))}
+          error={catalogue.error}
           onRetry={catalogue.reload}
         />
-      )}
+      ) : null}
     </div>
   );
 }

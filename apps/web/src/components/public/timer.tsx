@@ -20,7 +20,7 @@ function formatted(ms: number | null, withDays = false) {
   const clock = [totalHours - days * 24, minutes, seconds % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  return days ? `${days} d ${clock}` : clock;
+  return days ? `${days}d ${clock}` : clock;
 }
 
 export function EventTimer({

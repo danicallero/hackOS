@@ -70,7 +70,7 @@ test("native draft autosaves, validates and submits at desktop and narrow widths
     .fill("Coffee roasting with machine learning.");
   await expect.poll(() => responses.summary).toBe("Coffee roasting with machine learning.");
   await page.getByRole("button", { name: "Submit project" }).click();
-  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+  await expect(page.getByText("Shipped", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -115,13 +115,15 @@ test("project name save failure stays dirty, retries and blank names are not sen
     route.fulfill({ json: { items: [], unreadCount: 0 } }),
   );
   await page.goto("/my-project/10");
-  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await page.getByRole("button", { name: "Name: Neural Beans" }).click();
+  const name = page.getByRole("textbox", { name: /^Name/ });
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
   await name.fill("   ");
-  await name.blur();
-  await expect(name).toHaveValue("Neural Beans");
+  await save.click();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
   expect(patches).toEqual([]);
   await name.fill("Neural Espresso");
-  await name.blur();
+  await save.click();
   await expect(page.getByText("Something went wrong on our side", { exact: false })).toBeVisible();
   await expect(name).toHaveValue("Neural Espresso");
   await mkdir("/tmp/hackos-1011-screenshots", { recursive: true });
@@ -129,8 +131,8 @@ test("project name save failure stays dirty, retries and blank names are not sen
     path: `/tmp/hackos-1011-screenshots/project-name-error-${info.project.name}.png`,
   });
   failing = false;
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByText("Something went wrong on our side", { exact: false })).toHaveCount(0);
+  await save.click();
+  await expect(page.getByRole("button", { name: "Name: Neural Espresso" })).toBeVisible();
   expect(patches).toEqual(["Neural Espresso", "Neural Espresso"]);
   await mkdir("/tmp/hackos-1011-screenshots", { recursive: true });
   await page.screenshot({

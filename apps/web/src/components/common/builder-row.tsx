@@ -4,19 +4,13 @@ import type { DragStartEvent, Modifier } from "@dnd-kit/core";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
-import { DotsThreeVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsThreeVertical";
+import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { flushSync } from "react-dom";
-import { DragHandle } from "@/components/common/drag-handle";
+import { DragHandle, LIFTED } from "@/components/common/drag-handle";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PlainButton } from "@/components/common/plain-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
@@ -70,7 +64,7 @@ export function BuilderList({ className, ...props }: React.ComponentProps<"div">
   return (
     <Surface
       padding="none"
-      className={cn("divide-border/60 @container divide-y", className)}
+      className={cn("divide-border @container divide-y overflow-clip", className)}
       {...props}
     />
   );
@@ -103,8 +97,8 @@ export function BuilderRow({
   return (
     <div
       className={cn(
-        "flex min-h-14 items-center gap-1 rounded-surface px-3",
-        open ? "bg-background sticky top-0 z-raised" : "hover:bg-muted/40",
+        "list-row flex min-h-14 items-center gap-1 px-(--inset-compact)",
+        open && "bg-background sticky top-0 z-raised",
       )}
     >
       {dragHandle}
@@ -119,12 +113,12 @@ export function BuilderRow({
           aria-label={`${t("edit")}: ${title}`}
           disabled={disabled}
           onClick={onToggle}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-control py-2 text-left"
+          className="row-target flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left"
         >
           <span className="shrink-0">{icon}</span>
           <span className="min-w-0">
             <span className="type-label block wrap-anywhere">{title}</span>
-            <span className="text-muted-foreground block text-xs">{meta}</span>
+            <span className="block type-meta">{meta}</span>
           </span>
         </PlainButton>
       )}
@@ -136,7 +130,7 @@ export function BuilderRow({
           label={t("collapseQuestion")}
           onClick={onToggle}
         >
-          <CaretUpIcon className="size-4" aria-hidden="true" />
+          <CaretUpIcon aria-hidden="true" />
         </IconButton>
       )}
     </div>
@@ -160,62 +154,50 @@ export function BuilderRowMenu({
   disabled?: boolean;
   onMove: (dir: -1 | 1) => void;
   onDuplicate?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   removeLabel?: string;
   children?: React.ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          variant="ghost"
-          label={`${t("moreOptions")}: ${name}`}
-          disabled={disabled}
-          className="text-muted-foreground"
-        >
-          <DotsThreeVerticalIcon className="size-4" aria-hidden="true" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {children && (
-          <>
-            {children}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
-          <ArrowUpIcon aria-hidden="true" />
-          {t("moveUp")}
+    <MoreMenu variant="ghost" label={t("rowActionsAria", { name })} disabled={disabled}>
+      {children && (
+        <>
+          {children}
+          <DropdownMenuSeparator />
+        </>
+      )}
+      <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
+        <ArrowUpIcon aria-hidden="true" />
+        {t("moveUp")}
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={index === count - 1} onSelect={() => onMove(1)}>
+        <ArrowDownIcon aria-hidden="true" />
+        {t("moveDown")}
+      </DropdownMenuItem>
+      {onDuplicate && (
+        <DropdownMenuItem onSelect={onDuplicate}>
+          <StackPlusIcon aria-hidden="true" />
+          {t("duplicateQuestion")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={index === count - 1} onSelect={() => onMove(1)}>
-          <ArrowDownIcon aria-hidden="true" />
-          {t("moveDown")}
-        </DropdownMenuItem>
-        {onDuplicate && (
-          <DropdownMenuItem onSelect={onDuplicate}>
-            <CopyIcon aria-hidden="true" />
-            {t("duplicateQuestion")}
+      )}
+      {onRemove && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+            <TrashIcon aria-hidden="true" />
+            {removeLabel ?? t("deleteQuestion")}
           </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-          <TrashIcon aria-hidden="true" />
-          {removeLabel ?? t("remove")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </>
+      )}
+    </MoreMenu>
   );
 }
 
 /** The dragged copy: the row itself, at its own size. */
 export function BuilderRowPreview(props: { icon: React.ReactNode; title: string; meta: string }) {
   return (
-    <div
-      inert
-      aria-hidden="true"
-      className="bg-card rounded-surface shadow-overlay outline-2 outline-primary h-full"
-    >
+    <div inert aria-hidden="true" className={cn("bg-card rounded-surface h-full", LIFTED)}>
       <BuilderRow {...props} dragHandle={<DragHandle label="" />} />
     </div>
   );

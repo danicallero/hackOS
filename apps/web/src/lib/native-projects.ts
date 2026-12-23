@@ -20,6 +20,7 @@ export interface NativeProject {
   githubUrl: string | null;
   demoUrl: string | null;
   submissionStatus: "draft" | "submitted";
+  submittedAt?: string | null;
   presentationTimingPreference: "no_preference" | "early" | "middle" | "late";
   responses: Record<string, unknown>;
   revision: number;
@@ -48,7 +49,6 @@ export interface NativeProject {
     mandatory: boolean;
     status?: string | null;
     position?: number | null;
-    etaMinutes?: number | null;
     assignedRoomName?: string | null;
     assignedRoomNameI18n?: I18nText | null;
   }[];

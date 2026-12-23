@@ -3,8 +3,8 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { createContext, useContext, useId } from "react";
-import { Button } from "@/components/ui/button";
+import { createContext, useContext, useId, useMemo } from "react";
+import { AlertAction } from "@/components/ui/alert";
 import {
   Command,
   CommandEmpty,
@@ -12,16 +12,18 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
-import { attachedList } from "@/components/ui/surface";
+import { selectChevron } from "@/components/ui/field-styles";
+import { FieldTrigger } from "@/components/ui/field-trigger";
+import { attachedList, floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const ComboboxAnchor = PopoverPrimitive.Anchor;
 export const ComboboxTrigger = PopoverPrimitive.Trigger;
 
-export interface ComboboxTriggerProps {
+interface ComboboxTriggerProps {
   ref: (node: HTMLElement | null) => void;
   id?: string;
   disabled?: boolean;
@@ -38,18 +40,24 @@ export interface ComboboxTriggerProps {
   "aria-required"?: React.AriaAttributes["aria-required"];
 }
 
-const OverlayContext = createContext(false);
+const ShellContext = createContext<{ inOverlay: boolean; current: string | null }>({
+  inOverlay: false,
+  current: null,
+});
 
 export function ComboboxItem({
-  selected,
+  value,
   children,
+  className,
   onPointerDown,
   ...props
-}: React.ComponentProps<typeof CommandItem> & { selected: boolean }) {
-  const inOverlay = useContext(OverlayContext);
+}: React.ComponentProps<typeof CommandItem> & { value: string }) {
+  const { inOverlay, current } = useContext(ShellContext);
   return (
     <CommandItem
       {...props}
+      value={value}
+      className={cn("pr-8", className)}
       // Inside a modal, a pointer selection must not move focus out of the combobox: Safari reads
       // that as an outside interaction and dismisses the list before cmdk emits the selection.
       onPointerDown={(event) => {
@@ -57,11 +65,8 @@ export function ComboboxItem({
         if (inOverlay) event.preventDefault();
       }}
     >
-      <CheckIcon
-        aria-hidden="true"
-        className={cn("size-4", selected ? "opacity-100" : "opacity-0")}
-      />
       {children}
+      {value === current && <CheckIcon aria-hidden="true" className="absolute right-2 size-4" />}
     </CommandItem>
   );
 }
@@ -72,6 +77,8 @@ export interface ComboboxShellProps {
   /** Also fires when the trigger loses focus while closed. */
   onBlur?: () => void;
   label: React.ReactNode | null;
+  /** `value` of the chosen `ComboboxItem`: it gets the check and the list opens on it. */
+  current: string | null;
   placeholder: string;
   adornment?: React.ReactNode;
   query?: string;
@@ -82,6 +89,8 @@ export interface ComboboxShellProps {
   loading?: boolean;
   loadingText?: string;
   error?: React.ReactNode;
+  /** The caught error, which decides whether Retry shows (R038). */
+  errorCause?: unknown;
   onRetry?: () => void;
   empty?: React.ReactNode;
   /** A custom trigger must spread the props it receives. */
@@ -108,6 +117,7 @@ export function ComboboxShell({
   onOpenChange,
   onBlur,
   label,
+  current,
   placeholder,
   adornment,
   query,
@@ -117,6 +127,7 @@ export function ComboboxShell({
   loading = false,
   loadingText,
   error,
+  errorCause,
   onRetry,
   empty,
   renderTrigger,
@@ -135,6 +146,14 @@ export function ComboboxShell({
   const { t } = useLocale();
   const { ref: anchorRef, portalProps } = useDialogPortal();
   const listboxId = useId();
+  const inOverlay = Boolean(portalProps.container);
+  const shell = useMemo(() => ({ inOverlay, current }), [inOverlay, current]);
+
+  // A search left from last time would hide the current option.
+  function changeOpen(next: boolean) {
+    if (next && !open && query) onQueryChange?.("");
+    onOpenChange(next);
+  }
 
   const triggerProps: ComboboxTriggerProps = {
     ref: anchorRef,
@@ -144,7 +163,7 @@ export function ComboboxShell({
     onKeyDown: (event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        onOpenChange(true);
+        changeOpen(true);
       }
     },
     onBlur: () => {
@@ -166,7 +185,7 @@ export function ComboboxShell({
     <PopoverPrimitive.Root
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);
+        changeOpen(next);
         if (!next) onBlur?.();
       }}
     >
@@ -174,12 +193,7 @@ export function ComboboxShell({
         renderTrigger(triggerProps)
       ) : (
         <PopoverPrimitive.Trigger asChild>
-          <Button
-            {...triggerProps}
-            type="button"
-            variant="outline"
-            className={cn(pickerTrigger, className)}
-          >
+          <FieldTrigger {...triggerProps} className={className}>
             <span
               className={cn("flex-1 truncate text-left", label == null && "text-muted-foreground")}
             >
@@ -193,22 +207,25 @@ export function ComboboxShell({
             ) : (
               caret
             )}
-          </Button>
+          </FieldTrigger>
         </PopoverPrimitive.Trigger>
       )}
       <PopoverPrimitive.Portal {...portalProps}>
         <PopoverPrimitive.Content
           align="start"
           sideOffset={attached ? 0 : 4}
-          collisionPadding={8}
+          collisionPadding={WINDOW_MARGIN}
           id={listboxId}
+          data-slot="combobox-content"
           className={cn(
-            "pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden",
+            floatingLayer,
+            "flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col",
             attached && [attachedList, "[--attached-head:var(--radix-popover-trigger-height)]"],
           )}
         >
-          <OverlayContext.Provider value={Boolean(portalProps.container)}>
+          <ShellContext.Provider value={shell}>
             <Command
+              current={current}
               shouldFilter={clientFilter}
               className={cn(
                 "min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0",
@@ -232,13 +249,11 @@ export function ComboboxShell({
                 ) : error ? (
                   <div
                     role="alert"
-                    className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
+                    className="flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
                   >
                     {error}
-                    {onRetry && (
-                      <Button type="button" variant="outline" onClick={onRetry}>
-                        {t("retry")}
-                      </Button>
+                    {onRetry && canRetry(errorCause) && (
+                      <AlertAction onClick={onRetry}>{t("retry")}</AlertAction>
                     )}
                   </div>
                 ) : empty ? (
@@ -247,7 +262,7 @@ export function ComboboxShell({
                 {children}
               </CommandList>
             </Command>
-          </OverlayContext.Provider>
+          </ShellContext.Provider>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

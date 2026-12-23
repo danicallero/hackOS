@@ -47,6 +47,7 @@
     "./event-time-store": "./src/event-time-store.ts",
     "./forms": "./src/forms.ts",
     "./help-desk": "./src/help-desk.ts",
+    "./queue-ladder": "./src/queue-ladder.ts",
     "./held-list": "./src/held-list.ts",
     "./mascot-art": "./src/mascot-art.ts",
     "./art-rotation": "./src/art-rotation.ts",

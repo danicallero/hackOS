@@ -9,7 +9,6 @@ import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
 import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -21,10 +20,9 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -34,7 +32,7 @@ import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { allowedViews, COMPANY_VIEWS, resolveView } from "@/lib/object-views";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan, useMe, useSessionContext } from "@/lib/session";
-import { toast } from "@/lib/toast";
+import { showErrorToast, toast } from "@/lib/toast";
 import { StandsView } from "../company-tags/stands-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
 import { CreateEnterpriseModal } from "./create-enterprise-modal";
@@ -102,13 +100,13 @@ function useLinkedCompany(): number | undefined {
 function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
-  const _isMobile = useIsMobile();
   // A failed background refetch keeps the list and selection (#1012).
   const {
     data,
     error,
     loading,
     stale,
+    staleError,
     refetch: load,
   } = useLiveQuery(
     (signal) => fetchListResource<{ enterprises: Enterprise[] }>(enterprisesResource, signal),
@@ -123,7 +121,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       : null;
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState<"show" | "hide" | null>(null);
   const [view, setView] = usePersistedState("enterprises-list:view", "table");
   const [query, setQuery] = usePersistedState("enterprises-list:query", "");
   const [kindFilter, setKindFilter] = usePersistedState("enterprises-list:kind", ALL);
@@ -182,7 +180,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       setReordering(true);
       try {
         await api.post("/api/enterprises/reorder", { ids, priority });
-        load();
+        void load();
       } catch (err) {
         toast.error(apiErrorText(err, t, t("couldNotReorder")), t("toastCompanyOrder"));
       } finally {
@@ -194,9 +192,25 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
 
   const setVisibility = useCallback(
     async (ids: number[], visible: boolean) => {
-      setBulkBusy(true);
+      setBulkBusy(visible ? "show" : "hide");
       try {
         await api.post("/api/enterprises/visibility", { ids, visible });
+        const target = visible ? "visible" : "hidden";
+        const selected = enterprises.filter((enterprise) => ids.includes(enterprise.id));
+        const changed = selected.filter((enterprise) => enterprise.visibility !== target);
+        // Either change clears a scheduled publication, which this call cannot give back.
+        const reversible =
+          changed.length > 0 && selected.every((enterprise) => !enterprise.available_from);
+        const restore = () =>
+          api
+            .post("/api/enterprises/visibility", {
+              ids: changed.map((enterprise) => enterprise.id),
+              visible: !visible,
+            })
+            .then(
+              () => load(),
+              (err) => showErrorToast(err, t("toastCompanyVisibility")),
+            );
         toast.success(
           visible
             ? ids.length === 1
@@ -205,9 +219,12 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             : ids.length === 1
               ? t("hidEnterpriseOne", { count: ids.length })
               : t("hidEnterpriseOther", { count: ids.length }),
-          { compactTitle: t("toastCompanyVisibility") },
+          {
+            compactTitle: t("toastCompanyVisibility"),
+            undo: reversible ? () => void restore() : undefined,
+          },
         );
-        load();
+        void load();
         return true;
       } catch (err) {
         toast.error(
@@ -216,10 +233,10 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         );
         return false;
       } finally {
-        setBulkBusy(false);
+        setBulkBusy(null);
       }
     },
-    [load, t],
+    [enterprises, load, t],
   );
   const bulkVisibility = async (visible: boolean) => {
     if (await setVisibility([...selectedIds].map(Number), visible)) setSelectedIds(new Set());
@@ -235,22 +252,21 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
 
   return (
     <PageLayout width="workspace">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
         count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
-          <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
-            <Link href="/sponsor-faq">
-              <QuestionIcon aria-hidden="true" />
-            </Link>
-          </IconButton>
+          <LinkButton variant="outline" href="/sponsor-faq">
+            <QuestionIcon aria-hidden="true" />
+            {t("companyFaqTitle")}
+          </LinkButton>
         }
         primaryAction={
           <Button onClick={openCreate}>
             <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newEnterprise")}
+            {t("createEnterprise")}
           </Button>
         }
       />
@@ -266,18 +282,18 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
                 <>
                   <Button
                     variant="outline"
-                    disabled={bulkBusy}
+                    disabled={bulkBusy !== null}
                     onClick={() => bulkVisibility(true)}
-                    loading={bulkBusy}
+                    loading={bulkBusy === "show"}
                   >
                     <EyeIcon aria-hidden="true" className="size-4" />
                     {t("makeVisible")}
                   </Button>
                   <Button
                     variant="outline"
-                    disabled={bulkBusy}
+                    disabled={bulkBusy !== null}
                     onClick={() => bulkVisibility(false)}
-                    loading={bulkBusy}
+                    loading={bulkBusy === "hide"}
                   >
                     <EyeSlashIcon aria-hidden="true" className="size-4" />
                     {t("hide")}
@@ -347,6 +363,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             />
           ) : (
             <DataTable
+              label={t("enterprises")}
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
               data={held.items}
@@ -384,7 +401,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         onOpenChange={setCreateOpen}
         onCreated={async (created) => {
           setCreateOpen(false);
-          load();
+          void load();
           router.push(`/enterprises/${created.id}`);
         }}
       />

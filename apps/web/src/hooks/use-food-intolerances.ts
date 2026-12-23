@@ -22,7 +22,7 @@ export function useFoodIntolerances(): {
   intolerances: Intolerance[];
   loading: boolean;
   error: unknown;
-  reload: () => void;
+  reload: () => Promise<{ error: unknown }>;
 } {
   const { data, loading, error, reload } = useServerResource(
     FOOD_INTOLERANCES_KEY,

@@ -6,10 +6,12 @@ import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { dialogIconButtonClass, Modal } from "@/components/common/modal";
-import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/common/modal";
 import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
+import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 
@@ -17,7 +19,7 @@ type CvState =
   | { status: "loading" }
   | { status: "ready"; url: string; filename: string }
   | { status: "missing" }
-  | { status: "error" };
+  | { status: "error"; cause: unknown };
 
 /**
  * The file name from a `content-disposition` header: the RFC 5987
@@ -52,7 +54,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
     const controller = new AbortController();
     let url: string | null = null;
     setState({ status: "loading" });
-    (async () => {
+    void (async () => {
       try {
         const res = await fetch(apiAssetUrl(path), {
           credentials: "include",
@@ -64,7 +66,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
           return;
         }
         if (!res.ok) {
-          setState({ status: "error" });
+          setState({ status: "error", cause: new ApiError(res.status, "cv_unavailable", "") });
           return;
         }
         const raw = await res.blob();
@@ -78,8 +80,8 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
           url,
           filename: dispositionFilename(res.headers.get("content-disposition")) ?? "CV.pdf",
         });
-      } catch {
-        if (!controller.signal.aborted) setState({ status: "error" });
+      } catch (cause) {
+        if (!controller.signal.aborted) setState({ status: "error", cause });
       }
     })();
     return () => {
@@ -130,7 +132,7 @@ export function CvViewer({
               <a
                 href={state.url}
                 download={state.filename}
-                className={dialogIconButtonClass}
+                className={overlayIconButtonClass}
                 aria-label={t("downloadCv")}
                 title={t("downloadCv")}
               >
@@ -151,7 +153,7 @@ export function CvViewer({
               href={apiAssetUrl(path)}
               target="_blank"
               rel="noreferrer"
-              className={dialogIconButtonClass}
+              className={overlayIconButtonClass}
               aria-label={t("openInNewTab")}
               title={t("openInNewTab")}
             >
@@ -167,7 +169,7 @@ export function CvViewer({
             role="status"
             aria-busy="true"
             aria-label={t("loading")}
-            className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-control border border-border/60 p-4 sm:p-8"
+            className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-frame border p-(--inset-surface) sm:p-(--inset-overlay)"
           >
             {/* One page outline, the shape the PDF will take. */}
             <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-control max-sm:h-auto max-sm:w-full max-sm:self-start" />
@@ -177,7 +179,7 @@ export function CvViewer({
             <iframe
               src={state.url}
               title={title}
-              className="min-h-0 w-full flex-1 rounded-control border border-border/60 bg-background"
+              className="min-h-0 w-full flex-1 rounded-frame border bg-background"
             />
           ) : (
             // Browsers without an inline PDF viewer (Chrome on Android) get the file itself.
@@ -186,12 +188,10 @@ export function CvViewer({
               title={state.filename}
               className="flex-1"
               action={
-                <Button asChild>
-                  <a href={state.url} download={state.filename}>
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("downloadCv")}
-                  </a>
-                </Button>
+                <LinkButton href={state.url} download={state.filename}>
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  {t("downloadCv")}
+                </LinkButton>
               }
             />
           )
@@ -205,7 +205,9 @@ export function CvViewer({
           <LoadFailure
             className="flex-1"
             title={t("couldNotLoadCv")}
+            error={state.cause}
             onRetry={() => setAttempt((value) => value + 1)}
+            retrying={false}
           />
         )}
       </div>

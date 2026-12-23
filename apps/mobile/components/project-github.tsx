@@ -8,7 +8,6 @@ import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
 import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
 import { projectMutation } from "@/lib/projects";
 import { colors } from "@/theme";
 
@@ -120,12 +119,7 @@ export function ProjectGithubLink({
           />
         </>
       )}
-      {error ? (
-        <RequestFeedback
-          error={error}
-          onRetry={isTransientError(error) ? () => void load() : undefined}
-        />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
     </OpenSection>
   );
 }
