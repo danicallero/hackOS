@@ -413,6 +413,15 @@ describe("campaign pieces out of reach (H54, #1420)", () => {
     }
   });
 
+  it("clears the author while the account is being removed, before its row goes", async () => {
+    const { withTransaction } = await import("../../src/db/pool.js");
+    const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
+    const { editor } = await editorWithPiece();
+    await withTransaction((client) => scrubRelationships(client, { id: editor } as never));
+    const { rows } = await pool.query("SELECT created_by FROM campaign_piece_versions");
+    expect(rows).toEqual([{ created_by: null }]);
+  });
+
   it("keeps a removed author's versions without their name and deletes a review account's", async () => {
     const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
     const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
