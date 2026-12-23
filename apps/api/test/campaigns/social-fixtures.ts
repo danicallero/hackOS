@@ -11,10 +11,11 @@ export function useFakeSocialProvider(): FakeSocialProvider {
   beforeEach(async () => {
     fake.reset();
     await invalidateSharedCache("social-channels");
-    const { apiUrl, apiKey, profileId } = fake.settings();
+    const { apiUrl, apiKey, profileId, webhookSecret } = fake.settings();
     config.ZERNIO_API_URL = apiUrl;
     config.ZERNIO_API_KEY = apiKey;
     config.ZERNIO_PROFILE_ID = profileId;
+    config.ZERNIO_WEBHOOK_SECRET = webhookSecret;
     config.WEB_URL = `http://${FAKE_PROFILE.name}`;
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     return () => logged.mockRestore();

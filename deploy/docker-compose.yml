@@ -117,8 +117,8 @@ x-github-env: &github-env
   GITHUB_APP_PRIVATE_KEY_PEM: "${GITHUB_APP_PRIVATE_KEY_PEM:-}"
   GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-}"
 
-# Social publishing (#1420). All optional; only the API reads the channels, so the
-# worker gets none until it publishes.
+# Social publishing (#1420). All optional; the API reads the channels and the
+# worker publishes, so both need the same values.
 x-social-env: &social-env
   ZERNIO_API_KEY: "${ZERNIO_API_KEY:-}"
   ZERNIO_PROFILE_ID: "${ZERNIO_PROFILE_ID:-}"
@@ -189,7 +189,7 @@ x-api-env: &api-env
   REVIEW_FIXTURE_DELETION_PIN: "${REVIEW_FIXTURE_DELETION_PIN:-}"
 
 x-worker-env: &worker-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *mail-env, *render-caller-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *social-env, *mail-env, *render-caller-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"

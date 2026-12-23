@@ -3052,6 +3052,7 @@
   "capabilityDescriptionCampaignsWrite": "Crear, editar y archivar campañas de comunicación",
   "capabilityDescriptionCampaignsRender": "Generar las imágenes y los vídeos de las piezas de campaña",
   "capabilityDescriptionCampaignsApprove": "Aprobar lo que una campaña envía o publica",
+  "capabilityDescriptionCampaignsSend": "Enviar los correos de una campaña a su audiencia y parar un envío",
   "capabilityDescriptionEventManage": "Editar la identidad y las franjas horarias del evento",
   "capabilityDescriptionVenueManage": "Editar la ubicación de la sede y las credenciales de Wi-Fi",
   "capabilityDescriptionWalletManage": "Editar los campos y etiquetas del pase de Apple Wallet",

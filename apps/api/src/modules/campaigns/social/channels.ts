@@ -67,11 +67,15 @@ function unavailable({ configuration, retryAfterSeconds }: ListFailure): Service
   return new ServiceUnavailableError(`${variable} ${PROBLEMS[problem]}`, { code, variable });
 }
 
-function configuredProvider(): SocialProvider {
+/** The 503 of an error of the provider, naming the variable when it is one. */
+export const socialUnavailable = (error: unknown) => unavailable(failureOf(error).failure);
+
+/** 503 naming the variable when this deployment cannot publish. */
+export function configuredProvider(): SocialProvider {
   try {
     return socialProvider();
   } catch (error) {
-    throw unavailable(failureOf(error).failure);
+    throw socialUnavailable(error);
   }
 }
 

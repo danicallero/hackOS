@@ -15,8 +15,10 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { AUTHOR_COLUMNS, type AuthorRow, joinAuthor, joinPerson, presentAuthor } from "./author.js";
+import { assertNotGoingOut } from "./delivery-errors.js";
 import { deliveryProblems, insertItems, readItems } from "./delivery-items.js";
 import { postToSave, readPost, savePost } from "./delivery-posts.js";
+import { readLastPublication } from "./publication-state.js";
 import { assertEditionOpen } from "./renders.js";
 import type {
   CreateDeliveryInput,
@@ -69,7 +71,7 @@ function present(row: DeliveryRow): CampaignDelivery {
 const notFound = () =>
   new NotFoundError("Delivery not found", { code: ERROR_REASONS.CAMPAIGN_DELIVERY_NOT_FOUND });
 
-async function findDelivery(
+export async function findDelivery(
   db: Queryable,
   { id: campaignId, deliveryId }: DeliveryParams,
   channels: ChannelsNow,
@@ -82,7 +84,13 @@ async function findDelivery(
   const delivery = present(rows[0]);
   const items = await readItems(db, delivery);
   const post = await readPost(db, delivery);
-  const content = { ...delivery, items, ...(post && { post }) };
+  const publication =
+    delivery.kind === "social" ? await readLastPublication(db, delivery.id) : undefined;
+  const content = {
+    ...{ ...delivery, items },
+    ...(post && { post }),
+    ...(publication !== undefined && { publication }),
+  };
   // A canceled delivery never goes out, so nothing can stop it.
   const problems =
     delivery.status === "canceled" ? [] : await deliveryProblems(db, content, channels);
@@ -90,7 +98,7 @@ async function findDelivery(
 }
 
 /** Outside the transaction, and only for a post that can still go out. */
-async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
+export async function channelsFor({ id, deliveryId }: DeliveryParams): Promise<ChannelsNow> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM campaign_deliveries
       WHERE event_key = current_edition() AND campaign_id = $1 AND id = $2
@@ -201,7 +209,7 @@ function assertNotCanceled({ status }: CampaignDelivery): void {
   }
 }
 
-function assertSeen({ revision }: CampaignDelivery, seen: number): void {
+export function assertSeen({ revision }: CampaignDelivery, seen: number): void {
   if (revision !== seen) {
     throw new ConflictError("The delivery changed since it was read", {
       code: ERROR_REASONS.CAMPAIGN_DELIVERY_CHANGED,
@@ -226,6 +234,8 @@ async function changeDelivery(
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
     const before = await findDelivery(client, params, channels);
+    // What is about to go out, or did, has to stay as it was approved.
+    assertNotGoingOut(before);
     const done = await change(client, before);
     if (!done) return before;
     const after = await findDelivery(client, params, channels);

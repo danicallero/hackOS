@@ -226,7 +226,7 @@ La integración con GitHub es opcional: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`,
 La publicación en redes sociales (#1420) es opcional: `ZERNIO_API_KEY` y
 `ZERNIO_PROFILE_ID` van juntas, y `ZERNIO_WEBHOOK_SECRET` necesita las dos. La
 clave y el secreto del webhook son secretos (en staging van en
-`hackos.secrets`) y solo los recibe `api`. Cada entorno usa su propio perfil de
+`hackos.secrets`) y los reciben `api` y `worker`, que es quien publica. Cada entorno usa su propio perfil de
 Zernio, llamado exactamente como su `WEB_DOMAIN`, y una clave limitada a ese
 perfil: con los valores de otro entorno, hackOS se niega a publicar. Ver
 [Social provider](../docs/campaigns/social-provider.md).

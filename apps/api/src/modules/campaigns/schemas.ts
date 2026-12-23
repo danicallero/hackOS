@@ -10,9 +10,11 @@ import {
   CAMPAIGN_NAME_MAX_LENGTH,
   CAMPAIGN_OBJECTIVE_MAX_LENGTH,
   CAMPAIGN_PLACEMENTS,
+  CAMPAIGN_PUBLICATION_RISKS,
   CAMPAIGN_RENDER_STATUSES,
   CAMPAIGN_STATUSES,
 } from "@hackos/shared/campaigns";
+import { isValidTimeZone } from "@hackos/shared/event-time";
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
@@ -213,3 +215,57 @@ export const updateDeliveryBody = z
 export type UpdateDeliveryInput = z.infer<typeof updateDeliveryBody>;
 
 export const approveDeliveryBody = z.object({ revision }).strict();
+
+/**
+ * An instant and never a local time, which can happen twice or not at all when the clocks change:
+ * whoever shows the clock decides that (`wallClockToInstant`). The zone is only to show it again.
+ */
+export const deliverySchedule = z
+  .object({
+    at: z.iso.datetime({ offset: true }),
+    timeZone: z
+      .string()
+      .max(64)
+      // Node also takes offsets such as `+02:00`, which do not follow the clocks.
+      .refine((value) => /^[A-Za-z]/.test(value) && isValidTimeZone(value), {
+        message: "Must be an IANA time zone",
+      }),
+  })
+  .strict();
+export type DeliveryScheduleInput = z.infer<typeof deliverySchedule>;
+
+export const publishDeliveryBody = z
+  .object({ revision, schedule: deliverySchedule.nullable().default(null) })
+  .strict();
+export type PublishDeliveryInput = z.infer<typeof publishDeliveryBody>;
+
+export const publicationParams = deliveryParams.extend({
+  publicationId: campaignParams.shape.id,
+});
+export type PublicationParams = z.infer<typeof publicationParams>;
+
+export const publicationListQuery = campaignListQuery.omit({ status: true });
+export type PublicationListQuery = z.infer<typeof publicationListQuery>;
+
+export const reschedulePublicationBody = z
+  .object({ schedule: deliverySchedule.nullable() })
+  .strict();
+
+export const resolvePublicationBody = z.discriminatedUnion("outcome", [
+  z
+    .object({
+      outcome: z.literal("published"),
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(500)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      outcome: z.literal("not_published"),
+      acceptedRisk: z.enum(CAMPAIGN_PUBLICATION_RISKS).optional(),
+    })
+    .strict(),
+]);
+export type ResolvePublicationInput = z.infer<typeof resolvePublicationBody>;

@@ -411,6 +411,9 @@ export async function scrubRelationships(
             approved_by = NULLIF(approved_by, $1) WHERE created_by = $1 OR approved_by = $1`,
     [userId],
   );
+  await client.query(`UPDATE campaign_publications SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
   await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

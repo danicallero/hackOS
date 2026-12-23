@@ -14,7 +14,7 @@ export const joinPerson = (alias: "author" | "approver", column: string) =>
   `LEFT JOIN users ${alias} ON ${alias}.id = ${column}
     AND ${alias}.account_state = 'active' AND ${alias}.anonymized_at IS NULL`;
 
-export const joinAuthor = (table: "v" | "a" | "r" | "d") =>
+export const joinAuthor = (table: "v" | "a" | "r" | "d" | "p") =>
   joinPerson("author", `${table}.created_by`);
 
 export function presentAuthor(row: AuthorRow): CampaignAuthor | null {

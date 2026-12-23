@@ -177,7 +177,10 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        ), delivery AS (
          INSERT INTO campaign_deliveries
            (campaign_id, kind, name, status, created_by, approved_by, approved_at)
-         SELECT id, 'social', 'd', 'approved', $1, $1, now() FROM campaign
+         SELECT id, 'social', 'd', 'approved', $1, $1, now() FROM campaign RETURNING id
+       ), publication AS (
+         INSERT INTO campaign_publications (event_key, delivery_id, revision, publish_at, created_by)
+         SELECT current_edition(), id, 1, now(), $1 FROM delivery
        )
        INSERT INTO campaign_renders
          (event_key, campaign_id, version_id, language, format, output, created_by)
@@ -308,6 +311,7 @@ describe("erasure walk across editions (H54)", () => {
       "campaign_assets",
       "campaign_renders",
       "campaign_deliveries",
+      "campaign_publications",
     ]) {
       expect(before, table).toContain(table);
     }

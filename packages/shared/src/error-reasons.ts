@@ -216,6 +216,29 @@ export const ERROR_REASONS = {
   SOCIAL_PROVIDER_REFUSED: "social_provider_refused",
   /** 503: the social provider is down, asks to wait or answered nonsense (#1420). */
   SOCIAL_PROVIDER_UNAVAILABLE: "social_provider_unavailable",
+  /** Why a post was not published, only in a publication's `error` (#1420). */
+  SOCIAL_CHANNEL_DISCONNECTED: "social_channel_disconnected",
+  SOCIAL_CONTENT_REJECTED: "social_content_rejected",
+  SOCIAL_PAYMENT_REQUIRED: "social_payment_required",
+  SOCIAL_RATE_LIMITED: "social_rate_limited",
+  /** 409: it has a schedule, which has to be canceled before anything else changes (#1420). */
+  CAMPAIGN_DELIVERY_SCHEDULED: "campaign_delivery_scheduled",
+  /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
+  CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
+  /** 400: a schedule for a time that is not in the future (#1420). */
+  CAMPAIGN_SCHEDULE_PAST: "campaign_schedule_past",
+  /** 404: no such publication of this delivery (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_FOUND: "campaign_publication_not_found",
+  /** 409: it started, ended or was canceled; `details.status` says which one (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_SCHEDULED: "campaign_publication_not_scheduled",
+  /** 409: a person decides only while it is `unknown`; `details.status` (#1420). */
+  CAMPAIGN_PUBLICATION_NOT_IN_DOUBT: "campaign_publication_not_in_doubt",
+  /** 409: publishing again may duplicate it, and `details.risk` was not accepted (#1420). */
+  CAMPAIGN_PUBLICATION_RISK: "campaign_publication_risk",
+  /** In a publication's `error`: nothing was sent within the window after its time (#1420). */
+  CAMPAIGN_PUBLICATION_MISSED: "campaign_publication_missed",
+  /** In a publication's `error`: a person said that it was not published (#1420). */
+  CAMPAIGN_PUBLICATION_DECLARED_FAILED: "campaign_publication_declared_failed",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

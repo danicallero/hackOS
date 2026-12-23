@@ -24,6 +24,11 @@ export const canRender = {
   preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_RENDER), idempotencyGuard],
 };
 
+export const canSend = {
+  ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_SEND }),
+  preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_SEND), idempotencyGuard],
+};
+
 export const canWrite = {
   ...access({ kind: "capability", capability: CAPABILITIES.CAMPAIGNS_WRITE }),
   preHandler: [requireCapability(CAPABILITIES.CAMPAIGNS_WRITE), idempotencyGuard],

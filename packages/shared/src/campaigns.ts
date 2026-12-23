@@ -276,8 +276,92 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   items: CampaignDeliveryItem[];
   /** Only in a social delivery, once it has a channel. */
   post?: CampaignPost;
+  /** Only in a social delivery: its last attempt to publish. Null when there was none. */
+  publication?: CampaignPublication | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
+}
+
+/** When something goes out: an instant, and the zone whose clock the person was looking at. */
+export interface CampaignSchedule {
+  /** ISO 8601 in UTC. */
+  at: string;
+  /** IANA name, such as `Europe/Madrid`. */
+  timeZone: string;
+}
+
+/** docs/campaigns/social-provider.md § States. `accepted` is not published yet. */
+export const CAMPAIGN_PUBLICATION_STATUSES = [
+  "scheduled",
+  "publishing",
+  "accepted",
+  "published",
+  "failed",
+  "unknown",
+  "canceled",
+] as const;
+
+export type CampaignPublicationStatus = (typeof CAMPAIGN_PUBLICATION_STATUSES)[number];
+
+/** Later than this after its time, a post does not go out until a person says so. */
+export const CAMPAIGN_PUBLICATION_WINDOW_MINUTES = 15;
+
+/** What can happen to whoever publishes again a post that is in doubt. */
+export const CAMPAIGN_PUBLICATION_RISKS = [
+  /** The provider has it and can still publish it by itself. */
+  "held_by_provider",
+  /** Nobody knows if it got there: it may be out already. */
+  "may_be_published",
+] as const;
+
+export type CampaignPublicationRisk = (typeof CAMPAIGN_PUBLICATION_RISKS)[number];
+
+/** Exactly what was sent, kept even if the delivery changes after a failure. */
+export interface CampaignPublishedContent extends CampaignPost {
+  files: {
+    assetId: number;
+    sha256: string;
+    mimeType: string;
+    sizeBytes: number;
+    altText?: string;
+  }[];
+}
+
+/** One attempt to publish a delivery. A delivery never has two that may be out. */
+export interface CampaignPublication {
+  id: number;
+  deliveryId: number;
+  /** The approved revision it belongs to. */
+  revision: number;
+  status: CampaignPublicationStatus;
+  /** Null when it was asked to go out at once. */
+  schedule: CampaignSchedule | null;
+  /**
+   * A reason of `ERROR_REASONS`, with its `apiError_` copy: why it failed or was canceled, or
+   * what a scheduled one is waiting for.
+   */
+  error: string | null;
+  /** The provider's own words about a failure. May quote the post. */
+  providerReason: string | null;
+  /** Only while it is `unknown`. */
+  risk: CampaignPublicationRisk | null;
+  /** The provider's id of the post. */
+  providerPostId: string | null;
+  url: string | null;
+  /** Null until it is sent for the first time. */
+  content: CampaignPublishedContent | null;
+  /** Who asked for it. Null once that account is removed (H54). */
+  author: CampaignAuthor | null;
+  createdAt: string;
+  /** When hackOS last called the provider with it. */
+  sentAt: string | null;
+  /** When hackOS learned how it ended. */
+  finishedAt: string | null;
+}
+
+export interface CampaignPublicationPage {
+  items: CampaignPublication[];
+  total: number;
 }
 
 /** Why a version cannot be rendered in a language (`details.problems`). */

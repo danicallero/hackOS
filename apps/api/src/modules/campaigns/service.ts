@@ -5,6 +5,7 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { cancelScheduled } from "./publication-state.js";
 import { announceRenders, cancelPendingRenders } from "./render-state.js";
 import type { CampaignListQuery, CreateCampaignInput, UpdateCampaignInput } from "./schemas.js";
 
@@ -155,6 +156,7 @@ export async function setCampaignStatus(
     if (status === "archived") {
       const reason = ERROR_REASONS.CAMPAIGN_ARCHIVED;
       canceled = await cancelPendingRenders(client, { campaignId: id }, reason);
+      await cancelScheduled(client, { campaignId: id }, { actorId, reason });
     }
     const campaign = await saveCampaign(client, { ...before, status });
     await audit(client, {

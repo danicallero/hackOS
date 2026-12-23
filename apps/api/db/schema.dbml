@@ -554,6 +554,29 @@ Table campaign_pieces {
   }
 }
 
+Table campaign_publications {
+  attempt_key uuid [unique, not null, default: `gen_random_uuid()`]
+  called_at "timestamp with time zone"
+  content jsonb
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  delivery_id integer [not null]
+  due_at "timestamp with time zone" [default: `now()`]
+  error text
+  event_key text [not null, default: `current_edition()`]
+  finished_at "timestamp with time zone"
+  id integer [pk, increment, not null]
+  lease_token uuid
+  provider_post_id text
+  provider_reason text
+  publish_at "timestamp with time zone" [not null]
+  revision integer [not null]
+  status text [not null, default: `'scheduled'::text`]
+  time_zone text
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  url text
+}
+
 Table campaign_renders {
   asset_id integer [unique]
   attempts smallint [not null, default: `0`]
@@ -2200,6 +2223,9 @@ Ref: campaign_piece_versions.piece_id > campaign_pieces.id
 Ref: campaign_piece_versions.template_id > campaign_pieces.template_id
 Ref: campaign_pieces.campaign_id > campaigns.id
 Ref: campaign_pieces.event_key > editions.event_key
+Ref: campaign_publications.created_by > users.id
+Ref: campaign_publications.delivery_id > campaign_deliveries.id
+Ref: campaign_publications.event_key > editions.event_key
 Ref: campaign_renders.asset_id > campaign_assets.id
 Ref: campaign_renders.campaign_id > campaigns.id
 Ref: campaign_renders.created_by > users.id
