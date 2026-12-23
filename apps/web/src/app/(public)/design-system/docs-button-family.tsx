@@ -227,6 +227,12 @@ const DESTINATION_PROPS: readonly PropRow[] = [
   { ...booleanProp("newTab", "dsPropLinkButtonNewTab"), fixed: true },
   { ...booleanProp("reload", "dsPropLinkButtonReload"), fixed: true },
 ];
+export const FLUSH_PROP: PropRow = {
+  name: "flush",
+  type: '"start" | "end"',
+  description: "dsPropButtonFlush",
+  fixed: true,
+};
 const sizeProp = (values: readonly string[], initial: string): PropRow => ({
   name: "size",
   type: union(values),
@@ -270,6 +276,7 @@ export const LINK_BUTTON_DOC: ComponentDoc = {
   ],
   props: [
     ...DESTINATION_PROPS,
+    FLUSH_PROP,
     sizeProp(
       BUTTON_SIZES.filter((size) => !size.startsWith("icon")),
       "default",
@@ -335,6 +342,7 @@ export const LINK_ICON_BUTTON_DOC: ComponentDoc = {
       sample: "designSystemViewSettings",
     },
     ...DESTINATION_PROPS,
+    FLUSH_PROP,
     sizeProp(["icon", "icon-xs"], "icon"),
     ...LOOK_PROPS,
   ],

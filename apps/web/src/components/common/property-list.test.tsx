@@ -1,12 +1,20 @@
+import { fireEvent } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setEventTimeZone } from "@/lib/event-time";
 import { toast } from "@/lib/toast";
 import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
 import { setupReactRoot } from "@/test/react-root";
-import { Property, PropertyList, SelectProperty, TextProperty } from "./property-list";
+import {
+  DateProperty,
+  Property,
+  PropertyList,
+  SelectProperty,
+  TextProperty,
+} from "./property-list";
 
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 class StubResizeObserver {
@@ -180,6 +188,31 @@ describe("PropertyList (H55 T2)", () => {
     );
     await act(async () => user.keyboard("{Escape}"));
     expect(dom.container.querySelector("textarea")).toBeNull();
+  });
+
+  it("saves a date as the instant it is at the event, and undoes to the exact one", async () => {
+    setEventTimeZone("Europe/Madrid");
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await act(async () =>
+      dom.root.render(
+        <PropertyList title="Publication">
+          <DateProperty label="Publish" value="2026-07-20T07:30:00.000Z" onSave={onSave} />
+        </PropertyList>,
+      ),
+    );
+    await act(async () =>
+      user.click(dom.container.querySelector("button[aria-label^='Publish: ']")!),
+    );
+    const time = dom.container.querySelector<HTMLInputElement>('input[type="time"]')!;
+    expect(time.value).toBe("09:30");
+    await act(async () => fireEvent.input(time, { target: { value: "10:15" } }));
+    await act(async () => user.type(time, "{Enter}"));
+    expect(onSave).toHaveBeenLastCalledWith("2026-07-20T08:15:00.000Z");
+    const [, options] = vi.mocked(toast.success).mock.calls[0];
+    (options as { undo: () => void }).undo();
+    expect(onSave).toHaveBeenLastCalledWith("2026-07-20T07:30:00.000Z");
+    setEventTimeZone(null);
   });
 
   it("keeps one editor open per list", async () => {

@@ -384,8 +384,9 @@ export function ActivityRow({
           <div className="flex items-center gap-0.5">
             <IconButton
               variant="ghost"
+              flush="start"
               label={`${t("dragItemAria")}: ${item.title}`}
-              className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
+              className="button-static text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
               {...listeners}
             >
