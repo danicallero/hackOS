@@ -804,6 +804,10 @@ is seen when the group wraps. Which edge a group sits on is decided in
 `/design-system?view=button#position`. The button owns the pending spinner; the adjacent state text
 does not duplicate it. Autosave without a button keeps its own indicator.
 This is the shared action-bar anatomy, not a per-page choice.
+A bar that stays over the form is one button high on a phone (#1868). Where its
+texts do not fit beside the buttons, `DraftSubmitBar` and the judging form keep
+them for screen readers only, by the width of the bar (`@container`) and not of
+the window. `e2e/browser/phone-action-bars.spec.ts` checks it in the three languages.
 Nothing is shown until the first change, also when a saved draft is reopened: a
 "Saved" nobody caused reads as a claim about work not yet done. A real edit becomes
 unsaved; request start becomes saving; only a successful response becomes saved.

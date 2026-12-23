@@ -527,6 +527,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
       values: SAVE_STATES,
     },
     prop("showIcon", "boolean", "dsPropSaveStatusIcon", "true"),
+    prop("labelClassName", "string", "dsPropSaveStatusLabelClass"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
