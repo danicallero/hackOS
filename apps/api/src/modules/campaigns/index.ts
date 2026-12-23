@@ -7,6 +7,7 @@ import { scheduleCampaignPublications } from "./publication-worker.js";
 import { registerCampaignRenderRoutes } from "./render-routes.js";
 import { scheduleCampaignRenders } from "./render-worker.js";
 import { registerCampaignRoutes } from "./routes.js";
+import { registerSocialWebhook } from "./social-webhook.js";
 
 export async function registerCampaignsModule(app: FastifyInstance): Promise<void> {
   registerCampaignRoutes(app);
@@ -15,6 +16,7 @@ export async function registerCampaignsModule(app: FastifyInstance): Promise<voi
   registerCampaignRenderRoutes(app);
   registerCampaignDeliveryRoutes(app);
   registerCampaignPublicationRoutes(app);
+  await registerSocialWebhook(app);
   await scheduleCampaignRenders();
   await scheduleCampaignPublications();
 }
