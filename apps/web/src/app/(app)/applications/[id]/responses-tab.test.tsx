@@ -1,4 +1,4 @@
-import { act, useEffect, useState } from "react";
+import { act, type ComponentProps, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,22 +31,29 @@ vi.mock("next/link", () => ({
 vi.mock("./use-catalogue-names", () => ({ useCatalogueNames: () => ({}) }));
 vi.mock("@/components/applications/review-modal", () => ({ ReviewModal: () => null }));
 vi.mock("@/components/applications/application-export-panel", () => ({
-  ApplicationExportPanel: () => null,
+  ApplicationExportPanel: ({ open }: { open: boolean }) => <i data-export-panel={open} />,
 }));
 vi.mock("@/components/common/data-table", () => ({
   DataTable: ({ data }: { data: { id: number }[] }) => <div data-testid="rows">{data.length}</div>,
 }));
 vi.mock("@/components/common/list-toolbar", () => ({
+  SelectionStatus: () => null,
+  useSelectionBarFocus: () => {},
   ListToolbar: ({
     search,
+    actions,
   }: {
+    actions?: React.ReactNode;
     search: { value: string; onValueChange: (value: string) => void; label: string };
   }) => (
-    <input
-      aria-label={search.label}
-      value={search.value}
-      onChange={(event) => search.onValueChange(event.target.value)}
-    />
+    <>
+      <input
+        aria-label={search.label}
+        value={search.value}
+        onChange={(event) => search.onValueChange(event.target.value)}
+      />
+      {actions}
+    </>
   ),
 }));
 vi.mock("@/hooks/use-live-query", () => ({
@@ -83,12 +90,12 @@ const row = (id: number) => ({
   submitted_at: null,
 });
 
-function Harness() {
+function Harness({ template = [] }: Partial<ComponentProps<typeof ResponsesTab>>) {
   const shared = useSharedResponseFilters();
   return (
     <ResponsesTab
       id={7}
-      template={[]}
+      template={template}
       sections={[]}
       askShirtSize={false}
       askFoodIntolerances={false}
@@ -175,5 +182,31 @@ describe("ResponsesTab search (H13)", () => {
         .filter((path) => path.includes("/counts"))
         .at(-1),
     ).toContain("search=ana");
+  });
+});
+
+describe("ResponsesTab export (H13, H54)", () => {
+  const exportButtons = () =>
+    [...container.querySelectorAll("button")].filter(
+      (button) =>
+        button.textContent === "export" ||
+        button.getAttribute("aria-label") === "exportMenuFilesGroup",
+    );
+
+  it("opens the data panel in one press and offers no menu without file questions", async () => {
+    await act(async () => root.render(<Harness />));
+    await act(async () => undefined);
+    expect(exportButtons()).toHaveLength(1);
+    await act(async () => exportButtons()[0]?.click());
+    expect(container.querySelector("[data-export-panel=true]")).not.toBeNull();
+  });
+
+  it("keeps the file downloads behind the arrow", async () => {
+    const template = [
+      { key: "cv", kind: "file", label: { en: "CV" } },
+    ] as unknown as ComponentProps<typeof ResponsesTab>["template"];
+    await act(async () => root.render(<Harness template={template} />));
+    await act(async () => undefined);
+    expect(exportButtons()).toHaveLength(2);
   });
 });

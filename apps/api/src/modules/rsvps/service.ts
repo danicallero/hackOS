@@ -218,11 +218,16 @@ async function userLanguage(db: Queryable, userId: number): Promise<Language> {
   return rows[0]?.language ?? "en";
 }
 
-export async function getRsvps(db: Queryable, userId: number): Promise<RsvpItem[]> {
+/** `readerId` is whoever reads the names, when it is not the person asked. */
+export async function getRsvps(
+  db: Queryable,
+  userId: number,
+  readerId = userId,
+): Promise<RsvpItem[]> {
   const [eventKey, kind, language] = await Promise.all([
     currentEventKey(db),
     attendanceKind(db, userId),
-    userLanguage(db, userId),
+    userLanguage(db, readerId),
   ]);
   return (await offeredRsvps(db, userId, kind, eventKey, language)).map(toRsvpItem);
 }
@@ -418,7 +423,7 @@ export async function submitRsvps(
     await lockActiveUser(client, userId);
     const eventKey = await currentEventKey(client);
     const kind = await attendanceKind(client, userId);
-    const language = await userLanguage(client, userId);
+    const language = await userLanguage(client, actorId ?? userId);
     if (kind === "participant") await assertNoMealAnswers(client, answers);
 
     const before = await offeredRsvps(client, userId, kind, eventKey, language, {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 
 import { ApiError } from "@/lib/api";
-import { apiErrorText, retryAction } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { ContextualError } from "./contextual-error";
 import { LoadFailure } from "./load-failure";
 
@@ -37,23 +37,30 @@ const transient: [string, unknown][] = [
 ];
 
 const surfaces = {
-  ContextualError: (error: unknown, onRetry: () => void) => (
+  ContextualError: (error: unknown, onRetry: () => Promise<void>) => (
     <ContextualError message={apiErrorText(error, t, "failed")} error={error} onRetry={onRetry} />
   ),
-  LoadFailure: (error: unknown, onRetry: () => void) => (
+  LoadFailure: (error: unknown, onRetry: () => Promise<void>) => (
     <LoadFailure title="failed" error={error} onRetry={onRetry} />
   ),
 };
 
 describe.each(Object.entries(surfaces))("%s Retry (R038)", (_name, surface) => {
   it("states the reason of a refusal and offers no Retry", () => {
-    act(() => root.render(surface(refused, vi.fn())));
+    act(() =>
+      root.render(
+        surface(
+          refused,
+          vi.fn(async () => {}),
+        ),
+      ),
+    );
     expect(container.textContent).toContain(apiErrorText(refused, t, "failed"));
     expect(container.querySelector("button")).toBeNull();
   });
 
   it.each(transient)("offers Retry after a %s failure", (_kind, error) => {
-    const onRetry = vi.fn();
+    const onRetry = vi.fn(async () => {});
     act(() => root.render(surface(error, onRetry)));
     act(() => container.querySelector("button")?.click());
     expect(onRetry).toHaveBeenCalledOnce();
@@ -61,14 +68,8 @@ describe.each(Object.entries(surfaces))("%s Retry (R038)", (_name, surface) => {
 
   it("rejects a localized string next to Retry at compile time", () => {
     // @ts-expect-error a string cannot say whether retrying helps
-    act(() => root.render(<ContextualError message="x" error="reason" onRetry={() => {}} />));
+    act(() => root.render(<ContextualError message="x" error="reason" onRetry={async () => {}} />));
     // @ts-expect-error Retry needs the caught error
-    act(() => root.render(<LoadFailure title="x" onRetry={() => {}} />));
+    act(() => root.render(<LoadFailure title="x" onRetry={async () => {}} />));
   });
-});
-
-it("adds Retry to an error toast only when it can help (R038)", () => {
-  const onClick = vi.fn();
-  expect(retryAction(refused, t, onClick)).toBeUndefined();
-  expect(retryAction(new TypeError(), t, onClick)).toEqual({ label: "retry", onClick });
 });

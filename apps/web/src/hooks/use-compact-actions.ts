@@ -3,10 +3,11 @@ import { useLayoutEffect, useRef } from "react";
 const PHONE = "(width < 48rem)";
 
 /**
- * docs/ui-standard.md §2: on a phone the actions stay on the title's row. Labels become icons, the
+ * docs/ui-standard.md §2: on a phone, or in a column of any width with `everywhere`, the actions
+ * stay on the title's row. Labels become icons, the
  * secondary ones first; if that is not enough the actions take their own row, with their labels.
  */
-export function useCompactActions<T extends HTMLElement>() {
+export function useCompactActions<T extends HTMLElement>({ everywhere = false } = {}) {
   const ref = useRef<T>(null);
 
   useLayoutEffect(() => {
@@ -14,17 +15,22 @@ export function useCompactActions<T extends HTMLElement>() {
     const group = row?.querySelector<HTMLElement>("[data-slot=action-group]");
     if (!row || !group) return;
     const phone = window.matchMedia(PHONE);
-    const title = row.querySelector<HTMLElement>("h1, h2");
+    const applies = () => everywhere || phone.matches;
+    const heading = row.querySelector<HTMLElement>("h1, h2");
+    // Beside a status the heading is inline, and an inline box always measures 0.
+    const title = heading?.closest<HTMLElement>("[data-slot=title-line]") ?? heading;
     const buttons = () => [...group.querySelectorAll<HTMLElement>("[data-variant][data-size]")];
 
     const compact = (include: (button: HTMLElement) => boolean) => {
-      for (const button of buttons())
-        button.toggleAttribute(
-          "data-icon-only",
+      for (const button of buttons()) {
+        const named =
           button.firstChild instanceof SVGElement &&
-            button.childNodes.length > 1 &&
-            include(button),
-        );
+          button.childNodes.length > 1 &&
+          include(button);
+        if (named) button.title = button.textContent ?? "";
+        else if (button.hasAttribute("data-icon-only")) button.removeAttribute("title");
+        button.toggleAttribute("data-icon-only", named);
+      }
     };
     const oneRow = () => {
       const middles = buttons()
@@ -55,7 +61,8 @@ export function useCompactActions<T extends HTMLElement>() {
     const arrange = () => {
       row.removeAttribute("data-stacked");
       compact(() => false);
-      if (!phone.matches || fits(1)) return;
+      // A closed view has no width; opening it measures again.
+      if (!applies() || row.clientWidth === 0 || fits(1)) return;
       compact((button) => button.dataset.variant !== "default");
       if (fits(1)) return;
       compact(() => true);
@@ -69,7 +76,7 @@ export function useCompactActions<T extends HTMLElement>() {
       stop?.();
       stop = undefined;
       arrange();
-      if (!phone.matches) return;
+      if (!applies() || typeof ResizeObserver === "undefined") return;
       const resized = new ResizeObserver(arrange);
       resized.observe(row);
       const changed = new MutationObserver(arrange);

@@ -1,6 +1,9 @@
 "use client";
 
+import { CharacterCount, overLimit } from "@/components/common/character-count";
 import { EmptyState } from "@/components/common/empty-state";
+import { LANGS } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 
 // H48, H59
 
@@ -14,7 +17,6 @@ import {
   scheduleItemToTranslations,
   scheduleItemToForm as sharedScheduleItemToForm,
 } from "@hackos/shared/schedule-form";
-import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { GlobeIcon } from "@phosphor-icons/react/dist/csr/Globe";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
@@ -23,7 +25,6 @@ import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { NoteIcon } from "@phosphor-icons/react/dist/csr/Note";
 import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
-import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
@@ -34,8 +35,8 @@ import {
   ChoiceRow,
   Row,
   RowGroup,
+  RowLabel,
   SummaryRow,
-  SwitchRow,
 } from "@/components/common/form-rows";
 import { MarkdownField } from "@/components/common/markdown-field";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
@@ -77,7 +78,7 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
+import { useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
 import {
@@ -184,7 +185,7 @@ function mergeScheduleRefresh(
     }
   }
   merged.locationI18n = { ...next.locationI18n };
-  for (const language of LANGUAGES) {
+  for (const language of LANGS) {
     if (current.locationI18n[language] !== previous.locationI18n[language])
       merged.locationI18n[language] = current.locationI18n[language];
   }
@@ -197,7 +198,7 @@ export function mergeScheduleTranslationsRefresh(
   next: ScheduleTranslations,
 ): ScheduleTranslations {
   const merged: ScheduleTranslations = { ...next };
-  for (const language of LANGUAGES) {
+  for (const language of LANGS) {
     const currentLocale = current[language] ?? {};
     const previousLocale = previous[language] ?? {};
     const nextLocale = { ...(merged[language] ?? {}) };
@@ -212,6 +213,9 @@ export function mergeScheduleTranslationsRefresh(
   }
   return merged;
 }
+
+/** The API's limit. */
+const NOTES_MAX = 4000;
 
 type Section =
   | "description"
@@ -268,16 +272,16 @@ function TimeRow({
   return (
     <Row
       marker={timeline ? <TimelineMarker end={end} /> : <span className="w-6 shrink-0" />}
-      error={error}
       className="flex-wrap justify-between gap-y-1 py-2"
     >
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
+      <RowLabel id={id} label={label} error={error} required />
       <div className="w-full sm:w-80 [&_input[type=time]]:w-32 [&_input[type=time]]:flex-none">
         <DateTimeInput
           id={id}
           value={value}
+          aria-required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           onChange={onChange}
           className="border-0 bg-muted shadow-none"
         />
@@ -290,6 +294,7 @@ export function ScheduleFormModal({
   open,
   onOpenChange,
   title,
+  submitLabel,
   initial,
   initialTranslations,
   initialSpeakers = [],
@@ -301,6 +306,8 @@ export function ScheduleFormModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** Names the action when it is not saving an existing item. */
+  submitLabel?: string;
   initial: ScheduleInput;
   initialTranslations?: ScheduleTranslations;
   initialSpeakers?: ScheduleSpeaker[];
@@ -526,6 +533,8 @@ export function ScheduleFormModal({
           ? t("scheduleEndBeforeStart")
           : undefined,
     attendance: rsvpInvalid ? t("rsvpKindsRequired") : undefined,
+    // Its counter says it under the field.
+    notes: overLimit(values.notes ?? "", NOTES_MAX),
   };
   const shown = attempted ? errors : { title: undefined, time: undefined, attendance: undefined };
 
@@ -542,7 +551,9 @@ export function ScheduleFormModal({
               section: "attendance" as const,
               selector: '[id$="-audience"] input, [id$="-audience"]:not(fieldset)',
             }
-          : null;
+          : errors.notes
+            ? { section: "staff" as const, selector: "#schedule-notes" }
+            : null;
     setAttempted(Boolean(target));
     if (!target) return false;
     if (target.section) openSection(target.section);
@@ -674,7 +685,7 @@ export function ScheduleFormModal({
       hidden={section !== name}
       className="outline-none"
     >
-      <div className="space-y-(--page-section-gap)">{children}</div>
+      <div className="space-y-(--space-within-section)">{children}</div>
     </section>
   );
 
@@ -682,40 +693,35 @@ export function ScheduleFormModal({
     <SidePanelEditor
       size="wide"
       open={open}
+      pending={pending}
+      dirty={dirty}
       onOpenChange={(next) => void requestClose(next)}
       title={section ? sectionTitles[section] : title}
       icon={section ? SECTION_GLYPHS[section] : CalendarDotsIcon}
       back={section ? { onClick: closeSection, label: t("back") } : undefined}
       bodyRef={body}
-      openHeader
       onEscapeKeyDown={(event) => {
         if (!latest.current.section) return;
         event.preventDefault();
         closeSection();
       }}
+      cancel={!section}
       footer={
         section ? (
-          <Button className="w-full" onClick={closeSection}>
-            {t("confirm")}
-          </Button>
+          <Button onClick={closeSection}>{t("done")}</Button>
         ) : (
-          <>
-            <Button variant="outline" onClick={() => void requestClose(false)} disabled={pending}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton
-              variant={takeaway ? "destructive" : "default"}
-              pending={pending}
-              onClick={() => void submit()}
-            >
-              {t(takeaway ?? "save")}
-            </SubmitButton>
-          </>
+          <SubmitButton
+            variant={takeaway ? "warning" : "default"}
+            pending={pending}
+            onClick={() => void submit()}
+          >
+            {takeaway ? t(takeaway) : (submitLabel ?? t("saveChanges"))}
+          </SubmitButton>
         )
       }
     >
       <div hidden={section !== null}>
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <RowGroup>
             <div className="pr-2 pl-4">
               <div className="flex items-center gap-2">
@@ -723,6 +729,7 @@ export function ScheduleFormModal({
                   id="schedule-title"
                   rows={1}
                   aria-label={t("titleLabel")}
+                  aria-required
                   aria-invalid={Boolean(shown.title)}
                   aria-describedby={shown.title ? "schedule-title-error" : undefined}
                   value={content.title}
@@ -730,12 +737,16 @@ export function ScheduleFormModal({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.preventDefault();
                   }}
-                  placeholder={t("titleLabel")}
-                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-bold md:text-2xl`}
+                  placeholder={`${t("titleLabel")} *`}
+                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl`}
                 />
                 {content.languageMenu}
               </div>
-              {shown.title && <FieldError id="schedule-title-error">{shown.title}</FieldError>}
+              {shown.title && (
+                <FieldError id="schedule-title-error" className="-mt-4.5 mb-0">
+                  {shown.title}
+                </FieldError>
+              )}
             </div>
           </RowGroup>
 
@@ -758,15 +769,16 @@ export function ScheduleFormModal({
 
           <RowGroup>
             <Row icon={MapPinIcon}>
+              <Label htmlFor="schedule-location" className="shrink-0 font-normal">
+                {t("locationLabel")}
+              </Label>
               <Input
                 id="schedule-location"
-                aria-label={t("locationLabel")}
                 lang={writingLanguage}
                 maxLength={300}
                 value={content.location}
                 onChange={(e) => content.write("location", e.target.value)}
-                placeholder={t("locationLabel")}
-                className={BARE_FIELD}
+                className={cn(BARE_FIELD, "text-right")}
               />
             </Row>
             <SummaryRow
@@ -781,10 +793,11 @@ export function ScheduleFormModal({
 
           <RowGroup title={t("scheduleOptionsHeading")}>
             <Row icon={SparkleIcon} className="justify-between">
-              <Label htmlFor="schedule-type" className="font-normal">
+              <Label htmlFor="schedule-type" required className="font-normal">
                 {t("colType")}
               </Label>
               <Select
+                bare
                 value={values.type ?? "activity"}
                 onValueChange={(type) =>
                   setValues((v) => ({
@@ -794,7 +807,7 @@ export function ScheduleFormModal({
                   }))
                 }
               >
-                <SelectTrigger id="schedule-type" className={`${BARE_FIELD} text-muted-foreground`}>
+                <SelectTrigger id="schedule-type" aria-required className="text-muted-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -935,14 +948,15 @@ export function ScheduleFormModal({
             </fieldset>
           </RowGroup>
           <RowGroup>
-            <SwitchRow
+            <ChoiceRow
               id="live-activity-audience"
-              icon={BellRingingIcon}
+              type="checkbox"
               label={t("liveActivityAudienceLabel")}
               checked={values.liveActivityAudience === true}
-              onCheckedChange={(liveActivityAudience) =>
-                setValues((v) => ({ ...v, liveActivityAudience }))
-              }
+              onChange={(event) => {
+                const liveActivityAudience = event.target.checked;
+                setValues((v) => ({ ...v, liveActivityAudience }));
+              }}
             />
           </RowGroup>
         </>,
@@ -952,13 +966,16 @@ export function ScheduleFormModal({
         "attendance",
         <>
           <RowGroup>
-            <SwitchRow
+            <ChoiceRow
               id="requires-scan"
-              icon={ScanIcon}
+              type="checkbox"
               label={`${t("registrableByScanner")}${isMeal ? t("mealsAlwaysRegistrable") : ""}`}
               checked={isMeal || values.requiresScan === true}
               disabled={isMeal}
-              onCheckedChange={(requiresScan) => setValues((v) => ({ ...v, requiresScan }))}
+              onChange={(event) => {
+                const requiresScan = event.target.checked;
+                setValues((v) => ({ ...v, requiresScan }));
+              }}
             />
           </RowGroup>
           {scheduleId ? (
@@ -966,14 +983,14 @@ export function ScheduleFormModal({
           ) : (
             <>
               <RowGroup>
-                <SwitchRow
+                <ChoiceRow
                   id="schedule-rsvp-enabled"
-                  icon={UserCheckIcon}
+                  type="checkbox"
                   label={t("rsvpEnabled")}
                   checked={rsvpEnabled}
-                  onCheckedChange={(enabled) => {
-                    setRsvpEnabled(enabled);
-                    if (!enabled) setRsvpRoleIds([]);
+                  onChange={(event) => {
+                    setRsvpEnabled(event.target.checked);
+                    if (!event.target.checked) setRsvpRoleIds([]);
                   }}
                 />
                 {rsvpEnabled && (
@@ -1015,23 +1032,33 @@ export function ScheduleFormModal({
           <CoordinatorField coordinators={coordinators} />
           <RowGroup>
             <Row icon={QuestionIcon}>
+              <Label htmlFor="schedule-contact-note" className="shrink-0 font-normal">
+                {t("contactNoteLabel")}
+              </Label>
               <Input
                 id="schedule-contact-note"
-                aria-label={t("contactNoteLabel")}
+                maxLength={300}
                 value={values.contactNote ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, contactNote: e.target.value }))}
-                placeholder={t("contactNoteLabel")}
-                className={BARE_FIELD}
+                className={cn(BARE_FIELD, "text-right")}
               />
             </Row>
-            <Row icon={NoteIcon}>
+            <Row icon={NoteIcon} className="flex-col items-stretch gap-0 pt-4">
+              <Label htmlFor="schedule-notes" className="font-normal">
+                {t("internalNotesLabel")}
+              </Label>
               <Textarea
                 id="schedule-notes"
-                aria-label={t("internalNotesLabel")}
                 value={values.notes ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, notes: e.target.value }))}
-                placeholder={t("internalNotesLabel")}
-                className={`${BARE_FIELD} min-h-24 py-4`}
+                aria-invalid={errors.notes || undefined}
+                aria-describedby="schedule-notes-count"
+                className={`${BARE_FIELD} min-h-24 py-2`}
+              />
+              <CharacterCount
+                id="schedule-notes-count"
+                value={values.notes ?? ""}
+                max={NOTES_MAX}
               />
             </Row>
           </RowGroup>

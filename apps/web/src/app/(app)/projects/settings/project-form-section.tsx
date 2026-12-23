@@ -34,7 +34,7 @@ export function ProjectFormSection({ onDirtyChange }: { onDirtyChange: (dirty: b
   return (
     <QuestionsCard
       form={{ id: 1, name: t("projects"), ...definition }}
-      onSaved={async () => reload()}
+      onSaved={reload}
       onDirtyChange={onDirtyChange}
       saveDefinition={({ template, sections, library_deletions }) =>
         nativeProjects.saveDefinition({ template, sections, library_deletions })

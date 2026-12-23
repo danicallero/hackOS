@@ -66,9 +66,14 @@ async function openCompany(page: import("@playwright/test").Page, state: State) 
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
 }
 
-for (const state of ["ready", "error", "loading"] as const) {
-  test(`company headings share one rule while ${state} (H73)`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+for (const [state, width] of [
+  ["ready", 1440],
+  ["error", 1440],
+  ["loading", 1440],
+  ["ready", 1100],
+] as const) {
+  test(`company headings share one rule while ${state} at ${width}px (H73)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
     await openCompany(page, state);
     // Sections rise as they arrive (docs/ui-standard.md §5); measure the settled layout.
     await page.evaluate(() =>
@@ -90,5 +95,15 @@ for (const state of ["ready", "error", "loading"] as const) {
     );
     expect(rules[0]).toBeTruthy();
     expect(rules[1]).toEqual(rules[0]);
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll("main [data-page-section] + [data-page-section]")].map(
+        (section) =>
+          Math.round(
+            section.getBoundingClientRect().top -
+              (section.previousElementSibling as HTMLElement).getBoundingClientRect().bottom,
+          ),
+      ),
+    );
+    expect(new Set(gaps)).toEqual(new Set([24]));
   });
 }

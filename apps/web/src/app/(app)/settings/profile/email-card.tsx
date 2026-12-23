@@ -1,8 +1,6 @@
 "use client";
 
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -24,15 +22,9 @@ export function EmailRow() {
           </span>
         </p>
       </div>
-      {me.emailVerified ? (
-        <StatusBadge tone="success" icon={<SealCheckIcon aria-hidden="true" weight="fill" />}>
-          {t("verified")}
-        </StatusBadge>
-      ) : (
-        <StatusBadge tone="warning" icon={<WarningCircleIcon aria-hidden="true" weight="fill" />}>
-          {t("unverified")}
-        </StatusBadge>
-      )}
+      <StatusBadge tone={me.emailVerified ? "success" : "warning"}>
+        {t(me.emailVerified ? "verified" : "unverified")}
+      </StatusBadge>
     </li>
   );
 }

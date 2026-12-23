@@ -1,6 +1,7 @@
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { setTheme } from "./theme";
 
 // H8/H10
 test("users actions fit and mobile tags follow the column selection", async ({ page }) => {
@@ -71,7 +72,7 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await search.focus();
   await expect(search).toHaveCSS("border-color", "rgb(3, 8, 70)");
   await page.screenshot({ path: `artifacts/settings/focus-light-${test.info().project.name}.png` });
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await setTheme(page, "dark");
   await expect(search).toHaveCSS("border-color", "rgb(163, 213, 255)");
   await page.screenshot({ path: `artifacts/settings/focus-dark-${test.info().project.name}.png` });
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
@@ -87,7 +88,7 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await page.getByRole("menuitemcheckbox", { name: webEn.colShirt, exact: true }).click();
   await page.keyboard.press("Escape");
   if (test.info().project.name === "mobile-chromium") {
-    await expect(page.getByRole("navigation", { name: "Table pagination" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toHaveCount(0);
     const row = page.getByRole("link").filter({ hasText: "Alex Roster" });
     await expect(row).toContainText(webEn.colShirt);
     await expect(row).toContainText("M");

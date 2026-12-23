@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const COLORS = ["var(--primary)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
+const COLORS = ["var(--primary)", "var(--chart-2)", "var(--chart-3)", "var(--highlight)"];
 const PIECES = 36;
 const BURST_PIECES = 120;
 const GOLDEN_ANGLE = 2.4;

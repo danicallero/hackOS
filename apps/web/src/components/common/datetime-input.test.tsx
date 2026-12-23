@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { DateTimeInput } from "./datetime-input";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
-vi.mock("@/lib/event-time", () => ({ useEventZoneHint: () => "" }));
+vi.mock("@/lib/event-time", () => ({ useEventZoneHint: () => "UTC" }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
@@ -35,7 +35,8 @@ it("allows keyboard users to clear a date and associates both date and time with
     expect(clear.tabIndex).toBe(0);
     const time = host.querySelector('input[type="time"]');
     expect(time?.getAttribute("aria-invalid")).toBe("true");
-    expect(time?.getAttribute("aria-describedby")).toBe("start-error");
+    expect(time?.getAttribute("aria-describedby")).toBe("start-error start-zone");
+    expect(host.querySelector("#start-zone")?.textContent).toBe("UTC");
     clear.focus();
     await act(async () => userEvent.keyboard("{Enter}"));
     expect(change).toHaveBeenCalledWith("");

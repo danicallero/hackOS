@@ -50,9 +50,7 @@ export function DietaryFields({
             accessibilityLabel={t("accountDietaryNotes")}
             multiline
             onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-            placeholder={t("accountDietaryNotes")}
             keyboardAppearance={ink.scheme}
-            placeholderTextColor={ink.tertiaryLabel}
             style={{
               color: ink.label,
               fontSize: type.callout.fontSize,

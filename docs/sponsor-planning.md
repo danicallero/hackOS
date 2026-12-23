@@ -30,6 +30,13 @@ defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
   a placed activity go through the same schedule update as staff edits.
 - Releasing is required before a claimed slot stops being a slot. Deleting the
   item keeps the activity.
+- An activity without a slot is a draft: only its company and the organisation
+  read it. It reaches other companies (H71) and the public programme when it is
+  placed, and stops when its slot is released. It spends no claim.
+- A company has at most as many activities, drafts included, as slots it can
+  hold: its cap plus the slots staff gave it. Creating one past that answers 409
+  `sponsor_activity_limit`, for staff too, who can raise the cap or give a slot
+  in the same request. Lowering the cap or taking a slot away deletes nothing.
 - Each company may claim `sponsor_slot_settings.claim_limit` slots per edition
   (default 1), unless staff gave it its own cap in `enterprises.slot_claim_limit`,
   which replaces the edition limit for that company; null goes back to it. Lowering it keeps existing claims.
@@ -43,7 +50,10 @@ defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
   slot staff gave stays outside the cap. If the new slot is taken nothing
   changes, the old slot included.
 - `claimsLeft` in the slot list is the cap minus the company's own claims;
-  slots staff gave do not count.
+  slots staff gave do not count. `talksLeft` is how many more activities it may
+  create. A caller with `sponsors:manage` and
+  `schedule:manage` places a company's activity as staff: outside the cap, and
+  the slot does not count towards it.
 
 Transactions lock in the order company, slots by ascending id, activity.
 
@@ -57,7 +67,7 @@ Transactions lock in the order company, slots by ascending id, activity.
 | `POST /api/enterprises/:id/slots/:scheduleId/release` | same |
 | `GET`, `POST /api/enterprises/:id/activities` (optional `scheduleId`) | same |
 | `PATCH` (optional `scheduleId`), `DELETE /api/enterprises/:id/activities/:activityId` | same (no delete while placed) |
-| `GET /api/schedule/sponsor-slots` (every company's slots and activities) | `schedule:manage` or `sponsors:manage` |
+| `GET /api/schedule/sponsor-slots` (every company's slots and activities, and in `companies` those the caller may write for) | `schedule:manage` or `sponsors:manage` |
 | `GET`, `PUT /api/schedule/slot-settings` | `schedule:manage` |
 | `GET /api/schedule/slot-settings/enterprises`, `PUT …/enterprises/:id` (per-company cap, `null` clears) | `schedule:manage` |
 | `GET /api/schedule/:id/assignment-options`, `PUT /api/schedule/:id/assignment` | `schedule:manage` |
@@ -80,35 +90,46 @@ It covers only the company's part: slots, claims and activities. It is not the
 event programme; the reference items are the only other thing shown from it.
 
 For the organisation the same view is `SponsorProgramme`
-(`sponsor-programme.tsx`), with every company: the same hours and talks, each
+(`sponsor-programme.tsx`), with every company: the same talks and hours, each
 naming its company, including hours without a talk and talks without an hour.
-With `schedule:manage`, pressing an hour opens the item editor's own assignment
-fields. Taking the hour from a company names the consequence inline and the save
-button becomes **Release** or **Reassign**, in that dialog and in the item editor;
-`sponsors:manage` alone reads. Everything else about an item is edited in
-`/schedule`, linked from the header.
+What each person can do there:
+
+| Holds | Talks | Hours |
+|---|---|---|
+| `sponsors:manage` and `schedule:manage` | write every company's | assign any, outside the cap |
+| `sponsors:manage` | write every company's | within the company's cap, from the talk; the calendar is read-only |
+| `schedule:manage` | read | assign any |
+
+Pressing an hour with `schedule:manage` opens the item editor's own assignment
+fields: the company and which of its talks goes there. Taking the hour from a company names the consequence inline and the save
+button becomes **Release** or **Reassign**, in that dialog and in the item editor.
+Time, place and publication are edited in `/schedule`, which lists hours: a talk
+without one is only reachable from this view.
 
 The representative's screen never says "slot" or "activity": a company books an *hour* for its
-*talk*. There is one flow, hour first because hours are scarce and go to whoever
-books first: pick an hour, describe the talk, book. Both are one save.
+*talk*. The tab reads talk first, booking second, for companies and organisation alike:
 
-- **Your talk** (`sponsor-talks.tsx`), only once there is one: title, day, time,
-  place and speakers, with edit and cancel. It also holds what is half done, an
-  hour booked without a talk and a talk left without an hour, each with the
-  button that completes it.
-- **Hours** (`sponsor-hours.tsx`): one section per day with hours
-  running down (`calendar-day.tsx`). Hours at
+- **Talks** (`sponsor-talks.tsx`): title, day, time, place and speakers, with
+  edit in view and cancel booking or delete behind "⋯". **New talk** is the
+  page's main action, or the empty state's while there are none; once the company has as many
+  talks as it can book, the section says so instead. It also holds what is half done, an
+  hour booked without a talk and a talk without an hour.
+- **Book** (`sponsor-hours.tsx`): one section per day with hours
+  running down, at full height: the page scrolls, not the calendar (`TimeGrid`'s `whole`). Hours at
   the same time sit side by side, a lone one takes the whole width and height is
   duration. A free block says Book and what the hour is for (talk, workshop…)
-  and opens the panel; once the company has no bookings left free blocks are
+  and opens the panel for that hour. Its first field says which talk goes there:
+  one of the drafts, the oldest already chosen, or a new one. Without drafts the field is not shown. Once the company has no bookings left free blocks are
   plain and inert, and the section says no bookings are left.
   The company's own opens its talk; taken ones name the company (and its talk,
   while talks are shared) and references have no action. An hour without a
   place says so.
-- **One panel** (`sponsor-talk-panel.tsx`) books, completes and edits, under the
-  name of the company it books for. The hour
-  is a field of the talk, so moving it is an edit and never risks losing the
-  current one. "Book and fill in later" claims the hour alone. If another
-  company books it first, the panel keeps what was typed and asks for another
-  hour. Fields are limited to title, description, category and speakers; the
+- **One panel** (`sponsor-talk-panel.tsx`, opened by `useTalkEditor` in
+  `sponsor-talk-editor.tsx`) creates, books, completes and edits, for a
+  representative and for the organisation, which first picks the company. The hour
+  is an optional field of the talk: without one the talk is saved as a draft,
+  also when no hours exist or none is left, and moving it is an edit that never risks losing the
+  current one. From an hour, "Book and fill in later" claims it alone (H68). If another
+  company books it first, the panel keeps what was typed and the hour can be
+  chosen again. Fields are limited to title, description, category and speakers; the
   organisation reviews their translations on the [Translations](./translations.md) page.

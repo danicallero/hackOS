@@ -19,6 +19,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { toast } from "@/lib/toast";
 
 type FixtureAccount = {
@@ -112,7 +113,7 @@ function ReviewAccounts() {
       header: t("reviewFixturesScenario"),
       cell: (account) => (
         <div className="min-w-0">
-          <span className="block truncate font-medium">{account.fixtureKey}</span>
+          <span className="block truncate type-row-title">{account.fixtureKey}</span>
           <span {...ROW_META}>{fixtureKindLabel(account.kind, t)}</span>
         </div>
       ),
@@ -123,7 +124,7 @@ function ReviewAccounts() {
       className: "font-mono text-xs",
       cell: (account) =>
         account.email && (
-          <span className="block truncate" title={account.email}>
+          <span className="block truncate" {...titleWhenCut(account.email)}>
             {account.email}
           </span>
         ),
@@ -145,10 +146,10 @@ function ReviewAccounts() {
 
   return (
     <PageLayout width="workspace">
-      <div className="flex flex-col gap-(--page-section-gap)">
+      <div className="flex flex-col gap-(--space-within-section)">
         <PageHeader
           title={t("reviewFixturesTitle")}
-          context={<BackLink href="/users" label={t("peopleTab")} />}
+          context={<BackLink href="/users" label={t("users")} />}
           meta={
             status.data && status.data.generation > 0 ? (
               <KeyFacts>
@@ -179,6 +180,7 @@ function ReviewAccounts() {
           }
         />
         <DataTable
+          label={t("reviewFixturesTitle")}
           columns={columns}
           data={status.data?.accounts ?? []}
           getRowId={(account) => account.fixtureKey}

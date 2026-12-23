@@ -4,18 +4,20 @@
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
-import { Row, RowGroup } from "@/components/common/form-rows";
+import { i18nOverLimit } from "@/components/common/character-count";
+import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
   readOnboardingSettings,
@@ -33,6 +35,8 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   sponsor: "onboardingKindSponsor",
   staff: "onboardingKindStaff",
 };
+
+const WELCOME_MAX = 1000;
 
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -53,6 +57,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
 
   const dirty = form !== null && JSON.stringify(form) !== baseline;
   const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const { saveError, failSave, clearSaveError } = useSaveError(form);
 
   if (settings.error)
     return (
@@ -81,8 +86,13 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!form || !stored) return;
+    if (i18nOverLimit(form.welcomeMessage, WELCOME_MAX)) {
+      focusFirstInvalid(event.currentTarget as HTMLElement);
+      return;
+    }
     setPending(true);
     setSaveState("saving");
+    clearSaveError();
     try {
       await saveOnboardingSettings(toConfig(form, stored.config));
       const fresh = await readOnboardingSettings();
@@ -94,10 +104,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       toast.success(t("saved"), { compactTitle: t("onboardingSettingsTitle") });
     } catch (cause) {
       setSaveState("error");
-      toast.error(
-        apiErrorText(cause, t, t("couldNotSaveEventSettings")),
-        t("onboardingSettingsTitle"),
-      );
+      failSave(apiErrorText(cause, t, t("couldNotSaveEventSettings")));
     } finally {
       setPending(false);
     }
@@ -108,6 +115,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       onSubmit={save}
       pending={pending}
       dirty={dirty}
+      error={saveError}
       onDiscard={() => setForm(JSON.parse(baseline) as SettingsForm)}
     >
       {ONBOARDING_STEPS.map((step) => {
@@ -119,32 +127,30 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <Row className="flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3">
-                <ToggleField
-                  id={`${id}-enabled`}
-                  label={t("onboardingSettingEnabled")}
-                  checked={item.enabled}
-                  onChange={(enabled) => patchStep(step, { enabled })}
-                />
-                <ToggleField
-                  id={`${id}-required`}
-                  label={t("onboardingSettingRequired")}
-                  checked={item.required}
-                  disabled={!item.enabled || step === "networking" || optOut}
-                  onChange={(required) => patchStep(step, { required })}
-                />
-                <ToggleField
-                  id={`${id}-reask`}
-                  label={t("onboardingSettingReask")}
-                  checked={item.reaskOnChange}
-                  disabled={!item.enabled}
-                  onChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
-                />
-              </Row>
+              <SwitchRow
+                id={`${id}-enabled`}
+                label={t("onboardingSettingEnabled")}
+                checked={item.enabled}
+                onCheckedChange={(enabled) => patchStep(step, { enabled })}
+              />
+              <SwitchRow
+                id={`${id}-required`}
+                label={t("onboardingSettingRequired")}
+                checked={item.required}
+                disabled={!item.enabled || step === "networking" || optOut}
+                onCheckedChange={(required) => patchStep(step, { required })}
+              />
+              <SwitchRow
+                id={`${id}-reask`}
+                label={t("onboardingSettingReask")}
+                checked={item.reaskOnChange}
+                disabled={!item.enabled}
+                onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
+              />
               <Row>
                 <fieldset
                   disabled={!item.enabled}
-                  className="flex flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3"
+                  className="flex flex-wrap gap-x-(--space-within-section) gap-y-2 py-3"
                 >
                   <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
                     {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
@@ -176,7 +182,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                       id={`${id}-message`}
                       label={t("onboardingWelcomeMessage")}
                       textarea
-                      maxLength={1000}
+                      maxLength={WELCOME_MAX}
                       value={form.welcomeMessage}
                       onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
                     />
@@ -188,28 +194,5 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         );
       })}
     </ConfigForm>
-  );
-}
-
-function ToggleField({
-  id,
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
   );
 }
