@@ -1,7 +1,7 @@
-import Stack from "expo-router/stack";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeaderActions } from "@/components/header-actions";
 import {
   type RevealController,
   RevealOverlay,
@@ -32,13 +32,9 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
   // symbol and carries the word as its accessible name.
   if (useToolbarRevealButton()) {
     return (
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="wallet.pass"
-          accessibilityLabel={t("ticketLabel")}
-          onPress={wallet.show}
-        />
-      </Stack.Toolbar>
+      <HeaderActions
+        right={[{ icon: "wallet.pass", label: t("ticketLabel"), onPress: wallet.show }]}
+      />
     );
   }
   return (

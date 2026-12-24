@@ -23,6 +23,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: {}, Stack: {} }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => false }));
+jest.mock("@/components/header-actions", () => ({ HeaderActions: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 const mockAlert = jest.fn();
