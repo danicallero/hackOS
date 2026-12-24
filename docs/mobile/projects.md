@@ -171,7 +171,10 @@ sideways while the list rests at its top (the list does not bounce nor pull to r
 the queue is live over SSE). Closing lands on My Projects, which never left. There is no native
 bar: "My queue" is a fixed title on the circles' line at the left, the help and close circles
 trail (help, then close right-most), and the list scrolls under a soft `TopEdgeBlur` that has
-nothing under it at rest. Opening a project from a row closes the overlay first.
+nothing under it at rest. Beside a side column (H55) that line keeps its place at the top of the
+page, below the display's rounded corner (`useBarTop`): the button that opened it stands halfway
+down the column, so nothing in a titled overlay takes its height from it. Opening a project from
+a row closes the overlay first.
 
 #### Rows and states
 
