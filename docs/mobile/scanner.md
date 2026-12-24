@@ -55,6 +55,10 @@ torch (including supported iPads and the iPad app running on Mac) omit the
 non-functional torch action and place manual entry in its bottom-right slot,
 directly below the People action.
 
+A code typed or pasted by hand goes through `lib/typed-code.ts` on both platforms. Badges, hardware
+UIDs (with or without separators) and `STAND-` tags are sent in upper case, as the server stores
+them. Ticket codes and company tag links keep their case, because the server compares them exactly.
+
 ## QR scan gating
 
 `components/QrCamera.tsx`. Only `barcodeTypes: ["qr"]`
