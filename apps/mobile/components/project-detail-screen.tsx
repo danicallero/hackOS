@@ -8,7 +8,7 @@ import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import * as WebBrowser from "expo-web-browser";
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
@@ -33,6 +33,7 @@ import { QueuePlaceTile } from "@/components/queue-place";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
+import { TitleInput } from "@/components/title-input";
 import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { WinnerPlaques } from "@/components/winner-card";
@@ -714,6 +715,7 @@ export function ProjectEditor({
               style={{
                 alignItems: "center",
                 flexDirection: "row",
+                flexWrap: "wrap",
                 gap: space.md,
                 justifyContent: "space-between",
               }}
@@ -728,7 +730,7 @@ export function ProjectEditor({
           }
           field={
             <>
-              <TextInput
+              <TitleInput
                 accessibilityLabel={t("projectName")}
                 value={name}
                 onChangeText={(next) => {
@@ -745,7 +747,7 @@ export function ProjectEditor({
                 placeholderTextColor={colors.tertiaryLabel}
                 returnKeyType="done"
                 scrollEnabled={false}
-                style={[type.title, { color: colors.label, padding: 0 }]}
+                style={{ color: colors.label, padding: 0 }}
               />
               {nameMissing ? (
                 <Text

@@ -23,7 +23,7 @@ import { ProjectDetailScreen } from "@/components/project-detail-screen";
 import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
-import { WINNER_CARD_WIDTH, WinnerCard } from "@/components/winner-card";
+import { useWinnerCardWidth, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -320,6 +320,7 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
+  const winnerWidth = useWinnerCardWidth();
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
   const showDetailPane = twoPane && projects.length > 0;
@@ -393,7 +394,7 @@ export function ProjectGalleryScreen() {
             <View style={{ gap: space.sm }}>
               <SectionTitle>{t("galleryWinners")}</SectionTitle>
               <ImageStrip
-                tileWidth={WINNER_CARD_WIDTH}
+                tileWidth={winnerWidth}
                 gap={space.md}
                 inside={gutter - readable.content.paddingHorizontal}
               >

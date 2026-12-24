@@ -824,11 +824,12 @@ function QuietLine({
 }) {
   const ink = useInk();
   const color = tone ? toneTextColor(tone) : ink.secondaryLabel;
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
       <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
       <Text
-        numberOfLines={1}
+        numberOfLines={stacked ? undefined : 1}
         ellipsizeMode="tail"
         style={[type.subhead, { color, flex: 1, fontWeight: tone ? "600" : "400" }]}
       >
