@@ -15,7 +15,7 @@ import { useBarTitleOptions } from "@/lib/bar-title";
 import { useLocale } from "@/lib/i18n";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 
 export interface ListSearch {
   label: string;
@@ -75,18 +75,12 @@ export function ListScreenHeader({
             ...barTitle,
           }
         : fixedScrollHeaderOptions(title)),
-      headerSearchBarOptions: searchable
-        ? {
-            placeholder,
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers((text) => onSearch.current?.(text)),
-          }
-        : undefined,
+      headerSearchBarOptions:
+        placeholder === undefined
+          ? undefined
+          : headerSearchOptions(placeholder, (text) => onSearch.current?.(text)),
     });
-  }, [barTitle, glass, navigation, placeholder, pushed, searchable, title]);
+  }, [barTitle, glass, navigation, placeholder, pushed, title]);
 
   if (glass)
     return (

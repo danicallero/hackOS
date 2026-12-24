@@ -32,7 +32,7 @@ import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-even
 import { showFailure } from "@/lib/show-failure";
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useHeldList } from "@/lib/use-held-list";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -116,16 +116,7 @@ export function QueueOperationsScreen() {
           onSelect={selectRoomFilter}
         />
       ),
-      headerSearchBarOptions: {
-        placeholder: t("queueOpsSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        // Match the People directory: keep the inactive search control as a
-        // compact native button even when regular-width iPad has room.
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder"), setQuery),
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);
 

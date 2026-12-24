@@ -163,7 +163,7 @@ function RevealActions({
 
   return (
     <View style={{ width }}>
-      <RevealAction
+      <RevealCircle
         translation={translation}
         full={hasEdit ? full : undefined}
         rest={width}
@@ -176,7 +176,7 @@ function RevealActions({
         onPress={onDelete}
       />
       {onEdit && editLabel ? (
-        <RevealAction
+        <RevealCircle
           translation={translation}
           rest={width}
           slot={slot}
@@ -193,7 +193,7 @@ function RevealActions({
   );
 }
 
-function RevealAction({
+function RevealCircle({
   translation,
   full,
   rest,

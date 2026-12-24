@@ -1,7 +1,7 @@
 import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { ActionTile } from "@/components/project-ui";
+import { ActionTile } from "@/components/action-tile";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { clipboardModule } from "@/lib/clipboard";
 import { API_URL, EVENT_WEBSITE_URL } from "@/lib/env";

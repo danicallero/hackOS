@@ -5,10 +5,10 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
-import { EmptyState, Separator } from "@/components/native-ui";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { GlassSection, OptionRow, SwitchRow } from "@/components/schedule-form-parts";
+import { OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -302,7 +302,7 @@ export function NewHelpRequestScreen() {
           ) : (
             <>
               {hours.closed ? (
-                <GlassSection>
+                <Section>
                   <View
                     style={{
                       alignItems: "center",
@@ -321,9 +321,9 @@ export function NewHelpRequestScreen() {
                       {helpClosedText(hours.schedule, language, t)}
                     </Text>
                   </View>
-                </GlassSection>
+                </Section>
               ) : null}
-              <GlassSection>
+              <Section>
                 <FormField
                   label={t("helpDetails")}
                   value={description}
@@ -340,8 +340,8 @@ export function NewHelpRequestScreen() {
                   maxLength={120}
                   disabled={busy}
                 />
-              </GlassSection>
-              <GlassSection>
+              </Section>
+              <Section>
                 <OptionRow
                   icon="tag"
                   label={t("helpCategories")}
@@ -359,9 +359,9 @@ export function NewHelpRequestScreen() {
                   onPress={busy ? undefined : challengePicker.open}
                   value={challenge?.name ?? t("helpNoChallenge")}
                 />
-              </GlassSection>
+              </Section>
               <View style={{ gap: space.sm }}>
-                <GlassSection>
+                <Section>
                   <SwitchRow
                     icon="building.2"
                     label={t("helpPreferSponsor")}
@@ -369,7 +369,7 @@ export function NewHelpRequestScreen() {
                     disabled={busy || !challenge}
                     onChange={setPreferSponsor}
                   />
-                </GlassSection>
+                </Section>
                 <Text
                   style={{
                     ...type.footnote,

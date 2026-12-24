@@ -52,7 +52,7 @@ export function CompanyCelebration({
   if (inline) {
     return target ? (
       <View style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}>
-        <Celebration key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
+        <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       </View>
     ) : null;
   }
@@ -65,7 +65,7 @@ export function CompanyCelebration({
       onRequestClose={onDone}
     >
       {target ? (
-        <Celebration key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
+        <CompanyScene key={target.key} target={target} onDone={onDone} onCovered={onCovered} />
       ) : null}
     </Modal>
   );
@@ -78,7 +78,7 @@ function rgb(color: string | null): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function Celebration({
+function CompanyScene({
   target,
   onDone,
   onCovered,

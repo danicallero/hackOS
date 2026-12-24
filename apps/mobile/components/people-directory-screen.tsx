@@ -56,7 +56,7 @@ import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -310,14 +310,7 @@ export function PeopleDirectoryScreen({
         headerLargeTitle: true,
         // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
         unstable_headerRightItems: () => withBarGaps([filterBarItem]),
-        headerSearchBarOptions: {
-          placeholder: t("scannerPeopleSearchPlaceholder"),
-          autoCapitalize: "none",
-          hideWhenScrolling: true,
-          allowToolbarIntegration: false,
-          placement: "integratedButton",
-          ...searchBarTextHandlers(setQuery),
-        },
+        headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
         headerShadowVisible: false,
         headerTransparent: true,
         title: t("scannerPeople"),
@@ -333,16 +326,7 @@ export function PeopleDirectoryScreen({
     // the challenge page, so the native large title stays off.
     navigation.setOptions({
       ...transparentDetailHeaderOptions,
-      headerSearchBarOptions: {
-        placeholder: t("scannerPeopleSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        // iOS 26 otherwise expands this into a full field on regular-width
-        // iPads whenever UIKit decides there is enough trailing space.
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
       headerRight: undefined,
     });
   }, [backLabel, embedded, filterBarItem, glassAvailable, nativeHeader, navigation, t]);

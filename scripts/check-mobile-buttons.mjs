@@ -5,12 +5,6 @@ import { join, relative } from "node:path";
 import ts from "typescript";
 
 const root = new URL("../apps/mobile/", import.meta.url).pathname;
-const TILE = "a tile, its icon over its label";
-const allowed = {
-  "components/activity-actions.tsx": TILE,
-  "components/project-ui.tsx": TILE,
-  "components/help-desk/request-screen.tsx": TILE,
-};
 const PRESSABLE = /^(Animated)?Pressable(Feedback)?$/;
 const FILL =
   /backgroundColor:[^,}]*\bcolors\.(primaryAction|quietAction|accent|onBackdrop|onBackdropCard|destructive|destructiveFill|label)\b/;
@@ -46,25 +40,15 @@ function filledButtons(file) {
 }
 
 const failures = [];
-const used = new Set();
 for (const dir of ["app", "components"]) {
   for (const file of walk(join(root, dir))) {
     const name = relative(root, file);
-    const lines = filledButtons(file);
-    if (lines.length) used.add(name);
-    if (!(name in allowed)) failures.push(...lines.map((line) => `${name}:${line}`));
+    failures.push(...filledButtons(file).map((line) => `${name}:${line}`));
   }
 }
 if (failures.length) {
   console.error(
     `Filled button drawn by hand in apps/mobile; use ActionButton from components/native-ui.tsx:\n${failures.join("\n")}`,
-  );
-  process.exit(1);
-}
-const stale = Object.keys(allowed).filter((name) => !used.has(name));
-if (stale.length) {
-  console.error(
-    `No filled button left in these files; remove them from scripts/check-mobile-buttons.mjs:\n${stale.join("\n")}`,
   );
   process.exit(1);
 }

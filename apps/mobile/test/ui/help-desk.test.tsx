@@ -53,24 +53,7 @@ jest.mock("@/components/app-menu", () => ({
     </MockView>
   ),
 }));
-jest.mock("@/components/searchable-picker", () => ({
-  CheckRow: ({
-    label,
-    selected,
-    onPress,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-  }) => (
-    <MockPressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-    />
-  ),
-}));
+jest.mock("@/components/searchable-picker", () => ({}));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: (path: string | null) => ({
     data: path === null ? null : mockRequest,
@@ -375,7 +358,6 @@ jest.mock("@/components/form-card", () => ({
   ),
 }));
 jest.mock("@/components/schedule-form-parts", () => ({
-  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
   OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
     <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
   ),
@@ -402,6 +384,7 @@ jest.mock("@/components/schedule-form-parts", () => ({
 jest.mock("@/components/form-ink", () => ({
   BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
   InkContext: require("react").createContext({}),
+  useInk: () => ({}),
 }));
 
 beforeEach(() => {

@@ -56,7 +56,7 @@ import {
   TimelineRail,
 } from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
-import { SearchField } from "@/components/searchable-picker";
+import { SearchField } from "@/components/search-field";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { useSwipeRowActions } from "@/components/swipe-action-row";
@@ -96,7 +96,7 @@ import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
@@ -306,14 +306,7 @@ export default function ScheduleScreen() {
       // H47: activating integrated UIKit search crashes the iPad app on macOS.
       headerSearchBarOptions: inlineMacSearch
         ? undefined
-        : {
-            placeholder: t("scheduleSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers(setSearchQuery),
-          },
+        : headerSearchOptions(t("scheduleSearchPlaceholder"), setSearchQuery),
     });
   }, [navigation, t, glassAvailable, twoPane, inlineMacSearch, nativePane]);
 
@@ -630,14 +623,7 @@ export default function ScheduleScreen() {
             })),
           }),
         ]),
-      headerSearchBarOptions: {
-        placeholder: t("scheduleSearchPlaceholder"),
-        autoCapitalize: "none" as const,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearchQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scheduleSearchPlaceholder"), setSearchQuery),
     }),
     [scheduleFilter, t],
   );

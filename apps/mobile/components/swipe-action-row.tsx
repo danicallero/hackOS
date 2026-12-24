@@ -26,7 +26,7 @@ export interface SwipeAction {
 let openRow: SwipeableMethods | null = null;
 
 /** R043: nothing is drawn at rest, so a row without a fill never shows it through its text. */
-function RevealAction({
+function RevealStripe({
   translation,
   side,
   before = 0,
@@ -214,7 +214,7 @@ export function SwipeActionRow({
       renderLeftActions={
         leading
           ? (_, translation) => (
-              <RevealAction
+              <RevealStripe
                 translation={translation}
                 side="leading"
                 action={leading}
@@ -228,7 +228,7 @@ export function SwipeActionRow({
           ? (_, translation) => (
               <View style={{ flexDirection: "row" }}>
                 {trailed.map((action, index) => (
-                  <RevealAction
+                  <RevealStripe
                     key={action.name ?? action.label}
                     translation={translation}
                     side="trailing"
