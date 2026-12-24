@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Text, View } from "react-native";
-import { ActionButton } from "@/components/native-ui";
+import { AppState, Text, View } from "react-native";
+import { NfcReadCard } from "@/components/nfc-read-card";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -91,7 +91,6 @@ export function useStandTagLink(onLinked: (stand: LinkTarget, tag: StandTag) => 
   return { active, outcome, setOutcome, link, cancel };
 }
 
-/** Android has no system NFC sheet; this stands in for it while a read is open. */
 export function StandNfcModal({
   stand,
   onCancel,
@@ -101,56 +100,12 @@ export function StandNfcModal({
 }) {
   const { t } = useLocale();
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={stand !== null && Platform.OS === "android"}
-      onRequestClose={onCancel}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View
-          accessibilityViewIsModal
-          style={{
-            backgroundColor: colors.background,
-            borderRadius: radius.sheet,
-            padding: 24,
-            gap: 24,
-            alignItems: "center",
-          }}
-        >
-          <SymbolView accessible={false} name="wave.3.right" size={48} tintColor={colors.accent} />
-          <Text
-            accessibilityRole="header"
-            dynamicTypeRamp="title2"
-            style={{
-              color: colors.label,
-              fontSize: type.title2.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {stand?.name}
-          </Text>
-          <Text
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.body.fontSize,
-              textAlign: "center",
-            }}
-          >
-            {t("standsNfcPrompt")}
-          </Text>
-          <ActionButton label={t("cancel")} onPress={onCancel} style={{ alignSelf: "stretch" }} />
-        </View>
-      </View>
-    </Modal>
+    <NfcReadCard
+      visible={stand !== null}
+      title={stand?.name ?? ""}
+      message={t("standsNfcPrompt")}
+      onCancel={onCancel}
+    />
   );
 }
 
