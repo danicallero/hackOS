@@ -15,7 +15,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import {
   ScrollBarTitle,
@@ -56,7 +56,7 @@ import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -118,7 +118,6 @@ export function PeopleDirectoryScreen({
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [topIndex, setTopIndex] = useState(0);
   const {
     progress: titleProgress,
@@ -294,17 +293,15 @@ export function PeopleDirectoryScreen({
   const syncError = sync.autoRetryPaused ? sync.error : null;
 
   async function onRefresh() {
-    setRefreshing(true);
     try {
-      await sync.sync();
       // No local reload here: the sync hook attempts it, and a broken cache must not keep the
       // refresh spinning.
+      await sync.sync();
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error());
-    } finally {
-      setRefreshing(false);
     }
   }
+  const refreshControl = usePullRefresh(onRefresh);
 
   useLayoutEffect(() => {
     if (nativeHeader) {
@@ -313,14 +310,7 @@ export function PeopleDirectoryScreen({
         headerLargeTitle: true,
         // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
         unstable_headerRightItems: () => withBarGaps([filterBarItem]),
-        headerSearchBarOptions: {
-          placeholder: t("scannerPeopleSearchPlaceholder"),
-          autoCapitalize: "none",
-          hideWhenScrolling: true,
-          allowToolbarIntegration: false,
-          placement: "integratedButton",
-          ...searchBarTextHandlers(setQuery),
-        },
+        headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
         headerShadowVisible: false,
         headerTransparent: true,
         title: t("scannerPeople"),
@@ -336,16 +326,7 @@ export function PeopleDirectoryScreen({
     // the challenge page, so the native large title stays off.
     navigation.setOptions({
       ...transparentDetailHeaderOptions,
-      headerSearchBarOptions: {
-        placeholder: t("scannerPeopleSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        // iOS 26 otherwise expands this into a full field on regular-width
-        // iPads whenever UIKit decides there is enough trailing space.
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
       headerRight: undefined,
     });
   }, [backLabel, embedded, filterBarItem, glassAvailable, nativeHeader, navigation, t]);
@@ -545,9 +526,7 @@ export function PeopleDirectoryScreen({
       windowSize={7}
       // A clipped header cannot be measured, so the bar title would never take over from it.
       removeClippedSubviews={embedded || nativeHeader || !glassAvailable}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
       ListHeaderComponent={
         showInlineListTitle || (loadError && directory.length > 0) || syncError ? (
           <View style={{ gap: 16, paddingBottom: showInlineListTitle ? 16 : 0, paddingTop: 8 }}>

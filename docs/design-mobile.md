@@ -24,14 +24,16 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
+| The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
+| A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
-| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
+| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
-| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
+| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
@@ -143,7 +145,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
   `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
   `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
-  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. Any other line is
+  `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
@@ -153,7 +156,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the main one. In a list where every item asks for an answer, each item has its own `filled`.
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
-  fails on a filled button drawn by hand; its exceptions are swipe actions and tiles.
+  fails on a filled button drawn by hand; its exceptions are swipe actions.
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
   symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
   it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
@@ -163,6 +166,25 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   over. Without real glass (Android, older iOS) the `circle` feedback shrinks and lights the whole
   circle, and 4 pt around its edge count too. Biome rejects a `GlassView` import outside
   the short list in `biome.json`.
+- **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
+  itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
+  `expanded` a row that opens what is under it. `MenuRow` picks one value from a menu. `CheckRow`
+  (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
+  question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
+  a control by hand, or when two components share a name without being one component's platforms.
+- **One search (H55, R025).** On a page the search is the native header's, from
+  `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
+  A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.
+  Where there is no native one, `SearchField`: a 44 pt capsule with a magnifier and a clear button,
+  `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
+  `test/one-of-each.test.ts` fails on either one written by hand.
+- **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
+  title, inside `ActionTiles`: 68 pt, its icon over its label, one line that wraps at accessibility
+  sizes. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
+  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows, never a text of its own. `ExpandableText` clamps a long text
+  and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
+  two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
@@ -180,10 +202,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
-  list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
+  list cells, in the ink of the wash under it, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
-  swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
+  swaps the spring for a short fade and nothing shrinks, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
   with `colors.hover` and dims `opacity`/`scale` (`pointer.*` tokens); keyboard
   focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control and
@@ -194,7 +216,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
-  colors, `fontSize` or `borderRadius` literals beyond
+  or `rgba(` colors, `fontSize` or `borderRadius` literals, an `elevation`, or a `zIndex`
+  that is not a step of the ladder, beyond
   `scripts/mobile-token-baseline.json`. Migrating a file lowers its count; run
   `node scripts/check-mobile-tokens.mjs --update` to record it. Migrate a screen
   when you touch it. The font-size budget is zero (#1165); the guard checks
@@ -284,7 +307,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
   `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
   (including three-button ones), `AppSwitch`, `AppActivityIndicator`,
-  `AppRefreshControl`, `DateTimeField` (wheel sheet on Android) and never
+  `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme
   (`plugins/withAndroidAppleTheme.js`, needs a native rebuild).

@@ -1,34 +1,17 @@
 import { useFocusEffect } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  type RefreshControlProps,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Text, TextInput, View } from "react-native";
 import Reanimated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop } from "@/components/activity-hero";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { AuthField, AuthFieldGroup, AuthLink, useRejectionShake } from "@/components/auth-ui";
-import { DriftingSymbol } from "@/components/drifting-symbol";
-import { ErrorToast, type FormError } from "@/components/error-toast";
-import { dockClearance, FloatingDock } from "@/components/floating-dock";
-import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import type { FormError } from "@/components/error-toast";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
-import { useBackMenuTitle } from "@/components/navigation";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
-import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { WashPage } from "@/components/wash-page";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -37,7 +20,6 @@ import {
   clearAccountRemovalProgress,
   saveAccountRemovalProgress,
 } from "@/lib/removal-progress";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import {
   type AccountRemovalEligibility,
   anonymizeOwnAccount,
@@ -48,11 +30,9 @@ import {
 import { clearAccountData } from "@/lib/storage-usage";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors, ROW_MIN_HEIGHT, radius, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 const WASH = "destructive";
-/** The native bar's height: Back sits in it, over the wash. */
-const BAR_HEIGHT = 44;
+const SYMBOL = "person.crop.circle.badge.xmark";
 
 type AccountRemovalAction = AccountRemovalEligibility["action"];
 type AccountRemovalCredentialMode = "pin" | "password";
@@ -117,7 +97,6 @@ export default function DeleteAccountScreen() {
   const [codeFocused, setCodeFocused] = useState(false);
   const [removalPinChallenge, setRemovalPinChallenge] = useState<RemovalPinChallenge | null>(null);
   const [removalPinClock, setRemovalPinClock] = useState(() => Date.now());
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   const loadRemovalEligibility = useCallback(async () => {
     setRemovalLoading(true);
@@ -140,6 +119,7 @@ export default function DeleteAccountScreen() {
   useEffect(() => {
     void loadRemovalEligibility();
   }, [loadRemovalEligibility]);
+  const refreshControl = usePullRefresh(loadRemovalEligibility, colors.onBackdropSecondary);
 
   // No connection when this screen first loaded — keep checking instead of
   // leaving the user stuck behind a manual Retry tap.
@@ -165,17 +145,6 @@ export default function DeleteAccountScreen() {
     const interval = setInterval(() => setRemovalPinClock(Date.now()), 1_000);
     return () => clearInterval(interval);
   }, [removalPinChallenge]);
-
-  useEffect(() => {
-    const showEvent = process.env.EXPO_OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = process.env.EXPO_OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const showSubscription = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
-    const hideSubscription = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, []);
 
   const resendInSeconds = removalPinChallenge?.resendAvailableAt
     ? Math.max(0, Math.ceil((removalPinChallenge.resendAvailableAt - removalPinClock) / 1_000))
@@ -237,7 +206,7 @@ export default function DeleteAccountScreen() {
       setRemovalErrorKind("action");
       return;
     }
-    setRemovalError(cause instanceof Error ? cause : new Error(fallback));
+    setRemovalError(new Error(apiErrorText(cause, t, fallback)));
     setRemovalErrorKind("action");
   }
 
@@ -539,16 +508,15 @@ export default function DeleteAccountScreen() {
       : removalPinChallenge && !passwordMode
         ? t("accountDeleteCodeTitle")
         : t("accountDeleteConfirmTitle");
-  useBackMenuTitle(screenTitle);
   if (!me) {
     return (
-      <RemovalPage title={screenTitle} keyboardVisible={keyboardVisible} footer={null}>
+      <WashPage wash={WASH} symbol={SYMBOL} title={screenTitle}>
         {loading ? (
           <RequestFeedback loading />
         ) : (
           <RequestFeedback error={error} onRetry={() => void refetch()} />
         )}
-      </RemovalPage>
+      </WashPage>
     );
   }
 
@@ -583,7 +551,9 @@ export default function DeleteAccountScreen() {
   if (screen === "intro") {
     const eligibilityError = removalErrorKind === "load" ? removalError : null;
     return (
-      <RemovalPage
+      <WashPage
+        wash={WASH}
+        symbol={SYMBOL}
         title={screenTitle}
         lead={
           removalEligibility
@@ -596,15 +566,8 @@ export default function DeleteAccountScreen() {
         }
         error={toast}
         onDismissError={() => setToast(null)}
-        keyboardVisible={keyboardVisible}
-        refreshControl={
-          <AppRefreshControl
-            refreshing={removalLoading && removalEligibility !== null}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void loadRemovalEligibility()}
-          />
-        }
-        footer={
+        refreshControl={refreshControl}
+        dock={
           <ActionButton
             variant="filled"
             destructive
@@ -626,21 +589,20 @@ export default function DeleteAccountScreen() {
             onToggleRetained={() => setRetainedDataExpanded((expanded) => !expanded)}
           />
         ) : null}
-      </RemovalPage>
+      </WashPage>
     );
   }
 
   const hasChallenge = Boolean(removalPinChallenge);
   return (
-    <RemovalPage
+    <WashPage
+      wash={WASH}
       title={screenTitle}
       lead={verificationDescription}
-      keyboardVisible={keyboardVisible}
       error={toast}
       onDismissError={() => setToast(null)}
       testID="account-deletion-verification"
-      symbol={false}
-      footer={
+      dock={
         <ActionButton
           variant="filled"
           destructive
@@ -700,128 +662,7 @@ export default function DeleteAccountScreen() {
           />
         </View>
       ) : null}
-    </RemovalPage>
-  );
-}
-
-/** The action stays above the keyboard. */
-function RemovalPage({
-  error,
-  onDismissError,
-  title,
-  lead,
-  refreshControl,
-  footer,
-  keyboardVisible,
-  testID,
-  symbol = true,
-  children,
-}: {
-  /** Off over a field, which the symbol would sit behind. */
-  symbol?: boolean;
-  error?: FormError | null;
-  onDismissError?: () => void;
-  title: string;
-  lead?: string;
-  refreshControl?: ReactElement<RefreshControlProps>;
-  footer: ReactNode;
-  keyboardVisible: boolean;
-  testID?: string;
-  children: ReactNode;
-}) {
-  const readable = useParticipantLayout("form", true);
-  const insets = useSafeAreaInsets();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const nativeEdge = hasNativeScrollEdge();
-  const [underBar, setUnderBar] = useState(false);
-  const [footerHeight, setFooterHeight] = useState(0);
-  return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
-      <SideBleed>
-        <ActivityBackdrop dark type={WASH} vivid />
-      </SideBleed>
-      <InkContext.Provider value={BACKDROP_INK}>
-        <KeyboardAvoidingView
-          behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
-          style={{ flex: 1 }}
-        >
-          {/* The avoiding view pads for the keyboard, which absolute children ignore: this inner
-              view shrinks with it, so the action floating at its bottom rides above the keys. */}
-          <View style={{ flex: 1 }}>
-            <ScrollEdge enabled={nativeEdge} active={underBar}>
-              <ScrollView
-                testID={testID}
-                contentInsetAdjustmentBehavior="never"
-                keyboardShouldPersistTaps="handled"
-                onScroll={(event) => setUnderBar(event.nativeEvent.contentOffset.y > 0)}
-                scrollEventThrottle={16}
-                refreshControl={refreshControl}
-                contentContainerStyle={{
-                  ...readable.content,
-                  gap: space.xxl,
-                  // The action floats over the page, so the last line can scroll clear above it.
-                  paddingBottom: footer ? dockClearance(footerHeight) : insets.bottom + space.xl,
-                  paddingTop: insets.top + BAR_HEIGHT + space.sm,
-                }}
-              >
-                {symbol ? (
-                  <DriftingSymbol
-                    name="person.crop.circle.badge.xmark"
-                    top={insets.top + space.sm}
-                  />
-                ) : null}
-                <Text
-                  accessibilityRole="header"
-                  selectable
-                  dynamicTypeRamp="largeTitle"
-                  style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
-                >
-                  {title}
-                </Text>
-                {lead ? (
-                  <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
-                    {lead}
-                  </Text>
-                ) : null}
-                {children}
-              </ScrollView>
-            </ScrollEdge>
-            {footer ? (
-              <FloatingDock
-                wash={WASH}
-                height={footerHeight}
-                onHeight={setFooterHeight}
-                style={{
-                  ...readable.content,
-                  gap: space.md,
-                  paddingBottom: keyboardVisible
-                    ? space.sm
-                    : Math.max(insets.bottom, tabBarBottomInset) + space.sm,
-                  paddingTop: space.md,
-                }}
-              >
-                {footer}
-              </FloatingDock>
-            ) : null}
-          </View>
-        </KeyboardAvoidingView>
-      </InkContext.Provider>
-      {nativeEdge ? null : (
-        <TopEdgeBlur
-          dark
-          height={insets.top + BAR_HEIGHT + space.lg}
-          backdrop={<ActivityBackdrop dark type={WASH} vivid />}
-        />
-      )}
-      {error ? (
-        <ErrorToast
-          error={error}
-          onDismiss={onDismissError ?? (() => undefined)}
-          top={insets.top + BAR_HEIGHT + space.sm}
-        />
-      ) : null}
-    </View>
+    </WashPage>
   );
 }
 
@@ -883,19 +724,7 @@ function RemovalOutcome({
         {anonymize ? (
           <>
             <Separator />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityLabel={disclosure}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: retainedExpanded }}
-              onPress={onToggleRetained}
-            >
-              <InfoRow
-                label={disclosure}
-                value=""
-                accessoryIcon={retainedExpanded ? "chevron.up" : "chevron.down"}
-              />
-            </PressableFeedback>
+            <InfoRow label={disclosure} expanded={retainedExpanded} onPress={onToggleRetained} />
             {retainedExpanded
               ? retainedFields.map((field) => (
                   <View key={field}>

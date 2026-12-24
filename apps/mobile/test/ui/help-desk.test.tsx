@@ -4,6 +4,7 @@ import { Pressable as MockPressable, Text as MockText, View as MockView } from "
 import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import type { HelpRequest } from "@/lib/help-desk";
 import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
@@ -51,24 +52,7 @@ jest.mock("@/components/app-menu", () => ({
     </MockView>
   ),
 }));
-jest.mock("@/components/searchable-picker", () => ({
-  CheckRow: ({
-    label,
-    selected,
-    onPress,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-  }) => (
-    <MockPressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-    />
-  ),
-}));
+jest.mock("@/components/searchable-picker", () => ({}));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: (path: string | null) => ({
     data: path === null ? null : mockRequest,
@@ -373,7 +357,6 @@ jest.mock("@/components/form-card", () => ({
   ),
 }));
 jest.mock("@/components/schedule-form-parts", () => ({
-  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
   OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
     <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
   ),
@@ -400,6 +383,7 @@ jest.mock("@/components/schedule-form-parts", () => ({
 jest.mock("@/components/form-ink", () => ({
   BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
   InkContext: require("react").createContext({}),
+  useInk: () => ({}),
 }));
 
 beforeEach(() => {
@@ -462,7 +446,9 @@ it("refreshes after a competing claim and shows the localized conflict (H66)", a
   );
   await render(<HelpRequestScreen />);
   await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.helpOnWay));
-  await screen.findByText("Someone else has already claimed this request.");
+  await waitFor(() =>
+    expect(currentError()?.message).toBe("Someone else has already claimed this request."),
+  );
   expect(mockLoad).toHaveBeenCalled();
 });
 it("uses server-provided action permissions and displays team meeting instructions (H64)", async () => {

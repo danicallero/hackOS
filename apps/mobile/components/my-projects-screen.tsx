@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
 import { GlassIconButton } from "@/components/glass-icon-button";
@@ -112,15 +112,7 @@ export function MyProjectsScreen() {
     () => Promise.all([loadMine(), loadInvites(), loadQueue()]).then(() => undefined),
     [loadMine, loadInvites, loadQueue],
   );
-  const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [load]);
+  const refreshControl = usePullRefresh(load);
   const projects = mine.data?.projects ?? null;
   const canCreate = mine.data?.canCreate ?? false;
   const empty = projects?.length === 0 && !mine.error;
@@ -140,24 +132,36 @@ export function MyProjectsScreen() {
   const barTitle = useBarTitleOptions(t("projects"));
   const openInvites = useCallback(() => router.push("/queue/invites"), [router]);
   const openGallery = useCallback(() => router.push("/projects/gallery"), [router]);
+  const [creating, setCreating] = useState(false);
   const queueReveal = useReveal(t("projectQueue"));
   const openQueue = queueReveal.show;
   const queueHint = useCoachMark({
     name: "projects-queue",
     userId: me?.id,
     // The projects decide whether "+" stands beside the queue button.
-    enabled: !mine.loading && hasOpenQueueEntry(queue),
+    enabled: !mine.loading && !creating && hasOpenQueueEntry(queue),
     anchor: queueReveal.anchor,
     barItemLabel: t("projectQueue"),
   });
-  const { markSeen, rearm } = queueHint;
-  useFocusEffect(rearm);
+  const { markSeen, putAway, whileFocused } = queueHint;
+  useFocusEffect(whileFocused);
   // Opening My queue by any path means the hint did its job.
   useEffect(() => {
     if (queueReveal.open) markSeen();
   }, [queueReveal.open, markSeen]);
-  const [creating, setCreating] = useState(false);
-  const openNew = useCallback(() => setCreating(true), []);
+  // Pressing the tab again scrolls to the top without leaving the screen or touching its content.
+  useEffect(() => {
+    const stops: (() => void)[] = [];
+    for (let level = navigation; level; level = level.getParent())
+      stops.push(level.addListener("tabPress" as never, putAway));
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [navigation, putAway]);
+  const openNew = useCallback(() => {
+    putAway();
+    setCreating(true);
+  }, [putAway]);
   const closeNew = useCallback(() => setCreating(false), []);
   const created = useCallback(
     (id: number) => {
@@ -258,7 +262,7 @@ export function MyProjectsScreen() {
     return { subtitle, leading, status };
   }
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
       {androidHeader ? (
         <LegacyScreenHeader
           actions={
@@ -302,9 +306,7 @@ export function MyProjectsScreen() {
         {...trueTop.scrollProps}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
         contentContainerStyle={{
           gap: 24,
           paddingTop: space.sm,
@@ -394,7 +396,7 @@ export function MyProjectsScreen() {
       <CoachMark
         frame={queueHint.frame}
         text={t("coachProjectsQueue")}
-        onDismiss={queueHint.hide}
+        onDismiss={markSeen}
         onTargetPress={openQueue}
       />
       <QueueReveal

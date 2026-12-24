@@ -3,8 +3,9 @@ import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { washSurface } from "@/components/activity-hero";
+import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import type { MenuAction } from "@/components/app-menu";
+import { ExpandableText } from "@/components/expandable-text";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidHeaderButton } from "@/components/native-ui";
@@ -16,6 +17,7 @@ import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
 import { confirmDestructive, promptAlert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
 import {
   type HelpRequest,
@@ -26,11 +28,11 @@ import {
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { seedPeople, seedRequester } from "@/lib/profile-seed";
+import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { MarkdownText } from "./markdown-text";
 import { HelpPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
 import { HelpScrollContext } from "./surface";
@@ -48,7 +50,6 @@ export function HelpRequestScreen() {
   const request = result.data;
   // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
   const [busy, setBusy] = useState<Action | null>(null);
-  const [error, setError] = useState<Error | null>(null);
 
   // A ref, not just state: two taps in one frame both see the old `busy` (H66 retries).
   const pending = useRef(false);
@@ -56,7 +57,6 @@ export function HelpRequestScreen() {
     if (pending.current) return;
     pending.current = true;
     setBusy(action);
-    setError(null);
     try {
       result.setData(
         await helpMutation<HelpRequest>(
@@ -74,12 +74,10 @@ export function HelpRequestScreen() {
         (cause.code === "help_request_already_claimed" ||
           (cause.details as { code?: string } | undefined)?.code ===
             "help_request_already_claimed");
-      setError(
-        conflict
-          ? new Error(t("helpClaimConflict"))
-          : cause instanceof Error
-            ? cause
-            : new Error(String(cause)),
+      showFailure(
+        cause,
+        conflict ? t("helpClaimConflict") : apiErrorText(cause, t, t("changesNotSaved")),
+        () => void act(action, mode, meetingLocation),
       );
       if (cause instanceof ApiError && cause.status === 409) await result.load();
     } finally {
@@ -133,7 +131,7 @@ export function HelpRequestScreen() {
         ...(request.cancelledAt ? [{ label: t("helpCancelled"), at: request.cancelledAt }] : []),
       ]
     : [];
-  const tiles: TileProps[] = request
+  const tiles: ActionTileProps[] = request
     ? [
         ...(request.viewer.canEdit
           ? [
@@ -244,7 +242,7 @@ export function HelpRequestScreen() {
         ) : undefined
       }
     >
-      {result.loading && !request && !result.error ? <DetailSkeleton /> : null}
+      {result.loading && !request && !result.error ? <RequestSkeleton /> : null}
       <RequestFeedback error={result.error} onRetry={() => void result.load()} />
       {request && glass && prominent ? (
         <Text
@@ -286,15 +284,15 @@ export function HelpRequestScreen() {
           </HelpHeadFade>
 
           {!status.closed && tiles.length ? (
-            <View style={{ flexDirection: "row", gap: space.sm }}>
+            <ActionTiles>
               {tiles.map((tile, index) => (
                 <ActionTile key={tile.label} {...tile} primary={index === 0 && !tile.destructive} />
               ))}
-            </View>
+            </ActionTiles>
           ) : null}
           {request.description.trim() ? (
             <DetailSection title={t("helpDescription")}>
-              <ExpandableText text={request.description.trim()} />
+              <ExpandableText markdown lines={10} text={request.description.trim()} />
             </DetailSection>
           ) : null}
 
@@ -414,56 +412,13 @@ export function HelpRequestScreen() {
               </View>
             </DetailSection>
           ) : null}
-
-          <RequestFeedback error={error} message={error?.message} />
         </>
       ) : null}
     </HelpPage>
   );
 }
 
-interface TileProps {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-  primary?: boolean;
-}
-
-/** One of up to three equal actions under the status: the icon over its label, the first one solid. */
-function ActionTile({ icon, label, onPress, disabled, destructive, primary }: TileProps) {
-  const ink = primary ? colors.background : destructive ? colors.destructiveText : colors.label;
-  return (
-    <PressableFeedback
-      feedback="scale"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: primary ? colors.label : (washSurface ?? colors.surface),
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flex: 1,
-        gap: space.xs,
-        justifyContent: "center",
-        minHeight: 64,
-        opacity: disabled ? 0.5 : 1,
-        padding: space.md,
-      }}
-    >
-      <SymbolView name={icon} tintColor={ink} size={22} accessible={false} />
-      <Text numberOfLines={1} style={{ ...type.footnote, fontWeight: "600", color: ink }}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-function DetailSkeleton() {
+function RequestSkeleton() {
   return (
     <SkeletonGroup>
       <View style={{ gap: space.sm }}>
@@ -615,37 +570,6 @@ function PersonLine({
   );
 }
 
-const CLAMPED_LINES = 10;
-
-function ExpandableText({ text }: { text: string }) {
-  const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const [clamped, setClamped] = useState(false);
-  return (
-    <View style={{ gap: space.xs, paddingVertical: space.md }}>
-      <MarkdownText
-        text={text}
-        numberOfLines={open ? undefined : CLAMPED_LINES}
-        onTextLayout={(event) => {
-          if (!open) setClamped(event.nativeEvent.lines.length > CLAMPED_LINES);
-        }}
-      />
-      {clamped && !open ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("helpMore")}
-          onPress={() => setOpen(true)}
-        >
-          <Text style={{ ...type.subhead, fontWeight: "600", color: colors.interactiveText }}>
-            {t("helpMore")}
-          </Text>
-        </PressableFeedback>
-      ) : null}
-    </View>
-  );
-}
-
 /**
  * The bar's right side on iOS 26 glass: once the tile row has scrolled away its actions gather
  * in one grouped pill, beside the page's prominent Claim or Mark resolved.
@@ -658,7 +582,7 @@ function RequestToolbar({
   onClaim,
   onResolve,
 }: {
-  tiles: TileProps[];
+  tiles: ActionTileProps[];
   canClaim: boolean;
   canResolve: boolean;
   busy: boolean;

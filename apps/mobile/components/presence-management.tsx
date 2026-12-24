@@ -1,7 +1,7 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -16,11 +16,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
+import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
 import {
   ActionButton,
   EmptyState,
   FloatingGlassButton,
+  GroupTitle,
   InfoRow,
   Section,
   Separator,
@@ -29,6 +31,7 @@ import {
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -64,7 +67,13 @@ interface SignalDraft {
   notes: string;
 }
 
+/** Lets the page that draws the timeline read it again on a pull. */
+export interface PresenceManagementHandle {
+  reload: () => Promise<void>;
+}
+
 export function PresenceManagement({
+  ref,
   userId,
   badgeId,
   refreshKey,
@@ -74,6 +83,7 @@ export function PresenceManagement({
   focusSignal,
   onFocusedSignalLayout,
 }: {
+  ref?: Ref<PresenceManagementHandle>;
   userId: number;
   badgeId?: string | null;
   refreshKey?: string;
@@ -112,6 +122,7 @@ export function PresenceManagement({
       setLoading(false);
     }
   }, [onDoorState, userId]);
+  useImperativeHandle(ref, () => ({ reload: load }), [load]);
 
   useEffect(() => {
     void refreshKey;
@@ -842,19 +853,11 @@ function ActivityPicker({
               </Text>
             </View>
 
-            <Section>
-              <TextInput
-                accessibilityLabel={t("scannerActivitiesSearchPlaceholder")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-                onChangeText={setQuery}
-                placeholder={t("scannerActivitiesSearchPlaceholder")}
-                placeholderTextColor={colors.tertiaryLabel}
-                style={{ ...type.callout, color: colors.label, padding: 16 }}
-                value={query}
-              />
-            </Section>
+            <SearchField
+              onChange={setQuery}
+              placeholder={t("scannerActivitiesSearchPlaceholder")}
+              value={query}
+            />
 
             {filtered.length === 0 ? (
               <NoResultsState inline />
@@ -863,33 +866,15 @@ function ActivityPicker({
                 {filtered.map((activity, index) => (
                   <View key={activity.id}>
                     {index > 0 ? <Separator /> : null}
-                    <PressableFeedback
-                      feedback="opacity"
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: activity.id === selectedId }}
+                    <CheckRow
+                      label={activityLabel(activity)}
+                      selected={activity.id === selectedId}
                       onPress={() => {
                         void haptic("light");
                         onSelect(activity.id);
                         setOpen(false);
                       }}
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        padding: 16,
-                      }}
-                    >
-                      <Text
-                        numberOfLines={accessibilityText ? undefined : 1}
-                        style={{ ...type.callout, color: colors.label, flex: 1 }}
-                      >
-                        {activityLabel(activity)}
-                      </Text>
-                      {activity.id === selectedId ? (
-                        <SymbolView name="checkmark" tintColor={colors.accent} size={15} />
-                      ) : null}
-                    </PressableFeedback>
+                    />
                   </View>
                 ))}
               </Section>
@@ -1005,20 +990,8 @@ function SignalEditor({
           </View>
 
           {isLockedToActivity ? null : (
-            <View>
-              <Text
-                selectable
-                accessibilityRole="header"
-                style={{
-                  ...type.footnote,
-                  color: colors.secondaryLabel,
-
-                  fontWeight: "600",
-                  paddingHorizontal: 16,
-                }}
-              >
-                {t("personMovement")}
-              </Text>
+            <View style={{ gap: space.sm }}>
+              <GroupTitle title={t("personMovement")} />
               <SegmentedControl
                 label={t("personMovement")}
                 values={kinds.map((kind) => kindLabels[kind])}

@@ -2,8 +2,8 @@ import { SSE_TOPICS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { Platform, ScrollView, Text, View } from "react-native";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -18,7 +18,6 @@ import {
 import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
-import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
@@ -30,6 +29,7 @@ import {
 } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
+import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -41,15 +41,11 @@ import {
   type NativeProject,
 } from "@/lib/projects";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, space, type } from "@/theme";
-import { useBookCrease } from "@/theme/fold-region";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { resolveListPaneWidth } from "@/theme/pane-width";
-import { listDetailLayout } from "@/theme/window-size";
 
 /** H18: not open yet is a date, not a permission error. */
 export function galleryClosedNotice(
@@ -215,12 +211,8 @@ export function ProjectGalleryScreen() {
     />
   );
 
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const crease = useBookCrease();
-  const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
-  const twoPane = paneLayout.enabled;
-  const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
-  const listPaneStyle = useAnimatedPaneWidth(listWidth);
+  const panes = useTwoPane();
+  const twoPane = panes.enabled;
   const readable = useParticipantLayout("list");
   useLayoutEffect(() => {
     if (Platform.OS === "android") {
@@ -240,14 +232,7 @@ export function ProjectGalleryScreen() {
       headerLargeTitleShadowVisible: false,
       headerShadowVisible: false,
       headerRight: glassAvailable ? undefined : () => filter,
-      headerSearchBarOptions: {
-        placeholder: t("projectSearch"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearch),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("projectSearch"), setSearch),
     });
   });
   const load = useCallback(
@@ -336,6 +321,7 @@ export function ProjectGalleryScreen() {
     void load(1, true);
     void catalogue.retry();
   }, [load, catalogue.retry]);
+  const refreshControl = usePullRefresh(() => Promise.all([load(1, true), catalogue.retry()]));
   const streamDown = useStreamRefresh(refreshQuietly, {
     publicContent: true,
     domains: [SSE_TOPICS.PROJECTS, SSE_TOPICS.DIRECTORY],
@@ -403,95 +389,80 @@ export function ProjectGalleryScreen() {
           <Stack.Toolbar.View hidesSharedBackground>{filter}</Stack.Toolbar.View>
         </Stack.Toolbar>
       ) : null}
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Animated.View
-          style={[{ flex: showDetailPane ? 0 : 1 }, showDetailPane ? listPaneStyle : null]}
+      <TwoPane
+        layout={{ ...panes, enabled: showDetailPane }}
+        placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}
+        detail={
+          selectedId !== null ? (
+            <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
+          ) : null
+        }
+      >
+        <ScrollView
+          testID="gallery-list"
+          refreshControl={refreshControl}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingVertical: 16,
+            ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
+            gap: 20,
+            paddingBottom: 32,
+          }}
         >
-          <ScrollView
-            testID="gallery-list"
-            scrollEnabled={!empty}
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingVertical: 16,
-              ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
-              gap: 20,
-              paddingBottom: 32,
-            }}
-          >
-            {catalogue.error ? (
-              <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
-            ) : null}
-            {error && !closed ? (
-              <RequestFeedback error={error} onRetry={() => void load()} />
-            ) : null}
-            {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
-            {closed || error || !empty ? null : filtered ? (
-              <NoResultsState
-                onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
-              />
-            ) : (
-              <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
-            )}
-            {winners.length > 0 ? (
-              <View style={{ gap: space.sm }}>
-                <SectionTitle>{t("galleryWinners")}</SectionTitle>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: space.md }}
-                >
-                  {winners.map((project) => (
-                    <FeaturedCard key={project.id} project={project} onOpen={openProject} />
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-            {projects.length > 0 ? (
-              <View>
-                {projects.map((project, index) => (
-                  <GalleryRow
-                    key={project.id}
-                    project={project}
-                    sponsor={project.challenges[0] ? companies.get(project.challenges[0].id) : null}
-                    separated={index > 0}
-                    onOpen={openProject}
-                  />
+          {catalogue.error ? (
+            <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
+          ) : null}
+          {error && !closed ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+          {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
+          {closed || error || !empty ? null : filtered ? (
+            <NoResultsState
+              onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
+            />
+          ) : (
+            <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
+          )}
+          {winners.length > 0 ? (
+            <View style={{ gap: space.sm }}>
+              <SectionTitle>{t("galleryWinners")}</SectionTitle>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: space.md }}
+              >
+                {winners.map((project) => (
+                  <FeaturedCard key={project.id} project={project} onOpen={openProject} />
                 ))}
-              </View>
-            ) : null}
-            {loading && projects.length === 0 && !error ? (
-              <ProjectRowsSkeleton />
-            ) : loading ? (
-              <RequestFeedback loading compact />
-            ) : null}
-            {loaded < total ? (
-              <ActionButton
-                label={t("projectMore")}
-                disabled={loading}
-                onPress={() => void load(page + 1)}
-              />
-            ) : null}
-          </ScrollView>
-        </Animated.View>
-        {showDetailPane ? (
-          <View
-            style={{
-              borderLeftColor: colors.separator,
-              borderLeftWidth: StyleSheet.hairlineWidth,
-              flex: 1,
-              // The crease stays page colour; the hairline and the detail start after it.
-              marginLeft: paneLayout.gutter,
-            }}
-          >
-            {selectedId !== null ? (
-              <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
-            ) : (
-              <PanePlaceholder icon="hammer" art="build" title={t("galleryChooseProject")} />
-            )}
-          </View>
-        ) : null}
-      </View>
+              </ScrollView>
+            </View>
+          ) : null}
+          {projects.length > 0 ? (
+            <View>
+              {projects.map((project, index) => (
+                <GalleryRow
+                  key={project.id}
+                  project={project}
+                  sponsor={project.challenges[0] ? companies.get(project.challenges[0].id) : null}
+                  separated={index > 0}
+                  onOpen={openProject}
+                />
+              ))}
+            </View>
+          ) : null}
+          {loading && projects.length === 0 && !error ? (
+            <ProjectRowsSkeleton />
+          ) : loading ? (
+            <RequestFeedback loading compact />
+          ) : null}
+          {loaded < total ? (
+            <ActionButton
+              label={t("projectMore")}
+              disabled={loading}
+              onPress={() => void load(page + 1)}
+            />
+          ) : null}
+        </ScrollView>
+      </TwoPane>
     </>
   );
 }

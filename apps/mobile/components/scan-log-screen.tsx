@@ -9,7 +9,7 @@ import {
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { HeaderBackButton } from "@/components/header-back-button";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
@@ -23,7 +23,7 @@ import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -93,14 +93,7 @@ export function ScanLogScreen() {
       headerLeft: coldLink
         ? () => <HeaderBackButton onPress={() => safeBack(router, fallbackRoute)} />
         : nativeStackScreenOptions.headerLeft,
-      headerSearchBarOptions: {
-        placeholder: t("scanLogSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scanLogSearchPlaceholder"), setQuery),
     });
   }, [coldLink, fallbackRoute, navigation, router, t]);
 
@@ -122,6 +115,7 @@ export function ScanLogScreen() {
       setLoading(false);
     }
   }, [load]);
+  const refreshControl = usePullRefresh(reload);
 
   useEffect(() => {
     void reload();
@@ -208,7 +202,7 @@ export function ScanLogScreen() {
 
   return (
     <ScrollView
-      refreshControl={<AppRefreshControl refreshing={loading} onRefresh={() => void reload()} />}
+      refreshControl={refreshControl}
       ref={scrollRef}
       {...trueTop.scrollProps}
       contentInsetAdjustmentBehavior="automatic"

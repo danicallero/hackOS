@@ -50,16 +50,25 @@ modal route). A sheet's content is capped at 720 dp on compact and medium window
 navigation and backdrops belong at the display edge, and each screen caps its own reading
 column (`useParticipantLayout`, `useOperatorListColumn`). Schedule uses a proportional list beside
 a detail column capped at 760 dp and aligned to the divider. The Scanner
-profile uses the same alignment and its color wash covers the full pane.
+profile uses the same alignment and its photo hero spans the full pane.
 Company profiles, Help requests, the project editor and My queue center their
 reading columns within the full window. Company and project editor hero
 backgrounds still span the viewport. On wide windows the project editor uses
 a centered inline title in a transparent bar so the wash reaches the top.
 
+#### List and detail
+
+The Schedule, the Scanner and the project gallery are one `TwoPane` (`components/two-pane.tsx`).
+`useTwoPane()` reads the window and the crease and says whether there is room for both panes
+(`enabled`), whether each one is its own native stack (`native`), the list's width and the crease to
+keep clear. `TwoPane` draws the list, the hairline and the detail, or the placeholder while nothing
+is chosen; the list keeps its place in the tree at every width. A screen passes `nativeBars: false`
+where it has no native bar to give its panes (no Liquid Glass, iPad app on Mac).
+`scripts/check-patterns.mjs` rejects `listDetailLayout` in any other screen or component.
+
 #### Scanner list/detail
 
-The Scanner uses the same list/detail rule (`lib/scan-pane.ts`): where
-`listDetailLayout().enabled`, the reader stays on the left and a scanned badge or QR opens that
+Where `useTwoPane().enabled` (`lib/scan-pane.ts` holds the rules), the reader stays on the left and a scanned badge or QR opens that
 person's profile (`PersonOperationsScreen` with `embedded`) on the right instead of pushing
 `scan/person/[id]`; a new scan replaces the person, Android back clears the pane, and the person
 route hands a deep link or a people-list/history tap to the scanner as `personId` params. Compact
@@ -69,10 +78,9 @@ every person's account photo, whether or not their public profile shares it; the
 screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
 avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
 bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
-while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
-scroll-edge blur continue under the system column while foreground content stays within the host's
-side inset. Folded standalone person routes use the same saturated activity wash and
-symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+over the neutral page. `SideBleed` plus the scroll-edge blur continue under the system column while
+foreground content stays within the host's side inset. Folded standalone person routes use the same
+neutral page under the photo hero; asymmetric side-column insets keep the hero centered
 on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own

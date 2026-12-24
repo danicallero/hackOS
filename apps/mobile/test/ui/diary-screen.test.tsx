@@ -1,9 +1,6 @@
 jest.mock("@/components/scanner-code-entry", () => ({
   ScannerCodeEntry: jest.requireActual("@/components/scanner-code-card").ScannerCodeCard,
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 let mockNfcSupported = true;
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => mockNfcSupported }));
@@ -574,13 +571,13 @@ describe("People", () => {
     await screen.findByText("José P.");
     // Android and earlier iOS: the header's search button opens the field.
     await fireEvent.press(screen.getByRole("button", { name: "scheduleSearch" }));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "jose");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "jose");
     expect(screen.getByText("José P.")).toBeTruthy();
     expect(screen.queryByText("Bea R.")).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "ROBOTICS STAND");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "ROBOTICS STAND");
     expect(screen.getByText("Bea R.")).toBeTruthy();
     expect(screen.queryByText("José P.")).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "nobody");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "nobody");
     expect(screen.getByText("scannerNoResults")).toBeTruthy();
     expect(mockSetOptions).toHaveBeenCalledWith({ headerShown: false });
   });
@@ -599,7 +596,7 @@ describe("People", () => {
       }),
     );
     expect(screen.getByRole("header", { name: "tabDiary" })).toBeTruthy();
-    expect(screen.queryByLabelText("scheduleSearch")).toBeNull();
+    expect(screen.queryByLabelText("diarySearchPlaceholder")).toBeNull();
     expect(nativeSearch()).toEqual(
       expect.objectContaining({ placement: "integratedButton", allowToolbarIntegration: false }),
     );
@@ -643,9 +640,9 @@ describe("People", () => {
     await renderMobile(<DiaryScreen />);
     await screen.findByText("Ana S.");
     await fireEvent.press(screen.getByRole("button", { name: "scheduleSearch" }));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "nobody");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "nobody");
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(screen.queryByLabelText("scheduleSearch")).toBeNull();
+    expect(screen.queryByLabelText("diarySearchPlaceholder")).toBeNull();
     expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
     await fireEvent.press(screen.getByRole("tab", { name: "diaryPeopleTab" }));
     expect(screen.getByText("Ana S.")).toBeTruthy();

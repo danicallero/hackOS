@@ -8,7 +8,6 @@ import {
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { OVERFLOW_TAB_ICON, OVERFLOW_TAB_LABEL_KEY, OVERFLOW_TAB_ROUTE } from "@/lib/overflow-tabs";
@@ -52,19 +51,11 @@ export function OthersHubScreen() {
           {ids.map((id, index) => (
             <View key={id}>
               {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t(OVERFLOW_TAB_LABEL_KEY[id])}
-                accessibilityRole="button"
+              <InfoRow
+                label={t(OVERFLOW_TAB_LABEL_KEY[id])}
+                icon={OVERFLOW_TAB_ICON[id]}
                 onPress={() => router.replace(OVERFLOW_TAB_ROUTE[id])}
-              >
-                <InfoRow
-                  label={t(OVERFLOW_TAB_LABEL_KEY[id])}
-                  value=""
-                  icon={OVERFLOW_TAB_ICON[id]}
-                  accessoryIcon="chevron.right"
-                />
-              </PressableFeedback>
+              />
             </View>
           ))}
         </Section>

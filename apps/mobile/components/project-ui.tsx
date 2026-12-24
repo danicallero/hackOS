@@ -2,9 +2,9 @@ import { type ReactNode, useMemo } from "react";
 import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
+import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -363,18 +363,6 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
   );
 }
 
-export function GroupHeader({ primary, secondary }: { primary: string; secondary?: string }) {
-  const ink = useInk();
-  return (
-    <Text accessibilityRole="header" style={[type.headline, { color: ink.label }]}>
-      {primary}
-      {secondary ? (
-        <Text style={{ color: ink.secondaryLabel, fontWeight: "400" }}>{` / ${secondary}`}</Text>
-      ) : null}
-    </Text>
-  );
-}
-
 export function OpenSection({
   title,
   footer,
@@ -390,7 +378,7 @@ export function OpenSection({
       {title ? (
         <View style={{ gap: space.xs }}>
           <SectionTitle color={ink.secondaryLabel}>{title}</SectionTitle>
-          <View style={{ backgroundColor: ink.separator, height: 0.5 }} />
+          <Separator inset={0} />
         </View>
       ) : null}
       {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}
@@ -398,65 +386,6 @@ export function OpenSection({
       {footer ? <Text style={[type.footnote, { color: ink.secondaryLabel }]}>{footer}</Text> : null}
     </View>
   );
-}
-
-export function ActionTile({
-  icon,
-  leading,
-  label,
-  accessibilityLabel,
-  primary = false,
-  disabled = false,
-  busy = false,
-  onPress,
-}: {
-  icon: SymbolViewProps["name"];
-  leading?: ReactNode;
-  label: string;
-  accessibilityLabel?: string;
-  primary?: boolean;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress: () => void;
-}) {
-  const inactive = disabled || busy;
-  const foreground = primary ? colors.background : colors.label;
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: primary ? colors.label : (washSurface ?? colors.surface),
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flex: 1,
-        gap: space.xs,
-        justifyContent: "center",
-        minHeight: 72,
-        opacity: disabled ? 0.45 : 1,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.md,
-      }}
-    >
-      {busy ? (
-        <AppActivityIndicator color={foreground} />
-      ) : (
-        (leading ?? <SymbolView name={icon} size={22} tintColor={foreground} accessible={false} />)
-      )}
-      <Text numberOfLines={1} style={[type.footnote, { color: foreground, fontWeight: "600" }]}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-export function ActionTiles({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
 }
 
 export const PROJECT_TILE = 72;

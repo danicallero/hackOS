@@ -70,7 +70,7 @@ export function ConnectionCelebration({
   if (inline) {
     return target ? (
       <View style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}>
-        <Celebration
+        <ConnectionScene
           key={target.key}
           target={target}
           self={self}
@@ -89,7 +89,7 @@ export function ConnectionCelebration({
       onRequestClose={onDone}
     >
       {target ? (
-        <Celebration
+        <ConnectionScene
           key={target.key}
           target={target}
           self={self}
@@ -101,7 +101,7 @@ export function ConnectionCelebration({
   );
 }
 
-function Celebration({
+function ConnectionScene({
   target,
   self,
   onDone,

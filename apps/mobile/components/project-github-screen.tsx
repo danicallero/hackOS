@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
@@ -11,13 +11,16 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectBackdrop, WashInk } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
-import { colors, radius, type } from "@/theme";
+import { showFailure } from "@/lib/show-failure";
+import { sheetSearchOptions } from "@/lib/use-header-search";
+import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18 */
@@ -70,12 +73,7 @@ export function ProjectGithubScreen() {
           ),
       ...(Platform.OS === "ios"
         ? {
-            headerSearchBarOptions: {
-              placeholder: t("githubSearchRepos"),
-              autoCapitalize: "none",
-              hideWhenScrolling: false,
-              ...searchBarTextHandlers(setQuery),
-            },
+            headerSearchBarOptions: sheetSearchOptions(t("githubSearchRepos"), setQuery),
           }
         : {}),
     });
@@ -84,11 +82,10 @@ export function ProjectGithubScreen() {
   async function run(action: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
       await action();
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void run(action));
     } finally {
       setBusy(false);
     }
@@ -135,21 +132,7 @@ export function ProjectGithubScreen() {
           }}
         >
           {Platform.OS !== "ios" ? (
-            <TextInput
-              accessibilityLabel={t("githubSearchRepos")}
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t("githubSearchRepos")}
-              placeholderTextColor={colors.tertiaryLabel}
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: radius.container,
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-                paddingHorizontal: 16,
-              }}
-            />
+            <SearchField onChange={setQuery} placeholder={t("githubSearchRepos")} value={query} />
           ) : null}
           {busy ? <RequestFeedback loading compact /> : null}
           {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}

@@ -5,9 +5,6 @@ jest.mock("@/lib/alert", () => ({
   alert: (...args: unknown[]) =>
     (jest.requireActual("react-native").Alert.alert as (...a: unknown[]) => void)(...args),
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => true }));
 jest.mock("@/lib/image-tint", () => ({
@@ -49,7 +46,9 @@ jest.mock("@/components/top-edge-blur", () => ({
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, Dimensions, Platform, StyleSheet } from "react-native";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
+import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import { renderMobile } from "./render";
@@ -292,6 +291,35 @@ it("keeps standalone profile content clear of the folded right column and center
   );
 });
 
+it.each([
+  { embedded: false },
+  { embedded: true },
+])("opens a person on the ground of the loaded page (embedded: $embedded)", async ({
+  embedded,
+}) => {
+  const ground = () => {
+    const bleed = screen.getByTestId("person-operations-side-bleed");
+    return {
+      bleed: StyleSheet.flatten(bleed.props.style),
+      backdrop: StyleSheet.flatten(
+        within(bleed).getByTestId("person-operations-neutral-backdrop").props.style,
+      ),
+      layout: screen.getByTestId("person-operations-scroll").props.contentContainerStyle,
+      hero: screen.getAllByTestId(/^person-(operations-pane-)?hero$/).length,
+      wash: screen.queryAllByTestId(/person-operations-activity/).length,
+    };
+  };
+  const loading = await renderMobile(
+    <PersonProfileShell userId={21} embedded={embedded} topInset={72} />,
+  );
+  const before = ground();
+  expect(before.wash).toBe(0);
+  await loading.unmount();
+  await renderMobile(<PersonOperationsScreen embedded={embedded} userId={21} topInset={72} />);
+  await screen.findByText("personPersonalData");
+  expect(ground()).toEqual(before);
+});
+
 it("keeps the expanded embedded profile full width and preserves its photo hero", async () => {
   Platform.OS = "ios";
   await act(async () => {
@@ -511,9 +539,7 @@ it("keeps the badge visible and surfaces a rejected removal", async () => {
   await act(async () => {
     alert.mock.calls[0][2]?.find((button) => button.text === "delete")?.onPress?.();
   });
-  await waitFor(() =>
-    expect(alert).toHaveBeenCalledWith("scannerBusinessRejected", "Removal rejected"),
-  );
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   expect(screen.getByRole("button", { name: "personDeleteBadge" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "personLinkBadgeNfc" })).toBeNull();
 });

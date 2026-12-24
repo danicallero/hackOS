@@ -13,6 +13,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { ACTION_HEIGHT } from "@/components/native-ui";
@@ -40,16 +41,23 @@ export function WashPage({
   refreshControl,
   scrollEnabled,
   dock,
+  error,
+  onDismissError,
+  testID,
   children,
 }: {
   wash: string;
-  symbol: SymbolViewProps["name"];
+  /** None over a field, which it would sit behind. */
+  symbol?: SymbolViewProps["name"];
   title: string;
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
   /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
   dock?: ReactNode;
+  error?: FormError | null;
+  onDismissError?: () => void;
+  testID?: string;
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
@@ -88,6 +96,7 @@ export function WashPage({
             <ScrollEdge enabled={nativeEdge} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
+                testID={testID}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
                 contentInsetAdjustmentBehavior="never"
@@ -105,7 +114,7 @@ export function WashPage({
                       : dockClearance(dockHeight),
                 }}
               >
-                <DriftingSymbol name={symbol} top={insets.top + space.sm} />
+                {symbol ? <DriftingSymbol name={symbol} top={insets.top + space.sm} /> : null}
                 <Text
                   accessibilityRole="header"
                   selectable
@@ -152,6 +161,13 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {error ? (
+        <ErrorToast
+          error={error}
+          onDismiss={onDismissError ?? (() => undefined)}
+          top={band + space.sm}
+        />
+      ) : null}
     </View>
   );
 }

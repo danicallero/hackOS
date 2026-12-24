@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
+import { CheckRow } from "@/components/check-row";
 import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
@@ -132,22 +134,11 @@ export function FieldLibraryPicker({
             >
               {heading}
             </Text>
-            <TextInput
-              accessibilityLabel={t("fieldLibrarySearch")}
+            <SearchField
+              disabled={disabled || busy}
+              onChange={setQuery}
               placeholder={t("fieldLibrarySearch")}
-              placeholderTextColor={colors.tertiaryLabel}
               value={query}
-              onChangeText={setQuery}
-              editable={!disabled && !busy}
-              autoCapitalize="none"
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: radius.container,
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-                paddingHorizontal: 16,
-              }}
             />
             {loading ? <RequestFeedback loading compact /> : null}
             {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
@@ -164,14 +155,10 @@ export function FieldLibraryPicker({
                 {names.map((name, index) => (
                   <View key={name}>
                     {index > 0 ? <Separator /> : null}
-                    <PressableFeedback
-                      feedback="row"
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={name}
-                      accessibilityState={{
-                        checked: value.includes(name),
-                        disabled: disabled || busy,
-                      }}
+                    <CheckRow
+                      role="checkbox"
+                      label={name}
+                      selected={value.includes(name)}
                       disabled={disabled || busy}
                       onPress={() =>
                         onChange(
@@ -180,26 +167,7 @@ export function FieldLibraryPicker({
                             : [...value, name],
                         )
                       }
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        paddingHorizontal: 16,
-                      }}
-                    >
-                      <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                        {name}
-                      </Text>
-                      {value.includes(name) && (
-                        <SymbolView
-                          name="checkmark"
-                          tintColor={colors.accent}
-                          size={18}
-                          accessible={false}
-                        />
-                      )}
-                    </PressableFeedback>
+                    />
                   </View>
                 ))}
               </View>

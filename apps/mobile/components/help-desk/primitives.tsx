@@ -14,7 +14,7 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
 import { GlassIconButton } from "@/components/glass-icon-button";
@@ -22,7 +22,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
-import { SearchField } from "@/components/searchable-picker";
+import { SearchField } from "@/components/search-field";
 import { useScrollBleed } from "@/components/side-bleed";
 import type { SymbolView, SymbolViewProps } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -32,7 +32,7 @@ import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selectio
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -141,14 +141,7 @@ export function HelpPage({
       headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
       ...(searchPlaceholder !== undefined && onSearchChange && helpSearchSurface() === "native"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none" as const,
-              hideWhenScrolling: true,
-              allowToolbarIntegration: false,
-              placement: "integratedButton" as const,
-              ...searchBarTextHandlers(onSearchChange),
-            },
+            headerSearchBarOptions: headerSearchOptions(searchPlaceholder, onSearchChange),
           }
         : {}),
     });
@@ -157,8 +150,7 @@ export function HelpPage({
   // under it (H61).
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const barTop = process.env.EXPO_OS === "android" ? headerHeight : 0;
-  // Only a user pull spins the control; background revalidation stays silent.
-  const [pulling, setPulling] = useState(false);
+  const refreshControl = usePullRefresh(() => refresh?.());
   const [scrolled, setScrolled] = useState(false);
   // iOS reports the offset from under the transparent bar, so rest is minus the inset.
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
@@ -190,17 +182,7 @@ export function HelpPage({
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            refreshControl={
-              refresh ? (
-                <AppRefreshControl
-                  refreshing={pulling}
-                  onRefresh={() => {
-                    setPulling(true);
-                    void Promise.resolve(refresh()).finally(() => setPulling(false));
-                  }}
-                />
-              ) : undefined
-            }
+            refreshControl={refresh ? refreshControl : undefined}
             // A tinted page lets its wash run under the bar; only the content starts below it.
             contentContainerStyle={{
               paddingTop: tinted ? 0 : barTop,
@@ -278,14 +260,10 @@ export function HelpPage({
               // R025: same native integrated search as Schedule; the control owns expansion and focus.
               ...(search && helpSearchSurface() === "native"
                 ? {
-                    headerSearchBarOptions: {
-                      placeholder: search.placeholder,
-                      autoCapitalize: "none" as const,
-                      hideWhenScrolling: true,
-                      allowToolbarIntegration: false,
-                      placement: "integratedButton" as const,
-                      ...searchBarTextHandlers(search.onChange),
-                    },
+                    headerSearchBarOptions: headerSearchOptions(
+                      search.placeholder,
+                      search.onChange,
+                    ),
                   }
                 : {}),
               ...((action || menu || filter || filterMenu || trailing) && !glass
