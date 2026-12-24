@@ -11,12 +11,6 @@
     "radius": 2,
     "fontSize": 0
   },
-  "components/activities-screen.tsx": {
-    "hex": 2,
-    "fontWeight": 0,
-    "radius": 0,
-    "fontSize": 0
-  },
   "components/badge-link-actions.tsx": {
     "hex": 0,
     "fontWeight": 0,

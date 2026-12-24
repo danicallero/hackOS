@@ -30,11 +30,11 @@ keeps the contact and the connection can stay on public event screens while they
 
 ### Header
 
-The diary uses the system header, laid out like Activities. On iOS 26
+The diary uses the system header, laid out like Schedule. On iOS 26
 (`isRealLiquidGlassAvailable`) it is the transparent native bar: the list
 scrolls under it with the system scroll-edge effect. iOS has no left-aligned title on the bar row, so the
 navigation title is empty and "Contacts" (`tabDiary`) is a leading `Stack.Toolbar.View` with
-`hidesSharedBackground` (`type.title`, `title2` on narrow phones, weight 700, `accessibilityRole="header"`). That title uses a fixed black or white from the color scheme, not the dynamic label color, because iOS 26 flips a bar item's appearance with what scrolls behind it (Activities does the same). The native search
+`hidesSharedBackground` (`type.title`, `title2` on narrow phones, weight 700, `accessibilityRole="header"`). That title uses a fixed black or white from the color scheme, not the dynamic label color, because iOS 26 flips a bar item's appearance with what scrolls behind it. The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
 star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
 circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the

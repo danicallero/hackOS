@@ -65,6 +65,7 @@ import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
 import { retryPendingRosterWipe } from "@/lib/storage-usage";
@@ -869,6 +870,14 @@ function RootLayoutNav({
             <Stack.Screen name="help-desk/new-request" options={formCardOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
+            <Stack.Screen
+              name="activities/[id]"
+              options={{
+                ...fixedScrollHeaderOptions(t("scannerScanActivity")),
+                headerShown: isRealLiquidGlassAvailable(),
+                headerBackVisible: false,
+              }}
+            />
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
             <Stack.Screen name="activities/person/[id]" options={profileOptions} />
             <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />

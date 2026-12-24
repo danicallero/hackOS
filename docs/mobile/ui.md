@@ -55,11 +55,10 @@ the notice remounting on a repeated failure. `RequestFeedback` takes the caught 
 drops `onRetry` when a retry cannot help (R038), so never pass it a new `Error` with the
 text of another. `RequestFeedback` and `StaleDataBanner` are
 thin wrappers over it.
-Failure states follow one rule across Help desk, Schedule and Activities: a failed
+Failure states follow one rule across Help desk and Schedule: a failed
 fetch never reads as an empty list (`useCachedApi` marks rendered data stale even
 without a persisted copy; `useHelpResource` keeps the last response and shows the
-error with Retry; Activities shows offline instead of "no activities" when nothing
-is cached), and search/filter results that hide every record use `NoResultsState`
+error with Retry), and search/filter results that hide every record use `NoResultsState`
 (`components/no-results-state.tsx`, with Clear filters) instead of the empty-dataset state.
 
 ## Loading
@@ -78,7 +77,7 @@ Announcement management, the helpers directory and the helper inbox load 50 rows
 
 Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
 
-Mobile list filters share `components/filter-menu` across Schedule, Activities,
+Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
 48-point circular trigger keeps the same horizontal-lines symbol, tinted blue
 when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
@@ -147,7 +146,7 @@ that matches iOS SF Symbol badge behavior without altering geometry.
 
 Dynamic Type. `patches/react-native@0.86.3.patch` makes every root `Text`
 remount once when the system text size changes. Without it Fabric keeps frames measured at the old size and clips labels. Fixed chrome
-(tab labels, scanner counters, the Activities/Diary toolbar titles) uses
+(tab labels, scanner counters, the Diary toolbar title) uses
 `CHROME_MAX_FONT_SIZE_MULTIPLIER` from `theme/dynamic-type.ts` and shrinks to
 fit; all other text is uncapped. `test/dynamic-type.test.tsx` fails if the
 patch is lost in a React Native upgrade. To check a screen, change the size

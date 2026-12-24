@@ -52,8 +52,8 @@ crashes there. Everywhere else (iOS
 `components/native-ui.tsx` renders the original hand-rolled header in the
 screen body instead: a title row with a glass bell+filter pill and a
 separate glass search button that swaps the row for an inline text field
-with a Cancel button. Activities and People Finder reuse the same component
-so their fallback search transition and 44-point hit targets stay identical.
+with a Cancel button. People Finder reuses the same component
+so the fallback search transition and 44-point hit targets stay identical.
 
 The filter is the shared `FilterMenu` (`useScheduleFilterMenu` in `components/schedule-filter-button.tsx`): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 

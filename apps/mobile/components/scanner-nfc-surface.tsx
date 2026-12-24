@@ -24,7 +24,6 @@ import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { colors } from "@/theme/colors";
 import {
-  ACTION_ROW_MIN_WIDTH,
   type OperatorLayout,
   READER_SYMBOL_SIZE,
   readerFit,
@@ -37,7 +36,6 @@ import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 // H22–H26: both operational readers share capture geometry and input alternatives.
 export function NfcScannerSurface({
   onValue,
-  alignLeading = false,
   topInset = 0,
   onNfc,
   onCamera,
@@ -51,7 +49,6 @@ export function NfcScannerSurface({
   onDismissError,
 }: {
   onValue: (value: string) => void;
-  alignLeading?: boolean;
   /** Height of the bar over the surface; its content starts below and scrolls under it. */
   topInset?: number;
   onNfc?: () => void;
@@ -101,9 +98,7 @@ export function NfcScannerSurface({
     start?.();
   };
   const actionRow = layout.actions !== "column";
-  const desktopActions = alignLeading && compactUnavailable && layout.actions === "row";
-  const actionSize =
-    layout.actions === "compact" ? "compact" : desktopActions ? "regular" : "large";
+  const actionSize = layout.actions === "compact" ? "compact" : "large";
   const actions: ScannerActionRowProps["actions"] = [
     ...(onOpenPeople
       ? [
@@ -146,7 +141,7 @@ export function NfcScannerSurface({
           scrollRef={scroll}
           testID="scanner-surface"
           contentStyle={{
-            alignItems: alignLeading ? "flex-start" : "center",
+            alignItems: "center",
             paddingBottom: bottomInset + 4,
             paddingHorizontal: layout.gutter,
             paddingTop: topInset,
@@ -178,7 +173,7 @@ export function NfcScannerSurface({
             <View
               onLayout={setHeight(setReaderHeight)}
               style={{
-                alignItems: alignLeading && compactUnavailable ? "flex-start" : "center",
+                alignItems: "center",
                 gap: 16,
                 justifyContent: "center",
                 ...(compactUnavailable || fit.scrolls
@@ -212,8 +207,8 @@ export function NfcScannerSurface({
                   style={{
                     color: colors.secondaryLabel,
                     fontSize: type.subhead.fontSize,
-                    textAlign: alignLeading && compactUnavailable ? "left" : "center",
-                    maxWidth: fit.scrolls || (alignLeading && compactUnavailable) ? undefined : 280,
+                    textAlign: "center",
+                    maxWidth: fit.scrolls ? undefined : 280,
                   }}
                 >
                   {!onNfc
@@ -224,7 +219,7 @@ export function NfcScannerSurface({
                 </Text>
               ) : null}
             </View>
-            <View style={{ gap: 12, maxWidth: desktopActions ? ACTION_ROW_MIN_WIDTH : undefined }}>
+            <View style={{ gap: 12 }}>
               {actionRow ? (
                 <ScannerActionRow
                   actions={actions}

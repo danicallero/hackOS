@@ -191,7 +191,7 @@ twice.
 
 ## Back navigation (H55, H18-H20)
 
-The Schedule, Scanner, Activities,
+The Schedule, Scanner,
 My Projects and Account stacks declare a route anchor, so opening a child
 from a notification or cold deep link retains its owning screen underneath.
 Top-level tabs keep their normal tab navigation. Selecting Account (by a

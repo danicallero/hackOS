@@ -175,7 +175,6 @@ jest.mock("@/lib/i18n", () => ({
       ({
         tabAccount: "Account",
         tabDiary: "Diary",
-        tabActivities: "Activities",
         tabNotifications: "Notifications",
         tabOthers: "Others",
         tabQueue: "Queue",
@@ -243,32 +242,13 @@ describe("OpaqueRouterTabs — Android system bars", () => {
     jest.clearAllMocks();
   });
 
-  it("keeps Schedule selected while scanning an activity", async () => {
-    mockUsePathname.mockReturnValue("/(tabs)/activities/42");
-    await renderTabs();
-    expect(screen.getByTestId("opaque-tab-schedule").props.accessibilityState.selected).toBe(true);
-  });
-
-  it("uses automatic system bars on scanner and activity routes", async () => {
+  it("uses automatic system bars on scanner routes", async () => {
     const rendered = await renderTabs();
     expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
     expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
 
     await act(async () => {
       mockUsePathname.mockReturnValue("/(tabs)/scan");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/activities/42");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/activities/people");
       rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
     });
     expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
@@ -313,7 +293,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
 
   describe("when Account sits behind Others", () => {
     beforeEach(() => {
-      mockPrimaryTabs.mockReturnValue(["schedule", "queue", "activities", "scan"]);
+      mockPrimaryTabs.mockReturnValue(["schedule", "queue", "help-desk", "scan"]);
       mockOverflowTabs.mockReturnValue(["diary", "account"]);
     });
     afterEach(() => {
@@ -391,7 +371,7 @@ describe("OpaqueRouterTabs — Account is the bottom-most Others entry (H55)", (
     ["participant with queue", ["queue", "diary", "account"]],
   ];
   beforeEach(() => {
-    mockPrimaryTabs.mockReturnValue(["schedule", "scan", "activities"]);
+    mockPrimaryTabs.mockReturnValue(["schedule", "scan", "help-desk"]);
     mockUsePathname.mockReturnValue("/(tabs)/schedule");
     // The trigger's anchor comes from measureInWindow, absent in the host mock.
     (Native.View.prototype as unknown as Record<string, unknown>).measureInWindow = (
