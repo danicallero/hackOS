@@ -33,13 +33,7 @@ import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import {
-  AppSwitch,
-  FloatingGlassButton,
-  Section,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
@@ -231,7 +225,6 @@ export function SwitchRow({
         accessibilityLabel={label}
         disabled={disabled}
         onValueChange={onChange}
-        style={SWITCH_IN_ROW_STYLE}
         value={value}
       />
     </View>

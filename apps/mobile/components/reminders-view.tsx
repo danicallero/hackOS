@@ -3,14 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import {
-  AppSwitch,
-  EmptyState,
-  Section,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-  ToggleRow,
-} from "@/components/native-ui";
+import { AppSwitch, EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -349,7 +342,6 @@ function ReminderRow({
         }
         disabled={busy}
         onValueChange={onToggle}
-        style={SWITCH_IN_ROW_STYLE}
         value={subscribed}
       />
     </View>

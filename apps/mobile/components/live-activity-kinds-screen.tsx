@@ -6,13 +6,7 @@ import { useState } from "react";
 import { Text, useWindowDimensions } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useInk } from "@/components/form-ink";
-import {
-  ActionButton,
-  AppSwitch,
-  EmptyState,
-  Section,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { ActionButton, AppSwitch, EmptyState, Section } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   SORTABLE_HANDLE_WIDTH,
@@ -136,7 +130,7 @@ export function KindOrderList({
               accessibilityLabel={label}
               disabled={busyKind === kind}
               onValueChange={(next) => onToggle(kind, next)}
-              style={[SWITCH_IN_ROW_STYLE, { marginLeft: 12 }]}
+              style={{ marginLeft: 12 }}
               value={kinds.find((item) => item.kind === kind)?.enabled ?? false}
             />
           </>
