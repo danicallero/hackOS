@@ -248,6 +248,8 @@ export function MenuRow({
   label,
   detail,
   value,
+  icon,
+  busy = false,
   accessibilityLabel,
   onPress,
   menu,
@@ -255,18 +257,27 @@ export function MenuRow({
   label: string;
   detail?: string;
   value: string;
+  icon?: SymbolViewProps["name"];
+  /** The choice is being saved: the menu's options cannot be picked meanwhile. */
+  busy?: boolean;
   accessibilityLabel?: string;
   onPress?: () => void;
   menu: (trigger: ReactElement) => ReactNode;
 }) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const text = <RowText label={label} detail={detail} />;
+  const text = (
+    <>
+      {icon ? <RowIcon name={icon} /> : null}
+      <RowText label={label} detail={detail} />
+    </>
+  );
   const trigger = (
     <View
       accessible
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `${label}, ${value}`}
+      accessibilityState={{ busy, disabled: busy }}
       style={{
         alignItems: "center",
         flexDirection: "row",
@@ -309,7 +320,7 @@ export function MenuRow({
           <Disclosure />
         </PressableFeedback>
       ) : stacked ? (
-        <View style={{ flexDirection: "row" }}>{text}</View>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.md }}>{text}</View>
       ) : (
         text
       )}
@@ -381,7 +392,7 @@ export function ToggleRow({
 
 export function InfoRow({
   label,
-  value,
+  value = "",
   icon,
   iconColor,
   accessoryIcon,
@@ -389,9 +400,12 @@ export function InfoRow({
   accessoryLabel,
   valueStyle,
   loading = false,
+  onPress,
+  external = false,
+  expanded,
 }: {
   label: string;
-  value: string;
+  value?: string;
   loading?: boolean;
   icon?: SymbolViewProps["name"];
   iconColor?: ColorValue;
@@ -400,13 +414,19 @@ export function InfoRow({
   /** Only when the icon means more than a disclosure chevron, which stays hidden from VoiceOver. */
   accessoryLabel?: string;
   valueStyle?: TextStyle;
+  onPress?: () => void;
+  /** Leaves the app, so it is a link with its own mark. */
+  external?: boolean;
+  /** Set on a row that opens what is under it. */
+  expanded?: boolean;
 }) {
   // At accessibility text sizes the value moves under its label, as in
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
-  return (
+  const accessory = accessoryIcon ?? (onPress ? rowAccessory(external, expanded) : undefined);
+  const row = (
     <View style={[ROW_STYLE, { paddingVertical: space.row }]}>
       {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
@@ -424,14 +444,17 @@ export function InfoRow({
               }
         }
       >
-        <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
+        <Text
+          selectable={!onPress}
+          style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}
+        >
           {label}
         </Text>
         {loading ? (
           <SkeletonBar width={72} height={type.body.fontSize} />
         ) : stacked && !value ? null : (
           <Text
-            selectable
+            selectable={!onPress}
             style={[
               stacked
                 ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
@@ -447,9 +470,9 @@ export function InfoRow({
           </Text>
         )}
       </View>
-      {accessoryIcon ? (
+      {accessory ? (
         <SymbolView
-          name={accessoryIcon}
+          name={accessory}
           tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
@@ -459,6 +482,23 @@ export function InfoRow({
       ) : null}
     </View>
   );
+  if (!onPress) return row;
+  return (
+    <PressableFeedback
+      feedback="row"
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole={external ? "link" : "button"}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+    >
+      {row}
+    </PressableFeedback>
+  );
+}
+
+function rowAccessory(external: boolean, expanded?: boolean): SymbolViewProps["name"] {
+  if (expanded !== undefined) return expanded ? "chevron.up" : "chevron.down";
+  return external ? "arrow.up.right" : "chevron.right";
 }
 
 export function StatusPill({

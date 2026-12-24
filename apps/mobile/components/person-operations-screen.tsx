@@ -824,10 +824,15 @@ export function PersonOperationsScreen({
           {divergenceWarning}
         </View>
         <Separator />
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("presenceGuaranteedHours")}
+        <InfoRow
+          icon="checkmark.seal.fill"
+          label={t("presenceGuaranteedHours")}
+          value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
+          valueStyle={{
+            color: colors.successText,
+            fontVariant: ["tabular-nums"],
+            fontWeight: "700",
+          }}
           onPress={() => {
             const params = { id: String(userId) };
             if (pathname.includes("/activities/")) {
@@ -838,20 +843,7 @@ export function PersonOperationsScreen({
               router.push({ pathname: "/scan/person/presence/[id]", params });
             }
           }}
-          style={{}}
-        >
-          <InfoRow
-            icon="checkmark.seal.fill"
-            label={t("presenceGuaranteedHours")}
-            value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
-            accessoryIcon="chevron.right"
-            valueStyle={{
-              color: colors.successText,
-              fontVariant: ["tabular-nums"],
-              fontWeight: "700",
-            }}
-          />
-        </PressableFeedback>
+        />
       </Section>
     ) : null;
 

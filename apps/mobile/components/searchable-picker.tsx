@@ -10,14 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { Keyboard, Platform, ScrollView, TextInput } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -58,71 +55,6 @@ export function SearchField({
         paddingHorizontal: space.lg,
       }}
     />
-  );
-}
-
-/** A lock marks a choice that cannot be undone here. */
-export function CheckRow({
-  label,
-  detail,
-  selected,
-  locked = false,
-  disabled = false,
-  busy = false,
-  leading,
-  onPress,
-}: {
-  leading?: ReactNode;
-  label: string;
-  detail?: string;
-  selected: boolean;
-  locked?: boolean;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress?: () => void;
-}) {
-  const inert = locked || disabled;
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      feedback="row"
-      // A checkmark list row is a button with the selected trait, as in UIKit.
-      accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityState={{ selected, disabled: inert, busy }}
-      disabled={inert}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 50,
-        opacity: disabled && !selected ? 0.5 : 1,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.row,
-      }}
-    >
-      {leading}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ ...type.body, color: ink.label }}>{label}</Text>
-        {detail ? (
-          <Text style={{ ...type.compact, color: ink.secondaryLabel }}>{detail}</Text>
-        ) : null}
-      </View>
-      {busy ? (
-        <AppActivityIndicator size="small" />
-      ) : locked ? (
-        <SymbolView name="lock.fill" tintColor={ink.tertiaryLabel} size={15} accessible={false} />
-      ) : selected ? (
-        <SymbolView
-          name="checkmark"
-          tintColor={ink.scheme ? ink.label : colors.accent}
-          size={17}
-          weight="semibold"
-          accessible={false}
-        />
-      ) : null}
-    </PressableFeedback>
   );
 }
 

@@ -9,7 +9,6 @@ import { ChannelMenu } from "@/components/channel-menu";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -74,27 +73,6 @@ function categoryChannels(category: NotificationCategory, channels: Notification
   if (category === "queue.staff") return channels.filter((channel) => channel === "push");
   if (category === "queue") return channels.filter((channel) => channel === "email");
   return channels;
-}
-
-function NavigationRow({
-  label,
-  value = "",
-  onPress,
-}: {
-  label: string;
-  value?: string;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-    >
-      <InfoRow accessoryIcon="chevron.right" label={label} value={value} />
-    </PressableFeedback>
-  );
 }
 
 /** H51 */
@@ -276,7 +254,7 @@ export function NotificationSettingsScreen() {
                     {index > 0 ? <Separator /> : null}
                     {category === "schedule" ? (
                       // Its channels and its activities are on its own page (H59).
-                      <NavigationRow
+                      <InfoRow
                         label={categoryTitle(category, t)}
                         value={reminderSummary()}
                         onPress={() =>
@@ -330,7 +308,7 @@ export function NotificationSettingsScreen() {
 
           {canManageAnnouncements ? (
             <Section title={t("alertsSend")}>
-              <NavigationRow
+              <InfoRow
                 label={t("notificationsAnnouncements")}
                 onPress={() => router.push("/others/announcements")}
               />

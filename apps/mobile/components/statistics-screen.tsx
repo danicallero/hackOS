@@ -5,7 +5,6 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { EventStatistics } from "@/components/event-statistics";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -169,19 +168,15 @@ export default function StatisticsScreen() {
       ) : null}
 
       <Section title={t("statisticsHistoryTitle")}>
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityLabel={t("statisticsOpenHistory")}
-          accessibilityRole="button"
+        <InfoRow
+          label={t("statisticsOpenHistory")}
           onPress={() =>
             router.push({
               pathname: SCAN_LOG_ROUTES.account,
               params: { from: "statistics" },
             })
           }
-        >
-          <InfoRow label={t("statisticsOpenHistory")} value="" accessoryIcon="chevron.right" />
-        </PressableFeedback>
+        />
       </Section>
 
       {eventError && !eventStats ? (

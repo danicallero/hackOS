@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
+import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
 import {
   ActionButton,
@@ -863,33 +864,15 @@ function ActivityPicker({
                 {filtered.map((activity, index) => (
                   <View key={activity.id}>
                     {index > 0 ? <Separator /> : null}
-                    <PressableFeedback
-                      feedback="opacity"
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: activity.id === selectedId }}
+                    <CheckRow
+                      label={activityLabel(activity)}
+                      selected={activity.id === selectedId}
                       onPress={() => {
                         void haptic("light");
                         onSelect(activity.id);
                         setOpen(false);
                       }}
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        padding: 16,
-                      }}
-                    >
-                      <Text
-                        numberOfLines={accessibilityText ? undefined : 1}
-                        style={{ ...type.callout, color: colors.label, flex: 1 }}
-                      >
-                        {activityLabel(activity)}
-                      </Text>
-                      {activity.id === selectedId ? (
-                        <SymbolView name="checkmark" tintColor={colors.accent} size={15} />
-                      ) : null}
-                    </PressableFeedback>
+                    />
                   </View>
                 ))}
               </Section>

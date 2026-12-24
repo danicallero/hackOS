@@ -782,19 +782,13 @@ export function TeamOperationsScreen() {
             {links.map((link, index) => (
               <View key={link.label}>
                 {index > 0 ? <Separator /> : null}
-                <PressableFeedback
-                  feedback="opacity"
-                  accessibilityRole="link"
+                <InfoRow
+                  external
+                  label={link.label}
+                  value={link.url!}
+                  icon={link.icon}
                   onPress={() => void Linking.openURL(link.url!)}
-                  style={{}}
-                >
-                  <InfoRow
-                    label={link.label}
-                    value={link.url!}
-                    icon={link.icon}
-                    accessoryIcon="chevron.right"
-                  />
-                </PressableFeedback>
+                />
               </View>
             ))}
           </Section>

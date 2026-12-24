@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { Fragment, type ReactNode, useState } from "react";
 import { Linking, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { CheckRow } from "@/components/check-row";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
@@ -337,11 +338,10 @@ export function DynamicForm({
           return (
             <View key={option.value}>
               {index > 0 ? <Separator trailingInset={16} /> : null}
-              <PressableFeedback
-                feedback="row"
-                accessibilityRole="button"
-                accessibilityLabel={localizedFormText(option.label, language)}
-                accessibilityState={{ selected, disabled }}
+              <CheckRow
+                role={item.kind === "select" ? "radio" : "checkbox"}
+                label={localizedFormText(option.label, language)}
+                selected={selected}
                 disabled={disabled}
                 onPress={() => {
                   const list = Array.isArray(value) ? value : [];
@@ -356,27 +356,7 @@ export function DynamicForm({
                         : [...list, option.value],
                   );
                 }}
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 50,
-                  paddingHorizontal: 16,
-                }}
-              >
-                <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                  {localizedFormText(option.label, language)}
-                </Text>
-                {selected ? (
-                  <SymbolView
-                    name="checkmark"
-                    tintColor={colors.accent}
-                    size={17}
-                    weight="semibold"
-                    accessible={false}
-                  />
-                ) : null}
-              </PressableFeedback>
+              />
             </View>
           );
         })}

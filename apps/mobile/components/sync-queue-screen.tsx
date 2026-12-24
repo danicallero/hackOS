@@ -12,7 +12,6 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   buildPeopleIndex,
@@ -215,16 +214,12 @@ export default function SyncQueueScreen() {
           value={sync.lastSync ? formatDateTime(sync.lastSync, language) : t("scannerNeverSynced")}
         />
         <Separator />
-        <PressableFeedback
-          feedback="row"
-          accessibilityLabel={t("scanLogTitle")}
-          accessibilityRole="button"
+        <InfoRow
+          label={t("scanLogTitle")}
           onPress={() =>
             router.push({ pathname: SCAN_LOG_ROUTES.scanner, params: { from: "scanner" } })
           }
-        >
-          <InfoRow label={t("scanLogTitle")} value="" accessoryIcon="chevron.right" />
-        </PressableFeedback>
+        />
         <Separator />
         <ActionButton
           icon="arrow.triangle.2.circlepath"
