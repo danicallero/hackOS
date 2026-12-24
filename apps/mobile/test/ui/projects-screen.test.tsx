@@ -431,6 +431,32 @@ describe("project hero (H55, #1894)", () => {
     expect(paintedSpan("project-hero", 951, page)).toEqual({ left: 0, right: 951 });
   });
 
+  it("runs a challenge's hero under the side column and pads its content once (H45)", async () => {
+    resize(951, 669);
+    mockParams = { challengeId: "4" };
+    mockApi.mockImplementation((path: string) =>
+      path === "/api/public/challenges"
+        ? Promise.resolve({
+            items: [
+              {
+                id: 4,
+                title: { en: "Open data" },
+                description: { en: "Build with open data." },
+                criteria: null,
+                prizes: [],
+                enterprise: { id: 1, name: "Gradiant", logoUrl: null, website: null },
+              },
+            ],
+          })
+        : Promise.reject(new ApiError("closed", 403)),
+    );
+    const page = { left: 0, right: 84 };
+    await renderMobile(<ChallengeDetailScreen />, { insets: page });
+    await screen.findByText("Build with open data.");
+    expect(paintedSpan("challenge-hero", 951, page)).toEqual({ left: 0, right: 951 });
+    expect(paintedSpan("challenge-page", 951, page)).toEqual({ left: 0, right: 867 });
+  });
+
   it.each([
     "editor",
     "gallery",
