@@ -129,6 +129,8 @@ export function PressableFeedback({
   };
 
   const accessibilityState = { disabled: !!disabled, ...rest.accessibilityState };
+  // A control at work keeps its full color: faded, it would read as unavailable.
+  const dimmed = disabled && !accessibilityState.busy;
 
   if (feedback === "row" || feedback === "none") {
     return (
@@ -149,7 +151,7 @@ export function PressableFeedback({
         onPressOut={onPressOut}
         style={({ pressed }) => [
           ring,
-          disabled ? { opacity: pressedTokens.disabledOpacity } : null,
+          dimmed ? { opacity: pressedTokens.disabledOpacity } : null,
           style,
           // Highlight wins over a caller background so surface rows still react; translucent, to keep a wash
           // visible.
@@ -187,7 +189,7 @@ export function PressableFeedback({
         animate(0);
         onPressOut?.(event);
       }}
-      style={[style, ring, disabled ? { opacity: pressedTokens.disabledOpacity } : animated]}
+      style={[style, ring, dimmed ? { opacity: pressedTokens.disabledOpacity } : animated]}
     >
       {children}
     </AnimatedPressable>

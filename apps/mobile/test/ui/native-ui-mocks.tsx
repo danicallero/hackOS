@@ -8,15 +8,20 @@ export const nativeUi = {
     busy,
     disabled,
     label,
+    accessibilityLabel = label,
     onPress,
+    testID,
   }: {
     busy?: boolean;
     disabled?: boolean;
     label: string;
+    accessibilityLabel?: string;
     onPress: () => void;
+    testID?: string;
   }) => (
     <Pressable
-      accessibilityLabel={label}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}

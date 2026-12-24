@@ -51,22 +51,16 @@ export function BadgeLinkActions({
   const nfcSupported = useNfcSupported();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <GlassView
-        isInteractive={!disabled}
-        glassEffectStyle="regular"
-        tintColor={colors.primaryAction}
-        style={{ flex: 1, borderRadius: radius.full, overflow: "hidden" }}
-      >
-        <ActionButton
-          testID={testID}
-          icon={nfcSupported ? "wave.3.right" : "qrcode.viewfinder"}
-          label={t(nfcSupported ? labels.nfc : labels.qr)}
-          variant="filled"
-          style={{ borderRadius: radius.full, backgroundColor: "transparent" }}
-          disabled={disabled}
-          onPress={nfcSupported ? onNfc : () => onAlternative("qr")}
-        />
-      </GlassView>
+      <ActionButton
+        glass
+        variant="filled"
+        testID={testID}
+        icon={nfcSupported ? "wave.3.right" : "qrcode.viewfinder"}
+        label={t(nfcSupported ? labels.nfc : labels.qr)}
+        disabled={disabled}
+        onPress={nfcSupported ? onNfc : () => onAlternative("qr")}
+        style={{ flex: 1 }}
+      />
       <MenuView
         shouldOpenOnLongPress={false}
         actions={[

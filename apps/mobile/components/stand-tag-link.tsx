@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Pressable, Text, View } from "react-native";
+import { AppState, Modal, Platform, Text, View } from "react-native";
+import { ActionButton } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -146,17 +147,7 @@ export function StandNfcModal({
           >
             {t("standsNfcPrompt")}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onCancel}
-            style={{ minHeight: 48, justifyContent: "center", alignSelf: "stretch" }}
-          >
-            <Text
-              style={{ color: colors.accent, fontSize: type.body.fontSize, textAlign: "center" }}
-            >
-              {t("cancel")}
-            </Text>
-          </Pressable>
+          <ActionButton label={t("cancel")} onPress={onCancel} style={{ alignSelf: "stretch" }} />
         </View>
       </View>
     </Modal>

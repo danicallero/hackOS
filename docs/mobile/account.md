@@ -290,7 +290,7 @@ eligibility fetch fails, the screen shows a plain "no internet connection"
 message (deletion cannot proceed without a live server) and recovers on its
 own via pull-to-refresh or reconnection, with no retry button. Both steps sit on the red
 `destructive` wash, the drifting symbol the page's only glyph, with the action floating over
-the page (`AuthButton destructive`, no backing panel: a soft bottom `TopEdgeBlur` and bottom
+the page (`ActionButton` filled and destructive, no backing panel: a soft bottom `TopEdgeBlur` and bottom
 padding the action's height let the last line scroll clear above it). The first step is plain
 grouped lists driven entirely by the eligibility (H54), never inferred on the device: a lead of
 what is lost (ticket and place only with `activeEventConsequences`) ending in the one sentence

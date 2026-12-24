@@ -2,15 +2,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import { AuthFormScreen } from "@/components/auth-form-screen";
-import {
-  AuthButton,
-  AuthField,
-  AuthFieldGroup,
-  AuthHeader,
-  AuthLink,
-  AuthScreen,
-} from "@/components/auth-ui";
+import { AuthField, AuthFieldGroup, AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import { ActionButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
@@ -57,7 +51,7 @@ export default function ForgotPasswordScreen() {
     return (
       <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
         <AuthHeader align="leading" title={t("checkEmail")} description={t("resetEmailSent")} />
-        <AuthButton label={t("backToSignIn")} onPress={back} />
+        <ActionButton variant="filled" label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
@@ -93,7 +87,8 @@ export default function ForgotPasswordScreen() {
           onSubmitEditing={() => void onSubmit()}
         />
       </AuthFieldGroup>
-      <AuthButton
+      <ActionButton
+        variant="filled"
         label={t("sendResetLink")}
         busy={submitting}
         disabled={submitting}

@@ -16,10 +16,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { AdaptiveBackButton } from "@/components/native-ui";
+import { ActionButton, AdaptiveBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -937,20 +936,25 @@ function ActivityResultPanel({
             >
               {repeatPending ? (
                 <>
-                  <ResultActionButton
+                  <ActionButton
+                    variant="quiet"
+                    style={{ flexGrow: 1 }}
                     disabled={registering}
                     label={t("scannerRepeatNoAdd")}
                     onPress={onCancel}
-                    secondary
                   />
-                  <ResultActionButton
+                  <ActionButton
+                    variant="filled"
+                    style={{ flexGrow: 1 }}
                     disabled={registering}
                     label={t("scannerRepeatAdd")}
                     onPress={onRegisterAnother}
                   />
                 </>
               ) : (
-                <ResultActionButton
+                <ActionButton
+                  variant="filled"
+                  style={{ flexGrow: 1 }}
                   testID={UI_TEST_IDS.scanner.continue}
                   label={t("close")}
                   onPress={onContinue}
@@ -961,55 +965,6 @@ function ActivityResultPanel({
         </View>
       </View>
     </View>
-  );
-}
-
-function ResultActionButton({
-  label,
-  onPress,
-  disabled = false,
-  secondary = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  secondary?: boolean;
-  testID?: string;
-}) {
-  return (
-    <PressableFeedback
-      feedback="scale"
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        alignSelf: "stretch",
-        flexGrow: 1,
-        backgroundColor: secondary ? colors.elevatedSurface : colors.primaryAction,
-        borderRadius: radius.full,
-        minHeight: 50,
-        paddingVertical: 12,
-        justifyContent: "center",
-        paddingHorizontal: 12,
-      }}
-    >
-      <Text
-        selectable
-        style={{
-          ...type.callout,
-          color: secondary ? colors.interactiveText : colors.primaryActionText,
-
-          fontWeight: "600",
-          textAlign: "center",
-        }}
-      >
-        {label}
-      </Text>
-    </PressableFeedback>
   );
 }
 

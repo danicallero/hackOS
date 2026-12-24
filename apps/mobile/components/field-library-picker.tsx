@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
-import { FloatingGlassButton, Separator } from "@/components/native-ui";
+import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
@@ -9,7 +9,6 @@ import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
-import { RowButton } from "./project-ui";
 import { SymbolView } from "./symbol";
 
 /** H11/H16. */
@@ -214,14 +213,16 @@ export function FieldLibraryPicker({
               !items.some(
                 (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
               ) && (
-                <RowButton
+                <ActionButton
+                  style={{ alignSelf: "flex-start" }}
                   label={t("fieldLibraryAdd", { name: query.trim() })}
                   disabled={disabled || busy}
                   onPress={() => void propose()}
                 />
               )}
             {loadError && isTransientError(loadError) && (
-              <RowButton
+              <ActionButton
+                style={{ alignSelf: "flex-start" }}
                 label={t("fieldLibraryRetry")}
                 onPress={() => {
                   setLoadError(null);

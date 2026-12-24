@@ -59,6 +59,7 @@ jest.mock("@/components/pressable-feedback", () => ({
 }));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   AppSwitch: () => null,
   FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,

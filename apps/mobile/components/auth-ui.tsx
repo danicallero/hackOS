@@ -37,7 +37,6 @@ import Reanimated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -522,64 +521,6 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
         {message}
       </Text>
     </View>
-  );
-}
-
-export function AuthButton({
-  label,
-  onPress,
-  disabled = false,
-  busy = false,
-  destructive = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  destructive?: boolean;
-  testID?: string;
-}) {
-  const inverted = Boolean(useInk().scheme);
-  const background = inverted ? colors.onBackdrop : colors.primaryAction;
-  const foreground = destructive
-    ? colors.destructiveFill
-    : inverted
-      ? colors.onBackdropInverse
-      : colors.primaryActionText;
-  return (
-    <PressableFeedback
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ busy }}
-      disabled={disabled || busy}
-      feedback="scale"
-      haptic="light"
-      onPress={onPress}
-      testID={testID}
-      style={{
-        alignItems: "center",
-        backgroundColor: background,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
-        flexDirection: "row",
-        gap: space.sm,
-        justifyContent: "center",
-        minHeight: 52,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.sm,
-      }}
-    >
-      {busy ? <AppActivityIndicator color={foreground} /> : null}
-      <Text
-        style={[
-          type.body,
-          { color: foreground, flexShrink: 1, fontWeight: "700", textAlign: "center" },
-        ]}
-      >
-        {label}
-      </Text>
-    </PressableFeedback>
   );
 }
 

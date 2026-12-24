@@ -1,8 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { EmptyState, Separator } from "@/components/native-ui";
-import { GlassButton } from "@/components/project-ui";
+import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -94,18 +93,19 @@ export function ProjectInvitesScreen() {
                   ) : null}
                 </View>
                 <View style={{ flexDirection: "row", gap: 12 }}>
-                  <GlassButton
+                  <ActionButton
+                    variant="quiet"
                     disabled={answering !== null}
                     busy={answering === invite.id}
                     style={{ flex: 1 }}
                     label={t("projectDeclineShort")}
                     onPress={() => void answer(invite, "decline")}
                   />
-                  <GlassButton
+                  <ActionButton
+                    variant="filled"
                     disabled={answering !== null}
                     busy={answering === invite.id}
                     style={{ flex: 1 }}
-                    prominent
                     label={t("projectAcceptShort")}
                     onPress={() => void answer(invite, "accept")}
                   />

@@ -9,7 +9,13 @@ import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
-import { AppSwitch, Section, Separator, SWITCH_IN_ROW_STYLE } from "@/components/native-ui";
+import {
+  ActionButton,
+  AppSwitch,
+  Section,
+  Separator,
+  SWITCH_IN_ROW_STYLE,
+} from "@/components/native-ui";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
@@ -620,23 +626,12 @@ export default function NetworkingProfileScreen() {
                       </View>
                     </View>
                   ))}
-                  <PressableFeedback
-                    accessibilityRole="button"
-                    feedback="opacity"
+                  <ActionButton
+                    variant="quiet"
+                    label={t("close")}
                     onPress={() => setExplaining(false)}
-                    style={{
-                      alignItems: "center",
-                      backgroundColor: colors.onBackdropCard,
-                      borderRadius: radius.full,
-                      height: 50,
-                      justifyContent: "center",
-                      marginTop: space.sm,
-                    }}
-                  >
-                    <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
-                      {t("close")}
-                    </Text>
-                  </PressableFeedback>
+                    style={{ marginTop: space.sm }}
+                  />
                 </GlassView>
               </Modal>
               <Modal
@@ -664,31 +659,12 @@ export default function NetworkingProfileScreen() {
                           right: 0,
                         }}
                       >
-                        <GlassView
-                          colorScheme="auto"
-                          glassEffectStyle="regular"
-                          isInteractive
-                          style={{ borderRadius: radius.full, overflow: "hidden" }}
-                        >
-                          <PressableFeedback
-                            accessibilityRole="button"
-                            accessibilityLabel={t("networkingPreviewExit")}
-                            feedback="opacity"
-                            haptic="light"
-                            onPress={() => setPreviewing(false)}
-                            style={{
-                              justifyContent: "center",
-                              minHeight: 48,
-                              paddingHorizontal: space.xl,
-                            }}
-                          >
-                            <Text
-                              style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
-                            >
-                              {t("networkingPreviewExit")}
-                            </Text>
-                          </PressableFeedback>
-                        </GlassView>
+                        <ActionButton
+                          glass
+                          variant="quiet"
+                          label={t("networkingPreviewExit")}
+                          onPress={() => setPreviewing(false)}
+                        />
                       </View>
                     </View>
                   ) : null}

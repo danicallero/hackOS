@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { FixedLayout } from "@/components/fixed-layout";
 import { GlassView } from "@/components/glass-view";
+import { ActionButton } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { QrCameraClosing, QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -329,15 +330,13 @@ function CameraPreview({
   function nfcPermissionButton() {
     if (!onNfc) return null;
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !scanningEnabled }}
+      <ActionButton
+        variant="quiet"
+        label={t("scannerNfcScan")}
         disabled={!scanningEnabled}
         onPress={onNfc}
-        style={styles.primaryButton}
-      >
-        <Text style={styles.primaryButtonText}>{t("scannerNfcScan")}</Text>
-      </Pressable>
+        style={PERMISSION_ACTION}
+      />
     );
   }
 
@@ -356,25 +355,21 @@ function CameraPreview({
           {permissionError ? (
             <RequestFeedback error={permissionError} onRetry={requestCamera} />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
+          <ActionButton
+            variant="filled"
+            label={t("scannerCamera")}
             onPress={requestCamera}
-            style={styles.primaryButton}
-          >
-            <Text style={styles.primaryButtonText}>{t("scannerCamera")}</Text>
-          </Pressable>
+            style={PERMISSION_ACTION}
+          />
           {nfcPermissionButton()}
-          {onClose ? (
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>{t("close")}</Text>
-            </Pressable>
-          ) : null}
+          {onClose ? <ActionButton label={t("close")} onPress={onClose} /> : null}
         </FixedLayout>
       </View>
     );
   }
   if (!permission.granted) {
     if (!scanningEnabled) return <View style={styles.black} />;
+    const canAskAgain = permission.canAskAgain && Platform.OS !== "ios";
     return (
       <View style={styles.permissionScreen}>
         <FixedLayout
@@ -395,35 +390,29 @@ function CameraPreview({
           <Text selectable style={styles.permissionBody}>
             {t("scannerCameraPermissionBody")}
           </Text>
-          {nfcPermissionButton()}
           {permissionError ? (
             <RequestFeedback error={permissionError} onRetry={requestCamera} />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
+          {canAskAgain ? (
+            <ActionButton
+              variant="filled"
+              label={t("scannerRetryCamera")}
+              onPress={requestCamera}
+              style={PERMISSION_ACTION}
+            />
+          ) : null}
+          <ActionButton
+            variant={canAskAgain ? "plain" : "filled"}
+            label={t("mobileSurfaceOpenSettings")}
             onPress={() =>
               void Linking.openSettings().catch((cause) =>
                 setPermissionError(cause instanceof Error ? cause : new Error(String(cause))),
               )
             }
-            style={styles.secondaryButton}
-          >
-            <Text style={styles.secondaryButtonText}>{t("mobileSurfaceOpenSettings")}</Text>
-          </Pressable>
-          {permission.canAskAgain && Platform.OS !== "ios" ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={requestCamera}
-              style={styles.primaryButton}
-            >
-              <Text style={styles.primaryButtonText}>{t("scannerRetryCamera")}</Text>
-            </Pressable>
-          ) : null}
-          {onClose ? (
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>{t("close")}</Text>
-            </Pressable>
-          ) : null}
+            style={PERMISSION_ACTION}
+          />
+          {nfcPermissionButton()}
+          {onClose ? <ActionButton label={t("close")} onPress={onClose} /> : null}
         </FixedLayout>
       </View>
     );
@@ -582,6 +571,7 @@ function CameraPreview({
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const FRAME_RADIUS = 28;
+const PERMISSION_ACTION = { minWidth: 200 } as const;
 const styles = StyleSheet.create({
   black: { backgroundColor: colors.cameraGround, flex: 1 },
   hint: {
@@ -633,27 +623,6 @@ const styles = StyleSheet.create({
     color: colors.secondaryLabel,
     fontSize: type.callout.fontSize,
     lineHeight: 22,
-    textAlign: "center",
-  },
-  primaryButton: {
-    backgroundColor: colors.accent,
-    borderCurve: "continuous",
-    borderRadius: radius.full,
-    marginTop: 8,
-    minWidth: 200,
-    padding: 14,
-  },
-  primaryButtonText: {
-    color: colors.accentText,
-    fontSize: type.callout.fontSize,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  secondaryButton: { padding: 12 },
-  secondaryButtonText: {
-    color: colors.accent,
-    fontSize: type.callout.fontSize,
-    fontWeight: "600",
     textAlign: "center",
   },
 });

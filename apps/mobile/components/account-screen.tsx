@@ -29,6 +29,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
+import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
@@ -533,25 +534,7 @@ export default function AccountScreen() {
                 message={t("signOutError")}
                 onRetry={() => void endSession()}
               />
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("backToSignIn")}
-                accessibilityRole="link"
-                onPress={returnToSignIn}
-                style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-              >
-                <Text
-                  selectable
-                  style={{
-                    color: colors.interactiveText,
-                    fontSize: type.subhead.fontSize,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {t("backToSignIn")}
-                </Text>
-              </PressableFeedback>
+              <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} />
             </>
           ) : null}
           <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>

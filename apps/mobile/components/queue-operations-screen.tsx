@@ -807,7 +807,8 @@ const RoomCard = memo(function RoomCard({
                   icon="bell.badge.fill"
                   label={t("queueOpsNotifyTeam")}
                   onPress={() => onNotify(entry.id)}
-                  style={{ alignSelf: "flex-start", minHeight: 44, paddingHorizontal: 0 }}
+                  size="compact"
+                  style={{ alignSelf: "flex-start", paddingHorizontal: 0 }}
                 />
                 {notifiedEntryId === entry.id ? (
                   <Text

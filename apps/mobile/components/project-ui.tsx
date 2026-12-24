@@ -12,7 +12,6 @@ import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
 import { type Ink, PAGE_INK, useInk } from "@/components/form-ink";
-import { GlassView } from "@/components/glass-view";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -25,7 +24,7 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import type { ProjectFile, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
-import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 
 /** Heights grow with Dynamic Type. */
 export function NavRow({
@@ -170,93 +169,6 @@ export function FieldRow({
         <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>
       ) : null}
     </View>
-  );
-}
-
-export function RowButton({
-  label,
-  onPress,
-  disabled = false,
-  destructive = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-}) {
-  return (
-    <PressableFeedback
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ justifyContent: "center", minHeight: MIN_TARGET, paddingHorizontal: space.xxs }}
-    >
-      <Text style={[type.headline, { color: destructive ? colors.destructive : colors.accent }]}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-/** `prominent` is for the screen's one primary action. */
-export function GlassButton({
-  label,
-  onPress,
-  disabled = false,
-  busy = false,
-  prominent = false,
-  style,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  prominent?: boolean;
-  style?: object;
-}) {
-  const inactive = disabled || busy;
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive={!inactive}
-      tintColor={prominent ? colors.accent : undefined}
-      style={[
-        { borderCurve: "continuous", borderRadius: radius.full, opacity: disabled ? 0.45 : 1 },
-        style,
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: inactive, busy }}
-        disabled={inactive}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          flexGrow: 1,
-          gap: 8,
-          justifyContent: "center",
-          minHeight: 52,
-          paddingHorizontal: 20,
-        }}
-      >
-        {busy ? (
-          <AppActivityIndicator color={prominent ? colors.primaryActionText : colors.accent} />
-        ) : null}
-        <Text
-          style={{
-            color: prominent ? colors.primaryActionText : colors.accent,
-            fontSize: type.body.fontSize,
-            fontWeight: "600",
-          }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    </GlassView>
   );
 }
 

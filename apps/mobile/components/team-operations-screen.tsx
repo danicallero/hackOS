@@ -25,6 +25,7 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import {
+  ActionButton,
   EmptyState,
   FloatingGlassButton,
   InfoRow,
@@ -724,24 +725,16 @@ export function TeamOperationsScreen() {
                           memberMutation === `add:${candidate.id}` ? (
                             <AppActivityIndicator size="small" color={colors.accent} />
                           ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
                               accessibilityLabel={t("teamDetailAddCandidate", {
                                 name: memberCandidateName(candidate),
                               })}
                               disabled={memberMutation !== null}
                               onPress={() => void addMember(candidate.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
-                            </PressableFeedback>
+                              style={{ paddingHorizontal: 0 }}
+                            />
                           )
                         }
                       >
@@ -909,24 +902,14 @@ export function TeamOperationsScreen() {
                               enrolling === ch.id ? (
                                 <AppActivityIndicator size="small" color={colors.accent} />
                               ) : (
-                                <PressableFeedback
-                                  feedback="opacity"
-                                  accessibilityRole="button"
+                                <ActionButton
+                                  size="compact"
+                                  label={t("add")}
                                   accessibilityLabel={t("teamDetailAddQueue")}
                                   disabled={enrolling !== null}
                                   onPress={() => void enrollChallenge(ch.id)}
-                                  hitSlop={8}
-                                  style={{
-                                    minHeight: 44,
-                                    minWidth: 44,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                  }}
-                                >
-                                  <Text style={{ ...type.body, color: colors.accent }}>
-                                    {t("add")}
-                                  </Text>
-                                </PressableFeedback>
+                                  style={{ paddingHorizontal: 0 }}
+                                />
                               )
                             }
                           >
@@ -1299,36 +1282,13 @@ function QueueDetailView({
         {canEdit ? (
           <>
             <Separator inset={16} />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("teamDetailRemoveFromQueue")}
-              disabled={removing === queue.id}
+            <ActionButton
+              destructive
+              icon="trash"
+              label={t("teamDetailRemoveFromQueue")}
+              busy={removing === queue.id}
               onPress={() => onRemove(queue)}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 8,
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              {removing === queue.id ? (
-                <AppActivityIndicator size="small" color={colors.destructive} />
-              ) : (
-                <SymbolView
-                  name="trash"
-                  tintColor={colors.destructive}
-                  size={16}
-                  accessible={false}
-                />
-              )}
-              <Text style={{ ...type.subhead, color: colors.destructive, fontWeight: "600" }}>
-                {t("teamDetailRemoveFromQueue")}
-              </Text>
-            </PressableFeedback>
+            />
           </>
         ) : null}
       </Section>

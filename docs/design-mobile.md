@@ -25,7 +25,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
-| Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
+| Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
@@ -135,9 +135,17 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **One text button (H55).** `ActionButton` is a capsule 50 pt high, or 44 with `size="compact"` in a
+  row or a bar. The variant says how much it matters: one `filled` per page for the main action,
+  `quiet` (a translucent fill) for what sits beside it, `plain` (text only) inside a card or under
+  the main one. In a list where every item asks for an answer, each item has its own `filled`.
+  `glass` is only for a button that floats over content. `destructive` turns the label red. While
+  `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
+  fails on a filled button drawn by hand; its exceptions are swipe actions, tiles and the onboarding dock.
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
-  plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
-  light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
+  plain or quiet action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one
+  as a light pill with `onBackdropInverse` text, or `destructiveFill` when destructive: the page's
+  blue and red sink into the wash.
 - **A pinned action floats.** An action held at the bottom of a wash page has no backing panel:
   a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
   and over a field it rides just above the keyboard.

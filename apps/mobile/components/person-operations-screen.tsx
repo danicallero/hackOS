@@ -15,7 +15,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
-import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -747,79 +747,30 @@ export function PersonOperationsScreen({
   }
 
   const registerButton = (
-    <PressableFeedback
-      feedback="scale"
-      accessibilityRole="button"
+    <ActionButton
+      variant="filled"
+      icon={directionIcon(effectiveDirection)}
+      label={directionLabel(effectiveDirection)}
       accessibilityLabel={
         effectiveDirection === "in" ? t("personRegisterEntry") : t("personRegisterExit")
       }
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      busy={busy}
       onPress={registerPrimary}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.primaryAction,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        flex: 1,
-        flexDirection: "row",
-        gap: 8,
-        height: 50,
-        justifyContent: "center",
-      }}
-    >
-      <SymbolView
-        name={directionIcon(effectiveDirection)}
-        tintColor={colors.primaryActionText}
-        size={18}
-        weight="semibold"
-      />
-      <Text
-        style={{
-          ...type.body,
-          color: colors.primaryActionText,
-
-          fontWeight: "600",
-        }}
-      >
-        {directionLabel(effectiveDirection)}
-      </Text>
-    </PressableFeedback>
+      style={{ flex: 1 }}
+    />
   );
 
   const otherDirectionButton = (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
+    <ActionButton
+      variant="quiet"
+      icon={directionIcon(otherDirection)}
+      label={directionLabel(otherDirection)}
       accessibilityLabel={
         otherDirection === "in" ? t("personRegisterEntry") : t("personRegisterExit")
       }
-      accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={registerOther}
-      style={{
-        alignItems: "center",
-        borderColor: colors.interactiveText,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        borderWidth: 1.5,
-        flexDirection: "row",
-        gap: 7,
-        height: 50,
-        justifyContent: "center",
-        paddingHorizontal: 16,
-      }}
-    >
-      <SymbolView
-        name={directionIcon(otherDirection)}
-        tintColor={colors.interactiveText}
-        size={16}
-        weight="semibold"
-      />
-      <Text style={{ ...type.subhead, color: colors.interactiveText, fontWeight: "600" }}>
-        {directionLabel(otherDirection)}
-      </Text>
-    </PressableFeedback>
+    />
   );
 
   // An activity-open session needs no action here: the register buttons above already cover it.

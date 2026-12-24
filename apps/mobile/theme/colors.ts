@@ -105,6 +105,11 @@ const SPECS = {
     ios: () => "rgba(0, 0, 0, 0.26)",
     android: () => "rgba(0, 0, 0, 0.26)",
   },
+  /** Fill of a quiet button: translucent, so it shows on the page, on a card and on a light wash. */
+  quietAction: {
+    ios: () => Color.ios.tertiarySystemFill,
+    android: () => schemeHex("rgba(118, 118, 128, 0.12)", "rgba(118, 118, 128, 0.24)"),
+  },
   /** Pointer hover wash for `row` controls (iPad/Mac pointer, Android mouse). */
   hover: {
     ios: () => Color.ios.quaternarySystemFill,

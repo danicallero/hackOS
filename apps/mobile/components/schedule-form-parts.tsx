@@ -40,6 +40,7 @@ import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
+  ActionButton,
   AppSwitch,
   FloatingGlassButton,
   Separator,
@@ -332,7 +333,7 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
   );
 }
 
-const CONFIRM_HEIGHT = 52;
+const CONFIRM_HEIGHT = 50;
 const GLYPH_SIZE = 56;
 
 /** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
@@ -558,35 +559,13 @@ function OptionSheetBody({
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
       </ScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        <PressableFeedback
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled: busy }}
-          disabled={busy}
-          feedback="opacity"
+        <ActionButton
+          variant="filled"
+          label={label}
+          busy={busy}
           onPress={onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdrop,
-            borderRadius: radius.full,
-            bottom: confirmBottom,
-            justifyContent: "center",
-            left: space.lg,
-            minHeight: CONFIRM_HEIGHT,
-            position: "absolute",
-            right: space.lg,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.onBackdropInverse,
-              fontSize: type.headline.fontSize,
-              fontWeight: type.headline.fontWeight,
-            }}
-          >
-            {label}
-          </Text>
-        </PressableFeedback>
+          style={{ bottom: confirmBottom, left: space.lg, position: "absolute", right: space.lg }}
+        />
         <FloatingGlassButton
           // Centred on the line of the round glyph opposite.
           top={space.xl + (GLYPH_SIZE - 44) / 2}
