@@ -6,7 +6,7 @@ import {
 } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Linking,
   ScrollView,
@@ -16,8 +16,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { interpolate, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -35,6 +33,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
 import { ModalSheet } from "@/components/sheet-scaffold";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
@@ -44,7 +43,6 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -581,15 +579,24 @@ export function TeamOperationsScreen() {
           {members.map((member, index) => (
             <View key={member.userId ?? member.email}>
               {index > 0 ? <Separator /> : null}
-              <SwipeableMemberRow
+              <SwipeActionRow
                 enabled={canEditProject && member.userId !== null}
-                actionLabel={t("teamDetailRemoveMember")}
-                onAction={() => removeMember(member)}
+                accessibilityLabel={`${memberDisplayName(member)}, ${member.email}`}
+                trailing={
+                  canEditProject && member.userId !== null
+                    ? {
+                        icon: "trash.fill",
+                        label: t("teamDetailRemoveMember"),
+                        caption: t("remove"),
+                        color: colors.destructive,
+                        onPress: () => removeMember(member),
+                      }
+                    : undefined
+                }
               >
                 <View
-                  accessible
-                  accessibilityLabel={`${memberDisplayName(member)}, ${member.email}`}
                   style={{
+                    backgroundColor: colors.surface,
                     flexDirection: "row",
                     gap: 12,
                     minHeight: 44,
@@ -614,7 +621,7 @@ export function TeamOperationsScreen() {
                     </Text>
                   </View>
                 </View>
-              </SwipeableMemberRow>
+              </SwipeActionRow>
             </View>
           ))}
           {canEditProject ? (
@@ -850,80 +857,6 @@ function memberDisplayName(member: TeamMember): string {
 
 function memberCandidateName(candidate: MemberCandidate): string {
   return [candidate.name, candidate.surname].filter(Boolean).join(" ") || candidate.email;
-}
-
-function DeleteMemberRevealAction({
-  progress,
-  label,
-  onPress,
-}: {
-  progress: SharedValue<number>;
-  label: string;
-  onPress: () => void;
-}) {
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: interpolate(progress.value, [0, 1], [0.9, 1]) }],
-    opacity: interpolate(progress.value, [0, 0.1, 1], [0, 0.5, 1]),
-  }));
-  return (
-    <Animated.View
-      style={[
-        {
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          borderBottomLeftRadius: radius.container,
-          borderTopLeftRadius: radius.container,
-          justifyContent: "center",
-          minWidth: 140,
-        },
-        animatedStyle,
-      ]}
-    >
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 6,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 18,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={16} accessible={false} />
-        <Text style={{ ...type.compact, color: "white", fontWeight: "700" }}>{label}</Text>
-      </PressableFeedback>
-    </Animated.View>
-  );
-}
-
-function SwipeableMemberRow({
-  enabled,
-  actionLabel,
-  onAction,
-  children,
-}: {
-  enabled: boolean;
-  actionLabel: string;
-  onAction: () => void;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return (
-    <Swipeable
-      {...swipeGestureProps()}
-      enabled
-      rightThreshold={40}
-      renderRightActions={(progress) => (
-        <DeleteMemberRevealAction progress={progress} label={actionLabel} onPress={onAction} />
-      )}
-    >
-      {children}
-    </Swipeable>
-  );
 }
 
 function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]): string {

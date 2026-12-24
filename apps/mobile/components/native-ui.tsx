@@ -925,6 +925,7 @@ export function MenuTriggerIcon({
  */
 export function AndroidFilterMenu({
   accessibilityLabel,
+  active,
   items,
   onSelect,
   children,
@@ -932,9 +933,11 @@ export function AndroidFilterMenu({
   closeOnSelect = true,
 }: {
   accessibilityLabel: string;
+  /** Read as "selected": some filter is on. */
+  active: boolean;
   items: MenuPopoverItem[];
   onSelect: (id: string) => void;
-  children?: ReactNode;
+  children: ReactNode;
   align?: "left" | "right";
   closeOnSelect?: boolean;
 }) {
@@ -946,22 +949,11 @@ export function AndroidFilterMenu({
         <PressableFeedback
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
-          accessibilityState={{ expanded: visible }}
+          accessibilityState={{ expanded: visible, selected: active }}
           onPress={open}
           style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
-          {children ?? (
-            <SymbolView
-              name="line.3.horizontal.decrease"
-              tintColor={
-                items.some((item) => item.selected) && !items[0]?.selected
-                  ? colors.accent
-                  : colors.label
-              }
-              size={19}
-              weight="semibold"
-            />
-          )}
+          {children}
         </PressableFeedback>
       </View>
       <MenuPopover

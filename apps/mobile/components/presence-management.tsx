@@ -3,7 +3,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
@@ -22,6 +21,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
 import { SegmentedControl } from "@/components/segmented-control";
 import { ModalSheet } from "@/components/sheet-scaffold";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
@@ -41,7 +41,6 @@ import type {
 } from "@/lib/presence-types";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, space, type } from "@/theme";
@@ -455,56 +454,6 @@ function iconForSignal(signal: PresenceSignal): {
     : { icon: "arrow.left.to.line", background: colors.warning };
 }
 
-function SignalCardActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
-  const { t } = useLocale();
-  return (
-    <View style={{ flexDirection: "row", height: "100%" }}>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("edit")}
-        onPress={() => {
-          void haptic("light");
-          onEdit();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accent,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="pencil" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("edit")}
-        </Text>
-      </PressableFeedback>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("delete")}
-        onPress={() => {
-          void haptic("warning");
-          onDelete();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("delete")}
-        </Text>
-      </PressableFeedback>
-    </View>
-  );
-}
-
 function SignalCard({
   signal,
   window,
@@ -536,9 +485,15 @@ function SignalCard({
           ? t("presenceSignalEntry")
           : t("presenceSignalExit");
   const { icon, background } = iconForSignal(signal);
-  const recordedBy = signal.recordedBy
+  const recorder = signal.recordedBy
     ? [signal.recordedBy.name, signal.recordedBy.surname].filter(Boolean).join(" ")
     : null;
+  const recordedBy = recorder
+    ? t("presenceRecordedBy", { name: recorder })
+    : signal.recordedBy == null
+      ? t("presenceRecordedBySystem")
+      : null;
+  const time = fmtTime(new Date(signal.occurredAt), language);
 
   // Secured windows get no status pill.
   const status = !window
@@ -560,6 +515,18 @@ function SignalCard({
         : durationMinutes(window.start, new Date().toISOString());
   const meterFraction = totalMinutes > 0 ? Math.min(1, elapsedMinutes / totalMinutes) : 0;
   const showHint = window?.status === "provisional" && elapsedMinutes === 0;
+  const meter = t("presenceMeterLabel", {
+    elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
+    total: formatMinutes(totalMinutes, t),
+  });
+  const spoken = [
+    title,
+    time,
+    focused ? t("presenceOpenedFromHistory") : null,
+    recordedBy,
+    window ? (status?.label ?? meter) : null,
+    showHint ? t("presenceSecureTimeHint") : null,
+  ].filter(Boolean);
 
   const content = (
     <View style={{ backgroundColor: colors.surface, gap: 8, padding: 16 }}>
@@ -589,7 +556,7 @@ function SignalCard({
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {fmtTime(new Date(signal.occurredAt), language)}
+              {time}
             </Text>
           }
         >
@@ -618,15 +585,7 @@ function SignalCard({
               numberOfLines={1}
               style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
             >
-              {t("presenceRecordedBy", { name: recordedBy })}
-            </Text>
-          ) : signal.recordedBy == null ? (
-            <Text
-              selectable
-              numberOfLines={1}
-              style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
-            >
-              {t("presenceRecordedBySystem")}
+              {recordedBy}
             </Text>
           ) : null}
         </TitleLine>
@@ -667,10 +626,7 @@ function SignalCard({
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {t("presenceMeterLabel", {
-                  elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
-                  total: formatMinutes(totalMinutes, t),
-                })}
+                {meter}
               </Text>
             )}
           </View>
@@ -713,14 +669,28 @@ function SignalCard({
       }}
     >
       {editable ? (
-        <Swipeable
-          {...swipeGestureProps()}
-          renderRightActions={() => <SignalCardActions onEdit={onEdit} onDelete={onDelete} />}
-          rightThreshold={40}
-          overshootRight={false}
+        <SwipeActionRow
+          accessibilityLabel={spoken.join(", ")}
+          trailing={[
+            {
+              icon: "pencil",
+              label: t("edit"),
+              caption: t("edit"),
+              color: colors.accent,
+              closeOnPress: true,
+              onPress: onEdit,
+            },
+            {
+              icon: "trash.fill",
+              label: t("delete"),
+              caption: t("delete"),
+              color: colors.destructive,
+              onPress: onDelete,
+            },
+          ]}
         >
           {content}
-        </Swipeable>
+        </SwipeActionRow>
       ) : (
         content
       )}

@@ -120,6 +120,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
   made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
   that page sets `sheetTint`.
+- **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
+  (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
+  (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
+  the row holds its own button, pass `interactive` and spread `useSwipeRowActions()` on it. Give an
+  action a `caption` when its symbol alone does not say what it does.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out
@@ -315,7 +320,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   sheet content never adds the status-bar inset. Use `MenuView` from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
   `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
-  (including three-button ones), `AppSwitch`, `AppActivityIndicator`,
+  (with as many buttons as it needs) and `chooseAction` for a list of actions, never the system's
+  `Alert` or `ActionSheetIOS` (`test/system-alerts.test.ts`), `AppSwitch`, `AppActivityIndicator`,
   `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme
