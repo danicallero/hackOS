@@ -51,10 +51,12 @@ import { TitleLine } from "@/components/title-line";
 import { VersionText } from "@/components/version-text";
 import { saveAccountLanguage } from "@/lib/account-language";
 import { alert } from "@/lib/alert";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
+import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -62,6 +64,7 @@ import { NETWORKING_PROFILE_PATH } from "@/lib/networking-profile";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
+import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
@@ -143,12 +146,9 @@ export default function AccountScreen() {
     }, [loadRsvps]),
   );
   const [savingLanguage, setSavingLanguage] = useState(false);
-  const [languageError, setLanguageError] = useState<Error | null>(null);
-  const [languageRetry, setLanguageRetry] = useState<Lang | null>(null);
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<Error | null>(null);
-  const [applicationsError, setApplicationsError] = useState<Error | null>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const highlight = useNotificationsHighlight(
     page.scrollTo,
     page.viewportHeight,
@@ -173,15 +173,14 @@ export default function AccountScreen() {
   async function changeLanguage(nextLanguage: Lang) {
     if (nextLanguage === me?.language || savingLanguage) return;
     setSavingLanguage(true);
-    setLanguageError(null);
-    setLanguageRetry(nextLanguage);
     try {
       await saveAccountLanguage(nextLanguage);
       await refetch();
-      setLanguageRetry(null);
       void haptic("selection");
     } catch (cause) {
-      setLanguageError(cause instanceof Error ? cause : new Error(t("accountLanguageError")));
+      showFailure(cause, apiErrorText(cause, t, t("accountLanguageError")), () => {
+        void changeLanguage(nextLanguage);
+      });
     } finally {
       setSavingLanguage(false);
     }
@@ -190,21 +189,21 @@ export default function AccountScreen() {
   async function openApplications() {
     try {
       await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
-      setApplicationsError(null);
-    } catch (cause) {
-      setApplicationsError(cause instanceof Error ? cause : new Error(String(cause)));
+    } catch {
+      showError(t("accountApplicationsError"));
     }
   }
 
   async function endSession() {
     if (!me || signingOut) return;
     setSigningOut(true);
-    setSignOutError(null);
+    setSignOutFailed(false);
     try {
       const { error: authError } = await signOut();
-      if (authError) throw new Error(authError.message || t("signOutError"));
+      if (authError) throw authError;
     } catch (cause) {
-      setSignOutError(cause instanceof Error ? cause : new Error(t("signOutError")));
+      showFailure(cause, t("signOutError"), () => void endSession());
+      setSignOutFailed(true);
       setSigningOut(false);
       return;
     }
@@ -317,16 +316,6 @@ export default function AccountScreen() {
         >
           {intolerancesError ? (
             <RequestFeedback error={intolerancesError} onRetry={() => void loadSupportingData()} />
-          ) : null}
-          {languageError ? (
-            <RequestFeedback
-              error={languageError}
-              message={t("accountLanguageError")}
-              onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
-            />
-          ) : null}
-          {applicationsError ? (
-            <RequestFeedback error={applicationsError} onRetry={() => void openApplications()} />
           ) : null}
           {offline ? (
             <StaleDataBanner updatedAt={staleSince} />
@@ -518,16 +507,7 @@ export default function AccountScreen() {
             />
           </Section>
 
-          {signOutError ? (
-            <>
-              <RequestFeedback
-                error={signOutError}
-                message={t("signOutError")}
-                onRetry={() => void endSession()}
-              />
-              <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} />
-            </>
-          ) : null}
+          {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
           <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
             <ActionButton
               label={t("signOut")}
