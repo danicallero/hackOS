@@ -1,10 +1,11 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import Reanimated from "react-native-reanimated";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { AuthField, AuthFieldGroup, AuthLink, useRejectionShake } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import { InkTextInput } from "@/components/ink-text-input";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -842,7 +843,7 @@ function OtpInput({
           );
         })}
       </View>
-      <TextInput
+      <InkTextInput
         accessibilityHint={accessibilityHint}
         accessibilityLabel={accessibilityLabel}
         aria-invalid={error}

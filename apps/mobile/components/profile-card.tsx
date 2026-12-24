@@ -1,17 +1,11 @@
 import { useRouter } from "expo-router";
 import type { ReactNode, Ref } from "react";
-import {
-  type LayoutChangeEvent,
-  type StyleProp,
-  Text,
-  TextInput,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { type LayoutChangeEvent, type StyleProp, Text, View, type ViewStyle } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
 import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
@@ -143,14 +137,12 @@ export function ProfileCard({
         value={locationNote ?? ""}
         valueNode={
           <>
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t("networkingLocation")}
               accessibilityHint={t("networkingLocationHint")}
               maxLength={edit.locationMax}
               onChangeText={edit.onLocationNote}
               placeholder={t("networkingLocationPlaceholder")}
-              keyboardAppearance={ink.scheme}
-              placeholderTextColor={ink.tertiaryLabel}
               style={{
                 color: ink.label,
                 fontSize: type.callout.fontSize,
@@ -270,7 +262,7 @@ export function ProfileCard({
             <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
               {t(edit.participant ? "networkingHeadline" : "networkingHeadlineWork")}
             </Text>
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t(
                 edit.participant ? "networkingHeadline" : "networkingHeadlineWork",
               )}
@@ -281,8 +273,6 @@ export function ProfileCard({
                   ? "networkingHeadlinePlaceholder"
                   : "networkingHeadlineWorkPlaceholder",
               )}
-              keyboardAppearance={ink.scheme}
-              placeholderTextColor={ink.tertiaryLabel}
               style={{
                 color: ink.label,
                 fontSize: type.callout.fontSize,
@@ -357,14 +347,12 @@ export function ProfileCard({
 
       {edit ? (
         <Section>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("networkingBio")}
             maxLength={edit.bioMax}
             multiline
             onChangeText={edit.onBio}
             placeholder={t("networkingBio")}
-            keyboardAppearance={ink.scheme}
-            placeholderTextColor={ink.tertiaryLabel}
             style={{
               color: ink.label,
               fontSize: type.callout.fontSize,

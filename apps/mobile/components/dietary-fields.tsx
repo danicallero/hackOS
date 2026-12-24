@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/dietary";
 import { useLocale } from "@/lib/i18n";
@@ -53,12 +54,11 @@ export function DietaryFields({
       ) : null}
       {dietary.noRestrictions ? null : (
         <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("accountDietaryNotes")}
             editable={!disabled}
             multiline
             onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-            keyboardAppearance={ink.scheme}
             style={{
               color: ink.label,
               fontSize: type.callout.fontSize,

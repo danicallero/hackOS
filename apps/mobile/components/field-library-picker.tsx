@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { SheetModal } from "@/components/app-sheet";
+import { Text, View } from "react-native";
 import { CheckRow } from "@/components/check-row";
-import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
+import { ActionButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
@@ -114,96 +114,67 @@ export function FieldLibraryPicker({
           />
         </PressableFeedback>
       )}
-      <SheetModal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ backgroundColor: colors.background, flex: 1 }}>
-          <ScrollView
-            alwaysBounceVertical
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              gap: 16,
-              padding: 16,
-              paddingBottom: 32,
-              paddingTop: 76,
+      <ModalSheet visible={open} title={heading} done onClose={() => setOpen(false)}>
+        <SearchField
+          disabled={disabled || busy}
+          onChange={setQuery}
+          placeholder={t("fieldLibrarySearch")}
+          value={query}
+        />
+        {loading ? <RequestFeedback loading compact /> : null}
+        {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
+        {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
+        {names.length > 0 ? (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderCurve: "continuous",
+              borderRadius: radius.container,
+              overflow: "hidden",
             }}
           >
-            <Text
-              accessibilityRole="header"
-              dynamicTypeRamp="title1"
-              style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
-            >
-              {heading}
-            </Text>
-            <SearchField
-              disabled={disabled || busy}
-              onChange={setQuery}
-              placeholder={t("fieldLibrarySearch")}
-              value={query}
-            />
-            {loading ? <RequestFeedback loading compact /> : null}
-            {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
-            {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
-            {names.length > 0 ? (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderCurve: "continuous",
-                  borderRadius: radius.container,
-                  overflow: "hidden",
-                }}
-              >
-                {names.map((name, index) => (
-                  <View key={name}>
-                    {index > 0 ? <Separator /> : null}
-                    <CheckRow
-                      role="checkbox"
-                      label={name}
-                      selected={value.includes(name)}
-                      disabled={disabled || busy}
-                      onPress={() =>
-                        onChange(
-                          value.includes(name)
-                            ? value.filter((entry) => entry !== name)
-                            : [...value, name],
-                        )
-                      }
-                    />
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            {query.trim() &&
-              !items.some(
-                (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
-              ) && (
-                <ActionButton
-                  style={{ alignSelf: "flex-start" }}
-                  label={t("fieldLibraryAdd", { name: query.trim() })}
+            {names.map((name, index) => (
+              <View key={name}>
+                {index > 0 ? <Separator /> : null}
+                <CheckRow
+                  role="checkbox"
+                  label={name}
+                  selected={value.includes(name)}
                   disabled={disabled || busy}
-                  onPress={() => void propose()}
+                  onPress={() =>
+                    onChange(
+                      value.includes(name)
+                        ? value.filter((entry) => entry !== name)
+                        : [...value, name],
+                    )
+                  }
                 />
-              )}
-            {loadError && isTransientError(loadError) && (
-              <ActionButton
-                style={{ alignSelf: "flex-start" }}
-                label={t("fieldLibraryRetry")}
-                onPress={() => {
-                  setLoadError(null);
-                  setRetry((value) => value + 1);
-                }}
-              />
-            )}
-          </ScrollView>
-          <FloatingGlassButton
-            top={16}
-            side="right"
-            icon="checkmark"
-            prominent
-            accessibilityLabel={t("close")}
-            onPress={() => setOpen(false)}
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {query.trim() &&
+          !items.some(
+            (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
+          ) && (
+            <ActionButton
+              style={{ alignSelf: "flex-start" }}
+              label={t("fieldLibraryAdd", { name: query.trim() })}
+              disabled={disabled || busy}
+              onPress={() => void propose()}
+            />
+          )}
+        {loadError && isTransientError(loadError) && (
+          <ActionButton
+            style={{ alignSelf: "flex-start" }}
+            label={t("fieldLibraryRetry")}
+            onPress={() => {
+              setLoadError(null);
+              setRetry((value) => value + 1);
+            }}
           />
-        </View>
-      </SheetModal>
+        )}
+      </ModalSheet>
     </>
   );
 }

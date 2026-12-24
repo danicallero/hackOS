@@ -1,8 +1,9 @@
 import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/social-links";
 import { useRef } from "react";
-import { Linking, Text, TextInput, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { type AppMenuAction, MenuView } from "@/components/app-menu";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VisibilityToggle } from "@/components/profile-parts";
@@ -304,7 +305,7 @@ export function SocialLinksEditor({
                 }
                 onRemove={() => onChange(links.filter((_, i) => i !== index))}
               />
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={`${t("networkingLinkUrl")} ${index + 1}`}
                 value={prefix ? handleOf(link.url, prefix) : link.url}
                 onChangeText={(text) =>
@@ -327,8 +328,6 @@ export function SocialLinksEditor({
                 autoCorrect={false}
                 numberOfLines={1}
                 placeholder={prefix ? t("networkingLinkHandle") : "https://"}
-                keyboardAppearance={ink.scheme}
-                placeholderTextColor={ink.tertiaryLabel}
                 style={{
                   ...type.body,
                   color: ink.label,

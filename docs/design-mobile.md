@@ -22,7 +22,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Job | Use |
 | --- | --- |
 | Text | `AppText` (`app-text`) |
-| Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
@@ -30,7 +30,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
-| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
+| Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
@@ -113,6 +113,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+- **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it with the buttons of every header (`DrawnHeaderActions`): close on
+  the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
+  edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
+  rests at half height (`tint` for the colour of its form); `SheetModal` is only for the shells (`test/sheet-header.test.ts`).
+  `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
+  made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
+  that page sets `sheetTint`.
 - **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
   (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
   (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
@@ -426,7 +433,15 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
   itself through `InkContext` (`BACKDROP_INK`), and native controls that take
-  a scheme (keyboard, switch track) read `ink.scheme`.
+  a scheme (keyboard, date picker, switch track) read `ink.scheme`. Every text
+  field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
+  keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
+  `test/keyboard-fields.test.ts`.
+- **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
+  iOS insets the content by itself; on Android the scroll view shrinks by what the
+  keyboard covers, so the focused field stays in sight. Pages that also lift a
+  floating button or a whole sheet (`WashPage`, `SheetModal`) keep their own
+  `KeyboardAvoidingView`.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.

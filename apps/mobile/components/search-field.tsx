@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -78,7 +79,7 @@ export function SearchField({
       ) : (
         <View style={side}>{glyph}</View>
       )}
-      <TextInput
+      <InkTextInput
         accessibilityLabel={label}
         autoCapitalize="none"
         autoCorrect={false}

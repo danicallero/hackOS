@@ -65,6 +65,7 @@ export function DateTimeField({
   timeAccessibilityLabel,
   timeOnly = false,
 }: DateTimeFieldProps) {
+  const ink = useInk();
   const timeZone = useEventTimeZone();
   const { language } = useLocale();
   const pickerValue = toPickerDate(value, timeZone);
@@ -96,6 +97,7 @@ export function DateTimeField({
   return (
     <DateTimePicker
       locale={pickerLocale(language)}
+      themeVariant={ink.scheme}
       value={pickerValue}
       mode={timeOnly ? "time" : "datetime"}
       minimumDate={pickerMin}

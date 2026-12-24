@@ -1,14 +1,7 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
-import {
-  type AlertButton,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { type AlertButton, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
+import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
@@ -144,12 +137,11 @@ function AlertCard({ request }: { request: AlertRequest }) {
             ) : null}
           </ScrollView>
           {request.input ? (
-            <TextInput
+            <InkTextInput
               autoFocus
               maxLength={120}
               onChangeText={setDraft}
               placeholder={request.input.placeholder}
-              placeholderTextColor={colors.tertiaryLabel}
               returnKeyType="done"
               style={{
                 ...type.body,

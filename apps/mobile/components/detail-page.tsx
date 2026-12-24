@@ -11,7 +11,6 @@ import {
 import {
   type ColorValue,
   type LayoutChangeEvent,
-  type ScrollViewProps,
   type StyleProp,
   type Text,
   View,
@@ -29,6 +28,7 @@ import {
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import {
   safeBack,
   transparentDetailHeaderOptions,
@@ -109,7 +109,7 @@ export function DetailPage({
   columnStyle,
   onRefresh,
   onScrollOffset,
-  scrollProps,
+  form = false,
   children,
 }: {
   testID?: string;
@@ -130,10 +130,8 @@ export function DetailPage({
   columnStyle?: StyleProp<ViewStyle>;
   onRefresh?: () => Promise<unknown>;
   onScrollOffset?: (offset: number) => void;
-  scrollProps?: Pick<
-    ScrollViewProps,
-    "automaticallyAdjustKeyboardInsets" | "keyboardDismissMode" | "keyboardShouldPersistTaps"
-  >;
+  /** The page has fields: the keyboard never covers the one being written. */
+  form?: boolean;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -150,6 +148,7 @@ export function DetailPage({
     () => ({ nameRef, nameFade: pane ? null : nameFade }),
     [nameRef, nameFade, pane],
   );
+  const Scroll = form ? KeyboardScrollView : Animated.ScrollView;
   const wash = backdrop ? (
     <SideBleed edge={pane ? "right" : "both"} reach={pane ? "column" : "window"}>
       {backdrop}
@@ -159,9 +158,8 @@ export function DetailPage({
     <>
       {wash}
       <ScrollEdge enabled={nativeEdge} active={scrolled}>
-        <Animated.ScrollView
+        <Scroll
           testID={testID}
-          {...scrollProps}
           onScroll={(event) => {
             const offset = event.nativeEvent.contentOffset.y;
             onScrollOffset?.(offset);
@@ -195,7 +193,7 @@ export function DetailPage({
               {children}
             </View>
           </HeadingContext.Provider>
-        </Animated.ScrollView>
+        </Scroll>
       </ScrollEdge>
       {scrolled && title ? (
         <ScrollBarTitle

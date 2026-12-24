@@ -274,7 +274,6 @@
   "teamDetailRemoveFromQueue": "Remove from queue",
   "teamDetailRemoveFromQueueConfirm": "Remove {team} from {challenge}?",
   "teamDetailNoQueues": "Not in any queue",
-  "teamDetailSelectChallenge": "Select a challenge",
   "teamDetailAlreadyEnqueued": "Already enrolled",
   "teamDetailHistory": "History",
   "teamDetailHistoryTransition": "{from} → {to}",
