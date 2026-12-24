@@ -120,7 +120,7 @@ The project viewer and editor drive the compact bar
 title from the scroll offset (`useNameReveal` and `ScrollBarTitle` in
 `components/floating-title.tsx`, shared with the help request detail): it rises
 and fades in 1:1 with the finger as the large name leaves, and reverses on the
-way back. Android draws the page's own wash instead of a blur; reduced motion
+way back. Android, and iOS beside a side column, draw the page's own wash instead of a blur; reduced motion
 keeps the fade and drops the rise.
 
 ## Gallery and challenge brief

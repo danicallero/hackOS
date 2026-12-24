@@ -260,7 +260,7 @@ export function ProjectReadView({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<Error | null>(null);
   const projectHero = useProjectHero(project.files);
-  const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
+  const { progress, scrollY, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
   const largeTitle = useLargeTitleFade(progress);
   const barClearance = useAndroidBarClearance();
   const bleed = useScrollBleed(titleHeader ? "right" : "both");
@@ -268,7 +268,7 @@ export function ProjectReadView({
     <>
       <ScrollEdgeMarker hideEdges={titleHeader}>
         <ScrollView
-          onScroll={() => revealTitle()}
+          onScroll={(event) => revealTitle(event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
           refreshControl={
             onRefresh ? (
@@ -400,7 +400,10 @@ export function ProjectReadView({
           title={project.name}
           subtitle={t(projectStateOf(project).key)}
           end={16}
+          padded
+          scrollY={scrollY}
           backdrop={<ProjectBackdrop uri={projectHero.uri} tone={projectStateOf(project).tone} />}
+          hero={<ProjectHero {...projectHero} tone={projectStateOf(project).tone} />}
         />
       ) : null}
     </>
@@ -736,7 +739,7 @@ export function ProjectEditor({
     }
   }
   const [refreshing, setRefreshing] = useState(false);
-  const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
+  const { progress, scrollY, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
   const largeTitle = useLargeTitleFade(progress);
   const barClearance = useAndroidBarClearance();
   const bleed = useScrollBleed();
@@ -826,7 +829,7 @@ export function ProjectEditor({
       <InkContext.Provider value={WASH_INK}>
         <ScrollEdgeMarker hideEdges={false}>
           <ScrollView
-            onScroll={() => revealTitle()}
+            onScroll={(event) => revealTitle(event.nativeEvent.contentOffset.y)}
             scrollEventThrottle={16}
             automaticallyAdjustKeyboardInsets
             contentInsetAdjustmentBehavior="automatic"
@@ -1036,7 +1039,10 @@ export function ProjectEditor({
           title={name.trim() || t("projectFields")}
           subtitle={t(state.key)}
           end={16}
+          padded
+          scrollY={scrollY}
           backdrop={<ProjectBackdrop uri={projectHero.uri} tone={state.tone} />}
+          hero={<ProjectHero {...projectHero} tone={state.tone} />}
         />
       }
     </>

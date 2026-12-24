@@ -144,6 +144,7 @@ export function CompanyProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const {
     progress: titleProgress,
+    scrollY,
     ref: nameRef,
     update: revealTitle,
     shown: titleShown,
@@ -272,7 +273,7 @@ export function CompanyProfileScreen() {
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const offset = event.nativeEvent.contentOffset.y;
     setScrolled(offset > 8);
-    revealTitle();
+    revealTitle(offset);
   }
 
   async function onRefresh() {
@@ -533,7 +534,9 @@ export function CompanyProfileScreen() {
           progress={titleProgress}
           title={name}
           end={entry ? 72 : 16}
+          scrollY={scrollY}
           backdrop={<ImageBackdrop uri={heroLogo} dark={dark} />}
+          hero={<ImageHero uri={heroLogo} dark={dark} />}
         />
       ) : null}
       {scrolled && entry ? (

@@ -99,7 +99,15 @@ Every sheet that can be pulled down shows the iOS drag handle. Router sheets use
 
 ## Detail bar titles
 
-Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+Screens with a large in-page title (challenge, company, person, activity, help request, project, the People finder) share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+
+Beside a side column (iPhone Duo, H55) iOS stands the bar's buttons in the column and draws no scroll edge at the top of the page, so the title would sit straight on the content (#1915). There (`useBarInSideColumn`) `ScrollBarTitle` paints a band of its own from the page's wash. A screen that uses it passes:
+
+- `backdrop`, the wash that stays still, and `hero` with `scrollY` (from `useNameReveal`), the wash that scrolls. With only one of the two the band is another color than the page around it.
+- `padded` when the route pads the page clear of the column and its wash runs under it, so the band reaches the display's edge as the wash does.
+- `besideBarItems` when the screen keeps buttons in the bar that iOS does not move into the column (a text button, a search field, a custom view). The title then shares their line; pass the same value to `useBarCentreY`.
+
+Never switch `ScrollEdge`'s `enabled` with the column: it remounts the scroll view and a fold would lose the scroll position. `test/ui/bar-title-band.test.tsx` covers the band.
 
 The Contacts and queue help buttons share one circled question mark at the system bar's size.
 

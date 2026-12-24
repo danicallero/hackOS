@@ -219,6 +219,7 @@ export function HelpRequestScreen() {
         end: glass
           ? toolbarInset({ icons: pillTiles.length, labelWidth: prominent ? labelWidth : 0 })
           : undefined,
+        besideBarItems: glass && prominent,
       }}
       refresh={() => result.load()}
       trailing={
