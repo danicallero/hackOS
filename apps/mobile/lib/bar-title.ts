@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useColorScheme } from "react-native";
 import { useSideRegion } from "@/lib/side-region";
 import { colors } from "@/theme/colors";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -11,6 +12,8 @@ import { SCREEN_TITLE } from "@/theme/screen-title";
 export function useBarTitleOptions(title: string) {
   const side = useSideRegion();
   const compact = Boolean(side.edge);
+  const scheme = useColorScheme();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   return useMemo(
     () =>
       compact
@@ -22,6 +25,6 @@ export function useBarTitleOptions(title: string) {
             headerShadowVisible: false,
           } as const)
         : ({ title, headerLargeTitle: true } as const),
-    [compact, title],
+    [compact, scheme, title],
   );
 }

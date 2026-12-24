@@ -7,7 +7,7 @@ import {
   URGENT_STEPS,
 } from "@hackos/shared/queue-ladder";
 import { memo, type ReactNode, useEffect } from "react";
-import { Text, View } from "react-native";
+import { Text, useColorScheme, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -147,6 +147,7 @@ export const QueueRow = memo(function QueueRow({
   hideHint?: boolean;
   onPress?: () => void;
 }) {
+  useColorScheme();
   const { t } = useLocale();
   const queued = step === "waiting" || step === "getReady";
   const ranked = queued && item.position != null;

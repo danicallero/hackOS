@@ -81,7 +81,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `…Surface` goes in its list. Android tokens
   resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
   a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
-  the scheme changes. The tint of a sheet comes from `sheetTint` or `activityTint`, which are
+  the scheme changes. A `useMemo` that reads one has the scheme among its dependencies, and a
+  `memo` component calls `useColorScheme` itself (`test/system-changes.test.ts`). The tint of a sheet comes from `sheetTint` or `activityTint`, which are
   see-through only over Liquid Glass; ask `isRealLiquidGlassAvailable()`, never the iOS version
   (`test/system-changes.test.ts`).
 - **Content pages (activity, person, company) are flat (H55).** No cards,
