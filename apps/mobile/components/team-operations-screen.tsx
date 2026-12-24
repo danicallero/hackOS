@@ -496,15 +496,22 @@ export function TeamOperationsScreen() {
         }}
       >
         <RequestFeedback loading />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
 
   if (loadState === "error" && error && !entry) {
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}>
-        <RequestFeedback error={error} onRetry={() => void load()} />
-      </View>
+      <>
+        {" "}
+        <View
+          style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}
+        >
+          <RequestFeedback error={error} onRetry={() => void load()} />
+        </View>
+        <LargeTitleMargin column={listColumn} />
+      </>
     );
   }
 
@@ -519,6 +526,7 @@ export function TeamOperationsScreen() {
         }}
       >
         <ScreenState icon="person.2" title={t("projectNotAvailable")} />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }

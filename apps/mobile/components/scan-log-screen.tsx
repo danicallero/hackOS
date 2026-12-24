@@ -168,6 +168,7 @@ export function ScanLogScreen() {
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
         <RequestFeedback loading />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -176,6 +177,7 @@ export function ScanLogScreen() {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
         <RequestFeedback error={error} onRetry={() => void reload()} />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -189,6 +191,7 @@ export function ScanLogScreen() {
           fill={false}
           title={t("statisticsNoScans")}
         />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
