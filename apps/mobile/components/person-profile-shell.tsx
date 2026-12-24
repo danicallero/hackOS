@@ -81,7 +81,7 @@ export function PersonProfileShell({
           marginRight: embedded ? -contentRightBleed : undefined,
         }}
       >
-        <ActivityHero dark={dark} type="activity" showSymbol={false} />
+        <ActivityHero dark={dark} rich type="activity" showSymbol={false} />
         {embedded ? (
           <View
             pointerEvents="none"

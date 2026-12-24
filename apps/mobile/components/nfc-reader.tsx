@@ -123,7 +123,11 @@ export function NfcReader({
             style={{ minHeight: 48, justifyContent: "center", alignSelf: "stretch" }}
           >
             <Text
-              style={{ color: colors.accent, fontSize: type.body.fontSize, textAlign: "center" }}
+              style={{
+                color: colors.interactiveText,
+                fontSize: type.body.fontSize,
+                textAlign: "center",
+              }}
             >
               {t("cancel")}
             </Text>

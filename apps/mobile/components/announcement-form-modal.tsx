@@ -308,7 +308,7 @@ export function AnnouncementFormModal({
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: destinationProblem ? colors.destructive : colors.secondaryLabel,
+            color: destinationProblem ? colors.destructiveText : colors.secondaryLabel,
             fontSize: type.footnote.fontSize,
             paddingHorizontal: 16,
           }}
@@ -711,7 +711,7 @@ export function AnnouncementFormModal({
             accessibilityLiveRegion="assertive"
             selectable
             style={{
-              color: colors.destructive,
+              color: colors.destructiveText,
               fontSize: type.compact.fontSize,
               textAlign: "center",
             }}

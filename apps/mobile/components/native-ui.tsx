@@ -468,7 +468,7 @@ export function StatusPill({
   style?: ViewStyle;
 }) {
   const palette = {
-    neutral: { background: colors.elevatedSurface, foreground: colors.secondaryLabel },
+    neutral: { background: colors.elevatedSurface, foreground: colors.onElevatedSurface },
     accent: { background: colors.accentSurface, foreground: colors.onAccentSurface },
     success: { background: colors.successSurface, foreground: colors.onSuccessSurface },
     warning: { background: colors.warningSurface, foreground: colors.onWarningSurface },

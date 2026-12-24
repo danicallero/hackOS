@@ -15,7 +15,6 @@ import {
 import {
   AppState,
   BackHandler,
-  Keyboard,
   KeyboardAvoidingView,
   Linking,
   ScrollView,
@@ -44,6 +43,12 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { ApiError, apiFetch } from "@/lib/api";
 import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
+import {
+  type DietaryDraft,
+  dietaryDraftFromMe,
+  isDietaryAnswered,
+  saveDietary,
+} from "@/lib/dietary";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
@@ -72,15 +77,10 @@ import {
   readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
-import {
-  type DietaryDraft,
-  dietaryDraftFromMe,
-  isDietaryAnswered,
-  saveDietary,
-} from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
+import { useEndAboveKeyboard, useKeyboardOpen } from "@/lib/use-keyboard-open";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -344,24 +344,6 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   return { intolerances, rsvps, preferences, deviceChecked, pushAllowed, checkDevice };
 }
 
-function useKeyboardOpen() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const ios = process.env.EXPO_OS === "ios";
-    const shown = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () =>
-      setOpen(true),
-    );
-    const hidden = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () =>
-      setOpen(false),
-    );
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  return open;
-}
-
 /** Disabled until the step can be finished; the postpone link hides while typing. */
 function Dock({
   primary,
@@ -476,15 +458,8 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   const readable = useParticipantLayout("form", true);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const typing = useKeyboardOpen();
+  const typing = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(0);
-  // The only typed field closes its step, so the end of the page is where it is.
-  useEffect(() => {
-    if (!typing) return;
-    const shown = Keyboard.addListener("keyboardDidShow", () => scroll.current?.scrollToEnd());
-    scroll.current?.scrollToEnd();
-    return () => shown.remove();
-  }, [typing]);
   if (!page) return null;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -726,6 +701,15 @@ function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typ
   return action !== "skip" && answered !== ANSWERED[action];
 }
 
+/** Already decided elsewhere (the web, another phone): the answer stands, move on. */
+async function decideOnce(...decision: Parameters<typeof decideStep>) {
+  try {
+    await decideStep(...decision);
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 409)) throw cause;
+  }
+}
+
 function useDecide(step: OnboardingStep, onDone: () => void) {
   const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
@@ -740,10 +724,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      // Already decided elsewhere (the web, another phone): the answer stands, move on.
-      if (cause instanceof ApiError && cause.status === 409) {
-        onDone();
-      } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
       setBusy(false);
     }
@@ -757,7 +738,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
           disabled: busy,
           onPress: () =>
             void run(async () => {
-              if (!decided?.has(step)) await decideStep(step, "defer");
+              if (!decided?.has(step)) await decideOnce(step, "defer");
             }),
         }
       : undefined,
@@ -765,7 +746,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       run(async () => {
         await before?.();
         const answered = decided?.get(step);
-        if (changesAnswer(answered, action)) await decideStep(step, action);
+        if (changesAnswer(answered, action)) await decideOnce(step, action);
         decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
@@ -1056,7 +1037,9 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
               ),
           }}
           later={decide.exit}
-        />
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       <Lead text="onboardingRsvpLead" />
@@ -1071,10 +1054,8 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         items={rsvps.items}
         draft={rsvps.draft}
         disabled={decide.busy}
-        showTitle={false}
         setDraft={rsvps.setDraft}
       />
-      <Failure error={decide.error} />
     </StepPage>
   );
 }
@@ -1201,7 +1182,9 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           onBack={
             phoneAlerts ? () => setPhase(liveActivitiesAvailable ? "live" : "phone") : undefined
           }
-        />
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       {phoneAlerts ? null : (
@@ -1226,7 +1209,6 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           </View>
         ))}
       </Section>
-      <Failure error={decide.error} />
     </StepPage>
   );
 }
