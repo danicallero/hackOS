@@ -1,12 +1,12 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Dimensions, StyleSheet } from "react-native";
 
-// H59: general RSVP answers in Account and next-entry onboarding.
+// H59, H7: the RSVP and food pages opened from Account.
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockApiFetch = jest.fn();
 const mockCache = new Map<string, { data: unknown; updatedAt: string }>();
-let mockParams: Record<string, string> = {};
 
 const baseMe = {
   id: 7,
@@ -33,7 +33,6 @@ const baseMe = {
   profileLocked: false,
   dietaryLocked: false,
   isSponsorRep: true,
-  pendingProfileTasks: ["dietary", "meal_plan"] as ("dietary" | "meal_plan")[],
 };
 const mockMeContext = {
   me: { ...baseMe },
@@ -49,7 +48,7 @@ jest.mock("@expo/ui/community/menu", () => ({
 }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: jest.fn() }),
-  useLocalSearchParams: () => mockParams,
+  useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
   useScrollToTop: jest.fn(),
@@ -59,24 +58,6 @@ jest.mock("@/components/native-ui", () => {
   const Native = require("react-native");
   return {
     ...require("./native-ui-mocks").nativeUi,
-    FloatingGlassButton: ({
-      accessibilityLabel,
-      accessibilityState,
-      disabled,
-      onPress,
-    }: {
-      accessibilityLabel: string;
-      accessibilityState?: { busy?: boolean };
-      disabled?: boolean;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(Native.Pressable, {
-        accessibilityLabel,
-        accessibilityRole: "button",
-        accessibilityState: { ...accessibilityState, disabled },
-        disabled,
-        onPress,
-      }),
     ToggleRow: ({
       label,
       value,
@@ -131,7 +112,10 @@ jest.mock("@/components/account-wallet", () => ({
   useAccountWallet: () => ({}),
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
-jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
+jest.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {},
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+}));
 jest.mock("@/lib/api-mode", () => ({
   useApiMode: () => ({ mode: "production", setMode: jest.fn() }),
 }));
@@ -139,7 +123,10 @@ jest.mock("@/lib/app-version", () => ({ appVersionLabel: "1.0.0" }));
 jest.mock("@/lib/auth-client", () => ({ forceLocalSignOut: jest.fn(), signOut: jest.fn() }));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/i18n", () => ({
-  useLocale: () => ({ language: "en", t: (key: string) => key }),
+  useLocale: () => ({
+    language: "en",
+    t: (key: string, values?: { when?: string }) => (values?.when ? `${key} ${values.when}` : key),
+  }),
 }));
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => mockMeContext }));
 jest.mock("@/lib/offline-cache", () => ({
@@ -149,15 +136,21 @@ jest.mock("@/lib/offline-cache", () => ({
   },
 }));
 jest.mock("@/lib/role-filters", () => ({ roleDisplayName: (role: string) => role }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/lib/scanner-db", () => ({ wipeAttendanceRoster: jest.fn() }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
 jest.mock("@/lib/use-retry-on-reconnect", () => ({ useRetryOnReconnect: jest.fn() }));
 
 import AccountScreen from "@/components/account-screen";
-import ProfileTasksScreen from "@/components/profile-tasks-screen";
+import DietaryScreen from "@/components/dietary-screen";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import RsvpsScreen from "@/components/rsvps-screen";
+import { resetErrorToast } from "@/lib/error-toast";
+import { haptic } from "@/lib/haptics";
 import { renderMobile } from "./render";
 
 const lunch = {
@@ -198,9 +191,9 @@ function bodyOf(method: string, path: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCache.clear();
-  mockParams = {};
   mockMeContext.me = { ...baseMe };
   mockMeContext.offline = false;
+  resetErrorToast();
   routeApi();
 });
 
@@ -238,19 +231,47 @@ describe("Account RSVP subpage (H59)", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/meal-plan", expect.anything());
   });
 
-  it("groups the activities by day, says until when each takes answers and has no bulk answer", async () => {
+  it("says once per day until when to answer, with the first deadline still open", async () => {
+    const early = {
+      ...workshop,
+      activityId: 14,
+      name: "Talk",
+      closesAt: "2030-10-15T07:00:00.000Z",
+    };
     const party = { ...workshop, activityId: 15, name: "Party", date: "2030-10-19T12:00:00.000Z" };
-    routeApi({ "GET /api/me/rsvps": () => ({ items: [lunch, dinner, workshop, party] }) });
+    const missed = { ...dinner, closesAt: "2030-10-01T07:00:00.000Z" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [lunch, missed, early, party] }) });
     await renderMobile(<RsvpsScreen />);
     await screen.findByText("Party");
-    const days = screen
-      .getAllByRole("header")
-      .map((header) => header.props.children)
-      .filter((text) => /2030|October|17|19/.test(String(text)));
-    expect(days).toHaveLength(2);
-    expect(screen.getAllByText("rsvpAnswerBy")).toHaveLength(3);
+    expect(screen.getAllByText(/^rsvpAnswerBy/).map((line) => line.props.children)).toEqual([
+      expect.stringMatching(/15/),
+      expect.stringMatching(/16/),
+    ]);
     expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
     expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
+  });
+
+  it("says once that a whole day is closed", async () => {
+    const supper = { ...dinner, activityId: 16, name: "Supper" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [dinner, supper] }) });
+    await renderMobile(<RsvpsScreen />);
+    await screen.findByText("Supper");
+    expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
+    expect(screen.queryByText(/^rsvpAnswerBy/)).toBeNull();
+  });
+
+  it("leaves three filled pills only where an answer is missing", async () => {
+    await renderMobile(<RsvpsScreen />);
+    await screen.findByText("Workshop");
+    const filled = (name: string) =>
+      ["rsvpYes", "rsvpNo", "rsvpUnsure"].filter((answer) => {
+        const pill = within(screen.getByLabelText(`${name}: ${answer}`)).getByText(answer).parent;
+        return StyleSheet.flatten(pill?.props.style).backgroundColor !== "transparent";
+      });
+    expect(filled("Workshop")).toHaveLength(3);
+    await fireEvent.press(screen.getByLabelText("Workshop: rsvpNo"));
+    expect(filled("Workshop")).toEqual(["rsvpNo"]);
+    expect(haptic).toHaveBeenCalledWith("selection");
   });
 
   it("keeps the description closed until asked, then formats it (H48)", async () => {
@@ -264,16 +285,103 @@ describe("Account RSVP subpage (H59)", () => {
     expect(screen.queryByText(/[#*]/)).toBeNull();
   });
 
-  it("shows errors and reloads offers after a rejected save", async () => {
+  it("opens the description from the whole header, which still says when and where", async () => {
+    const described = { ...lunch, description: "Paella", location: "Hall" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [described, workshop] }) });
+    await renderMobile(<RsvpsScreen />);
+    const header = await screen.findByRole("button", { name: "scheduleDescription: Lunch" });
+    expect(within(header).getByText("Lunch")).toBeTruthy();
+    expect(header.props.accessibilityValue.text).toMatch(/, Hall$/);
+    expect(header).toBeCollapsed();
+    await fireEvent.press(within(header).getByText(/Hall/));
+    expect(header).toBeExpanded();
+    expect(screen.queryByRole("button", { name: "scheduleDescription: Workshop" })).toBeNull();
+  });
+
+  it("keeps 44 pt targets, and stacks the card at accessibility text sizes", async () => {
+    const window = jest.spyOn(Dimensions, "get");
+    const metrics = { width: 390, height: 844, scale: 2 };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [{ ...lunch, description: "Paella" }] }) });
+    const directions = async () => {
+      const header = await screen.findByRole("button", { name: "scheduleDescription: Lunch" });
+      expect(StyleSheet.flatten(header.props.style).minHeight).toBeGreaterThanOrEqual(44);
+      const pill = screen.getByLabelText("Lunch: rsvpYes");
+      const reach = StyleSheet.flatten(pill.props.style).paddingVertical * 2;
+      const drawn = within(pill).getByText("rsvpYes").parent;
+      expect(reach + StyleSheet.flatten(drawn?.props.style).minHeight).toBeGreaterThanOrEqual(44);
+      const line = within(header).getByText("Lunch").parent?.parent;
+      return [line, pill.parent].map((row) => StyleSheet.flatten(row?.props.style).flexDirection);
+    };
+    window.mockReturnValue({ ...metrics, fontScale: 1 });
+    await renderMobile(<RsvpsScreen />);
+    expect(await directions()).toEqual(["row", "row"]);
+    await screen.unmount();
+    window.mockReturnValue({ ...metrics, fontScale: 3 });
+    await renderMobile(<RsvpsScreen />);
+    expect(await directions()).toEqual([undefined, "column"]);
+    window.mockRestore();
+  });
+
+  it("floats Save only while there are changes, without moving the page", async () => {
+    let finish = () => {};
     routeApi({
+      "PUT /api/me/rsvps": () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ items: [{ ...lunch, answer: "yes" }, dinner, workshop] });
+        }),
+    });
+    await renderMobile(<RsvpsScreen />);
+    await screen.findByText("Workshop");
+    const room = () =>
+      StyleSheet.flatten(
+        screen.container.queryAll((node) => node.props.contentContainerStyle)[0]?.props
+          .contentContainerStyle,
+      ).paddingBottom;
+    const before = room();
+    expect(before).toBeGreaterThan(54);
+    expect(screen.queryByTestId("floating-dock")).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText("Lunch: rsvpYes"));
+    const save = within(screen.getByTestId("floating-dock")).getByRole("button", { name: "save" });
+    expect(room()).toBe(before);
+    await fireEvent.press(save);
+    expect(screen.getByRole("button", { name: "save" })).toBeBusy();
+    await act(async () => finish());
+    expect(screen.queryByTestId("floating-dock")).toBeNull();
+    expect(room()).toBe(before);
+  });
+
+  it("keeps Save in sight but disabled when the connection drops with changes", async () => {
+    await renderMobile(<RsvpsScreen />);
+    const lunchYes = await screen.findByLabelText("Lunch: rsvpYes");
+    await fireEvent.press(lunchYes);
+    mockMeContext.offline = true;
+    await fireEvent.press(screen.getByLabelText("Workshop: rsvpNo"));
+    expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
+  });
+
+  it("reports a rejected save over the page, keeps the answers and reloads the offers", async () => {
+    let closed = false;
+    routeApi({
+      "GET /api/me/rsvps": () => ({ items: [{ ...lunch, locked: closed }, workshop] }),
       "PUT /api/me/rsvps": () => {
+        closed = true;
         throw new Error("rsvp_locked");
       },
     });
-    await renderMobile(<RsvpsScreen />);
-    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
+    await renderMobile(
+      <>
+        <RsvpsScreen />
+        <ErrorToastHost />
+      </>,
+    );
+    await fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes"));
+    await fireEvent.press(screen.getByLabelText("Workshop: rsvpNo"));
+    await fireEvent.press(screen.getByRole("button", { name: "save" }));
     expect(await screen.findByText("couldNotSaveRsvps")).toBeTruthy();
+    expect(screen.getByLabelText("Lunch: rsvpYes")).toBeDisabled();
+    expect(screen.getByLabelText("Workshop: rsvpNo")).toBeChecked();
+    expect(screen.getByRole("button", { name: "save" })).toBeEnabled();
   });
 
   it("keeps cached answers visible and read-only offline", async () => {
@@ -293,187 +401,94 @@ describe("Account RSVP subpage (H59)", () => {
     routeApi({ "GET /api/me/rsvps": () => ({ items: [] }) });
     await renderMobile(<RsvpsScreen />);
     expect(await screen.findByText("rsvpNoItems")).toBeTruthy();
+    expect(screen.queryByText("rsvpLead")).toBeNull();
   });
 });
 
-describe("Profile tasks sheet", () => {
-  it("asks a non-sponsor for activity RSVPs on entry and leaves unanswered items untouched", async () => {
-    mockMeContext.me = { ...baseMe, isSponsorRep: false };
-    mockParams = { tasks: "rsvp" };
-    await renderMobile(<ProfileTasksScreen />);
-    await act(async () => fireEvent.press(await screen.findByLabelText("Workshop: rsvpNo")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({ answers: [{ activityId: 13, answer: "no" }] });
+describe("Food intolerances page (H7, #933)", () => {
+  const save = () => screen.getByRole("button", { name: "save" });
+
+  it("opens from Account", async () => {
+    await renderMobile(<AccountScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "accountFoodIntolerances" }));
+    expect(mockPush).toHaveBeenCalledWith("/others/dietary");
+  });
+
+  it("floats Save only once there is something to save, then returns to Account", async () => {
+    await renderMobile(<DietaryScreen />);
+    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", true);
+    expect(within(screen.getByTestId("floating-dock")).getByText("save")).toBeTruthy();
+    await fireEvent(screen.getByLabelText("Gluten"), "valueChange", false);
+    expect(screen.queryByTestId("floating-dock")).toBeNull();
+
+    await fireEvent(screen.getByLabelText("Gluten"), "valueChange", true);
+    await fireEvent.changeText(screen.getByLabelText("accountDietaryNotes"), " no peanuts ");
+    await fireEvent.press(save());
+    expect(bodyOf("PATCH", "/api/me")).toEqual({
+      foodIntolerances: [3],
+      foodIntoleranceNotes: "no peanuts",
+    });
+    expect(mockMeContext.refetch).toHaveBeenCalled();
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it("uses the general RSVP editor for the legacy meal-plan task too", async () => {
-    mockParams = { tasks: "meal_plan" };
-    await renderMobile(<ProfileTasksScreen />);
-    await screen.findByText("Lunch");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({ answers: [] });
-  });
-
-  it("records No restrictions explicitly before saving RSVPs", async () => {
-    mockParams = { tasks: "dietary,rsvp" };
-    await renderMobile(<ProfileTasksScreen />);
-    await act(async () =>
-      fireEvent(await screen.findByLabelText("noRestrictions"), "valueChange", true),
-    );
-    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
+  it("records No restrictions as an answer and hides the notes", async () => {
+    await renderMobile(<DietaryScreen />);
+    await fireEvent(await screen.findByLabelText("noRestrictions"), "valueChange", true);
+    expect(screen.queryByLabelText("accountDietaryNotes")).toBeNull();
+    await fireEvent.press(save());
     expect(bodyOf("PATCH", "/api/me")).toEqual({
       foodIntolerances: [],
       foodIntoleranceNotes: null,
     });
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({
-      answers: [{ activityId: 11, answer: "yes" }],
-    });
   });
 
-  it("defers without saving any answers", async () => {
-    mockParams = { tasks: "rsvp" };
-    await renderMobile(<ProfileTasksScreen />);
-    await screen.findByText("Workshop");
-    await act(async () =>
-      fireEvent.press(screen.getByRole("button", { name: "profileTasksLater" })),
-    );
-    expect(mockBack).toHaveBeenCalled();
-    expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
+  it("does not save an answer taken away without giving another", async () => {
+    mockMeContext.me = { ...baseMe, foodIntolerances: [3] };
+    await renderMobile(<DietaryScreen />);
+    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", false);
+    expect(save()).toBeDisabled();
   });
 
-  it("saves dietary alone when the RSVP read fails", async () => {
-    mockParams = { tasks: "dietary,rsvp" };
-    routeApi({
-      "GET /api/me/rsvps": () => {
-        throw new Error("network");
-      },
-    });
-    await renderMobile(<ProfileTasksScreen />);
-    await screen.findByText("network");
-    await act(async () => fireEvent(screen.getByLabelText("noRestrictions"), "valueChange", true));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PATCH", "/api/me")).toEqual({
-      foodIntolerances: [],
-      foodIntoleranceNotes: null,
-    });
-    expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
-  });
-
-  it("retains the dietary save if RSVP saving fails and is retried", async () => {
-    mockParams = { tasks: "dietary,rsvp" };
-    let fail = true;
-    routeApi({
-      "PUT /api/me/rsvps": () => {
-        if (fail) throw new Error("rsvp_locked");
-        return plan;
-      },
-    });
-    await renderMobile(<ProfileTasksScreen />);
-    await screen.findByText("Workshop");
-    await act(async () => fireEvent(screen.getByLabelText("noRestrictions"), "valueChange", true));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    await screen.findByText("couldNotSaveRsvps");
-    expect(mockBack).not.toHaveBeenCalled();
-    fail = false;
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "retry" })));
-    expect(
-      mockApiFetch.mock.calls.filter(
-        ([path, init]) => path === "/api/me" && init?.method === "PATCH",
-      ),
-    ).toHaveLength(1);
-    expect(mockBack).toHaveBeenCalled();
-  });
-});
-
-describe("Dietary tasks", () => {
-  it("stays open with an error when the dietary save fails", async () => {
-    mockParams = { tasks: "dietary" };
+  it("says why over the page and keeps the answer when the save fails", async () => {
     routeApi({
       "PATCH /api/me": () => {
         throw new Error("profile_locked");
       },
     });
-    await renderMobile(<ProfileTasksScreen />);
-    await act(async () => fireEvent(await screen.findByLabelText("Gluten"), "valueChange", true));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-
-    expect(bodyOf("PATCH", "/api/me")).toEqual({
-      foodIntolerances: [3],
-      foodIntoleranceNotes: null,
-    });
+    await renderMobile(
+      <>
+        <DietaryScreen />
+        <ErrorToastHost />
+      </>,
+    );
+    await fireEvent(await screen.findByLabelText("Gluten"), "valueChange", true);
+    await fireEvent.press(save());
     expect(await screen.findByText("dietarySaveError")).toBeTruthy();
+    expect(screen.getByLabelText("Gluten").props.value).toBe(true);
+    expect(save()).toBeEnabled();
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("sends trimmed dietary notes", async () => {
-    mockParams = { tasks: "dietary" };
-    await renderMobile(<ProfileTasksScreen />);
-    const notes = await screen.findByLabelText("accountDietaryNotes");
-    await act(async () => fireEvent.changeText(notes, " no peanuts "));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PATCH", "/api/me")).toEqual({
-      foodIntolerances: [],
-      foodIntoleranceNotes: "no peanuts",
+  it("only shows an answer that staff alone can change now", async () => {
+    mockMeContext.me = { ...baseMe, dietaryLocked: true, foodIntolerances: [3] };
+    await renderMobile(<DietaryScreen />);
+    expect((await screen.findByLabelText("Gluten")).props.disabled).toBe(true);
+    expect(screen.getByLabelText("noRestrictions").props.disabled).toBe(true);
+    expect(screen.getByLabelText("accountDietaryNotes").props.editable).toBe(false);
+    expect(screen.getByText("onboardingDietaryReviewHelp")).toBeTruthy();
+  });
+
+  it("offers Retry when the list of intolerances cannot be read", async () => {
+    routeApi({
+      "GET /api/public/food-intolerances": () => {
+        throw new Error("network");
+      },
     });
-  });
-
-  it("removes the notes field once No restrictions is chosen", async () => {
-    mockParams = { tasks: "dietary" };
-    await renderMobile(<ProfileTasksScreen />);
-    await act(async () =>
-      fireEvent(await screen.findByLabelText("noRestrictions"), "valueChange", true),
-    );
-    expect(screen.queryByLabelText("accountDietaryNotes")).toBeNull();
-  });
-
-  it("defers with Later without saving", async () => {
-    mockParams = { tasks: "dietary" };
-    await renderMobile(<ProfileTasksScreen />);
-    await act(async () =>
-      fireEvent.press(screen.getByRole("button", { name: "profileTasksLater" })),
-    );
-    expect(mockBack).toHaveBeenCalled();
-    expect(bodyOf("PATCH", "/api/me")).toBeUndefined();
-  });
-});
-
-describe("Next-entry presentation", () => {
-  it("records the prompt as shown only when the sheet opens, not from Account", async () => {
-    const { resetProfileTasksHandled, shouldPresentProfileTasks } = require("@/lib/profile-tasks");
-    const ready = {
-      me: mockMeContext.me,
-      offline: false,
-      navigationReady: true,
-      sessionPending: false,
-      pathname: "/schedule",
-    };
-    resetProfileTasksHandled();
-    mockParams = { tasks: "dietary", edit: "1" };
-    const edit = await renderMobile(<ProfileTasksScreen />);
-    expect(shouldPresentProfileTasks(ready)).toBe(true);
-    edit.unmount();
-    mockParams = { tasks: "dietary" };
-    await renderMobile(<ProfileTasksScreen />);
-    expect(shouldPresentProfileTasks(ready)).toBe(false);
-  });
-});
-
-describe("Locked dietary data", () => {
-  it("asks for RSVPs without changing the locked dietary answer", async () => {
-    mockParams = { tasks: "dietary,rsvp" };
-    mockMeContext.me = {
-      ...baseMe,
-      dietaryLocked: true,
-      profileLocked: true,
-      foodIntolerances: [3],
-    };
-    await renderMobile(<ProfileTasksScreen />);
-    await screen.findByText("Workshop");
-    expect(screen.queryByLabelText("noRestrictions")).toBeNull();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PATCH", "/api/me")).toBeUndefined();
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({ answers: [] });
+    await renderMobile(<DietaryScreen />);
+    await screen.findByText("network");
+    routeApi();
+    await fireEvent.press(screen.getByRole("button", { name: "retry" }));
+    expect(await screen.findByLabelText("Gluten")).toBeTruthy();
   });
 });

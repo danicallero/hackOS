@@ -132,6 +132,14 @@ describe("shouldPresentOnboarding", () => {
     expect(shouldPresentOnboarding({ ...ready, pathname: "/scan" })).toBe(false);
     expect(shouldPresentOnboarding({ ...ready, pathname: "/onboarding" })).toBe(false);
   });
+
+  it.each([
+    "/others/rsvps",
+    "/others/dietary",
+    "/notification-onboarding",
+  ])("never opens over %s, where the person is already answering", (pathname) => {
+    expect(shouldPresentOnboarding({ ...ready, pathname })).toBe(false);
+  });
 });
 
 describe("decideStep", () => {

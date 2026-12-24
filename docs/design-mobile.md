@@ -124,6 +124,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
   a stronger blur turns into a dark slab. Never put the actions after the scroll view, which cuts the content
   in a straight line above them. The onboarding, `PagedTutorial` and Delete account use it.
+  `WashPage` takes it as `dock` and lifts both above the keyboard. **A page's Save floats there while there are unsaved changes, never loose at the
+  end of the scroll**: pass `null` when there is nothing to save, which keeps its room so the page never moves
+  when it comes or goes.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
   Beside a side column the native bar is in the column and draws no edge over the page, so every
@@ -431,7 +434,8 @@ dialog only the text scrolls and the buttons stay in view.
 - **Failed actions** (save, send, delete, join) use `showError` /
   `showFailure` (`lib/error-toast.ts`), drawn by `ErrorToastHost`. The pill is
   Liquid Glass tinted `destructiveGlassTint` (opaque red where glass is
-  unavailable), drops in under the header buttons and never over them, is
+  unavailable), drops in from above the screen to under the header buttons and never over them, always at full opacity
+  (a fade around Liquid Glass erases the pill and leaves loose text), is
   announced, and can be tapped or swiped up away (a native pan, so a scroll view
   under it never takes the gesture). It leaves after 5 s, or 8 s when it offers
   Retry, which only transient failures do. Load failures stay inline.

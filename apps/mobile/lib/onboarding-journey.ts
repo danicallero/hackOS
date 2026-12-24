@@ -4,10 +4,12 @@ import type {
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
 import { apiFetch } from "./api";
+import { dietaryDraftFromMe, isDietaryAnswered } from "./dietary";
 import { openedAtDestination } from "./launch-destination";
 import { fetchNetworkingProfile, type NetworkingProfile } from "./networking-profile";
+import { NOTIFICATION_ONBOARDING_PATH } from "./notification-onboarding";
 import { type DeviceStep, readDeviceSteps } from "./onboarding-device";
-import { dietaryDraftFromMe, isDietaryAnswered, isScannerPath } from "./profile-tasks";
+import { isScannerPath } from "./scanner-path";
 import { registerSignOutListener } from "./sign-out-events";
 import type { Me } from "./types";
 
@@ -127,6 +129,10 @@ export function resetOnboardingHandled(): void {
   handledUserIds.clear();
 }
 
+/** Account's own pages for what the journey asks: whoever opens one is already answering. */
+export const isAnswerPath = (pathname: string) =>
+  pathname === "/others/rsvps" || pathname === "/others/dietary";
+
 export function shouldPresentOnboarding({
   me,
   offline,
@@ -148,8 +154,8 @@ export function shouldPresentOnboarding({
   if (!me || offline || !navigationReady || sessionPending || !foreground) return false;
   if (!me.hasEventAccess || me.accountState !== "active" || steps.length === 0) return false;
   if (handledUserIds.has(me.id) || openedAtDestination()) return false;
-  if (pathname === "/" || pathname === ONBOARDING_PATH) return false;
-  return !isScannerPath(pathname);
+  if ([ONBOARDING_PATH, NOTIFICATION_ONBOARDING_PATH, "/"].includes(pathname)) return false;
+  return !isScannerPath(pathname) && !isAnswerPath(pathname);
 }
 
 /**
