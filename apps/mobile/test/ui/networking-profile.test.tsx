@@ -203,7 +203,6 @@ jest.mock("@/lib/github", () => ({
 }));
 
 import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
-import { NetworkingInvite } from "@/components/networking-invite";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
 import NetworkingProfileRoute from "../../app/networking-profile";
 import { renderMobile } from "./render";
@@ -265,30 +264,6 @@ beforeEach(() => {
   mockPush.mockReset();
   mockBack.mockReset();
   mockPickDocument.mockReset();
-});
-
-describe("NetworkingInvite after confirming a spot (H15)", () => {
-  it("explains the profile and opens the editor when it was never created", async () => {
-    mockApiFetch.mockResolvedValue(profile);
-    await renderMobile(<NetworkingInvite />);
-    expect(await screen.findByText("networkingInvite")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "networkingInviteAction" }));
-    expect(mockPush).toHaveBeenCalledWith("/networking-profile");
-  });
-
-  it("stays out of the way once the profile has been created", async () => {
-    mockApiFetch.mockResolvedValue({ ...profile, consentedAt: "2026-10-10T10:00:00.000Z" });
-    await renderMobile(<NetworkingInvite />);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalled());
-    expect(screen.queryByText("networkingInvite")).toBeNull();
-  });
-
-  it("hides when the profile cannot be read", async () => {
-    mockApiFetch.mockRejectedValue(new Error("403"));
-    await renderMobile(<NetworkingInvite />);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalled());
-    expect(screen.queryByText("networkingInvite")).toBeNull();
-  });
 });
 
 describe("NetworkingProfileScreen", () => {

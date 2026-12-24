@@ -323,7 +323,6 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
 
     it.each([
       "/(tabs)/others/account",
-      "/(tabs)/others/wallet",
       "/(tabs)/others/notification-settings",
       "/(tabs)/others/notification-settings/reminders",
       "/(tabs)/others/stands",
@@ -371,7 +370,6 @@ describe("OpaqueRouterTabs — direct Account tab selection", () => {
 
   it.each([
     ["/(tabs)/others/account", true],
-    ["/(tabs)/others/wallet", true],
     ["/(tabs)/others/notification-settings", true],
     ["/(tabs)/others/queue", false],
     ["/(tabs)/schedule", false],

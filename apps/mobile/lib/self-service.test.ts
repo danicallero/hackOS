@@ -1,7 +1,6 @@
 import { apiFetch } from "./api";
 import {
   anonymizeOwnAccount,
-  declineOwnSpot,
   deleteOwnAccount,
   fetchAccountRemovalEligibility,
   requestAccountRemovalPin,
@@ -113,17 +112,6 @@ describe("mobile self-service account actions (H15, H54)", () => {
         "Idempotency-Key": expect.stringMatching(/^account-anonymize-/),
       },
       body: JSON.stringify({ confirm: true, reauthenticationPassword: "current-password" }),
-    });
-  });
-
-  it("declines the selected response with its stable idempotency key", async () => {
-    mockedApiFetch.mockResolvedValueOnce({ status: "declined" });
-
-    await declineOwnSpot(42, "decline-key");
-
-    expect(mockedApiFetch).toHaveBeenCalledWith("/api/me/responses/42/decline", {
-      method: "POST",
-      headers: { "Idempotency-Key": "decline-key" },
     });
   });
 });

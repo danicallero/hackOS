@@ -58,18 +58,6 @@ export default function OthersLayout() {
         }
       />
       <Stack.Screen
-        name="wallet"
-        // Deep links only; Account opens the wallet as an overlay. Back button
-        // without a title, so the Ticket/Badge control leads the page (H28).
-        options={{
-          headerLargeTitle: false,
-          headerShadowVisible: false,
-          headerShown: true,
-          headerTitleStyle: { color: "transparent" },
-          title: t("tabWallet"),
-        }}
-      />
-      <Stack.Screen
         name="diary"
         options={{ headerShown, headerLargeTitle: true, title: t("tabDiary") }}
       />

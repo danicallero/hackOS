@@ -44,7 +44,7 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
 | Account, profile editor, onboarding, RSVP, statistics, deletion | H7, H27, H54, H59 | [account](./mobile/account.md) |
 | Person and company profiles, photos, CV | H44, H45, H55 | [profiles](./mobile/profiles.md) |
 | Diary (Contacts tab) and company tags | #935 | [diary](./mobile/diary.md) |
-| Ticket/badge wallet, Apple and Google Wallet | H15, H28 | [wallet](./mobile/wallet.md) |
+| Ticket/badge wallet, Apple and Google Wallet | H28 | [wallet](./mobile/wallet.md) |
 | Projects, gallery, My queue | H16-H21, H38, H60 | [projects](./mobile/projects.md) |
 | Schedule, activity detail, schedule editing | H45, H47-H49, H59 | [schedule](./mobile/schedule.md) |
 | Notifications, settings, announcements, push, realtime | H50-H52 | [notifications](./mobile/notifications.md) |
