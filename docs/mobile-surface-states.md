@@ -1,7 +1,7 @@
 # Mobile surface states
 
-Coverage of the mobile surfaces outside Help desk, Schedule and the Activities
-list (H4, H7, H18–H28, H29–H40, H50–H55). Routes below are paths relative to
+Coverage of the mobile surfaces outside Help desk and Schedule
+(H4, H7, H18–H28, H29–H40, H50–H55). Routes below are paths relative to
 `apps/mobile/app`; implementations are relative to `apps/mobile/components`.
 Route groups are written explicitly because several stacks reuse one screen.
 
@@ -39,7 +39,7 @@ and hardware-free tests, not a claim that every state was driven on a device.
 | `profile-tasks.tsx` | `ProfileTasksScreen` sheet | Missing identity now uses loading/error recovery and initializes draft when identity arrives; meal plan loading/error | Dietary/meal save errors retained; supporting intolerance errors + Retry; partial save retry does not resend already saved dietary answer | Updated |
 | `notification-onboarding.tsx` | `NotificationOnboardingScreen` | Preference loader/error + retry; draft retained | Save failure Retry; visible pending feedback; switches and dismiss disabled during save | Updated |
 | `(tabs)/others/account.tsx` | `AccountScreen` | Identity loader/error, offline cached profile | Existing profile refresh/language/sign-out/meal errors retained; dietary dictionary failure now visible and retryable | Updated |
-| `(tabs)/others/wallet.tsx`; Account/Diary wallet overlays and modal | `WalletScreen`, `AccountWalletOverlay`, `WalletModal` | Cache-first ticket/badge and explicit unavailable-pass state | Existing stale banner/read Retry, action Retry and busy state preserve scannable QR during refresh; close controls remain reachable | Retained |
+| Account/Diary wallet overlay | `WalletReveal`, `WalletScreen` | Cache-first ticket/badge and explicit unavailable-pass state | Existing stale banner/read Retry, action Retry and busy state preserve scannable QR during refresh; close controls remain reachable | Retained |
 | `others/notification-settings/index.tsx` | `NotificationSettingsScreen` | Preference initial loading; current settings remain during refresh | Read errors now visible alongside cached preferences; live-kind and device preference failures visible with retry; pull refresh retained | Updated |
 | `others/notification-settings/[category].tsx` | `NotificationCategoryScreen` | Preference initial loader; mandatory channels remain locked | Read error + retry with cached data; existing optimistic mutation rollback, exact-action retry and saving key | Updated |
 | `others/notification-settings/live-activities.tsx` | `LiveActivityKindsScreen` | Explicit initial loading/error/successful empty kinds | Read Retry retains rows; failed toggle/reorder/reset rolls back and exposes exact-action retry; writes serialized | Updated |
@@ -53,7 +53,7 @@ and hardware-free tests, not a claim that every state was driven on a device.
 | `others/licenses/index.tsx`, `others/licenses/[name].tsx` | `LicensesScreen`, `LicenseDetailScreen` | Bundled static notices; unknown name handled by existing detail fallback | Source browser failures now visible and retryable | Updated |
 | `others/delete-account.tsx` | `DeleteAccountScreen`, credential/PIN sections | Identity and eligibility loading; no fabricated deletion outcome | Existing security-sensitive eligibility invalidation on read failure retained; recheck/PIN/password/delete retry paths; pending guards | Retained |
 | `(tabs)/scan/index.tsx` | `GeneralScannerScreen` | Direct scanner; NFC/QR/manual inputs; existing counters usable | Read errors caught, server counts retained on refresh failure with Retry; lookup errors stay until dismissed/new scan; pending queue and sync status retained | Updated |
-| `(tabs)/activities/[id].tsx`; embedded activity scanner | `ActivityScannerScreen` | Local activity loading now explicit; unavailable activity is actionable; counters do not block scanning | Stats/inside failures visible with Retry; latest counts retained; persistent scan errors; existing offline queue/duplicate confirmation/registration busy retained | Updated |
+| `activities/[id].tsx` | `ActivityScannerScreen` | Local activity loading now explicit; unavailable activity is actionable; counters do not block scanning | Stats/inside failures visible with Retry; latest counts retained; persistent scan errors; existing offline queue/duplicate confirmation/registration busy retained | Updated |
 | `scan/people/index.tsx`, `activities/people/index.tsx`, `(tabs)/others/people/index.tsx`; scanner finder panes | `PeopleDirectoryScreen`, `PeopleFinderPane` | Initial local read, real empty roster, query/role no matches; panes reuse same implementation | Paused sync failures now have actionable Retry even without a previous timestamp; existing directory kept during refresh | Updated |
 | `scan/person/[id].tsx`, `activities/person/[id].tsx`, `others/person/[id].tsx`; native person panes | `PersonOperationsScreen` | Initial loading vs missing person; server snapshot authoritative | Existing previous person retained on failed local/refetch, visible Retry; accreditation/badge/door mutations busy/error/retry retained | Retained |
 | `scan/person/presence/[id].tsx`, `activities/person/presence/[id].tsx`, `others/person/presence/[id].tsx` | `PresenceScreen`, `PresenceManagement` | Independent timeline loader, successful empty timeline | Failed refetch now visible with timeline retained; local name lookup cannot reject unhandled; Retry; manual presence save catches local queue errors | Updated |

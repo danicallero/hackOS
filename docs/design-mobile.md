@@ -114,6 +114,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `fixedScrollHeaderOptions`) and draws no band of its own.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
   matches the page, and never give a content page an opaque header bar.
+  Actions fixed at the bottom of a wash page go in `FloatingDock` (`components/floating-dock.tsx`): the content
+  scrolls behind them under the same soft edge and pads its end by `dockClearance(height)`. The band lays the
+  page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
+  a stronger blur turns into a dark slab. Never put the actions after the scroll view, which cuts the content
+  in a straight line above them. The onboarding, `PagedTutorial` and Delete account use it.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
   Beside a side column the native bar is in the column and draws no edge over the page, so every
@@ -307,7 +312,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   round back button where there is somewhere to go back to and "Continue", which
   fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
-  removes the food options. It only scrolls when the step does not fit.
+  removes the food options. It only scrolls when the step does not fit. A step that explains itself has
+  at most three points of one short sentence each and no paragraph under them: the full notice
+  belongs where the person confirms.
 - **An Account page that edits an onboarding answer wears its step** (`WashPage`): the same
   category wash, faint drifting symbol and white large title on the page, with Back alone in a
   clear bar. RSVPs and Notifications (with its subpages) do; a choice among a type's channels is
@@ -375,9 +382,9 @@ value does not fit beside it.
 
 A name never shares its line with something that keeps its own width at those
 sizes: `TitleLine` puts the pill, time, value or button under the name, which
-otherwise broke inside its words (#1914). A row whose name is long, as in
-Activities, also moves its icon and chevron above it, and a Schedule card takes
-the place of its time column. Two short texts side by side use `flexWrap`.
+otherwise broke inside its words (#1914). A Schedule card also moves its icon,
+bell and times above the name and takes the place of its time column. Two short
+texts side by side use `flexWrap`.
 
 Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
 as its own titles: 1.8 times for a large title at AX5. Without it React Native

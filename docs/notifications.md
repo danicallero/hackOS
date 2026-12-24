@@ -292,8 +292,8 @@ writing-language menu, whose translate action opens the review dialog. Texts are
 staged in the form and saved right after the item, previous primary-language
 text included as one more locale.
 
-The mobile scan-station UI (`components/activities-screen.tsx`,
-`activity-scanner-screen.tsx`) doesn't read `scannableActivities()` — it reads
+The mobile activity scanner (`components/activity-scanner-screen.tsx`)
+doesn't read `scannableActivities()` — it reads
 `ScannerActivity` from the offline SQLite sync snapshot
 (`scanner-sync.ts`/`scannerSnapshot()`), a separate pipeline built for
 disconnected operation. That snapshot carries the same three fields

@@ -1,8 +1,9 @@
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors, space, type } from "@/theme";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 const HEIGHT = 54;
 const RADIUS = HEIGHT / 2;
@@ -19,8 +20,37 @@ export function StepNavigationRow({
   primary: Action;
 }) {
   const ink = colors.onBackdropInverse;
-  return (
-    <View style={{ flexDirection: "row", gap: space.xs }}>
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const second = secondary ? (
+    <PressableFeedback
+      accessibilityLabel={secondary.label}
+      accessibilityRole="button"
+      disabled={secondary.disabled}
+      feedback="opacity"
+      haptic="light"
+      onPress={secondary.onPress}
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.onBackdropCard,
+        borderRadius: RADIUS,
+        justifyContent: "center",
+        minHeight: HEIGHT,
+        maxWidth: stacked ? undefined : "50%",
+        minWidth: 104,
+        paddingHorizontal: space.sm,
+        paddingVertical: space.xs,
+      }}
+    >
+      <Text
+        numberOfLines={1}
+        style={{ color: colors.onBackdrop, fontSize: type.subhead.fontSize, fontWeight: "600" }}
+      >
+        {secondary.label}
+      </Text>
+    </PressableFeedback>
+  ) : null;
+  const row = (
+    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       {back ? (
         <PressableFeedback
           accessibilityLabel={back.label}
@@ -41,32 +71,7 @@ export function StepNavigationRow({
           <SymbolView accessible={false} name="chevron.left" size={19} tintColor={ink} />
         </PressableFeedback>
       ) : null}
-      {secondary ? (
-        <PressableFeedback
-          accessibilityLabel={secondary.label}
-          accessibilityRole="button"
-          disabled={secondary.disabled}
-          feedback="opacity"
-          haptic="light"
-          onPress={secondary.onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdropCard,
-            borderRadius: RADIUS,
-            height: HEIGHT,
-            justifyContent: "center",
-            paddingHorizontal: space.sm,
-            width: 104,
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.onBackdrop, fontSize: type.subhead.fontSize, fontWeight: "600" }}
-          >
-            {secondary.label}
-          </Text>
-        </PressableFeedback>
-      ) : null}
+      {stacked ? null : second}
       <PressableFeedback
         accessibilityLabel={primary.label}
         accessibilityRole="button"
@@ -80,11 +85,12 @@ export function StepNavigationRow({
           backgroundColor: colors.onBackdrop,
           borderRadius: RADIUS,
           flex: 1,
-          height: HEIGHT,
           justifyContent: "center",
+          minHeight: HEIGHT,
           minWidth: 0,
           opacity: primary.disabled && !primary.busy ? 0.45 : 1,
           paddingHorizontal: space.xl,
+          paddingVertical: space.xs,
         }}
       >
         {primary.busy ? (
@@ -99,6 +105,13 @@ export function StepNavigationRow({
           {primary.label}
         </Text>
       </PressableFeedback>
+    </View>
+  );
+  if (!stacked || !second) return row;
+  return (
+    <View style={{ gap: space.xs }}>
+      {second}
+      {row}
     </View>
   );
 }

@@ -64,10 +64,6 @@ export function fetchNetworkingProfile(): Promise<NetworkingProfile> {
   return apiFetch<NetworkingProfile>("/api/me/public-profile");
 }
 
-export function needsNetworkingInvite(profile: NetworkingProfile | null): boolean {
-  return profile !== null && profile.consentedAt === null;
-}
-
 export function draftFromProfile(profile: NetworkingProfile): NetworkingDraft {
   return {
     directoryVisible: profile.directoryVisible,

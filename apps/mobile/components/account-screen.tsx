@@ -48,8 +48,8 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { VersionText } from "@/components/version-text";
+import { saveAccountLanguage } from "@/lib/account-language";
 import { alert } from "@/lib/alert";
-import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
@@ -176,11 +176,7 @@ export default function AccountScreen() {
     setLanguageError(null);
     setLanguageRetry(nextLanguage);
     try {
-      await apiFetch("/api/me", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ language: nextLanguage }),
-      });
+      await saveAccountLanguage(nextLanguage);
       await refetch();
       setLanguageRetry(null);
       void haptic("selection");

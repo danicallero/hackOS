@@ -1,6 +1,6 @@
 # Mobile scanners and offline data (H22-H27)
 
-Story map: H22 accreditation, H23 badge replacement (offline first, deferred revocation sync), H24 presence, H25 meals, H26 activities. NFC details are in [nfc](./nfc.md), activity list in [operator](./operator.md#activities-h26).
+Story map: H22 accreditation, H23 badge replacement (offline first, deferred revocation sync), H24 presence, H25 meals, H26 activities. NFC details are in [nfc](./nfc.md), the activity scanner's route in [operator](./operator.md#activities-h26).
 
 ## Scanner
 

@@ -26,7 +26,6 @@ describe("operations navigation", () => {
   it("keeps every Account subpage in the account section", () => {
     const subpages = [
       "/(tabs)/others",
-      "/(tabs)/others/wallet",
       "/(tabs)/others/notification-settings",
       "/(tabs)/others/rsvps",
       "/(tabs)/others/notification-settings/announcements",
@@ -92,7 +91,6 @@ describe("operations navigation", () => {
     "/(tabs)/others/rsvps",
     "/others/notification-settings/live-activities",
     "/(tabs)/others/notification-settings/live-activities",
-    "/others/wallet",
     "/others/storage",
   ])("returns from %s to the Account root when its menu item is selected", (path) => {
     expect(resolveOperationsNavigationAction(path, OVERFLOW_TAB_ROUTE.account)).toBe("replace");

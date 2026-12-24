@@ -60,17 +60,9 @@ buttons cannot be measured, so their position is computed
 (`components/wallet-immersive.tsx`): the close control on the left, the holder's
 role on the right, the Ticket/Badge control, a white card
 with the code, the app mark and the holder's name, the platform wallet button,
-and the holder's role opposite the close button. While an accepted spot awaits
-an answer, the modal shows the ordinary wallet page instead. Android's system
+and the holder's role opposite the close button. Android's system
 back also closes it.
-`app/(tabs)/others/wallet.tsx` remains for deep links, without a top bar and with an
-explicit close action that returns through available stack history or falls
-back to Account when opened directly. On iOS with native glass, the close
-action is a real toolbar symbol on a transparent, title-less header, so UIKit
-aligns it with other navigation controls and moves it into Duo's side column.
-Scroll content clears the native toolbar once; it does not reserve an extra
-floating-button row. Earlier iOS and Android retain the shared floating close
-control; Android also protects the status bar with the existing scrim.
+The wallet has no route: this modal is the only way in, from Account or Contacts.
 
 ### Account photo
 
@@ -191,7 +183,7 @@ twice.
 
 ## Back navigation (H55, H18-H20)
 
-The Schedule, Scanner, Activities,
+The Schedule, Scanner,
 My Projects and Account stacks declare a route anchor, so opening a child
 from a notification or cold deep link retains its owning screen underneath.
 Top-level tabs keep their normal tab navigation. Selecting Account (by a

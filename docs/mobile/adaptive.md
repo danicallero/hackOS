@@ -90,9 +90,7 @@ a row of icon-over-label actions, then shrink and hide the reader symbol, instea
 text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
 so the actions can always be reached (#1906). On
 tablet-width windows without NFC, the availability message and alternative
-actions stay together below the stats. The embedded Activities scanner aligns
-that column with the leading edge of its pane, with regular-width actions
-grouped below the statistics.
+actions stay together below the stats.
 Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
 column: a long label ("Introducir código manualmente") wraps and every button takes the tallest
 height. On iOS the row is a single SwiftUI `Host`, since separate Hosts size themselves alone (#1895).
@@ -176,15 +174,14 @@ Insets come from `react-native-safe-area-context`, per edge.
 
  The navigation theme paints the same page background behind
 floating bars and sidebars, avoiding a visible seam with the navigation library's
-default canvas on iPad and Duo. Help desk, Activities, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
+default canvas on iPad and Duo. Help desk, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
 (`lib/screen-header-options.ts`) with a fixed `SCREEN_TITLE` leading title and native soft
 scroll-edge blur: clear at rest, blurred under scrolling content, without a permanent material
 background. Their list stays first in the native descendant chain. The hidden native navigation title uses a measurement-only font size so it does not
 compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
 and My projects use automatic list insets, with their scroll view before toolbar
 portals in a full-height page container. The
-two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`, as
-Activities does) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
 and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane

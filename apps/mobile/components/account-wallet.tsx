@@ -82,7 +82,6 @@ export function WalletReveal({
       testID="wallet"
       closeLabel={t("close")}
       dark={dark}
-      // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
       pullToClose={dark}
       // H28: the close circle stands where the button opened it: trailing, or in a left side column.
       trailingClose={side.left === 0}
@@ -102,7 +101,6 @@ export function WalletReveal({
         <WalletScreen
           onStage={setDark}
           contentTopInset={contentTopInset}
-          insetAdjustment="never"
           initialPurpose={initialPurpose}
         />
       )}
