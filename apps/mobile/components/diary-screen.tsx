@@ -1,22 +1,13 @@
-import {
-  useFocusEffect,
-  useIsFocused,
-  useLocalSearchParams,
-  useNavigation,
-  useRouter,
-} from "expo-router";
-import Stack from "expo-router/stack";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
-  Pressable,
   ScrollView,
   Text,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
@@ -32,19 +23,16 @@ import {
 import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
-import { FavouriteStar } from "@/components/favourite-star";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState, LegacyScreenHeader, Section, Separator } from "@/components/native-ui";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { ListScreenHeader } from "@/components/list-screen-header";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NoResultsState } from "@/components/no-results-state";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { WalletCircle } from "@/components/reveal-overlay";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SegmentedControl } from "@/components/segmented-control";
-import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import {
@@ -67,16 +55,13 @@ import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scannerFetch } from "@/lib/scanner-request";
-import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, type } from "@/theme";
+import { colors, type } from "@/theme";
 import { fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -110,11 +95,7 @@ export function DiaryScreen() {
   const { t } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
-  const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const androidTopInset = useAndroidTopInset();
-  const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const wallet = useAccountWallet(t("tabWallet"));
   const scrollRef = useRef<ScrollView>(null);
@@ -136,7 +117,6 @@ export function DiaryScreen() {
     if (view === "companies" || view === "people") setSection(view);
   }, [view]);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [entries, setEntries] = useState<DiaryEntry[] | null>(null);
   const [collection, setCollection] = useState<SponsorCollection | null>(null);
@@ -529,32 +509,9 @@ export function DiaryScreen() {
 
   function selectSection(next: DiarySection) {
     setSection(next);
-    if (next !== "people") {
-      setSearchOpen(false);
-      setQuery("");
-    }
+    if (next !== "people") setQuery("");
   }
 
-  useLayoutEffect(() => {
-    if (!glassAvailable) {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      ...fixedScrollHeaderOptions(t("tabDiary")),
-      // Removed on Companies: the native bar has no inert state.
-      headerSearchBarOptions: searchable
-        ? {
-            placeholder: t("diarySearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers(setQuery),
-          }
-        : undefined,
-    });
-  }, [glassAvailable, navigation, searchable, t]);
   // Adding or removing the native search re-lays the bar, and UIKit leaves the
   // list scrolled under it (#935): switching People/Companies lands at the top.
   const searchableShown = useRef(searchable);
@@ -727,122 +684,61 @@ export function DiaryScreen() {
     </>
   );
 
-  // iOS 26: the scroll view is the screen's first child, below the native bar.
-  if (glassAvailable) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {list}
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.View hidesSharedBackground>
-            <Text
-              accessibilityRole="header"
-              maxFontSizeMultiplier={
-                windowWidth < GROWING_TITLE_MIN_WIDTH ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
-              }
-              dynamicTypeRamp="title2"
-              style={{
-                // A fixed color, not the dynamic label: iOS 26 flips a bar
-                // item's light/dark appearance with what scrolls behind it,
-                // which turned the title white over the blue scan pill.
-                color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
-                fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
-                fontWeight: "700",
-              }}
-            >
-              {t("tabDiary")}
-            </Text>
-          </Stack.Toolbar.View>
-        </Stack.Toolbar>
-        {/* Native SF Symbol bar items, so the system draws the same circles as its search button. */}
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon="questionmark.circle"
-            separateBackground
-            accessibilityLabel={t("diaryHowItWorks")}
-            onPress={tutorial.show}
-          />
-          <Stack.Toolbar.Button
-            icon="wallet.pass"
-            separateBackground
-            accessibilityLabel={t("tabWallet")}
-            onPress={wallet.show}
-          />
-          {searchable ? (
-            <Stack.Toolbar.Button
-              icon={favouritesOnly ? "star.fill" : "star"}
-              accessibilityLabel={t("diaryShowFavourites")}
-              selected={favouritesOnly}
-              tintColor={favouritesOnly ? colors.warning : undefined}
-              onPress={toggleFavourites}
-            />
-          ) : null}
-        </Stack.Toolbar>
-        {overlays}
-      </View>
-    );
-  }
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <LegacyScreenHeader
-        actions={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <WalletCircle
-              testID="diary-help"
-              symbol="questionmark.circle"
-              symbolSize={28}
-              label={t("diaryHowItWorks")}
-              onPress={tutorial.show}
-            />
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, height: 44, width: 44 }}
-            >
-              <View ref={wallet.anchor} collapsable={false}>
-                <WalletToggle onToggle={wallet.show} />
-              </View>
-            </GlassView>
-            {searchable ? (
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{ borderRadius: radius.full, flexDirection: "row", height: 44 }}
-              >
-                <FavouritesToggle visible on={favouritesOnly} onToggle={toggleFavourites} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("scheduleSearch")}
-                  onPress={() => setSearchOpen(true)}
-                  style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-                >
-                  <SymbolView
-                    accessible={false}
-                    name="magnifyingglass"
-                    size={19}
-                    tintColor={colors.label}
-                  />
-                </Pressable>
-              </GlassView>
-            ) : null}
-          </View>
-        }
-        showSearchButton={false}
-        cancelLabel={t("cancel")}
-        onCloseSearch={() => {
-          setSearchOpen(false);
-          setQuery("");
-        }}
-        onOpenSearch={() => setSearchOpen(true)}
-        onSearchQueryChange={setQuery}
-        searchEnabled={searchable}
-        searchLabel={t("scheduleSearch")}
-        searchOpen={searchOpen}
-        searchPlaceholder={t("diarySearchPlaceholder")}
-        searchQuery={query}
+      <ListScreenHeader
         title={t("tabDiary")}
-        topInset={legacyTopInset}
+        titleElement={
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={
+              windowWidth < GROWING_TITLE_MIN_WIDTH ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
+            }
+            dynamicTypeRamp="title2"
+            style={{
+              // A fixed color, not the dynamic label: iOS 26 flips a bar
+              // item's light/dark appearance with what scrolls behind it,
+              // which turned the title white over the blue scan pill.
+              color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
+              fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
+              fontWeight: "700",
+            }}
+          >
+            {t("tabDiary")}
+          </Text>
+        }
+        actions={[
+          {
+            icon: "questionmark.circle",
+            label: t("diaryHowItWorks"),
+            separate: true,
+            onPress: tutorial.show,
+          },
+          {
+            icon: "wallet.pass",
+            label: t("tabWallet"),
+            separate: true,
+            anchor: wallet.anchor,
+            onPress: wallet.show,
+          },
+          searchable && {
+            icon: favouritesOnly ? "star.fill" : "star",
+            label: t("diaryShowFavourites"),
+            selected: favouritesOnly,
+            tint: favouritesOnly ? colors.warning : undefined,
+            onPress: toggleFavourites,
+          },
+        ]}
+        search={
+          searchable
+            ? {
+                label: t("scheduleSearch"),
+                placeholder: t("diarySearchPlaceholder"),
+                query,
+                onChange: setQuery,
+              }
+            : undefined
+        }
       />
       {list}
       {overlays}
@@ -851,43 +747,3 @@ export function DiaryScreen() {
 }
 
 /** #935. */
-function FavouritesToggle({
-  visible,
-  on,
-  onToggle,
-}: {
-  visible: boolean;
-  on: boolean;
-  onToggle: () => void;
-}) {
-  const { t } = useLocale();
-  if (!visible) return null;
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="togglebutton"
-      accessibilityLabel={t("diaryShowFavourites")}
-      accessibilityState={{ checked: on }}
-      onPress={onToggle}
-      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-    >
-      {/* Material Symbols ship only an outlined star; this one also fills. */}
-      <FavouriteStar on={on} />
-    </PressableFeedback>
-  );
-}
-
-function WalletToggle({ onToggle }: { onToggle: () => void }) {
-  const { t } = useLocale();
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={t("tabWallet")}
-      onPress={onToggle}
-      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-    >
-      <SymbolView accessible={false} name="wallet.pass" size={19} tintColor={colors.label} />
-    </PressableFeedback>
-  );
-}

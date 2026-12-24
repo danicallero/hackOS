@@ -1,17 +1,7 @@
 import { EVENTS } from "@hackos/shared/events";
-import { useNavigation, useRouter, useScrollToTop } from "expo-router";
+import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
-import {
-  memo,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AppState,
   type NativeScrollEvent,
@@ -39,7 +29,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState, LegacyGlassIconButton, Section, Separator } from "@/components/native-ui";
+import { HeaderActions } from "@/components/header-actions";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -122,7 +113,6 @@ export default function NotificationsScreen() {
   useColorScheme();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { t } = useLocale();
-  const navigation = useNavigation();
   const router = useRouter();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -139,56 +129,21 @@ export default function NotificationsScreen() {
     router.navigate(alertsPreferencesHref());
   }, [router]);
 
-  // Liquid Glass owns the toolbar grouping below; other platforms get the
-  // same controls as plain header buttons.
-  useLayoutEffect(() => {
-    if (glassAvailable) return;
-    navigation.setOptions({
-      headerLeft: () => (
-        <LegacyGlassIconButton icon="xmark" accessibilityLabel={t("close")} onPress={close} />
-      ),
-      headerRight: () => (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <LegacyGlassIconButton
-            icon={filterIcon}
-            accessibilityLabel={t("notificationsUnreadOnly")}
-            accessibilityState={{ selected: unreadOnly }}
-            tintColor={unreadOnly ? colors.accent : colors.label}
-            onPress={toggleUnread}
-          />
-          <LegacyGlassIconButton
-            icon="gearshape"
-            accessibilityLabel={t("notificationsPreferences")}
-            onPress={openPreferences}
-          />
-        </View>
-      ),
-    });
-  }, [close, filterIcon, glassAvailable, navigation, openPreferences, t, toggleUnread, unreadOnly]);
-
   return (
     <>
-      {glassAvailable ? (
-        <>
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon="xmark" accessibilityLabel={t("close")} onPress={close} />
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              icon={filterIcon}
-              accessibilityLabel={t("notificationsUnreadOnly")}
-              selected={unreadOnly}
-              tintColor={unreadOnly ? colors.accent : undefined}
-              onPress={toggleUnread}
-            />
-            <Stack.Toolbar.Button
-              icon="gearshape"
-              accessibilityLabel={t("notificationsPreferences")}
-              onPress={openPreferences}
-            />
-          </Stack.Toolbar>
-        </>
-      ) : null}
+      <HeaderActions
+        left={[{ icon: "xmark", label: t("close"), onPress: close }]}
+        right={[
+          {
+            icon: filterIcon,
+            label: t("notificationsUnreadOnly"),
+            selected: unreadOnly,
+            tint: unreadOnly ? colors.accent : undefined,
+            onPress: toggleUnread,
+          },
+          { icon: "gearshape", label: t("notificationsPreferences"), onPress: openPreferences },
+        ]}
+      />
       <MessagesView
         unreadOnly={unreadOnly}
         headerInset={process.env.EXPO_OS === "ios" && glassAvailable ? 0 : headerHeight}

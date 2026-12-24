@@ -144,7 +144,7 @@ export function HelpDeskScreen() {
           {
             id: "coverage",
             title: t("helpCoverage"),
-            icon: "chart.bar",
+            icon: "chart.bar" as const,
             onPress: () => router.push("/(tabs)/help-desk/coverage"),
           },
         ]
@@ -154,7 +154,7 @@ export function HelpDeskScreen() {
           {
             id: "profile",
             title: t("helpMyProfile"),
-            icon: "person.crop.circle",
+            icon: "person.crop.circle" as const,
             onPress: () => router.push("/helper-profile"),
           },
         ]

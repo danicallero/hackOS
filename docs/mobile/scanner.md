@@ -13,8 +13,8 @@ scanner routes follow the system light/dark appearance: backgrounds, native
 headers, glass controls, status/navigation bars and tab icons all use the same
 scheme. Only the explicit camera preview retains its dark surface.
 
-Scanner toolbar actions use `AdaptiveToolbarButton`: real Liquid Glass runtimes promote
-navigation actions into UIKit's top toolbar; iOS <26 and Android use the same
+On Liquid Glass the scanners put their navigation actions in UIKit's top toolbar;
+iOS <26 and Android draw them (`AdaptiveBackButton`, `ScannerQueueButton`) as
 44-point opaque glass buttons inline on the camera surface. The camera preview
 is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general

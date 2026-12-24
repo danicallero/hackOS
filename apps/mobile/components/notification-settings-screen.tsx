@@ -1,20 +1,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  InfoRow,
-  LegacyGlassIconButton,
-  MenuRow,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+import { HeaderActions } from "@/components/header-actions";
+import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
@@ -370,34 +362,15 @@ export function NotificationCategoryScreen() {
 /** H50 */
 export function AnnouncementsManageScreen() {
   const { t } = useLocale();
-  const navigation = useNavigation();
   const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
-  const glassAvailable = isRealLiquidGlassAvailable();
-
-  useLayoutEffect(() => {
-    if (glassAvailable) return;
-    navigation.setOptions({
-      headerRight: () => (
-        <LegacyGlassIconButton
-          icon="plus"
-          accessibilityLabel={t("announcementAdd")}
-          onPress={() => setFormOpen("create")}
-        />
-      ),
-    });
-  }, [glassAvailable, navigation, t]);
 
   return (
     <>
-      {glassAvailable ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon="plus"
-            accessibilityLabel={t("announcementAdd")}
-            onPress={() => setFormOpen("create")}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions
+        right={[
+          { icon: "plus", label: t("announcementAdd"), onPress: () => setFormOpen("create") },
+        ]}
+      />
       <ManageAnnouncementsView
         tabSwitcher={null}
         androidTopInset={0}

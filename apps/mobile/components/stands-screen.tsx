@@ -1,5 +1,5 @@
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -8,19 +8,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  AndroidStatusBarScrim,
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Section,
-  Separator,
-} from "@/components/native-ui";
-import { safeBack } from "@/components/navigation";
+import { ListScreenHeader } from "@/components/list-screen-header";
+import { AndroidStatusBarScrim, EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -32,15 +23,12 @@ import {
 } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
-import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { filterStands, type StandSummary } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
@@ -53,24 +41,17 @@ const LOGO_SIZE = 40;
 export function StandsScreen() {
   useColorScheme();
   const { t } = useLocale();
-  const barTitle = useBarTitleOptions(t("standsTitle"));
   const router = useRouter();
-  const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const { me } = useMeContext();
   const allowed = canManageStands(me?.capabilities ?? []);
   const nfcStatus = useNfcSupportStatus();
   const nfcSupported = nfcStatus === "supported";
-  const glassAvailable = isRealLiquidGlassAvailable();
-  const androidTopInset = useAndroidTopInset();
-  const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const scrollRef = useRef<ScrollView>(null);
   const trueTop = useTrueTopScroll(scrollRef);
   const [stands, setStands] = useState<StandSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const { active, outcome, link, cancel } = useStandTagLink((stand, tag) =>
     setStands((current) =>
       (current ?? []).map((item) =>
@@ -101,29 +82,13 @@ export function StandsScreen() {
     }, [load, cancel]),
   );
 
-  useLayoutEffect(() => {
-    if (!glassAvailable) {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      ...barTitle,
-      headerShown: true,
-      headerTransparent: true,
-      headerShadowVisible: false,
-      headerSearchBarOptions: {
-        placeholder: t("standsSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
-    });
-  }, [barTitle, glassAvailable, navigation, t]);
-
   if (!allowed) {
-    return <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />;
+    return (
+      <>
+        <ListScreenHeader title={t("standsTitle")} back="/(tabs)/others/account" />
+        <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
+      </>
+    );
   }
 
   const visible = stands ? filterStands(stands, query) : [];
@@ -220,30 +185,21 @@ export function StandsScreen() {
     </ScrollView>
   );
 
-  // The ScrollView must be the screen's root so the large title collapses with it.
-  if (glassAvailable) return list;
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <LegacyScreenHeader
-        actions={null}
-        cancelLabel={t("cancel")}
-        leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/others/account")} />}
-        onCloseSearch={() => {
-          setSearchOpen(false);
-          setQuery("");
-        }}
-        onOpenSearch={() => setSearchOpen(true)}
-        onSearchQueryChange={setQuery}
-        searchLabel={t("scheduleSearch")}
-        searchOpen={searchOpen}
-        searchPlaceholder={t("standsSearchPlaceholder")}
-        searchQuery={query}
+    <>
+      <ListScreenHeader
         title={t("standsTitle")}
-        topInset={legacyTopInset}
+        back="/(tabs)/others/account"
+        search={{
+          label: t("scheduleSearch"),
+          placeholder: t("standsSearchPlaceholder"),
+          query,
+          onChange: setQuery,
+        }}
       />
       {list}
       <AndroidStatusBarScrim />
-    </View>
+    </>
   );
 }
 

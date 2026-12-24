@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -89,7 +90,7 @@ export function QueueOperationsScreen() {
       ...(usesListTitle ? { title: "", headerLargeTitle: false } : barTitle),
       headerRight: () => (
         <FilterMenu
-          embedded
+          embedded={isRealLiquidGlassAvailable()}
           accessibilityLabel={t("scheduleFilter")}
           active={roomFilters.length > 0}
           items={[

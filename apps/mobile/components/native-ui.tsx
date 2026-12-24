@@ -1,4 +1,3 @@
-import Stack from "expo-router/stack";
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   type ColorValue,
@@ -29,11 +28,7 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { EmptyArt } from "@/components/empty-art";
 import { useInk } from "@/components/form-ink";
-import {
-  GlassView,
-  type GlassViewProps,
-  isRealLiquidGlassAvailable,
-} from "@/components/glass-view";
+import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
@@ -750,18 +745,11 @@ export function LegacyScreenHeader({
             <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
               {actions}
               {searchEnabled && showSearchButton ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    icon="magnifyingglass"
-                    accessibilityLabel={searchLabel}
-                    onPress={onOpenSearch}
-                  />
-                </GlassView>
+                <LegacyGlassIconButton
+                  icon="magnifyingglass"
+                  accessibilityLabel={searchLabel}
+                  onPress={onOpenSearch}
+                />
               ) : null}
             </View>
             {inlineTitle ? (
@@ -812,6 +800,7 @@ export function LegacyHeaderIconButton({
   icon,
   accessibilityLabel,
   accessibilityState,
+  disabled = false,
   tintColor,
   onPress,
   iconSize = 19,
@@ -821,6 +810,7 @@ export function LegacyHeaderIconButton({
   icon: SymbolViewProps["name"];
   accessibilityLabel: string;
   accessibilityState?: { expanded?: boolean; selected?: boolean };
+  disabled?: boolean;
   tintColor?: ColorValue;
   onPress: () => void;
   iconSize?: number;
@@ -831,7 +821,8 @@ export function LegacyHeaderIconButton({
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={accessibilityState}
+      accessibilityState={{ ...accessibilityState, disabled }}
+      disabled={disabled}
       onPress={() => {
         void haptic("light");
         onPress();
@@ -849,7 +840,7 @@ export function LegacyHeaderIconButton({
       <SymbolView
         accessible={false}
         name={icon}
-        tintColor={tintColor ?? colors.label}
+        tintColor={disabled ? colors.tertiaryLabel : (tintColor ?? colors.label)}
         size={iconSize}
         weight={weight}
       />
@@ -858,15 +849,23 @@ export function LegacyHeaderIconButton({
 }
 
 /** H55 */
-export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconButton>[0]) {
+export function LegacyGlassIconButton({
+  prominent = false,
+  ...props
+}: Parameters<typeof LegacyHeaderIconButton>[0] & { prominent?: boolean }) {
+  const filled = prominent && !props.disabled;
   return (
     <GlassView
       colorScheme="auto"
       glassEffectStyle="regular"
       isInteractive
+      tintColor={filled ? colors.accent : undefined}
       style={{ borderRadius: radius.full, height: 44, width: 44 }}
     >
-      <LegacyHeaderIconButton {...props} />
+      <LegacyHeaderIconButton
+        {...props}
+        tintColor={filled ? colors.primaryActionText : props.tintColor}
+      />
     </GlassView>
   );
 }
@@ -874,18 +873,7 @@ export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconB
 export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
   return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton
-        accessibilityLabel={t("back")}
-        icon="chevron.left"
-        onPress={onPress}
-      />
-    </GlassView>
+    <LegacyGlassIconButton accessibilityLabel={t("back")} icon="chevron.left" onPress={onPress} />
   );
 }
 
@@ -994,58 +982,6 @@ export function AndroidFilterMenu({
         }}
       />
     </>
-  );
-}
-
-/** Use the floating controls instead when the action belongs to a camera or modal surface. */
-export function AdaptiveToolbarButton({
-  top,
-  side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: Extract<SymbolViewProps["name"], string>;
-  tintColor?: SymbolViewProps["tintColor"];
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  if (process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable()) {
-    return (
-      <Stack.Toolbar placement={side}>
-        <Stack.Toolbar.Button
-          accessibilityLabel={accessibilityLabel}
-          disabled={disabled}
-          icon={icon}
-          onPress={onPress}
-          selected={accessibilityState?.selected}
-          tintColor={tintColor}
-        />
-      </Stack.Toolbar>
-    );
-  }
-
-  return (
-    <FloatingGlassButton
-      top={top}
-      side={side}
-      icon={icon}
-      tintColor={tintColor}
-      colorScheme={colorScheme}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={onPress}
-    />
   );
 }
 
@@ -1160,7 +1096,7 @@ export function AdaptiveBackButton({
 }) {
   const { t } = useLocale();
   return (
-    <AdaptiveToolbarButton
+    <FloatingGlassButton
       top={top}
       icon="chevron.left"
       colorScheme={colorScheme}

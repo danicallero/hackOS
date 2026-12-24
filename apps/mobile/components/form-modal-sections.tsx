@@ -9,6 +9,7 @@ import { ErrorToastHost } from "@/components/error-toast-host";
 import { FormCard } from "@/components/form-card";
 import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions } from "@/components/header-actions";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -108,17 +109,18 @@ export function FormModalShell({
       {nativeHeader ? (
         <>
           <Stack.Screen options={{ title }} />
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon="xmark" accessibilityLabel={t("cancel")} onPress={onClose} />
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              icon="checkmark"
-              accessibilityLabel={t("save")}
-              disabled={pending || saveDisabled || Boolean(placeholder)}
-              onPress={onSave}
-            />
-          </Stack.Toolbar>
+          <HeaderActions
+            left={[{ icon: "xmark", label: t("cancel"), onPress: onClose }]}
+            right={[
+              {
+                icon: "checkmark",
+                label: t("save"),
+                prominent: true,
+                disabled: pending || saveDisabled || Boolean(placeholder),
+                onPress: onSave,
+              },
+            ]}
+          />
         </>
       ) : (
         <>
