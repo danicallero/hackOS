@@ -23,6 +23,7 @@ import { EntryBackToolbar } from "@/components/header-back-button";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
+import { useScrollBleed } from "@/components/side-bleed";
 import type { SymbolView, SymbolViewProps } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
@@ -115,6 +116,7 @@ export function HelpPage({
   search?: { placeholder: string; onChange: (text: string) => void };
 }) {
   const layout = useParticipantLayout(inlineTitle ? "detail" : "list");
+  const bleed = useScrollBleed();
   const bottom = useRouterTabBarScrollBottomInset();
   const barTitle = useBarTitleOptions(title);
   const glass = isRealLiquidGlassAvailable();
@@ -176,7 +178,7 @@ export function HelpPage({
         {tinted ? <HelpBackdrop tone={hero?.tone} /> : null}
         <ScrollEdge>
           <ScrollView
-            style={{ flex: 1 }}
+            style={{ flex: 1, ...(tinted ? bleed.scroll : null) }}
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
@@ -192,7 +194,10 @@ export function HelpPage({
               ) : undefined
             }
             // A tinted page lets its wash run under the bar; only the content starts below it.
-            contentContainerStyle={{ paddingTop: tinted ? 0 : barTop }}
+            contentContainerStyle={{
+              paddingTop: tinted ? 0 : barTop,
+              ...(tinted ? bleed.content : null),
+            }}
             {...(onEndReached ? endReached : null)}
             onScroll={
               floatingTitle

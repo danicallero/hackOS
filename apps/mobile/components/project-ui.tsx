@@ -330,6 +330,7 @@ export function ProjectMeshHero({ tone }: { tone?: StateTone }) {
   const dark = useColorScheme() === "dark";
   return (
     <View
+      testID="project-hero"
       pointerEvents="none"
       style={{
         left: 0,

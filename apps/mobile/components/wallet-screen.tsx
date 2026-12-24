@@ -3,7 +3,7 @@ import { ButtonStyle, ButtonType, RNWalletView } from "@premieroctet/react-nativ
 import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Linking, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -249,7 +249,8 @@ export default function WalletScreen({
   }
 
   const stage = onStage !== undefined && ticket?.acceptedSpots.length === 0 && !spotConfirmed;
-  useEffect(() => {
+  // Before the paint, or the pass shows for a frame without the stage behind it.
+  useLayoutEffect(() => {
     onStage?.(stage);
   }, [onStage, stage]);
 

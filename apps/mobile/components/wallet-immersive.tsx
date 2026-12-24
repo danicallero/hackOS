@@ -15,12 +15,7 @@ import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 
-const WALLET_STAGE = {
-  backgroundColor: colors.stage,
-  experimental_backgroundImage: `radial-gradient(circle at 50% 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`,
-};
-
-/** H28 */
+/** H28: `RevealOverlay` paints the stage behind it, edge to edge. */
 export function WalletImmersive({
   value,
   symbol,
@@ -58,7 +53,7 @@ export function WalletImmersive({
   const qrSize = cardWidth - 72;
 
   return (
-    <View style={[{ flex: 1, paddingTop: topInset }, WALLET_STAGE]}>
+    <View style={{ flex: 1, paddingTop: topInset }}>
       <View style={{ paddingHorizontal: 32, paddingTop: 12 }}>
         <SegmentedControl
           appearance="dark"

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, View } from "react-native";
+import { ActionSheetIOS, Alert, Dimensions, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -166,6 +166,7 @@ import { ProjectInvitesScreen } from "@/components/project-invites-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { NativeProject } from "@/lib/projects";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 const mockApi = apiFetch as jest.Mock;
@@ -397,6 +398,47 @@ it("washes the project hero in its first image, a toned mesh without one (H48)",
   );
   await renderMobile(<ProjectReadView project={project} />);
   expect(screen.queryByTestId("project-hero-image")).toBeNull();
+});
+
+describe("project hero (H55, #1894)", () => {
+  const phone = Dimensions.get("window");
+  const resize = (width: number, height: number) => {
+    const metrics = { ...phone, width, height };
+    Dimensions.set({ window: metrics, screen: metrics });
+  };
+  beforeEach(() => mockApi.mockResolvedValue(project));
+  afterEach(() => Dimensions.set({ window: phone, screen: phone }));
+  const photo = { objectKey: "k1", url: "/api/files/k1", fileName: "a.png", mimeType: "image/png" };
+  const winners = [{ challengeId: 9, rank: 1, challengeTitle: "Space" }];
+  const screens = {
+    editor: (files: (typeof photo)[]) => (
+      <ProjectEditor project={{ ...project, files, winners }} reload={jest.fn()} />
+    ),
+    gallery: (files: (typeof photo)[]) => (
+      <ProjectReadView project={{ ...project, files, winners }} />
+    ),
+  };
+
+  it.each([
+    ["editor", "photo", [photo]],
+    ["editor", "mesh", []],
+    ["gallery", "photo", [photo]],
+    ["gallery", "mesh", []],
+  ] as const)("reaches the display's edges beside the Duo's side column: %s, %s", async (name, _hero, files) => {
+    resize(951, 669);
+    const page = { left: 0, right: 84 };
+    await renderMobile(screens[name]([...files]), { insets: page });
+    expect(paintedSpan("project-hero", 951, page)).toEqual({ left: 0, right: 951 });
+  });
+
+  it.each([
+    "editor",
+    "gallery",
+  ] as const)("is wider than the reading column on iPad: %s", async (name) => {
+    resize(1376, 1032);
+    await renderMobile(screens[name]([]));
+    expect(paintedSpan("project-hero", 1376)).toEqual({ left: 0, right: 1376 });
+  });
 });
 
 it("reports a gallery project from a native sheet, never the team's own (H18)", async () => {
