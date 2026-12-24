@@ -22,6 +22,27 @@ function coloursReadOnce(tree: ts.SourceFile) {
   return count;
 }
 
+/**
+ * A memo skips the render a new scheme asks for, so Android kept the old palette in it: the
+ * scheme has to be one of its dependencies, or read by the memoised component itself.
+ */
+function coloursKeptByMemo(tree: ts.SourceFile) {
+  let count = 0;
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node)) {
+      const [body, dependencies] = node.arguments.map((argument) => argument.getText(tree));
+      const hook = node.expression.getText(tree);
+      if (/^use(Memo|Callback)$/.test(hook) && /\bcolors\./.test(body ?? "")) {
+        if (!/scheme|dark/i.test(dependencies ?? "")) count += 1;
+      }
+      if (hook === "memo" && !/\buseColorScheme\(/.test(body ?? "")) count += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return count;
+}
+
 /** The blur of `ambient-hero.tsx` asks for an Android version, which is the only way to know. */
 function glassByVersion(tree: ts.SourceFile) {
   let count = 0;
@@ -50,6 +71,20 @@ it("tells a colour read once from one read on each render", () => {
 
 it("no colour is read as a file loads", () => {
   expect(countIn(DIRECTORIES, coloursReadOnce)).toEqual({});
+});
+
+it("no memo keeps the colours of the scheme before", () => {
+  const styles = (dependencies: string) =>
+    parse(`const s = useMemo(() => ({ color: colors.label }), ${dependencies});`);
+  expect(coloursKeptByMemo(styles("[left]"))).toBe(1);
+  expect(coloursKeptByMemo(styles("[left, scheme]"))).toBe(0);
+  expect(coloursKeptByMemo(parse("const Row = memo(function Row() { return null; });"))).toBe(1);
+  expect(
+    coloursKeptByMemo(
+      parse("const Row = memo(function Row() { useColorScheme(); return null; });"),
+    ),
+  ).toBe(0);
+  expect(countIn(DIRECTORIES, coloursKeptByMemo)).toEqual({});
 });
 
 it("nothing takes the iOS version for Liquid Glass", () => {
