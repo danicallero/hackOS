@@ -101,7 +101,7 @@ export function ListScreenHeader({
             headerBlurEffect: "none",
             headerLargeTitleShadowVisible: false,
             headerShadowVisible: false,
-            scrollEdgeEffects: { top: "soft" },
+            scrollEdgeEffects: { top: subtitle ? "hard" : "soft" },
             ...barTitle,
             headerTitle: subtitle
               ? () => <CollapsedTitle title={title} subtitle={subtitle} />

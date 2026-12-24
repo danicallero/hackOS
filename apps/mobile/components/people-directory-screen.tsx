@@ -46,6 +46,7 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
+import { useFirstRowBelowBar } from "@/lib/use-first-row-below-bar";
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
@@ -64,8 +65,6 @@ const SORT_DIRECTIONS = [
 ] as const satisfies readonly (readonly [string, MessageKey, string])[];
 
 type DirectoryRow = ScannerPerson | { header: string; count: number };
-
-const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
@@ -107,7 +106,7 @@ export function PeopleDirectoryScreen({
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [topIndex, setTopIndex] = useState(0);
+  const { firstRow, listProps: firstRowProps } = useFirstRowBelowBar();
   const glassAvailable = isRealLiquidGlassAvailable();
   // The panel keeps the standalone iPad large title: it scrolls away while the header's inline
   // title fades in.
@@ -343,18 +342,15 @@ export function PeopleDirectoryScreen({
 
   const groupSubtitle = useMemo(() => {
     // At the top the first group's own heading is on screen, under the large title.
-    if (!groupByRole || topIndex === 0) return undefined;
-    for (let index = Math.min(topIndex, rows.length - 1); index >= 0; index--) {
+    if (!groupByRole || firstRow === 0) return undefined;
+    for (let index = Math.min(firstRow, rows.length - 1); index >= 0; index--) {
       const row = rows[index];
       if (row && isHeaderRow(row)) {
         return `${(row as { header: string }).header} / ${(row as { count: number }).count}`;
       }
     }
     return undefined;
-  }, [groupByRole, rows, topIndex]);
-  const onViewable = useRef(({ viewableItems }: { viewableItems: { index: number | null }[] }) => {
-    setTopIndex(viewableItems[0]?.index ?? 0);
-  }).current;
+  }, [firstRow, groupByRole, rows]);
 
   const beginNavigation = useNavigationOnce();
   const openPerson = useCallback(
@@ -455,12 +451,7 @@ export function PeopleDirectoryScreen({
       {...trueTop.scrollProps}
       contentInsetAdjustmentBehavior={panelHeader ? "never" : "automatic"}
       style={{ backgroundColor: colors.background, flex: 1 }}
-      {...(!embedded && !nativeHeader && glassAvailable
-        ? {
-            onViewableItemsChanged: onViewable,
-            viewabilityConfig: VIEWABILITY,
-          }
-        : null)}
+      {...(!embedded && !nativeHeader && glassAvailable ? firstRowProps : null)}
       {...(panelHeader
         ? {
             keyboardDismissMode: "on-drag" as const,
