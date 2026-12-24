@@ -1,11 +1,12 @@
 import { Button, Host, HStack, Label } from "@expo/ui/swift-ui";
 import { buttonStyle, controlSize, disabled, frame } from "@expo/ui/swift-ui/modifiers";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { ScannerCodeEntryActionsProps } from "./scanner-code-entry-actions";
 
 export function ScannerCodeEntryActions(props: ScannerCodeEntryActionsProps) {
-  const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
+  const glass = isRealLiquidGlassAvailable();
   const [width, setWidth] = useState(0);
   const buttonWidth = (width - 8) / 2;
   return (

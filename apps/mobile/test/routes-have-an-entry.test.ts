@@ -23,9 +23,6 @@ function files(dir: string): string[] {
   });
 }
 
-/** Waiting for a decision, not allowed to grow: #1926. */
-const WITHOUT_ENTRY = ["/others/sync-queue"];
-
 /** `(tabs)/others/team/[entryId].tsx` → `/others/team/[entryId]` */
 function address(file: string): string {
   const path = relative(routesDir, file)
@@ -53,5 +50,5 @@ it("has something that opens every screen", () => {
       (file) => !sources.some(({ path, text }) => path !== file && opens(text, address(file))),
     )
     .map(address);
-  expect(orphans).toEqual(WITHOUT_ENTRY);
+  expect(orphans).toEqual([]);
 });

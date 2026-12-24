@@ -644,10 +644,6 @@ function RootLayoutNav({
           <Stack.Screen name="others/statistics" options={washPageOptions} />
           <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
           <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
-          <Stack.Screen
-            name="others/sync-queue"
-            options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
-          />
           <Stack.Screen name="others/storage" options={washPageOptions} />
           <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen
@@ -681,6 +677,11 @@ function RootLayoutNav({
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
             <Stack.Screen name="scan/person/[id]" options={profileOptions} />
             <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
+            <Stack.Screen
+              name="scan/sync-queue"
+              options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
+            />
+            <Stack.Screen name="scan/scan-log" options={largeTitle} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"

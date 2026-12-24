@@ -8,9 +8,9 @@ import {
   acknowledgeScan,
   amendRejectedScan,
   applyScannerSnapshot,
-  deleteScan,
   enqueueLocalScan,
   failScan,
+  forgetRejectedScan,
   markScanAttempt,
   noteRetryableError,
   pendingScans,
@@ -243,10 +243,8 @@ async function deliverScan(
         await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
         return false;
       }
-      // The participant or the badge is gone (H54): drop the encrypted payload
-      // instead of retaining it forever in a failed queue entry.
       if (isStaleCredentialRejection(error)) {
-        await deleteScan(scan.id, ownerUserId);
+        await forgetRejectedScan(scan.id, scanFailureCode(error), ownerUserId);
         return true;
       }
       const amended = amendedScan(scan, error);
