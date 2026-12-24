@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { transparentDetailHeaderOptions } from "@/components/navigation";
+import { transparentDetailHeaderOptions, useBackMenuTitle } from "@/components/navigation";
 import {
   PresenceManagement,
   type PresenceManagementHandle,
@@ -51,6 +51,7 @@ export function PresenceScreen() {
   useLayoutEffect(() => {
     navigation.setOptions(transparentDetailHeaderOptions);
   }, [navigation]);
+  useBackMenuTitle(personName);
 
   useEffect(() => {
     let active = true;

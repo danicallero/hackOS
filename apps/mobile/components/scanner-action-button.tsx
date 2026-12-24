@@ -1,14 +1,14 @@
-import type { SFSymbol } from "expo-symbols";
 import { Text, View } from "react-native";
 import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
 export interface ScannerActionButtonProps {
   label: string;
-  icon?: SFSymbol;
+  icon?: SymbolName;
   onPress: () => void;
   disabled?: boolean;
   primary?: boolean;
