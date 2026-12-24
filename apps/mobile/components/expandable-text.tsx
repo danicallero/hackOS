@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { useLocale } from "@/lib/i18n";
 import { colors, type } from "@/theme";
@@ -17,6 +18,7 @@ export function ExpandableText({
   centred?: boolean;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   return (
@@ -54,9 +56,7 @@ export function ExpandableText({
             paddingHorizontal: 8,
           }}
         >
-          <Text
-            style={{ color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" }}
-          >
+          <Text style={{ color: ink.action, fontSize: type.callout.fontSize, fontWeight: "600" }}>
             {t("companyMore")}
           </Text>
         </PressableFeedback>

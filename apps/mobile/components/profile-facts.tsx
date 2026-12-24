@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { type ColorValue, Linking, Text, View } from "react-native";
 import { ChallengeRow } from "@/components/challenge-rows";
+import { useInk } from "@/components/form-ink";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { Section, Separator } from "@/components/native-ui";
 import {
@@ -178,6 +179,7 @@ export function Chips({
   items: { key: string; label: string; onPress?: () => void }[];
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const prominent = useProminentSections();
   const [all, setAll] = useState(false);
   // One tag over the limit shows itself: "+1" would take the same room. A person's page shows
@@ -226,7 +228,7 @@ export function Chips({
             onPress={() => setAll(true)}
             style={{ paddingHorizontal: space.sm, paddingVertical: space.xs }}
           >
-            <Text style={{ ...type.subhead, color: colors.accent, fontWeight: "600" }}>
+            <Text style={{ ...type.subhead, color: ink.action, fontWeight: "600" }}>
               {t("profileMoreCount", { count: String(hidden) })}
             </Text>
           </PressableFeedback>
@@ -343,6 +345,7 @@ export function QuietAction({
   busy?: boolean;
   disabled?: boolean;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="opacity"
@@ -352,7 +355,7 @@ export function QuietAction({
       onPress={onPress}
       style={{ alignItems: "center", justifyContent: "center", minHeight: TARGET }}
     >
-      <Text style={{ ...type.subhead, color: colors.destructive }}>{label}</Text>
+      <Text style={{ ...type.subhead, color: ink.destructive }}>{label}</Text>
     </PressableFeedback>
   );
 }

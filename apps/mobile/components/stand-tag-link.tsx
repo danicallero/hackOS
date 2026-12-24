@@ -180,7 +180,7 @@ export function StandLinkResult({
           accessible={false}
           name={success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
           size={20}
-          tintColor={success ? colors.success : colors.warning}
+          tintColor={success ? colors.onSuccessSurface : colors.onWarningSurface}
         />
         <Text
           selectable

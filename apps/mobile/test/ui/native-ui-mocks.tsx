@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 export const nativeUi = {
   ROW_ICON_INSET: 58,
   RowIcon: () => null,
+  ACTION_HEIGHT: 50,
   ActionButton: ({
     busy,
     disabled,

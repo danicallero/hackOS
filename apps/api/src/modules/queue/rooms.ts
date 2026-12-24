@@ -55,7 +55,7 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
          JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
         WHERE qe.assigned_room_id = $1 AND qe.status = 'called'
         ORDER BY qe.called_at ASC
-        FOR UPDATE OF qe, c, r`,
+        FOR UPDATE OF qe`,
       [roomId, fixtureMarker],
     );
 

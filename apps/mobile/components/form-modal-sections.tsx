@@ -238,10 +238,15 @@ export function FormModalTranslationsDisclosure({
                 ...translateButtonStyle,
               }}
             >
-              <SymbolView name="sparkles" tintColor={colors.accent} size={16} accessible={false} />
+              <SymbolView
+                name="sparkles"
+                tintColor={colors.interactiveText}
+                size={16}
+                accessible={false}
+              />
               <Text
                 style={{
-                  color: colors.accent,
+                  color: colors.interactiveText,
                   fontSize: type.subhead.fontSize,
                   fontWeight: "600",
                 }}
