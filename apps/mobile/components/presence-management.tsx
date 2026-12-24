@@ -28,6 +28,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
@@ -597,7 +598,22 @@ function SignalCard({
         >
           <SymbolView name={icon} tintColor="white" size={15} accessible={false} />
         </View>
-        <View style={{ flex: 1 }}>
+        <TitleLine
+          align="flex-start"
+          gap={12}
+          style={{ flex: 1 }}
+          trailing={
+            <Text
+              style={{
+                ...type.subhead,
+                color: colors.secondaryLabel,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {fmtTime(new Date(signal.occurredAt), language)}
+            </Text>
+          }
+        >
           <Text
             selectable
             numberOfLines={accessibilityText ? undefined : 1}
@@ -629,22 +645,12 @@ function SignalCard({
               {t("presenceRecordedBySystem")}
             </Text>
           ) : null}
-        </View>
-        <Text
-          style={{
-            ...type.subhead,
-            color: colors.secondaryLabel,
-
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {fmtTime(new Date(signal.occurredAt), language)}
-        </Text>
+        </TitleLine>
       </View>
 
       <View style={{ gap: 8, marginLeft: 42 }}>
         {window ? (
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <View
               style={{
                 backgroundColor: colors.elevatedSurface,

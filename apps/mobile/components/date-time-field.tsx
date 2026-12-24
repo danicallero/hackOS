@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
 import { deviceUses24Hour } from "@/lib/clock-options";
 import {
@@ -22,7 +23,7 @@ import {
   useEventTimeZone,
 } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 
 export interface DateTimeFieldProps {
   value: Date;
@@ -425,6 +426,7 @@ export function DateTimeValueRow({
   onToggle: () => void;
 }) {
   const ink = useInk();
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const timeZone = useEventTimeZone();
   const { language } = useLocale();
   const text = timeOnly
@@ -444,22 +446,24 @@ export function DateTimeValueRow({
         feedback="opacity"
         onPress={onToggle}
         style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          justifyContent: "space-between",
+          justifyContent: "center",
           minHeight: 56,
           paddingLeft: leadingInset,
           paddingRight: space.lg,
+          paddingVertical: space.sm,
         }}
       >
-        <Text
-          numberOfLines={1}
-          style={{ color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+        <TitleLine
+          gap={space.md}
+          trailing={<Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{text}</Text>}
         >
-          {label}
-        </Text>
-        <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{text}</Text>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={{ color: ink.secondaryLabel, fontSize: type.body.fontSize }}
+          >
+            {label}
+          </Text>
+        </TitleLine>
       </PressableFeedback>
       <Collapsible height={WHEEL_HEIGHT} open={open}>
         <DateTimePicker

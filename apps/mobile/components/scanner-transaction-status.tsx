@@ -11,6 +11,7 @@ import { GlassView } from "@/components/glass-view";
 import { ActionButton, FloatingGlassButton, Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { CLOCK_SKEW_TOLERANCE_MS } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -410,6 +411,7 @@ export function ManualLogDetails({
   showHint?: boolean;
 }) {
   const { t } = useLocale();
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const details = manualLogDetails(scan, people, activities, t);
   return (
     <View style={{ gap: 8 }}>
@@ -432,18 +434,29 @@ export function ManualLogDetails({
             style={{
               borderTopColor: colors.separator,
               borderTopWidth: index === 0 ? 0 : 1,
-              flexDirection: "row",
-              gap: 8,
+              flexDirection: accessibilityText ? "column" : "row",
+              gap: accessibilityText ? 2 : 8,
               paddingHorizontal: 10,
               paddingVertical: 8,
             }}
           >
-            <Text style={{ ...type.footnote, color: colors.secondaryLabel, width: 88 }}>
+            <Text
+              style={{
+                ...type.footnote,
+                color: colors.secondaryLabel,
+                width: accessibilityText ? undefined : 88,
+              }}
+            >
               {detail.label}
             </Text>
             <Text
               selectable
-              style={{ ...type.footnote, color: colors.label, flex: 1, fontWeight: "600" }}
+              style={{
+                ...type.footnote,
+                color: colors.label,
+                flex: accessibilityText ? undefined : 1,
+                fontWeight: "600",
+              }}
             >
               {detail.value}
             </Text>
@@ -856,27 +869,25 @@ export function ScannerQueueStatus({
                             padding: 13,
                           }}
                         >
-                          <View style={{ alignItems: "baseline", flexDirection: "row", gap: 8 }}>
+                          <TitleLine
+                            align="baseline"
+                            trailing={
+                              <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
+                                {formatDeviceClock(scan.createdAt, undefined, {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                  second: "2-digit",
+                                })}
+                              </Text>
+                            }
+                          >
                             <Text
                               numberOfLines={accessibilityText ? undefined : 1}
-                              style={{
-                                ...type.compact,
-                                color: colors.label,
-                                flex: 1,
-
-                                fontWeight: "700",
-                              }}
+                              style={{ ...type.compact, color: colors.label, fontWeight: "700" }}
                             >
                               {subject ?? scannerOperationLabel(scan, t)}
                             </Text>
-                            <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
-                              {formatDeviceClock(scan.createdAt, undefined, {
-                                hour: "numeric",
-                                minute: "2-digit",
-                                second: "2-digit",
-                              })}
-                            </Text>
-                          </View>
+                          </TitleLine>
                           <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                             {scannerOperationLabel(scan, t)}, {detailLabel(scan, activities, t)}
                             {scan.attempts > 1

@@ -3,6 +3,7 @@ import { type TextStyle, View } from "react-native";
 import { AppText } from "@/components/app-text";
 import { Section, Separator } from "@/components/native-ui";
 import { ColumnChart, ShareBar } from "@/components/stat-charts";
+import { TitleLine } from "@/components/title-line";
 import {
   attendanceByRole,
   continuousHours,
@@ -256,16 +257,19 @@ function MetricRow({
       accessibilityLabel={accessibilityLabel}
       style={{ gap: space.hair, paddingHorizontal: space.lg, paddingVertical: space.row }}
     >
-      <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.md }}>
-        <AppText style={{ flex: 1 }} numberOfLines={2}>
-          {label}
-        </AppText>
-        {value === undefined ? null : (
-          <AppText variant="headline" style={tabular}>
-            {value}
-          </AppText>
-        )}
-      </View>
+      <TitleLine
+        align="baseline"
+        gap={space.md}
+        trailing={
+          value === undefined ? null : (
+            <AppText variant="headline" style={tabular}>
+              {value}
+            </AppText>
+          )
+        }
+      >
+        <AppText numberOfLines={2}>{label}</AppText>
+      </TitleLine>
       {detail ? (
         <AppText variant="footnote" tone="secondary" style={tabular}>
           {detail}

@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
@@ -53,6 +53,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { useScrollBleed } from "@/components/side-bleed";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -80,7 +81,7 @@ import {
 import { reportContent } from "@/lib/reports";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
-import { colors, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
@@ -435,6 +436,7 @@ function ChallengeStates({
   draftState?: boolean;
 }) {
   const { t, language } = useLocale();
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const router = useRouter();
   // The same endpoint My queue reads: it knows the room a presentation was called to.
   const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
@@ -497,35 +499,50 @@ function ChallengeStates({
                 paddingVertical: space.row,
               }}
             >
-              <View style={{ flex: 1, gap: space.hair }}>
-                <Text numberOfLines={2} style={[type.body, { color: colors.label }]}>
-                  {challenge.title}
-                </Text>
-                {state ? (
-                  <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-                    <SymbolView
-                      name={challengeSymbol(presentation?.status, submitted, Boolean(won))}
-                      size={14}
-                      tintColor={colors.label}
-                      accessible={false}
-                    />
+              <TitleLine
+                gap={space.md}
+                style={{ flex: 1 }}
+                trailing={
+                  accessibilityText ? (
+                    challenge.mandatory ? (
+                      <Text style={[type.footnote, { color: colors.secondaryLabel }]}>
+                        {t("projectRequired")}
+                      </Text>
+                    ) : null
+                  ) : (
                     <Text
-                      numberOfLines={1}
-                      style={[type.subhead, { color: colors.label, flexShrink: 1 }]}
+                      style={[
+                        type.footnote,
+                        { color: colors.secondaryLabel, minWidth: 64, textAlign: "right" },
+                      ]}
                     >
-                      {state.label}
+                      {challenge.mandatory ? t("projectRequired") : ""}
                     </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text
-                style={[
-                  type.footnote,
-                  { color: colors.secondaryLabel, minWidth: 64, textAlign: "right" },
-                ]}
+                  )
+                }
               >
-                {challenge.mandatory ? t("projectRequired") : ""}
-              </Text>
+                <View style={{ gap: space.hair }}>
+                  <Text numberOfLines={2} style={[type.body, { color: colors.label }]}>
+                    {challenge.title}
+                  </Text>
+                  {state ? (
+                    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+                      <SymbolView
+                        name={challengeSymbol(presentation?.status, submitted, Boolean(won))}
+                        size={14}
+                        tintColor={colors.label}
+                        accessible={false}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[type.subhead, { color: colors.label, flexShrink: 1 }]}
+                      >
+                        {state.label}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </TitleLine>
               <SymbolView
                 accessible={false}
                 name="chevron.right"
@@ -593,14 +610,21 @@ function ProjectMembers({ project }: { project: NativeProject }) {
               name={member.name ?? "?"}
               uri={member.photoUrl ?? null}
             />
-            <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-              {member.name}
-            </Text>
-            {member.status && member.status !== "active" ? (
-              <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
-                {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
+            <TitleLine
+              gap={12}
+              style={{ flex: 1 }}
+              trailing={
+                member.status && member.status !== "active" ? (
+                  <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
+                    {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
+                  </Text>
+                ) : null
+              }
+            >
+              <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>
+                {member.name}
               </Text>
-            ) : null}
+            </TitleLine>
             {contacts.has(member.userId) ? (
               <SymbolView
                 accessible={false}

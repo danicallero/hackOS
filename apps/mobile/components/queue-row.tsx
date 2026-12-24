@@ -21,6 +21,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { TONE_SURFACE } from "@/components/project-ui";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { StateTone } from "@/lib/projects";
 import { colors, radius, space, type } from "@/theme";
@@ -189,8 +190,8 @@ export const QueueRow = memo(function QueueRow({
           padding: space.lg,
         }}
       >
-        <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.md }}>
-          <View style={{ flex: 1, flexShrink: 1, gap: space.hair }}>
+        <TitleLine align="flex-start" gap={space.md} trailing={<StateCapsule step={step} />}>
+          <View style={{ gap: space.hair }}>
             {item.room ? (
               <>
                 <Text numberOfLines={2} style={[type.title, { color: colors.label }]}>
@@ -204,10 +205,7 @@ export const QueueRow = memo(function QueueRow({
               </>
             ) : null}
           </View>
-          <View style={{ flexShrink: 0 }}>
-            <StateCapsule step={step} />
-          </View>
-        </View>
+        </TitleLine>
         {action ? (
           <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.xs }}>
             <SymbolView
@@ -282,8 +280,12 @@ export const QueueRow = memo(function QueueRow({
         )}
       </View>
       <View style={{ flex: 1, flexShrink: 1, gap: space.xs }}>
-        <View style={{ alignItems: "flex-start", flexDirection: "row", gap: space.md }}>
-          <View style={{ flex: 1, flexShrink: 1, gap: space.hair }}>
+        <TitleLine
+          align="flex-start"
+          gap={space.md}
+          trailing={done ? null : <StateCapsule step={step} />}
+        >
+          <View style={{ gap: space.hair }}>
             <Text
               numberOfLines={2}
               style={[type.headline, { color: done ? colors.secondaryLabel : colors.label }]}
@@ -294,12 +296,7 @@ export const QueueRow = memo(function QueueRow({
               {item.challengeTitle}
             </Text>
           </View>
-          {done ? null : (
-            <View style={{ flexShrink: 0 }}>
-              <StateCapsule step={step} />
-            </View>
-          )}
-        </View>
+        </TitleLine>
         {etaLine ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: space.xxs }}>
             <SymbolView

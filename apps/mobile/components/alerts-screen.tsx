@@ -50,6 +50,7 @@ import {
   swipeActions,
 } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -876,32 +877,35 @@ function NotificationRow({
             }}
           />
           <View style={{ flex: 1, gap: 5 }}>
-            <View style={{ alignItems: "baseline", flexDirection: "row", gap: 8 }}>
+            <TitleLine
+              align="baseline"
+              trailing={
+                <Text
+                  selectable
+                  style={{
+                    color: colors.secondaryLabel,
+                    fontSize: type.caption.fontSize,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {new Date(item.created_at).toLocaleDateString(language, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </Text>
+              }
+            >
               <Text
                 selectable
                 style={{
                   color: colors.label,
-                  flex: 1,
                   fontSize: type.callout.fontSize,
                   fontWeight: unread ? "700" : "500",
                 }}
               >
                 {subject}
               </Text>
-              <Text
-                selectable
-                style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.caption.fontSize,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {new Date(item.created_at).toLocaleDateString(language, {
-                  month: "short",
-                  day: "numeric",
-                })}
-              </Text>
-            </View>
+            </TitleLine>
             {body ? (
               <Text
                 selectable

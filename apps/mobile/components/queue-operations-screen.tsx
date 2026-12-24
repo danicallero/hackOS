@@ -11,6 +11,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { ActionErrorNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { ApiError, apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
@@ -459,8 +460,16 @@ const TeamQueueCard = memo(function TeamQueueCard({
         padding: 16,
       }}
     >
-      <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1, gap: 3 }}>
+      <TitleLine
+        align="flex-start"
+        gap={10}
+        trailing={
+          <StatusPill tone={statusTone(entry.status)}>
+            {queueStatusLabel(entry.status, t)}
+          </StatusPill>
+        }
+      >
+        <View style={{ gap: 3 }}>
           <Text
             selectable
             numberOfLines={accessibilityText ? undefined : 1}
@@ -472,8 +481,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
             {entry.repo_name ?? t("queueOpsUnnamedTeam")}
           </Text>
         </View>
-        <StatusPill tone={statusTone(entry.status)}>{queueStatusLabel(entry.status, t)}</StatusPill>
-      </View>
+      </TitleLine>
 
       {calledRoom ? (
         <View
@@ -646,8 +654,48 @@ const RoomCard = memo(function RoomCard({
         ...(columns > 1 ? { minWidth: 0 } : {}),
       }}
     >
-      <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1, gap: 3 }}>
+      <TitleLine
+        align="flex-start"
+        gap={10}
+        trailing={
+          <View
+            style={{ alignItems: "flex-start", flexDirection: "row", flexWrap: "wrap", gap: 10 }}
+          >
+            {roomJustCalled ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={{
+                  alignItems: "center",
+                  backgroundColor: colors.accentSurface,
+                  borderCurve: "continuous",
+                  borderRadius: radius.full,
+                  flexDirection: "row",
+                  gap: 4,
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                }}
+              >
+                <SymbolView
+                  name="bell.badge.fill"
+                  tintColor={colors.onAccentSurface}
+                  size={12}
+                  accessible={false}
+                />
+                <Text style={{ ...type.caption, color: colors.onAccentSurface, fontWeight: "700" }}>
+                  {t("queueOpsJustCalled")}
+                </Text>
+              </View>
+            ) : null}
+            <StatusPill
+              tone={paused ? "neutral" : "success"}
+              icon={paused ? "pause.circle" : undefined}
+            >
+              {paused ? t("queueOpsPaused") : t("queueOpsLive")}
+            </StatusPill>
+          </View>
+        }
+      >
+        <View style={{ gap: 3 }}>
           <Text
             selectable
             numberOfLines={accessibilityText ? undefined : 1}
@@ -663,38 +711,7 @@ const RoomCard = memo(function RoomCard({
             {room.room.location ?? t("queueOpsNoLocation")}
           </Text>
         </View>
-        {roomJustCalled ? (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.accentSurface,
-              borderCurve: "continuous",
-              borderRadius: radius.full,
-              flexDirection: "row",
-              gap: 4,
-              paddingHorizontal: 9,
-              paddingVertical: 5,
-            }}
-          >
-            <SymbolView
-              name="bell.badge.fill"
-              tintColor={colors.onAccentSurface}
-              size={12}
-              accessible={false}
-            />
-            <Text style={{ ...type.caption, color: colors.onAccentSurface, fontWeight: "700" }}>
-              {t("queueOpsJustCalled")}
-            </Text>
-          </View>
-        ) : null}
-        <StatusPill
-          tone={paused ? "neutral" : "success"}
-          icon={paused ? "pause.circle" : undefined}
-        >
-          {paused ? t("queueOpsPaused") : t("queueOpsLive")}
-        </StatusPill>
-      </View>
+      </TitleLine>
 
       <View style={{ gap: 3 }}>
         <Text

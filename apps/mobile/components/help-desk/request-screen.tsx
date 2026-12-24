@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { washSurface } from "@/components/activity-hero";
 import type { MenuAction } from "@/components/app-menu";
@@ -29,6 +29,7 @@ import { seedPeople, seedRequester } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { MarkdownText } from "./markdown-text";
 import { HelpPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
@@ -498,7 +499,8 @@ function FactRow({
   value: string;
   numeric?: boolean;
 }) {
-  const stacked = value.length > 32;
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const stacked = accessibilityText || value.length > 32;
   return (
     <View
       accessible
