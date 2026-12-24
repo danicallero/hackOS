@@ -48,3 +48,25 @@ diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.
  
      // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
      [navctr setNavigationBarHidden:YES animated:animated];
+diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
+index 1f5bdf5..da95901 100644
+--- a/ios/RNSScreenStack.mm
++++ b/ios/RNSScreenStack.mm
+@@ -96,6 +96,17 @@ namespace react = facebook::react;
+   }
+ }
+ 
++- (void)viewDidAppear:(BOOL)animated
++{
++  [super viewDidAppear:animated];
++
++  // A full screen modal moves the bar behind it up by the status bar. The layout that moves it back runs while the
++  // modal is being dismissed, when `notifyHeaderHeightChangeToScreen:` stays quiet, so the screen kept the wrong height.
++  if ([self.topViewController isKindOfClass:[RNSScreen class]]) {
++    [self notifyHeaderHeightChangeToScreen:(RNSScreen *)self.topViewController];
++  }
++}
++
+ - (void)notifyHeaderHeightChangeToScreen:(RNSScreen *)screenController
+ {
+   BOOL isNotDismissingModal = screenController.presentedViewController == nil ||

@@ -14,22 +14,12 @@ public class ScrollEdgeContainerModule: Module {
   }
 }
 
-/** Reports the bar moving over the pinned date, which no scroll event announces. */
-private final class PinnedDateContainer: UIView {
-  var onSafeAreaChange: (() -> Void)?
-
-  override func safeAreaInsetsDidChange() {
-    super.safeAreaInsetsDidChange()
-    onSafeAreaChange?()
-  }
-}
-
 final class ScrollEdgeContainerView: ExpoView {
   private let titleLabel = UILabel()
   var title: String = "" { didSet { titleLabel.text = title } }
   var horizontalInset: CGFloat = 0 { didSet { setNeedsLayout() } }
   private var edgeInteraction: UIInteraction?
-  private var pinnedContainer: PinnedDateContainer?
+  private var pinnedContainer: UIView?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -134,8 +124,8 @@ final class ScrollEdgeContainerView: ExpoView {
       return clearPinnedContainer()
     }
     let offsetY = scrollView.contentOffset.y
-    // H47: the list's inset is a bar height measured in JS, which can lag behind the bar on screen.
-    let pinnedY = max(scrollView.adjustedContentInset.top, scrollView.safeAreaInsets.top)
+    // H45: not the safe area, which counts the bar twice while a page is popped (#1904).
+    let pinnedY = scrollView.adjustedContentInset.top
     let height = bounds.height
     let nextY = Self.live.allObjects
       .filter { $0 !== self && $0.contentScrollView === scrollView }
@@ -153,11 +143,11 @@ final class ScrollEdgeContainerView: ExpoView {
     // H47: a date the next one has replaced would otherwise scroll on under the screen's title.
     titleLabel.isHidden = reachedBar && !pinned
     guard pinned, let parent = scrollView.superview else { return clearPinnedContainer() }
-    let container: PinnedDateContainer
+    let container: UIView
     if let existing = pinnedContainer {
       container = existing
     } else {
-      container = PinnedDateContainer()
+      container = UIView()
       container.isUserInteractionEnabled = false
       container.clipsToBounds = true
       parent.addSubview(container)
@@ -170,7 +160,6 @@ final class ScrollEdgeContainerView: ExpoView {
       container.addInteraction(interaction)
       edgeInteraction = interaction
       scrollView.topEdgeEffect.style = .soft
-      container.onSafeAreaChange = { [weak self] in self?.updatePinnedProtection() }
     }
     let hidden = max(0, pinnedY - shownY)
     let viewport = scrollView.convert(scrollView.bounds, to: parent)
