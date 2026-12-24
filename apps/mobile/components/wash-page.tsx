@@ -23,6 +23,7 @@ import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { nativeBarHeight } from "@/lib/native-bar-height";
 import {
   useRouterTabBarBottomInset,
   useRouterTabBarScrollBottomInset,
@@ -30,8 +31,6 @@ import {
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { colors, motion, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-const BAR_HEIGHT = 44;
 
 /** H51, H59 */
 export function WashPage({
@@ -71,7 +70,7 @@ export function WashPage({
   const scroll = useRef<Animated.ScrollView>(null);
   const { typing, onLayout } = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(space.sm + ACTION_HEIGHT + dockInset);
-  const band = insets.top + BAR_HEIGHT;
+  const band = insets.top + nativeBarHeight();
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {

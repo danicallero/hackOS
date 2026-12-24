@@ -163,7 +163,7 @@ export function HelpPage({
     ref: nameRef,
     update: revealTitle,
     shown: titleShown,
-  } = useNameReveal(useBarCentreY(floatingTitle?.besideBarItems));
+  } = useNameReveal(useBarCentreY({ besideBarItems: floatingTitle?.besideBarItems }));
   const scroll = useMemo(
     () => ({
       scrolled,
