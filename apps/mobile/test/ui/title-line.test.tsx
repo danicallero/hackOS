@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet, Text } from "react-native";
+import { ProminentSectionsProvider, SectionTitle } from "@/components/page-section";
 import { TitleLine } from "@/components/title-line";
 import { renderMobile } from "./render";
 
@@ -60,5 +61,18 @@ describe("TitleLine (#1914)", () => {
     await renderMobile(line(null));
 
     expect(box("Comida del sábado")?.parent?.children).toHaveLength(1);
+  });
+
+  it("keeps the words of a profile's section title whole beside its actions (H55)", async () => {
+    setFontScale(3.571);
+    await renderMobile(
+      <ProminentSectionsProvider>
+        <SectionTitle trailing={<Text>Nota</Text>}>Acerca de</SectionTitle>
+      </ProminentSectionsProvider>,
+    );
+
+    expect(StyleSheet.flatten(box("Nota")?.props.style).alignItems).toBe("flex-start");
+    const column = StyleSheet.flatten(box("Acerca de")?.parent?.props.style);
+    expect(column.flexDirection).toBeUndefined();
   });
 });

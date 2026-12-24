@@ -416,7 +416,7 @@ export function PersonProfileScreen({
                       alignItems: "center",
                       flexDirection: "row",
                       gap: space.xs,
-                      height: MIN_TARGET,
+                      minHeight: MIN_TARGET,
                       paddingHorizontal: 11,
                     }}
                   >
