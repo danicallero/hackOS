@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   AndroidStatusBarScrim,
@@ -69,7 +69,6 @@ export function StandsScreen() {
   const trueTop = useTrueTopScroll(scrollRef);
   const [stands, setStands] = useState<StandSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const { active, outcome, link, cancel } = useStandTagLink((stand, tag) =>
@@ -92,6 +91,7 @@ export function StandsScreen() {
       setError(err instanceof Error ? err : new Error(String(err)));
     }
   }, [allowed]);
+  const refreshControl = usePullRefresh(load);
 
   // Reloads on return from a company, where tags may have been removed.
   useFocusEffect(
@@ -140,16 +140,7 @@ export function StandsScreen() {
       style={{ backgroundColor: colors.background, flex: 1 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="on-drag"
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
+      refreshControl={refreshControl}
       contentContainerStyle={{
         gap: 16,
         padding: 16,

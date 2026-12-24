@@ -31,6 +31,17 @@ message, retry)` adds Retry only for transient failures (network, timeout, 429,
 5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
 retry; a toast is never the only record of a load failure.
 
+The text is written copy, or `apiErrorText(cause, t, fallback)` when the server's reason helps. An
+exception's own `message` is never shown: it is English, and for a lost connection it is a line from
+the network library. `pnpm lint` rejects `message={error.message}`.
+
+### Pull to refresh
+
+A page that reads from the server passes `refreshControl={usePullRefresh(read)}`
+(`components/app-refresh-control.tsx`, H55), also when it is empty, so an empty list can be read
+again. Only the person's pull spins it. `read` reports its own failure. `pnpm lint` rejects a
+refresh control drawn anywhere else.
+
 ### Layout modules
 
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
@@ -49,7 +60,7 @@ Load failures render through one component (`components/status-notice.tsx`): a f
 capsule with a short message and a trailing action. No connection is `OfflineNotice` (gray,
 "Offline mode", Reconnect), shown once per visible screen however many requests failed and
 also used by the scanners; a real server error is `ErrorNotice` (same gray surface and text
-colour, only the icon red, Retry). `ActionErrorNotice` is the same line for a failed action. The action
+colour, only the icon red, Retry). The action
 swaps in place between its label, a spinner (at least 500 ms) and a red cross, and survives
 the notice remounting on a repeated failure. `RequestFeedback` takes the caught error and
 drops `onRetry` when a retry cannot help (R038), so never pass it a new `Error` with the

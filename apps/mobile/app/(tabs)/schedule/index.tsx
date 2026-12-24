@@ -31,7 +31,7 @@ import {
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
@@ -205,7 +205,6 @@ export default function ScheduleScreen() {
   useColorScheme();
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const nativeHeaderHeight = useContext(HeaderHeightContext) ?? 0;
   const nativeHeaderMeasured = useContext(NativeHeaderHeightMeasuredContext);
@@ -531,11 +530,7 @@ export default function ScheduleScreen() {
     });
   }, [navigation, scrollToActive, tabNavigation]);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
+  const refreshControl = usePullRefresh(load);
 
   async function deleteEntry(item: ScheduleItem) {
     try {
@@ -893,9 +888,7 @@ export default function ScheduleScreen() {
                               ? tabBarBottomInset + space.sm
                               : tabBarScrollBottomInset - space.lg,
                     }}
-                    refreshControl={
-                      <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-                    }
+                    refreshControl={refreshControl}
                     stickySectionHeadersEnabled
                     onScrollBeginDrag={() => {
                       userScrolled.current = true;
@@ -910,7 +903,6 @@ export default function ScheduleScreen() {
                         {notifications.error ? (
                           <RequestFeedback
                             error={notifications.error}
-                            message={t("scheduleReminderError")}
                             onRetry={notifications.retry}
                           />
                         ) : null}

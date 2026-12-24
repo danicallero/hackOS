@@ -15,7 +15,7 @@ import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { OfflineNotice } from "@/components/status-notice";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { apiFetch } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -143,7 +143,7 @@ export function GeneralScannerScreen() {
   const loadPeople = useCallback(() => {
     void listScannerPeople()
       .then(setPeople)
-      .catch((cause) => setError(errorText(cause, t, t("requestError"))));
+      .catch((cause) => setError(apiErrorText(cause, t, t("requestError"))));
   }, [t]);
 
   useEffect(() => loadPeople(), [loadPeople]);

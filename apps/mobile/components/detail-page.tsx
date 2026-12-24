@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import {
   ScrollBarTitle,
@@ -142,7 +142,7 @@ export function DetailPage({
   const readable = useParticipantLayout("detail");
   const floatingBack = useFloatingBack();
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
-  const [refreshing, setRefreshing] = useState(false);
+  const refreshControl = usePullRefresh(() => onRefresh?.());
   const [scrolled, setScrolled] = useState(false);
   const { progress, scrollY, ref: nameRef, update, shown } = useNameReveal(useBarCentreY());
   const nameFade = useLargeTitleFade(progress);
@@ -171,17 +171,7 @@ export function DetailPage({
           }}
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="never"
-          refreshControl={
-            onRefresh ? (
-              <AppRefreshControl
-                refreshing={refreshing}
-                onRefresh={() => {
-                  setRefreshing(true);
-                  void onRefresh().finally(() => setRefreshing(false));
-                }}
-              />
-            ) : undefined
-          }
+          refreshControl={onRefresh ? refreshControl : undefined}
           contentContainerStyle={{
             flexGrow: 1,
             paddingBottom: Math.max(40, bottom + space.xxl),

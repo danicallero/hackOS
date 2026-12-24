@@ -1406,6 +1406,25 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
       if (/\blistDetailLayout\b/.test(line))
         violations.push(`${file}:${index + 1}: own list and detail split (use TwoPane)`);
   }
+// H55, #1935: `usePullRefresh` is the only pull to refresh, and a failure never prints the raw
+// message of an exception. `sync-queue-screen.tsx` still has its own copy.
+const refreshOwners = new Set([
+  "apps/mobile/components/app-refresh-control.tsx",
+  "apps/mobile/components/sync-queue-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!file.endsWith(".tsx")) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries()) {
+      if (/<(?:App)?RefreshControl\b/.test(line) && !refreshOwners.has(file))
+        violations.push(`${file}:${index + 1}: own refresh control (use usePullRefresh)`);
+      if (/\bmessage=\{[^}]*\.message\b/.test(line))
+        violations.push(
+          `${file}:${index + 1}: raw error message (use showFailure or apiErrorText)`,
+        );
+    }
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

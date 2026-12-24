@@ -36,6 +36,7 @@ import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { compressPhotoFile, savePhotoWithin } from "@/lib/compress-photo";
 import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
@@ -58,6 +59,7 @@ import {
   trackProjectTask,
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
+import { showFailure } from "@/lib/show-failure";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -143,6 +145,11 @@ export function ProjectDetailScreen({
     </>
   );
 }
+
+class FileTooLargeError extends Error {}
+
+const isTooLarge = (cause: unknown) =>
+  cause instanceof FileTooLargeError || (cause instanceof ApiError && cause.status === 413);
 
 /** H18, H48 */
 function useProjectHero(files: ProjectFile[] | undefined) {
@@ -626,16 +633,21 @@ export function ProjectEditor({
       .catch((cause) => setTeamError(cause as Error));
   }, [project.id]);
   useFocusEffect(refreshTeam);
+  const failed = (cause: unknown, retry?: () => void) =>
+    showFailure(
+      cause,
+      isTooLarge(cause) ? t("projectTooLarge") : apiErrorText(cause, t, t("changesNotSaved")),
+      retry,
+    );
   async function run(action: () => Promise<unknown>, refresh = true) {
     setBusy(true);
-    setError(null);
     try {
       await draft.flush();
       await saveName(name);
       await action();
       if (refresh) await reload();
     } catch (cause) {
-      setError(cause as Error);
+      failed(cause, () => void run(action, refresh));
     } finally {
       setBusy(false);
     }
@@ -652,7 +664,6 @@ export function ProjectEditor({
     }
   }
   async function upload(field: TemplateField) {
-    setError(null);
     try {
       const current = draft.responses[field.key];
       const limit = fieldUploadMaxMb(field) * 1024 * 1024;
@@ -670,22 +681,15 @@ export function ProjectEditor({
         (async () => {
           for (const part of parts) {
             const file = new File(part.uri);
-            if (file.size && file.size > limit) throw new Error(t("projectTooLarge"));
+            if (file.size && file.size > limit) throw new FileTooLargeError();
             const body = new FormData();
             // H16/H20: Expo fetch serializes File bytes; legacy React Native uri parts are unsupported.
             body.append("file", file, part.name);
-            let result: ProjectFile;
-            try {
-              result = await apiFetch<ProjectFile>(
-                `/api/me/projects/${project.id}/uploads?fieldKey=${encodeURIComponent(field.key)}`,
-                // One key per file: several photos share the same path and empty body signature.
-                { method: "POST", body, headers: { "Idempotency-Key": createIdempotencyKey() } },
-              );
-            } catch (cause) {
-              if (cause instanceof ApiError && cause.status === 413)
-                throw new Error(t("projectTooLarge"));
-              throw cause;
-            }
+            const result = await apiFetch<ProjectFile>(
+              `/api/me/projects/${project.id}/uploads?fieldKey=${encodeURIComponent(field.key)}`,
+              // One key per file: several photos share the same path and empty body signature.
+              { method: "POST", body, headers: { "Idempotency-Key": createIdempotencyKey() } },
+            );
             setFiles((existing) => [...existing, { ...result, previewUri: part.uri }]);
             // Saved even if the editor has closed meanwhile (see useProjectDraft).
             draft.change(
@@ -698,7 +702,7 @@ export function ProjectEditor({
         })(),
       );
     } catch (cause) {
-      setError(cause as Error);
+      failed(cause);
     } finally {
       setUploading(null);
     }
@@ -768,7 +772,7 @@ export function ProjectEditor({
                 }}
                 onEndEditing={() => {
                   setNameMissing(!name.trim());
-                  void saveName(name).catch((cause) => setError(cause as Error));
+                  void saveName(name).catch(failed);
                 }}
                 editable={!blocked}
                 multiline
@@ -894,12 +898,7 @@ export function ProjectEditor({
         ) : draft.error ? (
           <RequestFeedback error={draft.error} onRetry={() => void draft.flush().catch(() => {})} />
         ) : null}
-        {error ? (
-          <RequestFeedback
-            error={error}
-            message={error.message === t("projectTooLarge") ? error.message : undefined}
-          />
-        ) : null}
+        {error ? <RequestFeedback error={error} onRetry={() => void pullRefresh()} /> : null}
         <OpenSection>
           <ActionButton
             label={t("projectLeave")}

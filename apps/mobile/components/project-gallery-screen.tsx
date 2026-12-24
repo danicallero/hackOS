@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -327,6 +328,7 @@ export function ProjectGalleryScreen() {
     void load(1, true);
     void catalogue.retry();
   }, [load, catalogue.retry]);
+  const refreshControl = usePullRefresh(() => Promise.all([load(1, true), catalogue.retry()]));
   const streamDown = useStreamRefresh(refreshQuietly, {
     publicContent: true,
     domains: [SSE_TOPICS.PROJECTS, SSE_TOPICS.DIRECTORY],
@@ -405,7 +407,7 @@ export function ProjectGalleryScreen() {
       >
         <ScrollView
           testID="gallery-list"
-          scrollEnabled={!empty}
+          refreshControl={refreshControl}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{

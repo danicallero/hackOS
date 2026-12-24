@@ -49,6 +49,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
+import { showError } from "@/lib/error-toast";
 import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -356,12 +357,7 @@ export function ScheduleDetailScreen({
               .then((opened) => {
                 if (!opened) Alert.alert(t("scheduleCalendarError"), t("scheduleCalendarUpdate"));
               })
-              .catch((cause) =>
-                Alert.alert(
-                  t("scheduleCalendarError"),
-                  cause instanceof Error ? cause.message : undefined,
-                ),
-              ),
+              .catch(() => showError(t("scheduleCalendarError"))),
         },
       ];
     if (key === "edit")
@@ -531,11 +527,7 @@ export function ScheduleDetailScreen({
         <RequestFeedback error={audienceRead.error} onRetry={audienceRead.retry} />
       ) : null}
       {notifications.error ? (
-        <RequestFeedback
-          error={notifications.error}
-          message={t("scheduleReminderError")}
-          onRetry={notifications.retry}
-        />
+        <RequestFeedback error={notifications.error} onRetry={notifications.retry} />
       ) : null}
 
       {!item ? (

@@ -175,8 +175,10 @@ import { clearGallerySnapshots, ProjectGalleryScreen } from "@/components/projec
 import { ProjectInvitesScreen } from "@/components/project-invites-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
 import { paintedSpan } from "./painted-span";
+import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockApi = apiFetch as jest.Mock;
@@ -249,14 +251,17 @@ it("shows the server reason when an invitation cannot be accepted and restores t
   });
   await renderMobile(<ProjectInvitesScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "projectAcceptShort" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()).toEqual({ message: "projectInviteAnswerError" }));
   expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
-it("shows an empty inbox (H19)", async () => {
+it("shows an empty inbox and reads it again on a pull (H19, H55)", async () => {
   mockApi.mockResolvedValue({ invites: [] });
   await renderMobile(<ProjectInvitesScreen />);
   expect(await screen.findByText("projectNoInvites")).toBeTruthy();
+  mockApi.mockResolvedValue({ invites: [{ id: 8, projectId: 8, name: "Lander" }] });
+  await pullToRefresh();
+  expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
 it("invites the user to create a first project and opens the creator (H19)", async () => {
@@ -721,7 +726,7 @@ it("uploads an Expo File part and explains a server size rejection (H16)", async
     />,
   );
   await fireEvent.press(await screen.findByRole("button", { name: "projectUpload" }));
-  expect(await screen.findByText("projectTooLarge")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("projectTooLarge"));
   expect(append).toHaveBeenCalledWith(
     "file",
     expect.objectContaining({ uri: "file:///a.png", bytes: mockFileBytes }),
@@ -801,7 +806,7 @@ it("selects a challenge optimistically and restores it when the server refuses (
     return Promise.resolve({ ...project, canEdit: true, challenges: [] });
   });
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 08" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Challenge 08" }).props.accessibilityState.selected,
@@ -816,7 +821,7 @@ it("locks the picker when the server closes editing (H17/H21)", async () => {
   expect(row.props.accessibilityState.disabled).toBe(true);
 });
 
-it("keeps an empty gallery still (H18)", async () => {
+it("pulls an empty gallery to read it again (H18, H55)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
@@ -827,7 +832,13 @@ it("keeps an empty gallery still (H18)", async () => {
   });
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("projectNoProjects")).toBeTruthy();
-  expect(screen.getByTestId("gallery-list").props.scrollEnabled).toBe(false);
+  const list = screen.getByTestId("gallery-list");
+  expect(list.props.scrollEnabled).not.toBe(false);
+  const reads = () =>
+    mockApi.mock.calls.filter(([path]) => String(path).startsWith("/api/public/projects?")).length;
+  const before = reads();
+  await pullToRefresh();
+  expect(reads()).toBe(before + 1);
 });
 
 it("gives the iOS project scroll marker one child (H18)", async () => {

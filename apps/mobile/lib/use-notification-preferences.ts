@@ -1,5 +1,8 @@
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import { apiFetch } from "./api";
 import { haptic } from "./haptics";
 import { useMeContext } from "./me-context";
@@ -39,8 +42,7 @@ function savePreferences(
 export function useNotificationPreferences() {
   const { me } = useMeContext();
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<Error | null>(null);
-  const actionRetry = useRef<(() => Promise<void>) | null>(null);
+  const { t } = useLocale();
 
   const fetchPreferences = useCallback(
     () => apiFetch<NotificationPreferences>("/api/me/notification-preferences"),
@@ -106,8 +108,6 @@ export function useNotificationPreferences() {
     const current = latest.current;
     if (!current || !changes.length) return Promise.resolve();
     const overrides = changes.map((change) => ({ category, ...change }));
-    actionRetry.current = () => setChannels(category, changes);
-    setActionError(null);
     // Optimistic: flip instantly, reconcile with the server in the
     // background — only revert if the request actually fails.
     const next = withNotificationOverrides(current, overrides);
@@ -125,7 +125,9 @@ export function useNotificationPreferences() {
       } catch (cause) {
         latest.current = current;
         setData(current);
-        setActionError(cause instanceof Error ? cause : new Error("Failed to save preference"));
+        showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
+          void setChannels(category, changes);
+        });
       } finally {
         setSavingKey(null);
       }
@@ -150,9 +152,5 @@ export function useNotificationPreferences() {
     toggle,
     setChannels,
     savingKey,
-    actionError,
-    retry: () => {
-      if (actionRetry.current) void actionRetry.current();
-    },
   };
 }

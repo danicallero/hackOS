@@ -12,7 +12,9 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { OptionSheet } from "@/components/schedule-form-parts";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import {
   type ReviewedText,
   type ReviewText,
@@ -44,8 +46,6 @@ interface TargetText {
 /** An outdated text left as it is can be approved too: someone checked that it still fits. */
 const isPending = ({ draft, current, isOutdated }: TargetText) =>
   draft.trim() !== "" && (draft.trim() !== current.trim() || isOutdated);
-
-const asError = (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause)));
 
 const isLong = (text: string) => text.length > 220 || text.split("\n").length > 5;
 
@@ -241,7 +241,6 @@ export function TranslationReviewSheet({
   );
   const [targets, setTargets] = useState<TargetText[] | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
 
   const read = useCallback(() => drafts.load(requested, suggestTranslations), [drafts, requested]);
   const suggestions = useRead(read, (results) =>
@@ -267,7 +266,6 @@ export function TranslationReviewSheet({
 
   async function approve(items: TargetText[]) {
     setSaving(true);
-    setError(null);
     try {
       await recordReviewed(
         items.map(({ source, sourceText, target, draft }) => ({
@@ -288,7 +286,7 @@ export function TranslationReviewSheet({
       );
       if (items.length === ready.length) onClose();
     } catch (cause) {
-      setError(asError(cause));
+      showFailure(cause, t("couldNotApproveTranslation"), () => void approve(items));
     } finally {
       setSaving(false);
     }
@@ -298,7 +296,6 @@ export function TranslationReviewSheet({
     const text = requested.find(({ key }) => key === item.key);
     if (!text) return;
     setSaving(true);
-    setError(null);
     try {
       const [result] = await suggestTranslations([
         { ...text, source: item.source, retranslate: [item.target] },
@@ -306,7 +303,9 @@ export function TranslationReviewSheet({
       const suggestion = result?.suggestions[item.target];
       if (suggestion) write(item, suggestion);
     } catch (cause) {
-      setError(asError(cause));
+      showFailure(cause, apiErrorText(cause, t, t("couldNotTranslate")), () => {
+        void retranslate(item);
+      });
     } finally {
       setSaving(false);
     }
@@ -336,7 +335,6 @@ export function TranslationReviewSheet({
       ) : targets === null ? (
         <RequestFeedback loading />
       ) : null}
-      {error ? <RequestFeedback error={error} message={t("couldNotApproveTranslation")} /> : null}
       {requested.map((text) => {
         const items = targets?.filter((item) => item.key === text.key) ?? [];
         const [first] = items;
