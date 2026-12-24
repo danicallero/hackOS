@@ -1,11 +1,13 @@
-import { type ReactNode, useRef } from "react";
-import { type ColorValue, Pressable, View, type ViewStyle } from "react-native";
+import { createContext, type ReactNode, useContext, useRef } from "react";
+import { type ColorValue, Pressable, Text, View, type ViewStyle } from "react-native";
 import type { NativeGesture } from "react-native-gesture-handler";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { haptic } from "@/lib/haptics";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
-import { colors } from "@/theme";
+import { colors, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 export const SWIPE_ACTION_WIDTH = 88;
 
@@ -13,6 +15,8 @@ export interface SwipeAction {
   icon: SymbolViewProps["name"];
   label: string;
   name?: string;
+  /** Written under the symbol. `label` may say more, such as whose row it is. */
+  caption?: string;
   color: ColorValue;
   onPress: () => void;
   closeOnPress?: boolean;
@@ -24,16 +28,19 @@ let openRow: SwipeableMethods | null = null;
 function RevealAction({
   translation,
   side,
+  before = 0,
   action,
   close,
 }: {
   translation: SharedValue<number>;
   side: "leading" | "trailing";
+  /** Width of the actions the drag uncovers first. */
+  before?: number;
   action: SwipeAction;
   close: () => void;
 }) {
   const revealed = useAnimatedStyle(() => ({
-    width: Math.max(0, side === "trailing" ? -translation.value : translation.value),
+    width: Math.max(0, (side === "trailing" ? -translation.value : translation.value) - before),
   }));
   return (
     <View style={{ width: SWIPE_ACTION_WIDTH }}>
@@ -54,10 +61,11 @@ function RevealAction({
           accessibilityLabel={action.label}
           accessibilityRole="button"
           onPress={() => {
+            void haptic("light");
             action.onPress();
             if (action.closeOnPress) close();
           }}
-          style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
+          style={{ alignItems: "center", flex: 1, gap: space.xxs, justifyContent: "center" }}
         >
           <SymbolView
             accessible={false}
@@ -65,6 +73,23 @@ function RevealAction({
             size={22}
             tintColor={colors.accentText}
           />
+          {action.caption ? (
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={{
+                ...type.caption,
+                color: colors.accentText,
+                fontWeight: "600",
+                paddingHorizontal: space.xs,
+                textAlign: "center",
+                // The column grows with the drag; its caption keeps the final width and never rewraps.
+                width: SWIPE_ACTION_WIDTH,
+              }}
+            >
+              {action.caption}
+            </Text>
+          ) : null}
         </Pressable>
       </Animated.View>
     </View>
@@ -82,9 +107,51 @@ export function runSwipeAction(actions: SwipeAction[]) {
       ?.onPress();
 }
 
+type AccessibilityActions = {
+  accessibilityActions: ReturnType<typeof swipeActions>;
+  onAccessibilityAction: ReturnType<typeof runSwipeAction>;
+};
+const RowActionsContext = createContext<AccessibilityActions | undefined>(undefined);
+
+/** Spread on the control inside a swipe row, so a screen reader finds there what the swipe does. */
+export const useSwipeRowActions = () => useContext(RowActionsContext);
+
+/** Gives what a swipe does to the row itself, or to the control inside it that takes the focus. */
+export function SwipeRowContent({
+  actions,
+  accessible,
+  accessibilityLabel,
+  style,
+  children,
+}: {
+  actions: SwipeAction[];
+  accessible: boolean;
+  accessibilityLabel?: string;
+  style?: ViewStyle;
+  children: ReactNode;
+}) {
+  const own = {
+    accessibilityActions: swipeActions(actions),
+    onAccessibilityAction: runSwipeAction(actions),
+  };
+  return (
+    <RowActionsContext.Provider value={own}>
+      <View
+        accessible={accessible}
+        accessibilityLabel={accessibilityLabel}
+        {...(accessible ? own : null)}
+        style={style}
+      >
+        {children}
+      </View>
+    </RowActionsContext.Provider>
+  );
+}
+
 /**
- * R042: row content paints its own opaque background. With `accessibilityLabel` the row is one
- * accessible element; without, its content names the actions through `swipeActions`.
+ * R042: row content paints its own opaque background. The row is one accessible element, read as
+ * `accessibilityLabel` or as its own text. With `interactive` its content takes the focus and the
+ * actions, through `useSwipeRowActions` or `swipeActions`.
  */
 export function SwipeActionRow({
   enabled = true,
@@ -94,23 +161,27 @@ export function SwipeActionRow({
   onDragStart,
   onSettle,
   accessibilityLabel,
+  interactive = false,
   contentStyle,
   children,
 }: {
   enabled?: boolean;
   leading?: SwipeAction;
-  trailing?: SwipeAction;
+  /** The first one sits next to the content. */
+  trailing?: SwipeAction | SwipeAction[];
   /** The vertical list's gesture may run alongside the row's horizontal pan. */
   scrollGesture?: NativeGesture;
   onDragStart?: () => void;
   onSettle?: () => void;
   accessibilityLabel?: string;
+  interactive?: boolean;
   contentStyle?: ViewStyle;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
   const close = () => swipeable.current?.close();
-  const actions = [leading, trailing].flatMap((action) => (action ? [action] : []));
+  const trailed = trailing ? [trailing].flat() : [];
+  const actions = leading ? [leading, ...trailed] : trailed;
   return (
     <Swipeable
       ref={swipeable}
@@ -143,30 +214,32 @@ export function SwipeActionRow({
           : undefined
       }
       renderRightActions={
-        trailing
+        trailed.length > 0
           ? (_, translation) => (
-              <RevealAction
-                translation={translation}
-                side="trailing"
-                action={trailing}
-                close={close}
-              />
+              <View style={{ flexDirection: "row" }}>
+                {trailed.map((action, index) => (
+                  <RevealAction
+                    key={action.name ?? action.label}
+                    translation={translation}
+                    side="trailing"
+                    before={(trailed.length - 1 - index) * SWIPE_ACTION_WIDTH}
+                    action={action}
+                    close={close}
+                  />
+                ))}
+              </View>
             )
           : undefined
       }
     >
-      <View
-        // A row with its own accessible content keeps it: the actions then belong to that content.
-        accessible={accessibilityLabel !== undefined}
+      <SwipeRowContent
+        accessible={!interactive}
         accessibilityLabel={accessibilityLabel}
-        accessibilityActions={accessibilityLabel === undefined ? undefined : swipeActions(actions)}
-        onAccessibilityAction={
-          accessibilityLabel === undefined ? undefined : runSwipeAction(actions)
-        }
+        actions={actions}
         style={contentStyle}
       >
         {children}
-      </View>
+      </SwipeRowContent>
     </Swipeable>
   );
 }

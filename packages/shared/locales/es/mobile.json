@@ -744,6 +744,7 @@
   "dismiss": "Descartar",
   "add": "Añadir",
   "remove": "Quitar",
+  "replace": "Sustituir",
   "scheduleOwnerSearchEmpty": "Sin resultados",
   "scannerNfcStart": "Iniciar NFC",
   "scannerNfcStop": "Parar NFC",

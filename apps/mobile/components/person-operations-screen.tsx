@@ -8,7 +8,6 @@ import {
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -29,6 +28,7 @@ import { RolePill } from "@/components/role-pill";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -49,7 +49,6 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
@@ -75,64 +74,6 @@ const CONTENT_PADDING = 16;
 const ANDROID_HEADER_CLEARANCE = 68;
 
 /** H22: the badge changes only on the follow-up tap, never by swipe distance. */
-function AccreditationRevealActions({
-  onReplace,
-  onDelete,
-}: {
-  onReplace: () => void;
-  onDelete: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <View style={{ flexDirection: "row", height: "100%" }}>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("personReplaceBadge")}
-        onPress={() => {
-          void haptic("light");
-          onReplace();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accent,
-          gap: 4,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 16,
-        }}
-      >
-        <SymbolView name="wave.3.right" tintColor="white" size={16} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700" }}>
-          {t("personReplaceBadge")}
-        </Text>
-      </PressableFeedback>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("personDeleteBadge")}
-        onPress={() => {
-          void haptic("warning");
-          onDelete();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          gap: 4,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 16,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={16} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700" }}>
-          {t("personDeleteBadge")}
-        </Text>
-      </PressableFeedback>
-    </View>
-  );
-}
-
 type PersonLoadState = "loading" | "ready" | "missing" | "error";
 
 /** Status and role labels are context only; neither grants admission. */
@@ -1126,16 +1067,25 @@ export function PersonOperationsScreen({
                       overflow: "hidden",
                     }}
                   >
-                    <Swipeable
-                      {...swipeGestureProps()}
-                      renderRightActions={() => (
-                        <AccreditationRevealActions
-                          onReplace={confirmReplaceBadge}
-                          onDelete={confirmRemoveBadge}
-                        />
-                      )}
-                      rightThreshold={40}
-                      overshootRight={false}
+                    <SwipeActionRow
+                      accessibilityLabel={`${t("personCurrentBadge")}, ${person.badgeId}`}
+                      trailing={[
+                        {
+                          icon: "wave.3.right",
+                          label: t("personReplaceBadge"),
+                          caption: t("replace"),
+                          color: colors.accent,
+                          closeOnPress: true,
+                          onPress: confirmReplaceBadge,
+                        },
+                        {
+                          icon: "trash.fill",
+                          label: t("personDeleteBadge"),
+                          caption: t("delete"),
+                          color: colors.destructive,
+                          onPress: confirmRemoveBadge,
+                        },
+                      ]}
                     >
                       <View style={{ backgroundColor: colors.surface }}>
                         <InfoRow
@@ -1144,7 +1094,7 @@ export function PersonOperationsScreen({
                           icon="key.card"
                         />
                       </View>
-                    </Swipeable>
+                    </SwipeActionRow>
                   </View>
                 </>
               ) : null}

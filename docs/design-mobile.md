@@ -110,6 +110,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+- **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
+  (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
+  (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
+  the row holds its own button, pass `interactive` and spread `useSwipeRowActions()` on it. Give an
+  action a `caption` when its symbol alone does not say what it does.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

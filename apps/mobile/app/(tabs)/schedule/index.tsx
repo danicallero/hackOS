@@ -67,6 +67,7 @@ import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
 import { SearchField } from "@/components/searchable-picker";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { useSwipeRowActions } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
@@ -990,6 +991,7 @@ export default function ScheduleScreen() {
                           </View>
                         ) : (
                           <ScheduleSwipeRow
+                            interactive
                             enabled={canManage}
                             editLabel={t("scheduleEdit")}
                             deleteLabel={t("scheduleDelete")}
@@ -1327,6 +1329,7 @@ function ScheduleRow({
 }) {
   const { t } = useLocale();
   const { me } = useMeContext();
+  const rowActions = useSwipeRowActions();
   const selection = useContext(ScheduleSelectionContext);
   const beginNavigation = useNavigationOnce();
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -1518,6 +1521,7 @@ function ScheduleRow({
       .join(", "),
     accessibilityRole: "button" as const,
     accessibilityState: { selected },
+    ...rowActions,
     style: { flex: 1, paddingBottom: space.sm },
   };
 

@@ -8,10 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import {
@@ -20,6 +18,7 @@ import {
   StandNfcModal,
   useStandTagLink,
 } from "@/components/stand-tag-link";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -30,7 +29,6 @@ import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { canManageStands } from "@/lib/tabs";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors, type } from "@/theme";
@@ -293,107 +291,69 @@ function TagSection({
 function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemove: () => void }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const removeLabel = t("standsRemoveTagFor", { code: tag.label ?? tag.code });
   return (
-    <Swipeable
-      {...swipeGestureProps()}
+    <SwipeActionRow
       enabled={!busy}
-      overshootRight={false}
-      rightThreshold={40}
-      renderRightActions={() => (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={removeLabel}
-          onPress={() => {
-            void haptic("light");
-            onRemove();
-          }}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.destructiveFill,
-            gap: 4,
-            justifyContent: "center",
-            width: 88,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name="trash.fill"
-            size={18}
-            tintColor={colors.accentText}
-          />
-          <Text
-            style={{
-              color: colors.accentText,
-              fontSize: type.footnote.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("remove")}
-          </Text>
-        </PressableFeedback>
-      )}
+      accessibilityLabel={tag.label ? `${tag.label}, ${tag.code}` : tag.code}
+      trailing={{
+        icon: "trash.fill",
+        label: t("standsRemoveTagFor", { code: tag.label ?? tag.code }),
+        name: "remove",
+        caption: t("remove"),
+        color: colors.destructive,
+        onPress: onRemove,
+      }}
+      contentStyle={{
+        alignItems: "center",
+        backgroundColor: colors.surface,
+        flexDirection: "row",
+        gap: 12,
+        minHeight: 56,
+        opacity: busy ? 0.45 : 1,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+      }}
     >
       <View
-        accessible
-        accessibilityLabel={tag.label ? `${tag.label}, ${tag.code}` : tag.code}
-        accessibilityActions={[{ name: "remove", label: t("remove") }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "remove") onRemove();
-        }}
         style={{
           alignItems: "center",
-          backgroundColor: colors.surface,
-          flexDirection: "row",
-          gap: 12,
-          minHeight: 56,
-          opacity: busy ? 0.45 : 1,
-          paddingHorizontal: 16,
-          paddingVertical: 10,
+          backgroundColor: colors.elevatedSurface,
+          borderRadius: TAG_ICON / 2,
+          height: TAG_ICON,
+          justifyContent: "center",
+          width: TAG_ICON,
         }}
       >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.elevatedSurface,
-            borderRadius: TAG_ICON / 2,
-            height: TAG_ICON,
-            justifyContent: "center",
-            width: TAG_ICON,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name={tag.kind === "nfc" ? "wave.3.right" : "qrcode"}
-            size={15}
-            weight="semibold"
-            tintColor={colors.secondaryLabel}
-          />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          {tag.label ? (
-            <Text
-              numberOfLines={accessibilityText ? undefined : 1}
-              style={{ color: colors.label, fontSize: type.callout.fontSize }}
-            >
-              {tag.label}
-            </Text>
-          ) : null}
+        <SymbolView
+          accessible={false}
+          name={tag.kind === "nfc" ? "wave.3.right" : "qrcode"}
+          size={15}
+          weight="semibold"
+          tintColor={colors.secondaryLabel}
+        />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        {tag.label ? (
           <Text
             numberOfLines={accessibilityText ? undefined : 1}
-            selectable
-            style={{
-              color: tag.label ? colors.secondaryLabel : colors.label,
-              fontFamily: CODE_FONT,
-              fontSize: tag.label ? type.footnote.fontSize : type.subhead.fontSize,
-            }}
+            style={{ color: colors.label, fontSize: type.callout.fontSize }}
           >
-            {tag.code}
+            {tag.label}
           </Text>
-        </View>
+        ) : null}
+        <Text
+          numberOfLines={accessibilityText ? undefined : 1}
+          selectable
+          style={{
+            color: tag.label ? colors.secondaryLabel : colors.label,
+            fontFamily: CODE_FONT,
+            fontSize: tag.label ? type.footnote.fontSize : type.subhead.fontSize,
+          }}
+        >
+          {tag.code}
+        </Text>
       </View>
-    </Swipeable>
+    </SwipeActionRow>
   );
 }
 

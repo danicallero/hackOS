@@ -11,7 +11,6 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
@@ -30,6 +29,7 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
@@ -49,7 +49,6 @@ import type {
 } from "@/lib/presence-types";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, space, type } from "@/theme";
@@ -455,56 +454,6 @@ function iconForSignal(signal: PresenceSignal): {
     : { icon: "arrow.left.to.line", background: colors.warning };
 }
 
-function SignalCardActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
-  const { t } = useLocale();
-  return (
-    <View style={{ flexDirection: "row", height: "100%" }}>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("edit")}
-        onPress={() => {
-          void haptic("light");
-          onEdit();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accent,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="pencil" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("edit")}
-        </Text>
-      </PressableFeedback>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("delete")}
-        onPress={() => {
-          void haptic("warning");
-          onDelete();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("delete")}
-        </Text>
-      </PressableFeedback>
-    </View>
-  );
-}
-
 function SignalCard({
   signal,
   window,
@@ -713,14 +662,27 @@ function SignalCard({
       }}
     >
       {editable ? (
-        <Swipeable
-          {...swipeGestureProps()}
-          renderRightActions={() => <SignalCardActions onEdit={onEdit} onDelete={onDelete} />}
-          rightThreshold={40}
-          overshootRight={false}
+        <SwipeActionRow
+          trailing={[
+            {
+              icon: "pencil",
+              label: t("edit"),
+              caption: t("edit"),
+              color: colors.accent,
+              closeOnPress: true,
+              onPress: onEdit,
+            },
+            {
+              icon: "trash.fill",
+              label: t("delete"),
+              caption: t("delete"),
+              color: colors.destructive,
+              onPress: onDelete,
+            },
+          ]}
         >
           {content}
-        </Swipeable>
+        </SwipeActionRow>
       ) : (
         content
       )}

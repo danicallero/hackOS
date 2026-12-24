@@ -837,6 +837,7 @@ function NotificationRow({
 
   return (
     <SwipeActionRow
+      interactive
       enabled={!deleting && !busy}
       scrollGesture={scrollGesture}
       onDragStart={() => {

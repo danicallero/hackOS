@@ -12,6 +12,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SwipeRowContent } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
@@ -49,6 +50,7 @@ export function ScheduleSwipeRow({
   onEdit,
   onDelete,
   scrollGesture,
+  interactive = false,
   children,
 }: {
   enabled: boolean;
@@ -60,6 +62,8 @@ export function ScheduleSwipeRow({
   onDelete: () => void;
   /** The vertical SectionList gesture may run alongside the row's horizontal pan. */
   scrollGesture?: NativeGesture;
+  /** As in `SwipeActionRow`: the content takes the focus and the actions. */
+  interactive?: boolean;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
@@ -69,6 +73,17 @@ export function ScheduleSwipeRow({
     if (next) void haptic("selection");
     armed.current = next;
   };
+  const actions = [
+    ...(onEdit && editLabel
+      ? [{ icon: "pencil" as const, label: editLabel, color: colors.accent, onPress: onEdit }]
+      : []),
+    {
+      icon: "trash.fill" as const,
+      label: deleteLabel,
+      color: colors.destructive,
+      onPress: onDelete,
+    },
+  ];
   return (
     <Swipeable
       ref={swipeable}
@@ -101,7 +116,9 @@ export function ScheduleSwipeRow({
         />
       )}
     >
-      {children}
+      <SwipeRowContent accessible={!interactive} actions={actions}>
+        {children}
+      </SwipeRowContent>
     </Swipeable>
   );
 }
