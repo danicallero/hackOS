@@ -16,6 +16,7 @@ import { AlertHost } from "@/components/alert-host";
 import { AppBackGesture } from "@/components/app-back-gesture";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { LanguageSync } from "@/components/language-sync";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
 import {
   glassSheetOptions,
@@ -31,7 +32,7 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { ApiModeProvider, useApiMode } from "@/lib/api-mode";
 import { signOut } from "@/lib/auth-client";
 import { collectCompanyTagHref, takePendingCompanyTag } from "@/lib/company-tag-link";
-import { isSupportedLanguage, LocaleProvider, useLocale } from "@/lib/i18n";
+import { LocaleProvider, useLocale } from "@/lib/i18n";
 import { useLiveActivities } from "@/lib/live-activities/use-live-activities";
 import { useMaintenancePhase } from "@/lib/maintenance";
 import { MeProvider, useMeContext } from "@/lib/me-context";
@@ -292,16 +293,6 @@ function PersonalEventStream({ authenticated }: { authenticated: boolean }) {
       },
     });
   }, [enabled, me?.id, scheduleRefresh]);
-  return null;
-}
-
-/** H7 */
-function LanguageSync() {
-  const { me } = useMeContext();
-  const { setLanguage } = useLocale();
-  useEffect(() => {
-    if (me && isSupportedLanguage(me.language)) setLanguage(me.language);
-  }, [me, setLanguage]);
   return null;
 }
 

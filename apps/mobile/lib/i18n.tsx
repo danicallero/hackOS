@@ -8,6 +8,7 @@ import mobileGl from "@hackos/shared/locales/gl/mobile.json";
 import i18next from "i18next";
 import { createElement, type ReactNode, useCallback, useMemo } from "react";
 import { I18nextProvider, initReactI18next, useTranslation } from "react-i18next";
+import { systemLanguage } from "./system-language";
 
 /** H7. `common.json` holds strings shared with web; `mobile.json` the mobile-only ones. */
 export type Lang = Language;
@@ -19,7 +20,7 @@ export type MessageKey = Key;
 const instance = i18next.createInstance();
 instance.use(initReactI18next);
 instance.init({
-  lng: "en",
+  lng: systemLanguage(),
   fallbackLng: "en",
   ns: ["mobile", "common"],
   defaultNS: "mobile",
@@ -52,20 +53,19 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   return createElement(I18nextProvider, { i18n: instance }, children);
 }
 
+/** One identity for every render: effects depend on it, and the hook's `i18n` changes with the language. */
+function setLanguage(lang: Lang) {
+  void instance.changeLanguage(lang);
+}
+
 export function useLocale(): LocaleContextValue {
   const { t: translate, i18n } = useTranslation(["mobile", "common"], { i18n: instance });
   const language = i18n.language as Lang;
 
-  const setLanguage = useCallback(
-    (lang: Lang) => {
-      i18n.changeLanguage(lang);
-    },
-    [i18n],
-  );
   const t = useCallback(
     (key: Key, vars?: Record<string, string>) => translate(key, vars),
     [translate],
   );
 
-  return useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+  return useMemo(() => ({ language, setLanguage, t }), [language, t]);
 }

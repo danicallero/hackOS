@@ -1,3 +1,6 @@
+import iosPermissionsEn from "@hackos/shared/locales/en/ios-permissions.json";
+import iosPermissionsEs from "@hackos/shared/locales/es/ios-permissions.json";
+import iosPermissionsGl from "@hackos/shared/locales/gl/ios-permissions.json";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 // The mobile tsconfig has no @types/node (client bundle), but this file runs in Node.
@@ -68,8 +71,6 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
       [
         "react-native-nfc-manager",
         {
-          nfcPermission:
-            "hackOS uses NFC to read participant badge serial numbers, link badges to participant accounts, record check-in, meal collection, and activity attendance, and link company tags so attendees can collect companies.",
           // #935: TAG only. Company-tag links are written through the iOS
           // tag-reader session (MifareIOS), which already exposes NDEF; App
           // Store Connect rejects the NDEF reader-session format (SDK 27).
@@ -91,6 +92,12 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
     ],
     extra: { ...config.extra, buildCommit: buildCommit() },
     name: isDevelopmentBuild ? `${config.name} (Debug)` : config.name,
+    // H7, #1918
+    locales: {
+      en: { ios: iosPermissionsEn },
+      es: { ios: iosPermissionsEs },
+      gl: { ios: iosPermissionsGl },
+    },
     ios: {
       ...config.ios,
       bundleIdentifier: isDevelopmentBuild
@@ -99,10 +106,14 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
       icon: isDevelopmentBuild ? "./assets/icon-ios-debug.icon" : config.ios?.icon,
       // applinks (#935): company-tag links /s/<code>, see the web AASA.
       associatedDomains: [`webcredentials:${eventWebsiteHost}`, `applinks:${eventWebsiteHost}`],
-      ...(devClientDefaultLauncherUrl
-        ? {
-            infoPlist: {
-              ...config.ios?.infoPlist,
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        ...iosPermissionsEn,
+        // iOS has no Galician of its own. Without this its controls ignore the second language
+        // written by lib/system-language.ts and fall back to English (#1918).
+        CFBundleAllowMixedLocalizations: true,
+        ...(devClientDefaultLauncherUrl
+          ? {
               DEV_CLIENT_DEFAULT_LAUNCHER_URL: devClientDefaultLauncherUrl,
               // The dev-menu onboarding sheet and its floating action button
               // both render full-screen overlays that swallow taps, so no
@@ -113,9 +124,9 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
               // Detox's synthetic touches otherwise re-open the menu mid-spec.
               EXDevMenuTouchGestureEnabled: false,
               EXDevMenuMotionGestureEnabled: false,
-            },
-          }
-        : {}),
+            }
+          : {}),
+      },
     },
     android: {
       ...config.android,

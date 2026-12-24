@@ -13,7 +13,7 @@ import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
-import { deviceUses24Hour } from "@/lib/clock-options";
+import { deviceUses24Hour, pickerLocale } from "@/lib/clock-options";
 import {
   eventZoneHint,
   formatEventTime,
@@ -94,6 +94,7 @@ export function DateTimeField({
 
   return (
     <DateTimePicker
+      locale={pickerLocale(language)}
       value={pickerValue}
       mode={timeOnly ? "time" : "datetime"}
       minimumDate={pickerMin}
@@ -464,6 +465,7 @@ export function DateTimeValueRow({
       <Collapsible height={WHEEL_HEIGHT} open={open}>
         <DateTimePicker
           display="spinner"
+          locale={pickerLocale(language)}
           themeVariant={ink.scheme}
           minimumDate={minimumDate ? toPickerDate(minimumDate, timeZone) : undefined}
           mode="datetime"
