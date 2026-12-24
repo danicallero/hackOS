@@ -146,7 +146,8 @@ export function MyProjectsScreen() {
   const queueHint = useCoachMark({
     name: "projects-queue",
     userId: me?.id,
-    enabled: hasOpenQueueEntry(queue),
+    // The projects decide whether "+" stands beside the queue button.
+    enabled: !mine.loading && hasOpenQueueEntry(queue),
     anchor: queueReveal.anchor,
     barItemLabel: t("projectQueue"),
   });

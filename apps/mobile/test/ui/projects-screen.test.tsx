@@ -26,6 +26,11 @@ jest.mock("@/lib/image-tint", () => ({
     fromCache: true,
   }),
 }));
+const mockBarItemFrame = jest.fn(async () => ({ x: 300, y: 60, width: 44, height: 44 }));
+jest.mock("@/modules/fold-region", () => ({
+  __esModule: true,
+  default: { barItemFrame: () => mockBarItemFrame() },
+}));
 jest.mock("@/components/form-modal-sections", () => ({
   FormModalShell: ({
     children,
@@ -369,6 +374,28 @@ it("shows several projects as compact rows with the state and what needs action 
   expect(screen.getByText("projectShortSent")).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: /^Lander/ }));
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
+});
+
+it("points at My queue only once the projects say whether + is there (H38, #1893)", async () => {
+  let answer = (_value: unknown) => {};
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/projects")
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+    if (path === "/api/queue/me")
+      return Promise.resolve([
+        { entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 },
+      ]);
+    return Promise.resolve([]);
+  });
+  await renderMobile(<MyProjectsScreen />);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(mockApi.mock.calls.map(([path]) => path)).toContain("/api/queue/me");
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
+  await act(async () => answer({ projects: [project], canCreate: true }));
+  expect(await screen.findByTestId("coach-mark")).toBeTruthy();
 });
 
 it("shows winners only from the approved projection and infers no member photos (H18/H60)", async () => {
