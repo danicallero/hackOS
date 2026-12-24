@@ -90,7 +90,7 @@ Mobile filter triggers draw one background: standalone `FilterMenu` owns its cir
 
 Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
-44-point circular trigger (`MIN_TARGET`, as every round header button) keeps the same horizontal-lines symbol, tinted blue
+44-point circular trigger (`MIN_TARGET`, as every round header button; 48 when `embedded` in a bar item, or UIKit leaves it out) keeps the same horizontal-lines symbol, tinted blue
 when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
 uses an anchored scrollable panel that stays open between choices. Schedule kind
 and audience groups retain their AND semantics and permission gates. Within each
