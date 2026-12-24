@@ -93,14 +93,20 @@ function DayHeading({
 }) {
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-      <AppText variant="subhead" style={{ fontWeight: "600" }}>
+      {/* Android can measure a text a fraction too narrow and drop its last word: it needs room. */}
+      <AppText variant="subhead" style={{ flexGrow: 1, fontWeight: "600" }}>
         {label}
       </AppText>
       <AppText
         variant="subhead"
         tone="secondary"
         numberOfLines={1}
-        style={{ flex: 1, fontVariant: ["tabular-nums"], textAlign: "right" }}
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          fontVariant: ["tabular-nums"],
+          textAlign: "right",
+        }}
       >
         {summary}
       </AppText>

@@ -10,7 +10,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
-import { colors } from "@/theme/colors";
+import { colors } from "@/theme";
 
 type Mesh = readonly [string, string, string];
 

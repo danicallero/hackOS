@@ -78,6 +78,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and fills: as text it stops at 2 to 4:1 (`test/state-colour-text.test.ts`). On a wash, state
   text takes the label color beside a colored mark, or `useInk().action` and `.destructive`, and so
   do the marks and controls of a component that reads `useInk()`: the blue and the red sink there.
+  A logo's plate stays white in dark: what stands in for the logo takes `onLogoPlate`, never a label
+  color (`test/ui/logo-stand-in.test.tsx`).
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
   `…Surface` goes in its list. Android tokens
   resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in

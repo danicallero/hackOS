@@ -261,6 +261,7 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   onStage: string;
   passInk: string;
   passMutedInk: string;
+  onLogoPlate: string;
   /** The camera cutout's black that a profile photo is drawn into, and the photo viewer's ground (H55). */
   cutout: string;
   /** The ground behind a live camera preview, black in both appearances. */
@@ -300,6 +301,8 @@ function buildPalette(): Palette {
     stageMid: "#222224",
     stageSelection: "rgba(255,255,255,0.18)",
     onStage: "#ffffff",
+    /** What stands in for a logo on its plate, white in both appearances. */
+    onLogoPlate: "#6c6c70",
     passInk: "#000000",
     passMutedInk: "#6c6c70",
     cutout: "#000000",
