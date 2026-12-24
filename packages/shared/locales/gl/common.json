@@ -101,6 +101,7 @@
   "apiError_not_enterprise_member": "Só as persoas da empresa poden velo.",
   "apiError_rsvp_participants_excluded": "As persoas participantes non confirman asistencia ás comidas.",
   "apiError_meal_plan_not_eligible": "As comidas non piden RSVP a esta conta.",
+  "apiError_project_window_closed": "Agora non se poden cambiar nin entregar proxectos.",
   "apiError_project_frozen": "Retira a entrega para editar o proxecto.",
   "apiError_project_github_required": "Vincula un repositorio de GitHub para entregar o proxecto.",
   "apiError_not_sponsor": "Só os representantes de empresas confirman asistencia ás comidas.",

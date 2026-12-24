@@ -59,9 +59,12 @@ jest.mock("@/theme/colors", () => ({
   },
 }));
 
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { renderMobile } from "./render";
+
+const BAR_HEIGHT = 100;
 
 function person(
   userId: number,
@@ -138,6 +141,40 @@ describe("people directory role filters", () => {
       pathname: "/scan/person/[id]",
       params: { id: "1" },
     });
+  });
+
+  it("leaves the title to the system's bar and puts the scrolled role under it (H22, H55)", async () => {
+    await renderMobile(
+      <HeaderHeightContext.Provider value={BAR_HEIGHT}>
+        <PeopleDirectoryScreen />
+      </HeaderHeightContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
+    const options = () => mockSetOptions.mock.calls.at(-1)?.[0];
+    expect(screen.queryByText("scannerPeople")).toBeNull();
+    expect(options()).toMatchObject({ headerLargeTitle: true, title: "scannerPeople" });
+
+    await select("group:role");
+    expect(options().headerTitle).toBeUndefined();
+    const rowHeight = 50;
+    const rows = [/^mentor/, "Grace", /^participant/, "Ada"];
+    for (const [index, row] of rows.entries())
+      await fireEvent(screen.getAllByText(row)[0]!, "layout", {
+        nativeEvent: { layout: { x: 0, y: index * rowHeight, width: 300, height: rowHeight } },
+      });
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(screen.getByTestId("people-list"), {
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 300, height: 1000 },
+          layoutMeasurement: { width: 300, height: 600 },
+        },
+      });
+    // The bar covers the mentors, so the role is the one of the first row under it.
+    await scrollTo(2 * rowHeight - BAR_HEIGHT + 1);
+    const bar = await renderMobile(options().headerTitle());
+    expect(bar.getByText("scannerPeople")).toBeTruthy();
+    expect(bar.getByText(/^participant \/ 1$/i)).toBeTruthy();
   });
 
   it("has exactly one title in the pane's native stack: the bar's large title", async () => {

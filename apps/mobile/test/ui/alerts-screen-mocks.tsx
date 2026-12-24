@@ -110,18 +110,6 @@ jest.mock("@/components/native-ui", () => {
     Section: ({ children }: { children: unknown }) =>
       ReactLib.createElement(Native.View, null, children),
     Separator: () => ReactLib.createElement(Native.View),
-    LegacyHeaderIconButton: ({
-      accessibilityLabel,
-      onPress,
-    }: {
-      accessibilityLabel: string;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(Native.Pressable, {
-        accessibilityLabel,
-        accessibilityRole: "button",
-        onPress,
-      }),
   };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
