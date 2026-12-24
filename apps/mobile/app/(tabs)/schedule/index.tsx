@@ -2,7 +2,6 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { Link, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { NativeHeaderHeightMeasuredContext } from "expo-router/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
 import {
   createContext,
   type ReactNode,
@@ -34,6 +33,7 @@ import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { DrawnHeaderActions, HeaderActions, headerTitle } from "@/components/header-actions";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
 import { EmptyState, LegacyScreenHeader, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -693,15 +693,17 @@ export default function ScheduleScreen() {
       {!glassAvailable ? (
         <LegacyScreenHeader
           actions={
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              <GlassIconButton
-                icon={bellIcon}
-                accessibilityLabel={bellLabel}
-                tintColor={unreadCount > 0 ? colors.accent : colors.label}
-                onPress={openAlerts}
-              />
-              <FilterMenu {...scheduleFilter} />
-            </View>
+            <DrawnHeaderActions
+              actions={[
+                {
+                  icon: bellIcon,
+                  label: bellLabel,
+                  tint: unreadCount > 0 ? colors.accent : undefined,
+                  onPress: openAlerts,
+                },
+                { id: "filter", control: <FilterMenu {...scheduleFilter} /> },
+              ]}
+            />
           }
           cancelLabel={t("cancel")}
           onCloseSearch={() => {
@@ -1028,61 +1030,58 @@ export default function ScheduleScreen() {
           </PaneNativeStack>
         </TwoPane>
       </ScheduleSelectionContext.Provider>
-      {glassAvailable && !twoPane ? (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.View hidesSharedBackground>
-            {screenTitleElement(t("tabSchedule"), { inPane: false })}
-          </Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
-      {glassAvailable && !nativePane ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon={bellIcon}
-            separateBackground
-            accessibilityLabel={bellLabel}
-            onPress={openAlerts}
-          >
-            {unreadCount > 0 ? (
-              <Stack.Toolbar.Badge>
-                {unreadCount > 99 ? "99+" : String(unreadCount)}
-              </Stack.Toolbar.Badge>
-            ) : null}
-          </Stack.Toolbar.Button>
-          <Stack.Toolbar.Spacer width={8} />
-          {canManage ? (
-            <Stack.Toolbar.Button
-              icon="plus"
-              variant="prominent"
-              accessibilityLabel={t("scheduleAdd")}
-              onPress={() => setFormTarget("create")}
-            />
-          ) : null}
-          {canManage && twoPane && selectedVisible && barEdge === null ? (
-            <Stack.Toolbar.Button
-              icon="pencil"
-              accessibilityLabel={t("scheduleEdit")}
-              onPress={() => setEditSignal((count) => count + 1)}
-            />
-          ) : null}
-          {canManage || (twoPane && selectedId !== null) ? (
-            <Stack.Toolbar.Spacer width={8} />
-          ) : null}
-          {/* H59: the filter shares the search item's surface, and its menu stays open. */}
-          <Stack.Toolbar.View>
-            <FilterMenu {...scheduleFilter} embedded />
-          </Stack.Toolbar.View>
-          {inlineMacSearch ? (
-            <Stack.Toolbar.Button
-              icon={legacySearchOpen ? "xmark" : "magnifyingglass"}
-              accessibilityLabel={t(legacySearchOpen ? "cancel" : "scheduleSearch")}
-              onPress={() => {
-                if (legacySearchOpen) setSearchQuery("");
-                setLegacySearchOpen(!legacySearchOpen);
-              }}
-            />
-          ) : null}
-        </Stack.Toolbar>
+      {glassAvailable ? (
+        <HeaderActions
+          left={twoPane ? undefined : [headerTitle(t("tabSchedule"))]}
+          right={
+            nativePane
+              ? undefined
+              : [
+                  {
+                    icon: bellIcon,
+                    label: bellLabel,
+                    separate: true,
+                    badge:
+                      unreadCount > 0
+                        ? unreadCount > 99
+                          ? "99+"
+                          : String(unreadCount)
+                        : undefined,
+                    onPress: openAlerts,
+                  },
+                  "gap",
+                  canManage && {
+                    icon: "plus",
+                    label: t("scheduleAdd"),
+                    prominent: true,
+                    onPress: () => setFormTarget("create"),
+                  },
+                  canManage &&
+                    twoPane &&
+                    selectedVisible &&
+                    barEdge === null && {
+                      icon: "pencil",
+                      label: t("scheduleEdit"),
+                      onPress: () => setEditSignal((count) => count + 1),
+                    },
+                  (canManage || (twoPane && selectedId !== null)) && "gap",
+                  // H59: the filter shares the search item's surface, and its menu stays open.
+                  {
+                    id: "filter",
+                    control: <FilterMenu {...scheduleFilter} embedded />,
+                    sharesSurface: true,
+                  },
+                  inlineMacSearch && {
+                    icon: legacySearchOpen ? "xmark" : "magnifyingglass",
+                    label: t(legacySearchOpen ? "cancel" : "scheduleSearch"),
+                    onPress: () => {
+                      if (legacySearchOpen) setSearchQuery("");
+                      setLegacySearchOpen(!legacySearchOpen);
+                    },
+                  },
+                ]
+          }
+        />
       ) : null}
 
       {formTarget === "create" ? (

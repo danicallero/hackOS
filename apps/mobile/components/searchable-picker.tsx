@@ -1,6 +1,5 @@
 import { useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
 import {
   createContext,
   type ReactNode,
@@ -12,9 +11,8 @@ import {
 } from "react";
 import { Keyboard, Platform, ScrollView, TextInput } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
+import { HeaderActions } from "@/components/header-actions";
 import { useLocale } from "@/lib/i18n";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -160,31 +158,6 @@ export function SearchablePickerSheet({
             headerStyle: { backgroundColor: ink.sheetTint ?? colors.background },
           }
         : null),
-      headerLeft:
-        glass || hideClose
-          ? undefined
-          : () => (
-              <HeaderLeading>
-                <GlassIconButton
-                  icon="xmark"
-                  accessibilityLabel={t("cancel")}
-                  disabled={closeDisabled}
-                  onPress={close}
-                />
-              </HeaderLeading>
-            ),
-      // iOS 26 draws the toolbar Done below as a glass circle.
-      headerRight: glass
-        ? undefined
-        : () => (
-            <GlassIconButton
-              icon="checkmark"
-              accessibilityLabel={confirmLabel}
-              prominent
-              disabled={confirmDisabled}
-              onPress={confirm}
-            />
-          ),
       ...(Platform.OS === "ios"
         ? {
             headerSearchBarOptions: {
@@ -202,28 +175,25 @@ export function SearchablePickerSheet({
   });
   return (
     <>
-      {glass && !hideClose ? (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            icon="xmark"
-            accessibilityLabel={t("cancel")}
-            disabled={closeDisabled}
-            onPress={close}
-          />
-        </Stack.Toolbar>
-      ) : null}
-      {glass ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            separateBackground
-            variant="prominent"
-            icon="checkmark"
-            accessibilityLabel={confirmLabel}
-            disabled={confirmDisabled}
-            onPress={confirm}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions
+        left={[
+          !hideClose && {
+            icon: "xmark",
+            label: t("cancel"),
+            disabled: closeDisabled,
+            onPress: close,
+          },
+        ]}
+        right={[
+          {
+            icon: "checkmark",
+            label: confirmLabel,
+            prominent: true,
+            disabled: confirmDisabled,
+            onPress: confirm,
+          },
+        ]}
+      />
       <ScrollView
         ref={scrollRef}
         {...scrollProps}
