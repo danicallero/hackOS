@@ -500,7 +500,7 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
       testID={testID}
       style={{
         alignItems: "center",
-        backgroundColor: ink.scheme ? ink.card : colors.hover,
+        backgroundColor: ink.fill,
         borderCurve: "continuous",
         borderRadius: radius.container,
         flexDirection: "row",

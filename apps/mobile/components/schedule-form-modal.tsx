@@ -606,7 +606,7 @@ export function ScheduleFormModal({
   );
 
   // Android's modal has no glass behind it, so its wash is solid.
-  const sheetTint = activityTint(values.type, process.env.EXPO_OS === "ios" ? 0.6 : 1);
+  const sheetTint = activityTint(values.type);
 
   const peopleLabel = t(
     companies.available ? "scheduleSpeakersCompanies" : "scheduleSpeakersLabel",

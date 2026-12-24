@@ -1,11 +1,6 @@
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import {
-  Pressable as MockPressable,
-  Text as MockText,
-  TextInput as MockTextInput,
-  View as MockView,
-} from "react-native";
+import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
 import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
@@ -345,16 +340,6 @@ jest.mock("@/components/help-desk/primitives", () => ({
       {children}
     </MockView>
   ),
-  HelpText: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
-  HelpInput: ({
-    label,
-    value,
-    onChange,
-  }: {
-    label: string;
-    value: string;
-    onChange: (value: string) => void;
-  }) => <MockTextInput accessibilityLabel={label} value={value} onChangeText={onChange} />,
   // The real pickers open sheets; here the challenge is one tap.
   useTopicPicker: () => ({ open: () => {} }),
   useChallengePicker: ({

@@ -38,7 +38,7 @@ jest.mock("@/components/QrCamera", () => ({
   },
 }));
 jest.mock("@/components/person-operations-screen", () => ({ PersonOperationsScreen: () => null }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),

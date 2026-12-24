@@ -36,7 +36,6 @@ describe("operations navigation", () => {
       "/(tabs)/others/stands",
       "/(tabs)/others/legal",
       "/(tabs)/others/delete-account",
-      "/(tabs)/others/sync-queue",
       "/(tabs)/others/scan-log",
       "/(tabs)/others/people",
       "/(tabs)/others/person/abc",

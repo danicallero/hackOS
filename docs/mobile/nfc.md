@@ -95,8 +95,8 @@ toolbar view, aligned with the native Back button. Its symbol is always the
 sync arrows; a native badge carries the queue state: the number of scans saved
 on this device and not yet confirmed, or `!` (red) while a scan was rejected
 (`queueStatusBadge` in `lib/pane-header-items.ts`). The accessible label stays
-Ready or Needs attention. Tapping it opens the Device queue sheet,
-where the detailed queue state remains visible. The NFC symbol is centered between
+Ready or Needs attention. Tapping it opens the sync queue
+(`/scan/sync-queue`). The NFC symbol is centered between
 the statistics and camera/manual actions. The idle instruction is Tap to scan
 (es/gl: Toca para escanear); the three bottom actions sit just above the tab bar,
 using its published inset once plus 4 points. Earlier iOS and Android place both controls at

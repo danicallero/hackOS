@@ -1,16 +1,16 @@
+import { useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, type TextStyle, useWindowDimensions, View } from "react-native";
+import {
+  type ColorValue,
+  ScrollView,
+  Text,
+  type TextStyle,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import {
-  ActionButton,
-  EmptyState,
-  InfoRow,
-  ROW_ICON_INSET,
-  Section,
-  Separator,
-  StatusPill,
-} from "@/components/native-ui";
+import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -21,45 +21,49 @@ import {
   type PeopleLookup,
   scannerOperationLabel,
   subjectLabel,
-} from "@/components/scanner-transaction-status";
-import { ScreenState } from "@/components/screen-state";
+} from "@/components/scan-details";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
+import { CLOCK_SKEW_TOLERANCE_MS } from "@/lib/api";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
+import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
 import { listScannerActivities, listScannerPeople } from "@/lib/scanner-db";
+import { scannerQueueHealth } from "@/lib/scanner-state";
 import type {
   PendingScan,
   ScannerActivity,
   ScannerPerson,
   ScannerSyncErrorEntry,
 } from "@/lib/scanner-types";
-import { canViewStaffStatistics, isOperator } from "@/lib/tabs";
 import { useQueueTransitionHaptics } from "@/lib/use-queue-haptics";
 import { retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
-type QueueFilter = "all" | "errors" | "waiting" | "confirmed";
+type QueueFilter = PendingScan["status"];
 
+/** Where a row's text starts, under its title and past its symbol. */
+const ROW_TEXT_INSET = 29;
+
+/** Everything this device has scanned and the server's answer to it, opened from a scanner (H25). */
 export default function SyncQueueScreen() {
   const listColumn = useOperatorListColumn();
-  const { t } = useLocale();
-  const { me, loading, error, refetch } = useMeContext();
+  const { language, t } = useLocale();
+  const router = useRouter();
   const sync = useScannerSync();
   useQueueTransitionHaptics(sync.queue);
   const scrollRef = useRef<ScrollView>(null);
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const [filters, setFilters] = useState<Exclude<QueueFilter, "all">[]>([]);
+  const [filters, setFilters] = useState<QueueFilter[]>([]);
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [activities, setActivities] = useState<ScannerActivity[]>([]);
   const [labelsError, setLabelsError] = useState<Error | null>(null);
@@ -76,34 +80,36 @@ export default function SyncQueueScreen() {
     }
   }
 
+  const loadLabels = useCallback(async () => {
+    try {
+      const [nextPeople, nextActivities] = await Promise.all([
+        listScannerPeople(),
+        listScannerActivities(),
+      ]);
+      setPeople(nextPeople);
+      setActivities(nextActivities);
+      setLabelsError(null);
+    } catch (cause) {
+      setLabelsError(cause instanceof Error ? cause : new Error(String(cause)));
+    }
+  }, []);
+
   useEffect(() => {
-    // The local roster can be replaced by a completed sync, so keep the
-    // labels beside queued activity scans in step with that snapshot.
+    // A completed sync replaces the local roster, and with it the names beside the queued scans.
     void sync.lastSync;
     void sync.queue.length;
-    void Promise.all([listScannerPeople(), listScannerActivities()])
-      .then(([nextPeople, nextActivities]) => {
-        setPeople(nextPeople);
-        setActivities(nextActivities);
-        setLabelsError(null);
-      })
-      .catch((cause) => setLabelsError(cause instanceof Error ? cause : new Error(String(cause))));
-  }, [sync.lastSync, sync.queue.length]);
-
-  const canViewStats = canViewStaffStatistics(me?.capabilities ?? []);
-  const canManage = me ? isOperator(me.capabilities) : false;
+    void loadLabels();
+  }, [loadLabels, sync.lastSync, sync.queue.length]);
 
   const queue = useMemo(() => {
-    const current = [...sync.queue].reverse();
-    if (filters.length === 0) return current;
-    return current.filter(
-      (scan) =>
-        (filters.includes("errors") && (scan.status === "failed" || Boolean(scan.lastError))) ||
-        (filters.includes("waiting") && scan.status === "pending") ||
-        (filters.includes("confirmed") && scan.status === "acknowledged"),
-    );
+    const shown = sync.queue.filter((scan) => !filters.length || filters.includes(scan.status));
+    const newestFirst = shown.reverse();
+    // The scans someone has to act on come first: the rest confirm themselves.
+    return [
+      ...newestFirst.filter((scan) => scan.status === "failed"),
+      ...newestFirst.filter((scan) => scan.status !== "failed"),
+    ];
   }, [filters, sync.queue]);
-  const onlyErrors = filters.length === 1 && filters[0] === "errors";
 
   // Shared by every row: the queue can hold hundreds of scans.
   const peopleIndex = useMemo(() => buildPeopleIndex(people), [people]);
@@ -130,27 +136,42 @@ export default function SyncQueueScreen() {
     [t, sync.discardScan],
   );
 
-  if (loading && !me) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <RequestFeedback loading />
-      </View>
-    );
-  }
-  if (!me) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
-        <RequestFeedback error={error} onRetry={() => void refetch()} />
-      </View>
-    );
-  }
-  if (!canViewStats) {
-    return <ScreenState icon="lock.fill" art="locked" title={t("statisticsStaffOnly")} />;
-  }
+  // Every attempt without connection fails the same way: one line says it.
+  const errors = useMemo(() => {
+    const seen = new Set<string>();
+    return sync.errorHistory.filter(({ scanId, type: kind, message }) => {
+      const key = [scanId, kind, message].join();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [sync.errorHistory]);
 
-  const health = queueHealth(sync.queue);
-  const failedCount = sync.queue.filter((scan) => scan.status === "failed").length;
+  const health = scannerQueueHealth(sync.queue, sync.localError);
   const syncError = sync.autoRetryPaused && sync.error ? sync.error : null;
+  const clockIsOff =
+    sync.clockSkewMs !== null && Math.abs(sync.clockSkewMs) > CLOCK_SKEW_TOLERANCE_MS;
+
+  const states: Array<{ id: QueueFilter; label: string; count: number; color: ColorValue }> = [
+    {
+      id: "failed",
+      label: t("scannerQueueRejected"),
+      count: health.attention,
+      color: colors.destructiveText,
+    },
+    {
+      id: "pending",
+      label: t("scannerQueueWaiting"),
+      count: health.saved,
+      color: colors.warningText,
+    },
+    {
+      id: "acknowledged",
+      label: t("scannerQueueConfirmed"),
+      count: health.confirmed,
+      color: colors.successText,
+    },
+  ];
 
   return (
     <ScrollView
@@ -159,27 +180,19 @@ export default function SyncQueueScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         ...listColumn,
-        gap: 22,
-        paddingTop: 16,
+        gap: space.xl,
+        paddingTop: space.lg,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
       refreshControl={
         <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
       }
     >
-      <Text
-        style={{
-          ...type.subhead,
-          color: colors.secondaryLabel,
-          lineHeight: 21,
-          paddingHorizontal: 4,
-        }}
-      >
-        {t("scannerSyncQueueDescription")}
-      </Text>
-
-      {labelsError ? (
-        <RequestFeedback error={labelsError} onRetry={() => void onRefresh()} />
+      {clockIsOff ? <ClockSkewBanner /> : null}
+      {sync.localError ? (
+        <RequestFeedback error={sync.localError} message={t("scannerStorageFailed")} />
+      ) : labelsError ? (
+        <RequestFeedback error={labelsError} onRetry={() => void loadLabels()} />
       ) : null}
       {syncError ? (
         <RequestFeedback
@@ -190,39 +203,28 @@ export default function SyncQueueScreen() {
       ) : null}
       {syncError && !syncError.conflict ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
 
-      <Section title={t("scannerReconciliationTitle")}>
+      <Section>
+        {sync.queue.length > 0 ? (
+          <>
+            <QueueFigures states={states} />
+            <Separator />
+          </>
+        ) : null}
         <InfoRow
-          icon="arrow.down.circle"
-          label={t("scannerQueueWaiting")}
-          value={String(health.waiting)}
-          valueStyle={{
-            color: health.waiting > 0 ? colors.warning : colors.secondaryLabel,
-            ...numberStyle,
-          }}
-        />
-        <Separator inset={ROW_ICON_INSET} />
-        <InfoRow
-          icon="exclamationmark.triangle"
-          label={t("scannerQueueNeedsAttention")}
-          value={String(health.errors)}
-          valueStyle={{
-            color: health.errors > 0 ? colors.destructive : colors.secondaryLabel,
-            ...numberStyle,
-          }}
-        />
-        <Separator inset={ROW_ICON_INSET} />
-        <InfoRow
-          icon="checkmark.circle"
-          label={t("scannerQueueConfirmed")}
-          value={String(health.confirmed)}
-          valueStyle={{ color: colors.success, ...numberStyle }}
-        />
-        <Separator inset={ROW_ICON_INSET} />
-        <InfoRow
-          icon="clock"
           label={t("scannerQueueLastSync")}
-          value={formatDateTime(sync.lastSync, t("scannerNeverSynced"))}
+          value={sync.lastSync ? formatDateTime(sync.lastSync, language) : t("scannerNeverSynced")}
         />
+        <Separator />
+        <PressableFeedback
+          feedback="row"
+          accessibilityLabel={t("scanLogTitle")}
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({ pathname: SCAN_LOG_ROUTES.scanner, params: { from: "scanner" } })
+          }
+        >
+          <InfoRow label={t("scanLogTitle")} value="" accessoryIcon="chevron.right" />
+        </PressableFeedback>
         <Separator />
         <ActionButton
           icon="arrow.triangle.2.circlepath"
@@ -230,113 +232,97 @@ export default function SyncQueueScreen() {
           busy={sync.syncing}
           onPress={() => void sync.sync()}
         />
-        {failedCount > 0 ? (
-          <ActionButton
-            icon="arrow.clockwise"
-            label={t("scannerRetryFailed")}
-            busy={sync.syncing}
-            onPress={() => void sync.retryFailed()}
-          />
+        {health.attention > 1 ? (
+          <>
+            <Separator />
+            <ActionButton
+              icon="arrow.clockwise"
+              label={t("scannerRetryFailed")}
+              disabled={sync.syncing}
+              onPress={() => void sync.retryFailed()}
+            />
+          </>
         ) : null}
       </Section>
 
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-        }}
-      >
-        <Text
-          accessibilityRole="header"
-          style={{
-            ...type.footnote,
-            color: colors.secondaryLabel,
-
-            fontWeight: "600",
-            paddingHorizontal: 16,
-          }}
-        >
-          {t("scannerCurrentQueue")}
-        </Text>
-        <FilterMenu
-          accessibilityLabel={t("scannerQueueFilter")}
-          active={filters.length > 0}
-          items={[
-            { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
-            {
-              id: "errors",
-              label: t("scannerQueueFilterErrors"),
-              selected: filters.includes("errors"),
-              icon: "exclamationmark.triangle",
-            },
-            {
-              id: "waiting",
-              label: t("scannerQueueFilterWaiting"),
-              selected: filters.includes("waiting"),
-              icon: "clock",
-            },
-            {
-              id: "confirmed",
-              label: t("scannerQueueFilterConfirmed"),
-              selected: filters.includes("confirmed"),
-              icon: "checkmark.circle",
-            },
-          ]}
-          onSelect={(id) => {
-            if (id === "all") setFilters([]);
-            else if (id === "errors" || id === "waiting" || id === "confirmed")
-              setFilters((current) =>
-                current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-              );
-          }}
-        />
-      </View>
-
-      {queue.length === 0 && !syncError && !labelsError ? (
-        <Section>
-          {sync.queue.length > 0 && !onlyErrors ? (
-            <NoResultsState inline onClear={() => setFilters([])} />
-          ) : (
-            <EmptyState
-              icon={onlyErrors ? "checkmark.circle" : "arrow.triangle.2.circlepath"}
-              title={onlyErrors ? t("scannerNoSyncErrors") : t("scannerNoQueue")}
-              description={onlyErrors ? undefined : t("scannerNoQueueDescription")}
+      {sync.queue.length > 0 ? (
+        <View style={{ gap: space.sm }}>
+          <View
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: space.lg,
+              justifyContent: "space-between",
+              paddingLeft: space.lg,
+            }}
+          >
+            <Text
+              accessibilityRole="header"
+              style={{ ...type.headline, color: colors.secondaryLabel, flexShrink: 1 }}
+            >
+              {t("scannerCurrentQueue")}
+            </Text>
+            <FilterMenu
+              accessibilityLabel={t("scannerQueueFilter")}
+              active={filters.length > 0}
+              items={[
+                { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
+                ...states.map(({ id, label }) => ({
+                  id,
+                  label,
+                  icon: STATE_SYMBOL[id],
+                  selected: filters.includes(id),
+                })),
+              ]}
+              onSelect={(id) => {
+                const state = states.find((item) => item.id === id)?.id;
+                setFilters((current) => {
+                  if (!state) return [];
+                  return current.includes(state)
+                    ? current.filter((item) => item !== state)
+                    : [...current, state];
+                });
+              }}
             />
+          </View>
+          {queue.length === 0 ? (
+            <Section>
+              <NoResultsState inline onClear={() => setFilters([])} />
+            </Section>
+          ) : (
+            <Section>
+              {queue.map((scan, index) => (
+                <View key={scan.id}>
+                  {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
+                  <QueueRow
+                    activities={activities}
+                    activitiesById={activitiesById}
+                    people={people}
+                    peopleIndex={peopleIndex}
+                    scan={scan}
+                    onDiscard={discard}
+                    onRetry={sync.retryOne}
+                  />
+                </View>
+              ))}
+            </Section>
           )}
-        </Section>
+        </View>
       ) : (
-        <Section>
-          {queue.map((scan, index) => (
-            <View key={scan.id}>
-              {index > 0 ? <Separator inset={16} /> : null}
-              <QueueRow
-                activities={activities}
-                activitiesById={activitiesById}
-                canManage={canManage}
-                people={people}
-                peopleIndex={peopleIndex}
-                scan={scan}
-                onDiscard={discard}
-                onRetry={sync.retryOne}
-              />
-            </View>
-          ))}
-        </Section>
+        <EmptyState
+          icon="arrow.triangle.2.circlepath"
+          art="inbox"
+          fill={errors.length === 0}
+          title={t("scannerNoQueue")}
+          description={t("scannerNoQueueDescription")}
+        />
       )}
 
-      <Section title={t("scannerErrorHistoryTitle")} footer={t("scannerErrorHistoryFooter")}>
-        {sync.errorHistory.length === 0 ? (
-          <Text
-            style={{ ...type.compact, color: colors.secondaryLabel, lineHeight: 19, padding: 16 }}
-          >
-            {t("scannerNoErrorHistory")}
-          </Text>
-        ) : (
-          sync.errorHistory.map((entry, index) => (
+      {errors.length > 0 ? (
+        <Section title={t("scannerErrorHistoryTitle")} footer={t("scannerErrorHistoryFooter")}>
+          {errors.map((entry, index) => (
             <View key={entry.id}>
-              {index > 0 ? <Separator inset={16} /> : null}
+              {index > 0 ? <Separator inset={16 + ROW_TEXT_INSET} /> : null}
               <ErrorHistoryRow
                 activitiesById={activitiesById}
                 entry={entry}
@@ -344,31 +330,55 @@ export default function SyncQueueScreen() {
                 scan={queueById.get(entry.scanId)}
               />
             </View>
-          ))
-        )}
-      </Section>
+          ))}
+        </Section>
+      ) : null}
     </ScrollView>
   );
 }
 
-const numberStyle: TextStyle = { fontVariant: ["tabular-nums"], fontWeight: "700" };
+const STATE_SYMBOL = {
+  failed: "exclamationmark.triangle",
+  pending: "internaldrive",
+  acknowledged: "checkmark.circle",
+} as const satisfies Record<QueueFilter, string>;
 
-function queueHealth(queue: PendingScan[]) {
-  return queue.reduce(
-    (health, scan) => {
-      if (scan.status === "failed") {
-        health.errors += 1;
-      } else if (scan.status === "pending") {
-        health.waiting += 1;
-        if (scan.lastError) health.errors += 1;
-      } else {
-        health.confirmed += 1;
-      }
-      return health;
-    },
-    { waiting: 0, errors: 0, confirmed: 0 },
+/** How many scans are in each state, side by side; one per line at accessibility text sizes. */
+function QueueFigures({
+  states,
+}: {
+  states: Array<{ id: string; label: string; count: number; color: ColorValue }>;
+}) {
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  return (
+    <View
+      style={{
+        flexDirection: stacked ? "column" : "row",
+        gap: space.md,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.md,
+      }}
+    >
+      {states.map(({ id, label, count, color }) => (
+        <View
+          key={id}
+          accessible
+          accessibilityLabel={`${label}, ${count}`}
+          style={{ flex: stacked ? undefined : 1, gap: 2 }}
+        >
+          <Text style={{ ...FIGURE, color: count > 0 ? color : colors.secondaryLabel }}>
+            {count}
+          </Text>
+          <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
+            {label}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
+
+const FIGURE: TextStyle = { ...type.title, fontVariant: ["tabular-nums"], fontWeight: "700" };
 
 const QueueRow = memo(function QueueRow({
   scan,
@@ -376,7 +386,6 @@ const QueueRow = memo(function QueueRow({
   peopleIndex,
   activities,
   activitiesById,
-  canManage,
   onRetry,
   onDiscard,
 }: {
@@ -385,83 +394,73 @@ const QueueRow = memo(function QueueRow({
   peopleIndex: PeopleLookup;
   activities: ScannerActivity[];
   activitiesById: Map<number, ScannerActivity>;
-  canManage: boolean;
   onRetry: (id: string) => void;
   onDiscard: (id: string) => void;
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const { t } = useLocale();
+  const { language, t } = useLocale();
+  const failed = scan.status === "failed";
+  const state = queueState(scan, t);
+  const operation = scannerOperationLabel(scan, t);
   const subject = subjectLabel(scan, peopleIndex);
-  const status = queueStatus(scan, t);
+  const title = subject ?? operation;
+  const detail = [subject && operation, detailLabel(scan, activitiesById, t)]
+    .filter(Boolean)
+    .join(", ");
+  const time = formatDateTime(scan.createdAt, language);
   return (
-    <View style={{ gap: 8, padding: 16 }}>
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
-        <SymbolView name={status.icon} tintColor={status.color} size={19} accessible={false} />
-        <TitleLine
-          align="flex-start"
-          gap={10}
-          style={{ flex: 1 }}
-          trailing={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
-        >
-          <View style={{ gap: 2 }}>
+    <View style={{ gap: space.md, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <View
+        accessible
+        accessibilityLabel={[title, detail, state.label, time].join(", ")}
+        style={{ flexDirection: "row", gap: 10 }}
+      >
+        <SymbolView name={state.icon} tintColor={state.color} size={19} accessible={false} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <TitleLine
+            align="baseline"
+            trailing={<Text style={{ ...TIME, color: colors.secondaryLabel }}>{time}</Text>}
+          >
             <Text
               numberOfLines={accessibilityText ? undefined : 1}
-              style={{ ...type.subhead, color: colors.label, fontWeight: "700" }}
+              style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
             >
-              {subject ?? scannerOperationLabel(scan, t)}
+              {title}
             </Text>
-            <Text
-              numberOfLines={2}
-              style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
-            >
-              {scannerOperationLabel(scan, t)}, {detailLabel(scan, activitiesById, t)}
+          </TitleLine>
+          <Text style={{ ...type.compact, color: colors.secondaryLabel }}>{detail}</Text>
+          {scan.status === "acknowledged" ? null : (
+            <Text style={{ ...type.footnote, color: state.color, lineHeight: 18 }}>
+              {state.label}
             </Text>
-          </View>
-        </TitleLine>
-      </View>
-      <Text style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 29 }}>
-        {formatDateTime(scan.createdAt, "")}
-        {scan.attempts > 0
-          ? `, ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
-          : ""}
-      </Text>
-      {scan.lastError ? (
-        <Text
-          accessibilityRole="alert"
-          selectable
-          style={{ ...type.footnote, color: colors.destructive, lineHeight: 18, paddingLeft: 29 }}
-        >
-          {scan.status === "failed"
-            ? scanFailureText(scan.lastError, t)
-            : t("scannerOfflineWaiting")}
-        </Text>
-      ) : null}
-      {scan.status === "failed" || scan.lastError ? (
-        <View style={{ gap: 6, marginTop: 4, paddingLeft: 29 }}>
-          <Text style={{ ...type.caption, color: colors.secondaryLabel, fontWeight: "700" }}>
-            {t("scannerReconciliationDetails")}
-          </Text>
-          <ManualLogDetails activities={activities} people={people} scan={scan} showHint={false} />
+          )}
         </View>
-      ) : null}
-      {scan.status === "failed" && canManage ? (
-        <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end", paddingLeft: 29 }}>
-          <CompactAction
-            icon="arrow.clockwise"
-            label={t("retry")}
-            onPress={() => onRetry(scan.id)}
-          />
-          <CompactAction
-            destructive
-            icon="trash"
-            label={t("scannerDiscardScan")}
-            onPress={() => onDiscard(scan.id)}
-          />
+      </View>
+      {failed ? (
+        <View style={{ gap: space.md, paddingLeft: ROW_TEXT_INSET }}>
+          <ManualLogDetails activities={activities} people={people} scan={scan} />
+          <View style={{ flexDirection: accessibilityText ? "column" : "row", gap: space.sm }}>
+            <ActionButton
+              variant="outlined"
+              label={t("retry")}
+              onPress={() => onRetry(scan.id)}
+              style={accessibilityText ? undefined : { flex: 1 }}
+            />
+            <ActionButton
+              variant="outlined"
+              destructive
+              label={t("scannerDiscardScan")}
+              onPress={() => onDiscard(scan.id)}
+              style={accessibilityText ? undefined : { flex: 1 }}
+            />
+          </View>
         </View>
       ) : null}
     </View>
   );
 });
+
+const TIME: TextStyle = { ...type.caption, fontVariant: ["tabular-nums"] };
 
 const ErrorHistoryRow = memo(function ErrorHistoryRow({
   entry,
@@ -474,143 +473,100 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
   peopleIndex: PeopleLookup;
   activitiesById: Map<number, ScannerActivity>;
 }) {
-  const { t } = useLocale();
+  const { language, t } = useLocale();
+  const rejected = entry.type === "rejected";
   const context = scan
     ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)}, ${detailLabel(scan, activitiesById, t)}`
-    : null;
+    : scannerOperationLabel(entry, t);
   return (
-    <View style={{ gap: 5, padding: 16 }}>
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-        <SymbolView
-          accessible={false}
-          name={entry.type === "rejected" ? "xmark.circle" : "arrow.clockwise"}
-          size={17}
-          tintColor={entry.type === "rejected" ? colors.destructive : colors.warning}
-        />
+    <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <SymbolView
+        accessible={false}
+        name={rejected ? "xmark.circle.fill" : "arrow.clockwise"}
+        size={19}
+        tintColor={rejected ? colors.destructiveText : colors.warningText}
+      />
+      <View style={{ flex: 1, gap: 2 }}>
         <TitleLine
-          style={{ flex: 1 }}
+          align="baseline"
           trailing={
-            <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
-              {formatDateTime(entry.occurredAt, "")}
+            <Text style={{ ...TIME, color: colors.secondaryLabel }}>
+              {formatDateTime(entry.occurredAt, language)}
             </Text>
           }
         >
-          <Text style={{ ...type.compact, color: colors.label, fontWeight: "700" }}>
-            {t(entry.type === "rejected" ? "scannerErrorRejected" : "scannerErrorRetryable")}
+          <Text style={{ ...type.callout, color: colors.label, fontWeight: "700" }}>
+            {t(rejected ? "scannerErrorRejected" : "scannerErrorRetryable")}
           </Text>
         </TitleLine>
-      </View>
-      <Text
-        selectable
-        style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18, paddingLeft: 25 }}
-      >
-        {scanFailureText(entry.message, t)}
-      </Text>
-      {context ? (
-        <Text
-          style={{ ...type.caption, color: colors.secondaryLabel, lineHeight: 17, paddingLeft: 25 }}
-        >
+        <Text selectable style={{ ...type.compact, color: colors.secondaryLabel }}>
+          {scanFailureText(entry.message, t)}
+        </Text>
+        <Text selectable style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
           {context}
         </Text>
-      ) : null}
-      <Text style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 25 }}>
-        {t("scannerErrorScanId", { id: entry.scanId })}
-      </Text>
+      </View>
     </View>
   );
 });
 
-function CompactAction({
-  label,
-  icon,
-  onPress,
-  destructive = false,
-}: {
-  label: string;
-  icon: "arrow.clockwise" | "trash";
-  onPress: () => void;
-  destructive?: boolean;
-}) {
+function ClockSkewBanner() {
+  const { t } = useLocale();
   return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={() => {
-        void haptic("light");
-        onPress();
-      }}
-      hitSlop={{ top: 2, bottom: 2 }}
+    <View
+      accessibilityRole="alert"
       style={{
-        alignItems: "center",
-        borderColor: destructive ? colors.destructive : colors.separator,
+        alignItems: "flex-start",
+        backgroundColor: colors.warningSurface,
         borderCurve: "continuous",
-        borderRadius: radius.chip,
-        borderWidth: 1,
+        borderRadius: radius.container,
         flexDirection: "row",
-        gap: 5,
-        minHeight: 40,
-        paddingHorizontal: 12,
+        gap: 10,
+        padding: space.lg,
       }}
     >
       <SymbolView
-        name={icon}
-        tintColor={destructive ? colors.destructive : colors.accent}
-        size={14}
+        name="clock.badge.exclamationmark.fill"
+        tintColor={colors.warningText}
+        size={20}
         accessible={false}
       />
-      <Text
-        style={{
-          ...type.footnote,
-          color: destructive ? colors.destructive : colors.accent,
-
-          fontWeight: "600",
-        }}
-      >
-        {label}
-      </Text>
-    </PressableFeedback>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ ...type.subhead, color: colors.label, fontWeight: "700" }}>
+          {t("clockSkewTitle")}
+        </Text>
+        <Text style={{ ...type.footnote, color: colors.label, lineHeight: 18 }}>
+          {t("clockSkewBody")}
+        </Text>
+      </View>
+    </View>
   );
 }
 
-function queueStatus(scan: PendingScan, t: ReturnType<typeof useLocale>["t"]) {
+function queueState(scan: PendingScan, t: ReturnType<typeof useLocale>["t"]) {
   if (scan.status === "failed") {
     return {
-      color: colors.destructive,
+      color: colors.destructiveText,
       icon: "exclamationmark.triangle.fill" as const,
-      label: t("scannerStateAttention"),
-      tone: "destructive" as const,
-    };
-  }
-  if (scan.status === "pending" && scan.lastError) {
-    return {
-      color: colors.warning,
-      icon: "arrow.clockwise" as const,
-      label: t("scannerStateRetrying"),
-      tone: "warning" as const,
+      label: scan.lastError ? scanFailureText(scan.lastError, t) : t("scannerStateAttention"),
     };
   }
   if (scan.status === "pending") {
     return {
-      color: colors.warning,
-      icon: "internaldrive.fill" as const,
-      label: t("scannerStateSaved"),
-      tone: "warning" as const,
+      color: colors.warningText,
+      icon: scan.lastError ? ("arrow.clockwise" as const) : ("internaldrive.fill" as const),
+      label: scan.lastError ? t("scannerOfflineWaiting") : t("scannerStateSaved"),
     };
   }
   return {
-    color: colors.success,
+    color: colors.successText,
     icon: "checkmark.circle.fill" as const,
     label: t("scannerStateConfirmed"),
-    tone: "success" as const,
   };
 }
 
-function formatDateTime(iso: string | null, fallback: string): string {
-  if (!iso) return fallback;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return fallback;
-  return formatDeviceClock(date, undefined, {
+function formatDateTime(iso: string, language: string): string {
+  return formatDeviceClock(iso, language, {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",

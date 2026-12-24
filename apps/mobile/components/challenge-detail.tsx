@@ -3,9 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
-import { SheetModal } from "@/components/app-sheet";
 import { Logo } from "@/components/company-logo";
 import { ExpandableText } from "@/components/expandable-text";
 import { FloatingBackButton } from "@/components/floating-back-button";
@@ -16,7 +14,6 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { FloatingGlassButton } from "@/components/native-ui";
 import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
 import { PageRow, PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -63,21 +60,15 @@ function useChallenge(id: number) {
 }
 
 /** H45. The gallery answers 403 to anyone it isn't open to (H18). */
-export function ChallengeDetailBody({
+function ChallengeDetailBody({
   challenge,
-  showTitle = false,
-  titleColor,
-  showCompany = false,
   onOpenProjects,
 }: {
   challenge: ChallengeDetail;
-  showTitle?: boolean;
-  titleColor?: string;
-  showCompany?: boolean;
-  onOpenProjects?: () => void;
+  onOpenProjects: () => void;
 }) {
   const { t } = useLocale();
-  const dark = useColorScheme() === "dark";
+  const _dark = useColorScheme() === "dark";
   const [hasProjects, setHasProjects] = useState(false);
   const readHasProjects = useCallback(async () => {
     try {
@@ -90,7 +81,7 @@ export function ChallengeDetailBody({
       throw cause;
     }
   }, [challenge.id]);
-  const projectsRead = useRead(onOpenProjects ? readHasProjects : null, setHasProjects);
+  const projectsRead = useRead(readHasProjects, setHasProjects);
   const company = challenge.company;
   // The company's page opens on its logo and name (H44, #935), from memory only.
   useEffect(() => {
@@ -98,28 +89,6 @@ export function ChallengeDetailBody({
   }, [company]);
   return (
     <>
-      {showTitle ? (
-        <Text
-          accessibilityRole="header"
-          dynamicTypeRamp="title1"
-          style={{
-            color: titleColor ?? colors.label,
-            fontSize: type.title.fontSize,
-            fontWeight: "700",
-          }}
-        >
-          {challenge.title}
-        </Text>
-      ) : null}
-      {showCompany && company ? (
-        <PageRow
-          href={`/companies/${company.id}`}
-          role="link"
-          title={company.name}
-          subtitle={company.website?.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-          leading={<Logo profile={company} dark={dark} muted={false} size={MIN_TARGET} />}
-        />
-      ) : null}
       {challenge.description ? <ExpandableText text={challenge.description} /> : null}
       {challenge.criteria ? (
         <PageSection title={t("challengeCriteria")}>
@@ -147,7 +116,7 @@ export function ChallengeDetailBody({
       {projectsRead.error ? (
         <RequestFeedback error={projectsRead.error} onRetry={projectsRead.retry} />
       ) : null}
-      {onOpenProjects && hasProjects ? (
+      {hasProjects ? (
         <PageSection title={t("challengeProjects")}>
           <PageRow title={t("challengeOpenGallery")} onPress={onOpenProjects} />
         </PageSection>
@@ -341,53 +310,5 @@ export function ChallengeDetailScreen() {
       {content}
       {android ? <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/queue")} /> : null}
     </View>
-  );
-}
-
-export function ChallengeSheet({
-  challengeId,
-  onClose,
-}: {
-  challengeId: number;
-  onClose: () => void;
-}) {
-  const { t } = useLocale();
-  const readable = useParticipantLayout("form");
-  const { challenge, error, load } = useChallenge(challengeId);
-  return (
-    <SheetModal visible animationType="slide" onRequestClose={onClose}>
-      <AdaptiveFrame>
-        {error && !challenge ? (
-          <View style={{ paddingTop: 76 }}>
-            <RequestFeedback error={error} onRetry={() => void load()} />
-          </View>
-        ) : challenge === undefined ? (
-          <RequestFeedback loading />
-        ) : challenge === null ? (
-          <ScreenState icon="trophy" title={t("challengeNotFound")} />
-        ) : (
-          <ScrollView
-            alwaysBounceVertical
-            contentContainerStyle={{
-              gap: 24,
-              paddingVertical: 16,
-              ...readable.content,
-              paddingBottom: 32,
-              paddingTop: 76,
-            }}
-          >
-            {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-            <ChallengeDetailBody challenge={challenge} showTitle showCompany />
-          </ScrollView>
-        )}
-        <FloatingGlassButton
-          top={16}
-          side="right"
-          icon="xmark"
-          accessibilityLabel={t("close")}
-          onPress={onClose}
-        />
-      </AdaptiveFrame>
-    </SheetModal>
   );
 }

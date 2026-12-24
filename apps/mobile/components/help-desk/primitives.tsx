@@ -12,15 +12,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
-import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { InkTextInput } from "@/components/ink-text-input";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
@@ -35,7 +33,7 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
-import { colors, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import {
   HelpBackdrop,
@@ -363,75 +361,6 @@ export function HelpPage({
         ) : null}
       </View>
     </HelpScrollContext.Provider>
-  );
-}
-
-export function HelpText({
-  children,
-  secondary = false,
-}: {
-  children: ReactNode;
-  secondary?: boolean;
-}) {
-  return (
-    <Text
-      selectable
-      style={{
-        ...type.subhead,
-        color: secondary ? colors.secondaryLabel : colors.label,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
-
-export function HelpInput({
-  label,
-  value,
-  onChange,
-  maxLength,
-  multiline = false,
-  disabled = false,
-  autoFocus = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxLength: number;
-  multiline?: boolean;
-  disabled?: boolean;
-  autoFocus?: boolean;
-}) {
-  const ink = useInk();
-  return (
-    <View
-      style={{
-        justifyContent: multiline ? "flex-start" : "center",
-        minHeight: multiline ? 120 : 56,
-        paddingHorizontal: space.lg,
-        paddingVertical: multiline ? space.md : 0,
-      }}
-    >
-      <InkTextInput
-        accessibilityLabel={label}
-        autoFocus={autoFocus}
-        editable={!disabled}
-        maxLength={maxLength}
-        multiline={multiline}
-        onChangeText={onChange}
-        placeholder={label}
-        style={{
-          ...type.body,
-          color: ink.label,
-          minHeight: 44,
-          padding: 0,
-          textAlignVertical: multiline ? "top" : "center",
-        }}
-        value={value}
-      />
-    </View>
   );
 }
 

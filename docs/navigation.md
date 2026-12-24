@@ -448,7 +448,7 @@ Section classification covers the whole Others stack: `queue`, `diary` and
 `operations` own their route (plus `others/team/*`, opened from queue
 operations), and every other `others/*` page (Wallet, RSVPs, notification settings,
 reminders, announcements, Storage, Statistics, Company tags, Legal, Delete
-account, scan log, sync queue, people and person details) is an Account
+account, scan log, people and person details) is an Account
 subpage. The Others circle therefore stays on Account — and navigating
 programmatically to `/(tabs)/others/account` selects it — for as long as the
 user is anywhere inside Account.

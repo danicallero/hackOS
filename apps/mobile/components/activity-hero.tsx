@@ -6,6 +6,7 @@ import {
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
@@ -124,9 +125,17 @@ export function ActivityBackdrop({
   );
 }
 
-export function activityTint(type: string | null, opacity: number) {
+/**
+ * What a sheet lays under white text. Only Liquid Glass shows the page through it: on the plain
+ * sheet of Android and iOS before 26 a translucent tint would let a light page through (H55).
+ */
+export function sheetTint(rgb: string) {
+  return `rgba(${holdWhiteText(rgb)}, ${isRealLiquidGlassAvailable() ? 0.6 : 1})`;
+}
+
+export function activityTint(type: string | null) {
   const [a] = meshFor(type);
-  return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
+  return sheetTint(mix(a, 0, 0.3).slice(4, -1));
 }
 
 export function activityColors(type: string | null): [string, string] {

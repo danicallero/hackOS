@@ -70,7 +70,7 @@ export function NewProjectModal({
       onClose={onClose}
       onSave={() => void create()}
       pending={!valid}
-      sheetTint={activityTint(AMBIENT_KIND, process.env.EXPO_OS === "ios" ? 0.6 : 1)}
+      sheetTint={activityTint(AMBIENT_KIND)}
       title={t("projectNewTitle")}
     >
       <GlassSection>
