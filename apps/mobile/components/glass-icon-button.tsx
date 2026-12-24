@@ -5,12 +5,14 @@ import { useInk } from "@/components/form-ink";
 import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { PressableFeedback, type PressableFeedbackProps } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { colors, MIN_TARGET, radius } from "@/theme";
+import { colors, MIN_TARGET, pressed, radius } from "@/theme";
 
 /** The one over the camera, reached with the thumb while the phone is held up. */
 export const CAMERA_CONTROL_SIZE = 60;
 const ICON_SIZE = 19;
 const CAMERA_ICON_SIZE = 23;
+/** Half of the 8 pt between two circles: a finger on the edge still presses the button. */
+const EDGE_SLOP = 4;
 
 /** The circle alone, for a menu's trigger: the menu owns the press (#935). */
 export function GlassCircle({
@@ -57,54 +59,86 @@ export interface IconButtonProps {
 }
 
 /** The symbol alone, for a button inside a surface that is already there. */
-export function IconButton({
-  icon,
-  children,
+export function IconButton(button: IconButtonProps) {
+  const { tint } = useTint(button.tintColor);
+  return (
+    <CirclePress {...button} pressTint={tint}>
+      <ButtonSymbol {...button} tintColor={tint} />
+    </CirclePress>
+  );
+}
+
+function useTint(tintColor?: ColorValue) {
+  const ink = useInk();
+  return { ink, tint: tintColor ?? ink.label };
+}
+
+/** The press belongs to the whole circle, so the surface is drawn inside it and never around it. */
+function CirclePress({
+  accessibilityLabel,
   accessibilityRole = "button",
   accessibilityState,
-  tintColor,
   size = MIN_TARGET,
-  iconSize = size > MIN_TARGET ? CAMERA_ICON_SIZE : ICON_SIZE,
   busy = false,
   disabled = false,
+  testID,
   onPress,
-  ...rest
-}: IconButtonProps) {
-  const ink = useInk();
-  const tint = tintColor ?? ink.label;
+  pressTint,
+  style,
+  children,
+}: IconButtonProps & { pressTint: ColorValue; style?: StyleProp<ViewStyle> }) {
   return (
     <PressableFeedback
-      {...rest}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
       accessibilityState={{ ...accessibilityState, busy }}
       disabled={disabled || busy}
-      feedback="opacity"
+      feedback="circle"
       focusRadius={radius.full}
       haptic="light"
+      hitSlop={EDGE_SLOP}
       onPress={onPress}
-      style={{
-        alignItems: "center",
-        borderRadius: radius.full,
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
+      pressTint={pressTint}
+      testID={testID}
+      style={[
+        {
+          alignItems: "center",
+          borderRadius: radius.full,
+          height: size,
+          justifyContent: "center",
+          width: size,
+        },
+        style,
+      ]}
     >
-      {busy ? (
-        <AppActivityIndicator color={tint} size="small" />
-      ) : (
-        (children ??
+      {children}
+    </PressableFeedback>
+  );
+}
+
+function ButtonSymbol({
+  icon,
+  children,
+  size = MIN_TARGET,
+  iconSize = size > MIN_TARGET ? CAMERA_ICON_SIZE : ICON_SIZE,
+  busy,
+  disabled,
+  tintColor,
+}: IconButtonProps) {
+  if (busy) return <AppActivityIndicator color={tintColor} size="small" />;
+  return (
+    <View testID="button-symbol" style={disabled ? { opacity: pressed.disabledOpacity } : null}>
+      {children ??
         (icon ? (
           <SymbolView
             accessible={false}
             name={icon}
             size={iconSize}
-            tintColor={tint}
+            tintColor={tintColor}
             weight="semibold"
           />
-        ) : null))
-      )}
-    </PressableFeedback>
+        ) : null)}
+    </View>
   );
 }
 
@@ -126,36 +160,35 @@ export function GlassIconButton({
   colorScheme?: GlassViewProps["colorScheme"];
   style?: StyleProp<ViewStyle>;
 }) {
-  const ink = useInk();
-  const active = prominent && !button.disabled;
+  const { ink, tint: ownTint } = useTint(
+    tintColor ?? (colorScheme === "dark" ? colors.onBackdrop : undefined),
+  );
   const onWash = Boolean(ink.scheme);
-  const fill = onWash ? colors.onBackdrop : colors.primaryAction;
-  const tint = active
-    ? onWash
-      ? colors.onBackdropInverse
-      : colors.primaryActionText
-    : (tintColor ?? (colorScheme === "dark" ? colors.onBackdrop : undefined));
+  const active = prominent && !button.disabled;
+  const activeTint = onWash ? colors.onBackdropInverse : colors.primaryActionText;
+  const tint = active ? activeTint : ownTint;
+  const symbol = <ButtonSymbol {...button} tintColor={tint} />;
   if (flat) {
     return (
-      <View
-        style={[
-          { backgroundColor: onWash ? ink.card : colors.quietAction, borderRadius: radius.full },
-          style,
-        ]}
+      <CirclePress
+        {...button}
+        pressTint={tint}
+        style={[{ backgroundColor: onWash ? ink.card : colors.quietAction }, style]}
       >
-        <IconButton {...button} tintColor={tint} />
-      </View>
+        {symbol}
+      </CirclePress>
     );
   }
   return (
-    <GlassCircle
-      colorScheme={colorScheme}
-      isInteractive={!button.disabled && !button.busy}
-      size={button.size}
-      style={style}
-      tintColor={active ? fill : undefined}
-    >
-      <IconButton {...button} tintColor={tint} />
-    </GlassCircle>
+    <CirclePress {...button} pressTint={tint} style={style}>
+      <GlassCircle
+        colorScheme={colorScheme}
+        isInteractive={!button.disabled && !button.busy}
+        size={button.size}
+        tintColor={active ? (onWash ? colors.onBackdrop : colors.primaryAction) : undefined}
+      >
+        {symbol}
+      </GlassCircle>
+    </CirclePress>
   );
 }

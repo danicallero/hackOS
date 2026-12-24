@@ -1,12 +1,18 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { cloneElement } from "react";
 import { StyleSheet } from "react-native";
 import { FormCard } from "@/components/form-card";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
-import { GlassIconButton } from "@/components/glass-icon-button";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { FloatingGlassButton, LegacyBackButton } from "@/components/native-ui";
 import { colors, MIN_TARGET, pressed } from "@/theme";
 import { renderMobile } from "./render";
 
+const noop = () => {};
+jest.mock("react-native-reanimated", () => ({
+  ...jest.requireActual("react-native-reanimated/mock"),
+  ...require("./reanimated-mock").reanimatedMock(),
+}));
 const mockSymbol = jest.fn();
 jest.mock("@/components/symbol", () => ({
   SymbolView: (props: object) => {
@@ -70,7 +76,7 @@ describe("GlassIconButton (H55)", () => {
       />,
     );
     expect(glass().tintColor).toBeUndefined();
-    expect(StyleSheet.flatten(screen.getByRole("button").props.style).opacity).toBe(
+    expect(StyleSheet.flatten(screen.getByTestId("button-symbol").props.style).opacity).toBe(
       pressed.disabledOpacity,
     );
   });
@@ -91,6 +97,51 @@ describe("GlassIconButton (H55)", () => {
     );
     const tints = screen.getAllByTestId("glass").map((node) => node.props.tintColor);
     expect(tints).toEqual([undefined, colors.onBackdrop]);
+  });
+
+  it.each([
+    [
+      "on glass",
+      <GlassIconButton
+        key="a"
+        testID="button"
+        icon="plus"
+        accessibilityLabel="go"
+        onPress={noop}
+      />,
+    ],
+    [
+      "flat",
+      <GlassIconButton
+        key="b"
+        testID="button"
+        flat
+        icon="plus"
+        accessibilityLabel="go"
+        onPress={noop}
+      />,
+    ],
+    [
+      "bare",
+      <IconButton key="c" testID="button" icon="plus" accessibilityLabel="go" onPress={noop} />,
+    ],
+  ])("moves and lights the whole circle under the finger, %s", async (kind, element) => {
+    const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+    const { rerender } = await render(element);
+    if (kind === "on glass") {
+      expect(within(screen.getByTestId("button")).getByTestId("glass")).toBeTruthy();
+    }
+    expect(styleOf("button").transform).toEqual([{ scale: 1 }]);
+    expect(styleOf("press-highlight").opacity).toBe(0);
+
+    await fireEvent(screen.getByTestId("button"), "pressIn");
+    // The Reanimated mock reads its values when it renders.
+    await rerender(cloneElement(element, { iconSize: 20 }));
+
+    expect(styleOf("button").transform).toEqual([{ scale: pressed.circleScale }]);
+    expect(styleOf("press-highlight").opacity).toBe(pressed.circleHighlight);
+    // Glass disappears under a parent that fades.
+    expect(styleOf("button").opacity).toBeUndefined();
   });
 
   it("takes the ink and the scheme of the wash around it", async () => {

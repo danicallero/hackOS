@@ -1,5 +1,12 @@
 import { type ReactNode, useState } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import {
+  type ColorValue,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  StyleSheet,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -19,7 +26,7 @@ import {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** One vocabulary on iOS and Android; Android deliberately gets no Material ripple. */
-export type PressFeedback = "row" | "opacity" | "scale" | "none";
+export type PressFeedback = "row" | "opacity" | "scale" | "circle" | "none";
 
 type PointerHandlers = Pick<PressableProps, "onHoverIn" | "onHoverOut" | "onFocus" | "onBlur">;
 
@@ -56,6 +63,8 @@ export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> 
   feedback?: PressFeedback;
   haptic?: HapticIntent;
   focusRadius?: number;
+  /** `circle` only: the color of what is drawn on it, so the highlight shows on any surface. */
+  pressTint?: ColorValue;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 };
@@ -66,6 +75,7 @@ export function PressableFeedback({
   focusRadius = radius.control,
   focusable = true,
   disabled,
+  pressTint = colors.label,
   style,
   onPress,
   onPressIn,
@@ -119,8 +129,17 @@ export function PressableFeedback({
         transform: [{ scale: 1 - progress.value * (1 - pressedTokens.scale) }],
       };
     }
+    if (feedback === "circle") {
+      return { transform: [{ scale: 1 - progress.value * (1 - pressedTokens.circleScale) }] };
+    }
     return {};
   });
+  const highlight = useAnimatedStyle(() => ({
+    opacity: Math.max(
+      hover.value * pointerTokens.circleHighlight,
+      progress.value * pressedTokens.circleHighlight,
+    ),
+  }));
 
   const animate = (to: 0 | 1) => {
     progress.value = reduceMotion
@@ -130,7 +149,8 @@ export function PressableFeedback({
 
   const accessibilityState = { disabled: !!disabled, ...rest.accessibilityState };
   // A control at work keeps its full color: faded, it would read as unavailable.
-  const dimmed = disabled && !accessibilityState.busy;
+  // Glass disappears under a faded parent, so a circle fades its symbol instead.
+  const dimmed = disabled && !accessibilityState.busy && feedback !== "circle";
 
   if (feedback === "row" || feedback === "none") {
     return (
@@ -192,6 +212,17 @@ export function PressableFeedback({
       style={[style, ring, dimmed ? { opacity: pressedTokens.disabledOpacity } : animated]}
     >
       {children}
+      {feedback === "circle" ? (
+        <Animated.View
+          pointerEvents="none"
+          testID="press-highlight"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: pressTint, borderRadius: radius.full },
+            highlight,
+          ]}
+        />
+      ) : null}
     </AnimatedPressable>
   );
 }
