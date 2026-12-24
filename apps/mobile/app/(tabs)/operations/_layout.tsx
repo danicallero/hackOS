@@ -5,6 +5,7 @@ import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { canOperateQueues } from "@/lib/tabs";
+import { headerSearchOptions } from "@/lib/use-header-search";
 
 export default function OperationsLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
@@ -21,13 +22,7 @@ export default function OperationsLayout() {
           headerTransparent: Platform.OS === "ios",
           headerShadowVisible: false,
           title: t("tabQueueOperations"),
-          headerSearchBarOptions: {
-            placeholder: t("queueOpsSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-          },
+          headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder")),
         }}
       />
     </Stack>

@@ -9,52 +9,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, ScrollView, TextInput } from "react-native";
+import { Keyboard, Platform, ScrollView } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
+import { SearchField } from "@/components/search-field";
 import { useLocale } from "@/lib/i18n";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { sheetSearchOptions } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-/** R025: one search field, never both this and the native header one. */
-export function SearchField({
-  placeholder,
-  autoFocus,
-  value,
-  onChange,
-}: {
-  placeholder: string;
-  autoFocus?: boolean;
-  value?: string;
-  onChange: (text: string) => void;
-}) {
-  return (
-    <TextInput
-      accessibilityLabel={placeholder}
-      autoFocus={autoFocus}
-      autoCapitalize="none"
-      autoCorrect={false}
-      clearButtonMode="while-editing"
-      onChangeText={onChange}
-      placeholder={placeholder}
-      placeholderTextColor={colors.tertiaryLabel}
-      returnKeyType="search"
-      value={value}
-      style={{
-        ...type.body,
-        backgroundColor: colors.surface,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        color: colors.label,
-        minHeight: 44,
-        paddingHorizontal: space.lg,
-      }}
-    />
-  );
-}
 
 export type SearchExtent = { lead: number; results: number };
 
@@ -160,15 +124,7 @@ export function SearchablePickerSheet({
         : null),
       ...(Platform.OS === "ios"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none",
-              hideWhenScrolling: false,
-              // Searching must keep the sheet's title, Close and confirm, and the list live.
-              hideNavigationBar: false,
-              obscureBackground: false,
-              ...searchBarTextHandlers(onQuery),
-            },
+            headerSearchBarOptions: sheetSearchOptions(searchPlaceholder, onQuery),
           }
         : {}),
     });

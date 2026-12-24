@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
 import { CheckRow } from "@/components/check-row";
 import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
@@ -133,22 +134,11 @@ export function FieldLibraryPicker({
             >
               {heading}
             </Text>
-            <TextInput
-              accessibilityLabel={t("fieldLibrarySearch")}
+            <SearchField
+              disabled={disabled || busy}
+              onChange={setQuery}
               placeholder={t("fieldLibrarySearch")}
-              placeholderTextColor={colors.tertiaryLabel}
               value={query}
-              onChangeText={setQuery}
-              editable={!disabled && !busy}
-              autoCapitalize="none"
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: radius.container,
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-                paddingHorizontal: 16,
-              }}
             />
             {loading ? <RequestFeedback loading compact /> : null}
             {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}

@@ -15,7 +15,6 @@ import {
   Switch,
   type SwitchProps,
   Text,
-  TextInput,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
@@ -39,6 +38,7 @@ import { GlassIconButton } from "@/components/glass-icon-button";
 import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
@@ -760,38 +760,14 @@ export function LegacyScreenHeader({
               paddingTop: 8,
             }}
           >
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              style={{ borderRadius: radius.control, flex: 1, height: 40, overflow: "hidden" }}
-            >
-              <View
-                style={{
-                  alignItems: "center",
-                  flex: 1,
-                  flexDirection: "row",
-                  gap: 6,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="magnifyingglass"
-                  tintColor={colors.tertiaryLabel}
-                  size={16}
-                />
-                <TextInput
-                  autoFocus
-                  accessibilityLabel={searchLabel}
-                  onChangeText={onSearchQueryChange}
-                  placeholder={searchPlaceholder}
-                  placeholderTextColor={colors.tertiaryLabel}
-                  returnKeyType="search"
-                  style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-                  value={searchQuery}
-                />
-              </View>
-            </GlassView>
+            <View style={{ flex: 1 }}>
+              <SearchField
+                autoFocus
+                onChange={onSearchQueryChange}
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+              />
+            </View>
             <PressableFeedback
               accessibilityLabel={cancelLabel}
               accessibilityRole="button"

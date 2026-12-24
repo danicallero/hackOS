@@ -172,6 +172,12 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
+- **One search (H55, R025).** On a page the search is the native header's, from
+  `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
+  A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.
+  Where there is no native one, `SearchField`: a 44 pt capsule with a magnifier and a clear button,
+  `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
+  `test/one-of-each.test.ts` fails on either one written by hand.
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
   title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
   sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
