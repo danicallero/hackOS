@@ -119,7 +119,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
   a stronger blur turns into a dark slab. Never put the actions after the scroll view, which cuts the content
   in a straight line above them. The onboarding, `PagedTutorial` and Delete account use it.
-  `WashPage` takes it as `dock`. **A page's Save floats there while there are unsaved changes, never loose at the
+  `WashPage` takes it as `dock` and lifts both above the keyboard. **A page's Save floats there while there are unsaved changes, never loose at the
   end of the scroll**: pass `null` when there is nothing to save, which keeps its room so the page never moves
   when it comes or goes.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is

@@ -7,6 +7,7 @@ import { StepNavigationRow } from "@/components/step-navigation-row";
 import { WashPage } from "@/components/wash-page";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { showError } from "@/lib/error-toast";
+import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRsvps } from "@/lib/rsvps";
@@ -28,6 +29,7 @@ export default function RsvpsScreen() {
     setSaving(true);
     try {
       await rsvps.save();
+      void haptic("success");
       await refetch();
     } catch (cause) {
       showError(apiErrorText(cause, t, t("couldNotSaveRsvps")));
@@ -40,7 +42,7 @@ export default function RsvpsScreen() {
       wash="ceremony"
       symbol="calendar.badge.checkmark"
       title={t("profileRsvpTitle")}
-      lead={t("onboardingRsvpLead")}
+      lead={rsvps.data?.items.length === 0 ? undefined : t("rsvpLead")}
       dock={
         rsvps.changed ? (
           <StepNavigationRow
@@ -62,7 +64,6 @@ export default function RsvpsScreen() {
         <EmptyState icon="fork.knife" art="meals" title={t("rsvpNoItems")} />
       ) : (
         <RsvpFields
-          showTitle={false}
           items={rsvps.items}
           draft={rsvps.draft}
           disabled={Boolean(offline) || saving}
