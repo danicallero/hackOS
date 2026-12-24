@@ -2,8 +2,16 @@ import type { ReactNode } from "react";
 import { type ColorValue, type StyleProp, View, type ViewStyle } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
-import { GlassView, type GlassViewProps } from "@/components/glass-view";
-import { PressableFeedback, type PressableFeedbackProps } from "@/components/pressable-feedback";
+import {
+  GlassView,
+  type GlassViewProps,
+  isRealLiquidGlassAvailable,
+} from "@/components/glass-view";
+import {
+  PressableFeedback,
+  type PressableFeedbackProps,
+  type PressFeedback,
+} from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors, MIN_TARGET, pressed, radius } from "@/theme";
 
@@ -61,9 +69,10 @@ export interface IconButtonProps {
 /** The symbol alone, for a button inside a surface that is already there. */
 export function IconButton(button: IconButtonProps) {
   const { tint } = useTint(button.tintColor);
+  const realGlass = isRealLiquidGlassAvailable();
   return (
-    <CirclePress {...button} pressTint={tint}>
-      <ButtonSymbol {...button} tintColor={tint} />
+    <CirclePress {...button} feedback={realGlass ? "opacity" : "circle"} pressTint={tint}>
+      <ButtonSymbol {...button} fades={!realGlass} tintColor={tint} />
     </CirclePress>
   );
 }
@@ -73,7 +82,6 @@ function useTint(tintColor?: ColorValue) {
   return { ink, tint: tintColor ?? ink.label };
 }
 
-/** The press belongs to the whole circle, so the surface is drawn inside it and never around it. */
 function CirclePress({
   accessibilityLabel,
   accessibilityRole = "button",
@@ -83,17 +91,22 @@ function CirclePress({
   disabled = false,
   testID,
   onPress,
+  feedback,
   pressTint,
   style,
   children,
-}: IconButtonProps & { pressTint: ColorValue; style?: StyleProp<ViewStyle> }) {
+}: IconButtonProps & {
+  feedback: PressFeedback;
+  pressTint: ColorValue;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
     <PressableFeedback
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
       accessibilityState={{ ...accessibilityState, busy }}
       disabled={disabled || busy}
-      feedback="circle"
+      feedback={feedback}
       focusRadius={radius.full}
       haptic="light"
       hitSlop={EDGE_SLOP}
@@ -124,10 +137,17 @@ function ButtonSymbol({
   busy,
   disabled,
   tintColor,
-}: IconButtonProps) {
+  fades,
+}: IconButtonProps & {
+  /** A `circle` press leaves the fading to the symbol; the others fade by themselves. */
+  fades: boolean;
+}) {
   if (busy) return <AppActivityIndicator color={tintColor} size="small" />;
   return (
-    <View testID="button-symbol" style={disabled ? { opacity: pressed.disabledOpacity } : null}>
+    <View
+      testID="button-symbol"
+      style={disabled && fades ? { opacity: pressed.disabledOpacity } : null}
+    >
       {children ??
         (icon ? (
           <SymbolView
@@ -143,7 +163,8 @@ function ButtonSymbol({
 }
 
 /**
- * Every round icon button. `prominent` is the confirm of a sheet; `flat` sits inside a page's
+ * Every round icon button. `prominent` is the confirm of a sheet, tinted glass off a wash and
+ * clear on one; `flat` sits inside a page's
  * content, where glass has nothing to float over.
  */
 export function GlassIconButton({
@@ -164,31 +185,41 @@ export function GlassIconButton({
     tintColor ?? (colorScheme === "dark" ? colors.onBackdrop : undefined),
   );
   const onWash = Boolean(ink.scheme);
-  const active = prominent && !button.disabled;
-  const activeTint = onWash ? colors.onBackdropInverse : colors.primaryActionText;
-  const tint = active ? activeTint : ownTint;
-  const symbol = <ButtonSymbol {...button} tintColor={tint} />;
+  const filled = prominent && !button.disabled && !onWash;
+  const tint = filled ? colors.primaryActionText : ownTint;
+  const realGlass = isRealLiquidGlassAvailable();
+  const symbol = <ButtonSymbol {...button} fades={!realGlass} tintColor={tint} />;
   if (flat) {
     return (
       <CirclePress
         {...button}
+        feedback={realGlass ? "opacity" : "circle"}
         pressTint={tint}
-        style={[{ backgroundColor: onWash ? ink.card : colors.quietAction }, style]}
+        style={[{ backgroundColor: ink.card }, style]}
       >
         {symbol}
       </CirclePress>
     );
   }
-  return (
-    <CirclePress {...button} pressTint={tint} style={style}>
-      <GlassCircle
-        colorScheme={colorScheme}
-        isInteractive={!button.disabled && !button.busy}
-        size={button.size}
-        tintColor={active ? (onWash ? colors.onBackdrop : colors.primaryAction) : undefined}
-      >
-        {symbol}
+  const glass = {
+    colorScheme,
+    isInteractive: !button.disabled && !button.busy,
+    size: button.size,
+    tintColor: filled ? colors.primaryAction : undefined,
+  };
+  // R040: the system moves and lights real glass, so nothing of ours is drawn over or around it.
+  if (realGlass) {
+    return (
+      <GlassCircle {...glass} style={style}>
+        <CirclePress {...button} feedback="none" pressTint={tint}>
+          {symbol}
+        </CirclePress>
       </GlassCircle>
+    );
+  }
+  return (
+    <CirclePress {...button} feedback="circle" pressTint={tint} style={style}>
+      <GlassCircle {...glass}>{symbol}</GlassCircle>
     </CirclePress>
   );
 }
