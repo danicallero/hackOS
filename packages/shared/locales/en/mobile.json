@@ -550,6 +550,7 @@
   "scannerTurnOnFlashlight": "Turn on flashlight",
   "scannerTurnOffFlashlight": "Turn off flashlight",
   "scannerEnterManually": "Enter code manually",
+  "scannerEnterCode": "Enter code",
   "scannerManualEntryTitle": "Enter badge code",
   "scannerConfirmAccreditation": "Assign badge",
   "scannerRotate": "Rotate badge",

@@ -1,11 +1,27 @@
-import { Button, Host, HStack, Label } from "@expo/ui/swift-ui";
-import { buttonStyle, controlSize, disabled, frame } from "@expo/ui/swift-ui/modifiers";
+import { Button, Host, HStack, Image, Label, Text, VStack } from "@expo/ui/swift-ui";
+import {
+  accessibilityHidden,
+  buttonBorderShape,
+  buttonStyle,
+  controlSize,
+  disabled,
+  dynamicTypeSize,
+  font,
+  frame,
+  multilineTextAlignment,
+  padding,
+} from "@expo/ui/swift-ui/modifiers";
 import { Platform } from "react-native";
 import type { ScannerActionButtonProps, ScannerActionRowProps } from "./scanner-action-button";
 
 type ScannerActionSize = NonNullable<ScannerActionButtonProps["size"]>;
 
-const MIN_HEIGHT: Record<ScannerActionSize, number> = { compact: 44, regular: 48, large: 56 };
+/** Android's 6 pt inset: a small SwiftUI button keeps 10, too much for a third of a narrow pane. */
+const COMPACT_INSET_CORRECTION = -4;
+/** 17 pt, as React Native scales the footnote; SwiftUI's next step is 19 and splits "personas" (#1907). */
+const COMPACT_TEXT_CAP = dynamicTypeSize({ max: "xxLarge" });
+
+const MIN_HEIGHT: Record<ScannerActionSize, number> = { compact: 56, regular: 48, large: 56 };
 
 function NativeActionButton({
   label,
@@ -32,20 +48,48 @@ function NativeActionButton({
               : "bordered",
         ),
         controlSize(size === "compact" ? "small" : size),
+        ...(size === "compact" ? [buttonBorderShape("roundedRectangle", 20)] : []),
         disabled(isDisabled),
       ]}
     >
-      <Label
-        title={label}
-        systemImage={icon}
-        modifiers={[
-          frame({
-            maxWidth: Infinity,
-            minHeight: size === "regular" ? 24 : 28,
-            maxHeight: Infinity,
-          }),
-        ]}
-      />
+      {size === "compact" ? (
+        <VStack
+          spacing={2}
+          modifiers={[
+            padding({ horizontal: COMPACT_INSET_CORRECTION, vertical: 4 }),
+            frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: "top" }),
+          ]}
+        >
+          {icon ? (
+            <Image
+              systemName={icon}
+              size={17}
+              modifiers={[frame({ height: 20 }), accessibilityHidden()]}
+            />
+          ) : null}
+          <Text
+            modifiers={[
+              font({ textStyle: "footnote", weight: "semibold" }),
+              multilineTextAlignment("center"),
+              COMPACT_TEXT_CAP,
+            ]}
+          >
+            {label}
+          </Text>
+        </VStack>
+      ) : (
+        <Label
+          title={label}
+          systemImage={icon}
+          modifiers={[
+            frame({
+              maxWidth: Infinity,
+              minHeight: size === "regular" ? 24 : 28,
+              maxHeight: Infinity,
+            }),
+          ]}
+        />
+      )}
     </Button>
   );
 }
