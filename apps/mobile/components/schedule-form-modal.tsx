@@ -18,6 +18,7 @@ import {
 } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
+import { CheckRow } from "@/components/check-row";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
@@ -28,7 +29,6 @@ import { ActionButton, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
-  ChoiceRow,
   ChoiceRows,
   DescriptionEditor,
   EditorScreen,
@@ -746,7 +746,8 @@ export function ScheduleFormModal({
         >
           <ChoiceGroup>
             {[
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="draft"
                 label={t("scheduleDraftBadge")}
                 selected={publishingState === "draft"}
@@ -755,7 +756,8 @@ export function ScheduleFormModal({
                   setValues((current) => ({ ...current, visibility: "hidden" }));
                 }}
               />,
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="scheduled"
                 label={t("scheduleVisibilityScheduled")}
                 selected={publishingState === "scheduled"}
@@ -780,7 +782,8 @@ export function ScheduleFormModal({
                   value={values.publishAt ? new Date(values.publishAt) : new Date()}
                 />
               ) : null,
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="shown"
                 label={t("scheduleVisibilityShown")}
                 selected={publishingState === "shown"}
@@ -1034,10 +1037,10 @@ function RoleChoices({
   return (
     <ChoiceRows follows={follows}>
       {roles.map((role) => (
-        <ChoiceRow
+        <CheckRow
           key={role.id}
           label={role.name}
-          multiple
+          role="checkbox"
           selected={selectedIds.includes(role.id)}
           onPress={() =>
             onChange(

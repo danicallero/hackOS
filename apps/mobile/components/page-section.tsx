@@ -1,6 +1,7 @@
 import { type Href, Link } from "expo-router";
 import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
+import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -31,7 +32,7 @@ export function SectionTitle({
   if (prominent)
     return (
       <View style={{ gap: space.md }}>
-        <View style={{ backgroundColor: colors.separator, height: 0.5 }} />
+        <Separator inset={0} />
         <TitleLine trailing={trailing}>
           <Text
             accessibilityRole="header"
@@ -58,9 +59,7 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
           // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
           key={index}
         >
-          {index > 0 ? (
-            <View style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: inset }} />
-          ) : null}
+          {index > 0 ? <Separator inset={inset} /> : null}
           {child}
         </View>
       ))}

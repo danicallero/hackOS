@@ -242,7 +242,7 @@ export function HelpRequestScreen() {
         ) : undefined
       }
     >
-      {result.loading && !request && !result.error ? <DetailSkeleton /> : null}
+      {result.loading && !request && !result.error ? <RequestSkeleton /> : null}
       <RequestFeedback error={result.error} onRetry={() => void result.load()} />
       {request && glass && prominent ? (
         <Text
@@ -459,7 +459,7 @@ function ActionTile({ icon, label, onPress, disabled, destructive, primary }: Ti
   );
 }
 
-function DetailSkeleton() {
+function RequestSkeleton() {
   return (
     <SkeletonGroup>
       <View style={{ gap: space.sm }}>

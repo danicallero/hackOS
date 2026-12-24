@@ -19,12 +19,18 @@ function paths(directory: string): string[] {
   });
 }
 
+export function sources(directories: string[]) {
+  return directories
+    .flatMap((directory) => paths(join(ROOT, directory)))
+    .map((path) => ({ path: relative(ROOT, path), tree: parse(readFileSync(path, "utf8")) }));
+}
+
 /** How many times each file breaks a rule; files that never do are left out. */
 export function countIn(directories: string[], count: (tree: ts.SourceFile) => number) {
   const found: Record<string, number> = {};
-  for (const path of directories.flatMap((directory) => paths(join(ROOT, directory)))) {
-    const total = count(parse(readFileSync(path, "utf8")));
-    if (total) found[relative(ROOT, path)] = total;
+  for (const { path, tree } of sources(directories)) {
+    const total = count(tree);
+    if (total) found[path] = total;
   }
   return found;
 }

@@ -276,51 +276,10 @@ export function SwitchRow({
   );
 }
 
-export function ChoiceRow({
-  label,
-  selected,
-  multiple = false,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  multiple?: boolean;
-  onPress: () => void;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      accessibilityLabel={label}
-      accessibilityRole={multiple ? "checkbox" : "radio"}
-      accessibilityState={{ checked: selected }}
-      feedback="opacity"
-      onPress={onPress}
-    >
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          minHeight: 52,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        <SymbolView
-          accessible={false}
-          name={selected ? "checkmark.circle.fill" : "circle"}
-          size={24}
-          tintColor={selected ? (ink.scheme ? ink.label : colors.accent) : ink.tertiaryLabel}
-        />
-        <Text style={{ color: ink.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
-      </View>
-    </PressableFeedback>
-  );
-}
-
 export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
   return Children.toArray(children).map((child, position) => (
     <View key={isValidElement(child) ? child.key : undefined}>
-      {position === 0 && !follows ? null : <Separator inset={space.lg + 24 + space.md} />}
+      {position === 0 && !follows ? null : <Separator inset={space.lg} />}
       {child}
     </View>
   ));
