@@ -504,7 +504,6 @@ export function TeamOperationsScreen() {
   if (loadState === "error" && error && !entry) {
     return (
       <>
-        {" "}
         <View
           style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}
         >
