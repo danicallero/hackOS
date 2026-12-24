@@ -294,6 +294,7 @@ function calls(path: string) {
 type NativeOptions = {
   headerRight?: () => React.ReactElement;
   headerSearchBarOptions?: {
+    placement?: string;
     onChangeText: (e: { nativeEvent: { text: string } }) => void;
     onBlur: () => void;
     onCancelButtonPress: () => void;
@@ -340,10 +341,10 @@ describe("Wallet", () => {
     expect(mockWalletProps?.initialPurpose).toBe("badge");
   });
 
-  it("keeps the wallet button on Companies, where the star is hidden", async () => {
+  it("keeps the wallet button and the star on Companies", async () => {
     await renderMobile(<DiaryScreen />);
     await fireEvent.press(await screen.findByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
+    expect(screen.getByLabelText("diaryShowFavourites")).toBeTruthy();
     expect(screen.getByLabelText("tabWallet")).toBeTruthy();
   });
 
@@ -360,7 +361,7 @@ describe("Wallet", () => {
     await screen.findByText("Ana S.");
     expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(order()).toEqual(["diaryHowItWorks", "tabWallet"]);
+    expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
   });
 });
 
@@ -614,8 +615,7 @@ describe("People", () => {
     expect(screen.queryByText("Bea R.")).toBeNull();
     expect(screen.getByRole("button", { name: "diaryScanNfc" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(nativeSearch()).toBeUndefined();
-    expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
+    expect(nativeSearch()).toEqual(expect.objectContaining({ placement: "integratedButton" }));
   });
 
   it("filters to favourites", async () => {
@@ -639,20 +639,63 @@ describe("People", () => {
     ).toBe(false);
   });
 
-  it("hides search and the favorites filter on Companies", async () => {
-    await renderMobile(<DiaryScreen />);
-    await screen.findByText("Ana S.");
-    await fireEvent.press(screen.getByRole("button", { name: "scheduleSearch" }));
-    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "nobody");
-    await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
-    expect(screen.queryByLabelText("diarySearchPlaceholder")).toBeNull();
-    expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
-    await fireEvent.press(screen.getByRole("tab", { name: "diaryPeopleTab" }));
-    expect(screen.getByText("Ana S.")).toBeTruthy();
+  it.each([
+    ["someone saved", [person(1, "Ana S.")], "Ana S."],
+    ["nobody saved", [], "diaryEmptyTitle"],
+  ])("has the same bar before and after the contacts load, with %s", async (_case, saved, shown) => {
+    mockGlass = true;
+    diary = saved;
+    const bar = () => ({
+      buttons: screen
+        .getAllByLabelText(/^(tabWallet|diaryHowItWorks|diaryShowFavourites)$/)
+        .map((node) => node.props.accessibilityLabel),
+      search: nativeSearch()?.placement,
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = jest.mocked(apiFetch).getMockImplementation();
+    jest.mocked(apiFetch).mockImplementation(async (...args) => {
+      await held;
+      return answer?.(...args);
+    });
+    await renderMobile(<WithNativeHeader />);
+    expect(screen.queryByText(shown)).toBeNull();
+    const loading = bar();
+    await act(async () => release());
+    await screen.findByText(shown);
+    expect(bar()).toEqual(loading);
+    expect(loading).toEqual({
+      buttons: ["diaryHowItWorks", "tabWallet", "diaryShowFavourites"],
+      search: "integratedButton",
+    });
   });
 });
 
 describe("Companies", () => {
+  it("searches the album by name or note and filters it to favourites", async () => {
+    mockGlass = true;
+    const starred = company(9, "Acmé", 3);
+    if (starred.entry) Object.assign(starred.entry, { starred: true, note: "Robots" });
+    collection = { total: 2, collected: 1, items: [starred, company(10, "Zeta", null)] };
+    await renderMobile(<WithNativeHeader />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "diaryCompaniesTab" }));
+    expect(await screen.findByText("Zeta")).toBeTruthy();
+    await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "acme" } }));
+    expect(screen.getByText("Acmé")).toBeTruthy();
+    expect(screen.queryByText("Zeta")).toBeNull();
+    await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "robots" } }));
+    expect(screen.getByText("Acmé")).toBeTruthy();
+    expect(screen.queryByText("Zeta")).toBeNull();
+    await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "nobody" } }));
+    expect(screen.getByText("scannerNoResults")).toBeTruthy();
+    await act(async () => nativeSearch()?.onCancelButtonPress());
+    await fireEvent.press(screen.getByLabelText("diaryShowFavourites"));
+    expect(screen.getByText("Acmé")).toBeTruthy();
+    expect(screen.queryByText("Zeta")).toBeNull();
+  });
+
   it("collects a company-tag link once, on the Companies album (#935)", async () => {
     scanResult = sponsorEntry;
     mockParams = { view: "companies", collect: "04A1B2C3D4E5F6" };
