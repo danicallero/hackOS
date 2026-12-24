@@ -181,27 +181,26 @@ export function FormCard({
           </ScrollView>
           {overlay}
           <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
-          <FloatingGlassButton
-            accessibilityLabel={t("cancel")}
-            colorScheme={ink.scheme}
-            disabled={closeDisabled}
-            icon="xmark"
-            onPress={dismiss ?? onClose}
-            side="left"
-            tintColor={ink.label}
-            top={chromeTop}
-          />
-          <FloatingGlassButton
-            accessibilityLabel={saveLabel ?? t("save")}
-            accessibilityState={{ busy: saving }}
-            colorScheme={ink.scheme}
-            disabled={saveDisabled}
-            icon="checkmark"
-            prominent
-            onPress={onSave}
-            side="right"
-            top={chromeTop}
-          />
+          <InkContext.Provider value={ink}>
+            <FloatingGlassButton
+              accessibilityLabel={t("cancel")}
+              disabled={closeDisabled}
+              icon="xmark"
+              onPress={dismiss ?? onClose}
+              side="left"
+              top={chromeTop}
+            />
+            <FloatingGlassButton
+              accessibilityLabel={saveLabel ?? t("save")}
+              accessibilityState={{ busy: saving }}
+              disabled={saveDisabled}
+              icon="checkmark"
+              prominent
+              onPress={onSave}
+              side="right"
+              top={chromeTop}
+            />
+          </InkContext.Provider>
           {notice?.(noticeTop)}
           <ErrorToastHost top={noticeTop} />
         </View>
