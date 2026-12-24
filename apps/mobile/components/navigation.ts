@@ -152,6 +152,8 @@ export const transparentDetailHeaderOptions = {
   // the back button's long-press menu lists earlier screens by it, and an empty one left those
   // rows blank. A custom title view would not hide it: iOS falls back to the title text.
   headerTitleStyle: { color: "transparent" },
+  // Android reads a transparent title color as none and draws the title over the page's own.
+  ...(Platform.OS === "android" ? { headerTitle: "" } : null),
   headerTransparent: true,
 } as const;
 

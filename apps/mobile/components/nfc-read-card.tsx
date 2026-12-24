@@ -1,4 +1,5 @@
 import { Modal, Platform, Text, View } from "react-native";
+import { InkContext, PAGE_INK } from "@/components/form-ink";
 import { ActionButton } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -54,12 +55,14 @@ export function NfcReadCard({
           <Text style={{ ...type.body, color: colors.secondaryLabel, textAlign: "center" }}>
             {message}
           </Text>
-          <ActionButton
-            label={t("cancel")}
-            onPress={onCancel}
-            style={{ alignSelf: "stretch" }}
-            variant="quiet"
-          />
+          <InkContext.Provider value={PAGE_INK}>
+            <ActionButton
+              label={t("cancel")}
+              onPress={onCancel}
+              style={{ alignSelf: "stretch" }}
+              variant="quiet"
+            />
+          </InkContext.Provider>
         </View>
       </View>
     </Modal>
