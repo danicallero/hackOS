@@ -7,19 +7,17 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Platform, type ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
-import { InkContext, PAGE_INK } from "@/components/form-ink";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
-import { PersonAvatar } from "@/components/person-avatar";
-import { PersonProfileShell, profileWidths } from "@/components/person-profile-shell";
+import { PersonHeroPage } from "@/components/person-hero-page";
+import { PersonProfileShell } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
@@ -37,12 +35,9 @@ import { ApiError } from "@/lib/api";
 import { errorText, scanFailureText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { useMeContext } from "@/lib/me-context";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
-import { personSeed } from "@/lib/profile-seed";
 import { iconForRole, roleDisplayName } from "@/lib/role-filters";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
 import { enqueueLocalScan, findPersonById, pendingScans } from "@/lib/scanner-db";
 import { scannerFetch } from "@/lib/scanner-request";
@@ -50,29 +45,19 @@ import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
-import { isPadIdiom } from "@/lib/tabs";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
 import { useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
-import { useOperatorListColumn } from "@/theme/layout-screens";
-import { zIndex } from "@/theme/tokens";
+import { SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 
 interface PersonDetails extends ScannerPerson {
   shirtSize?: string | null;
   currentBadge?: string | null;
 }
-
-const CONTENT_PADDING = 16;
-// Transparent native headers do not reserve space on Android. Keep the first
-// profile row below the status bar and native header there; iOS handles the
-// same inset through `contentInsetAdjustmentBehavior="automatic"`.
-const ANDROID_HEADER_CLEARANCE = 68;
 
 /** H22: the badge changes only on the follow-up tap, never by swipe distance. */
 function AccreditationRevealActions({
@@ -179,7 +164,6 @@ export function PersonOperationsScreen({
   userId?: number;
 } = {}) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const listColumn = useOperatorListColumn();
   const params = useLocalSearchParams<{
     id: string;
     focusLogId?: string;
@@ -194,8 +178,6 @@ export function PersonOperationsScreen({
   const { language, t } = useLocale();
   const nfcSupported = useNfcSupported();
   const insets = useSafeAreaInsets();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const sideInsets = useSideInsets();
   const scrollRef = useRef<ScrollView>(null);
   const scrollViewportRef = useRef<View>(null);
   const scrollOffsetRef = useRef(0);
@@ -217,7 +199,6 @@ export function PersonOperationsScreen({
 
   const sideRegion = useSideRegion();
   const dark = useColorScheme() === "dark";
-  const avatarSize = isPadIdiom() ? 144 : 112;
   const trueTop = useTrueTopScroll(scrollRef);
   const { me } = useMeContext();
   const ownerUserId = me?.id;
@@ -274,13 +255,6 @@ export function PersonOperationsScreen({
   }, [embedded, fullName, navigation, person]);
   const [detailsPending, setDetailsPending] = useState(false);
   const [detailsError, setDetailsError] = useState<Error | null>(null);
-  // The hero spans the viewport while the content keeps its readable column.
-  const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
-  const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
-  // H44/H48: the photo's colors, or the assigned mascot's color without one.
-  const noPhotoTint = mascotBackgroundRgb(userId);
-  const seed = personSeed(userId);
-  const nameColor = useImageHeroForeground(person?.photoUrl ?? seed?.photoUrl, dark, noPhotoTint);
   const [loadState, setLoadState] = useState<PersonLoadState>("loading");
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [attendeeRole, setAttendeeRole] = useState<"participant" | "mentor" | null>(null);
@@ -630,17 +604,6 @@ export function PersonOperationsScreen({
     }
   }
 
-  // The profile owns the visible heading while the transparent native header
-  // owns the back action. Android has no `contentInsetAdjustmentBehavior` (an
-  // iOS-only prop), so content there has to clear that header itself.
-  const contentPaddingTop = embedded
-    ? topInset + SCAN_DETAIL_TOP_GAP
-    : process.env.EXPO_OS === "ios"
-      ? 0
-      : insets.top + ANDROID_HEADER_CLEARANCE;
-  const contentSideInsets = embedded ? { left: 0, right: 0 } : sideInsets;
-  const contentRightBleed = embedded ? sideInsets.right + 48 : 0;
-
   if (loadState === "loading" && !person) {
     return <PersonProfileShell userId={userId} embedded={embedded} topInset={topInset} />;
   }
@@ -869,275 +832,152 @@ export function PersonOperationsScreen({
         }
         onClose={() => setBadgeReaderVisible(false)}
       />
-      <View
-        ref={scrollViewportRef}
-        testID="person-operations-backdrop"
-        accessibilityElementsHidden={badgeInputOpen}
-        importantForAccessibility={badgeInputOpen ? "no-hide-descendants" : "auto"}
-        onLayout={(event) => {
-          profileWidths.viewport = event.nativeEvent.layout.width;
-          setViewportWidth(profileWidths.viewport);
+      <PersonHeroPage
+        userId={userId}
+        identity={{ name: fullName, email: person.email, photoUrl: person.photoUrl }}
+        embedded={embedded}
+        topInset={topInset}
+        overscroll={heroOverscroll}
+        wholeName={accessibilityText}
+        viewportRef={scrollViewportRef}
+        viewportProps={{
+          accessibilityElementsHidden: badgeInputOpen,
+          importantForAccessibility: badgeInputOpen ? "no-hide-descendants" : "auto",
         }}
-        style={{ backgroundColor: "transparent", flex: 1 }}
-      >
-        <SideBleed
-          edge={embedded ? "right" : "both"}
-          reach={embedded ? "column" : "window"}
-          testID="person-operations-side-bleed"
-        >
-          <View
-            testID="person-operations-neutral-backdrop"
-            pointerEvents="none"
-            style={{ backgroundColor: colors.background, flex: 1 }}
-          />
-        </SideBleed>
-        <ScrollView
-          testID="person-operations-scroll"
-          alwaysBounceVertical
-          ref={scrollRef}
-          {...trueTop.scrollProps}
-          contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-          contentContainerStyle={{
-            alignSelf: embedded ? "stretch" : listColumn.alignSelf,
-            gap: 22,
-            maxWidth: embedded ? undefined : listColumn.maxWidth,
-            paddingBottom: Math.max(40, tabBarBottomInset + 16),
-            paddingLeft: CONTENT_PADDING + contentSideInsets.left,
-            paddingRight:
-              CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
-            width: listColumn.width,
-            paddingTop: contentPaddingTop,
-          }}
-          onScroll={(event) => {
-            const y = event.nativeEvent.contentOffset.y;
-            scrollOffsetRef.current = y;
-            setScrolled(y > 8);
-            onScrollOffset?.(y);
-            trueTop.scrollProps.onScroll(event);
-            // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
-            if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
-            heroOverscroll.value = Math.min(0, y - (heroTopRef.current ?? 0));
-          }}
-          onScrollBeginDrag={(event) => {
-            // The inset's scroll event may arrive before this handler attaches; capture the top here.
-            const y = event.nativeEvent.contentOffset.y;
-            heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
-            heroDraggedRef.current = true;
-            trueTop.scrollProps.onScrollBeginDrag?.();
-          }}
-          style={{
-            backgroundColor: "transparent",
-            flex: 1,
-            marginRight: embedded ? -contentRightBleed : undefined,
-          }}
-        >
-          {embedded ? (
-            <View
-              pointerEvents="none"
-              style={{
-                height: 0,
-                left: -CONTENT_PADDING,
-                position: "absolute",
-                right: -(CONTENT_PADDING + contentRightBleed),
-                top: 0,
-              }}
-            >
-              <ImageHero
-                uri={person?.photoUrl ?? seed?.photoUrl}
-                dark={dark}
-                fallback={noPhotoTint}
-                overscroll={heroOverscroll}
-                transition={0}
-                testID="person-operations-pane-hero"
-              />
+        scrollRef={scrollRef}
+        {...trueTop.scrollProps}
+        onScroll={(event) => {
+          const y = event.nativeEvent.contentOffset.y;
+          scrollOffsetRef.current = y;
+          setScrolled(y > 8);
+          onScrollOffset?.(y);
+          trueTop.scrollProps.onScroll(event);
+          // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
+          if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+          heroOverscroll.value = Math.min(0, y - (heroTopRef.current ?? 0));
+        }}
+        onScrollBeginDrag={(event) => {
+          // The inset's scroll event may arrive before this handler attaches; capture the top here.
+          const y = event.nativeEvent.contentOffset.y;
+          heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+          heroDraggedRef.current = true;
+          trueTop.scrollProps.onScrollBeginDrag?.();
+        }}
+        notices={
+          <>
+            {loadState === "error" && loadError ? (
+              <RequestFeedback error={loadError} onRetry={() => void load()} />
+            ) : null}
+            {detailsError ? (
+              <RequestFeedback error={detailsError} onRetry={() => void load()} />
+            ) : null}
+            {presenceError ? (
+              <RequestFeedback error={presenceError} onRetry={() => void refreshPresence()} />
+            ) : null}
+          </>
+        }
+        headerAccessory={
+          rolePill && (sideRegion.edge || embedded) ? (
+            // The overlay below would cover the name beside a side column.
+            <View style={{ alignSelf: "center", marginTop: 6 }}>
+              <RolePill {...rolePill} />
             </View>
-          ) : null}
-          {loadState === "error" && loadError ? (
-            <RequestFeedback error={loadError} onRetry={() => void load()} />
-          ) : null}
-          {detailsError ? (
-            <RequestFeedback error={detailsError} onRetry={() => void load()} />
-          ) : null}
-          {presenceError ? (
-            <RequestFeedback error={presenceError} onRetry={() => void refreshPresence()} />
-          ) : null}
+          ) : null
+        }
+      >
+        <Section title={t("personPersonalData")}>
+          <InfoRow
+            label={t("personDni")}
+            value={person.dni || noValue}
+            loading={detailsPending && person.dni == null}
+            icon="person.text.rectangle"
+          />
+          <Separator />
+          <InfoRow
+            label={t("personShirt")}
+            value={person.shirtSize || noValue}
+            loading={detailsPending && person.shirtSize == null}
+            icon="tshirt"
+          />
 
-          <View
-            onLayout={(event) => {
-              profileWidths.header = event.nativeEvent.layout.width;
-              setHeaderWidth(profileWidths.header);
-            }}
-            style={{ gap: 2, zIndex: zIndex.raised }}
-          >
-            {/* #934: staff match the photo to the person in front of them. */}
-            {!embedded ? (
+          {canAccredit && person.badgeId ? (
+            <>
+              <Separator />
               <View
-                pointerEvents="none"
                 style={{
-                  height: 0,
-                  ...profileHeroMargins(
-                    viewportWidth,
-                    headerWidth,
-                    CONTENT_PADDING,
-                    false,
-                    sideInsets,
-                  ),
+                  borderBottomLeftRadius: radius.container,
+                  borderBottomRightRadius: radius.container,
+                  borderCurve: "continuous",
+                  overflow: "hidden",
                 }}
               >
-                <ImageHero
-                  uri={person.photoUrl}
-                  dark={dark}
-                  fallback={noPhotoTint}
-                  overscroll={heroOverscroll}
-                  transition={0}
-                  testID="person-hero"
-                />
-              </View>
-            ) : null}
-            <View style={{ alignItems: "center", gap: 14 }}>
-              <PersonAvatar
-                testID="person-avatar"
-                userId={person.userId}
-                name={fullName}
-                uri={person.photoUrl ?? null}
-                size={avatarSize}
-              />
-              <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-                <Text
-                  selectable
-                  accessibilityRole="header"
-                  numberOfLines={accessibilityText ? undefined : 2}
-                  dynamicTypeRamp="title1"
-                  style={{
-                    ...type.title,
-                    color: nameColor ?? colors.label,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
+                <Swipeable
+                  {...swipeGestureProps()}
+                  renderRightActions={() => (
+                    <AccreditationRevealActions
+                      onReplace={confirmReplaceBadge}
+                      onDelete={confirmRemoveBadge}
+                    />
+                  )}
+                  rightThreshold={40}
+                  overshootRight={false}
                 >
-                  {fullName}
-                </Text>
-                {person.email ? (
-                  <Text
-                    selectable
-                    numberOfLines={1}
-                    style={{
-                      ...type.callout,
-                      color: nameColor ?? colors.label,
-                      textAlign: "center",
-                    }}
-                  >
-                    {person.email}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-            {rolePill && (sideRegion.edge || embedded) ? (
-              // The overlay below would cover the name beside a side column.
-              <View style={{ alignSelf: "center", marginTop: 6 }}>
-                <RolePill {...rolePill} />
-              </View>
-            ) : null}
-          </View>
-
-          <InkContext.Provider
-            value={{ ...PAGE_INK, card: colors.glassCard, secondaryLabel: colors.label }}
-          >
-            <Section title={t("personPersonalData")}>
-              <InfoRow
-                label={t("personDni")}
-                value={person.dni || noValue}
-                loading={detailsPending && person.dni == null}
-                icon="person.text.rectangle"
-              />
-              <Separator />
-              <InfoRow
-                label={t("personShirt")}
-                value={person.shirtSize || noValue}
-                loading={detailsPending && person.shirtSize == null}
-                icon="tshirt"
-              />
-
-              {canAccredit && person.badgeId ? (
-                <>
-                  <Separator />
-                  <View
-                    style={{
-                      borderBottomLeftRadius: radius.container,
-                      borderBottomRightRadius: radius.container,
-                      borderCurve: "continuous",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <Swipeable
-                      {...swipeGestureProps()}
-                      renderRightActions={() => (
-                        <AccreditationRevealActions
-                          onReplace={confirmReplaceBadge}
-                          onDelete={confirmRemoveBadge}
-                        />
-                      )}
-                      rightThreshold={40}
-                      overshootRight={false}
-                    >
-                      <View style={{ backgroundColor: colors.surface }}>
-                        <InfoRow
-                          label={t("personCurrentBadge")}
-                          value={person.badgeId}
-                          icon="key.card"
-                        />
-                      </View>
-                    </Swipeable>
+                  <View style={{ backgroundColor: colors.surface }}>
+                    <InfoRow
+                      label={t("personCurrentBadge")}
+                      value={person.badgeId}
+                      icon="key.card"
+                    />
                   </View>
-                </>
-              ) : null}
-            </Section>
+                </Swipeable>
+              </View>
+            </>
+          ) : null}
+        </Section>
 
-            {person.intolerances.length > 0 || person.foodIntoleranceNotes ? (
-              <Section title={t("personDietaryTitle")}>
-                {person.intolerances.length > 0 ? (
-                  <InfoRow
-                    label={t("personFoodRestrictions")}
-                    value={person.intolerances
-                      .map((item) => item.label[language] ?? item.label.en ?? String(item.id))
-                      .join(", ")}
-                    icon="exclamationmark.triangle.fill"
-                    valueStyle={{ color: colors.warningText, fontWeight: "600" }}
-                  />
-                ) : null}
-                {person.intolerances.length > 0 ? <Separator /> : null}
-                <InfoRow
-                  label={t("personFoodNotes")}
-                  value={person.foodIntoleranceNotes ?? ""}
-                  icon="note.text"
-                />
-              </Section>
-            ) : null}
-
-            {person.notes ? (
-              <Section>
-                <InfoRow label={t("personNotes")} value={person.notes} icon="note.text" />
-              </Section>
-            ) : null}
-
-            {/* A history deep link expands the full timeline and highlights the record. */}
-            {focusSignal ? (
-              <PresenceManagement
-                accredited={Boolean(person.badgeId)}
-                badgeId={person.badgeId}
-                focusSignal={focusSignal}
-                onDoorState={onDoorState}
-                onFocusedSignalLayout={scrollToFocusedSignal}
-                refreshKey={sync.lastSync ?? undefined}
-                userId={userId}
+        {person.intolerances.length > 0 || person.foodIntoleranceNotes ? (
+          <Section title={t("personDietaryTitle")}>
+            {person.intolerances.length > 0 ? (
+              <InfoRow
+                label={t("personFoodRestrictions")}
+                value={person.intolerances
+                  .map((item) => item.label[language] ?? item.label.en ?? String(item.id))
+                  .join(", ")}
+                icon="exclamationmark.triangle.fill"
+                valueStyle={{ color: colors.warningText, fontWeight: "600" }}
               />
-            ) : person.badgeId ? (
-              presenceRegisterSection
             ) : null}
-            {accreditationSection}
-          </InkContext.Provider>
-        </ScrollView>
-      </View>
+            {person.intolerances.length > 0 ? <Separator /> : null}
+            <InfoRow
+              label={t("personFoodNotes")}
+              value={person.foodIntoleranceNotes ?? ""}
+              icon="note.text"
+            />
+          </Section>
+        ) : null}
+
+        {person.notes ? (
+          <Section>
+            <InfoRow label={t("personNotes")} value={person.notes} icon="note.text" />
+          </Section>
+        ) : null}
+
+        {/* A history deep link expands the full timeline and highlights the record. */}
+        {focusSignal ? (
+          <PresenceManagement
+            accredited={Boolean(person.badgeId)}
+            badgeId={person.badgeId}
+            focusSignal={focusSignal}
+            onDoorState={onDoorState}
+            onFocusedSignalLayout={scrollToFocusedSignal}
+            refreshKey={sync.lastSync ?? undefined}
+            userId={userId}
+          />
+        ) : person.badgeId ? (
+          presenceRegisterSection
+        ) : null}
+        {accreditationSection}
+      </PersonHeroPage>
 
       {embedded && scrolled && person ? (
         <SideBleed edge="right" testID="person-operations-header-bleed">
