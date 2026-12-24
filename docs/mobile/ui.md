@@ -31,6 +31,17 @@ message, retry)` adds Retry only for transient failures (network, timeout, 429,
 5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
 retry; a toast is never the only record of a load failure.
 
+The text is written copy, or `apiErrorText(cause, t, fallback)` when the server's reason helps. An
+exception's own `message` is never shown: it is English, and for a lost connection it is a line from
+the network library. `pnpm lint` rejects `message={error.message}`.
+
+### Pull to refresh
+
+A page that reads from the server passes `refreshControl={usePullRefresh(read)}`
+(`components/app-refresh-control.tsx`, H55), also when it is empty, so an empty list can be read
+again. Only the person's pull spins it. `read` reports its own failure. `pnpm lint` rejects a
+refresh control drawn anywhere else.
+
 ### Layout modules
 
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
@@ -49,7 +60,7 @@ Load failures render through one component (`components/status-notice.tsx`): a f
 capsule with a short message and a trailing action. No connection is `OfflineNotice` (gray,
 "Offline mode", Reconnect), shown once per visible screen however many requests failed and
 also used by the scanners; a real server error is `ErrorNotice` (same gray surface and text
-colour, only the icon red, Retry). `ActionErrorNotice` is the same line for a failed action. The action
+colour, only the icon red, Retry). The action
 swaps in place between its label, a spinner (at least 500 ms) and a red cross, and survives
 the notice remounting on a repeated failure. `RequestFeedback` takes the caught error and
 drops `onRetry` when a retry cannot help (R038), so never pass it a new `Error` with the
@@ -98,7 +109,9 @@ Every sheet that can be pulled down shows the iOS drag handle. Router sheets use
 
 ## Detail bar titles
 
-Screens with a large in-page title (challenge, company, person, activity, help request, project, the People finder) share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+A company, a challenge, a project and an activity are one page: `DetailPage` (`components/detail-page.tsx`, H16, H44, H45, H48, H55). It owns the wash, the scroll view, the 56 pt between the safe area and the first line, the 24 pt between blocks, pull to refresh, and the title that hands over to the bar. Inside it `DetailHeading` draws the large name (28 pt, `type.title`) with an optional logo and round actions over it, a kicker, an editable `field` in the name's place, and a line under it. `DetailBar` is the route's bar: transparent, with Back, mounted while the page loads and fails. `DetailSkeleton` is its loading shape. A page shown beside a list passes `pane` and leaves the bar to its host. A new detail page uses them and never `floating-title` directly: `scripts/check-patterns.mjs` rejects that import anywhere but in `DetailPage`, the help desk pages and the People finder. A page with fields (the project editor) passes `form`, so it scrolls with `KeyboardScrollView`.
+
+Those screens share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
 
 Beside a side column (iPhone Duo, H55) iOS stands the bar's buttons in the column and draws no scroll edge at the top of the page, so the title would sit straight on the content (#1915). There (`useBarInSideColumn`) `ScrollBarTitle` paints a band of its own from the page's wash. A screen that uses it passes:
 
@@ -126,7 +139,7 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 
 Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view keeps its floating title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
+Android draws its own headers instead of the native bar on Gallery, My Projects and the People finder (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People). The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view". iOS keeps its native headers.
 
 `SheetModal` (`components/app-sheet.tsx`) draws the card below the
 status bar even when opened from another sheet, moves above the keyboard and closes when its

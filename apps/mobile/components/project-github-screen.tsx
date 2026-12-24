@@ -12,10 +12,12 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton, ProjectBackdrop, WashInk } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -84,11 +86,10 @@ export function ProjectGithubScreen() {
   async function run(action: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
       await action();
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void run(action));
     } finally {
       setBusy(false);
     }

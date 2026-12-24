@@ -109,16 +109,17 @@ The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
 the My queue button. It waits until the projects have loaded, because they decide
 whether "+" stands beside that button, and keeps following it while it shows (see
-[measured positions](./ui.md#measured-positions)). Tapping the scrim hides
-it for that visit only; it returns each time the tab is shown until My queue is
-opened by any path, which stores the seen flag in SecureStore
-(`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
+[measured positions](./ui.md#measured-positions)). The hint never costs
+a press: it is drawn over the window with no touches of its own, so what is under it answers the first
+time. That press, leaving the screen or opening My queue puts it away for good, with the seen flag in
+SecureStore (`lib/coach-mark.ts`). Leaving before it has faded in does not count, and another screen
+on top never shows it. A screen reader reaches it as one button that opens My queue, with Dismiss
+as an action. Sign-out clears it (`lib/auth-client.ts`), so the next
 sign-in sees it once more. The scrim, arrow and callout fade in staggered after
 a short delay and the ring pulses; reduced motion shows them static.
 
-The project viewer and editor drive the compact bar
-title from the scroll offset (`useNameReveal` and `ScrollBarTitle` in
-`components/floating-title.tsx`, shared with the help request detail): it rises
+The project viewer and editor are a [`DetailPage`](./ui.md#detail-bar-titles), like the
+challenge, company and activity pages, with the state under the bar title: it rises
 and fades in 1:1 with the finger as the large name leaves, and reverses on the
 way back. Android, and iOS beside a side column, draw the page's own wash instead of a blur; reduced motion
 keeps the fade and drops the rise.
