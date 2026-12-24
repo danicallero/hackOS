@@ -31,13 +31,29 @@ interface ColorSpec {
   android: () => ColorValue;
 }
 
+function pair(light: string, dark: string): ColorSpec {
+  return { ios: () => iosDynamic(light, dark), android: () => schemeHex(light, dark) };
+}
+
+/**
+ * State colours for text: the system hues stop at 2.0 to 4.0:1 on white and on their own tint.
+ * `test/ui/fixed-colors-contrast.test.ts` holds every pair at 4.5:1.
+ */
+const STATE_TEXT = {
+  interactive: pair("#0057b8", "#78b7ff"),
+  success: pair("#1e6e32", "#30d158"),
+  warning: pair("#a14a00", "#ff9f0a"),
+  destructive: pair("#c20012", "#ff6961"),
+  purple: pair("#7d2fa6", "#cf8bf7"),
+};
+
 /**
  * Android entries are resolved per access against the current scheme (memoized per scheme):
  * unlike UIKit's dynamic colors they cannot re-resolve themselves, and reading them at module
  * load froze the launch palette.
  *
- * `on…Surface` tokens are the foreground for the matching `…Surface` background; the base
- * tone is for a mark on the plain page.
+ * `on…Surface` tokens are the foreground for the matching `…Surface` background and `…Text` the
+ * same colour on the plain page. The base tone (`success`, `accent`…) is for marks and fills only.
  */
 const SPECS = {
   label: {
@@ -66,6 +82,7 @@ const SPECS = {
     ios: () => Color.ios.tertiarySystemGroupedBackground,
     android: () => schemeHex("#f2f2f7", "#2c2c2e"),
   },
+  onElevatedSurface: pair("#5f5f64", "#aeaeb2"),
   separator: {
     ios: () => Color.ios.separator,
     android: () => schemeHex("#c6c6c8", "#38383a"),
@@ -126,18 +143,12 @@ const SPECS = {
     ios: () => iosDynamic("#ffffff", "#001a33"),
     android: () => schemeHex("#ffffff", "#001a33"),
   },
-  interactiveText: {
-    ios: () => iosDynamic("#0057b8", "#78b7ff"),
-    android: () => schemeHex("#0057b8", "#78b7ff"),
-  },
+  interactiveText: STATE_TEXT.interactive,
   accentSurface: {
     ios: () => iosDynamic("#e8f2ff", "#102a43"),
     android: () => schemeHex("#e8f2ff", "#102a43"),
   },
-  onAccentSurface: {
-    ios: () => Color.ios.systemBlue,
-    android: () => schemeHex("#0057b8", "#78b7ff"),
-  },
+  onAccentSurface: STATE_TEXT.interactive,
   success: {
     ios: () => Color.ios.systemGreen,
     android: () => schemeHex("#248a3d", "#30d158"),
@@ -147,27 +158,14 @@ const SPECS = {
     ios: () => Color.ios.systemGreen,
     android: () => "#30d158",
   },
-  /** State text on the plain page: the system hues are too light for 4.5:1 on a white background. */
-  successText: {
-    ios: () => iosDynamic("#1e6e32", "#30d158"),
-    android: () => schemeHex("#1e6e32", "#30d158"),
-  },
-  warningText: {
-    ios: () => iosDynamic("#a14a00", "#ff9f0a"),
-    android: () => schemeHex("#a14a00", "#ff9f0a"),
-  },
-  destructiveText: {
-    ios: () => iosDynamic("#c20012", "#ff6961"),
-    android: () => schemeHex("#c20012", "#ff6961"),
-  },
+  successText: STATE_TEXT.success,
+  warningText: STATE_TEXT.warning,
+  destructiveText: STATE_TEXT.destructive,
   successSurface: {
     ios: () => iosDynamic("#e8f7ed", "#10351c"),
     android: () => schemeHex("#e8f7ed", "#10351c"),
   },
-  onSuccessSurface: {
-    ios: () => Color.ios.systemGreen,
-    android: () => schemeHex("#248a3d", "#30d158"),
-  },
+  onSuccessSurface: STATE_TEXT.success,
   warning: {
     ios: () => Color.ios.systemOrange,
     android: () => schemeHex("#c25d00", "#ff9f0a"),
@@ -176,10 +174,7 @@ const SPECS = {
     ios: () => iosDynamic("#fff3e0", "#3b260c"),
     android: () => schemeHex("#fff3e0", "#3b260c"),
   },
-  onWarningSurface: {
-    ios: () => Color.ios.systemOrange,
-    android: () => schemeHex("#c25d00", "#ff9f0a"),
-  },
+  onWarningSurface: STATE_TEXT.warning,
   destructive: {
     ios: () => Color.ios.systemRed,
     android: () => schemeHex("#d70015", "#ff453a"),
@@ -197,10 +192,7 @@ const SPECS = {
     ios: () => iosDynamic("#fff0f0", "#3a1114"),
     android: () => schemeHex("#fff0f0", "#3a1114"),
   },
-  onDestructiveSurface: {
-    ios: () => Color.ios.systemRed,
-    android: () => schemeHex("#d70015", "#ff453a"),
-  },
+  onDestructiveSurface: STATE_TEXT.destructive,
   goldSurface: {
     ios: () => iosDynamic("#fff8d6", "#332a05"),
     android: () => schemeHex("#fff8d6", "#332a05"),
@@ -217,10 +209,7 @@ const SPECS = {
     ios: () => iosDynamic("#f5ebff", "#2b1a3d"),
     android: () => schemeHex("#f5ebff", "#2b1a3d"),
   },
-  onPurpleSurface: {
-    ios: () => Color.ios.systemPurple,
-    android: () => schemeHex("#af52de", "#bf5af2"),
-  },
+  onPurpleSurface: STATE_TEXT.purple,
   /** Settings-style icon tile behind a white glyph (profile link networks, #934). */
   iconTile: {
     ios: () => Color.ios.systemGray,

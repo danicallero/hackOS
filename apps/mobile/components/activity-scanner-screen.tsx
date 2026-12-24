@@ -663,27 +663,23 @@ function ActivityResultPanel({
   const tone = repeatPending
     ? {
         symbol: "clock.badge.exclamationmark" as const,
-        color: colors.warning,
         surface: colors.warningSurface,
         onSurface: colors.onWarningSurface,
       }
     : result.state === "confirmed"
       ? {
           symbol: "checkmark.circle.fill" as const,
-          color: colors.success,
           surface: colors.successSurface,
           onSurface: colors.onSuccessSurface,
         }
       : result.state === "attention"
         ? {
             symbol: "exclamationmark.triangle.fill" as const,
-            color: colors.destructive,
             surface: colors.destructiveSurface,
             onSurface: colors.onDestructiveSurface,
           }
         : {
             symbol: "internaldrive.fill" as const,
-            color: colors.warning,
             surface: colors.warningSurface,
             onSurface: colors.onWarningSurface,
           };
@@ -741,7 +737,7 @@ function ActivityResultPanel({
                 selectable
                 style={{
                   ...type.footnote,
-                  color: tone.color,
+                  color: tone.onSurface,
                   fontWeight: "600",
                   marginBottom: 12,
                   textAlign: "center",
@@ -774,7 +770,7 @@ function ActivityResultPanel({
                   <SymbolView
                     accessible={false}
                     name={tone.symbol}
-                    tintColor={tone.color}
+                    tintColor={tone.onSurface}
                     size={24}
                   />
                 </View>
@@ -815,7 +811,7 @@ function ActivityResultPanel({
                 dynamicTypeRamp="largeTitle"
                 style={{
                   ...type.largeTitle,
-                  color: tone.color,
+                  color: tone.onSurface,
                   fontVariant: ["tabular-nums"],
                   fontWeight: "700",
                 }}
@@ -839,7 +835,7 @@ function ActivityResultPanel({
                   <SymbolView
                     accessible={false}
                     name="exclamationmark.triangle.fill"
-                    tintColor={colors.warning}
+                    tintColor={colors.onWarningSurface}
                     size={18}
                   />
                   <Text
@@ -913,7 +909,7 @@ function ActivityResultPanel({
               <Text
                 accessibilityLiveRegion="assertive"
                 selectable
-                style={{ ...type.compact, color: colors.destructive, fontWeight: "700" }}
+                style={{ ...type.compact, color: colors.destructiveText, fontWeight: "700" }}
               >
                 {t("scannerBusinessRejected")}: {result.error}
               </Text>

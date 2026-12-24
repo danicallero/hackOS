@@ -433,7 +433,7 @@ interface TileProps {
 
 /** One of up to three equal actions under the status: the icon over its label, the first one solid. */
 function ActionTile({ icon, label, onPress, disabled, destructive, primary }: TileProps) {
-  const ink = primary ? colors.background : destructive ? colors.destructive : colors.label;
+  const ink = primary ? colors.background : destructive ? colors.destructiveText : colors.label;
   return (
     <PressableFeedback
       feedback="scale"
@@ -637,7 +637,7 @@ function ExpandableText({ text }: { text: string }) {
           accessibilityLabel={t("helpMore")}
           onPress={() => setOpen(true)}
         >
-          <Text style={{ ...type.subhead, fontWeight: "600", color: colors.accent }}>
+          <Text style={{ ...type.subhead, fontWeight: "600", color: colors.interactiveText }}>
             {t("helpMore")}
           </Text>
         </PressableFeedback>

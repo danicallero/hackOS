@@ -670,7 +670,7 @@ export default function ScheduleScreen() {
             ? {
                 badge: {
                   value: unreadCount > 99 ? "99+" : String(unreadCount),
-                  style: { backgroundColor: colors.destructive, color: colors.onBadge },
+                  style: { backgroundColor: colors.destructiveFill, color: colors.onBadge },
                 },
               }
             : {}),
@@ -961,7 +961,7 @@ export default function ScheduleScreen() {
                               style={[
                                 type.footnote,
                                 {
-                                  color: colors.accent,
+                                  color: colors.interactiveText,
                                   fontVariant: ["tabular-nums"],
                                   fontWeight: "700",
                                   textAlign: "right",
@@ -1412,7 +1412,8 @@ function ScheduleRow({
         ) : null}
       </View>
     ) : null;
-  const timeColor = progress !== null ? colors.accent : past ? colors.secondaryLabel : colors.label;
+  const timeColor =
+    progress !== null ? colors.interactiveText : past ? colors.secondaryLabel : colors.label;
 
   const card = (
     <View
