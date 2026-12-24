@@ -9,8 +9,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { type } from "@/theme";
-import { metalOf } from "@/theme/metals";
+import { useLocale } from "@/lib/i18n";
+import { radius as corner, space, type } from "@/theme";
+import { GOLD } from "@/theme/metals";
 
 const VIEW = 100;
 const CENTRE = VIEW / 2;
@@ -23,9 +24,16 @@ const EDGE = Array.from({ length: LOBES * 10 }, (_, step) => {
   return `${step ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
 }).join("");
 
-/** H60: the place a published winner took, as a struck medal. The text beside it names the prize. */
-export function WinnerMedal({ rank, size }: { rank: number; size: number }) {
-  const metal = metalOf(rank);
+const STAR = Array.from({ length: 10 }, (_, step) => {
+  const angle = (step / 10) * Math.PI * 2 - Math.PI / 2;
+  const reach = step % 2 ? 10 : 21;
+  const x = CENTRE + reach * Math.cos(angle);
+  const y = CENTRE + reach * Math.sin(angle);
+  return `${step ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`;
+}).join("");
+
+/** H60: a published winner, where the word does not fit. It never tells the place. */
+export function WinnerMedal({ size }: { size: number }) {
   const id = useId();
   return (
     <View
@@ -41,13 +49,13 @@ export function WinnerMedal({ rank, size }: { rank: number; size: number }) {
       >
         <Defs>
           <LinearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={metal.light} />
-            <Stop offset="0.5" stopColor={metal.base} />
-            <Stop offset="1" stopColor={metal.deep} />
+            <Stop offset="0" stopColor={GOLD.light} />
+            <Stop offset="0.5" stopColor={GOLD.base} />
+            <Stop offset="1" stopColor={GOLD.deep} />
           </LinearGradient>
           <LinearGradient id={`${id}-face`} x1="1" y1="1" x2="0" y2="0">
-            <Stop offset="0" stopColor={metal.light} />
-            <Stop offset="1" stopColor={metal.base} />
+            <Stop offset="0" stopColor={GOLD.light} />
+            <Stop offset="1" stopColor={GOLD.base} />
           </LinearGradient>
         </Defs>
         <Path d={`${EDGE}Z`} fill={`url(#${id}-rim)`} />
@@ -57,26 +65,41 @@ export function WinnerMedal({ rank, size }: { rank: number; size: number }) {
           cy={CENTRE}
           r={34}
           fill="none"
-          stroke={metal.deep}
+          stroke={GOLD.deep}
           strokeOpacity={0.55}
           strokeWidth={2}
         />
+        <Path
+          d={`${STAR}Z`}
+          fill={GOLD.ink}
+          stroke={GOLD.ink}
+          strokeLinejoin="round"
+          strokeWidth={4}
+        />
       </Svg>
-      <Text
-        dynamicTypeRamp="title1"
-        maxFontSizeMultiplier={1}
-        style={[
-          type.title,
-          {
-            color: metal.ink,
-            fontSize: size * 0.42,
-            fontVariant: ["tabular-nums"],
-            lineHeight: size * 0.5,
-          },
-        ]}
-      >
-        {rank}
-      </Text>
+    </View>
+  );
+}
+
+/** H60: the same mark with its word. */
+export function WinnerBadge() {
+  const { t } = useLocale();
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        alignSelf: "flex-start",
+        borderRadius: corner.full,
+        experimental_backgroundImage: `linear-gradient(135deg, ${GOLD.light} 0%, ${GOLD.base} 100%)`,
+        flexDirection: "row",
+        gap: space.xs,
+        paddingLeft: space.xs,
+        paddingRight: space.md,
+        paddingVertical: space.xs,
+      }}
+    >
+      <WinnerMedal size={28} />
+      <Text style={[type.headline, { color: GOLD.ink }]}>{t("projectWinner")}</Text>
     </View>
   );
 }
@@ -117,9 +140,8 @@ function Sheen({ width, delay }: { width: number; delay: number }) {
   );
 }
 
-/** A picture framed in the metal of its place. */
-export function MetalFrame({
-  rank,
+/** A winner's picture, framed in gold. */
+export function GoldFrame({
   width,
   height,
   radius,
@@ -127,7 +149,6 @@ export function MetalFrame({
   delay = 0,
   children,
 }: {
-  rank: number;
   width: number;
   height: number;
   radius: number;
@@ -135,13 +156,12 @@ export function MetalFrame({
   delay?: number;
   children: ReactNode;
 }) {
-  const metal = metalOf(rank);
   return (
     <View
       style={{
         borderCurve: "continuous",
         borderRadius: radius,
-        experimental_backgroundImage: `linear-gradient(135deg, ${metal.light} 0%, ${metal.base} 35%, ${metal.deep} 65%, ${metal.light} 100%)`,
+        experimental_backgroundImage: `linear-gradient(135deg, ${GOLD.light} 0%, ${GOLD.base} 35%, ${GOLD.deep} 65%, ${GOLD.light} 100%)`,
         height,
         overflow: "hidden",
         padding: thickness,

@@ -29,7 +29,6 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
 import {
-  bestWin,
   type NativeProject,
   type ProjectInvite,
   type ProjectQueueEntry,
@@ -39,6 +38,7 @@ import {
   queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
+  winsOf,
 } from "@/lib/projects";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -174,7 +174,8 @@ export function MyProjectsScreen() {
 
   function rowFor(project: NativeProject) {
     const state = projectStateOf(project);
-    const win = bestWin(project);
+    const wins = winsOf(project);
+    const won = wins.length > 0;
     const company = project.challenges[0] ? companies.get(project.challenges[0].id) : null;
     const leading = (
       <ProjectThumb
@@ -183,10 +184,10 @@ export function MyProjectsScreen() {
         files={project.files}
         sponsor={company}
         badge={{ label: t(state.shortKey), tone: state.tone }}
-        winRank={win?.rank}
+        won={won}
       />
     );
-    const mine = win ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
+    const mine = won ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
     const queues = mine.map((entry) => {
       const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {
@@ -202,11 +203,11 @@ export function MyProjectsScreen() {
     const queued = new Set(
       project.challenges.filter((challenge) => queueEntryOf(mine, project.id, challenge)),
     );
-    const titles = win
-      ? project.winners?.map((item) => item.challengeTitle)
+    const titles = won
+      ? wins.map((item) => item.challengeTitle)
       : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
     const subtitle = titles?.filter(Boolean).join(", ") || undefined;
-    return { subtitle, leading, queues, state: t(state.key), won: win !== undefined };
+    return { subtitle, leading, queues, state: t(state.key), won };
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>

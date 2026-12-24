@@ -20,11 +20,11 @@ import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import {
-  bestWin,
   fetchChallengeCatalogue,
   type GalleryPage,
   mergeProjects,
   type NativeProject,
+  winsOf,
 } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
@@ -66,9 +66,10 @@ const GalleryRow = memo(function GalleryRow({
   onOpen: (id: number) => void;
 }) {
   const { t } = useLocale();
-  const win = bestWin(project);
-  const titles = win
-    ? (project.winners ?? []).map((item) => item.challengeTitle)
+  const wins = winsOf(project);
+  const won = wins.length > 0;
+  const titles = won
+    ? wins.map((item) => item.challengeTitle)
     : project.challenges.map((challenge) => challenge.title);
   return (
     <View>
@@ -81,12 +82,12 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            winRank={win?.rank}
+            won={won}
           />
         }
-        label={win ? t("projectWinner") : undefined}
+        label={won ? t("projectWinner") : undefined}
         subtitle={titles.filter(Boolean).join(", ") || undefined}
-        subtitleTone={win ? "gold" : undefined}
+        subtitleTone={won ? "gold" : undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -277,11 +278,7 @@ export function ProjectGalleryScreen() {
   );
   const closed = galleryClosedNotice(error, t, language);
   const unfiltered = !search.trim() && challengeIds.length === 0;
-  const winners = unfiltered
-    ? projects
-        .filter((project) => project.winners?.length)
-        .sort((a, b) => (bestWin(a)?.rank ?? 0) - (bestWin(b)?.rank ?? 0))
-    : [];
+  const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
   const showDetailPane = twoPane && projects.length > 0;
   const gutter = showDetailPane ? space.lg : readable.content.paddingHorizontal;
   const { companies } = useChallengeCompanies(

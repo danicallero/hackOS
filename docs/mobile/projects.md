@@ -108,12 +108,14 @@ a called or presenting team's takes the colour of its step and names the door or
 challenges without a queue share the last line. The detail screen's challenge rows show the same
 place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id.
 
-A published winner (H60) is gold everywhere (`StateTone` `gold`). `WinnerMedal`
-(`components/winner-medal.tsx`) draws the place on gold, silver or bronze (third and below), the same
-in light and dark. A winner's thumb wears a metal frame and the medal instead of the capsule, its line
-names the prizes, and its page opens with one plaque per prize (`WinnerPlaques`). The gallery starts
-with the `WinnerCard` shelf, best place first. Light crosses the metal once as it appears, never with
-Reduce Motion. A project with several wins shows its best place (`bestWin`).
+A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
+screen tells the place, not even to a screen reader or by the order: winners keep the order of the
+gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
+(`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
+`WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
+medal instead of the capsule, its line names the challenges it won, and its page opens with one plaque
+per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
+once as it appears, never with Reduce Motion.
 
 The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
