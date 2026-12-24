@@ -236,7 +236,6 @@ export function SwitchRow({
       <AppSwitch
         accessibilityLabel={label}
         disabled={disabled}
-        ios_backgroundColor={ink.scheme ? colors.onBackdropTrack : undefined}
         onValueChange={onChange}
         style={SWITCH_IN_ROW_STYLE}
         value={value}

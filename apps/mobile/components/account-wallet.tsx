@@ -17,14 +17,12 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
 import { zIndex } from "@/theme/tokens";
 
-export type AccountWalletController = RevealController;
-
 /** `label` is how the native toolbar item is found: it has no view to measure. */
 export function useAccountWallet(label: string) {
   return useReveal(label);
 }
 
-export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
+export function AccountWalletButton({ wallet }: { wallet: RevealController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top);
   const { t } = useLocale();
   // Beside a side column the in-page capsule cannot join the system's vertical bar; a native
@@ -64,7 +62,7 @@ export function WalletReveal({
   initialPurpose,
   toolbar,
 }: {
-  wallet: AccountWalletController;
+  wallet: RevealController;
   initialPurpose?: "ticket" | "badge";
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {

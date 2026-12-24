@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -569,6 +570,7 @@ function useNotificationsHighlight(
         // Flash after the scroll animation has settled.
         opacity.value = reduced
           ? withSequence(
+              ReduceMotion.Never,
               withTiming(0.18, { duration: 0 }),
               withDelay(1000, withTiming(0, { duration: 0 })),
             )

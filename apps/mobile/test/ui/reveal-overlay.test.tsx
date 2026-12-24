@@ -1,6 +1,8 @@
 import { act, screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet, View } from "react-native";
 import { RevealOverlay, useReveal } from "@/components/reveal-overlay";
+import { OfflineNotice } from "@/components/status-notice";
+import { colors } from "@/theme";
 import { renderMobile } from "./render";
 
 let controller: ReturnType<typeof useReveal>;
@@ -8,7 +10,12 @@ function Ticket({ dark }: { dark: boolean }) {
   controller = useReveal("Ticket");
   return (
     <RevealOverlay reveal={controller} testID="wallet" closeLabel="Close" dark={dark}>
-      {() => <View testID="pass" />}
+      {() => (
+        <>
+          <View testID="pass" />
+          <OfflineNotice updatedAt="2026-10-10T10:00:00.000Z" />
+        </>
+      )}
     </RevealOverlay>
   );
 }
@@ -27,6 +34,17 @@ async function open(width: number, height: number, insets = { left: 0, right: 0 
 function sheetStyle() {
   return StyleSheet.flatten(screen.getByTestId("wallet-stage").parent?.props.style);
 }
+
+it("shows its notice over a page that has one, and leaves the page's alone (H28)", async () => {
+  await renderMobile(
+    <>
+      <OfflineNotice updatedAt="2026-10-10T09:00:00.000Z" />
+      <Ticket dark />
+    </>,
+  );
+  await act(async () => controller.show());
+  expect(screen.getAllByText(/Offline/i, { includeHiddenElements: true })).toHaveLength(2);
+});
 
 describe("ticket stage (H28, H55, #1894)", () => {
   it.each([
@@ -54,5 +72,14 @@ describe("ticket stage (H28, H55, #1894)", () => {
   it("paints no stage behind a light page", async () => {
     await open(1376, 1032, undefined, false);
     expect(screen.queryByTestId("wallet-stage")).toBeNull();
+  });
+
+  it.each([
+    ["the stage's ink on the stage", true, "onBackdropSecondary"],
+    ["the page's ink on a light page", false, "secondaryLabel"],
+  ] as const)("writes a notice in %s", async (_ink, dark, token) => {
+    await open(390, 844, undefined, dark);
+    const notice = screen.getByText(/Offline/i);
+    expect(StyleSheet.flatten(notice.props.style).color).toEqual(colors[token]);
   });
 });

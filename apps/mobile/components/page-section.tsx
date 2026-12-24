@@ -4,6 +4,7 @@ import { type ColorValue, Text, View } from "react-native";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
@@ -32,16 +33,15 @@ export function SectionTitle({
     return (
       <View style={{ gap: space.md }}>
         <Separator inset={0} />
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <TitleLine trailing={trailing}>
           <Text
             accessibilityRole="header"
             dynamicTypeRamp="title2"
-            style={[noTextShadow, type.title2, { color: colors.label, flexShrink: 1 }]}
+            style={[noTextShadow, type.title2, { color: colors.label }]}
           >
             {children}
           </Text>
-          {trailing ? <View style={{ marginLeft: "auto" }}>{trailing}</View> : null}
-        </View>
+        </TitleLine>
       </View>
     );
   return (

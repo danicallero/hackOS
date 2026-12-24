@@ -51,9 +51,13 @@ size (`allowDownscaling={false}`) and the signed-in person's is kept in memory a
 the mascot is drawn only when there is no photo.
 
 - **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
-  avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the
+  avatar 40 pt below it, the 28 pt name's line from 99 pt below and the status right under it; the
   content starts 20 pt under the status's foot, or under the name's when there is no status. An avatar that would touch the bar's keys
   (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
+- **Large text (H55).** The name and status grow with the system (`title1` and body) and
+  wrap at accessibility sizes. Their measured heights feed `profilePageLayout`, so they
+  push the content down and never touch each other or the avatar. In the bar and on the open
+  photo, which are fixed, both stop at the shared cap (`barScale`).
 - **Collapse.** Scrolling up draws the avatar into the camera cutout: its centre travels
   1:1 to the island, it shrinks as `(1 − s)^0.85`, a soft blurred copy and a darkening
   take over, and a black neck (`profileSuctionBlackPath`) joins it to the island. There is
@@ -88,7 +92,7 @@ the mascot is drawn only when there is no photo.
   display's top edge over the band's middle instead (`TOP_EDGE_SLIT`); Reduce Motion and
   iPad keep it riding the page with no suction.
 - **Beside a side column (H55).** The open photo spans the whole page, under the column
-  too (`photoWidth`), and its titles stay in the band. The name's measured line count feeds
+  too (`photoWidth`), and its titles stay in the band. The name's measured height feeds
   the layout, so a name the narrow band wraps pushes the status and content down, and on the
   open photo it grows upwards. Bar rows the page draws (docked titles, the role pill, glass
   keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's

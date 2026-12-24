@@ -433,15 +433,20 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
   itself through `InkContext` (`BACKDROP_INK`), and native controls that take
-  a scheme (keyboard, date picker, switch track) read `ink.scheme`. Every text
+  a scheme (keyboard, date picker, switch track) read `ink.scheme`, as do the
+  date chips and the switch that Android draws. A neutral sheet opened from a
+  wash goes back to `PAGE_INK`. Every text
   field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
   keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
   `test/keyboard-fields.test.ts`.
 - **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
   iOS insets the content by itself; on Android the scroll view shrinks by what the
   keyboard covers, so the focused field stays in sight. Pages that also lift a
-  floating button or a whole sheet (`WashPage`, `SheetModal`) keep their own
-  `KeyboardAvoidingView`.
+  floating button, a dialog or a whole sheet (`WashPage`, `AlertHost`,
+  `SheetModal`) keep their own `KeyboardAvoidingView`. A surface that makes room
+  by itself provides `KeyboardRoomContext`, so the form inside it does not make
+  room a second time and jump. `fadingEdgeLength` keeps the focused field off
+  the keyboard's edge.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
@@ -481,6 +486,11 @@ Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
 as its own titles: 1.8 times for a large title at AX5. Without it React Native
 applies the body's 3.6 times, and one word no longer fits a phone. A title that is
 written is a `TitleInput` (`title-input`), which holds the ramp.
+
+**A fade written for Reduce Motion sets `ReduceMotion.Never`.** Reanimated skips
+every animation while the setting is on, so without it the fade that replaces a
+movement is a hard cut and a flash never shows. `test/reduced-motion-fades.test.ts`
+fails on a `reduceMotion ? … : …` that forgets it. Never set it on a movement.
 
 `pnpm check:text-rows` fails on a hand-written row that squeezes its text and on
 a title without its ramp.
@@ -551,8 +561,9 @@ form can be reviewed without opening anything.
   scroll or pull to refresh keep their own gesture instead.
 - **A code to be scanned gets a stage**: dark in both appearances (`colors.stage*`)
   with a white card (`radius.pass`), a large code with rounded modules around the
-  app mark, and the holder's name. The close control is top-left, the holder's
-  role top-right, the Ticket/Badge segmented control above the card and the
+  app mark, and the holder's name, which wraps and never shrinks. The holder's role
+  and the close control are top-right (top-left beside a left side column), the
+  Ticket/Badge segmented control above the card and the
   platform's wallet button below. Add no action that the screen is not for.
 - **Nothing moves between passes.** Lines and areas one pass lacks keep their
   height. The card does not scroll or bounce unless large text needs it, and the
@@ -563,9 +574,11 @@ form can be reviewed without opening anything.
   rendering). Keep glass controls outside the fading layer and bring them in by
   scale.
 - Reduce Motion fades the screen in and out and shows the code whole.
-- A decision the holder owes (an accepted spot) uses the ordinary wallet page,
-  not the stage.
-- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+- **The stage carries its ink.** `RevealOverlay` with `dark` gives its content
+  `BACKDROP_INK`, so an offline or failure notice reads on it in both appearances.
+- An accepted spot that waits for an answer by email or web does not take the pass
+  off the stage (H15).
+- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
 
 ## Live Activities on iOS (#966)
 

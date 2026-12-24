@@ -9,6 +9,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { switchOffTrack, useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { colors, motion } from "@/theme";
 
@@ -42,7 +43,7 @@ export function IosSwitch({
       : withSpring(to, motion.spring);
   }, [value, reduceMotion, position, progress]);
 
-  const off = String(colors.separator);
+  const off = String(switchOffTrack(useInk()));
   const on = String(colors.success);
   const track = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [off, on]),

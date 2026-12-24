@@ -63,7 +63,7 @@ const keepsWidth = (node) => {
   return TEXT.test(tag(node)) || (WRAPPER.test(tag(node)) && holdsText(node));
 };
 
-const TITLE = /\btype\.(?:largeTitle|title[23]?)\b/;
+const TITLE = /\b(?:type\.(?:largeTitle|title[23]?)|PROFILE_NAME_SIZE)\b/;
 const attribute = (node, name) =>
   node.attributes.properties.find((p) => p.name?.getText() === name);
 const isUnscaledTitle = (node) =>

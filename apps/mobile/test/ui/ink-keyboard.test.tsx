@@ -1,9 +1,12 @@
 import { act, render, screen } from "@testing-library/react-native";
 import { Keyboard, Platform, StyleSheet, Text, View } from "react-native";
+import { SheetModal } from "@/components/app-sheet";
 import { DateTimeField } from "@/components/date-time-field";
-import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { InkTextInput } from "@/components/ink-text-input";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
+import { colors } from "@/theme";
+import { renderMobile } from "./render";
 
 jest.mock("@react-native-community/datetimepicker", () => ({
   __esModule: true,
@@ -59,7 +62,7 @@ describe("on Android (H55)", () => {
       .mockImplementation((done) => done(0, 100, 400, bottom - 100));
     await render(
       <View testID="frame">
-        <KeyboardScrollView>
+        <KeyboardScrollView testID="scroll">
           <Text>form</Text>
         </KeyboardScrollView>
       </View>,
@@ -78,5 +81,43 @@ describe("on Android (H55)", () => {
   it("does nothing when a sheet has already moved it above the keyboard", async () => {
     await openAt(480);
     expect(covered().paddingBottom).toBe(0);
+  });
+
+  it("makes room once inside a sheet, which already moves up by itself", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const listeners = keyboard();
+    jest
+      .spyOn(View.prototype, "measureInWindow")
+      .mockImplementation((done) => done(0, 100, 400, 700));
+    await renderMobile(
+      <SheetModal visible onRequestClose={jest.fn()}>
+        <KeyboardScrollView testID="form">
+          <Text>form</Text>
+        </KeyboardScrollView>
+      </SheetModal>,
+    );
+    await act(() =>
+      listeners.keyboardDidShow?.({ endCoordinates: { screenY: 500, height: 300 }, duration: 0 }),
+    );
+    const around = StyleSheet.flatten(screen.getByTestId("form").parent?.props.style);
+    expect(around.paddingBottom).toBeUndefined();
+  });
+
+  it("keeps the focused field off the keyboard's edge", async () => {
+    await openAt(800);
+    expect(screen.getByTestId("scroll").props.fadingEdgeLength.end).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["on a wash", BACKDROP_INK, BACKDROP_INK.fill, BACKDROP_INK.label],
+    ["on a neutral page", PAGE_INK, colors.elevatedSurface, colors.label],
+  ])("draws the date and time chips %s in its ink", async (_page, ink, background, label) => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await render(<InkContext.Provider value={ink}>{fields}</InkContext.Provider>);
+    for (const name of ["date", "time"]) {
+      const chip = screen.getByLabelText(name);
+      expect(chip).toHaveStyle({ backgroundColor: background });
+    }
+    expect(screen.getByText(/2\/26|26\/2/)).toHaveStyle({ color: label });
   });
 });
