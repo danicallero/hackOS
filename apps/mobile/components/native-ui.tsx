@@ -34,7 +34,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
-import { EmptyArt, emptyArt } from "@/components/empty-art";
+import { EmptyArt } from "@/components/empty-art";
 import { type Ink, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import {
@@ -1208,7 +1208,6 @@ export function EmptyState({
 }) {
   const ink = useInk();
   const rest = useRestOfPage(fill);
-  const drawings = emptyArt(art);
   return (
     <View
       ref={rest?.ref}
@@ -1222,25 +1221,28 @@ export function EmptyState({
         paddingVertical: rest ? 24 : 52,
       }}
     >
-      {art && drawings ? (
-        <EmptyArt kind={art} drawings={drawings} onWash={ink.scheme === "dark"} />
-      ) : bare ? (
-        <SymbolView name={icon} tintColor={ink.secondaryLabel} size={36} accessible={false} />
-      ) : (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: ink.card,
-            borderCurve: "continuous",
-            borderRadius: radius.container,
-            justifyContent: "center",
-            minHeight: 64,
-            minWidth: 64,
-          }}
-        >
-          <SymbolView name={icon} tintColor={ink.secondaryLabel} size={30} accessible={false} />
-        </View>
-      )}
+      <EmptyArt
+        kind={art}
+        fallback={
+          bare ? (
+            <SymbolView name={icon} tintColor={ink.secondaryLabel} size={36} accessible={false} />
+          ) : (
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: ink.card,
+                borderCurve: "continuous",
+                borderRadius: radius.container,
+                justifyContent: "center",
+                minHeight: 64,
+                minWidth: 64,
+              }}
+            >
+              <SymbolView name={icon} tintColor={ink.secondaryLabel} size={30} accessible={false} />
+            </View>
+          )
+        }
+      />
       <Text
         selectable
         accessibilityRole="header"

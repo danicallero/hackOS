@@ -156,7 +156,7 @@ export default function QueueDetailPage() {
     const failed = status === "error";
     return (
       <PageState
-        art={failed ? "warning" : "lost"}
+        art={failed ? "unplugged" : "lost"}
         title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
         description={failed ? apiErrorText(loadError, t, t("couldNotLoadQueueSetup")) : undefined}
         back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
@@ -306,7 +306,7 @@ export default function QueueDetailPage() {
             />
           )}
           {queue.entries.length === 0 ? (
-            <EmptyState art="people" title={t("queueEmpty")} />
+            <EmptyState art="queue" title={t("queueEmpty")} />
           ) : filteredEntries.length === 0 ? (
             <EmptyState
               art="search"

@@ -691,7 +691,7 @@ export function PreferencesTab() {
             </Alert>
           )}
           {enabledReminderCategories.length === 0 ? (
-            <EmptyState art="bell" inline title={t("noActiveReminders")} />
+            <EmptyState art="schedule" inline title={t("noActiveReminders")} />
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {

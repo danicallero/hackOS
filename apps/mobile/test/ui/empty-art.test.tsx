@@ -1,4 +1,4 @@
-import { EMILIA_APP_ART, EMILIA_ART } from "@hackos/shared/mascot-art";
+import { EMILIA_ART as art } from "@hackos/shared/mascot-art";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
@@ -16,14 +16,16 @@ jest.mock("@/lib/brand-artwork", () => ({
   },
 }));
 
+import { ErrorBoundary } from "@/components/app-error-screen";
+import { AuthHeader } from "@/components/auth-ui";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { EmptyState } from "@/components/native-ui";
+import { PanePlaceholder } from "@/components/pane-placeholder";
 import { ScreenState } from "@/components/screen-state";
 import { artFill } from "@/theme/art-fill";
 import { navigationCanvas } from "@/theme/colors";
 import { renderMobile } from "./render";
 
-const art = { ...EMILIA_ART, ...EMILIA_APP_ART };
 const drawn = (kind: string) =>
   screen.queryByTestId(`empty-art-${kind}`, { includeHiddenElements: true });
 
@@ -52,6 +54,26 @@ describe("the mascot on empty screens (H55)", () => {
     expect(drawn("build")).toBeTruthy();
     await renderMobile(<EmptyState icon="hammer" title="No projects" />);
     expect(screen.queryByTestId(/^empty-art-/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("draws her in a header and an unchosen pane, and falls back to their symbols", async () => {
+    await renderMobile(<AuthHeader icon="clock" art="build" title="Maintenance" />);
+    expect(drawn("build")).toBeTruthy();
+    await renderMobile(<PanePlaceholder icon="calendar" art="schedule" title="Choose one" />);
+    expect(drawn("schedule")).toBeTruthy();
+    mockBrand.BRAND_ARTWORK = null;
+    await renderMobile(<AuthHeader icon="clock" art="build" title="Maintenance" />);
+    await renderMobile(<PanePlaceholder icon="calendar" art="schedule" title="Choose one" />);
+    expect(screen.queryByTestId(/^empty-art-/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("offers to draw the app again when it breaks, in the person's language", async () => {
+    const retry = jest.fn(async () => {});
+    await renderMobile(<ErrorBoundary error={new Error("boom")} retry={retry} />);
+    expect(drawn("unplugged")).toBeTruthy();
+    expect(screen.getByText("The app crashed")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it("fills her with the page colour, so nothing shows behind what she holds", () => {

@@ -62,7 +62,7 @@ export function GrantRulesOverview() {
           <SkeletonRows rows={4} meta framed />
         </SkeletonRegion>
       ) : filtered.length === 0 ? (
-        <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
+        <EmptyState art="locked" inline title={t("noGrantRulesYetTitle")} />
       ) : (
         <ul className="divide-border divide-y border-y">
           {filtered.map((rule) => (

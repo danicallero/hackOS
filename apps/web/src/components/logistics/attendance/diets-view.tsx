@@ -189,7 +189,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       grid="diet"
       columns={columns}
       data={people}
-      empty={{ title: t("dietaryNone"), art: "people" }}
+      empty={{ title: t("dietaryNone"), art: "contacts" }}
       getRowId={(entry) => String(entry.userId)}
       pageSize={50}
       getRowHref={canReadUsers ? profileHref : undefined}

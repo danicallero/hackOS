@@ -275,7 +275,7 @@ export function RequestTable({
             }
           />
         ) : (
-          <EmptyState art="inbox" title={t("helpDeskNoRequests")} />
+          <EmptyState art="help" title={t("helpDeskNoRequests")} />
         )
       }
       renderItem={(request) => (

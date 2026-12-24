@@ -96,6 +96,7 @@ export function SessionState({
     <AuthScreen scrollable={false}>
       <AuthHeader
         align="leading"
+        art="unplugged"
         context="hackOS"
         title={t("sessionRecoveryTitle")}
         description={t("sessionRecoveryDescription")}

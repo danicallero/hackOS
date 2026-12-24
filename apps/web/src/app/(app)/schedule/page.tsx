@@ -442,7 +442,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             {error ? (
               <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => load()} />
             ) : items !== null && groups.length === 0 ? (
-              <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
+              <EmptyState art="schedule" title={t("noScheduleItemsYet")} />
             ) : (
               <SortableArea onDragEnd={onRowDragEnd}>
                 <Table aria-label={t("schedule")} className="table-fixed" style={{ minWidth }}>

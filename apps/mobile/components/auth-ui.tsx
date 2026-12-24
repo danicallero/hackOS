@@ -35,11 +35,13 @@ import Reanimated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
 import { colors, radius, space, type } from "@/theme";
 
@@ -233,33 +235,40 @@ export function AuthHeader({
   description,
   context,
   icon,
+  art,
   align = "center",
 }: {
   title: string;
   description?: string;
   context?: string;
   icon?: SymbolViewProps["name"];
+  art?: EmptyArtKind;
   align?: "center" | "leading";
 }) {
   const ink = useInk();
   const leading = align === "leading";
   return (
     <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
-      {icon ? (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.accent,
-            borderCurve: "continuous",
-            borderRadius: radius.container,
-            justifyContent: "center",
-            minHeight: 68,
-            minWidth: 68,
-          }}
-        >
-          <SymbolView name={icon} tintColor={colors.accentText} size={30} accessible={false} />
-        </View>
-      ) : null}
+      <EmptyArt
+        kind={art}
+        fallback={
+          icon ? (
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.accent,
+                borderCurve: "continuous",
+                borderRadius: radius.container,
+                justifyContent: "center",
+                minHeight: 68,
+                minWidth: 68,
+              }}
+            >
+              <SymbolView name={icon} tintColor={colors.accentText} size={30} accessible={false} />
+            </View>
+          ) : null
+        }
+      />
       <View style={{ alignItems: leading ? "flex-start" : "center", gap: 6 }}>
         {context ? (
           <Text
