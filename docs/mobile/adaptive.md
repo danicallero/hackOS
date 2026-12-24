@@ -94,6 +94,12 @@ grouped below the statistics.
 Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
 column: a long label ("Introducir código manualmente") wraps and every button takes the tallest
 height. On iOS the row is a single SwiftUI `Host`, since separate Hosts size themselves alone (#1895).
+The compact row draws the icon above the label on both platforms and never shrinks the text. It is
+56 pt with one line of label and 74 pt with two, icons and first lines level. On iOS its label stops
+growing at 17 pt (`xxLarge`), the size React Native gives it on Android at the largest standard
+setting; accessibility sizes use the column instead. A third of a narrow pane
+only holds short words, so the manual entry action reads "Teclear código" there instead of
+"Introducir código manualmente"; a word over eight letters would be split (#1907).
 Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
 remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
 

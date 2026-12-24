@@ -14,7 +14,6 @@ const allowed = {
   "components/file-viewer.tsx": CHROME,
   "components/segmented-control.tsx": CHROME,
   "components/router-tabs.tsx": CHROME,
-  "components/scanner-action-button.tsx": CHROME,
   "components/liquid-dock-row.tsx": CHROME,
   "components/activity-actions.tsx": CHROME,
   "components/reminders-view.tsx": "time column sized from the widest time by useTimeColumnWidth",

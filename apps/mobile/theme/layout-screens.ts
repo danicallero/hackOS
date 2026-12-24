@@ -126,7 +126,7 @@ export const STAT_PRIMARY_COMPACT_TYPE = { fontSize: 28, fontWeight: "700" } as 
 
 /** Natural heights of a scanner surface's parts (regular type), used to decide what fits. */
 export const SURFACE_STATS_HEIGHT = { row: 120, stacked: 190, list: 330, compact: 76 } as const;
-export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 56 } as const;
+export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 74 } as const;
 /** Least the reader area keeps for its symbol, caption and padding before anything else gives. */
 export const SURFACE_READER_MIN_HEIGHT = 112;
 /** Chrome around the reader symbol (touch padding, gap, caption, vertical padding). */

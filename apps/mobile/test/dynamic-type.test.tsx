@@ -105,13 +105,15 @@ describe("primary action labels (#1166)", () => {
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBe(1);
   });
 
-  it("lets compact scanner actions grow instead of shrinking accessibility text", async () => {
-    await setWindow({ fontScale: 3.571 });
+  it("lets compact scanner actions wrap instead of shrinking their text at any size (#1907)", async () => {
     await render(<ScannerActionButton label="Search people" size="compact" onPress={() => {}} />);
-    const label = screen.getByText("Search people");
-    expect(label.props.numberOfLines).toBeUndefined();
-    expect(label.props.adjustsFontSizeToFit).toBe(false);
-    expect(label.props.maxFontSizeMultiplier).toBeUndefined();
+    for (const fontScale of [1, 1.353, 3.571]) {
+      await setWindow({ fontScale });
+      const label = screen.getByText("Search people");
+      expect(label.props.numberOfLines).toBeUndefined();
+      expect(label.props.adjustsFontSizeToFit).toBeUndefined();
+      expect(label.props.maxFontSizeMultiplier).toBeUndefined();
+    }
   });
 });
 

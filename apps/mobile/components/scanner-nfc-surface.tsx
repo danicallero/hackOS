@@ -89,7 +89,7 @@ export function NfcScannerSurface({
     },
     {
       testID: UI_TEST_IDS.scanner.manualEntry,
-      label: t("scannerEnterManually"),
+      label: t(actionSize === "compact" ? "scannerEnterCode" : "scannerEnterManually"),
       icon: "keyboard",
       disabled: !scanningEnabled,
       onPress: () => {
@@ -178,7 +178,11 @@ export function NfcScannerSurface({
           </View>
           <View style={{ gap: 12, maxWidth: desktopActions ? ACTION_ROW_MIN_WIDTH : undefined }}>
             {actionRow ? (
-              <ScannerActionRow actions={actions} size={actionSize} />
+              <ScannerActionRow
+                actions={actions}
+                size={actionSize}
+                gap={actionSize === "compact" ? 8 : undefined}
+              />
             ) : (
               actions.map((action) => (
                 <ScannerActionButton key={action.label} {...action} size={actionSize} />

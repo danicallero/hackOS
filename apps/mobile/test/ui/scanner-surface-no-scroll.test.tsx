@@ -55,9 +55,10 @@ describe("scanner surface (H22-H26)", () => {
 
     await resize(800);
     expect(screen.getByText("scannerCamera:large")).toBeTruthy();
+    expect(screen.getByText("scannerEnterManually:large")).toBeTruthy();
 
     await resize(330);
-    for (const label of ["scannerViewPeople", "scannerCamera", "scannerEnterManually"]) {
+    for (const label of ["scannerViewPeople", "scannerCamera", "scannerEnterCode"]) {
       expect(screen.getByText(`${label}:compact`)).toBeTruthy();
     }
     expect(JSON.stringify(screen.toJSON())).not.toContain("RCTScrollView");

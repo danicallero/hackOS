@@ -1,9 +1,8 @@
 import type { SFSymbol } from "expo-symbols";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { GlassView } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { type } from "@/theme/tokens";
 
 export interface ScannerActionButtonProps {
@@ -31,7 +30,6 @@ export function ScannerActionButton({
   size = "large",
   testID,
 }: ScannerActionButtonProps) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <GlassView
       colorScheme="auto"
@@ -55,8 +53,8 @@ export function ScannerActionButton({
           flexGrow: 1,
           minHeight: size === "regular" ? 48 : 56,
           paddingHorizontal: size === "compact" ? 6 : 20,
-          paddingVertical: size === "regular" ? 10 : size === "compact" ? 6 : 14,
-          justifyContent: "center",
+          paddingVertical: size === "regular" ? 10 : size === "compact" ? 8 : 14,
+          justifyContent: size === "compact" ? "flex-start" : "center",
           opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
         })}
       >
@@ -77,9 +75,6 @@ export function ScannerActionButton({
             />
           ) : null}
           <Text
-            adjustsFontSizeToFit={size === "compact" && !accessibilityText}
-            minimumFontScale={size === "compact" ? 0.75 : undefined}
-            numberOfLines={size === "compact" && !accessibilityText ? 1 : undefined}
             style={{
               color: primary ? colors.primaryActionText : colors.label,
               fontSize: size === "compact" ? type.footnote.fontSize : type.body.fontSize,
