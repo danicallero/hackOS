@@ -198,6 +198,10 @@ const SPECS = {
     android: () => schemeHex("#fff0f0", "#3a1114"),
   },
   onDestructiveSurface: STATE_TEXT.destructive,
+  gold: {
+    ios: () => iosDynamic("#d99a00", "#ffd60a"),
+    android: () => schemeHex("#d99a00", "#ffd60a"),
+  },
   goldSurface: {
     ios: () => iosDynamic("#fff8d6", "#332a05"),
     android: () => schemeHex("#fff8d6", "#332a05"),
@@ -222,6 +226,11 @@ const SPECS = {
   },
   onIconTile: {
     // Fixed white: the tile is gray in both appearances.
+    ios: () => "#ffffff",
+    android: () => schemeHex("#ffffff", "#ffffff"),
+  },
+  /** Text on the dark foot of a photo: white in both appearances. */
+  onPhoto: {
     ios: () => "#ffffff",
     android: () => schemeHex("#ffffff", "#ffffff"),
   },
