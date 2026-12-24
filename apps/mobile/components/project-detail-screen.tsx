@@ -767,7 +767,7 @@ export function ProjectEditor({
         <ActionTiles>
           {project.canWithdraw ? (
             <ActionTile
-              primary
+              primary={!project.winners?.length}
               icon="arrow.uturn.backward"
               label={t("projectWithdraw")}
               disabled={busy}

@@ -34,15 +34,18 @@ export function ProjectCover({
   uri,
   width,
   height = width,
+  covered = 0,
 }: {
   name: string;
   seed?: string;
   uri: string | null;
   width: number;
   height?: number;
+  /** Points at the foot that something else is drawn over: the initial centres in the rest. */
+  covered?: number;
 }) {
   const photo = useApiImage(uri);
-  const initial = Math.min(width, height) * 0.45;
+  const initial = Math.min(width, height - covered) * 0.45;
   return (
     <View
       accessible={false}
@@ -62,6 +65,7 @@ export function ProjectCover({
             alignItems: "center",
             experimental_backgroundImage: meshOf(seed),
             justifyContent: "center",
+            paddingBottom: covered,
           },
         ]}
       >

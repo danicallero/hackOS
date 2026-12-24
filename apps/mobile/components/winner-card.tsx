@@ -58,6 +58,7 @@ export function WinnerCard({
           uri={firstPhotoUri(project.files)}
           width={WINNER_CARD_WIDTH - FRAME * 2}
           height={WINNER_CARD_HEIGHT - FRAME * 2}
+          covered={((WINNER_CARD_HEIGHT - FRAME * 2) * (100 - shade)) / 100}
         />
         <View
           style={[

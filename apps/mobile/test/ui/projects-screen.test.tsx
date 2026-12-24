@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, Dimensions, View } from "react-native";
+import { ActionSheetIOS, Alert, Dimensions, StyleSheet, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -668,6 +668,21 @@ it("offers to withdraw a frozen submitted project instead of resubmitting (H20)"
   );
   expect(await screen.findByRole("button", { name: "projectWithdraw" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "projectResubmit" })).toBeNull();
+});
+
+it.each([
+  ["the main action", undefined, true],
+  ["a secondary action once it has won", [{ challengeId: 9, rank: 1 }], false],
+])("makes withdrawing a submitted project %s (H20, H60)", async (_name, winners, main) => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{ ...project, canWithdraw: true, submissionStatus: "submitted", winners }}
+    />,
+  );
+  const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
+  expect(StyleSheet.flatten(withdraw.props.style).backgroundColor === "#171717").toBe(main);
 });
 
 const settle = (overrides: Record<string, unknown>) =>
