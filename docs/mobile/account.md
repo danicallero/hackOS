@@ -223,12 +223,17 @@ and only the native Back item in a transparent bar. It reads
 with explicit Yes / No / Not sure choices; there is no bulk answer. Activities are grouped
 under their day, and each is its own card: a
 round glyph (a meal's fork and knife, otherwise a calendar), the name, its time and place on one
-line, a Description control that opens its Markdown (closed at first), then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
-text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
+line, a Description control at the right of both that opens its Markdown under them across the card
+(closed at first), then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
+text: on a tinted card a segmented control's track and thumb barely show). At accessibility text sizes
+Description goes under the name and the pills stack. Closed or cached offline answers are read-only: the
 choices stay visible, greyed out with the answer still selected, and a closed one says so under
 them with a lock. An empty offer list has an explicit empty state; read errors
-have Retry. Save sends only changed, unlocked answers, leaving unanswered
-items untouched.
+have Retry. Save floats at the bottom (`WashPage`'s `dock`) only while there are changes and sends only
+changed, unlocked answers, leaving unanswered items untouched. One activity that closed meanwhile
+rejects the whole save: the error toast says why, the offers are read again and the other answers stay
+ready to save. The onboarding's step does the same, with the reason above its buttons, and never
+moves on without having saved.
 
 The next-entry profile sheet also renders this editor for `rsvp` tasks and
 legacy `meal_plan` tasks. `/api/me.pendingRsvps` flags any unanswered, unlocked offer; the client

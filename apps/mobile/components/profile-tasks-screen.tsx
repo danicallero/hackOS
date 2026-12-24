@@ -3,9 +3,12 @@ import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
+import { apiErrorText } from "@/lib/api-error-reason";
+import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -19,8 +22,11 @@ import {
 } from "@/lib/profile-tasks";
 import { useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+
+const HEADER_TOP = 16;
+const HEADER_BUTTON = 44;
 
 /** H59, #933 */
 export default function ProfileTasksScreen() {
@@ -48,7 +54,6 @@ export default function ProfileTasksScreen() {
   // Set once the PATCH succeeds, so a retry after a failed PUT resends only the RSVP answers.
   const [dietarySaved, setDietarySaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<{ cause: Error; message: string } | null>(null);
   const meId = me?.id;
 
   // The sheet mounting is the prompt's one presentation for this session.
@@ -71,14 +76,13 @@ export default function ProfileTasksScreen() {
   async function save() {
     if (saving || !me || !dietary) return;
     setSaving(true);
-    setSaveError(null);
     try {
       if (showDietary && !dietarySaved) {
         try {
           await saveDietary(dietary);
           setDietarySaved(true);
         } catch (cause) {
-          setSaveError({ cause: cause as Error, message: t("dietarySaveError") });
+          showError(apiErrorText(cause, t, t("dietarySaveError")));
           return;
         }
       }
@@ -86,8 +90,7 @@ export default function ProfileTasksScreen() {
         try {
           await rsvps.save();
         } catch (cause) {
-          setSaveError({ cause: cause as Error, message: t("couldNotSaveRsvps") });
-          void rsvps.load();
+          showError(apiErrorText(cause, t, t("couldNotSaveRsvps")));
           return;
         }
       }
@@ -105,8 +108,8 @@ export default function ProfileTasksScreen() {
 
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <View style={{ paddingTop: 16 + topInset, paddingBottom: 16 }}>
-        <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
+      <View style={{ paddingTop: HEADER_TOP + topInset, paddingBottom: 16 }}>
+        <View style={{ justifyContent: "center", minHeight: HEADER_BUTTON, paddingHorizontal: 52 }}>
           <Text
             accessibilityRole="header"
             selectable
@@ -122,7 +125,7 @@ export default function ProfileTasksScreen() {
           </Text>
         </View>
         <FloatingGlassButton
-          top={16 + topInset}
+          top={HEADER_TOP + topInset}
           side="left"
           icon="xmark"
           accessibilityLabel={editing ? t("cancel") : t("profileTasksLater")}
@@ -130,7 +133,7 @@ export default function ProfileTasksScreen() {
           onPress={() => router.back()}
         />
         <FloatingGlassButton
-          top={16 + topInset}
+          top={HEADER_TOP + topInset}
           side="right"
           icon="checkmark"
           tintColor={colors.accent}
@@ -178,15 +181,8 @@ export default function ProfileTasksScreen() {
             />
           </>
         ) : null}
-
-        {saveError ? (
-          <RequestFeedback
-            error={saveError.cause}
-            message={saveError.message}
-            onRetry={() => void save()}
-          />
-        ) : null}
       </ScrollView>
+      <ErrorToastHost top={HEADER_TOP + topInset + HEADER_BUTTON + space.md} />
     </View>
   );
 }

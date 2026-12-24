@@ -726,6 +726,15 @@ function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typ
   return action !== "skip" && answered !== ANSWERED[action];
 }
 
+/** Already decided elsewhere (the web, another phone): the answer stands, move on. */
+async function decideOnce(...decision: Parameters<typeof decideStep>) {
+  try {
+    await decideStep(...decision);
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 409)) throw cause;
+  }
+}
+
 function useDecide(step: OnboardingStep, onDone: () => void) {
   const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
@@ -740,10 +749,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      // Already decided elsewhere (the web, another phone): the answer stands, move on.
-      if (cause instanceof ApiError && cause.status === 409) {
-        onDone();
-      } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
       setBusy(false);
     }
@@ -757,7 +763,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
           disabled: busy,
           onPress: () =>
             void run(async () => {
-              if (!decided?.has(step)) await decideStep(step, "defer");
+              if (!decided?.has(step)) await decideOnce(step, "defer");
             }),
         }
       : undefined,
@@ -765,7 +771,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       run(async () => {
         await before?.();
         const answered = decided?.get(step);
-        if (changesAnswer(answered, action)) await decideStep(step, action);
+        if (changesAnswer(answered, action)) await decideOnce(step, action);
         decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
@@ -1056,7 +1062,9 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
               ),
           }}
           later={decide.exit}
-        />
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       <Lead text="onboardingRsvpLead" />
@@ -1074,7 +1082,6 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         showTitle={false}
         setDraft={rsvps.setDraft}
       />
-      <Failure error={decide.error} />
     </StepPage>
   );
 }
@@ -1201,7 +1208,9 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           onBack={
             phoneAlerts ? () => setPhase(liveActivitiesAvailable ? "live" : "phone") : undefined
           }
-        />
+        >
+          <Failure error={decide.error} />
+        </Dock>
       }
     >
       {phoneAlerts ? null : (
@@ -1226,7 +1235,6 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           </View>
         ))}
       </Section>
-      <Failure error={decide.error} />
     </StepPage>
   );
 }

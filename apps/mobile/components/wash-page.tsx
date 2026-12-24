@@ -2,6 +2,8 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
+  FadeInDown,
+  FadeOutDown,
   interpolate,
   runOnJS,
   useAnimatedReaction,
@@ -11,14 +13,19 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { useBackMenuTitle } from "@/components/navigation";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
+import { STEP_BUTTON_HEIGHT } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { colors, space, type } from "@/theme";
+import {
+  useRouterTabBarBottomInset,
+  useRouterTabBarScrollBottomInset,
+} from "@/lib/router-tabs-inset";
+import { colors, motion, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const BAR_HEIGHT = 44;
@@ -31,6 +38,7 @@ export function WashPage({
   lead,
   refreshControl,
   scrollEnabled,
+  dock,
   children,
 }: {
   wash: string;
@@ -39,12 +47,16 @@ export function WashPage({
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
+  /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
+  dock?: ReactNode;
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
   const readable = useParticipantLayout("form", true);
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
+  const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
+  const [dockHeight, setDockHeight] = useState(space.sm + STEP_BUTTON_HEIGHT + dockInset);
   const band = insets.top + BAR_HEIGHT;
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
@@ -78,7 +90,10 @@ export function WashPage({
               ...readable.content,
               gap: space.xxl,
               paddingTop: band + space.sm,
-              paddingBottom: Math.max(space.xl, bottomInset + space.lg),
+              paddingBottom:
+                dock === undefined
+                  ? Math.max(space.xl, bottomInset + space.lg)
+                  : dockClearance(dockHeight),
             }}
           >
             <DriftingSymbol name={symbol} top={insets.top + space.sm} />
@@ -99,6 +114,21 @@ export function WashPage({
           </Animated.ScrollView>
         </ScrollEdge>
       </InkContext.Provider>
+      {dock ? (
+        <FloatingDock
+          wash={wash}
+          height={dockHeight}
+          onHeight={setDockHeight}
+          style={{ ...readable.content, paddingBottom: dockInset, paddingTop: space.sm }}
+        >
+          <Animated.View
+            entering={FadeInDown.duration(motion.duration.slow)}
+            exiting={FadeOutDown.duration(motion.duration.fast)}
+          >
+            {dock}
+          </Animated.View>
+        </FloatingDock>
+      ) : null}
       {nativeEdge ? null : (
         <TopEdgeBlur
           dark

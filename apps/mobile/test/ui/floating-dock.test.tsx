@@ -86,7 +86,10 @@ describe("FloatingDock (H55)", () => {
       .filter((file) => file.endsWith(".tsx"))
       .filter((file) => {
         const source = readFileSync(join(dir, file), "utf8");
-        return source.includes("<StepNavigationRow") && !source.includes("<FloatingDock");
+        return (
+          source.includes("<StepNavigationRow") &&
+          !/<FloatingDock|<WashPage[^>]*\sdock=/.test(source)
+        );
       });
     expect(offenders).toEqual([]);
   });
