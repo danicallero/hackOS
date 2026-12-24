@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   primaryButton: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primaryAction,
     borderCurve: "continuous",
     borderRadius: radius.full,
     marginTop: 8,
@@ -644,14 +644,14 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   primaryButtonText: {
-    color: colors.accentText,
+    color: colors.primaryActionText,
     fontSize: type.callout.fontSize,
     fontWeight: "700",
     textAlign: "center",
   },
   secondaryButton: { padding: 12 },
   secondaryButtonText: {
-    color: colors.accent,
+    color: colors.interactiveText,
     fontSize: type.callout.fontSize,
     fontWeight: "600",
     textAlign: "center",

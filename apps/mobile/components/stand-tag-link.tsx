@@ -152,7 +152,11 @@ export function StandNfcModal({
             style={{ minHeight: 48, justifyContent: "center", alignSelf: "stretch" }}
           >
             <Text
-              style={{ color: colors.accent, fontSize: type.body.fontSize, textAlign: "center" }}
+              style={{
+                color: colors.interactiveText,
+                fontSize: type.body.fontSize,
+                textAlign: "center",
+              }}
             >
               {t("cancel")}
             </Text>
@@ -189,7 +193,7 @@ export function StandLinkResult({
           accessible={false}
           name={success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
           size={20}
-          tintColor={success ? colors.success : colors.warning}
+          tintColor={success ? colors.onSuccessSurface : colors.onWarningSurface}
         />
         <Text
           selectable

@@ -813,7 +813,7 @@ const RoomCard = memo(function RoomCard({
                   <Text
                     accessibilityLiveRegion="polite"
                     selectable
-                    style={{ ...type.footnote, color: colors.success }}
+                    style={{ ...type.footnote, color: colors.successText }}
                   >
                     {t("queueOpsTeamNotified")}
                   </Text>

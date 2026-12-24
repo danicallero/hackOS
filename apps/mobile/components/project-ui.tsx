@@ -75,7 +75,7 @@ export function NavRow({
       {icon && !leading ? (
         <SymbolView
           name={icon}
-          tintColor={destructive ? colors.destructive : colors.accent}
+          tintColor={destructive ? ink.destructive : ink.action}
           size={22}
           accessible={false}
         />
@@ -93,7 +93,7 @@ export function NavRow({
             numberOfLines={value && !stacked ? 1 : undefined}
             style={[
               type.body,
-              { color: destructive ? colors.destructive : ink.label },
+              { color: destructive ? ink.destructive : ink.label },
               stacked ? null : value ? { flexShrink: 0 } : { flex: 1 },
             ]}
           >
@@ -184,6 +184,7 @@ export function RowButton({
   disabled?: boolean;
   destructive?: boolean;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       accessibilityRole="button"
@@ -192,7 +193,7 @@ export function RowButton({
       onPress={onPress}
       style={{ justifyContent: "center", minHeight: MIN_TARGET, paddingHorizontal: space.xxs }}
     >
-      <Text style={[type.headline, { color: destructive ? colors.destructive : colors.accent }]}>
+      <Text style={[type.headline, { color: destructive ? ink.destructive : ink.action }]}>
         {label}
       </Text>
     </PressableFeedback>
@@ -244,11 +245,13 @@ export function GlassButton({
         }}
       >
         {busy ? (
-          <AppActivityIndicator color={prominent ? colors.primaryActionText : colors.accent} />
+          <AppActivityIndicator
+            color={prominent ? colors.primaryActionText : colors.interactiveText}
+          />
         ) : null}
         <Text
           style={{
-            color: prominent ? colors.primaryActionText : colors.accent,
+            color: prominent ? colors.primaryActionText : colors.interactiveText,
             fontSize: type.body.fontSize,
             fontWeight: "600",
           }}

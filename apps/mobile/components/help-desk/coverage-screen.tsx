@@ -58,7 +58,7 @@ export function HelpCoverageScreen() {
                   icon="exclamationmark.triangle"
                   label={topic.name}
                   value={t("helpNobodyAvailable")}
-                  valueStyle={{ color: colors.warning }}
+                  valueStyle={{ color: colors.warningText }}
                 />
               ))}
             </HelpGroup>
@@ -100,7 +100,7 @@ export function HelpCoverageScreen() {
                             ...run.topics.map((topic) => topic.name),
                           ].join(", ")
                     }
-                    valueStyle={run.scheduled === 0 ? { color: colors.warning } : undefined}
+                    valueStyle={run.scheduled === 0 ? { color: colors.warningText } : undefined}
                   />
                 ))}
               </HelpGroup>

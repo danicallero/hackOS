@@ -69,8 +69,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
   readable supporting text; reserve `tertiaryLabel` for placeholders, disabled
   content and non-text decoration. Semantic labels adapt to Increase Contrast.
-  Text or icons on a tinted `…Surface` use the matching `on…Surface` token; the
-  base tone is for a tinted mark on the ordinary page background. Android tokens
+  Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
+  plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
+  that belongs to that text shares its color. The base tone (`success`, `accent`) is only for marks
+  and fills: as text it stops at 2 to 4:1 (`test/state-colour-text.test.ts`). On a wash, state
+  text takes the label color beside a colored mark, or `useInk().action` and `.destructive`.
+  `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
+  `…Surface` goes in its list. Android tokens
   resolve at read time, so never capture a `colors.*` value at module scope or in
   a module-scope `StyleSheet.create`.
 - **Content pages (activity, person, company) are flat (H55).** No cards,
