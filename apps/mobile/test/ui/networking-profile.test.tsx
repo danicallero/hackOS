@@ -204,6 +204,7 @@ jest.mock("@/lib/github", () => ({
 
 import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
+import { pressed } from "@/theme/tokens";
 import NetworkingProfileRoute from "../../app/networking-profile";
 import { renderMobile } from "./render";
 
