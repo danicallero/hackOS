@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, Dimensions, View } from "react-native";
+import { ActionSheetIOS, Alert, Dimensions, StyleSheet, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -697,6 +697,21 @@ it("offers to withdraw a frozen submitted project instead of resubmitting (H20)"
   );
   expect(await screen.findByRole("button", { name: "projectWithdraw" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "projectResubmit" })).toBeNull();
+});
+
+it.each([
+  ["the main action", undefined, true],
+  ["a secondary action once it has won", [{ challengeId: 9, rank: 1 }], false],
+])("makes withdrawing a submitted project %s (H20, H60)", async (_name, winners, main) => {
+  mockApi.mockResolvedValue([]);
+  await renderMobile(
+    <ProjectEditor
+      reload={async () => {}}
+      project={{ ...project, canWithdraw: true, submissionStatus: "submitted", winners }}
+    />,
+  );
+  const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
+  expect(StyleSheet.flatten(withdraw.props.style).backgroundColor === "#171717").toBe(main);
 });
 
 const settle = (overrides: Record<string, unknown>) =>
@@ -1562,11 +1577,29 @@ it("puts each place beside the challenge it is for, with the time left (H38)", a
       onPress={() => {}}
     />,
   );
-  for (const text of ["Next", "FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
+  for (const text of ["FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
     expect(view.getByText(text).props.numberOfLines).toBe(1);
   expect(view.getByRole("button").props.accessibilityLabel).toBe(
     "Atlas, Next, FOSS, Door 2.4, Space, Position 2, ~20 min",
   );
+});
+
+it("cuts the challenges under a project to one line, but not with large text (H18, H55)", async () => {
+  const { ProjectRow } = require("@/components/project-ui");
+  const before = Dimensions.get("window");
+  const linesAt = async (fontScale: number) => {
+    const metrics = { ...before, fontScale };
+    Dimensions.set({ window: metrics, screen: metrics });
+    const view = await renderMobile(
+      <ProjectRow name="Atlas" leading={<View />} subtitle="Space" onPress={() => {}} />,
+    );
+    const lines = view.getByText("Space").props.numberOfLines;
+    await view.unmount();
+    return lines;
+  };
+  expect(await linesAt(1)).toBe(1);
+  expect(await linesAt(2)).toBeUndefined();
+  Dimensions.set({ window: before, screen: before });
 });
 
 it("times the compact bar title by the large name's screen position (H19)", () => {

@@ -8,11 +8,21 @@ import { type NativeProject, winsOf } from "@/lib/projects";
 import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-export const WINNER_CARD_WIDTH = 272;
+const WINNER_CARD_WIDTH = 272;
+const LARGE_TEXT_WIDTH = 340;
 const WINNER_CARD_HEIGHT = 340;
 const FRAME = 4;
+const BADGE_FOOT = 56;
 const STAGGER_MS = 140;
 const PLAQUE_MEDAL = 64;
+
+/** Wider with large text, so that a long name keeps its words whole. */
+export function useWinnerCardWidth() {
+  const { fontScale, width } = useWindowDimensions();
+  return isAccessibilityTextSize(fontScale)
+    ? Math.min(LARGE_TEXT_WIDTH, width - space.lg * 2)
+    : WINNER_CARD_WIDTH;
+}
 
 /** H18, H60: a published winner, first thing in the gallery. */
 export function WinnerCard({
@@ -25,6 +35,7 @@ export function WinnerCard({
   onOpen: (id: number) => void;
 }) {
   const { t } = useLocale();
+  const width = useWinnerCardWidth();
   const wins = winsOf(project);
   const challenges = wins.flatMap((win) => win.challengeTitle ?? []).join(", ");
   // Large text climbs up the card, and the shade goes with it.
@@ -38,7 +49,7 @@ export function WinnerCard({
       onPress={() => onOpen(project.id)}
     >
       <GoldFrame
-        width={WINNER_CARD_WIDTH}
+        width={width}
         height={WINNER_CARD_HEIGHT}
         radius={radius.container}
         thickness={FRAME}
@@ -48,8 +59,12 @@ export function WinnerCard({
           name={project.name}
           seed={project.challenges[0]?.title}
           uri={firstPhotoUri(project.files)}
-          width={WINNER_CARD_WIDTH - FRAME * 2}
+          width={width - FRAME * 2}
           height={WINNER_CARD_HEIGHT - FRAME * 2}
+          covered={{
+            top: BADGE_FOOT,
+            bottom: ((WINNER_CARD_HEIGHT - FRAME * 2) * (100 - shade)) / 100,
+          }}
         />
         <View
           style={[
