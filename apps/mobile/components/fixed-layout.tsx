@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   type LayoutChangeEvent,
   ScrollView,
@@ -17,11 +17,13 @@ export function FixedLayout({
   children,
   contentStyle,
   onLayout,
+  scrollRef,
   testID,
 }: {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   onLayout?: (event: LayoutChangeEvent) => void;
+  scrollRef?: Ref<ScrollView>;
   testID?: string;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -40,6 +42,7 @@ export function FixedLayout({
       contentInsetAdjustmentBehavior="never"
       keyboardShouldPersistTaps="handled"
       onLayout={onLayout}
+      ref={scrollRef}
       style={{ flex: 1 }}
       testID={testID}
     >

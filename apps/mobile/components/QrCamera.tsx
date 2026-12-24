@@ -49,6 +49,8 @@ export function QrCamera({
   hideNfc = false,
   onOpenPeople,
   surfaceHeader,
+  surfaceError,
+  onDismissSurfaceError,
   surfaceTopInset,
 }: {
   onValue: (value: string) => void;
@@ -62,6 +64,8 @@ export function QrCamera({
   hideNfc?: boolean;
   onOpenPeople?: () => void;
   surfaceHeader?: (layout: OperatorLayout) => ReactNode;
+  surfaceError?: string | null;
+  onDismissSurfaceError?: () => void;
   surfaceTopInset?: number;
 }) {
   const shouldAutoStartNfc = autoStartNfc || (nfcFirst && Platform.OS === "android");
@@ -107,6 +111,8 @@ export function QrCamera({
       {nfcFirst ? (
         <NfcScannerSurface
           header={surfaceHeader}
+          error={surfaceError}
+          onDismissError={onDismissSurfaceError}
           topInset={surfaceTopInset}
           onOpenPeople={onOpenPeople}
           onValue={onValue}

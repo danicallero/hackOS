@@ -352,6 +352,11 @@ shrink to fit rather than truncate. Side-by-side label/value rows (`InfoRow`)
 stack the value under its label at accessibility sizes, and at any size when the
 value does not fit beside it.
 
+A screen without a scroll view of its own lays out its content in `FixedLayout`
+(`components/fixed-layout.tsx`), which scrolls at accessibility sizes: that text
+fits no window, and an action below the edge could not be reached (#1906). In a
+dialog only the text scrolls and the buttons stay in view.
+
 ## Editors that rise over a screen (H48, H59)
 
 - **Group, don't list.** A form shows what every entry needs (title, time, place,

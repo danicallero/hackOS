@@ -26,7 +26,6 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
@@ -714,9 +713,10 @@ export function ActivityScannerScreen({
                 offline={Boolean(insideError || statsError)}
                 layout={layout.stats}
               />
-              {error ? <ScannerErrorCard message={error} onDismiss={() => setError(null)} /> : null}
             </>
           )}
+          error={error}
+          onDismissError={() => setError(null)}
           onOpenPeople={() =>
             embedded
               ? setPeopleOpen(true)

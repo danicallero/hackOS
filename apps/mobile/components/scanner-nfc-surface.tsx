@@ -1,7 +1,14 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
-import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  type ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { FixedLayout } from "@/components/fixed-layout";
 import {
   ScannerActionButton,
@@ -9,6 +16,7 @@ import {
   type ScannerActionRowProps,
 } from "@/components/scanner-action-button";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -39,6 +47,8 @@ export function NfcScannerSurface({
   nfcActive = false,
   nfcStartLabel,
   header,
+  error,
+  onDismissError,
 }: {
   onValue: (value: string) => void;
   alignLeading?: boolean;
@@ -53,6 +63,9 @@ export function NfcScannerSurface({
   nfcStartLabel?: string;
   /** Stats and notices above the reader. */
   header?: (layout: OperatorLayout) => ReactNode;
+  /** Why the last scan failed. A new capture clears it, so a repeated failure shows again. */
+  error?: string | null;
+  onDismissError?: () => void;
 }) {
   const { t } = useLocale();
   const bottomInset = useRouterTabBarBottomInset();
@@ -60,6 +73,7 @@ export function NfcScannerSurface({
   const { width, fontScale } = useWindowDimensions();
   const compactUnavailable = !onNfc && width >= TABLET_TAB_BAR_MIN_WIDTH;
   const [manualEntryVisible, setManualEntryVisible] = useState(false);
+  const scroll = useRef<ScrollView>(null);
   const [columnWidth, setColumnWidth] = useState<number | null>(null);
   const [surfaceHeight, setSurfaceHeight] = useState<number | null>(null);
   const [readerHeight, setReaderHeight] = useState<number | null>(null);
@@ -81,6 +95,10 @@ export function NfcScannerSurface({
   useEffect(() => {
     if (!focused || !scanningEnabled) setManualEntryVisible(false);
   }, [focused, scanningEnabled]);
+  const startCapture = (start?: () => void) => () => {
+    onDismissError?.();
+    start?.();
+  };
   const actionRow = layout.actions !== "column";
   const desktopActions = alignLeading && compactUnavailable && layout.actions === "row";
   const actionSize =
@@ -100,17 +118,17 @@ export function NfcScannerSurface({
       icon: "camera",
       primary: !onNfc,
       disabled: !scanningEnabled,
-      onPress: onCamera,
+      onPress: startCapture(onCamera),
     },
     {
       testID: UI_TEST_IDS.scanner.manualEntry,
       label: t("scannerEnterManually"),
       icon: "keyboard",
       disabled: !scanningEnabled,
-      onPress: () => {
+      onPress: startCapture(() => {
         onManual?.();
         setManualEntryVisible(true);
-      },
+      }),
     },
   ];
   const setHeight =
@@ -124,6 +142,7 @@ export function NfcScannerSurface({
       <ScrollEdge enabled={nativeEdge}>
         <FixedLayout
           onLayout={setHeight(setSurfaceHeight)}
+          scrollRef={scroll}
           testID="scanner-surface"
           contentStyle={{
             alignItems: alignLeading ? "flex-start" : "center",
@@ -145,6 +164,16 @@ export function NfcScannerSurface({
             }}
           >
             {header?.(layout)}
+            {error ? (
+              <View
+                onLayout={({ nativeEvent }) =>
+                  scroll.current?.scrollTo({ y: nativeEvent.layout.y, animated: true })
+                }
+                testID="scanner-error"
+              >
+                <ScannerErrorCard message={error} onDismiss={() => onDismissError?.()} />
+              </View>
+            ) : null}
             <View
               onLayout={setHeight(setReaderHeight)}
               style={{
@@ -164,7 +193,7 @@ export function NfcScannerSurface({
                   accessibilityState={{ disabled: !onNfc || !scanningEnabled, selected: nfcActive }}
                   testID="scanner-nfc-toggle"
                   disabled={!onNfc || !scanningEnabled}
-                  onPress={onNfc}
+                  onPress={startCapture(onNfc)}
                   style={({ pressed }) => ({ padding: 12, opacity: pressed ? 0.6 : 1 })}
                 >
                   <SymbolView
