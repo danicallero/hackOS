@@ -267,8 +267,8 @@ by `pnpm --filter @hackos/mobile generate:licenses`
 dependency is added, removed or upgraded. Third-party native libraries
 vendored by those packages (CocoaPods, Gradle) are not listed yet. Sign out is the final action on the main account screen.
 
-The full sync-queue reconciliation screen
-(`app/others/sync-queue.tsx`) is kept separate from Statistics. The
+The offline scan queue is not here: it opens from the scanners
+([Scanner](./scanner.md)). The
 Storage screen carries the
 "App storage" section (`lib/storage-usage.ts`) showing the size of the offline API
 fallback cache (`lib/offline-cache.ts`) and of downloaded files sitting in

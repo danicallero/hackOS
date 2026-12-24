@@ -129,40 +129,6 @@ export function VisibilityToggle({
   );
 }
 
-/** #935 */
-export function NoteRow({
-  note,
-  hint,
-  onPress,
-}: {
-  note: string;
-  hint: string;
-  onPress: () => void;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="button"
-      accessibilityHint={hint}
-      onPress={onPress}
-      style={{
-        justifyContent: "center",
-        minHeight: 56,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-      }}
-    >
-      <Text
-        selectable
-        style={{ color: ink.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
-      >
-        {note}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
 export function DetailRow({
   icon,
   label,

@@ -111,7 +111,6 @@ jest.mock("@/components/help-desk/primitives", () => ({
       {children}
     </MockView>
   ),
-  HelpText: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({

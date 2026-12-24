@@ -27,7 +27,7 @@ jest.mock("./scanner-db", () => ({
   acknowledgeScan: jest.fn(),
   amendRejectedScan: jest.fn(),
   applyScannerSnapshot: jest.fn(),
-  deleteScan: jest.fn(),
+  forgetRejectedScan: jest.fn(),
   enqueueLocalScan: jest.fn(),
   failScan: jest.fn(),
   markScanAttempt: jest.fn(),
@@ -41,9 +41,9 @@ import {
   acknowledgeScan,
   amendRejectedScan,
   applyScannerSnapshot,
-  deleteScan,
   enqueueLocalScan,
   failScan,
+  forgetRejectedScan,
   noteRetryableError,
   pendingScans,
 } from "./scanner-db";
@@ -59,7 +59,7 @@ const mockNoteRetryable = noteRetryableError as jest.Mock;
 const mockGetClockSkewMs = getClockSkewMs as jest.Mock;
 const mockAmendRejectedScan = amendRejectedScan as jest.Mock;
 const mockAcknowledgeScan = acknowledgeScan as jest.Mock;
-const mockDeleteScan = deleteScan as jest.Mock;
+const mockForgetScan = forgetRejectedScan as jest.Mock;
 const mockEnqueueLocalScan = enqueueLocalScan as jest.Mock;
 const mockGetCookie = authClient.getCookie as jest.Mock;
 const OWNER_USER_ID = 42;
@@ -155,7 +155,7 @@ describe("synchronizeScanner", () => {
     mockGetClockSkewMs.mockReset().mockReturnValue(null);
     mockAmendRejectedScan.mockReset().mockResolvedValue(undefined);
     mockAcknowledgeScan.mockReset();
-    mockDeleteScan.mockReset();
+    mockForgetScan.mockReset();
     mockEnqueueLocalScan.mockReset();
     mockGetCookie.mockReset().mockReturnValue("session=staff-a");
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -441,7 +441,7 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-revoked", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith("scan-revoked", "ticket_revoked", OWNER_USER_ID);
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 
@@ -453,7 +453,7 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-anonymized", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith("scan-anonymized", "badge_unknown", OWNER_USER_ID);
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 
@@ -471,7 +471,11 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockDeleteScan).toHaveBeenCalledWith("scan-before-replacement", OWNER_USER_ID);
+    expect(mockForgetScan).toHaveBeenCalledWith(
+      "scan-before-replacement",
+      "badge_scan_before_assignment",
+      OWNER_USER_ID,
+    );
     expect(mockFailScan).not.toHaveBeenCalled();
   });
 

@@ -144,7 +144,7 @@ card with a soft shadow (the negative logo in dark mode when present; artwork
 that runs into its own edges is drawn at 84% so it never touches the card,
 `useImageBleed`/`logoTouchesEdge`), the name, the description (in the reader's
 language from `descriptionTranslations`, else `description`) clamped to four lines with "More", the website, then
-Representatives (`AvatarRow`, as Podcasts' Hosts & Guests; opens
+Representatives (`ProfileRows`; opens
 `people/[id]`), Challenges (opens `projects/challenge`, only those already
 public) and Activities (opens `schedule/[id]`). Empty sections are omitted; a
 hidden or missing company shows "Company not available". iOS uses the

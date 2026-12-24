@@ -12,8 +12,8 @@ import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-sta
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
+import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
-import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
 import { apiFetch } from "@/lib/api";
 import { errorText } from "@/lib/api-error-reason";
@@ -278,9 +278,7 @@ export function GeneralScannerScreen() {
     [router, sync.serverSnapshot, t, twoPane],
   );
 
-  const [queueOpen, setQueueOpen] = useState(false);
-  const queueHealth = scannerQueueHealth(sync.queue);
-  const hasAttention = queueHealth.attention > 0;
+  const queueHealth = scannerQueueHealth(sync.queue, sync.localError);
   const roleFilter = useScannerRoleFilterMenu({
     options: roleOptions,
     groups,
@@ -288,20 +286,11 @@ export function GeneralScannerScreen() {
     onClear: clearGroups,
   });
   const queueStatus = (
-    <ScannerQueueStatus
+    <ScannerQueueButton
       queue={sync.queue}
-      syncing={sync.syncing}
-      onSync={() => void sync.sync()}
-      onRetry={() => void sync.retryFailed()}
-      onRetryOne={(id) => void sync.retryOne(id)}
-      onDelete={(id) => void sync.discardScan(id)}
-      clockSkewMs={sync.clockSkewMs}
-      fillWidth={false}
-      nativeToolbar={glassAvailable && !nativePane}
-      toolbarAccessory={glassAvailable && !nativePane ? roleFilter.menu : undefined}
-      triggerless={nativePane}
-      open={nativePane ? queueOpen : undefined}
-      onOpenChange={nativePane ? setQueueOpen : undefined}
+      localError={sync.localError}
+      nativeToolbar={glassAvailable}
+      toolbarAccessory={glassAvailable ? roleFilter.menu : undefined}
     />
   );
   const title = (
@@ -319,9 +308,7 @@ export function GeneralScannerScreen() {
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       <Stack.Screen options={{ headerShown: glassAvailable && !nativePane, headerTitle: "" }} />
-      {nativePane ? (
-        queueStatus
-      ) : glassAvailable ? (
+      {nativePane ? null : glassAvailable ? (
         <>
           <Stack.Toolbar placement="left">
             {finderCovering ? null : (
@@ -376,8 +363,10 @@ export function GeneralScannerScreen() {
               roleFilter.barItem,
               queueStatusBarItem({
                 health: queueHealth,
-                label: hasAttention ? t("scannerStateAttention") : t("scannerStateReady"),
-                onPress: () => setQueueOpen(true),
+                label: queueHealth.needsAttention
+                  ? t("scannerStateAttention")
+                  : t("scannerStateReady"),
+                onPress: () => router.push("/scan/sync-queue"),
                 showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
               }),
             ]}

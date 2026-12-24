@@ -24,8 +24,8 @@ import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
+import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
-import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
@@ -422,15 +422,9 @@ export function ActivityScannerScreen() {
   );
 
   const queueStatus = (
-    <ScannerQueueStatus
+    <ScannerQueueButton
       queue={syncState.queue}
-      syncing={syncState.syncing}
-      onSync={() => void syncState.sync()}
-      onRetry={() => void syncState.retryFailed()}
-      onRetryOne={(id) => void syncState.retryOne(id)}
-      onDelete={(id) => void syncState.discardScan(id)}
-      clockSkewMs={syncState.clockSkewMs}
-      fillWidth={false}
+      localError={syncState.localError}
       nativeToolbar={glassAvailable}
     />
   );

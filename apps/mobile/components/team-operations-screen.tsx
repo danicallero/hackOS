@@ -1349,7 +1349,7 @@ function QueueDetailView({
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                     {[
                       [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
-                      formatDeviceClock(row.created_at, undefined),
+                      formatDeviceClock(row.created_at, language),
                     ]
                       .filter(Boolean)
                       .join(", ")}

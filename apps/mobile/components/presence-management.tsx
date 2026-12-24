@@ -1,5 +1,6 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
@@ -763,12 +764,12 @@ function ActivityPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  const activityLabel = ({ name, category }: (typeof activities)[number]) =>
+    [name, scheduleTypeMeta(category, t)].filter(Boolean).join(", ");
   const selected = activities.find((activity) => activity.id === selectedId);
   const needle = query.trim().toLocaleLowerCase();
   const filtered = needle
-    ? activities.filter((activity) =>
-        `${activity.name} ${activity.category}`.toLocaleLowerCase().includes(needle),
-      )
+    ? activities.filter((activity) => activityLabel(activity).toLocaleLowerCase().includes(needle))
     : activities;
 
   return (
@@ -794,7 +795,7 @@ function ActivityPicker({
           numberOfLines={accessibilityText ? undefined : 1}
           style={{ ...type.callout, color: colors.label, flex: 1 }}
         >
-          {selected ? `${selected.name}, ${selected.category}` : t("presenceChooseActivity")}
+          {selected ? activityLabel(selected) : t("presenceChooseActivity")}
         </Text>
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
@@ -869,7 +870,7 @@ function ActivityPicker({
                         numberOfLines={accessibilityText ? undefined : 1}
                         style={{ ...type.callout, color: colors.label, flex: 1 }}
                       >
-                        {`${activity.name}, ${activity.category}`}
+                        {activityLabel(activity)}
                       </Text>
                       {activity.id === selectedId ? (
                         <SymbolView name="checkmark" tintColor={colors.accent} size={15} />
