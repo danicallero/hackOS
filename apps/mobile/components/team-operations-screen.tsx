@@ -9,7 +9,6 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Linking,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -640,7 +639,7 @@ export function TeamOperationsScreen() {
                     paddingHorizontal: 8,
                   }}
                 >
-                  <Pressable
+                  <PressableFeedback
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     accessibilityRole="button"
                     onPress={() => void memberSearch.search()}
@@ -649,7 +648,7 @@ export function TeamOperationsScreen() {
                     hitSlop={{ top: 15, bottom: 14, left: 29, right: 0 }}
                   >
                     <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
-                  </Pressable>
+                  </PressableFeedback>
                   <TextInput
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     editable={memberMutation === null && !memberSearch.loading}
@@ -674,7 +673,8 @@ export function TeamOperationsScreen() {
                     }}
                   />
                   {memberSearch.query.length > 0 ? (
-                    <Pressable
+                    <PressableFeedback
+                      accessibilityRole="button"
                       accessibilityLabel={t("cancel")}
                       onPress={() => {
                         memberSearch.setQuery("");
@@ -691,7 +691,7 @@ export function TeamOperationsScreen() {
                         size={16}
                         accessible={false}
                       />
-                    </Pressable>
+                    </PressableFeedback>
                   ) : null}
                 </View>
                 {memberSearch.error ? (

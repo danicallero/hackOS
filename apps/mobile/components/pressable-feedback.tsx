@@ -1,5 +1,11 @@
-import { type ReactNode, useState } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { type ReactNode, type Ref, useState } from "react";
+import {
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  type View,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -15,6 +21,12 @@ import {
   pressed as pressedTokens,
   radius,
 } from "@/theme";
+
+/**
+ * A tap on something that is not a control: the scrim behind a sheet, a full-screen moment, the empty
+ * part of a field that focuses it. It shows nothing on purpose; a control is `PressableFeedback`.
+ */
+export const TapSurface = Pressable;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -55,7 +67,9 @@ export function focusRingStyle(focusRadius: number = radius.control): ViewStyle 
 export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> & {
   feedback?: PressFeedback;
   haptic?: HapticIntent;
+  /** Radius of the focus ring and of the row highlight. */
   focusRadius?: number;
+  ref?: Ref<View>;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 };
@@ -159,7 +173,7 @@ export function PressableFeedback({
             ? {
                 backgroundColor: colors.hover,
                 borderCurve: "continuous",
-                borderRadius: radius.control,
+                borderRadius: focusRadius,
               }
             : null,
         ]}

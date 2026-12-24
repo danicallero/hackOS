@@ -11,7 +11,6 @@ import {
   type ColorValue,
   type LayoutChangeEvent,
   Platform,
-  Pressable,
   type StyleProp,
   StyleSheet,
   Switch,
@@ -740,18 +739,17 @@ export function LegacyScreenHeader({
                 />
               </View>
             </GlassView>
-            <Pressable
+            <PressableFeedback
               accessibilityLabel={cancelLabel}
               accessibilityRole="button"
               onPress={onCloseSearch}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
               <Text
                 style={{ color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" }}
               >
                 {cancelLabel}
               </Text>
-            </Pressable>
+            </PressableFeedback>
           </View>
         ) : (
           <View

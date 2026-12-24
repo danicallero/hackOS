@@ -9,13 +9,13 @@ import {
   Image,
   Modal,
   Platform,
-  Pressable,
   Text,
   useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
 import { GlassView } from "@/components/glass-view";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import {
   type RouterTabItem,
   type RouterTabRoute,
@@ -646,7 +646,7 @@ function AndroidOverflowMenu({
 
   return (
     <>
-      <Pressable
+      <PressableFeedback
         ref={triggerRef}
         accessibilityLabel={
           activeOverflowId ? t(OVERFLOW_TAB_LABEL_KEY[activeOverflowId]) : t("tabOthers")
@@ -670,10 +670,10 @@ function AndroidOverflowMenu({
           circleSize={tabBarHeight}
           iconColor={iconColor}
         />
-      </Pressable>
+      </PressableFeedback>
       {anchor ? (
         <Modal transparent visible animationType="fade" onRequestClose={() => setAnchor(null)}>
-          <Pressable
+          <TapSurface
             accessibilityLabel={t("close")}
             accessibilityRole="button"
             onPress={() => setAnchor(null)}
@@ -719,7 +719,7 @@ function AndroidOverflowMenu({
                 ))}
               </GlassView>
             </View>
-          </Pressable>
+          </TapSurface>
         </Modal>
       ) : null}
     </>
@@ -747,13 +747,12 @@ function AndroidOverflowMenuRow({
 
   return (
     <>
-      <Pressable
+      <PressableFeedback
+        feedback="row"
+        haptic="selection"
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        onPress={() => {
-          void haptic("selection");
-          onPress();
-        }}
+        onPress={onPress}
         style={{
           alignItems: "center",
           flexDirection: "row",
@@ -780,7 +779,7 @@ function AndroidOverflowMenuRow({
           tintColor={selected ? colors.accent : mutedIconColor}
           size={17}
         />
-      </Pressable>
+      </PressableFeedback>
       {last ? null : (
         <View
           style={{

@@ -12,7 +12,6 @@ import {
   type LayoutChangeEvent,
   Linking,
   Platform,
-  Pressable,
   Text,
   useColorScheme,
   useWindowDimensions,
@@ -41,7 +40,7 @@ import {
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -544,13 +543,13 @@ export default function AccountScreen() {
               onPress={confirmSignOut}
             />
           </Section>
-          <Pressable
+          <TapSurface
             accessibilityLabel={appVersionLabel}
             onPress={revealDeveloperMode}
             style={{ alignSelf: "center", padding: 8 }}
           >
             <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
-          </Pressable>
+          </TapSurface>
         </View>
       </ProfilePage>
       <AccountWalletButton wallet={wallet} />
@@ -830,9 +829,9 @@ function MenuRow({
   // the whole row stays tappable.
   return (
     <View>
-      <Pressable {...accessibility} onPress={() => menuRef.current?.show()}>
+      <PressableFeedback feedback="row" {...accessibility} onPress={() => menuRef.current?.show()}>
         {row}
-      </Pressable>
+      </PressableFeedback>
       <MenuView
         ref={menuRef}
         actions={actions}

@@ -70,6 +70,16 @@
                   "@/components/glass-view": {
                     "importNames": ["GlassView"],
                     "message": "Draw a round icon button with GlassIconButton and a menu's circle with GlassCircle (@/components/glass-icon-button), and a text button with ActionButton (@/components/native-ui), so size, shadow and symbol weight stay the same everywhere (H55). A new glass panel or capsule is added to the exceptions in biome.json."
+                  },
+                  "react-native": {
+                    "importNames": [
+                      "Pressable",
+                      "TouchableOpacity",
+                      "TouchableHighlight",
+                      "TouchableNativeFeedback",
+                      "TouchableWithoutFeedback"
+                    ],
+                    "message": "Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
                   }
                 }
               }
@@ -112,6 +122,53 @@
                       "SlideOutDown"
                     ],
                     "message": "Slide presets pin the position measured at mount, so a layout that settles mid-slide stays off center (#1897). Use slideIn/slideOut from @/lib/slide-transition."
+                  },
+                  "react-native": {
+                    "importNames": [
+                      "Pressable",
+                      "TouchableOpacity",
+                      "TouchableHighlight",
+                      "TouchableNativeFeedback",
+                      "TouchableWithoutFeedback"
+                    ],
+                    "message": "Every control reacts to touch the same way (H55): use PressableFeedback from @/components/pressable-feedback. A tap on something that is not a control (a sheet's scrim, a full-screen moment) is TapSurface, from the same file."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/mobile/components/pressable-feedback.tsx",
+        "apps/mobile/components/status-notice.tsx",
+        "apps/mobile/test/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native-reanimated": {
+                    "importNames": [
+                      "SlideInLeft",
+                      "SlideInRight",
+                      "SlideInUp",
+                      "SlideInDown",
+                      "SlideOutLeft",
+                      "SlideOutRight",
+                      "SlideOutUp",
+                      "SlideOutDown"
+                    ],
+                    "message": "Slide presets pin the position measured at mount, so a layout that settles mid-slide stays off center (#1897). Use slideIn/slideOut from @/lib/slide-transition."
+                  },
+                  "@/components/glass-view": {
+                    "importNames": ["GlassView"],
+                    "message": "Draw a round icon button with GlassIconButton and a menu's circle with GlassCircle (@/components/glass-icon-button), and a text button with ActionButton (@/components/native-ui), so size, shadow and symbol weight stay the same everywhere (H55). A new glass panel or capsule is added to the exceptions in biome.json."
                   }
                 }
               }

@@ -1,13 +1,14 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
@@ -295,7 +296,7 @@ export function InviteTeammatesScreen() {
                       <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
                         {recipientLabel(recipient)}
                       </Text>
-                      <Pressable
+                      <PressableFeedback
                         accessibilityRole="button"
                         accessibilityLabel={`${t("remove")} ${recipientLabel(recipient)}`}
                         hitSlop={10}
@@ -314,7 +315,7 @@ export function InviteTeammatesScreen() {
                           size={20}
                           accessible={false}
                         />
-                      </Pressable>
+                      </PressableFeedback>
                     </View>
                     {recipient.error ? <RequestFeedback error={recipient.error} /> : null}
                   </View>

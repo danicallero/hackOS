@@ -162,9 +162,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
   with `colors.hover` and dims `opacity`/`scale` (`pointer.*` tokens); keyboard
-  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control,
-  cleared on press). Touch and disabled never get either; custom controls use
-  `usePointerState()` and `focusRingStyle()`.
+  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control and
+  rounds the `row` highlight too; the ring is cleared on press). Touch and disabled never get either; custom controls use
+  `usePointerState()` and `focusRingStyle()`. Biome rejects `Pressable` and the `Touchable*`
+  components (H55); a tap on something that is not a control, like a sheet's scrim, is
+  `TapSurface`. A value that cannot be changed is plain text, not a disabled control.
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex

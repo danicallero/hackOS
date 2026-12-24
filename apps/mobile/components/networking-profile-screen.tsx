@@ -1,6 +1,6 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -17,7 +17,7 @@ import {
   SWITCH_IN_ROW_STYLE,
 } from "@/components/native-ui";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
 import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
@@ -579,7 +579,7 @@ export default function NetworkingProfileScreen() {
                 transparent
                 visible={explaining}
               >
-                <Pressable
+                <TapSurface
                   accessibilityLabel={t("close")}
                   accessibilityRole="button"
                   onPress={() => setExplaining(false)}
