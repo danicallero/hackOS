@@ -52,7 +52,6 @@ jest.mock("@/components/native-ui", () => ({
       accessibilityRole: "button",
       onPress,
     }),
-  AdaptiveToolbarButton: () => null,
 }));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: (props: unknown) => mockCamera(props) }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));

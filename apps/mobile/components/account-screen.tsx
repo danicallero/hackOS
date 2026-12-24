@@ -8,7 +8,6 @@ import {
 } from "expo-router";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import {
-  type ColorValue,
   type LayoutChangeEvent,
   Linking,
   Platform,
@@ -27,7 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
+import { type MenuAction, MenuView } from "@/components/app-menu";
 import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
 import { GlassCircle } from "@/components/glass-icon-button";
@@ -35,19 +34,18 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
   InfoRow,
+  MenuRow,
   ROW_ICON_INSET,
-  RowIcon,
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
+import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { rolePillWidth } from "@/components/role-pill";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
-import { TitleLine } from "@/components/title-line";
 import { VersionText } from "@/components/version-text";
 import { saveAccountLanguage } from "@/lib/account-language";
 import { alert } from "@/lib/alert";
@@ -76,7 +74,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, space, type } from "@/theme";
+import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -364,39 +362,23 @@ export default function AccountScreen() {
               iconColor={colors.purple}
             />
             <Separator inset={ROW_ICON_INSET} />
-            {canEditDietary ? (
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("accountFoodIntolerances")}
-                accessibilityRole="button"
-                onPress={() => router.push("/others/dietary")}
-              >
-                <InfoRow
-                  label={t("accountFoodIntolerances")}
-                  value={dietaryValue}
-                  icon="fork.knife"
-                  iconColor={colors.success}
-                  accessoryIcon="chevron.right"
-                />
-              </PressableFeedback>
-            ) : (
-              <InfoRow
-                label={t("accountFoodIntolerances")}
-                value={dietaryValue}
-                icon="fork.knife"
-                iconColor={colors.success}
-              />
-            )}
+            <InfoRow
+              label={t("accountFoodIntolerances")}
+              value={dietaryValue}
+              icon="fork.knife"
+              iconColor={colors.success}
+              onPress={canEditDietary ? () => router.push("/others/dietary") : undefined}
+            />
             {/* #934, #935: always available, not tied to the event window. */}
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountMyApplications")}
               icon="doc.text"
               external
               onPress={() => void openApplications()}
             />
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountNetworkingProfile")}
               icon="person.crop.circle"
               onPress={() => router.push(NETWORKING_PROFILE_PATH)}
@@ -420,7 +402,7 @@ export default function AccountScreen() {
             {rsvps.items.length > 0 ? (
               <>
                 <Separator inset={ROW_ICON_INSET} />
-                <AccountSubpageRow
+                <InfoRow
                   label={t("profileRsvpTitle")}
                   icon="calendar.badge.checkmark"
                   iconColor={colors.success}
@@ -434,7 +416,7 @@ export default function AccountScreen() {
           <View testID="account-notifications" onLayout={highlight.onRowLayout}>
             <Section title={t("alertsNotifications")}>
               <View>
-                <AccountSubpageRow
+                <InfoRow
                   label={t("notificationsPreferences")}
                   icon="bell"
                   iconColor={colors.destructive}
@@ -462,7 +444,7 @@ export default function AccountScreen() {
           {canViewStaffStatistics(me.capabilities) || canManageStands(me.capabilities) ? (
             <Section title={t("accountStaff")}>
               {canViewStaffStatistics(me.capabilities) ? (
-                <AccountSubpageRow
+                <InfoRow
                   label={t("accountStatistics")}
                   icon="chart.bar.xaxis"
                   iconColor={colors.purple}
@@ -473,7 +455,7 @@ export default function AccountScreen() {
                 <Separator inset={ROW_ICON_INSET} />
               ) : null}
               {canManageStands(me.capabilities) ? (
-                <AccountSubpageRow
+                <InfoRow
                   label={t("accountStands")}
                   icon="wave.3.right"
                   onPress={() => router.push("/others/stands")}
@@ -483,7 +465,7 @@ export default function AccountScreen() {
           ) : null}
 
           <Section title={t("accountApp")}>
-            <AccountSubpageRow
+            <InfoRow
               label={t("storageTitle")}
               icon="internaldrive.fill"
               iconColor={colors.iconTile}
@@ -492,14 +474,14 @@ export default function AccountScreen() {
           </Section>
 
           <Section title={t("accountAccount")}>
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountLegalTitle")}
               icon="doc.text"
               iconColor={colors.iconTile}
               onPress={() => router.push("/others/legal")}
             />
             <Separator inset={ROW_ICON_INSET} />
-            <AccountSubpageRow
+            <InfoRow
               label={t("accountDeleteSection")}
               icon="trash"
               iconColor={colors.destructive}
@@ -616,37 +598,6 @@ function useNotificationsHighlight(
   };
 }
 
-function AccountSubpageRow({
-  label,
-  icon,
-  iconColor,
-  external = false,
-  onPress,
-}: {
-  label: string;
-  icon: Parameters<typeof InfoRow>[0]["icon"];
-  iconColor?: ColorValue;
-  external?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole={external ? "link" : "button"}
-      onPress={onPress}
-    >
-      <InfoRow
-        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
-        icon={icon}
-        iconColor={iconColor}
-        label={label}
-        value=""
-      />
-    </PressableFeedback>
-  );
-}
-
 function LanguageRow({
   language,
   saving,
@@ -658,7 +609,7 @@ function LanguageRow({
 }) {
   const { t } = useLocale();
   return (
-    <MenuRow
+    <PickRow
       label={t("accountLanguage")}
       value={languageName(language)}
       icon="globe"
@@ -694,7 +645,7 @@ function EditionRow() {
   return (
     <>
       <Separator inset={ROW_ICON_INSET} />
-      <MenuRow
+      <PickRow
         label={t("accountEdition")}
         value={name}
         icon="calendar"
@@ -722,7 +673,8 @@ function EditionRow() {
   );
 }
 
-function MenuRow({
+/** A row that picks one of a few values from a menu, saved as it is picked. */
+function PickRow({
   label,
   value,
   icon,
@@ -732,89 +684,33 @@ function MenuRow({
 }: {
   label: string;
   value: string;
-  icon: ComponentProps<typeof InfoRow>["icon"];
+  icon: ComponentProps<typeof MenuRow>["icon"];
   saving: boolean;
   options: { id: string; title: string; selected: boolean }[];
   onSelect: (id: string) => void;
 }) {
-  const menuRef = useRef<MenuComponentRef>(null);
-  const actions = options.map(
-    (option): MenuAction => ({
-      id: option.id,
-      title: option.title,
-      state: option.selected ? "on" : "off",
-      attributes: saving ? { disabled: true } : undefined,
-    }),
-  );
-  const accessibility = {
-    accessible: true,
-    accessibilityLabel: label,
-    accessibilityRole: "button",
-    accessibilityState: { disabled: saving, busy: saving },
-  } as const;
-
-  if (Platform.OS !== "android") {
-    // Only the value is the menu's trigger, so UIKit anchors the dropdown to the trailing edge.
-    return (
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: space.md,
-          minHeight: 52,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        {icon ? <RowIcon name={icon} /> : null}
-        <TitleLine
-          gap={space.md}
-          style={{ flex: 1 }}
-          trailing={
-            <MenuView
-              actions={actions}
-              onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-            >
-              <View
-                {...accessibility}
-                accessibilityValue={{ text: value }}
-                style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-              >
-                <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
-                  {value}
-                </Text>
-                <SymbolView
-                  accessible={false}
-                  name="chevron.up.chevron.down"
-                  size={14}
-                  tintColor={colors.secondaryLabel}
-                />
-              </View>
-            </MenuView>
-          }
-        >
-          <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>{label}</Text>
-        </TitleLine>
-      </View>
-    );
-  }
-
-  const row = <InfoRow label={label} value={value} icon={icon} accessoryIcon="chevron.down" />;
-  // The popover aligns its right edge to its anchor: a 1dp strip insets it to the row's value while
-  // the whole row stays tappable.
   return (
-    <View>
-      <PressableFeedback feedback="row" {...accessibility} onPress={() => menuRef.current?.show()}>
-        {row}
-      </PressableFeedback>
-      <MenuView
-        ref={menuRef}
-        actions={actions}
-        onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-        style={{ position: "absolute", top: 0, bottom: 0, right: 16, width: 1 }}
-      >
-        <View style={{ width: 1, height: 1 }} />
-      </MenuView>
-    </View>
+    <MenuRow
+      label={label}
+      value={value}
+      icon={icon}
+      busy={saving}
+      menu={(trigger) => (
+        <MenuView
+          actions={options.map(
+            (option): MenuAction => ({
+              id: option.id,
+              title: option.title,
+              state: option.selected ? "on" : "off",
+              attributes: saving ? { disabled: true } : undefined,
+            }),
+          )}
+          onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+        >
+          {trigger}
+        </MenuView>
+      )}
+    />
   );
 }
 

@@ -1,5 +1,5 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
-import { type AlertButton, Modal, ScrollView, Text, View } from "react-native";
+import { type AlertButton, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
@@ -31,8 +31,8 @@ function Divider({ vertical }: { vertical?: boolean }) {
     <View
       style={
         vertical
-          ? { backgroundColor: colors.separator, width: 0.5 }
-          : { backgroundColor: colors.separator, height: 0.5 }
+          ? { backgroundColor: colors.separator, width: StyleSheet.hairlineWidth }
+          : { backgroundColor: colors.separator, height: StyleSheet.hairlineWidth }
       }
     />
   );
@@ -148,7 +148,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
                 backgroundColor: colors.background,
                 borderColor: colors.separator,
                 borderRadius: radius.control,
-                borderWidth: 0.5,
+                borderWidth: StyleSheet.hairlineWidth,
                 color: colors.label,
                 marginBottom: space.lg,
                 marginHorizontal: space.lg,

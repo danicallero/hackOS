@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
-import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, GroupTitle, InfoRow, Section, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonHeroPage } from "@/components/person-hero-page";
@@ -50,7 +50,7 @@ import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
 import { useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
@@ -652,19 +652,8 @@ export function PersonOperationsScreen({
   // With a badge, its row lives at the bottom of Personal details (H22).
   const accreditationSection =
     canAccredit && !person.badgeId ? (
-      <View style={{ gap: 12 }}>
-        <Text
-          accessibilityRole="header"
-          style={{
-            ...type.footnote,
-            color: colors.label,
-
-            fontWeight: "600",
-            paddingHorizontal: 16,
-          }}
-        >
-          {t("scannerAccreditation")}
-        </Text>
+      <View style={{ gap: space.sm }}>
+        <GroupTitle title={t("scannerAccreditation")} />
         <BadgeLinkActions
           disabled={busy || badgeInputOpen}
           onNfc={() => beginBadgeAction("nfc")}
@@ -789,10 +778,15 @@ export function PersonOperationsScreen({
           {divergenceWarning}
         </View>
         <Separator />
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("presenceGuaranteedHours")}
+        <InfoRow
+          icon="checkmark.seal.fill"
+          label={t("presenceGuaranteedHours")}
+          value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
+          valueStyle={{
+            color: colors.successText,
+            fontVariant: ["tabular-nums"],
+            fontWeight: "700",
+          }}
           onPress={() => {
             const params = { id: String(userId) };
             if (pathname.includes("/activities/")) {
@@ -803,20 +797,7 @@ export function PersonOperationsScreen({
               router.push({ pathname: "/scan/person/presence/[id]", params });
             }
           }}
-          style={{}}
-        >
-          <InfoRow
-            icon="checkmark.seal.fill"
-            label={t("presenceGuaranteedHours")}
-            value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
-            accessoryIcon="chevron.right"
-            valueStyle={{
-              color: colors.successText,
-              fontVariant: ["tabular-nums"],
-              fontWeight: "700",
-            }}
-          />
-        </PressableFeedback>
+        />
       </Section>
     ) : null;
 

@@ -90,7 +90,7 @@ describe("StandsScreen (#935)", () => {
     await screen.findByText("Acme");
     expect(mockSetOptions).toHaveBeenLastCalledWith({ headerShown: false });
     await fireEvent.press(screen.getByLabelText("scheduleSearch"));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "ACM");
+    await fireEvent.changeText(screen.getByLabelText("standsSearchPlaceholder"), "ACM");
     expect(screen.getByText("Acme")).toBeTruthy();
     expect(screen.queryByText("Zeta")).toBeNull();
   });

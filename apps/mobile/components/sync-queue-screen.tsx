@@ -10,9 +10,15 @@ import {
 } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
+import {
+  ActionButton,
+  EmptyState,
+  GroupTitle,
+  InfoRow,
+  Section,
+  Separator,
+} from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   buildPeopleIndex,
@@ -215,16 +221,12 @@ export default function SyncQueueScreen() {
           value={sync.lastSync ? formatDateTime(sync.lastSync, language) : t("scannerNeverSynced")}
         />
         <Separator />
-        <PressableFeedback
-          feedback="row"
-          accessibilityLabel={t("scanLogTitle")}
-          accessibilityRole="button"
+        <InfoRow
+          label={t("scanLogTitle")}
           onPress={() =>
             router.push({ pathname: SCAN_LOG_ROUTES.scanner, params: { from: "scanner" } })
           }
-        >
-          <InfoRow label={t("scanLogTitle")} value="" accessoryIcon="chevron.right" />
-        </PressableFeedback>
+        />
         <Separator />
         <ActionButton
           icon="arrow.triangle.2.circlepath"
@@ -247,44 +249,33 @@ export default function SyncQueueScreen() {
 
       {sync.queue.length > 0 ? (
         <View style={{ gap: space.sm }}>
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.lg,
-              justifyContent: "space-between",
-              paddingLeft: space.lg,
-            }}
-          >
-            <Text
-              accessibilityRole="header"
-              style={{ ...type.headline, color: colors.secondaryLabel, flexShrink: 1 }}
-            >
-              {t("scannerCurrentQueue")}
-            </Text>
-            <FilterMenu
-              accessibilityLabel={t("scannerQueueFilter")}
-              active={filters.length > 0}
-              items={[
-                { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
-                ...states.map(({ id, label }) => ({
-                  id,
-                  label,
-                  icon: STATE_SYMBOL[id],
-                  selected: filters.includes(id),
-                })),
-              ]}
-              onSelect={(id) => {
-                const state = states.find((item) => item.id === id)?.id;
-                setFilters((current) => {
-                  if (!state) return [];
-                  return current.includes(state)
-                    ? current.filter((item) => item !== state)
-                    : [...current, state];
-                });
-              }}
-            />
-          </View>
+          <GroupTitle
+            title={t("scannerCurrentQueue")}
+            trailing={
+              <FilterMenu
+                accessibilityLabel={t("scannerQueueFilter")}
+                active={filters.length > 0}
+                items={[
+                  { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
+                  ...states.map(({ id, label }) => ({
+                    id,
+                    label,
+                    icon: STATE_SYMBOL[id],
+                    selected: filters.includes(id),
+                  })),
+                ]}
+                onSelect={(id) => {
+                  const state = states.find((item) => item.id === id)?.id;
+                  setFilters((current) => {
+                    if (!state) return [];
+                    return current.includes(state)
+                      ? current.filter((item) => item !== state)
+                      : [...current, state];
+                  });
+                }}
+              />
+            }
+          />
           {queue.length === 0 ? (
             <Section>
               <NoResultsState inline onClear={() => setFilters([])} />

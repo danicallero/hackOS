@@ -6,8 +6,8 @@ jest.mock("@/components/scanner-action-button", () =>
 import { act, render, screen } from "@testing-library/react-native";
 import type { ComponentType } from "react";
 import { Dimensions, StyleSheet, type TextProps } from "react-native";
+import { ActionTile } from "@/components/action-tile";
 import { InfoRow } from "@/components/native-ui";
-import { QuickAction } from "@/components/profile-parts";
 import { ScannerActionButton } from "@/components/scanner-action-button";
 import { WheelPicker } from "@/components/wheel-picker";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -88,15 +88,7 @@ describe("accessibility text sizes", () => {
 describe("primary action labels (#1166)", () => {
   it("reflows mounted labels at AX5 and restores their standard-size limit", async () => {
     await setWindow({ fontScale: 1 });
-    await render(
-      <QuickAction
-        icon="person"
-        title="Invite a teammate"
-        label="Invite a teammate"
-        busy={false}
-        onPress={() => {}}
-      />,
-    );
+    await render(<ActionTile icon="person" label="Invite a teammate" onPress={() => {}} />);
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBe(1);
     await setWindow({ fontScale: 3.571 });
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBeUndefined();

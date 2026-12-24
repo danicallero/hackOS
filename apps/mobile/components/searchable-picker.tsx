@@ -1,6 +1,5 @@
 import { useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
 import {
   createContext,
   type ReactNode,
@@ -10,121 +9,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, ScrollView, Text, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { Keyboard, Platform, ScrollView } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
-import { InkTextInput } from "@/components/ink-text-input";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
+import { HeaderActions } from "@/components/header-actions";
+import { SearchField } from "@/components/search-field";
 import { useLocale } from "@/lib/i18n";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { sheetSearchOptions } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-/** R025: one search field, never both this and the native header one. */
-export function SearchField({
-  placeholder,
-  autoFocus,
-  value,
-  onChange,
-}: {
-  placeholder: string;
-  autoFocus?: boolean;
-  value?: string;
-  onChange: (text: string) => void;
-}) {
-  return (
-    <InkTextInput
-      accessibilityLabel={placeholder}
-      autoFocus={autoFocus}
-      autoCapitalize="none"
-      autoCorrect={false}
-      clearButtonMode="while-editing"
-      onChangeText={onChange}
-      placeholder={placeholder}
-      returnKeyType="search"
-      value={value}
-      style={{
-        ...type.body,
-        backgroundColor: colors.surface,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        color: colors.label,
-        minHeight: 44,
-        paddingHorizontal: space.lg,
-      }}
-    />
-  );
-}
-
-/** A lock marks a choice that cannot be undone here. */
-export function CheckRow({
-  label,
-  detail,
-  selected,
-  locked = false,
-  disabled = false,
-  busy = false,
-  leading,
-  onPress,
-}: {
-  leading?: ReactNode;
-  label: string;
-  detail?: string;
-  selected: boolean;
-  locked?: boolean;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress?: () => void;
-}) {
-  const inert = locked || disabled;
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      feedback="row"
-      // A checkmark list row is a button with the selected trait, as in UIKit.
-      accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityState={{ selected, disabled: inert, busy }}
-      disabled={inert}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 50,
-        opacity: disabled && !selected ? 0.5 : 1,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.row,
-      }}
-    >
-      {leading}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ ...type.body, color: ink.label }}>{label}</Text>
-        {detail ? (
-          <Text style={{ ...type.compact, color: ink.secondaryLabel }}>{detail}</Text>
-        ) : null}
-      </View>
-      {busy ? (
-        <AppActivityIndicator size="small" />
-      ) : locked ? (
-        <SymbolView name="lock.fill" tintColor={ink.tertiaryLabel} size={15} accessible={false} />
-      ) : selected ? (
-        <SymbolView
-          name="checkmark"
-          tintColor={ink.scheme ? ink.label : colors.accent}
-          size={17}
-          weight="semibold"
-          accessible={false}
-        />
-      ) : null}
-    </PressableFeedback>
-  );
-}
 
 export type SearchExtent = { lead: number; results: number };
 
@@ -228,70 +122,34 @@ export function SearchablePickerSheet({
             headerStyle: { backgroundColor: ink.sheetTint ?? colors.background },
           }
         : null),
-      headerLeft:
-        glass || hideClose
-          ? undefined
-          : () => (
-              <HeaderLeading>
-                <GlassIconButton
-                  icon="xmark"
-                  accessibilityLabel={t("cancel")}
-                  disabled={closeDisabled}
-                  onPress={close}
-                />
-              </HeaderLeading>
-            ),
-      // iOS 26 draws the toolbar Done below as a glass circle.
-      headerRight: glass
-        ? undefined
-        : () => (
-            <GlassIconButton
-              icon="checkmark"
-              accessibilityLabel={confirmLabel}
-              prominent
-              disabled={confirmDisabled}
-              onPress={confirm}
-            />
-          ),
       ...(Platform.OS === "ios"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none",
-              hideWhenScrolling: false,
-              // Searching must keep the sheet's title, Close and confirm, and the list live.
-              hideNavigationBar: false,
-              obscureBackground: false,
-              ...searchBarTextHandlers(onQuery),
-            },
+            headerSearchBarOptions: sheetSearchOptions(searchPlaceholder, onQuery),
           }
         : {}),
     });
   });
   return (
     <>
-      {glass && !hideClose ? (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            icon="xmark"
-            accessibilityLabel={t("cancel")}
-            disabled={closeDisabled}
-            onPress={close}
-          />
-        </Stack.Toolbar>
-      ) : null}
-      {glass ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            separateBackground
-            variant="prominent"
-            icon="checkmark"
-            accessibilityLabel={confirmLabel}
-            disabled={confirmDisabled}
-            onPress={confirm}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions
+        left={[
+          !hideClose && {
+            icon: "xmark",
+            label: t("cancel"),
+            disabled: closeDisabled,
+            onPress: close,
+          },
+        ]}
+        right={[
+          {
+            icon: "checkmark",
+            label: confirmLabel,
+            prominent: true,
+            disabled: confirmDisabled,
+            onPress: confirm,
+          },
+        ]}
+      />
       <ScrollView
         ref={scrollRef}
         {...scrollProps}

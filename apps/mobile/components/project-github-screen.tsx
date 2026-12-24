@@ -1,17 +1,13 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
-import { GlassIconButton } from "@/components/glass-icon-button";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
-import { InkTextInput } from "@/components/ink-text-input";
+import { HeaderActions } from "@/components/header-actions";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
-import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectBackdrop, WashInk } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
@@ -19,8 +15,8 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
-import { colors, radius, type } from "@/theme";
+import { sheetSearchOptions } from "@/lib/use-header-search";
+import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18 */
@@ -30,7 +26,6 @@ export function ProjectGithubScreen() {
   const readable = useParticipantLayout("form");
   const navigation = useNavigation();
   const router = useRouter();
-  const glass = isRealLiquidGlassAvailable();
   const base = `/api/me/projects/${id}/github`;
   const [repos, setRepos] = useState<GithubRepoCandidate[] | null>(null);
   const [query, setQuery] = useState("");
@@ -58,27 +53,9 @@ export function ProjectGithubScreen() {
       title: t("githubChooseRepo"),
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerLeft: nativeStackScreenOptions.headerLeft,
-      headerRight: glass
-        ? undefined
-        : () => (
-            <HeaderLeading>
-              <GlassIconButton
-                icon="xmark"
-                accessibilityLabel={t("close")}
-                prominent
-                onPress={() => router.back()}
-              />
-            </HeaderLeading>
-          ),
       ...(Platform.OS === "ios"
         ? {
-            headerSearchBarOptions: {
-              placeholder: t("githubSearchRepos"),
-              autoCapitalize: "none",
-              hideWhenScrolling: false,
-              ...searchBarTextHandlers(setQuery),
-            },
+            headerSearchBarOptions: sheetSearchOptions(t("githubSearchRepos"), setQuery),
           }
         : {}),
     });
@@ -112,16 +89,7 @@ export function ProjectGithubScreen() {
   );
   return (
     <>
-      {glass ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            separateBackground
-            icon="xmark"
-            accessibilityLabel={t("close")}
-            onPress={() => router.back()}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions left={[{ icon: "xmark", label: t("close"), onPress: () => router.back() }]} />
       <ProjectBackdrop />
       <WashInk>
         <ScrollView
@@ -137,20 +105,7 @@ export function ProjectGithubScreen() {
           }}
         >
           {Platform.OS !== "ios" ? (
-            <InkTextInput
-              accessibilityLabel={t("githubSearchRepos")}
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t("githubSearchRepos")}
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: radius.container,
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-                paddingHorizontal: 16,
-              }}
-            />
+            <SearchField onChange={setQuery} placeholder={t("githubSearchRepos")} value={query} />
           ) : null}
           {busy ? <RequestFeedback loading compact /> : null}
           {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}

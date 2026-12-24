@@ -145,7 +145,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
   `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
   `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
-  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. Any other line is
+  `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
@@ -155,7 +156,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the main one. In a list where every item asks for an answer, each item has its own `filled`.
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
-  fails on a filled button drawn by hand; its exceptions are swipe actions and tiles.
+  fails on a filled button drawn by hand; its exceptions are swipe actions.
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
   symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
   it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
@@ -165,6 +166,25 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   over. Without real glass (Android, older iOS) the `circle` feedback shrinks and lights the whole
   circle, and 4 pt around its edge count too. Biome rejects a `GlassView` import outside
   the short list in `biome.json`.
+- **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
+  itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
+  `expanded` a row that opens what is under it. `MenuRow` picks one value from a menu. `CheckRow`
+  (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
+  question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
+  a control by hand, or when two components share a name without being one component's platforms.
+- **One search (H55, R025).** On a page the search is the native header's, from
+  `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
+  A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.
+  Where there is no native one, `SearchField`: a 44 pt capsule with a magnifier and a clear button,
+  `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
+  `test/one-of-each.test.ts` fails on either one written by hand.
+- **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
+  title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
+  sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
+  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows, never a text of its own. `ExpandableText` clamps a long text
+  and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
+  two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one

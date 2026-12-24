@@ -57,7 +57,6 @@ jest.mock("@/components/glass-view", () => ({
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   EmptyState: () => null,
-  LegacyHeaderIconButton: () => null,
   Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({
