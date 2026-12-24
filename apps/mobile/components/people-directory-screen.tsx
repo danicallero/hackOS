@@ -568,6 +568,7 @@ export function PeopleDirectoryScreen({
                     y: nativeEvent.layout.y + 8,
                   };
                 }}
+                dynamicTypeRamp="largeTitle"
                 style={[
                   {
                     color: colors.label,

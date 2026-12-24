@@ -3,6 +3,9 @@ import { type FlexAlignType, useWindowDimensions, View, type ViewStyle } from "r
 import { space } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
+/** Yoga may start a `flex: 1` box at a content width it measured before, and React Native never shrinks it. */
+const FILL = { flex: 1, flexShrink: 1 } as const;
+
 /**
  * A name with something that keeps its own width beside it: a pill, a time, a value, a text button.
  * At accessibility text sizes that part goes under the name, which otherwise gets too little room
@@ -27,9 +30,10 @@ export function TitleLine({
       style={[
         stacked ? { gap: space.xs } : { alignItems: align, flexDirection: "row", gap },
         style,
+        style?.flex ? FILL : null,
       ]}
     >
-      <View style={stacked ? undefined : { flex: 1 }}>{children}</View>
+      <View style={stacked ? undefined : FILL}>{children}</View>
       {trailing ? (
         <View style={stacked ? { alignItems: "flex-start" } : undefined}>{trailing}</View>
       ) : null}

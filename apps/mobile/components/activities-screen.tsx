@@ -476,6 +476,7 @@ export function ActivitiesScreen({
                 <Text
                   accessibilityRole="header"
                   maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                  dynamicTypeRamp="title1"
                   style={{
                     // A fixed color, not the dynamic label: iOS 26 flips a bar
                     // item's light/dark appearance with what scrolls behind it,
@@ -584,6 +585,7 @@ const ActivityRow = memo(function ActivityRow({
         <View style={{ gap: 2 }}>
           <Text
             selectable
+            dynamicTypeRamp="body"
             numberOfLines={accessibilityText ? undefined : 1}
             style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "700" }}
           >

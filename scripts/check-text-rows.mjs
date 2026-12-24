@@ -1,6 +1,8 @@
 // Squeezed-text check for apps/mobile (#1914): in a row, text beside a pill, a time, a value or a
 // text button that keeps its width is left a few points at accessibility text sizes and breaks
 // inside its words. `TitleLine` puts the trailing part under the text at those sizes.
+// A title without `dynamicTypeRamp` breaks the same way: React Native grows it 3.6 times at AX5,
+// where iOS grows a large title 1.8 times.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
@@ -61,7 +63,17 @@ const keepsWidth = (node) => {
   return TEXT.test(tag(node)) || (WRAPPER.test(tag(node)) && holdsText(node));
 };
 
+const TITLE = /\btype\.(?:largeTitle|title[23]?)\b/;
+const attribute = (node, name) =>
+  node.attributes.properties.find((p) => p.name?.getText() === name);
+const isUnscaledTitle = (node) =>
+  (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+  /^(?:Animated\.)?Text$/.test(node.tagName.getText()) &&
+  TITLE.test(attribute(node, "style")?.getText() ?? "") &&
+  !attribute(node, "dynamicTypeRamp");
+
 const failures = [];
+const titles = [];
 for (const dir of ["app", "components"]) {
   for (const path of walk(join(root, dir))) {
     const file = relative(root, path);
@@ -73,15 +85,19 @@ for (const dir of ["app", "components"]) {
       true,
       ts.ScriptKind.TSX,
     );
+    const at = (node) =>
+      `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     (function visit(node) {
+      if (isUnscaledTitle(node)) titles.push(at(node));
       if (ts.isJsxElement(node)) {
         const style = layout(node);
         if (style.flexDirection === '"row"' && !style.flexWrap) {
           const row = children(node);
-          if (row.some(grows) && row.some(keepsWidth))
-            failures.push(
-              `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
-            );
+          if (
+            (row.some(grows) && row.some(keepsWidth)) ||
+            row.filter((child) => TEXT.test(tag(child)) && keepsWidth(child)).length > 1
+          )
+            failures.push(at(node));
         }
       }
       ts.forEachChild(node, visit);
@@ -92,6 +108,13 @@ if (failures.length) {
   console.error(
     `Text squeezed beside something that keeps its width in apps/mobile (#1914); use TitleLine (components/title-line.tsx), or justify the file in scripts/check-text-rows.mjs:\n${failures.join("\n")}`,
   );
-  process.exit(1);
 }
-console.log("Mobile text rows: nothing keeps its width beside the text.");
+if (titles.length) {
+  console.error(
+    `Titles without dynamicTypeRamp in apps/mobile (#1914); add the ramp of their text style ("largeTitle", "title1", "title2" or "title3"):\n${titles.join("\n")}`,
+  );
+}
+if (failures.length || titles.length) process.exit(1);
+console.log(
+  "Mobile text rows: nothing keeps its width beside the text, and titles scale as iOS does.",
+);

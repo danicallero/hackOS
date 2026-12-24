@@ -182,7 +182,12 @@ function Arrivals({ buckets }: { buckets: EventStats["hourly"]["accreditations"]
         <View
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
-          style={{ flexDirection: "row", justifyContent: "space-between" }}
+          style={{
+            columnGap: space.sm,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+          }}
         >
           <AppText variant="caption" tone="secondary">
             {hourLabel(first)}

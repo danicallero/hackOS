@@ -138,7 +138,14 @@ function TargetRow({
         paddingTop: space.lg,
       }}
     >
-      <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "space-between" }}>
+      <View
+        style={{
+          columnGap: space.sm,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+        }}
+      >
         <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
           {t(LANGUAGE_LABELS[item.target])}
         </Text>

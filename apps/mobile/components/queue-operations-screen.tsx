@@ -381,6 +381,7 @@ function QueueOperationsListTitle() {
   const { t } = useLocale();
   return (
     <Text
+      dynamicTypeRamp="largeTitle"
       style={{ ...type.largeTitle, color: colors.label, fontWeight: "700", paddingVertical: 8 }}
     >
       {t("tabQueueOperations")}
@@ -597,8 +598,9 @@ function RoomChip({ room }: { room: QueueRoom }) {
         backgroundColor: colors.background,
         borderCurve: "continuous",
         borderRadius: radius.chip,
+        columnGap: 5,
         flexDirection: "row",
-        gap: 5,
+        flexWrap: "wrap",
         paddingHorizontal: 10,
         paddingVertical: 7,
       }}

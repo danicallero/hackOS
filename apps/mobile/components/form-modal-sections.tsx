@@ -88,6 +88,7 @@ export function FormModalShell({
             <Text
               accessibilityRole="header"
               selectable
+              dynamicTypeRamp="title3"
               style={{
                 color: colors.label,
                 fontSize: type.title3.fontSize,

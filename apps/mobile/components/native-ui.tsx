@@ -736,6 +736,7 @@ export function LegacyScreenHeader({
               {leading}
               {inlineTitle ? null : (
                 <Text
+                  dynamicTypeRamp="title1"
                   style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
                 >
                   {title}
@@ -936,6 +937,7 @@ export function AndroidDetailHeader({
         adjustsFontSizeToFit
         minimumFontScale={CHROME_MIN_FONT_SCALE}
         selectable
+        dynamicTypeRamp="title2"
         style={[
           noTextShadow,
           {
@@ -1278,6 +1280,7 @@ export function EmptyState({
       <Text
         selectable
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{
           color: colors.label,
           fontSize: type.title3.fontSize,

@@ -194,7 +194,11 @@ export const QueueRow = memo(function QueueRow({
           <View style={{ gap: space.hair }}>
             {item.room ? (
               <>
-                <Text numberOfLines={2} style={[type.title, { color: colors.label }]}>
+                <Text
+                  numberOfLines={2}
+                  dynamicTypeRamp="title1"
+                  style={[type.title, { color: colors.label }]}
+                >
                   {item.room.name}
                 </Text>
                 {item.room.location ? (

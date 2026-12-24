@@ -586,6 +586,7 @@ export default function WalletScreen({
                           />
                           <Text
                             selectable
+                            dynamicTypeRamp="title2"
                             style={{
                               color: colors.label,
                               fontSize: type.title2.fontSize,

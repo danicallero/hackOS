@@ -29,9 +29,18 @@ describe("TitleLine (#1914)", () => {
     setFontScale(fontScale);
     await renderMobile(line());
 
-    expect(StyleSheet.flatten(box("Comida del sábado")?.props.style).flex).toBe(1);
+    // Without the explicit shrink, a long name pushed what follows it out of the row.
+    expect(StyleSheet.flatten(box("Comida del sábado")?.props.style)).toMatchObject({
+      flex: 1,
+      flexShrink: 1,
+    });
     const row = StyleSheet.flatten(box("Comida del sábado")?.parent?.props.style);
-    expect(row).toMatchObject({ alignItems: "center", flex: 1, flexDirection: "row" });
+    expect(row).toMatchObject({
+      alignItems: "center",
+      flex: 1,
+      flexDirection: "row",
+      flexShrink: 1,
+    });
   });
 
   it.each([1.786, 3.571])("puts the trailing part under the name at %s", async (fontScale) => {

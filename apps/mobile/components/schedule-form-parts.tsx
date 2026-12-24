@@ -544,7 +544,11 @@ function OptionSheetBody({
           <SymbolView accessible={false} name={icon} size={26} tintColor={ink.label} />
         </View>
         <View style={{ gap: space.sm }}>
-          <Text accessibilityRole="header" style={{ ...type.title2, color: ink.label }}>
+          <Text
+            accessibilityRole="header"
+            dynamicTypeRamp="title2"
+            style={{ ...type.title2, color: ink.label }}
+          >
             {title}
           </Text>
           {explanation ? (

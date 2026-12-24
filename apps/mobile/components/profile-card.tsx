@@ -248,6 +248,7 @@ export function ProfileCard({
             <Text
               selectable
               accessibilityRole="header"
+              dynamicTypeRamp="title1"
               style={{
                 color: nameColor ?? ink.label,
                 fontSize: type.title.fontSize,

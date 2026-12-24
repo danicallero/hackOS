@@ -595,6 +595,7 @@ export function ScheduleDetailScreen({
                 {largeTitleInContent ? (
                   <Animated.Text
                     accessibilityRole="header"
+                    dynamicTypeRamp="largeTitle"
                     ref={nameRef}
                     style={[type.largeTitle, { color: colors.label }, nativePane ? null : nameFade]}
                   >
@@ -646,12 +647,23 @@ export function ScheduleDetailScreen({
                         .join(", ")}
                       style={{ gap: space.xxs, paddingBottom: space.sm }}
                     >
-                      <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
+                      <Text
+                        dynamicTypeRamp="headline"
+                        style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}
+                      >
                         {date}
                       </Text>
-                      <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+                      <View
+                        style={{
+                          alignItems: "baseline",
+                          columnGap: space.sm,
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <Text
                           selectable
+                          dynamicTypeRamp="title3"
                           style={[
                             noTextShadow,
                             type.title3,
@@ -666,6 +678,7 @@ export function ScheduleDetailScreen({
                         </Text>
                         <Text
                           selectable
+                          dynamicTypeRamp="body"
                           style={[
                             noTextShadow,
                             type.body,

@@ -49,7 +49,7 @@ import type { ScanPayload } from "@/lib/scanner-types";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -314,7 +314,9 @@ export function PresenceManagement({
             <View
               style={{
                 alignItems: "baseline",
+                columnGap: space.sm,
                 flexDirection: "row",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
                 paddingHorizontal: 4,
               }}
@@ -840,6 +842,7 @@ function ActivityPicker({
           >
             <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
               <Text
+                dynamicTypeRamp="title3"
                 style={{
                   ...type.title3,
                   color: colors.label,
@@ -1004,6 +1007,7 @@ function SignalEditor({
           <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
             <Text
               selectable
+              dynamicTypeRamp="title3"
               style={{
                 ...type.title3,
                 color: colors.label,

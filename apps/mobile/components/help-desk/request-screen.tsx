@@ -544,7 +544,12 @@ function HelpHeadFade({ children }: { children: ReactNode }) {
 function HelpTitleText({ children }: { children: ReactNode }) {
   const { nameRef } = useContext(HelpScrollContext);
   return (
-    <Text accessibilityRole="header" ref={nameRef} style={{ ...type.title, color: colors.label }}>
+    <Text
+      accessibilityRole="header"
+      ref={nameRef}
+      dynamicTypeRamp="title1"
+      style={{ ...type.title, color: colors.label }}
+    >
       {children}
     </Text>
   );

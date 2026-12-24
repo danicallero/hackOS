@@ -776,6 +776,7 @@ export function ScannerQueueStatus({
             <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
               <Text
                 selectable
+                dynamicTypeRamp="title3"
                 style={{
                   ...type.title3,
                   color: colors.label,
