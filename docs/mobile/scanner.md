@@ -20,14 +20,12 @@ is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general
 scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. Both screens reserve the same header height above the statistics. Scanner and activity
 people-directory actions use the same person-with-magnifier symbol. On iOS
-26+, People Finder draws its large title in the list and hands it over to the
-shared [bar title](./ui.md#detail-bar-titles) with the role group and count under it,
-and uses UIKit's automatic list inset with a transparent header so the title is not
-painted over by a separate opaque layer. On older iOS and Android it uses the
-shared fallback header with a custom back button, filter menu, and search
-transition. Because `react-native-screens` can attach an
-asynchronously populated iPad `FlatList` at its compact scroll edge, the two
-people directories and Queue operations render their regular-width heading
+26+, People Finder has the system's large title, as Gallery, through
+[`ListScreenHeader`](./ui.md#header-buttons). Grouped by role and scrolled past the first
+group, the bar carries the current role and its count under the title. Older iOS and
+Android draw the header every list has there. Because `react-native-screens` can attach an
+asynchronously populated iPad `FlatList` at its compact scroll edge, Queue
+operations renders its regular-width heading
 as the list's first item while keeping back, filter, and search in native
 toolbar chrome. This guarantees the heading is visible on initial entry;
 compact-width iPhone keeps the native large-title presentation.

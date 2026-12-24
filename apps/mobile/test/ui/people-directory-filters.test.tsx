@@ -140,6 +140,22 @@ describe("people directory role filters", () => {
     });
   });
 
+  it("leaves the title to the system's bar and puts the scrolled role under it (H22, H55)", async () => {
+    await renderMobile(<PeopleDirectoryScreen />);
+    await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
+    const options = () => mockSetOptions.mock.calls.at(-1)?.[0];
+    expect(screen.queryByText("scannerPeople")).toBeNull();
+    expect(options()).toMatchObject({ headerLargeTitle: true, title: "scannerPeople" });
+
+    await select("group:role");
+    expect(options().headerTitle).toBeUndefined();
+    const list = screen.getByTestId("people-list");
+    await act(async () => list.props.onViewableItemsChanged({ viewableItems: [{ index: 3 }] }));
+    const bar = await renderMobile(options().headerTitle());
+    expect(bar.getByText("scannerPeople")).toBeTruthy();
+    expect(bar.getByText(/ \/ 1$/)).toBeTruthy();
+  });
+
   it("has exactly one title in the pane's native stack: the bar's large title", async () => {
     await renderMobile(<PeopleDirectoryScreen embedded nativeHeader backLabel="scannerBack" />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());

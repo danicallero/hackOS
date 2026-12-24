@@ -13,31 +13,22 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import {
-  ScrollBarTitle,
-  useBarCentreY,
-  useLargeTitleFade,
-  useNameReveal,
-} from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderActions } from "@/components/header-actions";
-import { EntryBackToolbar } from "@/components/header-back-button";
 import { GroupHeader } from "@/components/help-desk/rows";
+import { ListScreenHeader } from "@/components/list-screen-header";
 import {
   EmptyState,
   LegacyBackButton,
   LegacyScreenHeader,
   Separator,
 } from "@/components/native-ui";
-import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
+import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -55,7 +46,6 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
@@ -107,7 +97,6 @@ export function PeopleDirectoryScreen({
   const pathname = usePathname();
   const navigation = useNavigation();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const sync = useScannerSync();
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -119,23 +108,12 @@ export function PeopleDirectoryScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [topIndex, setTopIndex] = useState(0);
-  const {
-    progress: titleProgress,
-    ref: titleRef,
-    update: revealTitle,
-    shown: titleShown,
-  } = useNameReveal(useBarCentreY(true));
-  const nameFade = useLargeTitleFade(titleProgress);
   const glassAvailable = isRealLiquidGlassAvailable();
-  const androidTopInset = useAndroidTopInset();
-  const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
   // The panel keeps the standalone iPad large title: it scrolls away while the header's inline
   // title fades in.
   // Exactly one title: in the pane's native stack the bar's large title (collapsing into the
   // inline one) is the only provider, so no list-header title is drawn there.
-  const showInlineListTitle = !nativeHeader && (embedded || glassAvailable);
-  const nativeEdge = hasNativeScrollEdge();
-  const ownHeader = !nativeHeader && (embedded || !glassAvailable);
+  const panelHeader = embedded && !nativeHeader;
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const listRef = useRef<FlatList<DirectoryRow>>(null);
   const scrollY = useSharedValue(0);
@@ -304,32 +282,18 @@ export function PeopleDirectoryScreen({
   const refreshControl = usePullRefresh(onRefresh);
 
   useLayoutEffect(() => {
-    if (nativeHeader) {
-      navigation.setOptions({
-        headerBackTitle: backLabel,
-        headerLargeTitle: true,
-        // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
-        unstable_headerRightItems: () => withBarGaps([filterBarItem]),
-        headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
-        headerShadowVisible: false,
-        headerTransparent: true,
-        title: t("scannerPeople"),
-      });
-      return;
-    }
-    if (embedded) return;
-    if (!glassAvailable) {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    // The title and its role subtitle are drawn over the transparent bar (`ScrollBarTitle`), as on
-    // the challenge page, so the native large title stays off.
+    if (!nativeHeader) return;
     navigation.setOptions({
-      ...transparentDetailHeaderOptions,
+      headerBackTitle: backLabel,
+      headerLargeTitle: true,
+      // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
+      unstable_headerRightItems: () => withBarGaps([filterBarItem]),
       headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
-      headerRight: undefined,
+      headerShadowVisible: false,
+      headerTransparent: true,
+      title: t("scannerPeople"),
     });
-  }, [backLabel, embedded, filterBarItem, glassAvailable, nativeHeader, navigation, t]);
+  }, [backLabel, filterBarItem, nativeHeader, navigation, t]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -378,7 +342,8 @@ export function PeopleDirectoryScreen({
   }, [filtered, groupByRole, sort, t]);
 
   const groupSubtitle = useMemo(() => {
-    if (!groupByRole) return undefined;
+    // At the top the first group's own heading is on screen, under the large title.
+    if (!groupByRole || topIndex === 0) return undefined;
     for (let index = Math.min(topIndex, rows.length - 1); index >= 0; index--) {
       const row = rows[index];
       if (row && isHeaderRow(row)) {
@@ -440,28 +405,11 @@ export function PeopleDirectoryScreen({
     [listColumn.paddingHorizontal, openPerson],
   );
 
-  const legacyHeader = ownHeader ? (
+  const header = panelHeader ? (
     <LegacyScreenHeader
       actions={filterMenu}
       cancelLabel={t("cancel")}
-      leading={
-        embedded ? (
-          <LegacyBackButton onPress={() => onClose?.()} />
-        ) : (
-          <LegacyBackButton
-            onPress={() =>
-              safeBack(
-                router,
-                pathname.includes("/others/")
-                  ? "/(tabs)/others/account"
-                  : pathname.includes("/activities/")
-                    ? "/(tabs)/schedule"
-                    : "/(tabs)/scan",
-              )
-            }
-          />
-        )
-      }
+      leading={<LegacyBackButton onPress={() => onClose?.()} />}
       onCloseSearch={() => {
         setSearchOpen(false);
         setQuery("");
@@ -472,33 +420,48 @@ export function PeopleDirectoryScreen({
       searchOpen={searchOpen}
       searchPlaceholder={t("scannerPeopleSearchPlaceholder")}
       searchQuery={query}
-      inlineTitle={embedded}
-      titleFade={embedded ? titleFade : undefined}
+      inlineTitle
+      titleFade={titleFade}
       title={t("scannerPeople")}
-      topInset={embedded ? headerTopInset : legacyTopInset}
+      topInset={headerTopInset}
     />
-  ) : null;
+  ) : (
+    <ListScreenHeader
+      title={t("scannerPeople")}
+      subtitle={groupSubtitle}
+      actions={[{ id: "filter", control: filterMenu }]}
+      back={
+        pathname.includes("/others/")
+          ? "/(tabs)/others/account"
+          : pathname.includes("/activities/")
+            ? "/(tabs)/schedule"
+            : "/(tabs)/scan"
+      }
+      search={{
+        label: t("scheduleSearch"),
+        placeholder: t("scannerPeopleSearchPlaceholder"),
+        query,
+        onChange: setQuery,
+      }}
+    />
+  );
 
   // Embedded, the list reports its scroll to the UI thread to collapse the large title.
-  const ListComponent = (
-    embedded && !nativeHeader ? Animated.FlatList : FlatList
-  ) as typeof FlatList;
+  const ListComponent = (panelHeader ? Animated.FlatList : FlatList) as typeof FlatList;
   const list = (
     <ListComponent
       ref={listRef}
+      testID="people-list"
       {...trueTop.scrollProps}
-      contentInsetAdjustmentBehavior={embedded && !nativeHeader ? "never" : "automatic"}
+      contentInsetAdjustmentBehavior={panelHeader ? "never" : "automatic"}
       style={{ backgroundColor: colors.background, flex: 1 }}
       {...(!embedded && !nativeHeader && glassAvailable
         ? {
-            onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) =>
-              revealTitle(event.nativeEvent.contentOffset.y),
             onViewableItemsChanged: onViewable,
-            scrollEventThrottle: 16,
             viewabilityConfig: VIEWABILITY,
           }
         : null)}
-      {...(embedded && !nativeHeader
+      {...(panelHeader
         ? {
             keyboardDismissMode: "on-drag" as const,
             keyboardShouldPersistTaps: "handled" as const,
@@ -522,29 +485,24 @@ export function PeopleDirectoryScreen({
       initialNumToRender={12}
       maxToRenderPerBatch={8}
       windowSize={7}
-      // A clipped header cannot be measured, so the bar title would never take over from it.
-      removeClippedSubviews={embedded || nativeHeader || !glassAvailable}
+      removeClippedSubviews
       refreshControl={refreshControl}
       ListHeaderComponent={
-        showInlineListTitle || (loadError && directory.length > 0) || syncError ? (
-          <View style={{ gap: 16, paddingBottom: showInlineListTitle ? 16 : 0, paddingTop: 8 }}>
-            {showInlineListTitle ? (
-              <Animated.Text
-                ref={titleRef}
+        panelHeader || (loadError && directory.length > 0) || syncError ? (
+          <View style={{ gap: 16, paddingBottom: panelHeader ? 16 : 0, paddingTop: 8 }}>
+            {panelHeader ? (
+              <Text
                 accessibilityRole="header"
                 dynamicTypeRamp="largeTitle"
-                style={[
-                  {
-                    color: colors.label,
-                    fontSize: type.largeTitle.fontSize,
-                    fontWeight: "700",
-                    paddingHorizontal: listColumn.paddingHorizontal,
-                  },
-                  nameFade,
-                ]}
+                style={{
+                  color: colors.label,
+                  fontSize: type.largeTitle.fontSize,
+                  fontWeight: "700",
+                  paddingHorizontal: listColumn.paddingHorizontal,
+                }}
               >
                 {t("scannerPeople")}
-              </Animated.Text>
+              </Text>
             ) : null}
             {loadError && directory.length > 0 ? (
               <RequestFeedback
@@ -597,31 +555,17 @@ export function PeopleDirectoryScreen({
   // In the pane's native stack the list is the screen's own root scroll view (no wrapping View),
   // so UIKit collapses the large title and draws the scroll-edge blur as it scrolls.
   if (nativeHeader) return list;
-  if (glassAvailable && !embedded)
+  // The system's bar reads its scroll view from the screen's first native child.
+  if (!panelHeader && glassAvailable)
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <ScrollEdge enabled={nativeEdge} active={titleShown}>
-          {list}
-        </ScrollEdge>
-        <EntryBackToolbar fallback="/(tabs)/others/account" />
-        <HeaderActions right={[{ id: "filter", control: filterMenu }]} />
-        {titleShown ? (
-          <ScrollBarTitle
-            end={listColumn.paddingHorizontal + 96}
-            besideBarItems
-            padded
-            nativeEdge={nativeEdge}
-            progress={titleProgress}
-            subtitle={groupSubtitle}
-            title={t("scannerPeople")}
-            backdrop={null}
-          />
-        ) : null}
-      </View>
+      <>
+        {header}
+        {list}
+      </>
     );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      {legacyHeader}
+      {header}
       {list}
     </View>
   );
