@@ -58,6 +58,7 @@ jest.mock("@expo/ui/community/menu", () => {
   return { MenuView: ({ children }: { children: unknown }) => children };
 });
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useNavigation: () => ({ setOptions: jest.fn() }),
   useFocusEffect: (callback: () => void) => {
     mockFocusEffect(callback);
