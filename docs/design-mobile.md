@@ -151,6 +151,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
   luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
   category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category.
+- **What stands in for content follows the page.** Notices, `RequestFeedback`, skeletons and
+  `AppActivityIndicator` take their colors from `useInk()`: on a wash a loading card is a faint
+  card, never a white block. Their ground is `ink.fill` (`test/ui/feedback-ink.test.tsx`; a new
+  shared one goes in its list).
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
   plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
   light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.

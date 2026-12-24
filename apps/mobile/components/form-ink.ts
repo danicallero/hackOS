@@ -13,6 +13,8 @@ export interface Ink {
   card: ColorValue;
   row: ColorValue;
   glass: ColorValue;
+  /** A notice, or what stands in for content that is loading. */
+  fill: ColorValue;
   /** Set for native controls that take a scheme of their own. */
   scheme?: "dark";
   /** The wash a sheet opened from this form lays over its glass. */
@@ -51,6 +53,9 @@ export const PAGE_INK: Ink = {
   get glass() {
     return colors.glassCard;
   },
+  get fill() {
+    return colors.hover;
+  },
 };
 
 export const BACKDROP_INK: Ink = {
@@ -77,6 +82,9 @@ export const BACKDROP_INK: Ink = {
   },
   row: "transparent",
   get glass() {
+    return colors.onBackdropCard;
+  },
+  get fill() {
     return colors.onBackdropCard;
   },
   scheme: "dark",
