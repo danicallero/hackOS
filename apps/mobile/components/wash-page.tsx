@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { KeyboardAvoidingView, type RefreshControlProps, Text, View } from "react-native";
@@ -61,6 +62,8 @@ export function WashPage({
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
+  // The page stays mounted under the one opened from it, which has a clock of its own color.
+  const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
@@ -85,7 +88,7 @@ export function WashPage({
   );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
+      {focused ? <StatusBar style="light" /> : null}
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
