@@ -2,10 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(__dirname, "..");
-// These four lift a floating button or a whole sheet together with the page.
+// These lift a floating button or a whole sheet together with the page.
 const LIFTS_MORE_THAN_THE_PAGE = [
   "components/app-sheet.tsx",
-  "components/delete-account-screen.tsx",
   "components/onboarding-journey-screen.tsx",
   "components/wash-page.tsx",
 ];

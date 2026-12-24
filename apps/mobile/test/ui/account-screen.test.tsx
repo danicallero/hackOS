@@ -365,7 +365,7 @@ describe("account removal UI flow", () => {
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Enter the code")).toBeTruthy();
     expect(screen.getByText("We sent a 6-digit code to your email.")).toBeTruthy();
-    expect(screen.getByLabelText("Security code")).toBeTruthy();
+    expect(screen.getByLabelText("Security code")).toHaveProp("keyboardAppearance", "dark");
     expect(screen.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 

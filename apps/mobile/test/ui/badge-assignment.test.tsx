@@ -5,9 +5,6 @@ jest.mock("@/lib/alert", () => ({
   alert: (...args: unknown[]) =>
     (jest.requireActual("react-native").Alert.alert as (...a: unknown[]) => void)(...args),
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => true }));
 jest.mock("@/lib/image-tint", () => ({

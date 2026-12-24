@@ -39,6 +39,25 @@ describe("minimal native back labels", () => {
   });
 });
 
+describe("a page that draws its own title (H55)", () => {
+  function headerOn(platform: "android" | "ios"): Record<string, unknown> {
+    let options: Record<string, unknown> = {};
+    jest.isolateModules(() => {
+      jest.requireActual("react-native").Platform.OS = platform;
+      options = jest.requireActual("@/components/navigation").transparentDetailHeaderOptions;
+    });
+    return options;
+  }
+
+  it("leaves the bar of Android without one", () => {
+    expect(headerOn("android").headerTitle).toBe("");
+  });
+
+  it("keeps it on iOS for the menu of the back button", () => {
+    expect(headerOn("ios")).not.toHaveProperty("headerTitle");
+  });
+});
+
 describe("sheet size", () => {
   it("keeps content sheets compact and makes creators and editors whole-screen", () => {
     const { SHEET_SIZE } = jest.requireActual(
