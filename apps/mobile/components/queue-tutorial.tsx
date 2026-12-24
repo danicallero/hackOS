@@ -1,3 +1,4 @@
+import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import type { QueueEntry, QueueRoom, QueueStep } from "@hackos/shared/queue-ladder";
 import { Text, View } from "react-native";
 import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
@@ -149,6 +150,7 @@ export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDism
     (step): TutorialStep => ({
       key: step,
       symbol: STEP_SYMBOL[step],
+      art: step === "present" ? "ship" : QUEUE_ART[step],
       title: t(COPY[step].title),
       body: t(COPY[step].body),
       grounded: step === "waiting" || step === "getReady",

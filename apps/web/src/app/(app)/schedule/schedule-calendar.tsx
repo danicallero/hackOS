@@ -373,7 +373,7 @@ export function ScheduleCalendar({
         </p>
       )}
       {rowDays.length === 0 ? (
-        <EmptyState art="calendar" inline title={t("noScheduleItemsYet")} />
+        <EmptyState art="schedule" inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
           ref={pickUp.surface}

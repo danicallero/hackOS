@@ -253,7 +253,7 @@ export function AttendanceCertificatesTab() {
           </MobileLinkRow>
         )}
         loading={roster.initialLoading}
-        empty={{ title: t("noPeopleYet"), art: "people" }}
+        empty={{ title: t("noPeopleYet"), art: "contacts" }}
         sort={sort}
         onSortChange={setSort}
         error={

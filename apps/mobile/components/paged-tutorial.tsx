@@ -14,11 +14,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { EmptyArt } from "@/components/empty-art";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { BRAND_ARTWORK, type EmptyArtKind } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { slideIn } from "@/lib/slide-transition";
@@ -28,6 +30,7 @@ import { zIndex } from "@/theme/tokens";
 export interface TutorialStep {
   key: string;
   symbol: SymbolViewProps["name"];
+  art: EmptyArtKind;
   title: string;
   body: string;
   example: ReactNode;
@@ -130,7 +133,7 @@ export function PagedTutorial({
           }
           style={StyleSheet.absoluteFill}
         >
-          <DriftingSymbol name={step.symbol} top={topInset + space.md} />
+          {BRAND_ARTWORK ? null : <DriftingSymbol name={step.symbol} top={topInset + space.md} />}
         </Animated.View>
         <ScrollView
           // A new step starts at its top, not where the last one was scrolled to.
@@ -162,6 +165,9 @@ export function PagedTutorial({
             }
             style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
           >
+            <View style={{ alignItems: "center" }}>
+              <EmptyArt kind={step.art} onWash />
+            </View>
             <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
               <Text
                 accessibilityRole="header"
