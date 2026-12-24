@@ -111,6 +111,7 @@ describe("PATCH /api/me/projects/:id (H19/H20 self-edit)", () => {
       payload: { name: "Nope" },
     });
     expect(res.statusCode).toBe(403);
+    expect(res.json().error.details.code).toBe("project_window_closed");
   });
 });
 
