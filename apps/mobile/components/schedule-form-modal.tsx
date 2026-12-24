@@ -49,6 +49,7 @@ import {
   useCompanies,
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
+import { TitleInput } from "@/components/title-input";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import { alert } from "@/lib/alert";
 import { showError as toastFailure } from "@/lib/error-toast";
@@ -860,7 +861,7 @@ export function ScheduleFormModal({
         ) : null}
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
-            <InkTextInput
+            <TitleInput
               accessibilityLabel={t("scheduleTitleLabel")}
               multiline
               onChangeText={setTitle}
@@ -869,9 +870,6 @@ export function ScheduleFormModal({
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,
-                fontSize: type.title.fontSize,
-                fontWeight: "700",
-                lineHeight: type.title.lineHeight,
                 minHeight: 64,
                 padding: space.lg,
               }}
