@@ -134,7 +134,7 @@ export function PagedTutorial({
         </Animated.View>
         <ScrollView
           // A new step starts at its top, not where the last one was scrolled to.
-          key={step.key}
+          key={`${step.key}-content`}
           testID="tutorial-scroll"
           style={{ flex: 1 }}
           contentContainerStyle={{

@@ -31,6 +31,7 @@ describe("FloatingDock (H55)", () => {
   });
 
   it("lets a tutorial's last line scroll clear above the buttons", async () => {
+    const errors = jest.spyOn(console, "error");
     await renderMobile(
       <PagedTutorial
         visible
@@ -44,6 +45,8 @@ describe("FloatingDock (H55)", () => {
     const before = room();
     await fireEvent(screen.getByTestId("floating-dock"), "layout", layout(140));
     expect(room() - before).toBe(140);
+    expect(errors.mock.calls.flat().join()).not.toContain("same key");
+    errors.mockRestore();
   });
 
   it("lets the step buttons grow with the text instead of cutting it", async () => {
