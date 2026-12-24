@@ -496,7 +496,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           onRetry={() => loadRooms()}
         />
       ) : !view ? (
-        <EmptyState inline art="hand" title={t("noRoomSelected")} />
+        <EmptyState inline art="queueGoToDoor" title={t("noRoomSelected")} />
       ) : (
         <Tabs
           value={mobileTab}

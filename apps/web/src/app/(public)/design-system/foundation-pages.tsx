@@ -32,8 +32,8 @@ interface ArtGroup {
 
 export const ART_GROUPS: readonly ArtGroup[] = [
   { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
-  { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["stop"] },
-  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["warning"] },
+  { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["locked"] },
+  { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["unplugged"] },
   { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
   {
     id: "nothing-yet",
@@ -41,26 +41,22 @@ export const ART_GROUPS: readonly ArtGroup[] = [
     use: "dsArtThings",
     kinds: [
       "list",
-      "people",
-      "document",
+      "contacts",
       "folder",
-      "calendar",
+      "schedule",
       "clock",
-      "shield",
       "inbox",
       "envelope",
       "megaphone",
-      "bell",
-      "shop",
+      "stand",
       "challenges",
       "diploma",
-      "ticket",
-      "link",
-      "star",
-      "history",
+      "favourite",
       "chart",
-      "hand",
-      "none",
+      "help",
+      "meals",
+      "build",
+      "scan",
     ],
   },
   {
@@ -83,7 +79,7 @@ export const ART_GROUPS: readonly ArtGroup[] = [
       "queueDone",
     ],
   },
-  { id: "scan", title: "dsArtScanTitle", use: "dsArtScan", kinds: ["scanQr", "scanNfc"] },
+  { id: "guide", title: "dsArtGuideTitle", use: "dsArtGuide", kinds: ["hello", "incognito"] },
 ];
 
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
@@ -140,7 +136,7 @@ function RowsWithArt() {
     <ul className="w-full divide-y">
       {SAMPLE_PEOPLE.slice(0, 2).map((person) => (
         <li key={person.id} className="flex items-center gap-3 py-2 text-sm">
-          <EmptyArt kind="people" variant={0} className="h-10 w-14" />
+          <EmptyArt kind="contacts" variant={0} className="h-10 w-14" />
           {person.name}
         </li>
       ))}
@@ -155,7 +151,7 @@ export function IllustrationsPage() {
       {ART_GROUPS.map((group) => (
         <DocSection key={group.id} id={group.id} title={group.title}>
           <p className="max-w-prose text-pretty">{t(group.use)}</p>
-          <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-6 pt-4 sm:grid-cols-3 lg:grid-cols-5">
             {group.kinds.flatMap((kind) =>
               Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
@@ -173,7 +169,7 @@ export function IllustrationsPage() {
               why: "dsArtOneWhy",
               do: {
                 text: "dsArtOneDo",
-                demo: <EmptyState art="people" inline title={t("designSystemSampleEmpty")} />,
+                demo: <EmptyState art="contacts" inline title={t("designSystemSampleEmpty")} />,
               },
               dont: { text: "dsArtOneDont", demo: <RowsWithArt /> },
             },

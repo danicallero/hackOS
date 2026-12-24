@@ -76,7 +76,7 @@ export function StaffRanking() {
   ];
 
   if (!loading && !error && rows.length === 0)
-    return <EmptyState inline art="scanQr" title={t("noStaffScansYet")} />;
+    return <EmptyState inline art="scan" title={t("noStaffScansYet")} />;
 
   return (
     <div className="space-y-4">
@@ -92,7 +92,7 @@ export function StaffRanking() {
         data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
         getRowId={(row) => String(row.staffId)}
         loading={loading}
-        empty={{ title: t("noStaffScansYet"), art: "scanQr" }}
+        empty={{ title: t("noStaffScansYet"), art: "scan" }}
         error={
           error ? { title: t("couldNotLoadStatistics"), cause: error, onRetry: load } : undefined
         }

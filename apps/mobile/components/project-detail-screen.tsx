@@ -24,6 +24,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { DynamicForm } from "@/components/dynamic-form";
+import { EmptyArt } from "@/components/empty-art";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import {
   ScrollBarTitle,
@@ -871,6 +872,11 @@ export function ProjectEditor({
           >
             <ProjectHero {...projectHero} tone={state.tone} />
             <View style={{ ...readable.content, gap: 24 }}>
+              {state.art ? (
+                <View style={{ alignItems: "center" }}>
+                  <EmptyArt kind={state.art} />
+                </View>
+              ) : null}
               <View style={{ gap: space.xs }}>
                 <View
                   style={{

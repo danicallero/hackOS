@@ -47,7 +47,7 @@ export function LogsTab({ userId }: { userId: number }) {
   if (!canAudit) {
     return (
       <EmptyState
-        art="stop"
+        art="locked"
         title={t("auditLogUnavailableTitle")}
         description={t("needAuditReadCap")}
       />
@@ -101,7 +101,7 @@ export function LogsTab({ userId }: { userId: number }) {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
-          art: "history",
+          art: "clock",
         }}
         filteredEmpty={{
           active: filtered,
