@@ -95,13 +95,7 @@ jest.mock("@/lib/notification-permission-gate", () => ({
   useNotificationPermissionGate: () => "asks",
 }));
 jest.mock("@/lib/notifications-setup", () => ({ setupNotificationListeners: mockSubscribe }));
-jest.mock("@/lib/onboarding-journey", () => ({
-  journeySteps: () => [],
-  ONBOARDING_PATH: "/onboarding",
-  readLocalOnboarding: () => mockPending(),
-  readOnboarding: () => mockPending(),
-  shouldPresentOnboarding: () => false,
-}));
+jest.mock("@/components/onboarding-prompts", () => ({ OnboardingPrompts: () => null }));
 jest.mock("@/lib/push", () => ({ registerForPushNotifications: jest.fn() }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarInsets: () => ({}) }));
 jest.mock("@/lib/schedule", () => ({ refreshScheduleCache: () => mockPending() }));

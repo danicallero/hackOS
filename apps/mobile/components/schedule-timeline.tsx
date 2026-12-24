@@ -30,7 +30,7 @@ function toneOf(type: string | null): Tone {
 
 function scheduleKindColors(type: string | null) {
   return {
-    neutral: { surface: colors.surface, foreground: colors.secondaryLabel },
+    neutral: { surface: colors.surface, foreground: colors.onElevatedSurface },
     green: { surface: colors.successSurface, foreground: colors.onSuccessSurface },
     purple: { surface: colors.purpleSurface, foreground: colors.onPurpleSurface },
     blue: { surface: colors.accentSurface, foreground: colors.onAccentSurface },

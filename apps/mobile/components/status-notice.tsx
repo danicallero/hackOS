@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
+import { useInk } from "@/components/form-ink";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
@@ -86,7 +87,10 @@ function StatusNotice({
   );
 
   const error = tone === "error";
-  const color = error ? colors.label : colors.secondaryLabel;
+  const ink = useInk();
+  const palette = ink.scheme ? ink : colors;
+  const color = error ? palette.label : palette.secondaryLabel;
+  const destructive = ink.scheme ? colors.onBackdropDestructive : colors.destructive;
   const textStyle = [type.footnote, { color }];
   return (
     <View
@@ -95,7 +99,7 @@ function StatusNotice({
       style={{
         alignItems: "center",
         alignSelf: "stretch",
-        backgroundColor: colors.hover,
+        backgroundColor: ink.scheme ? ink.card : colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.sheet,
         flexDirection: "row",
@@ -109,7 +113,7 @@ function StatusNotice({
       <SymbolView
         name={icon}
         size={14}
-        tintColor={error ? colors.destructive : color}
+        tintColor={error ? destructive : color}
         accessible={false}
       />
       <TitleLine
@@ -130,12 +134,12 @@ function StatusNotice({
               </Text>
               {state === "loading" ? (
                 <View pointerEvents="none" style={styles.overlay}>
-                  <AppActivityIndicator size={14} />
+                  <AppActivityIndicator color={color} size={14} />
                 </View>
               ) : null}
               {state === "failed" ? (
                 <View pointerEvents="none" style={styles.overlay}>
-                  <SymbolView name="xmark.circle.fill" size={14} tintColor={colors.destructive} />
+                  <SymbolView name="xmark.circle.fill" size={14} tintColor={destructive} />
                 </View>
               ) : null}
             </Pressable>

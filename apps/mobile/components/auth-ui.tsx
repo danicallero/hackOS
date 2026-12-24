@@ -411,7 +411,7 @@ export function AuthField({
     nativeRef.current?.setNativeProps({ text: typedText.current });
   }, [passwordVisible, nativeRef]);
 
-  const errorColor = ink.scheme ? colors.onBackdropDestructive : colors.destructive;
+  const errorColor = ink.destructive;
 
   return (
     // The whole row takes the tap, and nothing in it moves with focus or typing.
@@ -516,13 +516,13 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
       <SymbolView
         name="exclamationmark.circle.fill"
         size={14}
-        tintColor={ink.scheme ? colors.onBackdropDestructive : colors.destructive}
+        tintColor={ink.destructive}
         accessible={false}
       />
       <Text
         selectable
         style={{
-          color: ink.scheme ? colors.onBackdropDestructive : colors.label,
+          color: ink.scheme ? ink.destructive : ink.label,
           flex: 1,
           fontSize: type.compact.fontSize,
         }}

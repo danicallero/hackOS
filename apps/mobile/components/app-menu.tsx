@@ -389,7 +389,7 @@ export function MenuPopover({
                       numberOfLines={2}
                       style={{
                         ...type.body,
-                        color: item.destructive ? colors.destructive : colors.label,
+                        color: item.destructive ? colors.destructiveText : colors.label,
                         fontWeight: item.back ? "600" : undefined,
                       }}
                     >
@@ -419,7 +419,7 @@ export function MenuPopover({
                       accessible={false}
                       name={item.icon as never}
                       size={17}
-                      tintColor={item.destructive ? colors.destructive : colors.label}
+                      tintColor={item.destructive ? colors.destructiveText : colors.label}
                     />
                   ) : null}
                   {item.opens ? (

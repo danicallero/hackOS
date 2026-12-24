@@ -739,14 +739,14 @@ const PersonRow = memo(function PersonRow({
           <View style={{ alignItems: "center", flexDirection: "row", gap: 5 }}>
             <SymbolView
               name="exclamationmark.circle.fill"
-              tintColor={colors.destructive}
+              tintColor={colors.destructiveText}
               size={13}
               accessible={false}
             />
             <Text
               numberOfLines={accessibilityText ? undefined : 1}
               style={{
-                color: colors.destructive,
+                color: colors.destructiveText,
                 fontSize: type.footnote.fontSize,
                 fontWeight: "600",
               }}

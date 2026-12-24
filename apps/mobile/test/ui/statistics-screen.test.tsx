@@ -83,7 +83,10 @@ jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/lib/scan-log-navigation", () => ({
   SCAN_LOG_ROUTES: { account: "/(tabs)/others/scan-log" },
 }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/lib/use-scanner", () => ({
   useScannerSync: () => ({
     errorHistory: [],

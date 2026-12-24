@@ -74,7 +74,7 @@ export function NavRow({
       {icon && !leading ? (
         <SymbolView
           name={icon}
-          tintColor={destructive ? colors.destructive : colors.accent}
+          tintColor={destructive ? ink.destructive : ink.action}
           size={22}
           accessible={false}
         />
@@ -92,7 +92,7 @@ export function NavRow({
             numberOfLines={value && !stacked ? 1 : undefined}
             style={[
               type.body,
-              { color: destructive ? colors.destructive : ink.label },
+              { color: destructive ? ink.destructive : ink.label },
               stacked ? null : value ? { flexShrink: 0 } : { flex: 1 },
             ]}
           >
