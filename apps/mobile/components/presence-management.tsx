@@ -1103,7 +1103,7 @@ function SignalEditor({
           top={16}
           side="right"
           icon="checkmark"
-          tintColor={colors.accent}
+          prominent
           accessibilityLabel={t("save")}
           accessibilityState={{ busy: saving }}
           disabled={saving}

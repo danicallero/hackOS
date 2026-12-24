@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
 import { InkTextInput } from "@/components/ink-text-input";
-import { FloatingGlassButton, Separator } from "@/components/native-ui";
+import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
-import { RowButton } from "./project-ui";
 import { SymbolView } from "./symbol";
 
 /** H11/H16. */
@@ -84,33 +84,26 @@ export function FieldLibraryPicker({
     }
   }
   const heading = title ?? t("fieldLibrarySearch");
+  const shown = value.length ? value.join(", ") : t("fieldLibrarySearch");
+  const valueColor = value.length ? colors.label : colors.tertiaryLabel;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={heading}
-        disabled={disabled}
-        onPress={() => setOpen(true)}
-        hitSlop={{ top: 8, bottom: 8 }}
-        style={({ pressed }) => ({
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 12,
-          minHeight: 28,
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <Text
-          numberOfLines={2}
-          style={{
-            color: value.length ? colors.label : colors.tertiaryLabel,
-            flex: 1,
-            fontSize: type.body.fontSize,
-          }}
+      {disabled ? (
+        <Text style={{ color: valueColor, fontSize: type.body.fontSize }}>{shown}</Text>
+      ) : (
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel={heading}
+          onPress={() => setOpen(true)}
+          hitSlop={{ top: 8, bottom: 8 }}
+          style={{ alignItems: "center", flexDirection: "row", gap: 12, minHeight: 28 }}
         >
-          {value.length ? value.join(", ") : t("fieldLibrarySearch")}
-        </Text>
-        {disabled ? null : (
+          <Text
+            numberOfLines={2}
+            style={{ color: valueColor, flex: 1, fontSize: type.body.fontSize }}
+          >
+            {shown}
+          </Text>
           <SymbolView
             name="chevron.right"
             tintColor={colors.tertiaryLabel}
@@ -118,8 +111,8 @@ export function FieldLibraryPicker({
             weight="semibold"
             accessible={false}
           />
-        )}
-      </Pressable>
+        </PressableFeedback>
+      )}
       <SheetModal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ backgroundColor: colors.background, flex: 1 }}>
           <ScrollView
@@ -171,7 +164,8 @@ export function FieldLibraryPicker({
                 {names.map((name, index) => (
                   <View key={name}>
                     {index > 0 ? <Separator /> : null}
-                    <Pressable
+                    <PressableFeedback
+                      feedback="row"
                       accessibilityRole="checkbox"
                       accessibilityLabel={name}
                       accessibilityState={{
@@ -205,7 +199,7 @@ export function FieldLibraryPicker({
                           accessible={false}
                         />
                       )}
-                    </Pressable>
+                    </PressableFeedback>
                   </View>
                 ))}
               </View>
@@ -214,14 +208,16 @@ export function FieldLibraryPicker({
               !items.some(
                 (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
               ) && (
-                <RowButton
+                <ActionButton
+                  style={{ alignSelf: "flex-start" }}
                   label={t("fieldLibraryAdd", { name: query.trim() })}
                   disabled={disabled || busy}
                   onPress={() => void propose()}
                 />
               )}
             {loadError && isTransientError(loadError) && (
-              <RowButton
+              <ActionButton
+                style={{ alignSelf: "flex-start" }}
                 label={t("fieldLibraryRetry")}
                 onPress={() => {
                   setLoadError(null);
@@ -234,6 +230,7 @@ export function FieldLibraryPicker({
             top={16}
             side="right"
             icon="checkmark"
+            prominent
             accessibilityLabel={t("close")}
             onPress={() => setOpen(false)}
           />

@@ -27,7 +27,8 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
-| Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
+| Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
+| Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
@@ -148,6 +149,22 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **One text button (H55).** `ActionButton` is a capsule 50 pt high, or 44 with `size="compact"` in a
+  row or a bar. The variant says how much it matters: one `filled` per page for the main action,
+  `quiet` (a translucent fill) for what sits beside it, `plain` (text only) inside a card or under
+  the main one. In a list where every item asks for an answer, each item has its own `filled`.
+  `glass` is only for a button that floats over content. `destructive` turns the label red. While
+  `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
+  fails on a filled button drawn by hand; its exceptions are swipe actions and tiles.
+- **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
+  symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
+  it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
+  scales or covers it (R040). In a native bar prefer `Stack.Toolbar.Button`. The confirm of a sheet
+  is `prominent`: glass tinted with the accent, and clear with a white check on a wash, never a solid
+  disc. `flat` replaces the glass inside a page's content, where there is nothing for it to float
+  over. Without real glass (Android, older iOS) the `circle` feedback shrinks and lights the whole
+  circle, and 4 pt around its edge count too. Biome rejects a `GlassView` import outside
+  the short list in `biome.json`.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
@@ -158,21 +175,24 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   card, never a white block. Their ground is `ink.fill` (`test/ui/feedback-ink.test.tsx`; a new
   shared one goes in its list).
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
-  plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
-  light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
+  plain or quiet action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one
+  as a light pill with `onBackdropInverse` text, or `destructiveFill` when destructive: the page's
+  blue and red sink into the wash.
 - **A pinned action floats.** An action held at the bottom of a wash page has no backing panel:
   a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
-  list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
-  cards, `none` when the control draws its own) replaces ad-hoc
+  list cells, in the ink of the wash under it, `opacity` for text/icon buttons, `scale` for filled buttons and
+  cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
   swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
   with `colors.hover` and dims `opacity`/`scale` (`pointer.*` tokens); keyboard
-  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control,
-  cleared on press). Touch and disabled never get either; custom controls use
-  `usePointerState()` and `focusRingStyle()`.
+  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control and
+  rounds the `row` highlight too; the ring is cleared on press). Touch and disabled never get either; custom controls use
+  `usePointerState()` and `focusRingStyle()`. Biome rejects `Pressable` and the `Touchable*`
+  components (H55); a tap on something that is not a control, like a sheet's scrim, is
+  `TapSurface`. A value that cannot be changed is plain text, not a disabled control.
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
@@ -257,7 +277,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `nativeStackScreenOptions.headerLeft`, never `headerLeft: undefined`, and
   keeps `headerBackVisible` iOS-only), and the drawn headers use
   `LegacyBackButton` / `AndroidDetailHeader`. Bar icon actions sit in the same
-  glass circle (`LegacyGlassIconButton`), never bare.
+  glass circle (`GlassIconButton`), never bare.
 - **Sheets, menus, alerts, switches, spinners and pickers are drawn Apple-style
   on Android, one shared implementation each** (H55, H59). Use `SheetModal`
   (`app-sheet.tsx`: scrim, 22 pt top corners, grabber, top edge below the status

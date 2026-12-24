@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
@@ -10,7 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInk } from "@/components/form-ink";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
@@ -284,7 +284,7 @@ function WheelSheet({
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent transparent visible>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}

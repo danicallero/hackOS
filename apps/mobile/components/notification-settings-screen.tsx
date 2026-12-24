@@ -6,15 +6,9 @@ import { View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  InfoRow,
-  LegacyGlassIconButton,
-  MenuRow,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
@@ -378,7 +372,7 @@ export function AnnouncementsManageScreen() {
     if (glassAvailable) return;
     navigation.setOptions({
       headerRight: () => (
-        <LegacyGlassIconButton
+        <GlassIconButton
           icon="plus"
           accessibilityLabel={t("announcementAdd")}
           onPress={() => setFormOpen("create")}

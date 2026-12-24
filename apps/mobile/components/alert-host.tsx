@@ -1,7 +1,8 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
-import { type AlertButton, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { type AlertButton, Modal, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { InkTextInput } from "@/components/ink-text-input";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
 
@@ -40,17 +41,18 @@ function Divider({ vertical }: { vertical?: boolean }) {
 function AlertButtonView({ button, onPress }: { button: AlertButton; onPress: () => void }) {
   const color = button.style === "destructive" ? colors.destructiveText : colors.interactiveText;
   return (
-    <Pressable
+    <PressableFeedback
+      feedback="row"
+      focusRadius={0}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         alignItems: "center",
-        backgroundColor: pressed ? colors.separator : "transparent",
         flexGrow: 1,
         justifyContent: "center",
         minHeight: 48,
         paddingHorizontal: space.md,
-      })}
+      }}
     >
       <Text
         style={[
@@ -61,7 +63,7 @@ function AlertButtonView({ button, onPress }: { button: AlertButton; onPress: ()
       >
         {button.text}
       </Text>
-    </Pressable>
+    </PressableFeedback>
   );
 }
 
@@ -103,8 +105,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
           paddingVertical: space.xxxl,
         }}
       >
-        <Pressable
-          accessibilityLabel={undefined}
+        <TapSurface
           accessible={false}
           onPress={request.options?.cancelable ? dismiss : undefined}
           style={{ ...absoluteFill }}

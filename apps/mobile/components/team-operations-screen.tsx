@@ -7,15 +7,7 @@ import {
 import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  Linking,
-  Pressable,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Linking, ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,6 +18,7 @@ import { SheetModal } from "@/components/app-sheet";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { InkTextInput } from "@/components/ink-text-input";
 import {
+  ActionButton,
   EmptyState,
   FloatingGlassButton,
   InfoRow,
@@ -642,7 +635,7 @@ export function TeamOperationsScreen() {
                     paddingHorizontal: 8,
                   }}
                 >
-                  <Pressable
+                  <PressableFeedback
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     accessibilityRole="button"
                     onPress={() => void memberSearch.search()}
@@ -651,7 +644,7 @@ export function TeamOperationsScreen() {
                     hitSlop={{ top: 15, bottom: 14, left: 29, right: 0 }}
                   >
                     <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
-                  </Pressable>
+                  </PressableFeedback>
                   <InkTextInput
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     editable={memberMutation === null && !memberSearch.loading}
@@ -675,7 +668,8 @@ export function TeamOperationsScreen() {
                     }}
                   />
                   {memberSearch.query.length > 0 ? (
-                    <Pressable
+                    <PressableFeedback
+                      accessibilityRole="button"
                       accessibilityLabel={t("cancel")}
                       onPress={() => {
                         memberSearch.setQuery("");
@@ -692,7 +686,7 @@ export function TeamOperationsScreen() {
                         size={16}
                         accessible={false}
                       />
-                    </Pressable>
+                    </PressableFeedback>
                   ) : null}
                 </View>
                 {memberSearch.error ? (
@@ -720,26 +714,16 @@ export function TeamOperationsScreen() {
                           memberMutation === `add:${candidate.id}` ? (
                             <AppActivityIndicator size="small" color={colors.accent} />
                           ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
                               accessibilityLabel={t("teamDetailAddCandidate", {
                                 name: memberCandidateName(candidate),
                               })}
                               disabled={memberMutation !== null}
                               onPress={() => void addMember(candidate.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.interactiveText }}>
-                                {t("add")}
-                              </Text>
-                            </PressableFeedback>
+                              style={{ paddingHorizontal: 0 }}
+                            />
                           )
                         }
                       >
@@ -907,24 +891,14 @@ export function TeamOperationsScreen() {
                               enrolling === ch.id ? (
                                 <AppActivityIndicator size="small" color={colors.accent} />
                               ) : (
-                                <PressableFeedback
-                                  feedback="opacity"
-                                  accessibilityRole="button"
+                                <ActionButton
+                                  size="compact"
+                                  label={t("add")}
                                   accessibilityLabel={t("teamDetailAddQueue")}
                                   disabled={enrolling !== null}
                                   onPress={() => void enrollChallenge(ch.id)}
-                                  hitSlop={8}
-                                  style={{
-                                    minHeight: 44,
-                                    minWidth: 44,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                  }}
-                                >
-                                  <Text style={{ ...type.body, color: colors.interactiveText }}>
-                                    {t("add")}
-                                  </Text>
-                                </PressableFeedback>
+                                  style={{ paddingHorizontal: 0 }}
+                                />
                               )
                             }
                           >
@@ -1297,36 +1271,13 @@ function QueueDetailView({
         {canEdit ? (
           <>
             <Separator inset={16} />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("teamDetailRemoveFromQueue")}
-              disabled={removing === queue.id}
+            <ActionButton
+              destructive
+              icon="trash"
+              label={t("teamDetailRemoveFromQueue")}
+              busy={removing === queue.id}
               onPress={() => onRemove(queue)}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 8,
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              {removing === queue.id ? (
-                <AppActivityIndicator size="small" color={colors.destructiveText} />
-              ) : (
-                <SymbolView
-                  name="trash"
-                  tintColor={colors.destructiveText}
-                  size={16}
-                  accessible={false}
-                />
-              )}
-              <Text style={{ ...type.subhead, color: colors.destructiveText, fontWeight: "600" }}>
-                {t("teamDetailRemoveFromQueue")}
-              </Text>
-            </PressableFeedback>
+            />
           </>
         ) : null}
       </Section>

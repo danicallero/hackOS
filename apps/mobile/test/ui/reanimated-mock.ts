@@ -13,11 +13,13 @@ export function reanimatedMock() {
   return {
     __esModule: true,
     default: { View: Native.View, createAnimatedComponent: (c: unknown) => c },
+    createAnimatedComponent: (c: unknown) => c,
     cancelAnimation: jest.fn(),
     runOnJS: (fn: (...args: never[]) => unknown) => fn,
     useAnimatedStyle: (factory: () => unknown) => factory(),
     useReducedMotion: () => false,
     useSharedValue: (v: unknown) => ReactLib.useRef({ value: v }).current,
     withSpring: settle,
+    withTiming: settle,
   };
 }

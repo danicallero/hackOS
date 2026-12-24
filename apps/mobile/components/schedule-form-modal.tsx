@@ -25,8 +25,7 @@ import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { InkTextInput } from "@/components/ink-text-input";
-import { Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ActionButton, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
@@ -74,7 +73,7 @@ import {
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
 import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
-import { colors, radius, space, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 
 type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
@@ -1004,24 +1003,13 @@ export function ScheduleFormModal({
         </GlassSection>
 
         {scheduleId && onDeleted ? (
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityState={{ disabled: pending }}
+          <ActionButton
+            destructive
+            label={t("scheduleDelete")}
             disabled={pending}
-            feedback="opacity"
             onPress={() => confirmDelete(scheduleId)}
-            style={{
-              alignItems: "center",
-              alignSelf: "center",
-              justifyContent: "center",
-              minHeight: 44,
-              paddingHorizontal: space.xl,
-            }}
-          >
-            <Text style={{ ...type.body, color: colors.onBackdropDestructive }}>
-              {t("scheduleDelete")}
-            </Text>
-          </PressableFeedback>
+            style={{ alignSelf: "center" }}
+          />
         ) : null}
       </FormModalShell>
       {sheets}

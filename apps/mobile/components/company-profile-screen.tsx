@@ -15,7 +15,8 @@ import {
 } from "@/components/detail-page";
 import { ExpandableText } from "@/components/expandable-text";
 import { FavouriteStar } from "@/components/favourite-star";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction, RoundAction, WebsiteAction } from "@/components/profile-facts";
@@ -77,15 +78,12 @@ function BarStar({
         glass ? null : fade,
       ]}
     >
-      <GlassView
-        colorScheme="auto"
+      <GlassCircle
         glassEffectStyle={{
           style: shown ? "regular" : "none",
           animate: true,
           animationDuration: motion.duration.slow / 1000,
         }}
-        isInteractive
-        style={{ borderRadius: radius.full, height: MIN_TARGET, width: MIN_TARGET }}
       >
         <Animated.View style={glass ? fade : null}>
           <PressableFeedback
@@ -94,6 +92,7 @@ function BarStar({
             accessibilityState={{ busy, selected: starred }}
             disabled={busy}
             feedback="opacity"
+            focusRadius={radius.full}
             onPress={onPress}
             style={{
               alignItems: "center",
@@ -105,7 +104,7 @@ function BarStar({
             <FavouriteStar on={starred} size={20} />
           </PressableFeedback>
         </Animated.View>
-      </GlassView>
+      </GlassCircle>
     </Animated.View>
   );
 }

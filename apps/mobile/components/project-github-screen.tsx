@@ -2,6 +2,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { InkTextInput } from "@/components/ink-text-input";
@@ -9,7 +10,7 @@ import { ActionButton, EmptyState, Section, Separator } from "@/components/nativ
 import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { CircleButton, ProjectBackdrop, WashInk } from "@/components/project-ui";
+import { ProjectBackdrop, WashInk } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -62,9 +63,9 @@ export function ProjectGithubScreen() {
         ? undefined
         : () => (
             <HeaderLeading>
-              <CircleButton
+              <GlassIconButton
                 icon="xmark"
-                label={t("close")}
+                accessibilityLabel={t("close")}
                 prominent
                 onPress={() => router.back()}
               />

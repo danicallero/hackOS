@@ -4,19 +4,25 @@ import { Pressable, Text, View } from "react-native";
 export const nativeUi = {
   ROW_ICON_INSET: 58,
   RowIcon: () => null,
+  ACTION_HEIGHT: 50,
   ActionButton: ({
     busy,
     disabled,
     label,
+    accessibilityLabel = label,
     onPress,
+    testID,
   }: {
     busy?: boolean;
     disabled?: boolean;
     label: string;
+    accessibilityLabel?: string;
     onPress: () => void;
+    testID?: string;
   }) => (
     <Pressable
-      accessibilityLabel={label}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
