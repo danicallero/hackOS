@@ -5,6 +5,7 @@ import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
+import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -390,7 +391,7 @@ export function OpenSection({
       {title ? (
         <View style={{ gap: space.xs }}>
           <SectionTitle color={ink.secondaryLabel}>{title}</SectionTitle>
-          <View style={{ backgroundColor: ink.separator, height: 0.5 }} />
+          <Separator inset={0} />
         </View>
       ) : null}
       {/* Rows pad themselves by one margin; pulling them out by it puts their text on the page margin with the title. */}

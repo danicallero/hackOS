@@ -53,3 +53,30 @@ function wrappedRows(tree: ts.SourceFile) {
 it("no InfoRow is wrapped in a control of its own (H55)", () => {
   expect(countIn(["app", "components"], wrappedRows)).toEqual({});
 });
+
+const RULE_SIZE = /^(height|width|border(Top|Bottom|Left|Right|Start|End)?Width)$/;
+
+/** Half a point is 1.5 pixels at 3x: between two rows it came out as two pixels, one or none. */
+function halfPointRules(tree: ts.SourceFile) {
+  let total = 0;
+  const isHalf = (node: ts.Expression): boolean =>
+    ts.isConditionalExpression(node)
+      ? isHalf(node.whenTrue) || isHalf(node.whenFalse)
+      : ts.isNumericLiteral(node) && Number(node.text) === 0.5;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      RULE_SIZE.test(node.name.getText()) &&
+      isHalf(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("every line between rows is a whole pixel (H55)", () => {
+  expect(countIn(["app", "components"], halfPointRules)).toEqual({});
+});

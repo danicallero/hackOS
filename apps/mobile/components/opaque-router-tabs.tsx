@@ -9,6 +9,7 @@ import {
   Image,
   Modal,
   Platform,
+  StyleSheet,
   Text,
   useColorScheme,
   useWindowDimensions,
@@ -696,7 +697,7 @@ function AndroidOverflowMenu({
                     colorScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
                   borderCurve: "continuous",
                   borderRadius: radius.control + space.hair,
-                  borderWidth: 0.5,
+                  borderWidth: StyleSheet.hairlineWidth,
                   elevation: 12,
                   overflow: "hidden",
                   // Native drop shadows stay black in both appearances.
@@ -784,7 +785,7 @@ function AndroidOverflowMenuRow({
         <View
           style={{
             backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-            height: 0.5,
+            height: StyleSheet.hairlineWidth,
             marginLeft: 14,
           }}
         />

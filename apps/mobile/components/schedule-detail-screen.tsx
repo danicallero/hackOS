@@ -1002,7 +1002,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
             key={isValidElement(row) ? row.key : index}
             style={{
               borderTopColor: colors.separator,
-              borderTopWidth: index > 0 ? 0.5 : 0,
+              borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
             }}
           >
             {row}
