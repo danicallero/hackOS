@@ -37,11 +37,11 @@ describe("EmptyState (H55)", () => {
   });
 
   it("drops the page height inside a titled section", () => {
-    render(<EmptyState art="ticket" title="Nothing" />);
+    render(<EmptyState art="scan" title="Nothing" />);
     expect(classes()).toContain("min-h-");
     render(
       <PageSection title="Passes">
-        <EmptyState art="ticket" title="Nothing" />
+        <EmptyState art="scan" title="Nothing" />
       </PageSection>,
     );
     expect(classes()).not.toBe("");

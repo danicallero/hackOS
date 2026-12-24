@@ -36,7 +36,9 @@ describe("FloatingDock (H55)", () => {
       <PagedTutorial
         visible
         onDismiss={jest.fn()}
-        steps={[{ key: "a", symbol: "bell", title: "Title", body: "Body", example: null }]}
+        steps={[
+          { key: "a", symbol: "bell", art: "scan", title: "Title", body: "Body", example: null },
+        ]}
       />,
     );
     const room = () =>

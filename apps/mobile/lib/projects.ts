@@ -2,6 +2,7 @@ import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
 import { apiFetch } from "./api";
+import type { EmptyArtKind } from "./brand-artwork";
 import type { Lang, MessageKey } from "./i18n";
 
 export interface NativeProject {
@@ -203,11 +204,13 @@ export function projectStateOf(project: Pick<NativeProject, "submissionStatus" |
   /** A word short enough for the capsule on a picture. */
   shortKey: MessageKey;
   tone: StateTone;
+  /** Only for what there is to celebrate: a draft is a form to fill in. */
+  art?: EmptyArtKind;
 } {
   if (project.winners?.length)
-    return { key: "projectWinner", shortKey: "projectShortWon", tone: "accent" };
+    return { key: "projectWinner", shortKey: "projectShortWon", tone: "accent", art: "trophy" };
   return project.submissionStatus === "submitted"
-    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success" }
+    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success", art: "ship" }
     : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
 }
 

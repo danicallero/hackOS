@@ -79,7 +79,7 @@ import { warmWalletCache } from "@/lib/wallet-cache";
 import { colors, navigationCanvas, radius, type } from "@/theme";
 import { useOrientationPolicy } from "@/theme/screen-orientation";
 
-export { ErrorBoundary } from "expo-router";
+export { ErrorBoundary } from "@/components/app-error-screen";
 
 import { zIndex } from "@/theme/tokens";
 

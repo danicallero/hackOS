@@ -1,56 +1,14 @@
 "use client";
 
 import { createArtRotation } from "@hackos/shared/art-rotation";
-import { GENERIC_LOST_ART } from "@hackos/shared/mascot-art";
+import { GENERIC_LOST_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { boil } from "@/components/common/boiling-line";
 import { EMPTY_ICONS } from "@/components/common/empty-icons";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
-export type EmptyArtKind =
-  | "inbox"
-  | "list"
-  | "search"
-  | "calendar"
-  | "people"
-  | "folder"
-  | "hand"
-  | "stop"
-  | "scanQr"
-  | "scanNfc"
-  | "shop"
-  | "clock"
-  | "envelope"
-  | "diploma"
-  | "chart"
-  | "none"
-  | "megaphone"
-  | "bell"
-  | "document"
-  | "trophy"
-  | "challenges"
-  | "shield"
-  | "link"
-  | "ticket"
-  | "warning"
-  | "star"
-  | "history"
-  | "done"
-  | "party"
-  | "sad"
-  | "gift"
-  | "goodbye"
-  | "ship"
-  | "blocks"
-  | "queue"
-  | "queueWaiting"
-  | "queueGetReady"
-  | "queueGoToDoor"
-  | "queueEnterNow"
-  | "queuePresenting"
-  | "queueDone"
-  | "lost";
+export type EmptyArtKind = MascotArtKind;
 
 /**
  * docs/design-web.md § Empty, error and status. Decorative, so hidden from assistive technology.
@@ -66,7 +24,7 @@ function drawing(markup: string) {
   return <g dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 
-/** The kinds the mascot draws when the deployment has one; their variants take turns. */
+/** Every kind, when the deployment has a mascot; their variants take turns. */
 const MASCOT: Partial<Record<EmptyArtKind, readonly string[]>> = BRAND_ARTWORK?.emptyArt ?? {
   lost: [GENERIC_LOST_ART],
 };
@@ -94,6 +52,7 @@ const TROPHY = (
   </>
 );
 
+/** What a deployment without a mascot sees. */
 const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   inbox: (
     <>
@@ -130,13 +89,14 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
       <path d="M92 26l2 5M100 34l5 0M97 18l2-4" />
     </>
   ),
-  calendar: drawing(EMPTY_ICONS.calendar),
-  people: drawing(EMPTY_ICONS.people),
-  hand: drawing(EMPTY_ICONS.hand),
-  stop: drawing(EMPTY_ICONS.stop),
-  scanQr: drawing(EMPTY_ICONS.scanQr),
-  scanNfc: drawing(EMPTY_ICONS.scanNfc),
-  shop: drawing(EMPTY_ICONS.shop),
+  schedule: drawing(EMPTY_ICONS.calendar),
+  contacts: drawing(EMPTY_ICONS.people),
+  help: drawing(EMPTY_ICONS.hand),
+  hello: drawing(EMPTY_ICONS.hand),
+  locked: drawing(EMPTY_ICONS.stop),
+  scan: drawing(EMPTY_ICONS.scanQr),
+  stand: drawing(EMPTY_ICONS.shop),
+  meals: drawing(EMPTY_ICONS.shop),
   clock: (
     <>
       <circle cx="60" cy="50" r="28" fill="var(--muted)" stroke="none" />
@@ -184,14 +144,6 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
     </>
   ),
   chart: drawing(EMPTY_ICONS.chart),
-  none: (
-    <>
-      <circle cx="62" cy="52" r="28" fill="var(--muted)" stroke="none" />
-      <circle cx="60" cy="50" r="27" />
-      <path d="M49 39l22 22M71 39L49 61" />
-      <path d="M96 14l4-5M102 22l7-2M24 14l-4-5" />
-    </>
-  ),
   megaphone: (
     <>
       <path d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z" fill="var(--muted)" />
@@ -202,16 +154,11 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
       <path d="M96 12l4-5M104 20l6-2" />
     </>
   ),
-  bell: drawing(EMPTY_ICONS.bell),
-  document: drawing(EMPTY_ICONS.document),
   trophy: TROPHY,
   challenges: TROPHY,
-  shield: drawing(EMPTY_ICONS.shield),
-  link: drawing(EMPTY_ICONS.link),
-  ticket: drawing(EMPTY_ICONS.ticket),
-  warning: drawing(EMPTY_ICONS.warning),
-  star: drawing(EMPTY_ICONS.star),
-  history: drawing(EMPTY_ICONS.history),
+  incognito: drawing(EMPTY_ICONS.shield),
+  unplugged: drawing(EMPTY_ICONS.warning),
+  favourite: drawing(EMPTY_ICONS.star),
   done: drawing(EMPTY_ICONS.done),
   party: drawing(EMPTY_ICONS.party),
   sad: drawing(EMPTY_ICONS.sad),
@@ -219,6 +166,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   goodbye: drawing(EMPTY_ICONS.hand),
   ship: drawing(EMPTY_ICONS.ship),
   blocks: drawing(EMPTY_ICONS.blocks),
+  build: drawing(EMPTY_ICONS.blocks),
   queue: drawing(EMPTY_ICONS.people),
   queueWaiting: drawing(EMPTY_ICONS.history),
   queueGetReady: drawing(EMPTY_ICONS.bell),

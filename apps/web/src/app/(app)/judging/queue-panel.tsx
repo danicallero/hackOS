@@ -14,6 +14,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
@@ -102,7 +103,7 @@ export function QueuePanel({
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
-        emptyArt="hand"
+        emptyArt="queueGoToDoor"
         count={quota ? `${calledEntries.length}/${quota}` : calledEntries.length}
         action={
           onSaveQuota && quota ? <DoorCapacity quota={quota} onSave={onSaveQuota} /> : undefined
@@ -474,7 +475,7 @@ function QueueList({
   above,
   entries,
   numbered = false,
-  emptyArt = "people",
+  emptyArt = "queue",
   renderMeta,
   renderTrailing,
   ...anchor
@@ -485,7 +486,7 @@ function QueueList({
   above?: React.ReactNode;
   entries: QueueEntry[];
   numbered?: boolean;
-  emptyArt?: "people" | "hand";
+  emptyArt?: EmptyArtKind;
   renderMeta?: (entry: QueueEntry) => React.ReactNode;
   renderTrailing?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;

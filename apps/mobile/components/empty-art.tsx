@@ -1,7 +1,8 @@
 import { createArtRotation } from "@hackos/shared/art-rotation";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import { SvgXml } from "react-native-svg";
+import { useInk } from "@/components/form-ink";
 import { useColorScheme } from "@/components/useColorScheme";
 import { BRAND_ARTWORK, type EmptyArtKind } from "@/lib/brand-artwork";
 import { artFill } from "@/theme/art-fill";
@@ -15,20 +16,35 @@ const rotation = createArtRotation(
   () => {},
 );
 
-/** H55: null where the deployment has no mascot, and the caller shows its symbol instead. */
-export function emptyArt(kind: EmptyArtKind | undefined): readonly string[] | null {
-  return (kind && BRAND_ARTWORK?.emptyArt[kind]) || null;
-}
-
-/** H55: the mascot on a screen or list with nothing in it. Kinds with several drawings take turns. */
+/** H55: `fallback` stands in where the deployment has no mascot. */
 export function EmptyArt({
   kind,
+  onWash,
+  fallback = null,
+}: {
+  kind: EmptyArtKind | undefined;
+  /** Read from the page's ink unless a page paints its wash without one. */
+  onWash?: boolean;
+  fallback?: ReactNode;
+}) {
+  const ink = useInk();
+  const drawings = kind && BRAND_ARTWORK?.emptyArt[kind];
+  if (!drawings) return fallback;
+  // Keyed, so a page that changes kind takes a turn of the new one.
+  return (
+    <Drawing key={kind} kind={kind} drawings={drawings} onWash={onWash ?? ink.scheme === "dark"} />
+  );
+}
+
+/** Kinds with several drawings take turns. */
+function Drawing({
+  kind,
   drawings,
-  onWash = false,
+  onWash,
 }: {
   kind: EmptyArtKind;
   drawings: readonly string[];
-  onWash?: boolean;
+  onWash: boolean;
 }) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const [variant] = useState(() => rotation.acquire(kind, drawings.length));
