@@ -983,7 +983,7 @@
   "projectPhotoConsent": "Mostrar mi foto en la galería pública",
   "projectConsentPolicy": "La galería puede ser pública e indexable.",
   "projectQueue": "Mi cola",
-  "projectEditingClosed": "Edición cerrada",
+  "projectEditingClosed": "Ya no se puede editar",
   "projectTooLarge": "Este archivo supera el límite de tamaño del campo.",
   "projectStatus": "Estado",
   "projectDeadline": "Fecha límite",
