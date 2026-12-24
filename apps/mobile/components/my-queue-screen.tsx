@@ -167,7 +167,6 @@ export default function QueueScreen({
         contentContainerStyle={{
           flexGrow: 1,
           gap: space.xl,
-          justifyContent: empty ? "center" : undefined,
           paddingBottom: insets.bottom + space.xl,
           paddingTop: contentTopInset + space.sm,
           ...readable.content,
@@ -184,6 +183,7 @@ export default function QueueScreen({
         {empty ? (
           <EmptyState
             icon="list.number"
+            art="queue"
             title={t("queueEmptyTitle")}
             description={t("queueEmpty")}
           />

@@ -1,15 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Text } from "react-native";
-import { useInk } from "@/components/form-ink";
-import { ActionButton, Section } from "@/components/native-ui";
+import { ActionButton, EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { WashPage } from "@/components/wash-page";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRsvps } from "@/lib/rsvps";
-import { space, type } from "@/theme";
 
 /** H59 */
 export default function RsvpsScreen() {
@@ -41,7 +38,6 @@ function RsvpEditor({
   onSaved: () => unknown;
 }) {
   const { t } = useLocale();
-  const ink = useInk();
   const rsvps = useRsvps(userId);
   const load = rsvps.load;
   useFocusEffect(
@@ -71,18 +67,7 @@ function RsvpEditor({
         <RequestFeedback loading={rsvps.loading} error={rsvps.error} onRetry={() => void load()} />
       ) : null}
       {rsvps.data && !rsvps.items.length ? (
-        <Section>
-          <Text
-            selectable
-            style={{
-              color: ink.secondaryLabel,
-              fontSize: type.body.fontSize,
-              padding: space.lg,
-            }}
-          >
-            {t("rsvpNoItems")}
-          </Text>
-        </Section>
+        <EmptyState icon="fork.knife" art="meals" title={t("rsvpNoItems")} />
       ) : null}
       <RsvpFields
         showTitle={false}

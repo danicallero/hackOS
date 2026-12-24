@@ -182,8 +182,12 @@ export function ManageAnnouncementsView({
         {!loading && !error && items.length === 0 ? (
           <EmptyState
             icon="megaphone.fill"
+            art="megaphone"
             title={t("announcementEmptyTitle")}
-            description={t("announcementEmpty")}
+            action={{
+              label: t("announcementAdd"),
+              onPress: () => onFormOpenChange("create"),
+            }}
           />
         ) : null}
 

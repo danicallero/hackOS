@@ -160,7 +160,7 @@ function HelpTopicPickerScreenBody() {
             ? { title: `${t("add")} “${name}”`, onPress: () => void add() }
             : undefined
         }
-        empty={<EmptyState icon="magnifyingglass" title={t("helpNoCategories")} />}
+        empty={query.trim() ? undefined : <EmptyState icon="tag" title={t("helpNoCategories")} />}
       />
       <Text style={{ ...type.compact, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
         {t(availableOnly ? "helpCategoriesPresentOnly" : "categoriesExplainer")}

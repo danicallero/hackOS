@@ -17,7 +17,7 @@ export function PanePlaceholder({
 }: {
   icon: SymbolViewProps["name"];
   title: string;
-  body: string;
+  body?: string;
 }) {
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(reducedMotion ? 1 : 0);
@@ -29,14 +29,16 @@ export function PanePlaceholder({
     <Animated.View style={[{ flex: 1 }, fade]}>
       <View
         accessible
-        accessibilityLabel={`${title}. ${body}`}
+        accessibilityLabel={body ? `${title}. ${body}` : title}
         style={{ alignItems: "center", flex: 1, gap: 8, justifyContent: "center", padding: 32 }}
       >
         <SymbolView accessible={false} name={icon} size={48} tintColor={colors.secondaryLabel} />
         <Text style={{ ...type.headline, color: colors.label, textAlign: "center" }}>{title}</Text>
-        <Text style={{ ...type.subhead, color: colors.secondaryLabel, textAlign: "center" }}>
-          {body}
-        </Text>
+        {body ? (
+          <Text style={{ ...type.subhead, color: colors.secondaryLabel, textAlign: "center" }}>
+            {body}
+          </Text>
+        ) : null}
       </View>
     </Animated.View>
   );

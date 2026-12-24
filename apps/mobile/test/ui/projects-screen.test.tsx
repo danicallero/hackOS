@@ -280,7 +280,8 @@ describe("an empty list when creating is not offered (H19)", () => {
       return Promise.resolve([]);
     });
     await renderMobile(<MyProjectsScreen />);
-    expect(await screen.findByText(/projectNoProjectsDescription/)).toBeTruthy();
+    expect(await screen.findByText("projectNoProjects")).toBeTruthy();
+    expect(screen.queryByText("projectNoProjectsDescription")).toBeNull();
     expect(screen.queryByRole("button", { name: "createProject" })).toBeNull();
   };
 
@@ -820,7 +821,7 @@ it("keeps an empty gallery still (H18)", async () => {
     },
   });
   await renderMobile(<ProjectGalleryScreen />);
-  expect(await screen.findByText("projectNoGallery")).toBeTruthy();
+  expect(await screen.findByText("projectNoProjects")).toBeTruthy();
   expect(screen.getByTestId("gallery-list").props.scrollEnabled).toBe(false);
 });
 
@@ -904,7 +905,7 @@ it("hides gallery retry when the audience is denied (H18)", async () => {
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("apiErrorForbidden")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "retry" })).toBeNull();
-  expect(screen.queryByText("projectNoGallery")).toBeNull();
+  expect(screen.queryByText("projectNoProjects")).toBeNull();
 });
 
 it("shows when the gallery opens instead of a permission error (H18)", async () => {
@@ -1394,7 +1395,7 @@ it("shows retry instead of endless loading when challenge selection cannot load"
   await renderMobile(<ProjectChallengesScreen />);
   expect(await screen.findByRole("button", { name: "retry" })).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
-  expect(screen.queryByText("projectNoGallery")).toBeNull();
+  expect(screen.queryByText("projectNoProjects")).toBeNull();
 });
 
 it("distinguishes challenge fetch failure from a missing challenge", async () => {

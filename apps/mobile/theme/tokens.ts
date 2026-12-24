@@ -20,9 +20,9 @@ export const space = {
 } as const;
 
 /**
- * One radius per role: `control` for buttons and fields, `container` for
+ * One radius per role: `control` for fields, `container` for
  * inset-grouped sections and cards, `sheet` for large floating surfaces,
- * `full` for capsules. Always paired with `borderCurve: "continuous"`.
+ * `full` for buttons and badges, as capsules. Always paired with `borderCurve: "continuous"`.
  */
 export const radius = {
   chip: 10,

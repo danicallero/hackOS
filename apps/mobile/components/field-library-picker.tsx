@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
-import { EmptyState, FloatingGlassButton, Separator } from "@/components/native-ui";
+import { FloatingGlassButton, Separator } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -156,9 +157,7 @@ export function FieldLibraryPicker({
               }}
             />
             {loading ? <RequestFeedback loading compact /> : null}
-            {!loading && !error && names.length === 0 ? (
-              <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
-            ) : null}
+            {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
             {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
             {names.length > 0 ? (
               <View

@@ -62,9 +62,6 @@ export function ProjectInvitesScreen() {
         gap: 16,
         paddingVertical: 16,
         ...readable.content,
-        ...(invites?.length === 0 && !error
-          ? { justifyContent: "center", paddingBottom: 192 }
-          : null),
       }}
       style={{ backgroundColor: colors.background }}
     >
@@ -72,7 +69,7 @@ export function ProjectInvitesScreen() {
       {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
-        <EmptyState bare icon="envelope" title={t("projectNoInvites")} />
+        <EmptyState bare icon="envelope" art="envelope" title={t("projectNoInvites")} />
       ) : null}
       {invites && invites.length > 0 ? (
         <View>

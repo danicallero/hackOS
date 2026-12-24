@@ -28,7 +28,6 @@ jest.mock("@/lib/i18n", () => ({
         queueOpsSearchResultCount: `${params?.count} results`,
         queueOpsSearchResultCountOne: "1 result",
         scannerNoResults: "No results",
-        queueOpsNoSearchResults: "No teams or people match this search.",
         queuePossibleRoomsLabel: "Possible rooms",
         queuePositionLabel: "Position",
         queueStatusWaiting: "Waiting",
@@ -160,10 +159,7 @@ describe("queue operations search (H29-H31)", () => {
 
     await search("nobody");
 
-    await waitFor(() =>
-      expect(screen.getByText("No teams or people match this search.")).toBeTruthy(),
-    );
-    expect(screen.getAllByText("No results")).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByText("No results")).toHaveLength(1));
     expect(screen.queryByText("K2 Platform")).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import Stack from "expo-router/stack";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   type ColorValue,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -23,8 +24,10 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
+import { EmptyArt, emptyArt } from "@/components/empty-art";
 import { useInk } from "@/components/form-ink";
 import {
   GlassView,
@@ -35,6 +38,7 @@ import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
@@ -581,7 +585,7 @@ export function ActionButton({
           borderColor:
             variant === "outlined" || (filledDestructive && !onWash) ? colors.separator : undefined,
           borderCurve: "continuous",
-          borderRadius: variant === "plain" ? 0 : radius.control,
+          borderRadius: variant === "plain" ? 0 : radius.full,
           borderWidth: variant === "outlined" || (filledDestructive && !onWash) ? 1 : 0,
           flexDirection: "row",
           gap: space.sm,
@@ -589,6 +593,7 @@ export function ActionButton({
           minHeight: 50,
           opacity: busy ? 0.75 : undefined,
           paddingHorizontal: space.lg,
+          paddingVertical: space.sm,
         },
         style,
       ]}
@@ -1245,28 +1250,77 @@ export function AdaptiveBackButton({
   );
 }
 
+/** The title bar and the tab bar, which cover the ends of a page. */
+const BARS_HEIGHT = 148;
+const EMPTY_TEXT_WIDTH = 360;
+
+/** The height from where a view starts to the bottom of its page. */
+function useRestOfPage(enabled: boolean) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const ref = useRef<View>(null);
+  const [top, setTop] = useState(0);
+  // Measured before the first paint, or the drawing would jump into place.
+  useLayoutEffect(() => {
+    if (enabled) ref.current?.measure((_x, y) => setTop(y));
+  }, [enabled]);
+  if (!enabled) return null;
+  return {
+    ref,
+    onLayout: ({ nativeEvent }: LayoutChangeEvent) => setTop(nativeEvent.layout.y),
+    minHeight: Math.max(0, height - insets.top - insets.bottom - BARS_HEIGHT - top),
+  };
+}
+
+/**
+ * Nothing to show in a list, a card or a page. With `art` it is the page's only content, so it
+ * centres itself in the space left under what comes before it: never centre its parent.
+ */
 export function EmptyState({
   icon,
+  art,
   title,
   description,
   action,
   bare = false,
+  fill = Boolean(art),
 }: {
   icon: SymbolViewProps["name"];
+  /** The mascot, for a whole screen or list with nothing in it; `icon` stands in without one. */
+  art?: EmptyArtKind;
   title: string;
   description?: string;
-  action?: ReactNode;
+  /** The one thing to do from here; always the same button. */
+  action?: { label: string; onPress: () => void };
   bare?: boolean;
+  /** Off when the parent already gives it the whole page. */
+  fill?: boolean;
 }) {
+  const ink = useInk();
+  const rest = useRestOfPage(fill);
+  const drawings = emptyArt(art);
   return (
-    <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
-      {bare ? (
-        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
+    <View
+      ref={rest?.ref}
+      onLayout={rest?.onLayout}
+      style={{
+        alignItems: "center",
+        gap: 10,
+        justifyContent: "center",
+        minHeight: rest?.minHeight,
+        paddingHorizontal: 32,
+        paddingVertical: rest ? 24 : 52,
+      }}
+    >
+      {art && drawings ? (
+        <EmptyArt kind={art} drawings={drawings} onWash={ink.scheme === "dark"} />
+      ) : bare ? (
+        <SymbolView name={icon} tintColor={ink.secondaryLabel} size={36} accessible={false} />
       ) : (
         <View
           style={{
             alignItems: "center",
-            backgroundColor: colors.surface,
+            backgroundColor: ink.card,
             borderCurve: "continuous",
             borderRadius: radius.container,
             justifyContent: "center",
@@ -1274,7 +1328,7 @@ export function EmptyState({
             minWidth: 64,
           }}
         >
-          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
+          <SymbolView name={icon} tintColor={ink.secondaryLabel} size={30} accessible={false} />
         </View>
       )}
       <Text
@@ -1282,9 +1336,10 @@ export function EmptyState({
         accessibilityRole="header"
         dynamicTypeRamp="title3"
         style={{
-          color: colors.label,
+          color: ink.label,
           fontSize: type.title3.fontSize,
           fontWeight: "700",
+          maxWidth: EMPTY_TEXT_WIDTH,
           textAlign: "center",
         }}
       >
@@ -1294,16 +1349,24 @@ export function EmptyState({
         <Text
           selectable
           style={{
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             fontSize: type.subhead.fontSize,
             lineHeight: 21,
+            maxWidth: EMPTY_TEXT_WIDTH,
             textAlign: "center",
           }}
         >
           {description}
         </Text>
       ) : null}
-      {action}
+      {action ? (
+        <ActionButton
+          label={action.label}
+          onPress={action.onPress}
+          variant="filled"
+          style={{ marginTop: space.sm, paddingHorizontal: space.xxl }}
+        />
+      ) : null}
     </View>
   );
 }

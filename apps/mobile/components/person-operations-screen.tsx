@@ -669,11 +669,7 @@ export function PersonOperationsScreen({
           justifyContent: "center",
         }}
       >
-        <ScreenState
-          icon="person.2"
-          title={t("screenNotFoundTitle")}
-          description={t("requestUnavailable")}
-        />
+        <ScreenState icon="person.2" title={t("directoryPersonNotFound")} />
       </View>
     );
   }

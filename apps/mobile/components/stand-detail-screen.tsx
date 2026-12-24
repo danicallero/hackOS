@@ -157,7 +157,7 @@ export function StandDetailScreen() {
   }
 
   if (!allowed) {
-    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
+    return <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />;
   }
 
   const nfcTags = stand?.tags.filter((tag) => tag.kind === "nfc") ?? [];
@@ -191,7 +191,7 @@ export function StandDetailScreen() {
       {error && !stand ? (
         <RequestFeedback error={error} onRetry={() => void load()} />
       ) : missing ? (
-        <ScreenState icon="building.2" title={t("requestUnavailable")} />
+        <ScreenState icon="building.2" title={t("companyNotFound")} />
       ) : stand === null ? (
         <RequestFeedback loading />
       ) : (

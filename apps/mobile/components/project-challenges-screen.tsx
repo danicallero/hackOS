@@ -98,7 +98,11 @@ export function ProjectChallengesScreen() {
         failed={error !== null}
         disabled={!editable}
         onToggle={({ key, name }, selected) => toggle({ id: Number(key), title: name }, selected)}
-        empty={<EmptyState icon="magnifyingglass" title={t("projectNoGallery")} />}
+        empty={
+          query.trim() ? undefined : (
+            <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
+          )
+        }
       />
     </SearchablePickerSheet>
   );

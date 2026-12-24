@@ -230,7 +230,7 @@ export function EntityChoices({
         );
       })}
       {!loading && !failed && !add && (needle ? matches.length === 0 : rows.length === 0)
-        ? (empty ?? (needle ? <NoResultsState /> : null))
+        ? (empty ?? (needle ? <NoResultsState inline /> : null))
         : null}
     </>
   );

@@ -33,6 +33,7 @@ import {
   Separator,
 } from "@/components/native-ui";
 import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
+import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -597,11 +598,18 @@ export function PeopleDirectoryScreen({
             message={t("requestError")}
             onRetry={() => void onRefresh()}
           />
+        ) : directory.length > 0 ? (
+          <NoResultsState
+            onClear={
+              selectedRoles.length > 0 || eventAccessOnly ? () => selectFilter("all") : undefined
+            }
+          />
         ) : (
           <EmptyState
             icon="person.2"
-            title={query ? t("scannerNoResults") : t("scannerNoSyncedUsers")}
-            description={query ? t("scannerTryAnotherSearch") : t("scannerRefreshDirectory")}
+            art="contacts"
+            title={t("scannerNoSyncedUsers")}
+            action={{ label: t("scannerSync"), onPress: () => void onRefresh() }}
           />
         )
       }

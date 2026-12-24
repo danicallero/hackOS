@@ -11,6 +11,7 @@ import {
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
@@ -21,6 +22,7 @@ import {
   scannerOperationLabel,
   subjectLabel,
 } from "@/components/scanner-transaction-status";
+import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -143,14 +145,7 @@ export default function SyncQueueScreen() {
     );
   }
   if (!canViewStats) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
-        <RequestFeedback
-          error={new Error(t("statisticsStaffOnly"))}
-          message={t("statisticsStaffOnly")}
-        />
-      </View>
-    );
+    return <ScreenState icon="lock.fill" art="locked" title={t("statisticsStaffOnly")} />;
   }
 
   const health = queueHealth(sync.queue);
@@ -301,13 +296,15 @@ export default function SyncQueueScreen() {
 
       {queue.length === 0 && !syncError && !labelsError ? (
         <Section>
-          <EmptyState
-            icon={onlyErrors ? "checkmark.circle" : "arrow.triangle.2.circlepath"}
-            title={onlyErrors ? t("scannerNoSyncErrors") : t("scannerNoQueue")}
-            description={
-              onlyErrors ? t("scannerNoSyncErrorsDescription") : t("scannerNoQueueDescription")
-            }
-          />
+          {sync.queue.length > 0 && !onlyErrors ? (
+            <NoResultsState inline onClear={() => setFilters([])} />
+          ) : (
+            <EmptyState
+              icon={onlyErrors ? "checkmark.circle" : "arrow.triangle.2.circlepath"}
+              title={onlyErrors ? t("scannerNoSyncErrors") : t("scannerNoQueue")}
+              description={onlyErrors ? undefined : t("scannerNoQueueDescription")}
+            />
+          )}
         </Section>
       ) : (
         <Section>
@@ -334,7 +331,7 @@ export default function SyncQueueScreen() {
           <Text
             style={{ ...type.compact, color: colors.secondaryLabel, lineHeight: 19, padding: 16 }}
           >
-            {t("scannerNoSyncErrorsDescription")}
+            {t("scannerNoErrorHistory")}
           </Text>
         ) : (
           sync.errorHistory.map((entry, index) => (

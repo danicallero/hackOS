@@ -14,7 +14,6 @@ import { NewProjectModal } from "@/components/new-project-screen";
 import { PageRow, RowList } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
-  GlassButton,
   PROJECT_TILE,
   ProjectRow,
   ProjectRowsSkeleton,
@@ -338,17 +337,12 @@ export function MyProjectsScreen() {
           <EmptyState
             bare
             icon="hammer"
+            art="build"
             title={t("projectNoProjects")}
-            description={[t("projectNoProjectsDescription"), creationHold]
-              .filter(Boolean)
-              .join("\n\n")}
-            action={
-              canCreate ? (
-                <View style={{ alignSelf: "stretch", marginTop: 12 }}>
-                  <GlassButton label={t("createProject")} prominent onPress={openNew} />
-                </View>
-              ) : undefined
+            description={
+              canCreate ? t("projectNoProjectsDescription") : (creationHold ?? undefined)
             }
+            action={canCreate ? { label: t("createProject"), onPress: openNew } : undefined}
           />
         ) : null}
         {projects?.length ? (

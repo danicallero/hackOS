@@ -7,6 +7,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions } from "@/components/navigation";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton, ProjectBackdrop, WASH_INK } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -180,11 +181,9 @@ export function ProjectGithubScreen() {
               ))}
             </Section>
           ) : null}
-          {repos && shown.length === 0 && needle && !error ? (
-            <EmptyState icon="magnifyingglass" title={t("scanLogNoMatches")} />
-          ) : null}
+          {repos && shown.length === 0 && needle && !error ? <NoResultsState /> : null}
           {repos && repos.length === 0 && !needle && !error ? (
-            <EmptyState icon="tray" title={t("githubNoRepos")} />
+            <EmptyState icon="tray" art="folder" title={t("githubNoRepos")} />
           ) : null}
           {repos && !needle ? (
             <Section>

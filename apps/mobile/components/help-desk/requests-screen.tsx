@@ -46,6 +46,7 @@ export function HelpRequestList({
   totals,
   hasMore = false,
   onClearFilters,
+  onRequest,
 }: {
   own: boolean;
   resource: Pick<HelpResource<{ requests: HelpRequest[] }>, "data" | "loading" | "error" | "load">;
@@ -56,6 +57,7 @@ export function HelpRequestList({
   /** More pages exist: an empty filtered list is not yet "no results". */
   hasMore?: boolean;
   onClearFilters?: () => void;
+  onRequest?: () => void;
 }) {
   const router = useRouter();
   const { t } = useLocale();
@@ -130,7 +132,12 @@ export function HelpRequestList({
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
-          <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
+          <EmptyState
+            icon="hand.raised"
+            art="help"
+            title={t("helpNoRequests")}
+            action={own && onRequest ? { label: t("helpRequest"), onPress: onRequest } : undefined}
+          />
         )
       ) : null}
       {groupBy === "challenge" ? (
@@ -297,7 +304,7 @@ export function NewHelpRequestScreen() {
       >
         <HelpGlassInk>
           {!allowed ? (
-            <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
+            <EmptyState icon="lock.fill" title={t("noAccessTitle")} />
           ) : edit && !original ? (
             <RequestFeedback
               loading={existing.loading && !existing.error}

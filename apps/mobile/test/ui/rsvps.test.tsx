@@ -289,7 +289,7 @@ describe("Account RSVP subpage (H59)", () => {
     expect(screen.getByLabelText("Workshop: rsvpYes")).toBeDisabled();
   });
 
-  it("shows an empty RSVP section instead of making the destination disappear", async () => {
+  it("says there is nothing to answer instead of making the destination disappear", async () => {
     routeApi({ "GET /api/me/rsvps": () => ({ items: [] }) });
     await renderMobile(<RsvpsScreen />);
     expect(await screen.findByText("rsvpNoItems")).toBeTruthy();
