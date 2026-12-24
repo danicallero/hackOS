@@ -19,16 +19,20 @@ export function useKeyboardOpen(): boolean {
   return open;
 }
 
-/** For a page whose only typed field closes it: the end of the page is where the field is. */
-export function useEndAboveKeyboard(
-  scroll: RefObject<{ scrollToEnd: () => void } | null>,
-): boolean {
+/**
+ * For a page whose only typed field closes it: the end of the page is where the field is.
+ * `onLayout` goes on the scroll view: Android announces the keyboard before the page has made room
+ * for it, and scrolling then stops short of the end.
+ */
+export function useEndAboveKeyboard(scroll: RefObject<{ scrollToEnd: () => void } | null>): {
+  typing: boolean;
+  onLayout: () => void;
+} {
   const typing = useKeyboardOpen();
-  useEffect(() => {
-    if (!typing) return;
-    const shown = Keyboard.addListener("keyboardDidShow", () => scroll.current?.scrollToEnd());
-    scroll.current?.scrollToEnd();
-    return () => shown.remove();
-  }, [scroll, typing]);
-  return typing;
+  return {
+    typing,
+    onLayout: () => {
+      if (typing) scroll.current?.scrollToEnd();
+    },
+  };
 }

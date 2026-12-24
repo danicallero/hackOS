@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorToastHost } from "@/components/error-toast-host";
+import { KeyboardRoomContext } from "@/components/keyboard-scroll-view";
 import { TapSurface } from "@/components/pressable-feedback";
 import { colors, radius, space } from "@/theme";
 import { zIndex } from "@/theme/tokens";
@@ -101,8 +102,10 @@ export function SheetModal({
           onDismiss={onRequestClose}
         >
           <SheetGrabberDrawnContext.Provider value={!fullScreen}>
-            <ErrorToastHost />
-            {children}
+            <KeyboardRoomContext.Provider value>
+              <ErrorToastHost />
+              {children}
+            </KeyboardRoomContext.Provider>
           </SheetGrabberDrawnContext.Provider>
         </PullDownSheet>
       </KeyboardAvoidingView>

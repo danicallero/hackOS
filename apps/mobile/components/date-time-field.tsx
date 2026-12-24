@@ -122,6 +122,10 @@ function DateTimeChip({
   label: string;
   onPress: () => void;
 }) {
+  const ink = useInk();
+  const [background, tint] = ink.scheme
+    ? [ink.fill, ink.label]
+    : [colors.elevatedSurface, colors.accent];
   return (
     <PressableFeedback
       feedback="opacity"
@@ -130,7 +134,7 @@ function DateTimeChip({
       onPress={onPress}
       style={{
         alignItems: "center",
-        backgroundColor: colors.elevatedSurface,
+        backgroundColor: background,
         borderRadius: radius.chip,
         flexDirection: "row",
         gap: 6,
@@ -140,8 +144,8 @@ function DateTimeChip({
         paddingVertical: 10,
       }}
     >
-      <SymbolView name={icon} size={16} tintColor={colors.accent} />
-      <Text style={{ color: colors.label, fontSize: type.subhead.fontSize, fontWeight: "600" }}>
+      <SymbolView name={icon} size={16} tintColor={tint} />
+      <Text style={{ color: ink.label, fontSize: type.subhead.fontSize, fontWeight: "600" }}>
         {label}
       </Text>
     </PressableFeedback>

@@ -69,7 +69,7 @@ export function WashPage({
   const insets = useSafeAreaInsets();
   const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
   const scroll = useRef<Animated.ScrollView>(null);
-  const typing = useEndAboveKeyboard(scroll);
+  const { typing, onLayout } = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(space.sm + ACTION_HEIGHT + dockInset);
   const band = insets.top + BAR_HEIGHT;
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
@@ -99,6 +99,7 @@ export function WashPage({
             <ScrollEdge enabled={nativeEdge} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
+                onLayout={onLayout}
                 testID={testID}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"

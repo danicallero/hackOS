@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { EmptyArt } from "@/components/empty-art";
-import { type Ink, useInk } from "@/components/form-ink";
+import { type Ink, switchOffTrack, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
@@ -194,7 +194,7 @@ export function AppSwitch(props: SwitchProps) {
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
   if (Platform.OS !== "android") {
     return ink.scheme === "dark" ? (
-      <Switch ios_backgroundColor="rgba(255, 255, 255, 0.32)" {...props} />
+      <Switch ios_backgroundColor={switchOffTrack(ink)} {...props} />
     ) : (
       <Switch {...props} />
     );

@@ -1,7 +1,22 @@
-import { type Ref, useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type Ref,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Keyboard, Platform, ScrollView, type ScrollViewProps, View } from "react-native";
+import { space } from "@/theme";
 
 type KeyboardScrollViewProps = ScrollViewProps & { ref?: Ref<ScrollView> };
+
+/**
+ * True inside a surface that makes room for the keyboard itself. Measuring there too would shrink
+ * the form twice until the surface's own layout arrives.
+ */
+export const KeyboardRoomContext = createContext(false);
 
 /** Points of `container` that the Android keyboard covers. */
 function useAndroidKeyboardOverlap() {
@@ -55,15 +70,16 @@ function AndroidKeyboardScrollView({ style, ...props }: KeyboardScrollViewProps)
 
 /** H55: a form's scroll view. The keyboard never covers the field being written. */
 export function KeyboardScrollView(props: KeyboardScrollViewProps) {
+  const roomMade = useContext(KeyboardRoomContext);
   const shared = {
     keyboardDismissMode: "interactive",
     keyboardShouldPersistTaps: "handled",
+    // Android stops the focused field this far from the keyboard, and flush against it otherwise.
+    fadingEdgeLength: { start: 0, end: space.xl },
     ...props,
   } as const;
   // iOS's form sheet only sizes a scroll view that is its first native child: no wrapper there.
-  return Platform.OS === "android" ? (
-    <AndroidKeyboardScrollView {...shared} />
-  ) : (
-    <ScrollView automaticallyAdjustKeyboardInsets {...shared} />
-  );
+  if (Platform.OS !== "android")
+    return <ScrollView automaticallyAdjustKeyboardInsets {...shared} />;
+  return roomMade ? <ScrollView {...shared} /> : <AndroidKeyboardScrollView {...shared} />;
 }
