@@ -356,7 +356,6 @@ jest.mock("@/components/form-card", () => ({
   ),
 }));
 jest.mock("@/components/schedule-form-parts", () => ({
-  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
   OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
     <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
   ),

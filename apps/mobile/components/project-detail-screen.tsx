@@ -20,6 +20,7 @@ import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-na
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -39,8 +40,6 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
 import {
-  ActionTile,
-  ActionTiles,
   LockedMark,
   OpenSection,
   ProjectBackdrop,

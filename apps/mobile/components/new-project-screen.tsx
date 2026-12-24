@@ -4,7 +4,7 @@ import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activ
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
-import { GlassSection } from "@/components/schedule-form-parts";
+import { Section } from "@/components/native-ui";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -72,7 +72,7 @@ export function NewProjectModal({
       sheetTint={activityTint(AMBIENT_KIND)}
       title={t("projectNewTitle")}
     >
-      <GlassSection>
+      <Section>
         <TextInput
           accessibilityLabel={t("projectName")}
           editable={!pending}
@@ -92,7 +92,7 @@ export function NewProjectModal({
           }}
           value={name}
         />
-      </GlassSection>
+      </Section>
     </FormModalShell>
   );
 }

@@ -2,6 +2,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActionTile } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
@@ -19,7 +20,7 @@ import {
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
-import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
+import { VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -296,10 +297,9 @@ export default function NetworkingProfileScreen() {
   function renderCard(current: NetworkingProfile, form: NetworkingDraft): ReactNode {
     const hasCv = current.cv !== null;
     const cvTile = hasCv ? (
-      <QuickAction
+      <ActionTile
         icon="doc.text"
         label={t("directoryCv")}
-        title={t("directoryCv")}
         busy={cvBusy !== null || cv.opening}
         dimmed={form.shareCv === false}
         onPress={openCv}
@@ -312,10 +312,9 @@ export default function NetworkingProfileScreen() {
         }
       />
     ) : (
-      <QuickAction
+      <ActionTile
         icon="plus"
         label={t("networkingCvUpload")}
-        title={t("networkingCvUpload")}
         busy={cvBusy === "upload"}
         onPress={() => void changeCv("upload")}
       />
@@ -332,20 +331,8 @@ export default function NetworkingProfileScreen() {
             pointerEvents="none"
             style={{ flex: 2, flexDirection: "row", gap: 10, opacity: 0.4 }}
           >
-            <QuickAction
-              icon="star"
-              label={t("diaryFavourite")}
-              title={t("diaryFavourite")}
-              busy={false}
-              onPress={() => {}}
-            />
-            <QuickAction
-              icon="note.text"
-              label={t("diaryNote")}
-              title={t("diaryNote")}
-              busy={false}
-              onPress={() => {}}
-            />
+            <ActionTile icon="star" label={t("diaryFavourite")} onPress={() => {}} />
+            <ActionTile icon="note.text" label={t("diaryNote")} onPress={() => {}} />
           </View>
           {cvTile}
         </View>

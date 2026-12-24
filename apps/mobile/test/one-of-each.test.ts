@@ -1,16 +1,6 @@
 import ts from "typescript";
 import { countIn, sources } from "./source-files";
 
-/** Pairs the next change of #1935 joins. It only shrinks. */
-const PENDING = [
-  "ActionTile",
-  "Celebration",
-  "ExpandableText",
-  "FieldRow",
-  "GroupHeader",
-  "MarkdownText",
-];
-
 /** One component drawn for each platform is one component. */
 const withoutPlatform = (path: string) => path.replace(/(\.(ios|android|native|web))?\.tsx?$/, "");
 
@@ -28,7 +18,7 @@ it("no two components share a name (H55)", () => {
     }
   }
   const repeated = [...files].filter(([, paths]) => paths.size > 1).map(([name]) => name);
-  expect(repeated.sort()).toEqual(PENDING);
+  expect(repeated.sort()).toEqual([]);
 });
 
 /** A row that opens something takes `onPress`, so its name, chevron and highlight are always the same. */
