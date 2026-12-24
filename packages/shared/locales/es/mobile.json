@@ -219,7 +219,6 @@
   "queueListDoor": "Puerta: {room}",
   "queueListEnter": "Entrar: {room}",
   "queueListPresenting": "Presentando: {room}",
-  "queueListPosition": "Posición {n}: {eta}",
   "queueOpsSearchPlaceholder": "Nombre de equipo o persona",
   "queueOpsFilterAll": "Todas las salas",
   "queueOpsFilterLive": "Salas en directo",

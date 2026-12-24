@@ -42,6 +42,7 @@ export function ProjectCover({
   height?: number;
 }) {
   const photo = useApiImage(uri);
+  const initial = Math.min(width, height) * 0.45;
   return (
     <View
       accessible={false}
@@ -66,9 +67,10 @@ export function ProjectCover({
       >
         <Text
           dynamicTypeRamp="title1"
+          maxFontSizeMultiplier={1}
           style={[
             type.title,
-            { color: "rgba(255,255,255,0.85)", fontSize: Math.min(width, height) * 0.45 },
+            { color: "rgba(255,255,255,0.85)", fontSize: initial, lineHeight: initial * 1.2 },
           ]}
         >
           {name.trim().charAt(0).toUpperCase()}

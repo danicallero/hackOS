@@ -100,11 +100,23 @@ catalog deletion. See [question-owned libraries](../form-libraries.md).
 
 A project row is a 72pt thumb (photo,
 else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
-with a state capsule straddling its bottom edge (`Sent`, `Draft`, `Won`; a
-sibling of the clipped picture, with a 3pt page-colour ring), then the name,
-every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
-`Position 1: ~10 min`), each line ending in an ellipsis. The detail screen's
-challenge rows spell the state out and join `/api/queue/me` by challenge id.
+with a state capsule straddling its bottom edge (`Sent`, `Draft`; a
+sibling of the clipped picture, with a 3pt page-colour ring), then the name.
+Each open queue is one line (`QueuePlaceLine`, `components/queue-place.tsx`, H38): a capsule with the
+place, the challenge it is for, and the time left at the end. The next team's capsule is in full ink;
+a called or presenting team's takes the colour of its step and names the door or room instead. The
+challenges without a queue share the last line. The detail screen's challenge rows show the same
+place as a 44pt tile (`QueuePlaceTile`) and join `/api/queue/me` by challenge id.
+
+A published winner (H60) is gold everywhere (`StateTone` `gold`), the same gold for every prize, and no
+screen tells the place, not even to a screen reader or by the order: winners keep the order of the
+gallery, and prizes the order of the project's challenges (`winsOf`). There is one badge
+(`components/winner-medal.tsx`), the same in light and dark: `WinnerBadge` with its word, or
+`WinnerMedal`, only the mark, where the word does not fit. A winner's thumb wears a gold frame and the
+medal instead of the capsule, its line names the challenges it won, and its page opens with one plaque
+per challenge (`WinnerPlaques`). The gallery starts with the `WinnerCard` shelf. Light crosses the gold
+once as it appears, never with Reduce Motion.
+
 The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
 the My queue button. It waits until the projects have loaded, because they decide
