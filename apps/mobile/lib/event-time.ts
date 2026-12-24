@@ -23,7 +23,7 @@ export function useEventTimeZone(): string {
 
 /** Terse zone name ("CEST") only when the event zone differs from the phone's; "" otherwise. */
 export function eventZoneHint(
-  locale: string | undefined,
+  locale: string,
   timeZone: string = getEventTimeZone(),
   at: number = Date.now(),
 ): string {
@@ -56,7 +56,7 @@ export function fromPickerDate(picked: Date, timeZone: string = getEventTimeZone
 
 export function formatEventTime(
   value: string | number | Date,
-  locale: string | undefined,
+  locale: string,
   options: Intl.DateTimeFormatOptions,
   timeZone: string = getEventTimeZone(),
 ): string {

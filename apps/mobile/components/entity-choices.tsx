@@ -1,5 +1,6 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -8,7 +9,7 @@ import { CheckRow, NO_EXTENT, SearchLead } from "@/components/searchable-picker"
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";
-import { colors, space, type } from "@/theme";
+import { space, type } from "@/theme";
 
 export interface PickerEntity {
   key: string;
@@ -41,6 +42,7 @@ const separatorInset = (entity: PickerEntity) =>
   entity.kind === "plain" ? undefined : space.lg + AVATAR + space.md;
 
 function SkeletonChoice({ pictured }: { pictured: boolean }) {
+  const ink = useInk();
   const rowHeight = Math.round((pictured ? 60 : 50) * useWindowDimensions().fontScale);
   return (
     <SkeletonGroup>
@@ -56,7 +58,7 @@ function SkeletonChoice({ pictured }: { pictured: boolean }) {
         {pictured ? (
           <View
             style={{
-              backgroundColor: colors.hover,
+              backgroundColor: ink.fill,
               borderRadius: AVATAR / 2,
               height: AVATAR,
               width: AVATAR,

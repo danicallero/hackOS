@@ -123,13 +123,13 @@ export function HelpInk({ children, tinted }: { children: ReactNode; tinted: boo
 
 /**
  * The activity creator's glass for a help desk sheet: white ink over the hue's translucent wash,
- * so the page behind shows through. Android has no glass behind a sheet, so its wash is solid.
+ * so the page behind shows through where the sheet is glass.
  */
 export function HelpGlassInk({ children }: { children: ReactNode }) {
   const ink = useMemo(
     () => ({
       ...BACKDROP_INK,
-      sheetTint: activityTint(HELP_DESK_TINT, process.env.EXPO_OS === "ios" ? 0.6 : 1),
+      sheetTint: activityTint(HELP_DESK_TINT),
     }),
     [],
   );

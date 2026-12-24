@@ -141,9 +141,7 @@ Scanning a stand (QR, NFC or a `/s/<code>` link) plays `components/company-celeb
 the logo springs in over a wash of its own color (`useImageTint`) with pulsing rings and a rising
 haptic beat (about 3 s), and the company page opens underneath as it fades. Tap to skip.
 
-`apiFetch` returns API timestamps as `Date` objects (Better Auth's client JSON
-parser revives ISO strings), so diary ordering goes through `timestampOf`
-rather than string comparison. Menus use `MenuTriggerIcon` (`native-ui.tsx`)
+Menus use `MenuTriggerIcon` (`native-ui.tsx`)
 as their visible trigger: a `Pressable` inside `MenuView` takes the touch
 before the menu on Android, so the menu never opened.
 

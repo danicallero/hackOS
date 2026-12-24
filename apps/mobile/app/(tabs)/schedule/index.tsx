@@ -46,7 +46,7 @@ import { PaneNativeStack } from "@/components/pane-native-stack";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
-import { useScheduleFilterMenu } from "@/components/schedule-filter-button";
+import { useScheduleFilterMenu } from "@/components/schedule-filter-menu";
 import {
   ScheduleFormModal,
   scheduleItemToForm,

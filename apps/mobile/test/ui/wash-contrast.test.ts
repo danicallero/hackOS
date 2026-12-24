@@ -1,5 +1,5 @@
 import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
-import { backdropStops, heroMesh } from "@/components/activity-hero";
+import { activityTint, backdropStops, heroMesh, sheetTint } from "@/components/activity-hero";
 import { colors } from "@/theme/colors";
 import { over, type Rgb, ratio, rgb, WHITE } from "./contrast";
 
@@ -38,4 +38,10 @@ describe.each([...ACTIVITY_KINDS, "destructive"])("white text on the %s wash (H5
       expect(1 - Math.min(...channels) / Math.max(...channels)).toBeGreaterThan(0.4);
     }
   });
+});
+
+it("white text reads on a sheet's tint, even from a pale photo (H55)", () => {
+  for (const tint of [...ACTIVITY_KINDS.map(activityTint), sheetTint("255, 240, 160")]) {
+    expect(weakestText(over(rgb(tint), WHITE, CARD))).toBeGreaterThanOrEqual(4.5);
+  }
 });

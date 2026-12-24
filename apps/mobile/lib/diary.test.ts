@@ -47,13 +47,8 @@ describe("diary ordering (#935)", () => {
     expect(sorted.map((item) => item.id)).toEqual([2, 3, 1]);
   });
 
-  it("sorts timestamps the API client revived into Date objects", () => {
-    const revived = [entry(1), entry(2, { starred: true })].map((item) => ({
-      ...item,
-      createdAt: new Date(item.createdAt) as unknown as string,
-    }));
-    expect(sortDiaryEntries(revived).map((item) => item.id)).toEqual([2, 1]);
-    const updated = upsertDiaryEntry(revived, { ...revived[1], starred: false });
+  it("puts an entry back in its place when it stops being a favorite", () => {
+    const updated = upsertDiaryEntry([entry(2, { starred: true }), entry(1)], entry(2));
     expect(updated.map((item) => [item.id, item.starred])).toEqual([
       [2, false],
       [1, false],

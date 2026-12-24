@@ -7,7 +7,7 @@ import {
   URGENT_STEPS,
 } from "@hackos/shared/queue-ladder";
 import { memo, type ReactNode, useEffect } from "react";
-import { type ColorValue, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { TONE_SURFACE } from "@/components/project-ui";
+import { toneSurface } from "@/components/project-ui";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -28,14 +28,14 @@ import { colors, radius, space, type } from "@/theme";
 
 const LOOK: Record<
   QueueStep,
-  { symbol: SymbolViewProps["name"]; tone: StateTone; ink: ColorValue }
+  { symbol: SymbolViewProps["name"]; tone: StateTone; ink: keyof typeof colors }
 > = {
-  waiting: { symbol: "hourglass", tone: "neutral", ink: colors.secondaryLabel },
-  getReady: { symbol: "bell.fill", tone: "accent", ink: colors.accent },
-  goToDoor: { symbol: "door.left.hand.closed", tone: "warning", ink: colors.warning },
-  enterNow: { symbol: "door.left.hand.open", tone: "success", ink: colors.success },
-  presenting: { symbol: "play.circle", tone: "accent", ink: colors.accent },
-  done: { symbol: "checkmark.circle", tone: "neutral", ink: colors.secondaryLabel },
+  waiting: { symbol: "hourglass", tone: "neutral", ink: "secondaryLabel" },
+  getReady: { symbol: "bell.fill", tone: "accent", ink: "accent" },
+  goToDoor: { symbol: "door.left.hand.closed", tone: "warning", ink: "warning" },
+  enterNow: { symbol: "door.left.hand.open", tone: "success", ink: "success" },
+  presenting: { symbol: "play.circle", tone: "accent", ink: "accent" },
+  done: { symbol: "checkmark.circle", tone: "neutral", ink: "secondaryLabel" },
 };
 
 /** Fits three digits and the caption in every language. */
@@ -76,7 +76,7 @@ function StateCapsule({ step }: { step: QueueStep }) {
       style={{
         alignItems: "center",
         alignSelf: "flex-start",
-        backgroundColor: TONE_SURFACE[look.tone].background,
+        backgroundColor: toneSurface(look.tone).background,
         borderCurve: "continuous",
         borderRadius: radius.full,
         flexDirection: "row",
@@ -86,7 +86,7 @@ function StateCapsule({ step }: { step: QueueStep }) {
       }}
     >
       <Breathing active={URGENT_STEPS.includes(step)}>
-        <SymbolView accessible={false} name={look.symbol} size={13} tintColor={look.ink} />
+        <SymbolView accessible={false} name={look.symbol} size={13} tintColor={colors[look.ink]} />
       </Breathing>
       <Text numberOfLines={1} style={[type.footnote, { color: colors.label, fontWeight: "600" }]}>
         {t(QUEUE_STEP_NAME[step])}
@@ -279,7 +279,7 @@ export const QueueRow = memo(function QueueRow({
             accessible={false}
             name={LOOK[step].symbol}
             size={28}
-            tintColor={LOOK[step].ink}
+            tintColor={colors[LOOK[step].ink]}
           />
         )}
       </View>

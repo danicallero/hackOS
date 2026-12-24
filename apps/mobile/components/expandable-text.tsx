@@ -3,11 +3,11 @@ import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { useLocale } from "@/lib/i18n";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 const LINES = 4;
 
-const textStyle = { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 23 } as const;
+const textStyle = { fontSize: type.callout.fontSize, lineHeight: 23 } as const;
 
 export function ExpandableText({
   text,
@@ -26,7 +26,7 @@ export function ExpandableText({
       <Text
         selectable
         numberOfLines={expanded ? undefined : LINES}
-        style={[textStyle, centred && { textAlign: "center" }]}
+        style={[textStyle, { color: ink.label }, centred && { textAlign: "center" }]}
       >
         {text}
       </Text>
