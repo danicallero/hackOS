@@ -1,7 +1,7 @@
-import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { apiFetch, getCurrentSessionCookie } from "./api";
+import { readExpoPushToken } from "./expo-push-token";
 import { setNotificationQuestionSettled } from "./notification-permission-gate";
 import { registerSignOutListener } from "./sign-out-events";
 
@@ -10,7 +10,7 @@ let registeredToken: { token: string; userId: number; sessionCookie: string } | 
 export function getRegisteredPushToken(userId: number): string | null {
   return registeredToken?.userId === userId ? registeredToken.token : null;
 }
-let registration: Promise<void> | null = null;
+let registration: Promise<void> = Promise.resolve();
 
 /**
  * Queue calls are non-optional (H51). Callers must not block sign-in on this. Permission is asked
@@ -20,15 +20,14 @@ export async function registerForPushNotifications(
   userId: number,
   { prompt = false }: { prompt?: boolean } = {},
 ): Promise<void> {
-  if (registration)
-    return registration.then(() => registerForPushNotifications(userId, { prompt }));
-  registration = registerToken(userId, prompt).finally(() => {
-    registration = null;
-  });
-  return registration;
+  if ((await notificationPermission({ prompt })) !== "granted") return;
+  // The turn passes on however the one before it ended.
+  const turn = registration.catch(() => undefined).then(() => registerToken(userId));
+  registration = turn;
+  return turn;
 }
 
-async function permissionStatus(prompt: boolean) {
+export async function notificationPermission({ prompt }: { prompt: boolean }) {
   try {
     const { status } = await Notifications.getPermissionsAsync();
     // Only the caller that has explained the prompt may raise it, and never again once refused.
@@ -39,13 +38,8 @@ async function permissionStatus(prompt: boolean) {
   }
 }
 
-async function registerToken(userId: number, prompt: boolean): Promise<void> {
-  if ((await permissionStatus(prompt)) !== "granted") return;
-
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-  const { data: token } = await Notifications.getExpoPushTokenAsync(
-    projectId ? { projectId } : undefined,
-  );
+async function registerToken(userId: number): Promise<void> {
+  const token = await readExpoPushToken();
 
   if (registeredToken?.userId === userId && registeredToken.token === token) return;
 
