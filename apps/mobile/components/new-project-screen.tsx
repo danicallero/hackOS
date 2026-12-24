@@ -1,15 +1,16 @@
 import { useCallback, useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Section } from "@/components/native-ui";
+import { TitleInput } from "@/components/title-input";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
-import { space, type } from "@/theme";
+import { space } from "@/theme";
 
 const NAME_MAX = 80;
 const AMBIENT_KIND = "talk";
@@ -73,7 +74,7 @@ export function NewProjectModal({
       title={t("projectNewTitle")}
     >
       <Section>
-        <TextInput
+        <TitleInput
           accessibilityLabel={t("projectName")}
           editable={!pending}
           maxLength={NAME_MAX}
@@ -84,9 +85,6 @@ export function NewProjectModal({
           returnKeyType="done"
           style={{
             color: BACKDROP_INK.label,
-            fontSize: type.title.fontSize,
-            fontWeight: "700",
-            lineHeight: type.title.lineHeight,
             minHeight: 64,
             padding: space.lg,
           }}

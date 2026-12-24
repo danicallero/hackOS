@@ -22,7 +22,6 @@ import {
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useReveal } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import type { SymbolViewProps } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -37,8 +36,11 @@ import {
   type ProjectQueueEntry,
   projectStateOf,
   queueBriefFor,
-  queueListEntryOf,
+  queueEntryOf,
+  queuePlaceOf,
+  queueStatusOf,
   settleProjectDrafts,
+  winsOf,
 } from "@/lib/projects";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
@@ -49,8 +51,8 @@ import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-function queueGroupNeedsAction(status: string) {
-  return status === "called" || status === "in_room" || status === "presenting";
+function isInQueue({ status }: ProjectQueueEntry) {
+  return ["waiting", "called", "in_room", "presenting"].includes(status);
 }
 
 /** H19 */
@@ -226,9 +228,8 @@ export function MyProjectsScreen() {
 
   function rowFor(project: NativeProject) {
     const state = projectStateOf(project);
-    const mine = queueBriefFor(queue, project.id);
-    const waiting = mine.filter((entry) => entry.status === "waiting");
-    const badge = { label: t(state.shortKey), tone: state.tone };
+    const wins = winsOf(project);
+    const won = wins.length > 0;
     const company = project.challenges[0] ? companies.get(project.challenges[0].id) : null;
     const leading = (
       <ProjectThumb
@@ -236,30 +237,31 @@ export function MyProjectsScreen() {
         challengeTitle={project.challenges[0]?.title}
         files={project.files}
         sponsor={company}
-        badge={badge}
+        badge={{ label: t(state.shortKey), tone: state.tone }}
+        won={won}
       />
     );
-    const subtitle = project.challenges.map((challenge) => challenge.title).join(", ") || undefined;
-    // Most urgent first, so it survives the ellipsis.
-    const ordered = [
-      ...mine.filter((entry) => queueGroupNeedsAction(entry.status)),
-      ...waiting.sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9)),
-    ];
-    const status = ordered.map((entry) => {
-      const atDoor = queueGroupNeedsAction(entry.status);
+    const mine = won ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
+    const queues = mine.map((entry) => {
+      const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {
-        icon: (atDoor
-          ? entry.status === "called"
-            ? "door.left.hand.closed"
-            : "door.left.hand.open"
-          : "list.number") as SymbolViewProps["name"],
-        text: queueListEntryOf(
-          { ...entry, room: entry.room && resolveRoom(entry.room, language) },
-          t,
-        ),
+        id: entry.entryId,
+        // The queue answers in the event's language, the project in the reader's.
+        title:
+          project.challenges.find((item) => queueEntryOf([entry], project.id, item))?.title ??
+          entry.challengeTitle,
+        label: queueStatusOf(place, t).label,
+        place: queuePlaceOf(place, t),
       };
     });
-    return { subtitle, leading, status };
+    const queued = new Set(
+      project.challenges.filter((challenge) => queueEntryOf(mine, project.id, challenge)),
+    );
+    const titles = won
+      ? wins.map((item) => item.challengeTitle)
+      : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
+    const subtitle = titles?.filter(Boolean).join(", ") || undefined;
+    return { subtitle, leading, queues, state: t(state.key), won };
   }
   return (
     <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -347,7 +349,9 @@ export function MyProjectsScreen() {
                   key={project.id}
                   name={project.name}
                   leading={row.leading}
-                  status={row.status}
+                  queues={row.queues}
+                  label={row.state}
+                  subtitleTone={row.won ? "gold" : undefined}
                   subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}
                 />
