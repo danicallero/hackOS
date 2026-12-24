@@ -24,6 +24,7 @@ import {
   FloatingGlassButton,
   InfoRow,
   Section,
+  SectionTitle,
   Separator,
   StatusPill,
 } from "@/components/native-ui";
@@ -988,20 +989,8 @@ function SignalEditor({
           </View>
 
           {isLockedToActivity ? null : (
-            <View>
-              <Text
-                selectable
-                accessibilityRole="header"
-                style={{
-                  ...type.footnote,
-                  color: colors.secondaryLabel,
-
-                  fontWeight: "600",
-                  paddingHorizontal: 16,
-                }}
-              >
-                {t("personMovement")}
-              </Text>
+            <View style={{ gap: space.sm }}>
+              <SectionTitle title={t("personMovement")} />
               <SegmentedControl
                 label={t("personMovement")}
                 values={kinds.map((kind) => kindLabels[kind])}

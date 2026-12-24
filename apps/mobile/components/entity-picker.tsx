@@ -14,7 +14,7 @@ import {
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { FloatingGlassButton, Section, SectionTitle, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
@@ -231,43 +231,32 @@ export function EntityPicker({
   return (
     <>
       <View style={{ gap: space.sm }}>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.md,
-            minHeight: 44,
-            paddingLeft: space.lg,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={{ ...type.headline, color: ink.secondaryLabel, flex: 1 }}
-          >
-            {title}
-          </Text>
-          {items.length ? (
-            <GlassView
-              colorScheme={ink.scheme}
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, flexDirection: "row" }}
-            >
-              {reordering ? (
-                headerButton("checkmark", t("confirm"), () => setSorting(false))
-              ) : (
-                <>
-                  {sortable
-                    ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
-                        setSorting(true),
-                      )
-                    : null}
-                  {headerButton("plus", addLabel, () => setOpen(true))}
-                </>
-              )}
-            </GlassView>
-          ) : null}
-        </View>
+        <SectionTitle
+          title={title}
+          trailing={
+            items.length ? (
+              <GlassView
+                colorScheme={ink.scheme}
+                glassEffectStyle="regular"
+                isInteractive
+                style={{ borderRadius: radius.full, flexDirection: "row" }}
+              >
+                {reordering ? (
+                  headerButton("checkmark", t("confirm"), () => setSorting(false))
+                ) : (
+                  <>
+                    {sortable
+                      ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
+                          setSorting(true),
+                        )
+                      : null}
+                    {headerButton("plus", addLabel, () => setOpen(true))}
+                  </>
+                )}
+              </GlassView>
+            ) : null
+          }
+        />
         <Section>
           {items.length === 0 ? (
             <PressableFeedback

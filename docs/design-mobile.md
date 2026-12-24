@@ -173,7 +173,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
   title, inside `ActionTiles`: 68 pt, its icon over its label, one line that wraps at accessibility
   sizes. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
-  group is the `title` of `Section`, never a text of its own. `ExpandableText` clamps a long text
+  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows, never a text of its own. `ExpandableText` clamps a long text
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
