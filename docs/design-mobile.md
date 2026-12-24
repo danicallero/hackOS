@@ -173,8 +173,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
-  title, inside `ActionTiles`: 68 pt, its icon over its label, one line that wraps at accessibility
-  sizes. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
+  title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
+  sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
   group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
   follows, never a text of its own. `ExpandableText` clamps a long text
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
