@@ -35,6 +35,17 @@ function sheetStyle() {
   return StyleSheet.flatten(screen.getByTestId("wallet-stage").parent?.props.style);
 }
 
+it("shows its notice over a page that has one, and leaves the page's alone (H28)", async () => {
+  await renderMobile(
+    <>
+      <OfflineNotice updatedAt="2026-10-10T09:00:00.000Z" />
+      <Ticket dark />
+    </>,
+  );
+  await act(async () => controller.show());
+  expect(screen.getAllByText(/Offline/i, { includeHiddenElements: true })).toHaveLength(2);
+});
+
 describe("ticket stage (H28, H55, #1894)", () => {
   it.each([
     ["iPad", 1376, 1032, { left: 0, right: 0 }],

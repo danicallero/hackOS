@@ -19,6 +19,7 @@ import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
+import { NoticeSurface } from "@/components/status-notice";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
@@ -286,7 +287,7 @@ export function RevealOverlay({
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
                   <InkContext.Provider value={dark ? BACKDROP_INK : PAGE_INK}>
-                    {children(chrome.walletContentTop)}
+                    <NoticeSurface>{children(chrome.walletContentTop)}</NoticeSurface>
                   </InkContext.Provider>
                   <AndroidStatusBarScrim color={dark ? colors.stage : colors.background} />
                 </View>

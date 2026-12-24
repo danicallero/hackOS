@@ -271,7 +271,7 @@ export default function WalletScreen({
       action={action}
       notice={
         <>
-          <StaleDataBanner updatedAt={staleSince} />
+          <StaleDataBanner updatedAt={staleSince} onReconnect={load} />
           {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
         </>
       }
