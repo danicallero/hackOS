@@ -91,7 +91,11 @@ jest.mock("expo-router", () => ({
     useEffect(callback, [callback]);
   },
   useLocalSearchParams: () => mockParams,
-  useNavigation: () => ({ addListener: jest.fn(() => () => {}), setOptions: mockSetOptions }),
+  useNavigation: () => ({
+    addListener: jest.fn(() => () => {}),
+    getParent: () => undefined,
+    setOptions: mockSetOptions,
+  }),
 }));
 let mockEditions: unknown[] = [];
 jest.mock("@/lib/me-context", () => ({
@@ -408,6 +412,31 @@ it("points at My queue only once the projects say whether + is there (H38, #1893
   expect(screen.queryByTestId("coach-mark")).toBeNull();
   await act(async () => answer({ projects: [project], canCreate: true }));
   expect(await screen.findByTestId("coach-mark")).toBeTruthy();
+});
+
+it("a press while the hint shows does its action once and puts the hint away (H38, H55)", async () => {
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/projects")
+      return Promise.resolve({ projects: [project], canCreate: true });
+    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+    if (path === "/api/queue/me")
+      return Promise.resolve([
+        { entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 },
+      ]);
+    return Promise.resolve([]);
+  });
+  await renderMobile(<MyProjectsScreen />);
+  const hint = await screen.findByTestId("coach-mark");
+  expect(hint.parent?.props.pointerEvents).toBe("none");
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now + 1000);
+  const row = screen.getByRole("button", { name: /^Rover/ });
+  await fireEvent(row, "touchStart");
+  await fireEvent.press(row);
+  clock.mockRestore();
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(mockPush).toHaveBeenCalledWith("/projects/5");
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
 });
 
 it("shows winners only from the approved projection and infers no member photos (H18/H60)", async () => {
