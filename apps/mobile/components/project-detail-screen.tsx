@@ -270,7 +270,7 @@ export function ProjectReadView({
             <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
           </OpenSection>
         ) : null}
-        <WinnerPlaques winners={project.winners} />
+        <WinnerPlaques project={project} />
         <DynamicForm
           template={project.template}
           sections={project.sections}
@@ -313,7 +313,7 @@ function ChallengeStates({
       ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);
-        const win = project.winners?.find((winner) => winner.challengeId === challenge.id);
+        const won = project.winners?.some((winner) => winner.challengeId === challenge.id);
         const entry = queueEntryOf(entries, project.id, challenge);
         // The entry is the live read of this queue; the presentation is the fallback.
         const status = entry?.status ?? presentation?.status;
@@ -325,10 +325,10 @@ function ChallengeStates({
               room: entry?.room && resolveRoom(entry.room, language),
             }
           : null;
-        const place = live && !win ? queuePlaceOf(live, t) : null;
+        const place = live && !won ? queuePlaceOf(live, t) : null;
         const submitted = project.submissionStatus === "submitted";
-        const label = win
-          ? t("projectWinnerPlace", { rank: String(win.rank) })
+        const label = won
+          ? t("projectWinner")
           : live
             ? queueStatusOf(live, t).label
             : draftState
@@ -358,8 +358,8 @@ function ChallengeStates({
                 paddingVertical: space.row,
               }}
             >
-              {win ? (
-                <WinnerMedal rank={win.rank} size={MIN_TARGET} />
+              {won ? (
+                <WinnerMedal size={MIN_TARGET} />
               ) : place ? (
                 <QueuePlaceTile place={place} />
               ) : null}
@@ -835,7 +835,7 @@ export function ProjectEditor({
             submitted={project.submissionStatus === "submitted"}
           />
         </ActionTiles>
-        <WinnerPlaques winners={project.winners} />
+        <WinnerPlaques project={project} />
         <DynamicForm
           template={project.template}
           sections={project.sections}

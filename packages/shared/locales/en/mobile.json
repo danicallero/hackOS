@@ -964,7 +964,6 @@
   "projectConflict": "This project changed on another device. Reload to review those changes before editing again.",
   "projectReload": "Reload project",
   "projectWinner": "Winner",
-  "projectWinnerPlace": "Place {rank}",
   "projectNoProjects": "No projects",
   "projectNoProjectsDescription": "Create one or ask your team to invite you.",
   "projectCreationOpensOn": "You can create projects from {date}.",

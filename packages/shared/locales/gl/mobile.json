@@ -964,7 +964,6 @@
   "projectConflict": "Este proxecto cambiou noutro dispositivo. Recárgao para revisar os cambios antes de seguir editando.",
   "projectReload": "Recargar proxecto",
   "projectWinner": "Gañador",
-  "projectWinnerPlace": "Posto {rank}",
   "projectNoProjects": "Non hai proxectos",
   "projectNoProjectsDescription": "Crea un ou pídelle ao teu equipo que te convide.",
   "projectCreationOpensOn": "Poderás crear proxectos a partir do {date}.",
