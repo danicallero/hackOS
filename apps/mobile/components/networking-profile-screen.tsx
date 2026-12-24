@@ -10,13 +10,7 @@ import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
-import {
-  ActionButton,
-  AppSwitch,
-  Section,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { ActionButton, AppSwitch, Section, Separator } from "@/components/native-ui";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
@@ -541,7 +535,6 @@ export default function NetworkingProfileScreen() {
                       value={Boolean(draft.directoryVisible)}
                       disabled={saving}
                       onValueChange={(directoryVisible) => update({ directoryVisible })}
-                      style={SWITCH_IN_ROW_STYLE}
                     />
                   </GlassView>
                 </View>

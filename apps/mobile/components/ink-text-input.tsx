@@ -1,8 +1,11 @@
 import { type Ref, useImperativeHandle, useRef } from "react";
-import { TextInput, type TextInputProps } from "react-native";
+import { Platform, StyleSheet, TextInput, type TextInputProps } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { useAutoFocusKeyboard } from "@/lib/use-autofocus-keyboard";
-import { colors } from "@/theme";
+import { colors, type } from "@/theme";
+
+/** The height iOS gives a line of its system font, as a share of the size. */
+const SYSTEM_LINE = 1.193;
 
 export type InkTextInputRef = TextInput;
 
@@ -16,6 +19,13 @@ export function InkTextInput({ ref, ...props }: TextInputProps & { ref?: Ref<Tex
   // builds a new native input without the cursor color (`RCTCopyBackedTextInput`), and React Native
   // sets that color again only when it differs from the reused view's (`RCTTextInputComponentView`).
   const washCursor = props.multiline ? colors.onBackdropMultilineCursor : colors.onBackdrop;
+  // A reused iOS field also keeps the line height it had, and its text sits as low as in the closed
+  // one, unless the new field states its own.
+  const { fontSize = type.body.fontSize, lineHeight } = StyleSheet.flatten(props.style) ?? {};
+  const line =
+    Platform.OS === "ios" && lineHeight === undefined
+      ? { lineHeight: fontSize * SYSTEM_LINE }
+      : null;
   return (
     <TextInput
       keyboardAppearance={ink.scheme}
@@ -23,6 +33,7 @@ export function InkTextInput({ ref, ...props }: TextInputProps & { ref?: Ref<Tex
       selectionColor={ink.scheme ? washCursor : colors.accent}
       {...props}
       ref={input}
+      style={[props.style, line]}
     />
   );
 }

@@ -8,7 +8,7 @@ import { useCallback, useState } from "react";
 import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { InkTextInput } from "@/components/ink-text-input";
-import { Section } from "@/components/native-ui";
+import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
@@ -127,94 +127,95 @@ function TargetRow({
   const name = `${item.label}, ${t(LANGUAGE_LABELS[item.target])}`;
   const isReplaced = item.current.trim() !== "" && item.current.trim() !== item.draft.trim();
   return (
-    <View
-      style={{
-        borderTopColor: ink.separator,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        gap: space.sm,
-        paddingBottom: space.xs,
-        paddingHorizontal: space.lg,
-        paddingTop: space.lg,
-      }}
-    >
+    <>
+      <Separator inset={0} />
       <View
         style={{
-          columnGap: space.sm,
-          flexDirection: "row",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
+          gap: space.sm,
+          paddingBottom: space.xs,
+          paddingHorizontal: space.lg,
+          paddingTop: space.lg,
         }}
       >
-        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-          {t(LANGUAGE_LABELS[item.target])}
-        </Text>
-        {item.isApproved && !isPending(item) ? (
-          <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
-        ) : null}
-      </View>
-      <InkTextInput
-        accessibilityLabel={name}
-        editable={!disabled}
-        multiline
-        onChangeText={onWrite}
-        scrollEnabled={false}
-        style={{
-          ...type.body,
-          backgroundColor: ink.scheme ? ink.glass : colors.background,
-          borderColor: ink.separator,
-          borderCurve: "continuous",
-          borderRadius: radius.control,
-          borderWidth: StyleSheet.hairlineWidth,
-          color: ink.label,
-          paddingHorizontal: space.md,
-          paddingVertical: space.md,
-        }}
-        value={item.draft}
-      />
-      {isReplaced ? (
-        <View>
+        <View
+          style={{
+            columnGap: space.sm,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+          }}
+        >
           <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-            {t("translationReplaces")}
+            {t(LANGUAGE_LABELS[item.target])}
           </Text>
-          <ReferenceText
-            style={{
-              ...type.footnote,
-              color: ink.secondaryLabel,
-              textDecorationLine: "line-through",
-            }}
-          >
-            {item.current}
-          </ReferenceText>
+          {item.isApproved && !isPending(item) ? (
+            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
+          ) : null}
         </View>
-      ) : null}
-      <View style={{ columnGap: space.xl, flexDirection: "row", flexWrap: "wrap" }}>
-        {isPending(item) ? (
-          <TextAction
-            label={t("approveTranslation")}
-            accessibilityLabel={`${t("approveTranslation")}, ${name}`}
-            color={ink.action}
-            disabled={disabled}
-            onPress={onApprove}
-          />
-        ) : null}
-        <TextAction
-          label={t("translateAgain")}
-          accessibilityLabel={`${t("translateAgain")}, ${name}`}
-          color={ink.action}
-          disabled={disabled}
-          onPress={onRetranslate}
+        <InkTextInput
+          accessibilityLabel={name}
+          editable={!disabled}
+          multiline
+          onChangeText={onWrite}
+          scrollEnabled={false}
+          style={{
+            ...type.body,
+            backgroundColor: ink.scheme ? ink.glass : colors.background,
+            borderColor: ink.separator,
+            borderCurve: "continuous",
+            borderRadius: radius.control,
+            borderWidth: StyleSheet.hairlineWidth,
+            color: ink.label,
+            paddingHorizontal: space.md,
+            paddingVertical: space.md,
+          }}
+          value={item.draft}
         />
         {isReplaced ? (
+          <View>
+            <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+              {t("translationReplaces")}
+            </Text>
+            <ReferenceText
+              style={{
+                ...type.footnote,
+                color: ink.secondaryLabel,
+                textDecorationLine: "line-through",
+              }}
+            >
+              {item.current}
+            </ReferenceText>
+          </View>
+        ) : null}
+        <View style={{ columnGap: space.xl, flexDirection: "row", flexWrap: "wrap" }}>
+          {isPending(item) ? (
+            <TextAction
+              label={t("approveTranslation")}
+              accessibilityLabel={`${t("approveTranslation")}, ${name}`}
+              color={ink.action}
+              disabled={disabled}
+              onPress={onApprove}
+            />
+          ) : null}
           <TextAction
-            label={t("translationKeepCurrent")}
-            accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
+            label={t("translateAgain")}
+            accessibilityLabel={`${t("translateAgain")}, ${name}`}
             color={ink.action}
             disabled={disabled}
-            onPress={() => onWrite(item.current)}
+            onPress={onRetranslate}
           />
-        ) : null}
+          {isReplaced ? (
+            <TextAction
+              label={t("translationKeepCurrent")}
+              accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
+              color={ink.action}
+              disabled={disabled}
+              onPress={() => onWrite(item.current)}
+            />
+          ) : null}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 

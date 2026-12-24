@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { type AccessibilityActionEvent, StyleSheet, View, type ViewStyle } from "react-native";
+import { type AccessibilityActionEvent, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useInk } from "@/components/form-ink";
+import { hairline } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { zIndex } from "@/theme/tokens";
@@ -239,8 +240,8 @@ function SortableRow({
       <Animated.View
         style={[
           {
+            ...hairline(),
             backgroundColor: ink.separator,
-            height: StyleSheet.hairlineWidth,
             marginLeft: separatorInset,
           },
           separatorStyle,

@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 import { BACKDROP_INK, InkContext, PAGE_INK, switchOffTrack } from "@/components/form-ink";
 import { AppSwitch } from "@/components/native-ui";
@@ -70,5 +70,18 @@ describe("AppSwitch", () => {
     const props = (await renderSwitch()).props;
     expect(props.trackColor).toBeUndefined();
     expect(props.thumbColor).toBeUndefined();
+  });
+
+  it("sits in the middle of any row, whatever style it is given (H55, #1974)", async () => {
+    Platform.OS = "ios";
+    await renderMobile(
+      <>
+        <AppSwitch accessibilityLabel="plain" value onValueChange={() => {}} />
+        <AppSwitch accessibilityLabel="styled" style={{ marginLeft: 12 }} value />
+      </>,
+    );
+    for (const name of ["plain", "styled"])
+      expect(StyleSheet.flatten(screen.getByLabelText(name).props.style).alignSelf).toBe("center");
+    expect(StyleSheet.flatten(screen.getByLabelText("styled").props.style).marginLeft).toBe(12);
   });
 });

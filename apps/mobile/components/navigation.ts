@@ -1,7 +1,7 @@
 import type { Href, ImperativeRouter } from "expo-router";
 import { useNavigation } from "expo-router";
 import { createElement, useLayoutEffect, useMemo } from "react";
-import { Platform, useColorScheme } from "react-native";
+import { Platform, useColorScheme, type ViewStyle } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useSideRegion } from "@/lib/side-region";
@@ -122,7 +122,7 @@ export const helpSheetOptions = {
  * straight to the top with no half-height stop.
  */
 export function glassSheetOptions(
-  contentStyle: object,
+  contentStyle: ViewStyle,
   { fullHeight = false }: { fullHeight?: boolean } = {},
 ) {
   return {
@@ -140,6 +140,10 @@ export function glassSheetOptions(
             ? { sheetInitialDetentIndex: 0, sheetExpandsWhenScrolledToEdge: false }
             : null),
         }
+      : null),
+    // Android's bar is opaque: on another colour than the page it reads as a band.
+    ...(Platform.OS === "android"
+      ? { headerStyle: { backgroundColor: contentStyle.backgroundColor } }
       : null),
   };
 }
