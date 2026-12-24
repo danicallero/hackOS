@@ -23,7 +23,7 @@ import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -93,14 +93,7 @@ export function ScanLogScreen() {
       headerLeft: coldLink
         ? () => <HeaderBackButton onPress={() => safeBack(router, fallbackRoute)} />
         : nativeStackScreenOptions.headerLeft,
-      headerSearchBarOptions: {
-        placeholder: t("scanLogSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scanLogSearchPlaceholder"), setQuery),
     });
   }, [coldLink, fallbackRoute, navigation, router, t]);
 

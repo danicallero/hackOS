@@ -22,7 +22,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
-import { SearchField } from "@/components/searchable-picker";
+import { SearchField } from "@/components/search-field";
 import { useScrollBleed } from "@/components/side-bleed";
 import type { SymbolView, SymbolViewProps } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -32,7 +32,7 @@ import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selectio
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -141,14 +141,7 @@ export function HelpPage({
       headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
       ...(searchPlaceholder !== undefined && onSearchChange && helpSearchSurface() === "native"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none" as const,
-              hideWhenScrolling: true,
-              allowToolbarIntegration: false,
-              placement: "integratedButton" as const,
-              ...searchBarTextHandlers(onSearchChange),
-            },
+            headerSearchBarOptions: headerSearchOptions(searchPlaceholder, onSearchChange),
           }
         : {}),
     });
@@ -278,14 +271,10 @@ export function HelpPage({
               // R025: same native integrated search as Schedule; the control owns expansion and focus.
               ...(search && helpSearchSurface() === "native"
                 ? {
-                    headerSearchBarOptions: {
-                      placeholder: search.placeholder,
-                      autoCapitalize: "none" as const,
-                      hideWhenScrolling: true,
-                      allowToolbarIntegration: false,
-                      placement: "integratedButton" as const,
-                      ...searchBarTextHandlers(search.onChange),
-                    },
+                    headerSearchBarOptions: headerSearchOptions(
+                      search.placeholder,
+                      search.onChange,
+                    ),
                   }
                 : {}),
               ...((action || menu || filter || filterMenu || trailing) && !glass

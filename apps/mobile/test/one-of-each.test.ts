@@ -43,3 +43,55 @@ function wrappedRows(tree: ts.SourceFile) {
 it("no InfoRow is wrapped in a control of its own (H55)", () => {
   expect(countIn(["app", "components"], wrappedRows)).toEqual({});
 });
+
+/** `undefined` takes the search away; anything else comes from `lib/use-header-search.ts` (R025). */
+function searchBarsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      node.name.getText() === "headerSearchBarOptions" &&
+      holdsLiteral(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+function holdsLiteral(value: ts.Expression): boolean {
+  if (ts.isConditionalExpression(value)) {
+    return holdsLiteral(value.whenTrue) || holdsLiteral(value.whenFalse);
+  }
+  return ts.isObjectLiteralExpression(value);
+}
+
+it("the header's search is configured in one place (H55)", () => {
+  expect(countIn(["app", "components", "lib"], searchBarsByHand)).toEqual({});
+});
+
+function searchFieldsByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText() === "TextInput" &&
+      node.attributes.properties.some((attribute) =>
+        /^(placeholder|accessibilityLabel|returnKeyType)=.*search/i.test(attribute.getText()),
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("a search inside a page is SearchField (H55)", () => {
+  expect(countIn(["app", "components"], searchFieldsByHand)).toEqual({
+    "components/search-field.tsx": 1,
+  });
+});

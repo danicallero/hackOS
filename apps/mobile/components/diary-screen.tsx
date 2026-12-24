@@ -69,7 +69,7 @@ import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
@@ -550,14 +550,7 @@ export function DiaryScreen() {
       ...fixedScrollHeaderOptions(t("tabDiary")),
       // Removed on Companies: the native bar has no inert state.
       headerSearchBarOptions: searchable
-        ? {
-            placeholder: t("diarySearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers(setQuery),
-          }
+        ? headerSearchOptions(t("diarySearchPlaceholder"), setQuery)
         : undefined,
     });
   }, [glassAvailable, navigation, searchable, t]);

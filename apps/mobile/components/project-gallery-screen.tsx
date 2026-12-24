@@ -42,7 +42,7 @@ import {
 } from "@/lib/projects";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, space, type } from "@/theme";
@@ -240,14 +240,7 @@ export function ProjectGalleryScreen() {
       headerLargeTitleShadowVisible: false,
       headerShadowVisible: false,
       headerRight: glassAvailable ? undefined : () => filter,
-      headerSearchBarOptions: {
-        placeholder: t("projectSearch"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearch),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("projectSearch"), setSearch),
     });
   });
   const load = useCallback(

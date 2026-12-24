@@ -33,7 +33,7 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { filterStands, type StandSummary } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
@@ -104,14 +104,7 @@ export function StandsScreen() {
       headerShown: true,
       headerTransparent: true,
       headerShadowVisible: false,
-      headerSearchBarOptions: {
-        placeholder: t("standsSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("standsSearchPlaceholder"), setQuery),
     });
   }, [barTitle, glassAvailable, navigation, t]);
 

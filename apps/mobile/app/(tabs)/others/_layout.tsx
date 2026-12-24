@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { isPadIdiom } from "@/lib/tabs";
+import { headerSearchOptions } from "@/lib/use-header-search";
 
 /**
  * The custom `Others` menu uses `router.replace` for these pseudo-tabs on
@@ -70,13 +71,7 @@ export default function OthersLayout() {
           headerTransparent: true,
           headerShadowVisible: false,
           title: t("tabQueueOperations"),
-          headerSearchBarOptions: {
-            placeholder: t("queueOpsSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-          },
+          headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder")),
         }}
       />
       <Stack.Screen
