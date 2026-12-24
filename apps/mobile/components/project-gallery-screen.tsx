@@ -487,7 +487,7 @@ export function ProjectGalleryScreen() {
             {selectedId !== null ? (
               <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
             ) : (
-              <PanePlaceholder icon="hammer" title={t("galleryChooseProject")} />
+              <PanePlaceholder icon="hammer" art="build" title={t("galleryChooseProject")} />
             )}
           </View>
         ) : null}

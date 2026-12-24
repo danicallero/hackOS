@@ -249,7 +249,7 @@ export function DuringPanel({
               getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet"), art: "scanQr" }}
+              empty={{ title: t("noMealScansYet"), art: "scan" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
@@ -264,12 +264,12 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <EmptyState inline art="scanQr" title={t("noActivityScansYet")} />
+              <EmptyState inline art="scan" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
                 label={t("activities")}
                 columns={activityColumns}
-                empty={{ title: t("noActivityScansYet"), art: "scanQr" }}
+                empty={{ title: t("noActivityScansYet"), art: "scan" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}

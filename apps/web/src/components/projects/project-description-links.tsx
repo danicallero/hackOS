@@ -49,7 +49,7 @@ export function ProjectDescriptionLinks({
           ))}
         </div>
       ) : (
-        <EmptyState art="link" inline title={t("noLinksProject")} />
+        <EmptyState art="folder" inline title={t("noLinksProject")} />
       )}
     </div>
   );

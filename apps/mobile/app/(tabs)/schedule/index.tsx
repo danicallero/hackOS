@@ -1021,7 +1021,11 @@ export default function ScheduleScreen() {
                   />
                 ) : (
                   <PaneNativeStack enabled={nativePane} rootOptions={emptyDetailOptions}>
-                    <PanePlaceholder icon="calendar" title={t("presenceChooseActivity")} />
+                    <PanePlaceholder
+                      icon="calendar"
+                      art="schedule"
+                      title={t("presenceChooseActivity")}
+                    />
                   </PaneNativeStack>
                 )}
                 {nativePane ? null : (

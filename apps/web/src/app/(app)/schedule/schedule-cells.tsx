@@ -602,7 +602,7 @@ export function EditableOwnersCell({
           )}
         </div>
         {owners.length === 0 ? (
-          <EmptyState art="people" inline title={t("noOwnersYet")} />
+          <EmptyState art="contacts" inline title={t("noOwnersYet")} />
         ) : (
           <ul className="space-y-1">
             {owners.map((owner) => (

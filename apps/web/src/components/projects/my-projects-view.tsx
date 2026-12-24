@@ -164,7 +164,7 @@ export function MyProjectsView() {
       )}
       {projects?.length === 0 && (
         <EmptyState
-          art="folder"
+          art="build"
           title={t("myProjectsEmptyTitle")}
           description={creationHold || undefined}
         />

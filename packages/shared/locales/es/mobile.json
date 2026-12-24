@@ -50,6 +50,8 @@
   "back": "Volver",
   "screenNotFoundHeader": "No encontrada",
   "screenNotFoundTitle": "Esta pantalla no existe",
+  "appCrashedTitle": "La app ha fallado",
+  "appCrashedReopen": "Abrir de nuevo",
   "goHome": "Ir a la pantalla principal",
   "retry": "Reintentar",
   "requestError": "No se pudo cargar esta información. Vuelve a intentarlo.",
