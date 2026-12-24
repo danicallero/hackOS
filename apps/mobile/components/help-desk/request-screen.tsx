@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { washSurface } from "@/components/activity-hero";
 import type { MenuAction } from "@/components/app-menu";
@@ -29,6 +29,7 @@ import { seedPeople, seedRequester } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { MarkdownText } from "./markdown-text";
 import { HelpPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
@@ -219,6 +220,7 @@ export function HelpRequestScreen() {
         end: glass
           ? toolbarInset({ icons: pillTiles.length, labelWidth: prominent ? labelWidth : 0 })
           : undefined,
+        besideBarItems: glass && prominent,
       }}
       refresh={() => result.load()}
       trailing={
@@ -498,7 +500,8 @@ function FactRow({
   value: string;
   numeric?: boolean;
 }) {
-  const stacked = value.length > 32;
+  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const stacked = accessibilityText || value.length > 32;
   return (
     <View
       accessible
@@ -542,7 +545,12 @@ function HelpHeadFade({ children }: { children: ReactNode }) {
 function HelpTitleText({ children }: { children: ReactNode }) {
   const { nameRef } = useContext(HelpScrollContext);
   return (
-    <Text accessibilityRole="header" ref={nameRef} style={{ ...type.title, color: colors.label }}>
+    <Text
+      accessibilityRole="header"
+      ref={nameRef}
+      dynamicTypeRamp="title1"
+      style={{ ...type.title, color: colors.label }}
+    >
       {children}
     </Text>
   );

@@ -133,6 +133,7 @@ export function FieldLibraryPicker({
           >
             <Text
               accessibilityRole="header"
+              dynamicTypeRamp="title1"
               style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
             >
               {heading}

@@ -36,8 +36,8 @@ const ACTIVITIES: ScannerActivity[] = [
   { id: 2, name: "Charla Grafana", category: "talk", requiresScan: true, ...base },
 ];
 
-export function setWindow(width: number, height: number) {
-  const metrics = { width, height, scale: 2, fontScale: 1 };
+export function setWindow(width: number, height: number, fontScale = 1) {
+  const metrics = { width, height, scale: 2, fontScale };
   Dimensions.set({ window: metrics, screen: metrics });
 }
 

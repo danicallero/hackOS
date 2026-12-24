@@ -46,6 +46,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { rolePillWidth } from "@/components/role-pill";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { VersionText } from "@/components/version-text";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -815,27 +816,34 @@ function MenuRow({
         }}
       >
         {icon ? <RowIcon name={icon} /> : null}
-        <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
-        <MenuView
-          actions={actions}
-          onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+        <TitleLine
+          gap={space.md}
+          style={{ flex: 1 }}
+          trailing={
+            <MenuView
+              actions={actions}
+              onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+            >
+              <View
+                {...accessibility}
+                accessibilityValue={{ text: value }}
+                style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
+              >
+                <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
+                  {value}
+                </Text>
+                <SymbolView
+                  accessible={false}
+                  name="chevron.up.chevron.down"
+                  size={14}
+                  tintColor={colors.secondaryLabel}
+                />
+              </View>
+            </MenuView>
+          }
         >
-          <View
-            {...accessibility}
-            accessibilityValue={{ text: value }}
-            style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-          >
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
-              {value}
-            </Text>
-            <SymbolView
-              accessible={false}
-              name="chevron.up.chevron.down"
-              size={14}
-              tintColor={colors.secondaryLabel}
-            />
-          </View>
-        </MenuView>
+          <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>{label}</Text>
+        </TitleLine>
       </View>
     );
   }

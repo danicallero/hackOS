@@ -19,6 +19,7 @@ import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutor
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
@@ -500,7 +501,33 @@ export default function NetworkingProfileScreen() {
                       paddingVertical: space.sm,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
+                    <TitleLine
+                      style={{ flex: 1 }}
+                      trailing={
+                        <PressableFeedback
+                          accessibilityRole="button"
+                          feedback="opacity"
+                          haptic="light"
+                          hitSlop={10}
+                          onPress={() => setPreviewing(true)}
+                          style={{
+                            justifyContent: "center",
+                            minHeight: 44,
+                            paddingHorizontal: space.xs,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              ...type.footnote,
+                              color: colors.onBackdrop,
+                              fontWeight: "600",
+                            }}
+                          >
+                            {t("networkingPreview")}
+                          </Text>
+                        </PressableFeedback>
+                      }
+                    >
                       <Text style={{ ...type.body, color: colors.onBackdrop }}>
                         {t("networkingShare")}
                       </Text>
@@ -529,25 +556,7 @@ export default function NetworkingProfileScreen() {
                           tintColor={colors.onBackdrop}
                         />
                       </PressableFeedback>
-                    </View>
-                    <PressableFeedback
-                      accessibilityRole="button"
-                      feedback="opacity"
-                      haptic="light"
-                      hitSlop={10}
-                      onPress={() => setPreviewing(true)}
-                      style={{
-                        justifyContent: "center",
-                        minHeight: 44,
-                        paddingHorizontal: space.xs,
-                      }}
-                    >
-                      <Text
-                        style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
-                      >
-                        {t("networkingPreview")}
-                      </Text>
-                    </PressableFeedback>
+                    </TitleLine>
                     <AppSwitch
                       accessibilityLabel={t("networkingShare")}
                       value={Boolean(draft.directoryVisible)}

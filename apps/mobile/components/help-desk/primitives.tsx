@@ -36,7 +36,14 @@ import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { HelpBackdrop, HelpHero, HelpInk, HelpScrollContext, type HelpTone } from "./surface";
+import {
+  HelpBackdrop,
+  HelpHero,
+  HelpInk,
+  HelpMesh,
+  HelpScrollContext,
+  type HelpTone,
+} from "./surface";
 
 type MenuIcon = ComponentProps<typeof Stack.Toolbar.MenuAction>["icon"] & string;
 
@@ -103,7 +110,7 @@ export function HelpPage({
   /** An opened item takes the help desk's wash; lists and settings keep the plain page, as Schedule. */
   tinted?: boolean;
   hero?: { tone: HelpTone };
-  floatingTitle?: { title: string; subtitle?: string; end?: number };
+  floatingTitle?: { title: string; subtitle?: string; end?: number; besideBarItems?: boolean };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
   onEndReached?: () => void;
@@ -157,10 +164,11 @@ export function HelpPage({
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
   const {
     progress,
+    scrollY,
     ref: nameRef,
     update: revealTitle,
     shown: titleShown,
-  } = useNameReveal(useBarCentreY());
+  } = useNameReveal(useBarCentreY(floatingTitle?.besideBarItems));
   const scroll = useMemo(
     () => ({
       scrolled,
@@ -204,7 +212,7 @@ export function HelpPage({
                 ? (event) => {
                     const offset = event.nativeEvent.contentOffset.y + restOffset;
                     setScrolled(offset > 8);
-                    revealTitle();
+                    revealTitle(event.nativeEvent.contentOffset.y);
                     if (onEndReached) endReached.onScroll(event);
                   }
                 : onEndReached
@@ -238,7 +246,11 @@ export function HelpPage({
             subtitle={floatingTitle.subtitle}
             progress={progress}
             end={floatingTitle.end ?? space.lg}
+            besideBarItems={floatingTitle.besideBarItems}
+            padded
+            scrollY={scrollY}
             backdrop={<HelpBackdrop tone={hero?.tone} />}
+            hero={<HelpMesh tone={hero?.tone} />}
           />
         ) : null}
         {!fixedTitle || !glass ? (

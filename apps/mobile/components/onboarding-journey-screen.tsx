@@ -507,6 +507,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
           <Text
             accessibilityRole="header"
             selectable
+            dynamicTypeRamp="largeTitle"
             style={{
               color: colors.onBackdrop,
               fontSize: type.largeTitle.fontSize,

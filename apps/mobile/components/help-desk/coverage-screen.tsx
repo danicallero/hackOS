@@ -125,6 +125,7 @@ function CoverageStat({
     >
       <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
       <Text
+        dynamicTypeRamp="title1"
         style={{
           ...type.title,
           color: colors.label,

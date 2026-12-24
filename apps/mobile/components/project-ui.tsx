@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { type ColorValue, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  type ColorValue,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
@@ -13,11 +20,12 @@ import { ProjectCover } from "@/components/project-cover";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import type { ProjectFile, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
 
 /** Heights grow with Dynamic Type. */
 export function NavRow({
@@ -44,6 +52,7 @@ export function NavRow({
   destructive?: boolean;
 }) {
   const ink = useInk();
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <PressableFeedback
       feedback="row"
@@ -72,22 +81,32 @@ export function NavRow({
         />
       ) : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ alignItems: "baseline", flexDirection: "row", gap: 12 }}>
+        <View
+          style={
+            stacked
+              ? { gap: space.hair }
+              : { alignItems: "baseline", flexDirection: "row", gap: 12 }
+          }
+        >
           {/* As Settings: the label keeps its line, a long value truncates beside it. */}
           <Text
-            numberOfLines={value ? 1 : undefined}
+            numberOfLines={value && !stacked ? 1 : undefined}
             style={[
               type.body,
               { color: destructive ? colors.destructive : ink.label },
-              value ? { flexShrink: 0 } : { flex: 1 },
+              stacked ? null : value ? { flexShrink: 0 } : { flex: 1 },
             ]}
           >
             {title}
           </Text>
           {value ? (
             <Text
-              numberOfLines={1}
-              style={[type.subhead, { color: ink.secondaryLabel, flex: 1, textAlign: "right" }]}
+              numberOfLines={stacked ? undefined : 1}
+              style={[
+                type.subhead,
+                { color: ink.secondaryLabel },
+                stacked ? null : { flex: 1, textAlign: "right" },
+              ]}
             >
               {value}
             </Text>
@@ -126,23 +145,26 @@ export function FieldRow({
   const ink = useInk();
   return (
     <View style={{ gap: 4, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 }}>
-      <View style={{ flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
+      <TitleLine
+        align="flex-start"
+        trailing={
+          required ? (
+            <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
+              {required}
+            </Text>
+          ) : null
+        }
+      >
         <Text
           style={{
             color: ink.secondaryLabel,
-            flexShrink: 1,
             fontSize: type.footnote.fontSize,
             fontWeight: "600",
           }}
         >
           {label}
         </Text>
-        {required ? (
-          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-            {required}
-          </Text>
-        ) : null}
-      </View>
+      </TitleLine>
       {children}
       {hint ? (
         <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>

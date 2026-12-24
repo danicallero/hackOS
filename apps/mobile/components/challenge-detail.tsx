@@ -101,6 +101,7 @@ export function ChallengeDetailBody({
       {showTitle ? (
         <Text
           accessibilityRole="header"
+          dynamicTypeRamp="title1"
           style={{
             color: titleColor ?? colors.label,
             fontSize: type.title.fontSize,
@@ -170,6 +171,7 @@ export function ChallengeDetailScreen() {
   const [scrolled, setScrolled] = useState(false);
   const {
     progress: titleProgress,
+    scrollY,
     ref: nameRef,
     update: revealTitle,
   } = useNameReveal(useBarCentreY());
@@ -219,7 +221,7 @@ export function ChallengeDetailScreen() {
             onScroll={(event) => {
               const offset = event.nativeEvent.contentOffset.y;
               setScrolled(offset > 8);
-              revealTitle();
+              revealTitle(offset);
             }}
             scrollEventThrottle={16}
             contentInsetAdjustmentBehavior="never"
@@ -275,6 +277,7 @@ export function ChallengeDetailScreen() {
                   accessibilityRole="header"
                   selectable
                   ref={nameRef}
+                  dynamicTypeRamp="title1"
                   style={[{ color: titleColor ?? colors.label, ...type.title }, nameFade]}
                 >
                   {challenge.title}
@@ -320,7 +323,14 @@ export function ChallengeDetailScreen() {
             title={challenge.title}
             subtitle={company?.name ?? undefined}
             end={16}
-            backdrop={<ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
+            padded
+            scrollY={scrollY}
+            backdrop={
+              <SideBleed reach="window">
+                <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />
+              </SideBleed>
+            }
+            hero={<ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
           />
         ) : null}
       </>

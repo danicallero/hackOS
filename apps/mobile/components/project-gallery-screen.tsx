@@ -440,6 +440,7 @@ export function ProjectGalleryScreen() {
                 />
                 <Text
                   accessibilityRole="header"
+                  dynamicTypeRamp="title3"
                   style={[type.title3, { color: colors.label, textAlign: "center" }]}
                 >
                   {closed ??

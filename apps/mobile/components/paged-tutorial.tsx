@@ -183,6 +183,7 @@ export function PagedTutorial({
               <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
                 <Text
                   accessibilityRole="header"
+                  dynamicTypeRamp="title2"
                   style={[type.title2, { color: colors.onBackdrop }]}
                 >
                   {step.title}

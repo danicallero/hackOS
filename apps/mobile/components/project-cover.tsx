@@ -65,6 +65,7 @@ export function ProjectCover({
         ]}
       >
         <Text
+          dynamicTypeRamp="title1"
           style={[
             type.title,
             { color: "rgba(255,255,255,0.85)", fontSize: Math.min(width, height) * 0.45 },
