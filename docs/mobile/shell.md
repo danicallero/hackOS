@@ -57,8 +57,8 @@ the wallet and folds back into it, and the QR modules spread from the center
 stage down shrinks it with the finger and, far or fast enough, closes it. Native toolbar
 buttons cannot be measured, so their position is computed
 (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
-(`components/wallet-immersive.tsx`): the close control on the left, the holder's
-role on the right, the Ticket/Badge control, a white card
+(`components/wallet-immersive.tsx`): the holder's role and the close
+control on the right, the Ticket/Badge control, a white card
 with the code, the app mark and the holder's name, the platform wallet button,
 and the holder's role opposite the close button. Android's system
 back also closes it.

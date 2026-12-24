@@ -57,7 +57,12 @@ export function RolePill({
         maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
         numberOfLines={1}
         selectable={!onPress}
-        style={{ color: foreground, fontSize: type.subhead.fontSize, fontWeight: "600" }}
+        style={{
+          color: foreground,
+          flexShrink: 1,
+          fontSize: type.subhead.fontSize,
+          fontWeight: "600",
+        }}
       >
         {label}
       </Text>

@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -47,7 +48,6 @@ const stageGlow = (centreX: number) =>
   `radial-gradient(circle at ${centreX}px 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`;
 
 export type RevealController = ReturnType<typeof useReveal>;
-export type AccountWalletController = RevealController;
 
 /**
  * H28: a native toolbar item has no view to measure, so `label` finds it and its screen passes the
@@ -286,7 +286,9 @@ export function RevealOverlay({
               <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
-                  {children(chrome.walletContentTop)}
+                  <InkContext.Provider value={dark ? BACKDROP_INK : PAGE_INK}>
+                    {children(chrome.walletContentTop)}
+                  </InkContext.Provider>
                   <AndroidStatusBarScrim color={dark ? colors.stage : colors.background} />
                 </View>
               </AdaptiveFrame>

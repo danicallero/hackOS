@@ -119,8 +119,6 @@ export function WalletImmersive({
                 <View style={{ alignItems: "center", gap: 4 }}>
                   <Text
                     selectable
-                    adjustsFontSizeToFit
-                    numberOfLines={2}
                     dynamicTypeRamp="title2"
                     style={{
                       color: colors.passInk,

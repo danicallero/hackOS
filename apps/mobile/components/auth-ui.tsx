@@ -28,6 +28,7 @@ import Reanimated, {
   FadeOut,
   FadeOutLeft,
   FadeOutRight,
+  ReduceMotion,
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
@@ -179,18 +180,17 @@ function AuthStage({
     });
   const follow = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
   const [entering, exiting] = reducedMotion
-    ? [FadeIn, FadeOut]
+    ? [
+        FadeIn.duration(320).reduceMotion(ReduceMotion.Never),
+        FadeOut.duration(320).reduceMotion(ReduceMotion.Never),
+      ]
     : from === "left"
-      ? [FadeInLeft, FadeOutLeft]
-      : [FadeInRight, FadeOutRight];
+      ? [FadeInLeft.duration(320), FadeOutLeft.duration(320)]
+      : [FadeInRight.duration(320), FadeOutRight.duration(320)];
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <GestureDetector gesture={drag}>
-        <Reanimated.View
-          entering={entering?.duration(320)}
-          exiting={exiting?.duration(220)}
-          style={{ flex: 1 }}
-        >
+        <Reanimated.View entering={entering} exiting={exiting?.duration(220)} style={{ flex: 1 }}>
           <Reanimated.View style={[{ flex: 1 }, follow]}>{children}</Reanimated.View>
         </Reanimated.View>
       </GestureDetector>
