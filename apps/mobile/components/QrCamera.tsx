@@ -340,12 +340,13 @@ function CameraPreview({
     );
   }
 
-  if (!permission || nfcSessionPending) return <View style={styles.black} />;
+  if (!permission || nfcSessionPending)
+    return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
   if (permission.status === "undetermined") {
     if (!scanningEnabled || (requestCameraOnFocus && !permissionError))
-      return <View style={styles.black} />;
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
     return (
-      <View style={styles.permissionScreen}>
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
         <FixedLayout
           contentStyle={[
             styles.permission,
@@ -368,10 +369,11 @@ function CameraPreview({
     );
   }
   if (!permission.granted) {
-    if (!scanningEnabled) return <View style={styles.black} />;
+    if (!scanningEnabled)
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
     const canAskAgain = permission.canAskAgain && Platform.OS !== "ios";
     return (
-      <View style={styles.permissionScreen}>
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
         <FixedLayout
           contentStyle={[
             styles.permission,
@@ -384,10 +386,10 @@ function CameraPreview({
             tintColor={colors.secondaryLabel}
             size={42}
           />
-          <Text selectable style={styles.permissionTitle}>
+          <Text selectable style={[styles.permissionTitle, { color: colors.label }]}>
             {t("scannerCameraAccess")}
           </Text>
-          <Text selectable style={styles.permissionBody}>
+          <Text selectable style={[styles.permissionBody, { color: colors.secondaryLabel }]}>
             {t("scannerCameraPermissionBody")}
           </Text>
           {permissionError ? (
@@ -429,7 +431,7 @@ function CameraPreview({
             : { height: next.height, width: next.width },
         );
       }}
-      style={styles.black}
+      style={[styles.black, { backgroundColor: colors.cameraGround }]}
     >
       {isFocused || closing ? (
         <CameraView
@@ -536,7 +538,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const FRAME_RADIUS = 28;
 const PERMISSION_ACTION = { minWidth: 200 } as const;
 const styles = StyleSheet.create({
-  black: { backgroundColor: colors.cameraGround, flex: 1 },
+  black: { flex: 1 },
   hint: {
     color: "white",
     fontSize: type.callout.fontSize,
@@ -557,7 +559,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     zIndex: zIndex.overlay,
   },
-  permissionScreen: { backgroundColor: colors.background, flex: 1 },
+  permissionScreen: { flex: 1 },
   permission: {
     alignItems: "center",
     gap: 14,
@@ -565,13 +567,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   permissionTitle: {
-    color: colors.label,
     fontSize: type.title2.fontSize,
     fontWeight: "700",
     textAlign: "center",
   },
   permissionBody: {
-    color: colors.secondaryLabel,
     fontSize: type.callout.fontSize,
     lineHeight: 22,
     textAlign: "center",

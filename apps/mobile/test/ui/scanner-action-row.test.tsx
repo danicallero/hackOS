@@ -38,7 +38,10 @@ jest.mock("@expo/ui/swift-ui/modifiers", () => {
     padding: modifier("padding"),
   };
 });
-jest.mock("@/components/glass-view", () => ({ GlassView: require("react-native").View }));
+jest.mock("@/components/glass-view", () => ({
+  GlassView: require("react-native").View,
+  isRealLiquidGlassAvailable: () => true,
+}));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/theme/colors", () => ({
   colors: { label: "black", primaryAction: "blue", primaryActionText: "white" },

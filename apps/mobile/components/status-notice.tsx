@@ -1,6 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
 import { useInk } from "@/components/form-ink";
@@ -9,7 +9,6 @@ import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
 import { useLocale } from "@/lib/i18n";
 import { radius, type } from "@/theme";
-import { colors } from "@/theme/colors";
 
 const FAILED_VISIBLE_MS = 3000;
 // An instant failure must still look like an attempt.
@@ -77,8 +76,6 @@ function StatusNotice({
   actionLabel: string;
   onAction?: Action;
 }) {
-  // The theme tokens are module-level: subscribe so a live light/dark switch repaints the notice.
-  useColorScheme();
   const key = `${tone}:${text}`;
   const state = useSyncExternalStore(
     subscribeAttempts,
@@ -88,9 +85,7 @@ function StatusNotice({
 
   const error = tone === "error";
   const ink = useInk();
-  const palette = ink.scheme ? ink : colors;
-  const color = error ? palette.label : palette.secondaryLabel;
-  const destructive = ink.scheme ? colors.onBackdropDestructive : colors.destructive;
+  const color = error ? ink.label : ink.secondaryLabel;
   const textStyle = [type.footnote, { color }];
   return (
     <View
@@ -99,7 +94,7 @@ function StatusNotice({
       style={{
         alignItems: "center",
         alignSelf: "stretch",
-        backgroundColor: ink.scheme ? ink.card : colors.hover,
+        backgroundColor: ink.fill,
         borderCurve: "continuous",
         borderRadius: radius.sheet,
         flexDirection: "row",
@@ -113,7 +108,7 @@ function StatusNotice({
       <SymbolView
         name={icon}
         size={14}
-        tintColor={error ? destructive : color}
+        tintColor={error ? ink.destructive : color}
         accessible={false}
       />
       <TitleLine
@@ -139,7 +134,7 @@ function StatusNotice({
               ) : null}
               {state === "failed" ? (
                 <View pointerEvents="none" style={styles.overlay}>
-                  <SymbolView name="xmark.circle.fill" size={14} tintColor={destructive} />
+                  <SymbolView name="xmark.circle.fill" size={14} tintColor={ink.destructive} />
                 </View>
               ) : null}
             </Pressable>

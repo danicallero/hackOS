@@ -11,7 +11,7 @@ import {
   multilineTextAlignment,
   padding,
 } from "@expo/ui/swift-ui/modifiers";
-import { Platform } from "react-native";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { ScannerActionButtonProps, ScannerActionRowProps } from "./scanner-action-button";
 
 type ScannerActionSize = NonNullable<ScannerActionButtonProps["size"]>;
@@ -32,7 +32,7 @@ function NativeActionButton({
   size = "large",
   testID,
 }: ScannerActionButtonProps) {
-  const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
+  const glass = isRealLiquidGlassAvailable();
   return (
     <Button
       onPress={onPress}

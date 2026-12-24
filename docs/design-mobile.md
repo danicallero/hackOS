@@ -77,8 +77,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text takes the label color beside a colored mark, or `useInk().action` and `.destructive`.
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
   `…Surface` goes in its list. Android tokens
-  resolve at read time, so never capture a `colors.*` value at module scope or in
-  a module-scope `StyleSheet.create`.
+  resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
+  a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
+  the scheme changes. The tint of a sheet comes from `sheetTint` or `activityTint`, which are
+  see-through only over Liquid Glass; ask `isRealLiquidGlassAvailable()`, never the iOS version
+  (`test/system-changes.test.ts`).
 - **Content pages (activity, person, company) are flat (H55).** No cards,
   colored tiles, placeholder icons, date blocks or timelines on them:
   - A faint wash of the page's color (category, photo or logo) behind the content.
@@ -161,6 +164,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
   luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
   category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category.
+- **What stands in for content follows the page.** Notices, `RequestFeedback`, skeletons and
+  `AppActivityIndicator` take their colors from `useInk()`: on a wash a loading card is a faint
+  card, never a white block. Their ground is `ink.fill` (`test/ui/feedback-ink.test.tsx`; a new
+  shared one goes in its list).
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
   plain or quiet action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one
   as a light pill with `onBackdropInverse` text, or `destructiveFill` when destructive: the page's
