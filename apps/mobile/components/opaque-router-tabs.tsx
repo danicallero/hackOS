@@ -4,19 +4,10 @@ import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import type { SFSymbol } from "expo-symbols";
-import { useEffect, useRef, useState } from "react";
-import {
-  Image,
-  Modal,
-  Platform,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Platform, useColorScheme, View } from "react-native";
+import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { GlassView } from "@/components/glass-view";
-import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   type RouterTabItem,
   type RouterTabRoute,
@@ -42,7 +33,6 @@ import {
   OVERFLOW_TAB_LABEL_KEY,
   OVERFLOW_TAB_ROUTE,
   type OverflowTabKey,
-  overflowMenuPlacement,
 } from "@/lib/overflow-tabs";
 import { ROUTER_TAB_BAR_VERTICAL_WIDTH, useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { useTabPresentation } from "@/lib/tab-presentation";
@@ -50,7 +40,6 @@ import { emitTabReselect } from "@/lib/tab-reselect";
 import { useTabShortcuts } from "@/lib/tab-shortcuts";
 import type { TabKey } from "@/lib/tabs";
 import { colors } from "@/theme/colors";
-import { MIN_TARGET, radius, space, type } from "@/theme/tokens";
 
 type TabLabelKey =
   | "tabAccount"
@@ -589,72 +578,41 @@ function NativeOverflowMenu({
   );
 }
 
-const ANDROID_OVERFLOW_MENU_WIDTH = 230;
-const ANDROID_OVERFLOW_MENU_Z_INDEX = 1000;
-const ANDROID_OVERFLOW_MENU_GAP = 8;
-
 function AndroidOverflowMenu({
   account,
   activeIconColor,
-  colorScheme,
   iconColor,
   overflowIds,
 }: OpaqueOverflowMenuProps) {
   const { t } = useLocale();
   const { tabBarHeight: horizontalBarHeight, vertical } = useRouterTabBarInsets();
   const tabBarHeight = vertical ? ROUTER_TAB_BAR_VERTICAL_WIDTH : horizontalBarHeight;
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const pathname = usePathname();
   const router = useRouter();
-  const triggerRef = useRef<View>(null);
-  const [anchor, setAnchor] = useState<{ bottom: number; left: number } | null>(null);
+  const { trigger, visible, anchor, open, close } = useMenuPopover();
   const focusedSection = operationsSectionFromPathname(pathname);
   const activeOverflowId =
     focusedSection !== "external" && overflowIds.includes(focusedSection) ? focusedSection : null;
-  const items = overflowIds.map((id) => ({
-    icon: OVERFLOW_TAB_ICON[id],
-    id,
-    label: t(OVERFLOW_TAB_LABEL_KEY[id]),
-    route: OVERFLOW_TAB_ROUTE[id],
-  }));
 
-  // A resize, rotation or fold moves the trigger: the open card's anchor would be stale.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
-  useEffect(() => {
-    setAnchor(null);
-  }, [windowHeight, windowWidth]);
-
-  function openMenu() {
+  function select(id: string) {
     void haptic("selection");
-    triggerRef.current?.measureInWindow((x, y, width) => {
-      setAnchor(
-        overflowMenuPlacement(
-          { x, y, width },
-          { height: windowHeight, width: windowWidth },
-          ANDROID_OVERFLOW_MENU_WIDTH,
-          ANDROID_OVERFLOW_MENU_GAP,
-        ),
-      );
-    });
-  }
-
-  function selectItem(item: (typeof items)[number]) {
-    setAnchor(null);
-    const action = resolveOperationsNavigationAction(pathname, item.route);
-    if (action === "noop") return;
-    router.replace(item.route);
+    close();
+    const route = OVERFLOW_TAB_ROUTE[id as OverflowTabKey];
+    if (resolveOperationsNavigationAction(pathname, route) === "noop") return;
+    router.replace(route);
   }
 
   return (
     <>
       <PressableFeedback
-        ref={triggerRef}
+        ref={trigger}
         accessibilityLabel={
           activeOverflowId ? t(OVERFLOW_TAB_LABEL_KEY[activeOverflowId]) : t("tabOthers")
         }
         accessibilityRole="button"
-        accessibilityState={{ expanded: anchor !== null, selected: activeOverflowId !== null }}
-        onPress={openMenu}
+        accessibilityState={{ expanded: visible, selected: activeOverflowId !== null }}
+        haptic="selection"
+        onPress={open}
         style={{
           alignItems: "center",
           borderRadius: tabBarHeight / 2,
@@ -672,124 +630,18 @@ function AndroidOverflowMenu({
           iconColor={iconColor}
         />
       </PressableFeedback>
-      {anchor ? (
-        <Modal transparent visible animationType="fade" onRequestClose={() => setAnchor(null)}>
-          <TapSurface
-            accessibilityLabel={t("close")}
-            accessibilityRole="button"
-            onPress={() => setAnchor(null)}
-            style={{ flex: 1 }}
-          >
-            <View
-              style={{
-                bottom: anchor.bottom,
-                left: anchor.left,
-                position: "absolute",
-                width: ANDROID_OVERFLOW_MENU_WIDTH,
-                zIndex: ANDROID_OVERFLOW_MENU_Z_INDEX + 1,
-              }}
-            >
-              <GlassView
-                colorScheme={colorScheme}
-                glassEffectStyle="regular"
-                style={{
-                  borderColor:
-                    colorScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
-                  borderCurve: "continuous",
-                  borderRadius: radius.control + space.hair,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  elevation: 12,
-                  overflow: "hidden",
-                  // Native drop shadows stay black in both appearances.
-                  shadowColor: colors.shadow,
-                  shadowOffset: { height: 6, width: 0 },
-                  shadowOpacity: colorScheme === "dark" ? 0.4 : 0.15,
-                  shadowRadius: 16,
-                }}
-              >
-                {items.map((item, index) => (
-                  <AndroidOverflowMenuRow
-                    key={item.id}
-                    colorScheme={colorScheme}
-                    icon={item.icon}
-                    label={item.label}
-                    last={index === items.length - 1}
-                    selected={item.id === activeOverflowId}
-                    onPress={() => selectItem(item)}
-                  />
-                ))}
-              </GlassView>
-            </View>
-          </TapSurface>
-        </Modal>
-      ) : null}
-    </>
-  );
-}
-
-function AndroidOverflowMenuRow({
-  colorScheme,
-  icon,
-  label,
-  last,
-  selected,
-  onPress,
-}: {
-  colorScheme: "dark" | "light";
-  icon: SFSymbol;
-  label: string;
-  last: boolean;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const dark = colorScheme === "dark";
-  const labelColor = dark ? "white" : "black";
-  const mutedIconColor = dark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.45)";
-
-  return (
-    <>
-      <PressableFeedback
-        feedback="row"
-        haptic="selection"
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 10,
-          minHeight: MIN_TARGET,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-        }}
-      >
-        <Text
-          selectable={false}
-          style={{
-            color: selected ? colors.interactiveText : labelColor,
-            flex: 1,
-            fontSize: type.subhead.fontSize,
-            fontWeight: selected ? "600" : "400",
-          }}
-        >
-          {label}
-        </Text>
-        <SymbolView
-          accessible={false}
-          name={icon}
-          tintColor={selected ? colors.interactiveText : mutedIconColor}
-          size={17}
-        />
-      </PressableFeedback>
-      {last ? null : (
-        <View
-          style={{
-            backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-            height: StyleSheet.hairlineWidth,
-            marginLeft: 14,
-          }}
-        />
-      )}
+      <MenuPopover
+        visible={visible}
+        anchor={anchor}
+        items={overflowIds.map((id) => ({
+          icon: OVERFLOW_TAB_ICON[id],
+          id,
+          label: t(OVERFLOW_TAB_LABEL_KEY[id]),
+          selected: id === activeOverflowId,
+        }))}
+        onSelect={select}
+        onClose={close}
+      />
     </>
   );
 }

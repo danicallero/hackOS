@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { SwitchProps } from "react-native";
 import Animated, {
   interpolateColor,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -31,11 +32,15 @@ export function IosSwitch({
 }: SwitchProps) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(value ? 1 : 0);
+  const position = useSharedValue(value ? 1 : 0);
   useEffect(() => {
+    const to = value ? 1 : 0;
+    // Under Reduce Motion the thumb jumps and only the color fades.
+    position.value = reduceMotion ? to : withSpring(to, motion.spring);
     progress.value = reduceMotion
-      ? withTiming(value ? 1 : 0, { duration: motion.duration.fast })
-      : withSpring(value ? 1 : 0, motion.spring);
-  }, [value, reduceMotion, progress]);
+      ? withTiming(to, { duration: motion.duration.fast, reduceMotion: ReduceMotion.Never })
+      : withSpring(to, motion.spring);
+  }, [value, reduceMotion, position, progress]);
 
   const off = String(colors.separator);
   const on = String(colors.success);
@@ -43,7 +48,7 @@ export function IosSwitch({
     backgroundColor: interpolateColor(progress.value, [0, 1], [off, on]),
   }));
   const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * (WIDTH - THUMB - INSET * 2) }],
+    transform: [{ translateX: position.value * (WIDTH - THUMB - INSET * 2) }],
   }));
 
   return (

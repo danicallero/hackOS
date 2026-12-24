@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, Dimensions, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, Alert, Dimensions, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -709,9 +709,9 @@ it("offers to withdraw a frozen submitted project instead of resubmitting (H20)"
 });
 
 it.each([
-  ["the main action", undefined, true],
-  ["a secondary action once it has won", [{ challengeId: 9, rank: 1 }], false],
-])("makes withdrawing a submitted project %s (H20, H60)", async (_name, winners, main) => {
+  ["is waiting for its turn", undefined],
+  ["has won", [{ challengeId: 9, rank: 1 }]],
+])("never makes withdrawing the main action of a project that %s (H20, H60)", async (_name, winners) => {
   mockApi.mockResolvedValue([]);
   await renderMobile(
     <ProjectEditor
@@ -721,7 +721,7 @@ it.each([
   );
   const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
   const surface = within(withdraw).getByTestId("tile-surface");
-  expect(StyleSheet.flatten(surface.props.style).backgroundColor === "#171717").toBe(main);
+  expect(surface).not.toHaveStyle({ backgroundColor: "#171717" });
 });
 
 const settle = (overrides: Record<string, unknown>) =>

@@ -30,7 +30,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
 | Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
-| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
+| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
@@ -205,7 +205,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   list cells, in the ink of the wash under it, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
-  swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
+  swaps the spring for a short fade and nothing shrinks, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
   with `colors.hover` and dims `opacity`/`scale` (`pointer.*` tokens); keyboard
   focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control and
@@ -216,7 +216,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
-  colors, `fontSize` or `borderRadius` literals beyond
+  or `rgba(` colors, `fontSize` or `borderRadius` literals, an `elevation`, or a `zIndex`
+  that is not a step of the ladder, beyond
   `scripts/mobile-token-baseline.json`. Migrating a file lowers its count; run
   `node scripts/check-mobile-tokens.mjs --update` to record it. Migrate a screen
   when you touch it. The font-size budget is zero (#1165); the guard checks
@@ -298,6 +299,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   keeps `headerBackVisible` iOS-only), and the drawn headers use
   `LegacyBackButton` / `AndroidDetailHeader`. Bar icon actions sit in the same
   glass circle (`GlassIconButton`), never bare.
+  A page that draws its own title takes `transparentDetailHeaderOptions`, whose
+  bar shows none.
 - **Sheets, menus, alerts, switches, spinners and pickers are drawn Apple-style
   on Android, one shared implementation each** (H55, H59). Use `SheetModal`
   (`app-sheet.tsx`: scrim, 22 pt top corners, grabber, top edge below the status

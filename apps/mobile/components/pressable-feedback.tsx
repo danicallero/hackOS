@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -103,15 +104,22 @@ export function PressableFeedback({
   const hover = useSharedValue(0);
   const pointerState = usePointerState({ disabled });
   const ring = pointerState.focusVisible ? focusRingStyle(focusRadius) : null;
+  // Reanimated skips every animation under Reduce Motion; a fade is what that setting asks for.
+  const hoverTo = (to: 0 | 1) => {
+    hover.value = withTiming(to, {
+      duration: motion.duration.fast,
+      reduceMotion: ReduceMotion.Never,
+    });
+  };
   const pointerHandlers: PointerHandlers = {
     onHoverIn: (event) => {
       pointerState.handlers.onHoverIn?.(event);
-      if (!disabled) hover.value = withTiming(1, { duration: motion.duration.fast });
+      if (!disabled) hoverTo(1);
       onHoverIn?.(event);
     },
     onHoverOut: (event) => {
       pointerState.handlers.onHoverOut?.(event);
-      hover.value = withTiming(0, { duration: motion.duration.fast });
+      hoverTo(0);
       onHoverOut?.(event);
     },
     onFocus: (event) => {
@@ -125,6 +133,7 @@ export function PressableFeedback({
   };
 
   const animated = useAnimatedStyle(() => {
+    const shrink = reduceMotion ? 0 : progress.value;
     if (feedback === "opacity") {
       return {
         opacity:
@@ -137,11 +146,11 @@ export function PressableFeedback({
         opacity:
           (1 - hover.value * (1 - pointerTokens.hoverFilledOpacity)) *
           (1 - progress.value * (1 - pressedTokens.filledOpacity)),
-        transform: [{ scale: 1 - progress.value * (1 - pressedTokens.scale) }],
+        transform: [{ scale: 1 - shrink * (1 - pressedTokens.scale) }],
       };
     }
     if (feedback === "circle") {
-      return { transform: [{ scale: 1 - progress.value * (1 - pressedTokens.circleScale) }] };
+      return { transform: [{ scale: 1 - shrink * (1 - pressedTokens.circleScale) }] };
     }
     return {};
   });
@@ -154,7 +163,7 @@ export function PressableFeedback({
 
   const animate = (to: 0 | 1) => {
     progress.value = reduceMotion
-      ? withTiming(to, { duration: motion.duration.fast })
+      ? withTiming(to, { duration: motion.duration.fast, reduceMotion: ReduceMotion.Never })
       : withSpring(to, motion.spring);
   };
 
