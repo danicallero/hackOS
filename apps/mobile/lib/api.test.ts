@@ -52,6 +52,19 @@ describe("apiFetch", () => {
     );
   });
 
+  it("reads every date as the text the API sent, and an empty answer as null (H25)", async () => {
+    mockFetch.mockResolvedValue({ data: null, error: null });
+    await apiFetch("/api/scanner/snapshot");
+
+    const { jsonParser } = mockFetch.mock.calls[0][1] as { jsonParser: (text: string) => unknown };
+    const snapshot = {
+      generatedAt: "2026-02-27T20:00:00.000Z",
+      activities: [{ startsAt: "2026-02-27T21:00:00Z" }],
+    };
+    expect(jsonParser(JSON.stringify(snapshot))).toEqual(snapshot);
+    expect(jsonParser("")).toBeNull();
+  });
+
   it("overrides the Expo plugin cookie at request time for a bound session", async () => {
     mockFetch.mockResolvedValue({ data: { ok: true }, error: null });
 

@@ -497,18 +497,6 @@ export async function applyScannerSnapshot(
       ? ++rosterGeneration
       : rosterGeneration;
   if (ownerUserId !== undefined) rosterOwnerUserId = ownerUserId;
-  // Better Fetch can revive ISO timestamps as Date instances on native
-  // clients, even though the wire schema is typed as a string. SQLite only
-  // needs the canonical text form, so normalize both runtime shapes before
-  // the NOT NULL metadata write.
-  const rawGeneratedAt: unknown = snapshot.generatedAt;
-  const generatedAt =
-    typeof rawGeneratedAt === "string"
-      ? rawGeneratedAt
-      : rawGeneratedAt instanceof Date && !Number.isNaN(rawGeneratedAt.getTime())
-        ? rawGeneratedAt.toISOString()
-        : null;
-  if (!generatedAt) throw new Error("Scanner snapshot is missing generatedAt");
   // Persist the complete encrypted snapshot through the same durable KV
   // substrate as Schedule before touching the disposable SQLite index.
   await saveRosterBackup(snapshot);
@@ -560,7 +548,7 @@ export async function applyScannerSnapshot(
       `INSERT INTO scanner_metadata (key, value)
         VALUES ('last_sync', ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      generatedAt,
+      snapshot.generatedAt,
     );
   });
   const key = await getRosterKey();

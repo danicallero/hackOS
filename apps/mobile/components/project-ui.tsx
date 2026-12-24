@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
-import { type Ink, PAGE_INK, useInk } from "@/components/form-ink";
+import { type Ink, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -165,12 +165,15 @@ export function FieldRow({
   );
 }
 
-export const WASH_INK: Ink = {
-  ...PAGE_INK,
-  secondaryLabel: colors.label,
-  card: washSurface ?? colors.surface,
-  row: washSurface ?? colors.surface,
-};
+export function WashInk({ children }: { children: ReactNode }) {
+  const scheme = useColorScheme();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the colours resolve per scheme, so the ink is rebuilt when it changes.
+  const ink = useMemo<Ink>(() => {
+    const card = washSurface ?? colors.surface;
+    return { ...PAGE_INK, secondaryLabel: colors.label, card, row: card };
+  }, [scheme]);
+  return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
+}
 
 export function firstPhotoUri(files?: ProjectFile[]) {
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
@@ -248,13 +251,20 @@ function toneTextColor(tone: StateTone) {
   }
 }
 
-export const TONE_SURFACE: Record<StateTone, { background: ColorValue; ink: ColorValue }> = {
-  neutral: { background: colors.surface, ink: colors.label },
-  success: { background: colors.successSurface, ink: colors.onSuccessSurface },
-  warning: { background: colors.warningSurface, ink: colors.onWarningSurface },
-  accent: { background: colors.accentSurface, ink: colors.onAccentSurface },
-  destructive: { background: colors.destructiveSurface, ink: colors.onDestructiveSurface },
-};
+export function toneSurface(tone: StateTone): { background: ColorValue; ink: ColorValue } {
+  switch (tone) {
+    case "success":
+      return { background: colors.successSurface, ink: colors.onSuccessSurface };
+    case "warning":
+      return { background: colors.warningSurface, ink: colors.onWarningSurface };
+    case "accent":
+      return { background: colors.accentSurface, ink: colors.onAccentSurface };
+    case "destructive":
+      return { background: colors.destructiveSurface, ink: colors.onDestructiveSurface };
+    default:
+      return { background: colors.surface, ink: colors.label };
+  }
+}
 
 export function StateMark({
   label,
@@ -270,7 +280,7 @@ export function StateMark({
   strong?: boolean;
 }) {
   if (capsule) {
-    const surface = TONE_SURFACE[tone];
+    const surface = toneSurface(tone);
     return (
       <View
         style={{
@@ -487,7 +497,7 @@ const BADGE_RING = 3;
 
 /** Labels are one short word. */
 export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) {
-  const surface = TONE_SURFACE[tone];
+  const surface = toneSurface(tone);
   return (
     <View
       style={{

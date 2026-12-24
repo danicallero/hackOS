@@ -8,6 +8,9 @@ class FakeDatabase {
   }
 
   async runAsync(sql: string, ...args: unknown[]): Promise<{ changes: number }> {
+    // The native module throws on anything else, a `Date` included.
+    const refused = args.find((arg) => arg !== null && typeof arg === "object");
+    if (refused) throw new TypeError(`SQLite cannot store ${String(refused)}`);
     mockRunStatements.push({ sql, args });
     return { changes: 1 };
   }
@@ -243,21 +246,6 @@ describe("native scanner roster generation fencing", () => {
 
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(1);
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith("hackos-scanner-queue.db");
-  });
-
-  it("stores a native Date timestamp as text in scanner metadata", async () => {
-    const generatedAt = new Date("2026-01-01T00:00:03.000Z");
-    const revivedSnapshot = {
-      ...snapshot("A"),
-      generatedAt,
-    } as unknown as ScannerSnapshot;
-
-    await applyScannerSnapshot(revivedSnapshot, 7);
-
-    const metadataInsert = mockRunStatements.find(({ sql }) =>
-      sql.includes("INSERT INTO scanner_metadata"),
-    );
-    expect(metadataInsert?.args).toEqual([generatedAt.toISOString()]);
   });
 
   it("commits scannable activities before a delayed roster encryption completes", async () => {
