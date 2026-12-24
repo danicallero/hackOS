@@ -306,7 +306,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   sheet content never adds the status-bar inset. Use `MenuView` from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
   `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
-  (including three-button ones), `AppSwitch`, `AppActivityIndicator`,
+  (with as many buttons as it needs) and `chooseAction` for a list of actions, never the system's
+  `Alert` or `ActionSheetIOS` (`test/system-alerts.test.ts`), `AppSwitch`, `AppActivityIndicator`,
   `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme

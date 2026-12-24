@@ -40,6 +40,7 @@ export function FilterMenu({
     <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <AndroidFilterMenu
         accessibilityLabel={accessibilityLabel}
+        active={active}
         items={items.map((item) => ({
           ...item,
           icon: typeof item.icon === "string" ? item.icon : undefined,

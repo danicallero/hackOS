@@ -70,7 +70,9 @@ export function SearchablePickerSheet({
   const [extent, setExtent] = useState(NO_EXTENT);
   const [viewport, setViewport] = useState(0);
   const [keyboard, setKeyboard] = useState(0);
-  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const barHeight = useContext(HeaderHeightContext) ?? 0;
+  // Android's bar is opaque, so the sheet already starts under it.
+  const covered = Platform.OS === "ios" ? barHeight : 0;
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", (event) =>
       setKeyboard(event.endCoordinates.height),
@@ -83,7 +85,7 @@ export function SearchablePickerSheet({
   }, []);
   // Scroll only as far as the results need to clear the keyboard, never past the first of them:
   // whatever of the chosen still fits stays on screen above.
-  const visible = viewport - headerHeight - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
+  const visible = viewport - covered - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
   const past = Math.min(
     extent.lead,
     Math.max(0, space.lg * 2 + extent.lead + extent.results - visible),
@@ -182,6 +184,7 @@ export function SearchablePickerSheet({
       ) : null}
       <ScrollView
         ref={scrollRef}
+        testID="picker-list"
         {...scrollProps}
         onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.height)}
         alwaysBounceVertical
@@ -197,8 +200,6 @@ export function SearchablePickerSheet({
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: 32,
-          // H55: a transparent bar does not inset the list on Android, so it covered the search.
-          ...(Platform.OS === "android" ? { paddingTop: headerHeight + 16 } : null),
           // Even a short answer must be able to scroll past what is chosen.
           minHeight: past > 0 ? viewport + past : undefined,
         }}
