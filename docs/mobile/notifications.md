@@ -4,7 +4,7 @@ Server behavior: [`notifications.md`](../notifications.md).
 
 ## Permission
 
-Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert.
+Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert. The phone's token is always read through `readExpoPushToken` (`lib/expo-push-token.ts`), which gives up after ten seconds: the system may never answer, and one registration waits for the one before it (#1965).
 
 ## Inbox
 
@@ -21,8 +21,7 @@ mark read/unread (`POST /api/me/notifications/:id/unread`). Under "unread only",
 a row that was opened or marked stays until the filter changes (H50). The sheet header
 has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
 soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
-to the gear on the right (`Stack.Toolbar` on Liquid Glass,
-`headerLeft`/`headerRight` elsewhere). Settings are not in the sheet: the
+to the gear on the right (`HeaderActions`). Settings are not in the sheet: the
 gear dismisses it and opens `others/account?highlight=notifications&highlightAt=<nonce>` (fresh per tap, so every tap replays from the top), which
 Account consumes once (shows the page at its true top — the resting offset
 under the large-title inset, so the avatar starts expanded — then after the

@@ -1,12 +1,8 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
-import { GlassIconButton } from "@/components/glass-icon-button";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
+import { HeaderActions } from "@/components/header-actions";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
-import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectBackdrop, WashInk } from "@/components/project-ui";
@@ -30,7 +26,6 @@ export function ProjectGithubScreen() {
   const readable = useParticipantLayout("form");
   const navigation = useNavigation();
   const router = useRouter();
-  const glass = isRealLiquidGlassAvailable();
   const base = `/api/me/projects/${id}/github`;
   const [repos, setRepos] = useState<GithubRepoCandidate[] | null>(null);
   const [query, setQuery] = useState("");
@@ -58,19 +53,6 @@ export function ProjectGithubScreen() {
       title: t("githubChooseRepo"),
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerLeft: nativeStackScreenOptions.headerLeft,
-      headerRight: glass
-        ? undefined
-        : () => (
-            <HeaderLeading>
-              <GlassIconButton
-                icon="xmark"
-                accessibilityLabel={t("close")}
-                prominent
-                onPress={() => router.back()}
-              />
-            </HeaderLeading>
-          ),
       ...(Platform.OS === "ios"
         ? {
             headerSearchBarOptions: sheetSearchOptions(t("githubSearchRepos"), setQuery),
@@ -107,16 +89,7 @@ export function ProjectGithubScreen() {
   );
   return (
     <>
-      {glass ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            separateBackground
-            icon="xmark"
-            accessibilityLabel={t("close")}
-            onPress={() => router.back()}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions left={[{ icon: "xmark", label: t("close"), onPress: () => router.back() }]} />
       <ProjectBackdrop />
       <WashInk>
         <ScrollView

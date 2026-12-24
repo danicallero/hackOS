@@ -1,6 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
@@ -8,6 +7,7 @@ import type { MenuAction } from "@/components/app-menu";
 import { ExpandableText } from "@/components/expandable-text";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions, type HeaderButton } from "@/components/header-actions";
 import { AndroidHeaderButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -594,43 +594,46 @@ function RequestToolbar({
   const pill = titleShown ? tiles.filter((tile) => !tile.primary || !(canClaim || canResolve)) : [];
   if (!pill.length && !canClaim && !canResolve) return null;
   return (
-    <Stack.Toolbar placement="right">
-      {pill.map((tile) => (
-        <Stack.Toolbar.Button
-          key={tile.label}
-          icon={tile.icon as ComponentProps<typeof Stack.Toolbar.Button>["icon"]}
-          accessibilityLabel={tile.label}
-          disabled={tile.disabled}
-          onPress={tile.onPress}
-        />
-      ))}
-      {pill.length && (canClaim || canResolve) ? <Stack.Toolbar.Spacer width={8} /> : null}
-      {canClaim ? (
-        <Stack.Toolbar.Menu
-          variant="prominent"
-          accessibilityLabel={t("helpClaim")}
-          disabled={busy}
-          title={t("helpClaim")}
-        >
-          <Stack.Toolbar.Label>{t("helpClaimShort")}</Stack.Toolbar.Label>
-          <Stack.Toolbar.MenuAction icon="figure.walk" onPress={() => onClaim("on_my_way")}>
-            {t("helpOnWay")}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="mappin.and.ellipse" onPress={() => onClaim("meet_at")}>
-            {t("helpMeetElsewhere")}
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      ) : canResolve ? (
-        <Stack.Toolbar.Menu
-          variant="prominent"
-          accessibilityLabel={t("helpResolve")}
-          disabled={busy}
-          title={t("helpResolve")}
-        >
-          <Stack.Toolbar.Label>{t("helpResolveShort")}</Stack.Toolbar.Label>
-          <Stack.Toolbar.MenuAction onPress={onResolve}>{t("confirm")}</Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      ) : null}
-    </Stack.Toolbar>
+    <HeaderActions
+      right={[
+        ...pill.map((tile) => ({
+          icon: tile.icon as HeaderButton["icon"],
+          label: tile.label,
+          disabled: tile.disabled,
+          onPress: tile.onPress,
+        })),
+        pill.length > 0 && (canClaim || canResolve) && "gap",
+        canClaim && {
+          icon: "hand.raised",
+          label: t("helpClaim"),
+          text: t("helpClaimShort"),
+          prominent: true,
+          disabled: busy,
+          menu: [
+            {
+              id: "on_my_way",
+              title: t("helpOnWay"),
+              icon: "figure.walk",
+              onPress: () => onClaim("on_my_way"),
+            },
+            {
+              id: "meet_at",
+              title: t("helpMeetElsewhere"),
+              icon: "mappin.and.ellipse",
+              onPress: () => onClaim("meet_at"),
+            },
+          ],
+        },
+        !canClaim &&
+          canResolve && {
+            icon: "checkmark",
+            label: t("helpResolve"),
+            text: t("helpResolveShort"),
+            prominent: true,
+            disabled: busy,
+            menu: [{ id: "confirm", title: t("confirm"), onPress: onResolve }],
+          },
+      ]}
+    />
   );
 }
