@@ -20,9 +20,9 @@ is non-interactive so it cannot steal those hit targets on older iOS. Activity
 scanning keeps queue status and statistics above the input actions; the general
 scanner's queue-sync capsule uses the same native toolbar as the activity scanner, with a separate circular filter and an 8-point gap. Both screens reserve the same header height above the statistics. Scanner and activity
 people-directory actions use the same person-with-magnifier symbol. On iOS
-26+, People Finder keeps the native large-title contract: its title starts
-left-aligned, collapses to the centered compact title while scrolling, and uses
-UIKit's automatic list inset with a transparent header so the title is not
+26+, People Finder draws its large title in the list and hands it over to the
+shared [bar title](./ui.md#detail-bar-titles) with the role group and count under it,
+and uses UIKit's automatic list inset with a transparent header so the title is not
 painted over by a separate opaque layer. On older iOS and Android it uses the
 shared fallback header with a custom back button, filter menu, and search
 transition. Because `react-native-screens` can attach an
