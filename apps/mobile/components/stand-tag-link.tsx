@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Text, View } from "react-native";
+import { AppState, Modal, Platform, StyleSheet, Text, View } from "react-native";
 import { ActionButton } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
@@ -209,7 +209,7 @@ export function StandLogo({ stand, size }: { stand: StandSummary; size: number }
         borderColor: colors.separator,
         borderCurve: "continuous",
         borderRadius: size / 2,
-        borderWidth: 0.5,
+        borderWidth: StyleSheet.hairlineWidth,
         height: size,
         justifyContent: "center",
         overflow: "hidden",

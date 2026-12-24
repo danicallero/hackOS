@@ -143,7 +143,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
   `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
   `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
-  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. Any other line is
+  `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
@@ -178,7 +179,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
   title, inside `ActionTiles`: 68 pt, its icon over its label, one line that wraps at accessibility
   sizes. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
-  group is the `title` of `Section`, never a text of its own. `ExpandableText` clamps a long text
+  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows, never a text of its own. `ExpandableText` clamps a long text
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,

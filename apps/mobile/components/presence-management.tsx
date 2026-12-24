@@ -22,6 +22,7 @@ import {
   ActionButton,
   EmptyState,
   FloatingGlassButton,
+  GroupTitle,
   InfoRow,
   Section,
   Separator,
@@ -981,20 +982,8 @@ function SignalEditor({
           </View>
 
           {isLockedToActivity ? null : (
-            <View>
-              <Text
-                selectable
-                accessibilityRole="header"
-                style={{
-                  ...type.footnote,
-                  color: colors.secondaryLabel,
-
-                  fontWeight: "600",
-                  paddingHorizontal: 16,
-                }}
-              >
-                {t("personMovement")}
-              </Text>
+            <View style={{ gap: space.sm }}>
+              <GroupTitle title={t("personMovement")} />
               <SegmentedControl
                 label={t("personMovement")}
                 values={kinds.map((kind) => kindLabels[kind])}

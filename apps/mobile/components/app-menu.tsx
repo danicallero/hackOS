@@ -25,7 +25,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { Modal, Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import {
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
@@ -257,7 +265,7 @@ export function MenuPopover({
                 <View
                   style={{
                     backgroundColor: first.groupStart ? colors.hover : colors.separator,
-                    height: first.groupStart ? space.sm : 0.5,
+                    height: first.groupStart ? space.sm : StyleSheet.hairlineWidth,
                     marginLeft: first.groupStart ? 0 : structured ? labelInset : space.lg,
                   }}
                 />

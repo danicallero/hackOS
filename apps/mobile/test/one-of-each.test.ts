@@ -95,3 +95,57 @@ it("a search inside a page is SearchField (H55)", () => {
     "components/search-field.tsx": 1,
   });
 });
+
+const RULE_SIZE = /^(height|width|border(Top|Bottom|Left|Right|Start|End)?Width)$/;
+
+/** Half a point is 1.5 pixels at 3x: between two rows it came out as two pixels, one or none. */
+function halfPointRules(tree: ts.SourceFile) {
+  let total = 0;
+  const isHalf = (node: ts.Expression): boolean =>
+    ts.isConditionalExpression(node)
+      ? isHalf(node.whenTrue) || isHalf(node.whenFalse)
+      : ts.isNumericLiteral(node) && Number(node.text) === 0.5;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      RULE_SIZE.test(node.name.getText()) &&
+      isHalf(node.initializer)
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("every line between rows is a whole pixel (H55)", () => {
+  expect(countIn(["app", "components"], halfPointRules)).toEqual({});
+});
+
+/** A muted heading is the name of a group, and `GroupTitle` draws all of them. */
+function mutedHeadings(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText() === "Text" &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /color: \w+\.secondaryLabel/.test(node.getText())
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the heading over a group is only written once (H55)", () => {
+  expect(countIn(["app", "components"], mutedHeadings)).toEqual({
+    // The day over the schedule, and a menu's own sections.
+    "app/(tabs)/schedule/index.tsx": 1,
+    "components/app-menu.tsx": 1,
+    "components/native-ui.tsx": 1,
+  });
+});

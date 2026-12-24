@@ -65,6 +65,41 @@ import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
 
+/** The name over a group. `trailing` is the control that acts on that group. */
+export function GroupTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
+  const ink = useInk();
+  const heading = (
+    <Text
+      selectable
+      accessibilityRole="header"
+      style={{
+        ...type.headline,
+        color: ink.secondaryLabel,
+        flexShrink: 1,
+        paddingHorizontal: trailing ? 0 : space.lg,
+      }}
+    >
+      {title}
+    </Text>
+  );
+  if (!trailing) return heading;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        justifyContent: "space-between",
+        minHeight: MIN_TARGET,
+        paddingLeft: space.lg,
+      }}
+    >
+      {heading}
+      {trailing}
+    </View>
+  );
+}
+
 export function Section({
   title,
   footer,
@@ -77,19 +112,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
+      {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,
@@ -157,7 +180,7 @@ export function Separator({
     <View
       style={{
         backgroundColor: ink.separator,
-        height: 0.5,
+        height: StyleSheet.hairlineWidth,
         marginLeft: inset,
         marginRight: trailingInset,
       }}
