@@ -1,5 +1,13 @@
-import { type ReactNode, useState } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { type ReactNode, type Ref, useState } from "react";
+import {
+  type ColorValue,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  StyleSheet,
+  type View,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -7,6 +15,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import {
   colors,
@@ -16,10 +25,16 @@ import {
   radius,
 } from "@/theme";
 
+/**
+ * A tap on something that is not a control: the scrim behind a sheet, a full-screen moment, the empty
+ * part of a field that focuses it. It shows nothing on purpose; a control is `PressableFeedback`.
+ */
+export const TapSurface = Pressable;
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** One vocabulary on iOS and Android; Android deliberately gets no Material ripple. */
-export type PressFeedback = "row" | "opacity" | "scale" | "none";
+export type PressFeedback = "row" | "opacity" | "scale" | "circle" | "none";
 
 type PointerHandlers = Pick<PressableProps, "onHoverIn" | "onHoverOut" | "onFocus" | "onBlur">;
 
@@ -55,7 +70,11 @@ export function focusRingStyle(focusRadius: number = radius.control): ViewStyle 
 export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> & {
   feedback?: PressFeedback;
   haptic?: HapticIntent;
+  /** Radius of the focus ring and of the row highlight. */
   focusRadius?: number;
+  ref?: Ref<View>;
+  /** `circle` only: the color of what is drawn on it, so the highlight shows on any surface. */
+  pressTint?: ColorValue;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 };
@@ -66,6 +85,7 @@ export function PressableFeedback({
   focusRadius = radius.control,
   focusable = true,
   disabled,
+  pressTint = colors.label,
   style,
   onPress,
   onPressIn,
@@ -78,6 +98,7 @@ export function PressableFeedback({
   ...rest
 }: PressableFeedbackProps) {
   const reduceMotion = useReducedMotion();
+  const ink = useInk();
   const progress = useSharedValue(0);
   const hover = useSharedValue(0);
   const pointerState = usePointerState({ disabled });
@@ -119,8 +140,17 @@ export function PressableFeedback({
         transform: [{ scale: 1 - progress.value * (1 - pressedTokens.scale) }],
       };
     }
+    if (feedback === "circle") {
+      return { transform: [{ scale: 1 - progress.value * (1 - pressedTokens.circleScale) }] };
+    }
     return {};
   });
+  const highlight = useAnimatedStyle(() => ({
+    opacity: Math.max(
+      hover.value * pointerTokens.circleHighlight,
+      progress.value * pressedTokens.circleHighlight,
+    ),
+  }));
 
   const animate = (to: 0 | 1) => {
     progress.value = reduceMotion
@@ -129,6 +159,9 @@ export function PressableFeedback({
   };
 
   const accessibilityState = { disabled: !!disabled, ...rest.accessibilityState };
+  // A control at work keeps its full color: faded, it would read as unavailable.
+  // Glass disappears under a faded parent, so a circle fades its symbol instead.
+  const dimmed = disabled && !accessibilityState.busy && feedback !== "circle";
 
   if (feedback === "row" || feedback === "none") {
     return (
@@ -149,15 +182,15 @@ export function PressableFeedback({
         onPressOut={onPressOut}
         style={({ pressed }) => [
           ring,
-          disabled ? { opacity: pressedTokens.disabledOpacity } : null,
+          dimmed ? { opacity: pressedTokens.disabledOpacity } : null,
           style,
           // Highlight wins over a caller background so surface rows still react; translucent, to keep a wash
           // visible.
           feedback === "row" && (pressed || (pointerState.hovered && !pressed))
             ? {
-                backgroundColor: colors.hover,
+                backgroundColor: ink.fill,
                 borderCurve: "continuous",
-                borderRadius: radius.control,
+                borderRadius: focusRadius,
               }
             : null,
         ]}
@@ -187,9 +220,20 @@ export function PressableFeedback({
         animate(0);
         onPressOut?.(event);
       }}
-      style={[style, ring, disabled ? { opacity: pressedTokens.disabledOpacity } : animated]}
+      style={[style, ring, dimmed ? { opacity: pressedTokens.disabledOpacity } : animated]}
     >
       {children}
+      {feedback === "circle" ? (
+        <Animated.View
+          pointerEvents="none"
+          testID="press-highlight"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: pressTint, borderRadius: radius.full },
+            highlight,
+          ]}
+        />
+      ) : null}
     </AnimatedPressable>
   );
 }

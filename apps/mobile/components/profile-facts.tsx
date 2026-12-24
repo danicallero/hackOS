@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { type ColorValue, Linking, Text, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { useInk } from "@/components/form-ink";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { Section, Separator } from "@/components/native-ui";
 import {
   PageRow,
@@ -16,7 +16,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const TARGET = 44;
 const CHIP_LIMIT = 4;
@@ -128,22 +128,15 @@ export function BareAction({
   children: ReactNode;
 }) {
   return (
-    <PressableFeedback
+    <IconButton
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
+      accessibilityState={{ selected }}
+      busy={busy}
       onPress={onPress}
-      style={{
-        alignItems: "center",
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
     >
-      {busy ? <AppActivityIndicator color={colors.secondaryLabel} /> : children}
-    </PressableFeedback>
+      {children}
+    </IconButton>
   );
 }
 
@@ -163,24 +156,16 @@ export function RoundAction({
   children: ReactNode;
 }) {
   return (
-    <PressableFeedback
+    <GlassIconButton
+      flat
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
+      accessibilityState={{ selected }}
+      busy={busy}
       onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
     >
-      {busy ? <AppActivityIndicator color={colors.accent} /> : children}
-    </PressableFeedback>
+      {children}
+    </GlassIconButton>
   );
 }
 

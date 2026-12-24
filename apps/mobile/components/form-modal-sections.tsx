@@ -7,7 +7,7 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { FormCard } from "@/components/form-card";
-import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
+import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
@@ -121,20 +121,19 @@ export function FormModalShell({
           </Stack.Toolbar>
         </>
       ) : (
-        <>
-          <CloseButton ink={ink} onClose={onClose} top={sheetTop} />
+        <InkContext.Provider value={ink}>
+          <CloseButton onClose={onClose} top={sheetTop} />
           <FloatingGlassButton
             top={sheetTop}
             side="right"
             icon="checkmark"
-            colorScheme={ink.scheme}
-            tintColor={colors.accent}
+            prominent
             accessibilityLabel={t("save")}
             accessibilityState={{ busy: pending }}
             disabled={pending || saveDisabled || Boolean(placeholder)}
             onPress={onSave}
           />
-        </>
+        </InkContext.Provider>
       )}
       {notice?.(sheetTop + 44 + 12)}
       <ErrorToastHost top={sheetTop + 44 + 12} />
@@ -182,7 +181,7 @@ export function FormModalShell({
   );
 }
 
-function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top: number }) {
+function CloseButton({ onClose, top }: { onClose: () => void; top: number }) {
   const { t } = useLocale();
   const dismiss = useSheetDismiss();
   return (
@@ -190,8 +189,6 @@ function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top
       top={top}
       side="left"
       icon="xmark"
-      colorScheme={ink.scheme}
-      tintColor={ink.label}
       accessibilityLabel={t("cancel")}
       onPress={dismiss ?? onClose}
     />

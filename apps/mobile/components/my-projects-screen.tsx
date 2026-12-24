@@ -7,12 +7,12 @@ import { ScrollView, Text, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { QueueReveal } from "@/components/my-queue-screen";
-import { EmptyState, LegacyHeaderIconButton, LegacyScreenHeader } from "@/components/native-ui";
+import { EmptyState, LegacyScreenHeader } from "@/components/native-ui";
 import { NewProjectModal } from "@/components/new-project-screen";
 import { PageRow, RowList } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   PROJECT_TILE,
   ProjectRow,
@@ -22,7 +22,7 @@ import {
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useReveal } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import type { SymbolViewProps } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -48,7 +48,7 @@ import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, space } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
@@ -188,12 +188,24 @@ export function MyProjectsScreen() {
         ? undefined
         : () => (
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <CircleButton icon="photo.on.rectangle" label={t("gallery")} onPress={openGallery} />
+              <GlassIconButton
+                icon="photo.on.rectangle"
+                accessibilityLabel={t("gallery")}
+                onPress={openGallery}
+              />
               <View ref={queueReveal.anchor} collapsable={false}>
-                <CircleButton icon="list.number" label={t("projectQueue")} onPress={openQueue} />
+                <GlassIconButton
+                  icon="list.number"
+                  accessibilityLabel={t("projectQueue")}
+                  onPress={openQueue}
+                />
               </View>
               {canCreate ? (
-                <CircleButton icon="plus" label={t("createProject")} onPress={openNew} />
+                <GlassIconButton
+                  icon="plus"
+                  accessibilityLabel={t("createProject")}
+                  onPress={openNew}
+                />
               ) : null}
             </View>
           ),
@@ -258,45 +270,24 @@ export function MyProjectsScreen() {
         <LegacyScreenHeader
           actions={
             <>
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{ borderRadius: radius.full, height: 44, width: 44 }}
-              >
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t("gallery")}
-                  icon="photo.on.rectangle"
-                  onPress={openGallery}
-                />
-              </GlassView>
+              <GlassIconButton
+                accessibilityLabel={t("gallery")}
+                icon="photo.on.rectangle"
+                onPress={openGallery}
+              />
               <View ref={queueReveal.anchor} collapsable={false}>
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    accessibilityLabel={t("projectQueue")}
-                    icon="list.number"
-                    onPress={openQueue}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  accessibilityLabel={t("projectQueue")}
+                  icon="list.number"
+                  onPress={openQueue}
+                />
               </View>
               {canCreate ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    accessibilityLabel={t("createProject")}
-                    icon="plus"
-                    onPress={openNew}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  accessibilityLabel={t("createProject")}
+                  icon="plus"
+                  onPress={openNew}
+                />
               ) : null}
             </>
           }
@@ -418,34 +409,5 @@ export function MyProjectsScreen() {
         toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
       />
     </View>
-  );
-}
-
-function CircleButton({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: 44,
-        justifyContent: "center",
-        width: 44,
-      }}
-    >
-      <SymbolView name={icon} tintColor={colors.accent} size={19} weight="semibold" />
-    </PressableFeedback>
   );
 }

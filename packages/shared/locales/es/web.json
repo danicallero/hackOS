@@ -7791,6 +7791,7 @@
   "dsPropVersionHistoryWarning": "Texto bajo el título del panel, para una consecuencia que afecta a todas las versiones.",
   "dsPropVersionHistoryMore": "Añade un control que carga versiones anteriores.",
   "dsPropDateTimeInputClear": "Ofrece vaciar el campo; desactívalo cuando la fecha sea obligatoria.",
+  "dsPropDateTimeInputInitialDay": "Día en cuyo mes se abre el calendario mientras no hay valor; por defecto, hoy.",
   "dsPropDateTimeInputSuggested": "Día que se muestra mientras no hay valor; solo se guarda cuando se elige algo.",
   "dsPropDateTimeInputDisabled": "Bloquea la fecha, la hora y la casilla.",
   "dsPropPageHeaderLevel": "Usa 2 solo para una cabecera anidada bajo el h1 de la página.",

@@ -3,13 +3,13 @@ import { useIsFocused } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
-  Pressable,
   type ScrollView,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { FixedLayout } from "@/components/fixed-layout";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   ScannerActionButton,
   ScannerActionRow,
@@ -182,7 +182,7 @@ export function NfcScannerSurface({
               }}
             >
               {!compactUnavailable && reader.symbolSize > 0 ? (
-                <Pressable
+                <PressableFeedback
                   accessible={Boolean(onNfc)}
                   accessibilityRole={onNfc ? "button" : undefined}
                   accessibilityLabel={onNfc ? nfcLabel : undefined}
@@ -190,7 +190,7 @@ export function NfcScannerSurface({
                   testID="scanner-nfc-toggle"
                   disabled={!onNfc || !scanningEnabled}
                   onPress={startCapture(onNfc)}
-                  style={({ pressed }) => ({ padding: 12, opacity: pressed ? 0.6 : 1 })}
+                  style={{ padding: 12 }}
                 >
                   <SymbolView
                     accessible={false}
@@ -199,7 +199,7 @@ export function NfcScannerSurface({
                     size={reader.symbolSize}
                     weight="regular"
                   />
-                </Pressable>
+                </PressableFeedback>
               ) : null}
               {compactUnavailable || reader.showCaption ? (
                 <Text

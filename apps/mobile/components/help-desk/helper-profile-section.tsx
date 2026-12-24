@@ -372,7 +372,7 @@ export function HelperProfileSection({
             top={16}
             side="right"
             icon="checkmark"
-            tintColor={colors.accent}
+            prominent
             accessibilityLabel={t("save")}
             accessibilityState={{ busy }}
             disabled={busy}

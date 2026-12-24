@@ -1222,21 +1222,19 @@ function PhoneAlerts({
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Section title={t("onboardingPhoneAlerts")}>
-        {PHONE_CATEGORIES.map((category, position) => (
-          <View key={category}>
-            {position > 0 ? <Separator /> : null}
-            <ToggleRow
-              label={categoryTitle(category, t)}
-              value={preferences.enabledFor(category, "push")}
-              busy={preferences.savingKey === `${category}:push`}
-              onChange={(on) => void preferences.toggle(category, "push", on)}
-            />
-          </View>
-        ))}
-      </Section>
-    </>
+    <Section title={t("onboardingPhoneAlerts")}>
+      {PHONE_CATEGORIES.map((category, position) => (
+        <View key={category}>
+          {position > 0 ? <Separator /> : null}
+          <ToggleRow
+            label={categoryTitle(category, t)}
+            value={preferences.enabledFor(category, "push")}
+            busy={preferences.savingKey === `${category}:push`}
+            onChange={(on) => void preferences.toggle(category, "push", on)}
+          />
+        </View>
+      ))}
+    </Section>
   );
 }
 

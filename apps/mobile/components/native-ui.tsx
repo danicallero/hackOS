@@ -1,10 +1,17 @@
 import Stack from "expo-router/stack";
-import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type ColorValue,
   type LayoutChangeEvent,
   Platform,
-  Pressable,
+  type StyleProp,
   StyleSheet,
   Switch,
   type SwitchProps,
@@ -28,7 +35,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { EmptyArt } from "@/components/empty-art";
-import { useInk } from "@/components/form-ink";
+import { type Ink, useInk } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import {
   GlassView,
   type GlassViewProps,
@@ -39,7 +47,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
-import { type HapticIntent, haptic } from "@/lib/haptics";
+import type { HapticIntent } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -507,94 +515,99 @@ export function StatusPill({
   );
 }
 
+export const ACTION_HEIGHT = 50;
+
+type ActionVariant = "plain" | "quiet" | "filled";
+
+function actionColors(ink: Ink, variant: ActionVariant, destructive: boolean) {
+  const onWash = Boolean(ink.scheme);
+  if (variant === "filled") {
+    if (onWash) {
+      return {
+        fill: colors.onBackdrop,
+        foreground: destructive ? colors.destructiveFill : colors.onBackdropInverse,
+      };
+    }
+    return destructive
+      ? { fill: colors.destructiveFill, foreground: colors.onBadge }
+      : { fill: colors.primaryAction, foreground: colors.primaryActionText };
+  }
+  if (variant === "quiet") {
+    return {
+      fill: onWash ? colors.onBackdropCard : colors.quietAction,
+      foreground: destructive ? ink.destructive : ink.label,
+    };
+  }
+  return { fill: undefined, foreground: destructive ? ink.destructive : ink.action };
+}
+
+/**
+ * Every text button. One `filled` per page; what sits beside it is `quiet`, and an action inside a
+ * card or under the main one is `plain`. `glass` is for a button that floats over content.
+ */
 export function ActionButton({
   label,
+  accessibilityLabel = label,
+  accessibilityState,
   onPress,
   disabled = false,
   busy = false,
   destructive = false,
   variant = "plain",
+  size = "regular",
+  glass = false,
   icon,
   haptic: hapticIntent = "light",
   style,
   testID,
 }: {
   label: string;
-  onPress: () => void;
+  accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean; expanded?: boolean };
+  onPress?: () => void;
   disabled?: boolean;
   busy?: boolean;
   destructive?: boolean;
-  variant?: "plain" | "filled" | "outlined";
+  variant?: ActionVariant;
+  /** `compact` sits in a row or a bar. */
+  size?: "regular" | "compact";
+  glass?: boolean;
   icon?: SymbolViewProps["name"];
   haptic?: HapticIntent | false;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const isDisabled = disabled || busy;
-  const filledDestructive = variant === "filled" && destructive;
-  const disabledFilledDestructive = filledDestructive && disabled && !busy;
-  // On a category wash the page's blue and red sink into the colour: the backdrop's own light
-  // tones keep the action legible, as `AuthButton` does there.
-  const onWash = Boolean(useInk().scheme);
-  const foreground = onWash
-    ? variant === "filled"
-      ? disabledFilledDestructive
-        ? colors.onBackdropTertiary
-        : colors.onBackdropInverse
-      : destructive
-        ? colors.onBackdropDestructive
-        : colors.onBackdrop
-    : filledDestructive
-      ? disabledFilledDestructive
-        ? colors.tertiaryLabel
-        : colors.destructive
-      : variant === "filled"
-        ? colors.primaryActionText
-        : destructive
-          ? colors.destructive
-          : colors.accent;
-  const filledBackground =
-    variant === "filled"
-      ? onWash
-        ? disabledFilledDestructive
-          ? colors.onBackdropTrack
-          : destructive
-            ? colors.onBackdropDestructive
-            : colors.onBackdrop
-        : destructive
-          ? disabledFilledDestructive
-            ? colors.elevatedSurface
-            : colors.surface
-          : colors.primaryAction
-      : undefined;
-  return (
+  const ink = useInk();
+  const unavailable = disabled && !busy;
+  const { fill, foreground: activeForeground } = actionColors(ink, variant, destructive);
+  // Without its tint the glass is pale, where the filled label would not show.
+  const foreground = glass && unavailable ? ink.label : activeForeground;
+  const button = (
     <PressableFeedback
       testID={testID}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ busy }}
-      disabled={isDisabled}
-      feedback={variant === "plain" ? "opacity" : "scale"}
+      accessibilityState={{ ...accessibilityState, busy }}
+      disabled={disabled || busy}
+      feedback={variant === "plain" || glass ? "opacity" : "scale"}
+      focusRadius={radius.full}
       haptic={hapticIntent === false ? undefined : hapticIntent}
       onPress={onPress}
       style={[
         {
           alignItems: "center",
-          backgroundColor: filledBackground,
-          borderColor:
-            variant === "outlined" || (filledDestructive && !onWash) ? colors.separator : undefined,
+          backgroundColor: glass ? undefined : fill,
           borderCurve: "continuous",
-          borderRadius: variant === "plain" ? 0 : radius.full,
-          borderWidth: variant === "outlined" || (filledDestructive && !onWash) ? 1 : 0,
+          borderRadius: radius.full,
           flexDirection: "row",
+          flexGrow: glass ? 1 : undefined,
           gap: space.sm,
           justifyContent: "center",
-          minHeight: 50,
-          opacity: busy ? 0.75 : undefined,
-          paddingHorizontal: space.lg,
+          minHeight: size === "compact" ? MIN_TARGET : ACTION_HEIGHT,
+          paddingHorizontal: size === "compact" ? space.lg : space.xl,
           paddingVertical: space.sm,
         },
-        style,
+        glass ? null : style,
       ]}
     >
       {busy ? (
@@ -602,8 +615,27 @@ export function ActionButton({
       ) : icon ? (
         <SymbolView name={icon} tintColor={foreground} size={18} accessible={false} />
       ) : null}
-      <Text style={[type.callout, { color: foreground, fontWeight: "600" }]}>{label}</Text>
+      <Text
+        style={[
+          size === "compact" ? type.callout : type.headline,
+          { color: foreground, flexShrink: 1, fontWeight: "600", textAlign: "center" },
+        ]}
+      >
+        {label}
+      </Text>
     </PressableFeedback>
+  );
+  if (!glass) return button;
+  return (
+    <GlassView
+      colorScheme={ink.scheme ?? "auto"}
+      glassEffectStyle="regular"
+      isInteractive={!disabled && !busy}
+      tintColor={variant === "filled" && !unavailable ? fill : undefined}
+      style={[{ borderCurve: "continuous", borderRadius: radius.full }, style]}
+    >
+      {button}
+    </GlassView>
   );
 }
 
@@ -702,18 +734,17 @@ export function LegacyScreenHeader({
                 />
               </View>
             </GlassView>
-            <Pressable
+            <PressableFeedback
               accessibilityLabel={cancelLabel}
               accessibilityRole="button"
               onPress={onCloseSearch}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
               <Text
                 style={{ color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" }}
               >
                 {cancelLabel}
               </Text>
-            </Pressable>
+            </PressableFeedback>
           </View>
         ) : (
           <View
@@ -750,18 +781,11 @@ export function LegacyScreenHeader({
             <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
               {actions}
               {searchEnabled && showSearchButton ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    icon="magnifyingglass"
-                    accessibilityLabel={searchLabel}
-                    onPress={onOpenSearch}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  icon="magnifyingglass"
+                  accessibilityLabel={searchLabel}
+                  onPress={onOpenSearch}
+                />
               ) : null}
             </View>
             {inlineTitle ? (
@@ -808,85 +832,9 @@ export function LegacyScreenHeader({
   );
 }
 
-export function LegacyHeaderIconButton({
-  icon,
-  accessibilityLabel,
-  accessibilityState,
-  tintColor,
-  onPress,
-  iconSize = 19,
-  weight = "semibold",
-  width = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  accessibilityLabel: string;
-  accessibilityState?: { expanded?: boolean; selected?: boolean };
-  tintColor?: ColorValue;
-  onPress: () => void;
-  iconSize?: number;
-  weight?: SymbolViewProps["weight"];
-  width?: number;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      onPress={() => {
-        void haptic("light");
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        cursor: "pointer",
-        borderRadius: radius.full,
-        height: 44,
-        justifyContent: "center",
-        opacity: pressed ? 0.6 : 1,
-        width,
-      })}
-    >
-      <SymbolView
-        accessible={false}
-        name={icon}
-        tintColor={tintColor ?? colors.label}
-        size={iconSize}
-        weight={weight}
-      />
-    </Pressable>
-  );
-}
-
-/** H55 */
-export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconButton>[0]) {
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton {...props} />
-    </GlassView>
-  );
-}
-
 export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton
-        accessibilityLabel={t("back")}
-        icon="chevron.left"
-        onPress={onPress}
-      />
-    </GlassView>
-  );
+  return <GlassIconButton accessibilityLabel={t("back")} icon="chevron.left" onPress={onPress} />;
 }
 
 /**
@@ -1049,67 +997,25 @@ export function AdaptiveToolbarButton({
   );
 }
 
+/** Placed in a corner of a sheet or a viewer, concentric with it. */
 export function FloatingGlassButton({
   top,
   side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: SymbolViewProps["name"];
-  tintColor?: SymbolViewProps["tintColor"];
-  /**
-   * Camera surfaces pass "dark" so the opaque fallback (Android, iOS <26) isn't a white pill over
-   * the viewfinder.
-   */
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
+  ...button
+}: ComponentProps<typeof GlassIconButton> & { top: number; side?: "left" | "right" }) {
   const inset = useSideInsets();
   return (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
+    <GlassIconButton
+      {...button}
       style={{
-        borderRadius: radius.full,
-        height: 44,
         position: "absolute",
         top,
-        width: 44,
         zIndex: zIndex.viewerControl,
         ...(side === "left"
           ? { left: CONTROL_INSET + inset.left }
           : { right: CONTROL_INSET + inset.right }),
       }}
-    >
-      <Pressable
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={accessibilityState}
-        disabled={disabled}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flex: 1,
-          justifyContent: "center",
-          cursor: disabled ? "auto" : "pointer",
-          borderRadius: radius.full,
-          opacity: disabled ? 0.4 : 1,
-        }}
-      >
-        <SymbolView name={icon} tintColor={tintColor ?? colors.label} size={19} weight="semibold" />
-      </Pressable>
-    </GlassView>
+    />
   );
 }
 
@@ -1313,33 +1219,15 @@ export function AndroidHeaderButton({
   return (
     <>
       <View ref={trigger} collapsable={false}>
-        <PressableFeedback
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled, expanded: menu ? visible : undefined }}
-          disabled={disabled || busy}
+        <ActionButton
+          variant="filled"
+          size="compact"
+          label={label}
+          accessibilityState={{ expanded: menu ? visible : undefined }}
+          busy={busy}
+          disabled={disabled}
           onPress={menu ? open : onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.primaryAction,
-            borderRadius: radius.full,
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: disabled ? 0.45 : 1,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {busy ? (
-            <AppActivityIndicator color={colors.primaryActionText} />
-          ) : (
-            <Text
-              numberOfLines={1}
-              style={{ ...type.callout, color: colors.primaryActionText, fontWeight: "600" }}
-            >
-              {label}
-            </Text>
-          )}
-        </PressableFeedback>
+        />
       </View>
       {menu ? (
         <MenuPopover

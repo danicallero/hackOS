@@ -15,10 +15,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
@@ -302,11 +301,11 @@ export function RevealOverlay({
             testID={`${testID}-close-frame`}
             style={[{ left: closeLeft, position: "absolute", top: closeTop }, chromeStyle]}
           >
-            <WalletCircle
+            <GlassIconButton
               testID={`${testID}-close`}
-              symbol="xmark"
-              label={closeLabel}
-              dark={dark}
+              icon="xmark"
+              accessibilityLabel={closeLabel}
+              colorScheme={dark ? "dark" : undefined}
               onPress={close}
             />
           </Animated.View>
@@ -358,58 +357,6 @@ export function RevealOverlay({
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-export function WalletCircle({
-  dark = false,
-  expanded,
-  label,
-  onPress,
-  symbol,
-  symbolSize = 19,
-  testID,
-}: {
-  dark?: boolean;
-  expanded?: boolean;
-  label: string;
-  onPress: () => void;
-  symbol: SymbolViewProps["name"];
-  symbolSize?: number;
-  testID: string;
-}) {
-  const round = { borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2 };
-  return (
-    <GlassView
-      colorScheme={dark ? "dark" : "auto"}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ ...round, height: ACCOUNT_WALLET_BUTTON_SIZE, width: ACCOUNT_WALLET_BUTTON_SIZE }}
-    >
-      <PressableFeedback
-        feedback="opacity"
-        testID={testID}
-        accessibilityLabel={label}
-        accessibilityRole="button"
-        accessibilityState={expanded === undefined ? undefined : { expanded }}
-        onPress={onPress}
-        style={{
-          ...round,
-          alignItems: "center",
-          cursor: "pointer",
-          flex: 1,
-          justifyContent: "center",
-        }}
-      >
-        <SymbolView
-          accessible={false}
-          name={symbol}
-          size={symbolSize}
-          tintColor={dark ? colors.onStage : colors.label}
-          weight="semibold"
-        />
-      </PressableFeedback>
-    </GlassView>
   );
 }
 
