@@ -364,9 +364,9 @@ value does not fit beside it.
 
 A name never shares its line with something that keeps its own width at those
 sizes: `TitleLine` puts the pill, time, value or button under the name, which
-otherwise broke inside its words (#1914). A row whose name is long, as in
-Activities, also moves its icon and chevron above it, and a Schedule card takes
-the place of its time column. Two short texts side by side use `flexWrap`.
+otherwise broke inside its words (#1914). A Schedule card also moves its icon,
+bell and times above the name and takes the place of its time column. Two short
+texts side by side use `flexWrap`.
 
 Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
 as its own titles: 1.8 times for a large title at AX5. Without it React Native

@@ -53,7 +53,6 @@ import { MIN_TARGET, radius, space, type } from "@/theme/tokens";
 
 type TabLabelKey =
   | "tabAccount"
-  | "tabActivities"
   | "helpDesk"
   | "tabDiary"
   | "tabQueue"
@@ -111,13 +110,6 @@ export const TAB_DEFINITIONS: Record<TabKey, TabDefinition> = {
     labelKey: "tabScan",
     triggerName: "scan",
   },
-  activities: {
-    href: "/(tabs)/activities",
-    icon: "list.bullet.rectangle",
-    labelKey: "tabActivities",
-    selectedIcon: "list.bullet.rectangle.fill",
-    triggerName: "activities",
-  },
   account: {
     href: "/(tabs)/others/account",
     icon: "person.crop.circle",
@@ -139,14 +131,8 @@ const REGISTERED_TAB_ROUTES: RouterTabRoute[] = [
   { href: "/(tabs)/help-desk", name: "help-desk" },
   { href: "/(tabs)/operations", name: "operations" },
   { href: "/(tabs)/scan", name: "scan" },
-  { href: "/(tabs)/activities", name: "activities" },
   { href: "/(tabs)/others/account", name: "others" },
 ];
-
-function isSchedulePath(pathname: string): boolean {
-  const path = pathname.replace(/\/\([^/]+\)/g, "");
-  return path === "/schedule" || path.startsWith("/schedule/") || path.startsWith("/activities/");
-}
 
 /** Account owns its subpages but not the queue/diary/operations pseudo-tabs that share `/others`. */
 function isAccountPath(pathname: string): boolean {
@@ -327,7 +313,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           accessible={false}
         />
       ),
-      isActive: key === "account" ? isAccountPath : key === "schedule" ? isSchedulePath : undefined,
+      isActive: key === "account" ? isAccountPath : undefined,
       label: t(definition.labelKey),
       name: definition.triggerName,
       system: { selectedSymbol: selectedIcon ?? icon, symbol: icon },
@@ -390,11 +376,6 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
             // resume the last coverage/profile page from another tab.
             if (wasSelected) reselectHelpDesk(router, true);
             else router.replace(TAB_DEFINITIONS["help-desk"].href);
-          } else if (
-            tab.name === "schedule" &&
-            pathname.replace(/\/\([^/]+\)/g, "").startsWith("/activities/")
-          ) {
-            router.navigate(TAB_DEFINITIONS.schedule.href);
           } else if (wasSelected) {
             emitTabReselect(tab.name);
           }

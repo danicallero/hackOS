@@ -89,7 +89,6 @@ describe("true-top scroll (#935)", () => {
     for (const file of [
       "components/my-queue-screen.tsx",
       "components/my-projects-screen.tsx",
-      "components/activities-screen.tsx",
       "components/diary-screen.tsx",
       "components/others-hub-screen.tsx",
       "components/people-directory-screen.tsx",
