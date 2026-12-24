@@ -62,6 +62,7 @@ export function ActionTile({
         style={{ flex: 1 }}
       >
         <View
+          testID="tile-surface"
           style={{
             alignItems: "center",
             backgroundColor: primary ? colors.primaryAction : card,

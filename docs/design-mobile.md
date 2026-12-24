@@ -153,7 +153,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   the main one. In a list where every item asks for an answer, each item has its own `filled`.
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
-  fails on a filled button drawn by hand; its exceptions are swipe actions and tiles.
+  fails on a filled button drawn by hand; its exceptions are swipe actions.
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
   symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
   it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
@@ -169,6 +169,12 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
   question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
   a control by hand, or when two components share a name without being one component's platforms.
+- **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
+  title, inside `ActionTiles`: 68 pt, its icon over its label, one line that wraps at accessibility
+  sizes. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
+  group is the `title` of `Section`, never a text of its own. `ExpandableText` clamps a long text
+  and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
+  two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
   and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one

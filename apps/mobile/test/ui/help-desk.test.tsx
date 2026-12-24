@@ -382,6 +382,7 @@ jest.mock("@/components/schedule-form-parts", () => ({
 jest.mock("@/components/form-ink", () => ({
   BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
   InkContext: require("react").createContext({}),
+  useInk: () => ({}),
 }));
 
 beforeEach(() => {
