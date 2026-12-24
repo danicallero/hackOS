@@ -388,7 +388,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               onSelectionChange={setSelectedIds}
               empty={{
                 title: t("noEnterprisesYetTitle"),
-                art: "shop",
+                art: "stand",
                 description: t("createFirstSponsorEnterprise"),
               }}
             />

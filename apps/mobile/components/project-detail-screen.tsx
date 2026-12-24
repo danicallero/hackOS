@@ -13,6 +13,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
+import { EmptyArt } from "@/components/empty-art";
 import { InkContext } from "@/components/form-ink";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -734,6 +735,11 @@ export function ProjectEditor({
         }}
       >
         {notice}
+        {state.art ? (
+          <View style={{ alignItems: "center" }}>
+            <EmptyArt kind={state.art} />
+          </View>
+        ) : null}
         <DetailHeading
           kicker={
             <View

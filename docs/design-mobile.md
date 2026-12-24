@@ -286,9 +286,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   nothing in it, and `ScreenState` draws her lost by default (`art="locked"` for no access). Never inside a
   card, a sheet or a picker: those keep the system symbol. The drawings are one ink on the page colour
   (`theme/art-fill.ts`, with a set of its own for pages with a wash), in `packages/shared/src/mascot-art.ts`:
-  `EMILIA_ART` is shared with the web, `EMILIA_APP_ART` (`schedule`, `help`, `contacts`, `build`, `locked`,
-  `favourite`, `stand`, `meals`) is the app's. A new one reuses her body, wing and eyes and changes only what she
-  holds or wears. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
+  one set (`EMILIA_ART`) for the app and the web, so a situation is drawn the same in both; `/design-system`
+  (Illustrations) says which kind each one takes. A new one goes there and reuses her body, wing and eyes: only
+  what she holds or wears changes. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
   every screen falls back to its symbol.
 - **Which empty state.** Never by hand (`test/empty-states.test.ts`):
   - `EmptyState`: there was never anything. The title names what is missing, without a full stop. A
@@ -298,6 +298,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
     in a card, a sheet or a picker.
   - `ScreenState`: the page itself is missing or closed to this person. It always has a way out.
   - `PanePlaceholder`: the second pane before anything is chosen.
+- **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
+  project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
+  "check your email", session recovery, maintenance and the screen shown when the app breaks
+  (`components/app-error-screen.tsx`); and in the second pane of a tablet before anything is chosen. The onboarding
+  goes without her.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
   never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia

@@ -178,12 +178,7 @@ export function ApplicationFileViewer({
         )}
       >
         {file.preview === "empty" ? (
-          <EmptyState
-            art="document"
-            inline
-            className="min-h-64"
-            title={t("noFileUploadedPeriod")}
-          />
+          <EmptyState art="list" inline className="min-h-64" title={t("noFileUploadedPeriod")} />
         ) : !laidOut ? (
           <div className="min-h-64" />
         ) : file.preview === "pdf" && file.href ? (
@@ -209,12 +204,7 @@ export function ApplicationFileViewer({
             />
           </div>
         ) : (
-          <EmptyState
-            art="document"
-            inline
-            className="min-h-64"
-            title={t("filePreviewUnavailable")}
-          />
+          <EmptyState art="list" inline className="min-h-64" title={t("filePreviewUnavailable")} />
         )}
       </div>
     </Surface>

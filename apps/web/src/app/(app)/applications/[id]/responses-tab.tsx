@@ -1182,7 +1182,7 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
-          art: "document",
+          art: "list",
         }}
         filteredEmpty={{
           active: filtersActive,
