@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { KeyboardAvoidingView, type RefreshControlProps, Text, View } from "react-native";
@@ -13,6 +14,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { ACTION_HEIGHT } from "@/components/native-ui";
@@ -40,19 +42,28 @@ export function WashPage({
   refreshControl,
   scrollEnabled,
   dock,
+  error,
+  onDismissError,
+  testID,
   children,
 }: {
   wash: string;
-  symbol: SymbolViewProps["name"];
+  /** None over a field, which it would sit behind. */
+  symbol?: SymbolViewProps["name"];
   title: string;
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
   /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
   dock?: ReactNode;
+  error?: FormError | null;
+  onDismissError?: () => void;
+  testID?: string;
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
+  // The page stays mounted under the one opened from it, which has a clock of its own color.
+  const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
@@ -77,17 +88,18 @@ export function WashPage({
   );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
+      {focused ? <StatusBar style="light" /> : null}
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
-        <View style={{ flex: 1 }}>
-          <InkContext.Provider value={BACKDROP_INK}>
+      <InkContext.Provider value={BACKDROP_INK}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+          <View style={{ flex: 1 }}>
             <ScrollEdge enabled={nativeEdge} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
+                testID={testID}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
                 contentInsetAdjustmentBehavior="never"
@@ -105,7 +117,7 @@ export function WashPage({
                       : dockClearance(dockHeight),
                 }}
               >
-                <DriftingSymbol name={symbol} top={insets.top + space.sm} />
+                {symbol ? <DriftingSymbol name={symbol} top={insets.top + space.sm} /> : null}
                 <Text
                   accessibilityRole="header"
                   selectable
@@ -122,28 +134,28 @@ export function WashPage({
                 {children}
               </Animated.ScrollView>
             </ScrollEdge>
-          </InkContext.Provider>
-          {dock ? (
-            <FloatingDock
-              wash={wash}
-              height={dockHeight}
-              onHeight={setDockHeight}
-              style={{
-                ...readable.content,
-                paddingBottom: typing ? space.sm : dockInset,
-                paddingTop: space.sm,
-              }}
-            >
-              <Animated.View
-                entering={FadeInDown.duration(motion.duration.slow)}
-                exiting={FadeOutDown.duration(motion.duration.fast)}
+            {dock ? (
+              <FloatingDock
+                wash={wash}
+                height={dockHeight}
+                onHeight={setDockHeight}
+                style={{
+                  ...readable.content,
+                  paddingBottom: typing ? space.sm : dockInset,
+                  paddingTop: space.sm,
+                }}
               >
-                {dock}
-              </Animated.View>
-            </FloatingDock>
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
+                <Animated.View
+                  entering={FadeInDown.duration(motion.duration.slow)}
+                  exiting={FadeOutDown.duration(motion.duration.fast)}
+                >
+                  {dock}
+                </Animated.View>
+              </FloatingDock>
+            ) : null}
+          </View>
+        </KeyboardAvoidingView>
+      </InkContext.Provider>
       {nativeEdge ? null : (
         <TopEdgeBlur
           dark
@@ -152,6 +164,13 @@ export function WashPage({
           backdrop={<ActivityBackdrop dark type={wash} vivid />}
         />
       )}
+      {error ? (
+        <ErrorToast
+          error={error}
+          onDismiss={onDismissError ?? (() => undefined)}
+          top={band + space.sm}
+        />
+      ) : null}
     </View>
   );
 }

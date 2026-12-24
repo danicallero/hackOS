@@ -6,6 +6,7 @@ const mockFetchEventStats = jest.fn();
 let mockCapabilities = ["logistics:stats"];
 
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush }),
   useNavigation: () => ({ setOptions: jest.fn() }),
   useScrollToTop: jest.fn(),

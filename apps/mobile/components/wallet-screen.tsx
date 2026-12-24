@@ -4,11 +4,10 @@ import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Linking, Platform, Text, useColorScheme, View } from "react-native";
+import { Linking, Platform, useColorScheme, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import { ActionButton } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { WalletImmersive } from "@/components/wallet-immersive";
@@ -30,7 +29,6 @@ import {
   supportsAppleWalletButton,
   supportsAppleWalletFileHandoff,
 } from "@/lib/wallet-platform";
-import { colors, type } from "@/theme";
 
 /** H28: the pass on its dark stage. `WalletReveal` is the only way in. */
 export default function WalletScreen({
@@ -230,16 +228,12 @@ export default function WalletScreen({
       Platform.OS === "android" ? (
         <View style={{ alignItems: "center", gap: 8 }}>
           {walletButton}
-          <PressableFeedback
-            accessibilityRole="button"
+          <ActionButton
             disabled={actionBusy}
+            label={t("walletDownloadPkpass")}
             onPress={downloadFile}
-            style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16 }}
-          >
-            <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>
-              {t("walletDownloadPkpass")}
-            </Text>
-          </PressableFeedback>
+            size="compact"
+          />
         </View>
       ) : (
         walletButton

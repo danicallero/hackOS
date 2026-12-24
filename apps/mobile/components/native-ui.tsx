@@ -15,7 +15,6 @@ import {
   Switch,
   type SwitchProps,
   Text,
-  TextInput,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
@@ -39,6 +38,7 @@ import { GlassIconButton } from "@/components/glass-icon-button";
 import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
@@ -59,6 +59,41 @@ import {
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
 
+/** The name over a group. `trailing` is the control that acts on that group. */
+export function GroupTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
+  const ink = useInk();
+  const heading = (
+    <Text
+      selectable
+      accessibilityRole="header"
+      style={{
+        ...type.headline,
+        color: ink.secondaryLabel,
+        flexShrink: 1,
+        paddingHorizontal: trailing ? 0 : space.lg,
+      }}
+    >
+      {title}
+    </Text>
+  );
+  if (!trailing) return heading;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        justifyContent: "space-between",
+        minHeight: MIN_TARGET,
+        paddingLeft: space.lg,
+      }}
+    >
+      {heading}
+      {trailing}
+    </View>
+  );
+}
+
 export function Section({
   title,
   footer,
@@ -71,19 +106,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
+      {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,
@@ -737,38 +760,14 @@ export function LegacyScreenHeader({
               paddingTop: 8,
             }}
           >
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              style={{ borderRadius: radius.control, flex: 1, height: 40, overflow: "hidden" }}
-            >
-              <View
-                style={{
-                  alignItems: "center",
-                  flex: 1,
-                  flexDirection: "row",
-                  gap: 6,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="magnifyingglass"
-                  tintColor={colors.tertiaryLabel}
-                  size={16}
-                />
-                <TextInput
-                  autoFocus
-                  accessibilityLabel={searchLabel}
-                  onChangeText={onSearchQueryChange}
-                  placeholder={searchPlaceholder}
-                  placeholderTextColor={colors.tertiaryLabel}
-                  returnKeyType="search"
-                  style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-                  value={searchQuery}
-                />
-              </View>
-            </GlassView>
+            <View style={{ flex: 1 }}>
+              <SearchField
+                autoFocus
+                onChange={onSearchQueryChange}
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+              />
+            </View>
             <PressableFeedback
               accessibilityLabel={cancelLabel}
               accessibilityRole="button"
@@ -926,6 +925,7 @@ export function MenuTriggerIcon({
  */
 export function AndroidFilterMenu({
   accessibilityLabel,
+  active,
   items,
   onSelect,
   children,
@@ -933,9 +933,11 @@ export function AndroidFilterMenu({
   closeOnSelect = true,
 }: {
   accessibilityLabel: string;
+  /** Read as "selected": some filter is on. */
+  active: boolean;
   items: MenuPopoverItem[];
   onSelect: (id: string) => void;
-  children?: ReactNode;
+  children: ReactNode;
   align?: "left" | "right";
   closeOnSelect?: boolean;
 }) {
@@ -947,22 +949,11 @@ export function AndroidFilterMenu({
         <PressableFeedback
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
-          accessibilityState={{ expanded: visible }}
+          accessibilityState={{ expanded: visible, selected: active }}
           onPress={open}
           style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
-          {children ?? (
-            <SymbolView
-              name="line.3.horizontal.decrease"
-              tintColor={
-                items.some((item) => item.selected) && !items[0]?.selected
-                  ? colors.accent
-                  : colors.label
-              }
-              size={19}
-              weight="semibold"
-            />
-          )}
+          {children}
         </PressableFeedback>
       </View>
       <MenuPopover

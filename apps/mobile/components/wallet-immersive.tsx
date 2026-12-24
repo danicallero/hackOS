@@ -3,6 +3,7 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { type Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
@@ -156,7 +157,7 @@ export function WalletImmersive({
           paddingHorizontal: 32,
         }}
       >
-        {action}
+        <InkContext.Provider value={BACKDROP_INK}>{action}</InkContext.Provider>
       </View>
     </View>
   );

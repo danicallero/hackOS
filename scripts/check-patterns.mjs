@@ -45,7 +45,6 @@ const barTitleOwners = new Set([
   "apps/mobile/components/detail-page.tsx",
   "apps/mobile/components/help-desk/primitives.tsx",
   "apps/mobile/components/help-desk/request-screen.tsx",
-  "apps/mobile/components/people-directory-screen.tsx",
 ]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.

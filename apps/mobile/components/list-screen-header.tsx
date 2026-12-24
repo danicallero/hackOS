@@ -1,5 +1,6 @@
 import { type Href, useNavigation, useRouter } from "expo-router";
 import { type ReactElement, useLayoutEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
@@ -15,13 +16,36 @@ import { useBarTitleOptions } from "@/lib/bar-title";
 import { useLocale } from "@/lib/i18n";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
+import { colors, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 export interface ListSearch {
   label: string;
   placeholder: string;
   query: string;
   onChange: (text: string) => void;
+}
+
+function CollapsedTitle({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <View accessible accessibilityRole="header" style={{ alignItems: "center" }}>
+      <Text
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+        numberOfLines={1}
+        style={{ color: colors.label, ...type.headline }}
+      >
+        {title}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+        numberOfLines={1}
+        style={{ color: colors.secondaryLabel, ...type.caption }}
+      >
+        {subtitle}
+      </Text>
+    </View>
+  );
 }
 
 /**
@@ -31,12 +55,18 @@ export interface ListSearch {
  */
 export function ListScreenHeader({
   title,
+  subtitle,
   titleElement,
   actions = [],
   back,
   search,
 }: {
   title: string;
+  /**
+   * Under the title of a pushed page's glass bar. UIKit draws it beside a large title too, so pass
+   * it only once the list has scrolled past that one.
+   */
+  subtitle?: string;
   /** Replaces the text of the title on a glass bar. */
   titleElement?: ReactElement;
   actions?: HeaderAction[];
@@ -71,22 +101,19 @@ export function ListScreenHeader({
             headerBlurEffect: "none",
             headerLargeTitleShadowVisible: false,
             headerShadowVisible: false,
-            scrollEdgeEffects: { top: "soft" },
+            scrollEdgeEffects: { top: subtitle ? "hard" : "soft" },
             ...barTitle,
+            headerTitle: subtitle
+              ? () => <CollapsedTitle title={title} subtitle={subtitle} />
+              : undefined,
           }
         : fixedScrollHeaderOptions(title)),
-      headerSearchBarOptions: searchable
-        ? {
-            placeholder,
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-            ...searchBarTextHandlers((text) => onSearch.current?.(text)),
-          }
-        : undefined,
+      headerSearchBarOptions:
+        placeholder === undefined
+          ? undefined
+          : headerSearchOptions(placeholder, (text) => onSearch.current?.(text)),
     });
-  }, [barTitle, glass, navigation, placeholder, pushed, searchable, title]);
+  }, [barTitle, glass, navigation, placeholder, pushed, subtitle, title]);
 
   if (glass)
     return (

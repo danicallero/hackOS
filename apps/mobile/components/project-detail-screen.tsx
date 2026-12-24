@@ -9,6 +9,7 @@ import { HeaderHeightContext } from "expo-router/react-navigation";
 import * as WebBrowser from "expo-web-browser";
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
@@ -19,8 +20,6 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
 import {
-  ActionTile,
-  ActionTiles,
   LockedMark,
   OpenSection,
   ProjectBackdrop,
@@ -769,7 +768,6 @@ export function ProjectEditor({
         <ActionTiles>
           {project.canWithdraw ? (
             <ActionTile
-              primary={!project.winners?.length}
               icon="arrow.uturn.backward"
               label={t("projectWithdraw")}
               disabled={busy}

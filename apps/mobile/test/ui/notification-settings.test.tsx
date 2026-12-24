@@ -12,6 +12,7 @@ const mockSetOptions = jest.fn();
 const mockTogglePreference = jest.fn();
 const mockSetChannels = jest.fn();
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: () => {},

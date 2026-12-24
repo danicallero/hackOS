@@ -2,9 +2,6 @@ jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }
 jest.mock("@/components/scanner-code-entry", () => ({
   ScannerCodeEntry: jest.requireActual("@/components/scanner-code-card").ScannerCodeCard,
 }));
-jest.mock("@/components/scanner-code-entry-actions", () =>
-  jest.requireActual("@/components/scanner-code-entry-actions.tsx"),
-);
 
 jest.mock("@/components/scanner-action-button", () =>
   jest.requireActual("@/components/scanner-action-button.tsx"),

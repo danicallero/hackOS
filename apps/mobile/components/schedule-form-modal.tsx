@@ -25,14 +25,13 @@ import { EntityPicker, type PickerEntity, personEntity } from "@/components/enti
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
-import { ActionButton, Separator } from "@/components/native-ui";
+import { ActionButton, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
   ChoiceRows,
   DescriptionEditor,
   EditorScreen,
-  GlassSection,
   LanguageMenu,
   ListScreen,
   MenuOptionRow,
@@ -222,7 +221,7 @@ function DateRow({
 
 const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
-function FieldRow({
+function IconField({
   icon,
   label,
   stacked = false,
@@ -668,8 +667,8 @@ export function ScheduleFormModal({
           onClose={() => setSheet(null)}
         >
           <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
-          <GlassSection>
-            <FieldRow
+          <Section>
+            <IconField
               icon="person.crop.circle.badge.questionmark"
               label={t("scheduleContactNoteLabel")}
             >
@@ -688,9 +687,9 @@ export function ScheduleFormModal({
                 }}
                 value={values.contactNote ?? ""}
               />
-            </FieldRow>
+            </IconField>
             <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
+            <IconField icon="note.text" label={t("scheduleNotesLabel")} top>
               <TextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
@@ -710,8 +709,8 @@ export function ScheduleFormModal({
                 }}
                 value={values.notes ?? ""}
               />
-            </FieldRow>
-          </GlassSection>
+            </IconField>
+          </Section>
         </ListScreen>
       ) : null}
 
@@ -722,7 +721,7 @@ export function ScheduleFormModal({
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
         >
-          <GlassSection>
+          <Section>
             <RoleChoices
               roles={roles}
               selectedIds={audienceIds}
@@ -733,7 +732,7 @@ export function ScheduleFormModal({
                 }))
               }
             />
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
 
@@ -791,7 +790,7 @@ export function ScheduleFormModal({
               />,
             ]}
           </ChoiceGroup>
-          <GlassSection>
+          <Section>
             <SwitchRow
               icon="bell.badge"
               label={t("scheduleLiveActivityLabel")}
@@ -800,7 +799,7 @@ export function ScheduleFormModal({
               }
               value={values.liveActivityAudience === true}
             />
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
 
@@ -811,7 +810,7 @@ export function ScheduleFormModal({
           title={t("scheduleAttendanceLabel")}
           onClose={() => setSheet(null)}
         >
-          <GlassSection>
+          <Section>
             <SwitchRow
               disabled={isMealActivityKind(values.type)}
               icon="wave.3.right"
@@ -819,8 +818,8 @@ export function ScheduleFormModal({
               onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
               value={isMealActivityKind(values.type) || values.requiresScan}
             />
-          </GlassSection>
-          <GlassSection>
+          </Section>
+          <Section>
             <SwitchRow
               icon="person.crop.circle.badge.checkmark"
               label={t("scheduleRsvpAsk")}
@@ -838,7 +837,7 @@ export function ScheduleFormModal({
                 onChange={setRsvpRoleIds}
               />
             ) : null}
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
     </>
@@ -863,7 +862,7 @@ export function ScheduleFormModal({
         {failedRead?.error ? (
           <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
         ) : null}
-        <GlassSection>
+        <Section>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TitleInput
               accessibilityLabel={t("scheduleTitleLabel")}
@@ -882,9 +881,9 @@ export function ScheduleFormModal({
             />
             {languageMenu}
           </View>
-        </GlassSection>
+        </Section>
 
-        <GlassSection>
+        <Section>
           <DateRow
             label={t("scheduleStartsAtLabel")}
             marker="start"
@@ -906,10 +905,10 @@ export function ScheduleFormModal({
             timeOnly={eventDayKey(values.startsAt) === eventDayKey(values.endsAt)}
             value={new Date(values.endsAt)}
           />
-        </GlassSection>
+        </Section>
 
-        <GlassSection>
-          <FieldRow icon="location" label={t("scheduleLocationLabel")}>
+        <Section>
+          <IconField icon="location" label={t("scheduleLocationLabel")}>
             <TextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}
@@ -924,7 +923,7 @@ export function ScheduleFormModal({
               }}
               value={locationValue}
             />
-          </FieldRow>
+          </IconField>
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="note.text"
@@ -933,9 +932,9 @@ export function ScheduleFormModal({
             onPress={() => setDescriptionOpen(true)}
             value={plainPreview(descriptionValue)}
           />
-        </GlassSection>
+        </Section>
 
-        <GlassSection title={t("scheduleOptionsHeading")}>
+        <Section title={t("scheduleOptionsHeading")}>
           <MenuOptionRow
             actions={ACTIVITY_KINDS.map((kind) => ({
               id: kind,
@@ -1004,7 +1003,7 @@ export function ScheduleFormModal({
               plainPreview(values.notes ?? "")
             }
           />
-        </GlassSection>
+        </Section>
 
         {scheduleId && onDeleted ? (
           <ActionButton

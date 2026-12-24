@@ -1,13 +1,10 @@
 import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Modal, Platform, Text, View } from "react-native";
-import { ActionButton } from "@/components/native-ui";
-import { SymbolView } from "@/components/symbol";
+import { AppState, Platform } from "react-native";
+import { NfcReadCard } from "@/components/nfc-read-card";
 import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
 import { startNfcRead } from "@/lib/nfc-reader";
-import { colors } from "@/theme/colors";
-import { radius, type } from "@/theme/tokens";
 
 export function NfcReader({
   visible,
@@ -77,50 +74,11 @@ export function NfcReader({
   }, [visible, focused, claimBadge, message, t, continuous, readKey]);
 
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={visible && focused && showAndroidOverlay && Platform.OS === "android"}
-      onRequestClose={onClose}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View
-          accessibilityViewIsModal
-          style={{
-            backgroundColor: colors.background,
-            borderRadius: radius.sheet,
-            padding: 24,
-            gap: 24,
-            alignItems: "center",
-          }}
-        >
-          <SymbolView accessible={false} name="wave.3.right" size={48} tintColor={colors.accent} />
-          <Text
-            accessibilityRole="header"
-            dynamicTypeRamp="title2"
-            style={{ color: colors.label, fontSize: type.title2.fontSize, fontWeight: "700" }}
-          >
-            {t("scannerNfcScan")}
-          </Text>
-          <Text
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.body.fontSize,
-              textAlign: "center",
-            }}
-          >
-            {message}
-          </Text>
-          <ActionButton label={t("cancel")} onPress={onClose} style={{ alignSelf: "stretch" }} />
-        </View>
-      </View>
-    </Modal>
+    <NfcReadCard
+      visible={visible && focused && showAndroidOverlay}
+      title={t("scannerNfcScan")}
+      message={message}
+      onCancel={onClose}
+    />
   );
 }

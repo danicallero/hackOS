@@ -44,6 +44,7 @@ import {
   ActionButton,
   AppSwitch,
   FloatingGlassButton,
+  Section,
   Separator,
   SWITCH_IN_ROW_STYLE,
 } from "@/components/native-ui";
@@ -62,36 +63,6 @@ type SymbolName = ComponentProps<typeof SymbolView>["name"];
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 
 export const languageCode = (language: Language) => language.toUpperCase();
-
-export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
-  const ink = useInk();
-  return (
-    <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
-      <View
-        style={{
-          backgroundColor: ink.glass,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          overflow: "hidden",
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );
-}
 
 export function OptionRow({
   icon,
@@ -287,9 +258,9 @@ export function ChoiceRows({ children, follows }: { children: ReactNode; follows
 
 export function ChoiceGroup({ children }: { children: ReactNode }) {
   return (
-    <GlassSection>
+    <Section>
       <ChoiceRows>{children}</ChoiceRows>
-    </GlassSection>
+    </Section>
   );
 }
 

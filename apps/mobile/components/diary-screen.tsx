@@ -47,7 +47,7 @@ import {
   isOfflineError,
   readPendingScans,
 } from "@/lib/diary-pending";
-import type { SponsorCollection } from "@/lib/diary-sponsors";
+import { filterCompanies, type SponsorCollection } from "@/lib/diary-sponsors";
 import { filterDiaryEntries } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -441,18 +441,14 @@ export function DiaryScreen() {
     ready: !engagedThisVisit,
     interrupted: !focused || engaged,
   });
-  const searchable = section === "people" && (entries?.length ?? 0) > 0;
-  const activeQuery = searchable ? query : "";
-  const activeFavourites = searchable && favouritesOnly;
-  const searching = activeQuery.trim() !== "" || activeFavourites;
+  const searching = query.trim() !== "" || favouritesOnly;
   const matching = useMemo(
-    () =>
-      filterDiaryEntries(entries ?? [], { query: activeQuery, favouritesOnly: activeFavourites }),
-    [entries, activeQuery, activeFavourites],
+    () => filterDiaryEntries(entries ?? [], { query, favouritesOnly }),
+    [entries, query, favouritesOnly],
   );
   // H55: unstarring under "favourites" keeps the person until the filter changes.
   const { items: visible } = useHeldList(matching, (entry) => entry.id, {
-    scope: JSON.stringify([activeQuery, activeFavourites]),
+    scope: JSON.stringify([query, favouritesOnly]),
     source: entries ?? [],
   });
   // A saved person's page opens on what the card shows (#935), from memory only.
@@ -507,20 +503,20 @@ export function DiaryScreen() {
     setFavouritesOnly((value) => !value);
   }
 
-  function selectSection(next: DiarySection) {
-    setSection(next);
-    if (next !== "people") setQuery("");
-  }
-
-  // Adding or removing the native search re-lays the bar, and UIKit leaves the
-  // list scrolled under it (#935): switching People/Companies lands at the top.
-  const searchableShown = useRef(searchable);
-  useEffect(() => {
-    if (!glassAvailable || searchableShown.current === searchable) return;
-    searchableShown.current = searchable;
-    const frame = requestAnimationFrame(() => trueTop.scrollToTop(false));
-    return () => cancelAnimationFrame(frame);
-  }, [glassAvailable, searchable, trueTop]);
+  const matchingCompanies = useMemo(
+    () => filterCompanies(collection?.items ?? [], { query, favouritesOnly }),
+    [collection, query, favouritesOnly],
+  );
+  const { items: companies } = useHeldList(matchingCompanies, (item) => item.enterpriseId, {
+    scope: JSON.stringify([query, favouritesOnly]),
+    source: collection?.items ?? [],
+  });
+  const nothingFound =
+    favouritesOnly && !query.trim() ? (
+      <EmptyState icon="star" art="favourite" title={t("diaryNoFavourites")} />
+    ) : (
+      <NoResultsState />
+    );
 
   const noteInitial = noteTarget?.entry.note ?? null;
 
@@ -572,14 +568,21 @@ export function DiaryScreen() {
         label={t("diaryViews")}
         values={SECTIONS.map((key) => sectionLabels[key])}
         selectedIndex={Math.max(0, SECTIONS.indexOf(section))}
-        onChange={(index) => selectSection(SECTIONS[index] ?? "people")}
+        onChange={(index) => setSection(SECTIONS[index] ?? "people")}
       />
       {section === "companies" && collection && collectionError ? (
         <RequestFeedback error={collectionError} onRetry={() => void loadCollection()} />
       ) : null}
       {section === "companies" ? (
         collection ? (
-          <CompanyAlbum collection={collection} highlightId={highlightId} />
+          collection.items.length > 0 && companies.length === 0 ? (
+            nothingFound
+          ) : (
+            <CompanyAlbum
+              collection={{ ...collection, items: companies }}
+              highlightId={highlightId}
+            />
+          )
         ) : (
           <RequestFeedback
             loading={!collectionError}
@@ -602,11 +605,7 @@ export function DiaryScreen() {
               description={t("diaryEmptyDescription")}
             />
           ) : visible.length === 0 && !loadError ? (
-            activeFavourites && !activeQuery.trim() ? (
-              <EmptyState icon="star" art="favourite" title={t("diaryNoFavourites")} />
-            ) : (
-              <NoResultsState />
-            )
+            nothingFound
           ) : (
             <>
               {pinned ? <Section title={t("diarySaved")}>{savedRow(pinned)}</Section> : null}
@@ -648,7 +647,7 @@ export function DiaryScreen() {
         wallet={wallet}
         initialPurpose="badge"
         // The star and search capsule sit between the wallet item and the edge.
-        toolbar={glassAvailable ? { edge: "right", trailing: searchable ? 120 : 0 } : undefined}
+        toolbar={glassAvailable ? { edge: "right", trailing: 120 } : undefined}
       />
       <NfcReader
         visible={input === "nfc"}
@@ -721,7 +720,7 @@ export function DiaryScreen() {
             anchor: wallet.anchor,
             onPress: wallet.show,
           },
-          searchable && {
+          {
             icon: favouritesOnly ? "star.fill" : "star",
             label: t("diaryShowFavourites"),
             selected: favouritesOnly,
@@ -729,16 +728,12 @@ export function DiaryScreen() {
             onPress: toggleFavourites,
           },
         ]}
-        search={
-          searchable
-            ? {
-                label: t("scheduleSearch"),
-                placeholder: t("diarySearchPlaceholder"),
-                query,
-                onChange: setQuery,
-              }
-            : undefined
-        }
+        search={{
+          label: t("scheduleSearch"),
+          placeholder: t("diarySearchPlaceholder"),
+          query,
+          onChange: setQuery,
+        }}
       />
       {list}
       {overlays}

@@ -8,9 +8,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
+import {
+  ActionButton,
+  EmptyState,
+  GroupTitle,
+  InfoRow,
+  Section,
+  Separator,
+} from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
@@ -66,18 +73,10 @@ export default function SyncQueueScreen() {
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [activities, setActivities] = useState<ScannerActivity[]>([]);
   const [labelsError, setLabelsError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const trueTop = useTrueTopScroll(scrollRef);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await sync.sync();
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(sync.sync);
 
   const loadLabels = useCallback(async () => {
     try {
@@ -183,9 +182,7 @@ export default function SyncQueueScreen() {
         paddingTop: space.lg,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
     >
       {clockIsOff ? <ClockSkewBanner /> : null}
       {sync.localError ? (
@@ -242,44 +239,33 @@ export default function SyncQueueScreen() {
 
       {sync.queue.length > 0 ? (
         <View style={{ gap: space.sm }}>
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.lg,
-              justifyContent: "space-between",
-              paddingLeft: space.lg,
-            }}
-          >
-            <Text
-              accessibilityRole="header"
-              style={{ ...type.headline, color: colors.secondaryLabel, flexShrink: 1 }}
-            >
-              {t("scannerCurrentQueue")}
-            </Text>
-            <FilterMenu
-              accessibilityLabel={t("scannerQueueFilter")}
-              active={filters.length > 0}
-              items={[
-                { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
-                ...states.map(({ id, label }) => ({
-                  id,
-                  label,
-                  icon: STATE_SYMBOL[id],
-                  selected: filters.includes(id),
-                })),
-              ]}
-              onSelect={(id) => {
-                const state = states.find((item) => item.id === id)?.id;
-                setFilters((current) => {
-                  if (!state) return [];
-                  return current.includes(state)
-                    ? current.filter((item) => item !== state)
-                    : [...current, state];
-                });
-              }}
-            />
-          </View>
+          <GroupTitle
+            title={t("scannerCurrentQueue")}
+            trailing={
+              <FilterMenu
+                accessibilityLabel={t("scannerQueueFilter")}
+                active={filters.length > 0}
+                items={[
+                  { id: "all", label: t("scannerQueueFilterAll"), selected: filters.length === 0 },
+                  ...states.map(({ id, label }) => ({
+                    id,
+                    label,
+                    icon: STATE_SYMBOL[id],
+                    selected: filters.includes(id),
+                  })),
+                ]}
+                onSelect={(id) => {
+                  const state = states.find((item) => item.id === id)?.id;
+                  setFilters((current) => {
+                    if (!state) return [];
+                    return current.includes(state)
+                      ? current.filter((item) => item !== state)
+                      : [...current, state];
+                  });
+                }}
+              />
+            }
+          />
           {queue.length === 0 ? (
             <Section>
               <NoResultsState inline onClear={() => setFilters([])} />

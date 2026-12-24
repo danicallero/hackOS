@@ -9,52 +9,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, ScrollView, TextInput } from "react-native";
+import { Keyboard, Platform, ScrollView } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
+import { SearchField } from "@/components/search-field";
 import { useLocale } from "@/lib/i18n";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { sheetSearchOptions } from "@/lib/use-header-search";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-/** R025: one search field, never both this and the native header one. */
-export function SearchField({
-  placeholder,
-  autoFocus,
-  value,
-  onChange,
-}: {
-  placeholder: string;
-  autoFocus?: boolean;
-  value?: string;
-  onChange: (text: string) => void;
-}) {
-  return (
-    <TextInput
-      accessibilityLabel={placeholder}
-      autoFocus={autoFocus}
-      autoCapitalize="none"
-      autoCorrect={false}
-      clearButtonMode="while-editing"
-      onChangeText={onChange}
-      placeholder={placeholder}
-      placeholderTextColor={colors.tertiaryLabel}
-      returnKeyType="search"
-      value={value}
-      style={{
-        ...type.body,
-        backgroundColor: colors.surface,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        color: colors.label,
-        minHeight: 44,
-        paddingHorizontal: space.lg,
-      }}
-    />
-  );
-}
 
 export type SearchExtent = { lead: number; results: number };
 
@@ -104,7 +68,9 @@ export function SearchablePickerSheet({
   const [extent, setExtent] = useState(NO_EXTENT);
   const [viewport, setViewport] = useState(0);
   const [keyboard, setKeyboard] = useState(0);
-  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const barHeight = useContext(HeaderHeightContext) ?? 0;
+  // Android's bar is opaque, so the sheet already starts under it.
+  const covered = Platform.OS === "ios" ? barHeight : 0;
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", (event) =>
       setKeyboard(event.endCoordinates.height),
@@ -117,7 +83,7 @@ export function SearchablePickerSheet({
   }, []);
   // Scroll only as far as the results need to clear the keyboard, never past the first of them:
   // whatever of the chosen still fits stays on screen above.
-  const visible = viewport - headerHeight - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
+  const visible = viewport - covered - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
   const past = Math.min(
     extent.lead,
     Math.max(0, space.lg * 2 + extent.lead + extent.results - visible),
@@ -160,15 +126,7 @@ export function SearchablePickerSheet({
         : null),
       ...(Platform.OS === "ios"
         ? {
-            headerSearchBarOptions: {
-              placeholder: searchPlaceholder,
-              autoCapitalize: "none",
-              hideWhenScrolling: false,
-              // Searching must keep the sheet's title, Close and confirm, and the list live.
-              hideNavigationBar: false,
-              obscureBackground: false,
-              ...searchBarTextHandlers(onQuery),
-            },
+            headerSearchBarOptions: sheetSearchOptions(searchPlaceholder, onQuery),
           }
         : {}),
     });
@@ -196,6 +154,7 @@ export function SearchablePickerSheet({
       />
       <ScrollView
         ref={scrollRef}
+        testID="picker-list"
         {...scrollProps}
         onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.height)}
         alwaysBounceVertical
@@ -211,8 +170,6 @@ export function SearchablePickerSheet({
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: 32,
-          // H55: a transparent bar does not inset the list on Android, so it covered the search.
-          ...(Platform.OS === "android" ? { paddingTop: headerHeight + 16 } : null),
           // Even a short answer must be able to scroll past what is chosen.
           minHeight: past > 0 ? viewport + past : undefined,
         }}

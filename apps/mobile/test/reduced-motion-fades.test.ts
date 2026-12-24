@@ -3,8 +3,6 @@ import { join, relative } from "node:path";
 import ts from "typescript";
 
 const root = join(__dirname, "..");
-// #1944 rewrites the feedback of both.
-const PENDING = new Set(["components/pressable-feedback.tsx", "components/ios-switch.tsx"]);
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +40,5 @@ function skippedFades(path: string) {
 /** Reanimated skips every animation under Reduce Motion, the fade written for it included (H55). */
 it("plays the fades written for Reduce Motion", () => {
   const files = ["app", "components", "lib"].flatMap((dir) => sources(join(root, dir)));
-  expect(files.filter((path) => !PENDING.has(relative(root, path))).flatMap(skippedFades)).toEqual(
-    [],
-  );
+  expect(files.flatMap(skippedFades)).toEqual([]);
 });
