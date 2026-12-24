@@ -623,7 +623,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 32,
   },
-  permissionTitle: { color: colors.label, fontSize: type.title2.fontSize, fontWeight: "700" },
+  permissionTitle: {
+    color: colors.label,
+    fontSize: type.title2.fontSize,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   permissionBody: {
     color: colors.secondaryLabel,
     fontSize: type.callout.fontSize,
@@ -645,5 +650,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   secondaryButton: { padding: 12 },
-  secondaryButtonText: { color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" },
+  secondaryButtonText: {
+    color: colors.accent,
+    fontSize: type.callout.fontSize,
+    fontWeight: "600",
+    textAlign: "center",
+  },
 });

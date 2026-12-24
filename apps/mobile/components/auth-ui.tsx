@@ -566,10 +566,18 @@ export function AuthButton({
         justifyContent: "center",
         minHeight: 52,
         paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
       }}
     >
       {busy ? <AppActivityIndicator color={foreground} /> : null}
-      <Text style={[type.body, { color: foreground, fontWeight: "700" }]}>{label}</Text>
+      <Text
+        style={[
+          type.body,
+          { color: foreground, flexShrink: 1, fontWeight: "700", textAlign: "center" },
+        ]}
+      >
+        {label}
+      </Text>
     </PressableFeedback>
   );
 }

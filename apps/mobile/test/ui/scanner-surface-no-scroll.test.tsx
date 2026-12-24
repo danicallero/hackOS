@@ -7,6 +7,14 @@ jest.mock("@/theme/colors", () => ({
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));
+jest.mock("@/components/top-edge-blur", () => {
+  const { View } = require("react-native");
+  return {
+    TopEdgeBlur: ({ height, painted }: { height: number; painted?: boolean }) => (
+      <View testID={painted ? "painted-edge" : "blurred-edge"} style={{ height }} />
+    ),
+  };
+});
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarBottomInset: () => 0 }));
 jest.mock("@/components/scanner-action-button", () => {
@@ -126,5 +134,17 @@ describe("scanner surface (H22-H26)", () => {
 
     await fireEvent.press(screen.getByText("scannerEnterManually:large"));
     expect(onDismissError).toHaveBeenCalledTimes(1);
+  });
+
+  it("fades scrolled content below a pane's opaque bar (H55, #1906)", async () => {
+    const surface = (
+      <NfcScannerSurface onCamera={() => {}} onValue={() => {}} scanningEnabled topInset={0} />
+    );
+    const view = await renderMobile(surface);
+    expect(screen.queryByTestId("painted-edge")).toBeNull();
+
+    await setFontScale(3.571);
+    await view.rerender(surface);
+    expect(screen.getByTestId("painted-edge")).toBeTruthy();
   });
 });

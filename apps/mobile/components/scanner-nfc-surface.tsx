@@ -31,7 +31,7 @@ import {
   surfaceFit,
   useOperatorLayout,
 } from "@/theme/layout-screens";
-import { type } from "@/theme/tokens";
+import { space, type } from "@/theme/tokens";
 import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
 // H22–H26: both operational readers share capture geometry and input alternatives.
@@ -89,8 +89,9 @@ export function NfcScannerSurface({
   const reader = fit.scrolls
     ? { symbolSize: READER_SYMBOL_SIZE.regular, showCaption: true }
     : readerFit(readerHeight, fontScale);
-  const underBar = fit.scrolls && topInset > 0;
-  const nativeEdge = underBar && hasNativeScrollEdge();
+  // A pane's bar is opaque and above the surface, so the page color fades the content out below it.
+  const opaqueBar = topInset === 0;
+  const nativeEdge = fit.scrolls && !opaqueBar && hasNativeScrollEdge();
   const nfcLabel = nfcActive ? t("scannerNfcStop") : (nfcStartLabel ?? t("scannerNfcScan"));
   useEffect(() => {
     if (!focused || !scanningEnabled) setManualEntryVisible(false);
@@ -235,7 +236,9 @@ export function NfcScannerSurface({
           </View>
         </FixedLayout>
       </ScrollEdge>
-      {underBar && !nativeEdge ? <TopEdgeBlur height={topInset} /> : null}
+      {fit.scrolls && !nativeEdge ? (
+        <TopEdgeBlur height={opaqueBar ? space.xxl : topInset} painted={opaqueBar} />
+      ) : null}
       <ScannerCodeEntry
         visible={manualEntryVisible}
         onClose={() => setManualEntryVisible(false)}
