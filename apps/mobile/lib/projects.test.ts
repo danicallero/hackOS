@@ -128,13 +128,21 @@ describe("project state and queue status (H19-H21)", () => {
       shortKey: "projectShortDraft",
       tone: "warning",
     });
-    expect(projectStateOf({ submissionStatus: "submitted" }).key).toBe("projectSubmitted");
+    expect(projectStateOf({ submissionStatus: "submitted" })).toMatchObject({
+      key: "projectSubmitted",
+      art: "ship",
+    });
     expect(
       projectStateOf({
         submissionStatus: "submitted",
         winners: [{ challengeId: 1, rank: 1 }],
       }),
-    ).toEqual({ key: "projectWinner", shortKey: "projectShortWon", tone: "accent" });
+    ).toEqual({
+      key: "projectWinner",
+      shortKey: "projectShortWon",
+      tone: "accent",
+      art: "trophy",
+    });
   });
 
   it("joins a waiting entry's position and estimate and marks a call as a warning", () => {

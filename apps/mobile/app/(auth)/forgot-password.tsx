@@ -50,7 +50,12 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
-        <AuthHeader align="leading" title={t("checkEmail")} description={t("resetEmailSent")} />
+        <AuthHeader
+          align="leading"
+          art="envelope"
+          title={t("checkEmail")}
+          description={t("resetEmailSent")}
+        />
         <ActionButton variant="filled" label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );

@@ -50,6 +50,8 @@
   "back": "Back",
   "screenNotFoundHeader": "Not found",
   "screenNotFoundTitle": "This screen doesn't exist",
+  "appCrashedTitle": "The app crashed",
+  "appCrashedReopen": "Open again",
   "goHome": "Go to home screen",
   "retry": "Retry",
   "requestError": "Couldn't load this information. Try again.",

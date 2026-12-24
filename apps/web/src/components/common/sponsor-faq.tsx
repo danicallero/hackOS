@@ -26,7 +26,7 @@ export interface SponsorFaqResponse {
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   const { t, language } = useLocale();
   if (items.length === 0) {
-    return <EmptyState art="document" inline title={t("noSponsorFaqYet")} />;
+    return <EmptyState art="list" inline title={t("noSponsorFaqYet")} />;
   }
   return (
     <div className="space-y-(--space-within-section)">
