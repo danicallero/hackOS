@@ -77,7 +77,7 @@ function searchFieldsByHand(tree: ts.SourceFile) {
   const visit = (node: ts.Node) => {
     if (
       ts.isJsxSelfClosingElement(node) &&
-      node.tagName.getText() === "TextInput" &&
+      node.tagName.getText() === "InkTextInput" &&
       node.attributes.properties.some((attribute) =>
         /^(placeholder|accessibilityLabel|returnKeyType)=.*search/i.test(attribute.getText()),
       )
