@@ -435,7 +435,8 @@ texts side by side use `flexWrap`.
 
 Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
 as its own titles: 1.8 times for a large title at AX5. Without it React Native
-applies the body's 3.6 times, and one word no longer fits a phone.
+applies the body's 3.6 times, and one word no longer fits a phone. A title that is
+written is a `TitleInput` (`title-input`), which holds the ramp.
 
 **A fade written for Reduce Motion sets `ReduceMotion.Never`.** Reanimated skips
 every animation while the setting is on, so without it the fade that replaces a

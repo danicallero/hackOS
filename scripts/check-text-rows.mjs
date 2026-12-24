@@ -71,9 +71,15 @@ const isUnscaledTitle = (node) =>
   /^(?:Animated\.)?Text$/.test(node.tagName.getText()) &&
   TITLE.test(attribute(node, "style")?.getText() ?? "") &&
   !attribute(node, "dynamicTypeRamp");
+/** `TitleInput` holds the ramp: the field's types do not list it, so a plain one cannot. */
+const isTitleField = (node) =>
+  (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+  node.tagName.getText() === "TextInput" &&
+  TITLE.test(attribute(node, "style")?.getText() ?? "");
 
 const failures = [];
 const titles = [];
+const fields = [];
 for (const dir of ["app", "components"]) {
   for (const path of walk(join(root, dir))) {
     const file = relative(root, path);
@@ -89,6 +95,7 @@ for (const dir of ["app", "components"]) {
       `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     (function visit(node) {
       if (isUnscaledTitle(node)) titles.push(at(node));
+      if (isTitleField(node) && file !== "components/title-input.tsx") fields.push(at(node));
       if (ts.isJsxElement(node)) {
         const style = layout(node);
         if (style.flexDirection === '"row"' && !style.flexWrap) {
@@ -114,7 +121,12 @@ if (titles.length) {
     `Titles without dynamicTypeRamp in apps/mobile (#1914); add the ramp of their text style ("largeTitle", "title1", "title2" or "title3"):\n${titles.join("\n")}`,
   );
 }
-if (failures.length || titles.length) process.exit(1);
+if (fields.length) {
+  console.error(
+    `Title fields that are a plain TextInput in apps/mobile (#1914); use TitleInput (components/title-input.tsx):\n${fields.join("\n")}`,
+  );
+}
+if (failures.length || titles.length || fields.length) process.exit(1);
 console.log(
   "Mobile text rows: nothing keeps its width beside the text, and titles scale as iOS does.",
 );

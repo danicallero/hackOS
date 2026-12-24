@@ -28,20 +28,28 @@ function meshOf(seed: string) {
   ].join(", ");
 }
 
+/** Below this there is no room for it beside what is drawn over the cover. */
+const MIN_INITIAL = 24;
+
 export function ProjectCover({
   name,
   seed = name,
   uri,
   width,
   height = width,
+  covered,
 }: {
   name: string;
   seed?: string;
   uri: string | null;
   width: number;
   height?: number;
+  /** Points at the top and the foot that something else is drawn over: the initial stands between. */
+  covered?: { top: number; bottom: number };
 }) {
   const photo = useApiImage(uri);
+  const free = covered ? height - covered.top - covered.bottom : height;
+  const initial = covered ? free * 0.6 : Math.min(width, height) * 0.45;
   return (
     <View
       accessible={false}
@@ -61,18 +69,23 @@ export function ProjectCover({
             alignItems: "center",
             experimental_backgroundImage: meshOf(seed),
             justifyContent: "center",
+            paddingBottom: covered?.bottom,
+            paddingTop: covered?.top,
           },
         ]}
       >
-        <Text
-          dynamicTypeRamp="title1"
-          style={[
-            type.title,
-            { color: "rgba(255,255,255,0.85)", fontSize: Math.min(width, height) * 0.45 },
-          ]}
-        >
-          {name.trim().charAt(0).toUpperCase()}
-        </Text>
+        {initial >= MIN_INITIAL ? (
+          <Text
+            dynamicTypeRamp="title1"
+            maxFontSizeMultiplier={1}
+            style={[
+              type.title,
+              { color: "rgba(255,255,255,0.85)", fontSize: initial, lineHeight: initial * 1.2 },
+            ]}
+          >
+            {name.trim().charAt(0).toUpperCase()}
+          </Text>
+        ) : null}
       </View>
       {photo.props ? (
         <Image

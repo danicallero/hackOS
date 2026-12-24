@@ -1,35 +1,20 @@
 import { SSE_TOPICS } from "@hackos/shared/events";
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EntryBackToolbar } from "@/components/header-back-button";
-import {
-  ActionButton,
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Separator,
-} from "@/components/native-ui";
-import { safeBack } from "@/components/navigation";
+import { ImageStrip } from "@/components/image-strip";
+import { ListScreenHeader } from "@/components/list-screen-header";
+import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { ProjectCover } from "@/components/project-cover";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
-import {
-  firstPhotoUri,
-  ProjectRow,
-  ProjectRowsSkeleton,
-  ProjectThumb,
-} from "@/components/project-ui";
+import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
+import { useWinnerCardWidth, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -39,12 +24,11 @@ import {
   type GalleryPage,
   mergeProjects,
   type NativeProject,
+  winsOf,
 } from "@/lib/projects";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, space, type } from "@/theme";
+import { space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18: not open yet is a date, not a permission error. */
@@ -70,47 +54,6 @@ interface GallerySnapshot {
   at: number;
 }
 
-function FeaturedCard({
-  project,
-  onOpen,
-}: {
-  project: NativeProject;
-  onOpen: (id: number) => void;
-}) {
-  const win = project.winners?.[0];
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={[project.name, win?.challengeTitle].filter(Boolean).join(", ")}
-      onPress={() => onOpen(project.id)}
-      style={{ gap: space.xs, width: 220 }}
-    >
-      <ProjectCover
-        name={project.name}
-        seed={project.challenges[0]?.title}
-        uri={firstPhotoUri(project.files)}
-        width={220}
-        height={132}
-      />
-      <Text numberOfLines={1} style={[type.headline, { color: colors.label }]}>
-        {project.name}
-      </Text>
-      {win?.challengeTitle ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-          <SymbolView name="trophy.fill" size={12} tintColor={colors.accent} accessible={false} />
-          <Text
-            numberOfLines={1}
-            style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
-          >
-            {win.challengeTitle}
-          </Text>
-        </View>
-      ) : null}
-    </PressableFeedback>
-  );
-}
-
 const GalleryRow = memo(function GalleryRow({
   project,
   sponsor,
@@ -123,6 +66,11 @@ const GalleryRow = memo(function GalleryRow({
   onOpen: (id: number) => void;
 }) {
   const { t } = useLocale();
+  const wins = winsOf(project);
+  const won = wins.length > 0;
+  const titles = won
+    ? wins.map((item) => item.challengeTitle)
+    : project.challenges.map((challenge) => challenge.title);
   return (
     <View>
       {separated ? <Separator inset={72 + space.md} /> : null}
@@ -134,12 +82,12 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            badge={
-              project.winners?.length ? { label: t("projectShortWon"), tone: "accent" } : undefined
-            }
+            won={won}
           />
         }
-        subtitle={project.challenges.map((challenge) => challenge.title).join(", ") || undefined}
+        label={won ? t("projectWinner") : undefined}
+        subtitle={titles.filter(Boolean).join(", ") || undefined}
+        subtitleTone={won ? "gold" : undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -164,10 +112,7 @@ export function ProjectGalleryScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const router = useRouter();
-  const navigation = useNavigation();
   const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const androidTopInset = useAndroidTopInset();
   const params = useLocalSearchParams<{ challengeId?: string }>();
   const [challengeIds, setChallengeIds] = useState<number[]>(
     params.challengeId ? [Number(params.challengeId)] : [],
@@ -183,7 +128,6 @@ export function ProjectGalleryScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const generation = useRef(0);
-  const glassAvailable = isRealLiquidGlassAvailable();
   const filterItems: FilterMenuProps["items"] = [
     ...(challengeIds.length > 0
       ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
@@ -214,34 +158,6 @@ export function ProjectGalleryScreen() {
   const panes = useTwoPane();
   const twoPane = panes.enabled;
   const readable = useParticipantLayout("list");
-  useLayoutEffect(() => {
-    if (Platform.OS === "android") {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      // The soft scroll edge lets the list pass under the bar with UIKit's blur instead of a hard cut.
-      title: t("gallery"),
-      headerShown: true,
-      headerLargeTitle: Platform.OS === "ios",
-      headerBlurEffect: "none",
-      // Android has no large-title bar or content inset: a transparent header there floats over the list.
-      headerTransparent: Platform.OS === "ios",
-      headerStyle: Platform.OS === "ios" ? undefined : { backgroundColor: colors.background },
-      scrollEdgeEffects: { top: "soft" },
-      headerLargeTitleShadowVisible: false,
-      headerShadowVisible: false,
-      headerRight: glassAvailable ? undefined : () => filter,
-      headerSearchBarOptions: {
-        placeholder: t("projectSearch"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearch),
-      },
-    });
-  });
   const load = useCallback(
     async (nextPage = 1, quiet = false) => {
       const request = ++generation.current;
@@ -361,9 +277,11 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
+  const winnerWidth = useWinnerCardWidth();
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
   const showDetailPane = twoPane && projects.length > 0;
+  const gutter = showDetailPane ? space.lg : readable.content.paddingHorizontal;
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
@@ -371,31 +289,17 @@ export function ProjectGalleryScreen() {
   const filtered = Boolean(search.trim()) || challengeIds.length > 0;
   return (
     <>
-      <EntryBackToolbar fallback="/(tabs)/queue" />
-      {Platform.OS === "android" ? (
-        <LegacyScreenHeader
-          actions={filter}
-          cancelLabel={t("cancel")}
-          leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/queue")} />}
-          onCloseSearch={() => {
-            setSearchOpen(false);
-            setSearch("");
-          }}
-          onOpenSearch={() => setSearchOpen(true)}
-          onSearchQueryChange={setSearch}
-          searchLabel={t("projectSearch")}
-          searchOpen={searchOpen}
-          searchPlaceholder={t("projectSearch")}
-          searchQuery={search}
-          title={t("gallery")}
-          topInset={androidTopInset}
-        />
-      ) : null}
-      {glassAvailable ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.View hidesSharedBackground>{filter}</Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
+      <ListScreenHeader
+        title={t("gallery")}
+        back="/(tabs)/queue"
+        actions={[{ id: "filter", control: filter }]}
+        search={{
+          label: t("projectSearch"),
+          placeholder: t("projectSearch"),
+          query: search,
+          onChange: setSearch,
+        }}
+      />
       <TwoPane
         layout={{ ...panes, enabled: showDetailPane }}
         placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}
@@ -412,7 +316,7 @@ export function ProjectGalleryScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingVertical: 16,
-            ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
+            ...(showDetailPane ? { paddingHorizontal: gutter } : readable.content),
             gap: 20,
             paddingBottom: 32,
           }}
@@ -432,15 +336,20 @@ export function ProjectGalleryScreen() {
           {winners.length > 0 ? (
             <View style={{ gap: space.sm }}>
               <SectionTitle>{t("galleryWinners")}</SectionTitle>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: space.md }}
+              <ImageStrip
+                tileWidth={winnerWidth}
+                gap={space.md}
+                inside={gutter - readable.content.paddingHorizontal}
               >
-                {winners.map((project) => (
-                  <FeaturedCard key={project.id} project={project} onOpen={openProject} />
+                {winners.map((project, index) => (
+                  <WinnerCard
+                    key={project.id}
+                    project={project}
+                    index={index}
+                    onOpen={openProject}
+                  />
                 ))}
-              </ScrollView>
+              </ImageStrip>
             </View>
           ) : null}
           {projects.length > 0 ? (

@@ -61,7 +61,7 @@ jest.mock("@/components/glass-icon-button", () => ({
     onPress: () => void;
   }) => <MockPressable accessibilityLabel={accessibilityLabel} onPress={onPress} testID={icon} />,
 }));
-jest.mock("@/components/project-ui", () => ({}));
+jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000" }) }));

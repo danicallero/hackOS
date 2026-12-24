@@ -1,4 +1,3 @@
-import Stack from "expo-router/stack";
 import {
   type ComponentProps,
   type ReactElement,
@@ -37,11 +36,7 @@ import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/
 import { EmptyArt } from "@/components/empty-art";
 import { type Ink, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
-import {
-  GlassView,
-  type GlassViewProps,
-  isRealLiquidGlassAvailable,
-} from "@/components/glass-view";
+import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
@@ -945,58 +940,6 @@ export function AndroidFilterMenu({
   );
 }
 
-/** Use the floating controls instead when the action belongs to a camera or modal surface. */
-export function AdaptiveToolbarButton({
-  top,
-  side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: Extract<SymbolViewProps["name"], string>;
-  tintColor?: SymbolViewProps["tintColor"];
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  if (process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable()) {
-    return (
-      <Stack.Toolbar placement={side}>
-        <Stack.Toolbar.Button
-          accessibilityLabel={accessibilityLabel}
-          disabled={disabled}
-          icon={icon}
-          onPress={onPress}
-          selected={accessibilityState?.selected}
-          tintColor={tintColor}
-        />
-      </Stack.Toolbar>
-    );
-  }
-
-  return (
-    <FloatingGlassButton
-      top={top}
-      side={side}
-      icon={icon}
-      tintColor={tintColor}
-      colorScheme={colorScheme}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={onPress}
-    />
-  );
-}
-
 /** Placed in a corner of a sheet or a viewer, concentric with it. */
 export function FloatingGlassButton({
   top,
@@ -1066,7 +1009,7 @@ export function AdaptiveBackButton({
 }) {
   const { t } = useLocale();
   return (
-    <AdaptiveToolbarButton
+    <FloatingGlassButton
       top={top}
       icon="chevron.left"
       colorScheme={colorScheme}

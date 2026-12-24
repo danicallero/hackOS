@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useSideRegion } from "@/lib/side-region";
 import { colors } from "@/theme/colors";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -10,13 +11,17 @@ import { SCREEN_TITLE } from "@/theme/screen-title";
 export function useBarTitleOptions(title: string) {
   const side = useSideRegion();
   const compact = Boolean(side.edge);
-  return compact
-    ? ({
-        title,
-        headerLargeTitle: false,
-        headerTitleAlign: "left",
-        headerTitleStyle: { color: colors.label, ...SCREEN_TITLE },
-        headerShadowVisible: false,
-      } as const)
-    : ({ title, headerLargeTitle: true } as const);
+  return useMemo(
+    () =>
+      compact
+        ? ({
+            title,
+            headerLargeTitle: false,
+            headerTitleAlign: "left",
+            headerTitleStyle: { color: colors.label, ...SCREEN_TITLE },
+            headerShadowVisible: false,
+          } as const)
+        : ({ title, headerLargeTitle: true } as const),
+    [compact, title],
+  );
 }

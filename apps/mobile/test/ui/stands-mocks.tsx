@@ -50,9 +50,14 @@ jest.mock("@/lib/nfc-reader", () => ({
 jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
-  useNavigation: () => ({ setOptions: mockSetOptions }),
+  useNavigation: () => ({ getState: () => undefined, setOptions: mockSetOptions }),
+  useRoute: () => ({ key: "stands" }),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ id: "1", name: "Acme" }),
+}));
+jest.mock("expo-router/stack", () => ({
+  __esModule: true,
+  default: { Toolbar: Object.assign(() => null, { Button: () => null }) },
 }));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,

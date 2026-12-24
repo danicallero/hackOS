@@ -1,8 +1,7 @@
 import { useNavigation, useRoute, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import type { ReactNode } from "react";
 import { View } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions } from "@/components/header-actions";
 import { LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -63,29 +62,24 @@ export function hasScreenBelow(
  * the first screen of a stack, where this stands in for it; deeper screens keep
  * the native item, which also reaches a vertical bar.
  */
-export function EntryBackToolbar({
-  fallback,
-  children,
-}: {
-  fallback: Parameters<typeof safeBack>[1];
-  children?: ReactNode;
-}) {
+export function EntryBackToolbar({ fallback }: { fallback: Parameters<typeof safeBack>[1] }) {
   const { t } = useLocale();
   const router = useRouter();
   const navigation = useNavigation();
   const route = useRoute();
   if (!isRealLiquidGlassAvailable() || hasScreenBelow(navigation, route.key)) return null;
   return (
-    <Stack.Toolbar placement="left">
-      <Stack.Toolbar.Button
-        accessibilityLabel={t("back")}
-        icon="chevron.left"
-        // H55: this stack has no screen below, but the root stack does: pop to whoever pushed us
-        // (replacing with a tab route re-enters it and loses the Others selection). Only a
-        // cold deep link with nothing to pop falls back to the owner.
-        onPress={() => safeBack(router, fallback)}
-      />
-      {children}
-    </Stack.Toolbar>
+    <HeaderActions
+      left={[
+        {
+          icon: "chevron.left",
+          label: t("back"),
+          // H55: this stack has no screen below, but the root stack does: pop to whoever pushed us
+          // (replacing with a tab route re-enters it and loses the Others selection). Only a
+          // cold deep link with nothing to pop falls back to the owner.
+          onPress: () => safeBack(router, fallback),
+        },
+      ]}
+    />
   );
 }

@@ -5,7 +5,6 @@ import {
   usePathname,
   useRouter,
 } from "expo-router";
-import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Text, useWindowDimensions, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
@@ -24,6 +23,7 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions } from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { GroupHeader } from "@/components/help-desk/rows";
 import {
@@ -462,9 +462,7 @@ export function PeopleDirectoryScreen({
       cancelLabel={t("cancel")}
       leading={
         embedded ? (
-          <View style={{ alignItems: "center", height: 48, justifyContent: "center", width: 48 }}>
-            <LegacyBackButton onPress={() => onClose?.()} />
-          </View>
+          <LegacyBackButton onPress={() => onClose?.()} />
         ) : (
           <LegacyBackButton
             onPress={() =>
@@ -622,9 +620,7 @@ export function PeopleDirectoryScreen({
           {list}
         </ScrollEdge>
         <EntryBackToolbar fallback="/(tabs)/others/account" />
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.View hidesSharedBackground>{filterMenu}</Stack.Toolbar.View>
-        </Stack.Toolbar>
+        <HeaderActions right={[{ id: "filter", control: filterMenu }]} />
         {titleShown ? (
           <ScrollBarTitle
             end={listColumn.paddingHorizontal + 96}
