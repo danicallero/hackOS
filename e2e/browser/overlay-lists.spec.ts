@@ -138,13 +138,14 @@ for (const width of [390, 1280]) {
       ["multi-select", "combobox-content"],
     ] as const) {
       await page.goto(`/design-system?view=${view}`);
-      const field = page.getByRole("main").getByRole("combobox").first();
-      // An open select hides the page from roles.
-      const trigger = await field.elementHandle();
+      // By attribute: an open select hides the page from roles.
+      const field = page.locator("main [role=combobox]").first();
       // By keyboard: the pointer would draw the border of a hovered field.
       await field.press("ArrowDown");
       const list = page.locator(`[data-slot=${content}]`);
       await expect(list).toBeVisible();
+      // Taken now, since hydration can replace the field.
+      const trigger = await field.elementHandle();
       measured[view] = await list.evaluate(async (node, control) => {
         await Promise.all(control!.getAnimations().map((animation) => animation.finished));
         const box = node.getBoundingClientRect();
