@@ -103,6 +103,10 @@ function toolbarItem(action: ShownAction, index: number) {
   );
 }
 
+function toolbarItems(actions: ShownAction[]) {
+  return actions.map((action, index) => toolbarItem(action, index));
+}
+
 function DrawnMenu({ action }: { action: HeaderMenu }) {
   const { trigger, visible, anchor, open, close } = useMenuPopover();
   return (
@@ -188,10 +192,10 @@ export function HeaderActions({ left, right }: { left?: HeaderAction[]; right?: 
   return (
     <>
       {leading.length ? (
-        <Stack.Toolbar placement="left">{leading.map(toolbarItem)}</Stack.Toolbar>
+        <Stack.Toolbar placement="left">{toolbarItems(leading)}</Stack.Toolbar>
       ) : null}
       {trailing.length ? (
-        <Stack.Toolbar placement="right">{trailing.map(toolbarItem)}</Stack.Toolbar>
+        <Stack.Toolbar placement="right">{toolbarItems(trailing)}</Stack.Toolbar>
       ) : null}
     </>
   );
