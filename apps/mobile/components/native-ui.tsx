@@ -252,6 +252,7 @@ export function MenuRow({
   menu: (trigger: ReactElement) => ReactNode;
 }) {
   const ink = useInk();
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const text = <RowText label={label} detail={detail} />;
   const trigger = (
     <View
@@ -266,7 +267,10 @@ export function MenuRow({
         minHeight: MIN_TARGET,
       }}
     >
-      <Text numberOfLines={1} style={{ ...type.body, color: ink.secondaryLabel, flexShrink: 1 }}>
+      <Text
+        numberOfLines={stacked ? undefined : 1}
+        style={{ ...type.body, color: ink.secondaryLabel, flexShrink: 1 }}
+      >
         {value}
       </Text>
       <SymbolView
@@ -279,24 +283,37 @@ export function MenuRow({
     </View>
   );
   return (
-    <View style={ROW_STYLE}>
+    <View
+      style={[
+        ROW_STYLE,
+        stacked ? { alignItems: "stretch", flexDirection: "column", gap: 0 } : null,
+      ]}
+    >
       {onPress ? (
         <PressableFeedback
           feedback="opacity"
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
           accessibilityRole="button"
           onPress={onPress}
-          style={{ alignSelf: "stretch", flex: 1, flexDirection: "row" }}
+          style={{ alignSelf: "stretch", flex: stacked ? undefined : 1, flexDirection: "row" }}
         >
           {text}
           <Disclosure />
         </PressableFeedback>
+      ) : stacked ? (
+        <View style={{ flexDirection: "row" }}>{text}</View>
       ) : (
         text
       )}
-      {onPress ? <RowDivider /> : null}
+      {onPress && !stacked ? <RowDivider /> : null}
       {/* The value never squeezes the label below half the row: it ellipsizes instead. */}
-      <View style={{ alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }}>
+      <View
+        style={
+          stacked
+            ? { alignItems: "flex-start" }
+            : { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }
+        }
+      >
         {menu(trigger)}
       </View>
     </View>
@@ -724,6 +741,7 @@ export function LegacyScreenHeader({
               {leading}
               {inlineTitle ? null : (
                 <Text
+                  dynamicTypeRamp="title1"
                   style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
                 >
                   {title}
@@ -924,6 +942,7 @@ export function AndroidDetailHeader({
         adjustsFontSizeToFit
         minimumFontScale={CHROME_MIN_FONT_SCALE}
         selectable
+        dynamicTypeRamp="title2"
         style={[
           noTextShadow,
           {
@@ -1315,6 +1334,7 @@ export function EmptyState({
       <Text
         selectable
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{
           color: ink.label,
           fontSize: type.title3.fontSize,

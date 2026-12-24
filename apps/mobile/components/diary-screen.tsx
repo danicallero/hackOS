@@ -749,6 +749,7 @@ export function DiaryScreen() {
               maxFontSizeMultiplier={
                 windowWidth < GROWING_TITLE_MIN_WIDTH ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
               }
+              dynamicTypeRamp="title2"
               style={{
                 // A fixed color, not the dynamic label: iOS 26 flips a bar
                 // item's light/dark appearance with what scrolls behind it,

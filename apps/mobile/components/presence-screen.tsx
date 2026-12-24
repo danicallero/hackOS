@@ -78,6 +78,7 @@ export function PresenceScreen() {
         <Text
           selectable
           accessibilityRole="header"
+          dynamicTypeRamp="title1"
           style={{ ...type.title, color: colors.label, fontWeight: "700" }}
         >
           {personName}

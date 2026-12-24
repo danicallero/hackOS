@@ -37,6 +37,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -716,7 +717,34 @@ export function TeamOperationsScreen() {
                         paddingVertical: 6,
                       }}
                     >
-                      <View style={{ flex: 1 }}>
+                      <TitleLine
+                        gap={12}
+                        style={{ flex: 1 }}
+                        trailing={
+                          memberMutation === `add:${candidate.id}` ? (
+                            <AppActivityIndicator size="small" color={colors.accent} />
+                          ) : (
+                            <PressableFeedback
+                              feedback="opacity"
+                              accessibilityRole="button"
+                              accessibilityLabel={t("teamDetailAddCandidate", {
+                                name: memberCandidateName(candidate),
+                              })}
+                              disabled={memberMutation !== null}
+                              onPress={() => void addMember(candidate.id)}
+                              hitSlop={8}
+                              style={{
+                                minHeight: 44,
+                                minWidth: 44,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
+                            </PressableFeedback>
+                          )
+                        }
+                      >
                         <Text
                           selectable
                           numberOfLines={accessibilityText ? undefined : 1}
@@ -731,29 +759,7 @@ export function TeamOperationsScreen() {
                         >
                           {candidate.email}
                         </Text>
-                      </View>
-                      {memberMutation === `add:${candidate.id}` ? (
-                        <AppActivityIndicator size="small" color={colors.accent} />
-                      ) : (
-                        <PressableFeedback
-                          feedback="opacity"
-                          accessibilityRole="button"
-                          accessibilityLabel={t("teamDetailAddCandidate", {
-                            name: memberCandidateName(candidate),
-                          })}
-                          disabled={memberMutation !== null}
-                          onPress={() => void addMember(candidate.id)}
-                          hitSlop={8}
-                          style={{
-                            minHeight: 44,
-                            minWidth: 44,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
-                        </PressableFeedback>
-                      )}
+                      </TitleLine>
                     </View>
                   </View>
                 ))}
@@ -853,6 +859,7 @@ export function TeamOperationsScreen() {
                 <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
                   <Text
                     selectable
+                    dynamicTypeRamp="title3"
                     style={{
                       ...type.title3,
                       color: colors.label,
@@ -895,34 +902,41 @@ export function TeamOperationsScreen() {
                             paddingVertical: 10,
                           }}
                         >
-                          <View style={{ flex: 1 }}>
+                          <TitleLine
+                            gap={12}
+                            style={{ flex: 1 }}
+                            trailing={
+                              enrolling === ch.id ? (
+                                <AppActivityIndicator size="small" color={colors.accent} />
+                              ) : (
+                                <PressableFeedback
+                                  feedback="opacity"
+                                  accessibilityRole="button"
+                                  accessibilityLabel={t("teamDetailAddQueue")}
+                                  disabled={enrolling !== null}
+                                  onPress={() => void enrollChallenge(ch.id)}
+                                  hitSlop={8}
+                                  style={{
+                                    minHeight: 44,
+                                    minWidth: 44,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                  }}
+                                >
+                                  <Text style={{ ...type.body, color: colors.accent }}>
+                                    {t("add")}
+                                  </Text>
+                                </PressableFeedback>
+                              )
+                            }
+                          >
                             <Text
                               numberOfLines={accessibilityText ? undefined : 1}
                               style={{ ...type.body, color: colors.label }}
                             >
                               {ch.title}
                             </Text>
-                          </View>
-                          {enrolling === ch.id ? (
-                            <AppActivityIndicator size="small" color={colors.accent} />
-                          ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
-                              accessibilityLabel={t("teamDetailAddQueue")}
-                              disabled={enrolling !== null}
-                              onPress={() => void enrollChallenge(ch.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
-                            </PressableFeedback>
-                          )}
+                          </TitleLine>
                         </View>
                       </View>
                     ))}
@@ -1180,8 +1194,14 @@ function QueueFactRow({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <SymbolView name={symbol} tintColor={colors.tertiaryLabel} size={16} accessible={false} />
-      <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>{label}</Text>
-      <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+      <TitleLine
+        style={{ flex: 1 }}
+        trailing={
+          <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+        }
+      >
+        <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>{label}</Text>
+      </TitleLine>
     </View>
   );
 }
@@ -1205,27 +1225,22 @@ function QueueDetailView({
   return (
     <>
       <Section>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-          }}
+        <TitleLine
+          align="flex-start"
+          style={{ paddingHorizontal: 16, paddingVertical: 14 }}
+          trailing={
+            <StatusPill tone={statusTone(queue.status)}>
+              {queueStatusLabel(queue.status, t)}
+            </StatusPill>
+          }
         >
-          <View style={{ flex: 1 }}>
-            <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-              {t("teamDetailChallenge")}
-            </Text>
-            <Text style={{ ...type.body, color: colors.label, fontWeight: "600", marginTop: 2 }}>
-              {queue.title}
-            </Text>
-          </View>
-          <StatusPill tone={statusTone(queue.status)}>
-            {queueStatusLabel(queue.status, t)}
-          </StatusPill>
-        </View>
+          <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+            {t("teamDetailChallenge")}
+          </Text>
+          <Text style={{ ...type.body, color: colors.label, fontWeight: "600", marginTop: 2 }}>
+            {queue.title}
+          </Text>
+        </TitleLine>
 
         {queue.room_name ? (
           <>

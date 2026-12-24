@@ -25,6 +25,7 @@ import { PanePlaceholder } from "@/components/pane-placeholder";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import {
   activityKinds,
   closestActivity,
@@ -468,6 +469,7 @@ export function ActivitiesScreen({
                 <Text
                   accessibilityRole="header"
                   maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                  dynamicTypeRamp="title1"
                   style={{
                     // A fixed color, not the dynamic label: iOS 26 flips a bar
                     // item's light/dark appearance with what scrolls behind it,
@@ -511,17 +513,40 @@ const ActivityRow = memo(function ActivityRow({
   useColorScheme();
   useEventTimeZone();
   const startsAt = item.startsAt ? new Date(item.startsAt) : null;
+  const typeLabel = scheduleTypeMeta(item.category, t);
+  const icon = (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: selected ? colors.surface : colors.accentSurface,
+        borderRadius: radius.control,
+        height: 42,
+        justifyContent: "center",
+        width: 42,
+      }}
+    >
+      <SymbolView
+        // The scanner's activities mirror their schedule item's category, so
+        // the icon comes from the shared kind registry; a category this build
+        // doesn't know (older rows, retired kinds) keeps the generic list icon.
+        name={activityKindSymbol(item.category, "list.bullet.rectangle")}
+        tintColor={colors.onAccentSurface}
+        size={22}
+      />
+    </View>
+  );
+  const chevron = <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={15} />;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={() => onPress(item)}
       style={({ pressed }) => ({
-        alignItems: "center",
+        alignItems: accessibilityText ? "stretch" : "center",
         backgroundColor: selected ? colors.accentSurface : colors.surface,
         borderCurve: "continuous",
         borderRadius: radius.container,
-        flexDirection: "row",
+        flexDirection: accessibilityText ? "column" : "row",
         gap: 12,
         minHeight: 64,
         opacity: pressed ? 0.65 : 1,
@@ -529,71 +554,68 @@ const ActivityRow = memo(function ActivityRow({
         paddingVertical: 10,
       })}
     >
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: selected ? colors.surface : colors.accentSurface,
-          borderRadius: radius.control,
-          height: 42,
-          justifyContent: "center",
-          width: 42,
-        }}
+      {accessibilityText ? (
+        <View
+          style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}
+        >
+          {icon}
+          {chevron}
+        </View>
+      ) : (
+        icon
+      )}
+      <TitleLine
+        gap={12}
+        style={accessibilityText ? undefined : { flex: 1 }}
+        trailing={
+          typeLabel ? (
+            <StatusPill tone={isMealActivityKind(item.category) ? "warning" : "accent"}>
+              {typeLabel}
+            </StatusPill>
+          ) : null
+        }
       >
-        <SymbolView
-          // The scanner's activities mirror their schedule item's category, so
-          // the icon comes from the shared kind registry; a category this build
-          // doesn't know (older rows, retired kinds) keeps the generic list icon.
-          name={activityKindSymbol(item.category, "list.bullet.rectangle")}
-          tintColor={colors.onAccentSurface}
-          size={22}
-        />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          selectable
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "700" }}
-        >
-          {resolveActivityText(item, language)}
-        </Text>
-        {startsAt || marker ? (
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-            {marker ? (
-              <Text
-                style={{
-                  color: colors.accent,
-                  fontSize: type.footnote.fontSize,
-                  fontWeight: "700",
-                }}
-              >
-                {marker === "now" ? t("scheduleNow") : t("scannerActivitiesNext")}
-              </Text>
-            ) : null}
-            {startsAt ? (
-              <Text
-                selectable
-                numberOfLines={1}
-                style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
-              >
-                {formatEventTime(startsAt, language, {
-                  weekday: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-      {scheduleTypeMeta(item.category, t) ? (
-        <StatusPill
-          tone={isMealActivityKind(item.category) ? "warning" : "accent"}
-          style={{ alignSelf: "center" }}
-        >
-          {scheduleTypeMeta(item.category, t)}
-        </StatusPill>
-      ) : null}
-      <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={15} />
+        <View style={{ gap: 2 }}>
+          <Text
+            selectable
+            dynamicTypeRamp="body"
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "700" }}
+          >
+            {resolveActivityText(item, language)}
+          </Text>
+          {startsAt || marker ? (
+            <View
+              style={{ alignItems: "center", columnGap: 6, flexDirection: "row", flexWrap: "wrap" }}
+            >
+              {marker ? (
+                <Text
+                  style={{
+                    color: colors.accent,
+                    fontSize: type.footnote.fontSize,
+                    fontWeight: "700",
+                  }}
+                >
+                  {marker === "now" ? t("scheduleNow") : t("scannerActivitiesNext")}
+                </Text>
+              ) : null}
+              {startsAt ? (
+                <Text
+                  selectable
+                  style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                >
+                  {formatEventTime(startsAt, language, {
+                    weekday: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </TitleLine>
+      {accessibilityText ? null : chevron}
     </Pressable>
   );
 });

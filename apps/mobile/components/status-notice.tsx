@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
 import { useLocale } from "@/lib/i18n";
 import { radius, type } from "@/theme";
@@ -111,34 +112,40 @@ function StatusNotice({
         tintColor={error ? colors.destructive : color}
         accessible={false}
       />
-      <Text selectable style={[textStyle, { flex: 1 }]}>
-        {text}
-      </Text>
-      {onAction ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-          accessibilityState={{ busy: state === "loading" }}
-          disabled={state !== "idle"}
-          hitSlop={8}
-          onPress={() => void runAttempt(key, onAction)}
-          style={{ alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={[textStyle, { fontWeight: "600", opacity: state === "idle" ? 1 : 0 }]}>
-            {actionLabel}
-          </Text>
-          {state === "loading" ? (
-            <View pointerEvents="none" style={styles.overlay}>
-              <AppActivityIndicator size={14} />
-            </View>
-          ) : null}
-          {state === "failed" ? (
-            <View pointerEvents="none" style={styles.overlay}>
-              <SymbolView name="xmark.circle.fill" size={14} tintColor={colors.destructive} />
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
+      <TitleLine
+        style={{ flex: 1 }}
+        trailing={
+          onAction ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={actionLabel}
+              accessibilityState={{ busy: state === "loading" }}
+              disabled={state !== "idle"}
+              hitSlop={8}
+              onPress={() => void runAttempt(key, onAction)}
+              style={{ alignItems: "center", justifyContent: "center" }}
+            >
+              <Text style={[textStyle, { fontWeight: "600", opacity: state === "idle" ? 1 : 0 }]}>
+                {actionLabel}
+              </Text>
+              {state === "loading" ? (
+                <View pointerEvents="none" style={styles.overlay}>
+                  <AppActivityIndicator size={14} />
+                </View>
+              ) : null}
+              {state === "failed" ? (
+                <View pointerEvents="none" style={styles.overlay}>
+                  <SymbolView name="xmark.circle.fill" size={14} tintColor={colors.destructive} />
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null
+        }
+      >
+        <Text selectable style={textStyle}>
+          {text}
+        </Text>
+      </TitleLine>
     </View>
   );
 }

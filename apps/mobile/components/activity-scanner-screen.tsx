@@ -675,6 +675,7 @@ export function ActivityScannerScreen({
             maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
             adjustsFontSizeToFit
             minimumFontScale={CHROME_MIN_FONT_SCALE}
+            dynamicTypeRamp="title2"
             style={{ ...type.title2, color: colors.label }}
           >
             {activityName}
@@ -969,6 +970,7 @@ function ActivityResultPanel({
               <Text
                 selectable
                 numberOfLines={2}
+                dynamicTypeRamp="title2"
                 style={{
                   ...type.title2,
                   color: colors.label,
@@ -998,6 +1000,7 @@ function ActivityResultPanel({
               }}
             >
               <Text
+                dynamicTypeRamp="largeTitle"
                 style={{
                   ...type.largeTitle,
                   color: tone.color,

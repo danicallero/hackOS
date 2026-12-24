@@ -1060,6 +1060,7 @@ export function PersonOperationsScreen({
                   selectable
                   accessibilityRole="header"
                   numberOfLines={accessibilityText ? undefined : 2}
+                  dynamicTypeRamp="title1"
                   style={{
                     ...type.title,
                     color: nameColor ?? colors.label,

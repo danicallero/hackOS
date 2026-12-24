@@ -94,6 +94,7 @@ export function LicensesScreen() {
             style={{ gap: 10, paddingHorizontal: 16, paddingVertical: 18 }}
           >
             <Text
+              dynamicTypeRamp="title3"
               style={{ color: colors.label, fontSize: type.title3.fontSize, fontWeight: "500" }}
             >
               {entry.name}

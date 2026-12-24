@@ -15,6 +15,7 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -324,18 +325,29 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
           size={20}
           tintColor={colors.accent}
         />
-        <Text
-          selectable
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ ...type.callout, color: colors.label, flex: 1, fontWeight: "700" }}
+        <TitleLine
+          gap={12}
+          style={{ flex: 1 }}
+          trailing={
+            <Text
+              style={{
+                ...type.caption,
+                color: colors.secondaryLabel,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {formatTime(entry.occurredAt)}
+            </Text>
+          }
         >
-          {subject}
-        </Text>
-        <Text
-          style={{ ...type.caption, color: colors.secondaryLabel, fontVariant: ["tabular-nums"] }}
-        >
-          {formatTime(entry.occurredAt)}
-        </Text>
+          <Text
+            selectable
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
+          >
+            {subject}
+          </Text>
+        </TitleLine>
         <SymbolView
           name="chevron.right"
           tintColor={colors.tertiaryLabel}
