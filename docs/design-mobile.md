@@ -22,7 +22,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Job | Use |
 | --- | --- |
 | Text | `AppText` (`app-text`) |
-| Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| Settings groups and rows | `Section`, `SectionHeading` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |

@@ -64,6 +64,24 @@ import {
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
 
+/** The title of a `Section`, for a block that has no card of its own. */
+export function SectionHeading({ children }: { children: string }) {
+  const ink = useInk();
+  return (
+    <Text
+      selectable
+      accessibilityRole="header"
+      style={{
+        ...type.headline,
+        color: ink.secondaryLabel,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
 export function Section({
   title,
   footer,
@@ -76,19 +94,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? (
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{
-            ...type.headline,
-            color: ink.secondaryLabel,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          {title}
-        </Text>
-      ) : null}
+      {title ? <SectionHeading>{title}</SectionHeading> : null}
       <View
         style={{
           backgroundColor: ink.card,

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
-import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, Section, SectionHeading, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonHeroPage } from "@/components/person-hero-page";
@@ -653,18 +653,7 @@ export function PersonOperationsScreen({
   const accreditationSection =
     canAccredit && !person.badgeId ? (
       <View style={{ gap: 12 }}>
-        <Text
-          accessibilityRole="header"
-          style={{
-            ...type.footnote,
-            color: colors.label,
-
-            fontWeight: "600",
-            paddingHorizontal: 16,
-          }}
-        >
-          {t("scannerAccreditation")}
-        </Text>
+        <SectionHeading>{t("scannerAccreditation")}</SectionHeading>
         <BadgeLinkActions
           disabled={busy || badgeInputOpen}
           onNfc={() => beginBadgeAction("nfc")}

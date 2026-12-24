@@ -822,14 +822,6 @@ export function TeamOperationsScreen() {
 
         {showAddChallenge ? (
           <ModalSheet title={t("teamDetailAddQueue")} onClose={closeAddChallenge}>
-            <Section>
-              <View style={{ gap: 4, paddingHorizontal: 16, paddingVertical: 10 }}>
-                <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                  {t("teamDetailSelectChallenge")}
-                </Text>
-              </View>
-            </Section>
-
             {challengeError ? (
               <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
             ) : null}

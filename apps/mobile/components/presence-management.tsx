@@ -947,27 +947,12 @@ function SignalEditor({
       }}
     >
       {isLockedToActivity ? null : (
-        <View>
-          <Text
-            selectable
-            accessibilityRole="header"
-            style={{
-              ...type.footnote,
-              color: colors.secondaryLabel,
-
-              fontWeight: "600",
-              paddingHorizontal: 16,
-            }}
-          >
-            {t("personMovement")}
-          </Text>
-          <SegmentedControl
-            label={t("personMovement")}
-            values={kinds.map((kind) => kindLabels[kind])}
-            selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
-            onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
-          />
-        </View>
+        <SegmentedControl
+          label={t("personMovement")}
+          values={kinds.map((kind) => kindLabels[kind])}
+          selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
+          onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
+        />
       )}
 
       {draft.kind === "activity" ? (
