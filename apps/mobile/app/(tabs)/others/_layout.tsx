@@ -23,6 +23,13 @@ export default function OthersLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
   const { t } = useLocale();
   const headerShown = isPadIdiom();
+  // H55: for a screen that pads its own content, or whose nested stack does: that stack's bar joins
+  // the side column only if it spans the window.
+  const unpaddedContent = {
+    ...stackScreenOptions.contentStyle,
+    paddingLeft: 0,
+    paddingRight: 0,
+  };
 
   return (
     <Stack initialRouteName="account" screenOptions={{ ...stackScreenOptions, headerShown: false }}>
@@ -36,18 +43,11 @@ export default function OthersLayout() {
           headerShown,
           headerLargeTitle: true,
           title: t("tabAccount"),
-          // H55: on iOS the open photo runs under the side column; the screen pads its own rows.
-          ...(process.env.EXPO_OS === "ios"
-            ? {
-                contentStyle: {
-                  ...stackScreenOptions.contentStyle,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                },
-              }
-            : null),
+          // On iOS the open photo runs under the side column.
+          ...(process.env.EXPO_OS === "ios" ? { contentStyle: unpaddedContent } : null),
         }}
       />
+      <Stack.Screen name="people" options={{ contentStyle: unpaddedContent }} />
       <Stack.Screen name="scan-log" />
       <Stack.Screen
         name="queue"
@@ -76,6 +76,7 @@ export default function OthersLayout() {
       <Stack.Screen
         name="operations"
         options={{
+          ...(headerShown ? null : { contentStyle: unpaddedContent }),
           headerShown,
           headerLargeTitle: true,
           headerTransparent: true,
@@ -90,7 +91,14 @@ export default function OthersLayout() {
           },
         }}
       />
-      <Stack.Screen name="team" options={{ headerShown, headerLargeTitle: true }} />
+      <Stack.Screen
+        name="team"
+        options={{
+          ...(headerShown ? null : { contentStyle: unpaddedContent }),
+          headerShown,
+          headerLargeTitle: true,
+        }}
+      />
     </Stack>
   );
 }

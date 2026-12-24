@@ -1,6 +1,6 @@
 import { Slot } from "expo-router";
 import { Stack } from "expo-router/stack";
-import { nativeStackScreenOptions } from "@/components/navigation";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { isPadIdiom } from "@/lib/tabs";
 
@@ -12,10 +12,11 @@ import { isPadIdiom } from "@/lib/tabs";
  */
 export default function OperationsLayout() {
   const { t } = useLocale();
+  const stackScreenOptions = useTabStackScreenOptions();
   if (isPadIdiom()) return <Slot />;
 
   return (
-    <Stack screenOptions={nativeStackScreenOptions}>
+    <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen
         name="index"
         options={{
