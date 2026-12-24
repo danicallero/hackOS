@@ -13,25 +13,30 @@ import {
   useState,
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
-import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
-import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import {
+  DrawnHeaderActions,
+  HeaderActions,
+  type HeaderIcon,
+  headerTitle,
+  shownActions,
+} from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/search-field";
 import { useScrollBleed } from "@/components/side-bleed";
-import type { SymbolView, SymbolViewProps } from "@/components/symbol";
+import type { SymbolView } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge, HelpTopic } from "@/lib/help-desk";
 import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { headerSearchOptions } from "@/lib/use-header-search";
 import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space } from "@/theme";
@@ -45,11 +50,9 @@ import {
   type HelpTone,
 } from "./surface";
 
-type MenuIcon = ComponentProps<typeof Stack.Toolbar.MenuAction>["icon"] & string;
-
 export interface HelpPageMenu {
   label: string;
-  items: { id: string; title: string; icon: MenuIcon; selected?: boolean; onPress: () => void }[];
+  items: { id: string; title: string; icon: HeaderIcon; selected?: boolean; onPress: () => void }[];
 }
 
 export interface HelpFilterMenu {
@@ -171,7 +174,17 @@ export function HelpPage({
     [scrolled, titleShown, progress, nameRef, floatingTitle],
   );
   const endReached = useEndReached(onEndReached);
-  const only = menu && onlyItem(menu);
+  const only = menu?.items.length === 1 ? menu.items[0] : undefined;
+  const right = shownActions([
+    Boolean(filter) && { id: "filter", control: filter as ReactElement },
+    filterMenu && { id: "filters", control: <HelpFilterControl filterMenu={filterMenu} /> },
+    filterMenu && "gap",
+    only && { icon: only.icon, label: only.title, onPress: only.onPress },
+    menu && !only && { icon: "ellipsis", label: menu.label, menu: menu.items },
+    action && menu && "gap",
+    action && { ...action, prominent: true },
+    !glass && Boolean(trailing) && { id: "trailing", control: trailing as ReactElement },
+  ]);
   return (
     <HelpScrollContext.Provider value={scroll}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -266,77 +279,15 @@ export function HelpPage({
                     ),
                   }
                 : {}),
-              ...((action || menu || filter || filterMenu || trailing) && !glass
-                ? {
-                    headerRight: () => (
-                      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-                        {filter}
-                        {filterMenu ? <HelpFilterControl filterMenu={filterMenu} /> : null}
-                        {menu ? <HelpMenuButton menu={menu} /> : null}
-                        {action ? (
-                          <GlassIconButton
-                            icon={action.icon}
-                            accessibilityLabel={action.label}
-                            disabled={action.disabled}
-                            onPress={action.onPress}
-                          />
-                        ) : null}
-                        {trailing}
-                      </View>
-                    ),
-                  }
+              ...(right.length > 0 && !glass
+                ? { headerRight: () => <DrawnHeaderActions actions={right} /> }
                 : {}),
             }}
           />
         ) : null}
-        {fixedTitle && glass ? (
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.View hidesSharedBackground>
-              {screenTitleElement(title, { inPane: false, numberOfLines: 1 })}
-            </Stack.Toolbar.View>
-          </Stack.Toolbar>
-        ) : null}
+        {fixedTitle && glass ? <HeaderActions left={[headerTitle(title)]} /> : null}
         {showBack ? <EntryBackToolbar fallback="/(tabs)/help-desk" /> : null}
-        {(action || menu || filter || filterMenu) && glass ? (
-          <Stack.Toolbar placement="right">
-            {filter ? (
-              <Stack.Toolbar.View hidesSharedBackground>
-                {filter as ReactElement}
-              </Stack.Toolbar.View>
-            ) : null}
-            {filterMenu ? (
-              <Stack.Toolbar.View hidesSharedBackground separateBackground>
-                <HelpFilterControl filterMenu={filterMenu} />
-              </Stack.Toolbar.View>
-            ) : null}
-            {filterMenu ? <Stack.Toolbar.Spacer width={8} /> : null}
-            {menu && only ? (
-              <Stack.Toolbar.Button
-                icon={only.icon}
-                accessibilityLabel={only.title}
-                onPress={only.onPress}
-              />
-            ) : menu ? (
-              <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={menu.label}>
-                {menu.items.map((item) => (
-                  <Stack.Toolbar.MenuAction key={item.id} icon={item.icon} onPress={item.onPress}>
-                    {item.title}
-                  </Stack.Toolbar.MenuAction>
-                ))}
-              </Stack.Toolbar.Menu>
-            ) : null}
-            {action && menu ? <Stack.Toolbar.Spacer width={8} /> : null}
-            {action ? (
-              <Stack.Toolbar.Button
-                variant="prominent"
-                icon={action.icon}
-                accessibilityLabel={action.label}
-                disabled={action.disabled}
-                onPress={action.onPress}
-              />
-            ) : null}
-          </Stack.Toolbar>
-        ) : null}
+        {glass && right.length > 0 ? <HeaderActions right={right} /> : null}
       </View>
     </HelpScrollContext.Provider>
   );
@@ -437,44 +388,5 @@ function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
       }))}
       onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
     />
-  );
-}
-
-function onlyItem(menu: HelpPageMenu) {
-  return menu.items.length === 1 ? menu.items[0] : undefined;
-}
-
-function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
-  const { trigger, visible, anchor, open, close } = useMenuPopover();
-  const only = onlyItem(menu);
-  if (only) {
-    return (
-      <GlassIconButton
-        icon={only.icon as SymbolViewProps["name"]}
-        accessibilityLabel={only.title}
-        onPress={only.onPress}
-      />
-    );
-  }
-  return (
-    <>
-      <View ref={trigger} collapsable={false}>
-        <GlassIconButton icon="ellipsis" accessibilityLabel={menu.label} onPress={open} />
-      </View>
-      <MenuPopover
-        visible={visible}
-        anchor={anchor}
-        items={menu.items.map(({ id, title, icon }) => ({
-          id,
-          label: title,
-          icon: typeof icon === "string" ? icon : undefined,
-        }))}
-        onSelect={(id) => {
-          close();
-          menu.items.find((item) => item.id === id)?.onPress();
-        }}
-        onClose={close}
-      />
-    </>
   );
 }

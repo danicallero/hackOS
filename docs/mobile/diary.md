@@ -33,19 +33,18 @@ keeps the contact and the connection can stay on public event screens while they
 The diary uses the system header, laid out like Schedule. On iOS 26
 (`isRealLiquidGlassAvailable`) it is the transparent native bar: the list
 scrolls under it with the system scroll-edge effect. iOS has no left-aligned title on the bar row, so the
-navigation title is empty and "Contacts" (`tabDiary`) is a leading `Stack.Toolbar.View` with
-`hidesSharedBackground` (`type.title`, `title2` on narrow phones, weight 700, `accessibilityRole="header"`). That title uses a fixed black or white from the color scheme, not the dynamic label color, because iOS 26 flips a bar item's appearance with what scrolls behind it. The native search
+navigation title is empty and "Contacts" (`tabDiary`) is a leading title without a capsule (`type.title`, `title2` on narrow phones, weight 700, `accessibilityRole="header"`). That title uses a fixed black or white from the color scheme, not the dynamic label color, because iOS 26 flips a bar item's appearance with what scrolls behind it. The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
-star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
+star, a native bar button (`star` / `star.fill`) drawn as the same
 circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
 badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
 is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-`LegacyScreenHeader`: the title, the (?), the wallet button, and the star and search button that
+the same drawn header as every list (`ListScreenHeader`): the title and one circle each for the (?), the wallet, the star and the search, which
 expands into the field. Search and the star apply to People only, and only
 once it has someone to search; on Companies the native search and the star are
-removed (`LegacyScreenHeader`'s `searchEnabled` hides its search button) and leaving People clears the query.
+removed and leaving People clears the query.
 Below the header, the scroll content starts with the shared scan pill
 (`BadgeLinkActions`, as on the scanner screens), then the People | Companies
 control, then the list.
@@ -170,7 +169,7 @@ routed as `app/others/stands.tsx`). The screen lists
 `GET /api/enterprises/stands` alphabetically with a name search (accent- and
 case-insensitive). Search is the native header search
 (`headerSearchBarOptions`, `integratedButton`) on iOS 26 Liquid Glass and the
-shared `LegacyScreenHeader` search on older iOS and Android, as on People.
+shared `ListScreenHeader` search on older iOS and Android, as on People.
 Each row shows the logo, the name, the NFC and QR counts (with "Not
 scannable" for a company attendees cannot collect yet), a round NFC button
 that links a tag directly and a chevron.
