@@ -6,7 +6,7 @@ import {
   useRouter,
 } from "expo-router";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Text, useWindowDimensions, View } from "react-native";
+import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedScrollHandler,
@@ -571,6 +571,7 @@ const PersonRow = memo(function PersonRow({
   person: ScannerPerson;
   onPress: (person: ScannerPerson) => void;
 }) {
+  useColorScheme();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const fullName = [person.name, person.surname].filter(Boolean).join(" ");

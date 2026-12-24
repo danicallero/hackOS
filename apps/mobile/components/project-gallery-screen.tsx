@@ -1,7 +1,7 @@
 import { SSE_TOPICS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, useColorScheme, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
@@ -65,6 +65,7 @@ const GalleryRow = memo(function GalleryRow({
   separated: boolean;
   onOpen: (id: number) => void;
 }) {
+  useColorScheme();
   const { t } = useLocale();
   const wins = winsOf(project);
   const won = wins.length > 0;

@@ -160,6 +160,7 @@ const MessagesView = memo(function MessagesView({
   unreadOnly: boolean;
   headerInset: number;
 }) {
+  useColorScheme();
   const { t, language } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
