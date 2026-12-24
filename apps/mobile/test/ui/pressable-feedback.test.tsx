@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { colors, pressed } from "@/theme";
 import { renderMobile } from "./render";
@@ -25,6 +26,23 @@ describe("PressableFeedback (H55)", () => {
       </PressableFeedback>,
     );
     expect(style()).toMatchObject({ backgroundColor: colors.hover, borderRadius: 0 });
+  });
+
+  it("lightens a row on a wash, where the page's grey does not show", async () => {
+    await renderMobile(
+      <InkContext.Provider value={BACKDROP_INK}>
+        <PressableFeedback
+          accessibilityRole="button"
+          feedback="row"
+          testOnly_pressed
+          onPress={() => {}}
+        >
+          <Text>Row</Text>
+        </PressableFeedback>
+      </InkContext.Provider>,
+    );
+    expect(style().backgroundColor).toBe(BACKDROP_INK.fill);
+    expect(BACKDROP_INK.fill).not.toBe(colors.hover);
   });
 
   it("fades a control that cannot be used, not one that is working", async () => {

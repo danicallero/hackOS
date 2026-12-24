@@ -200,7 +200,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
-  list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
+  list cells, in the ink of the wash under it, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
   swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
