@@ -8,7 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { colors } from "@/theme";
+import { useInk } from "@/components/form-ink";
 
 const SPOKES = 12;
 const SIZES = { small: 20, large: 37 } as const;
@@ -21,15 +21,22 @@ export function AppActivityIndicator({
   style,
   ...rest
 }: ActivityIndicatorProps) {
+  const ink = useInk();
   if (Platform.OS !== "android") {
     return (
-      <ActivityIndicator animating={animating} color={color} size={size} style={style} {...rest} />
+      <ActivityIndicator
+        animating={animating}
+        color={color ?? (ink.scheme ? ink.secondaryLabel : undefined)}
+        size={size}
+        style={style}
+        {...rest}
+      />
     );
   }
   return (
     <SpokeWheel
       animating={animating}
-      color={color ?? colors.secondaryLabel}
+      color={color ?? ink.secondaryLabel}
       dimension={typeof size === "number" ? size : SIZES[size]}
       style={style}
       testID={rest.testID}

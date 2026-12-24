@@ -39,7 +39,6 @@ jest.mock("@/lib/i18n", () => ({
       ({
         scanLogTitle: "Scan history",
         scanLogSearchPlaceholder: "Search history",
-        scanLogDescription: "Tap a record to open the person and review the related scan.",
         scanLogToday: "Today",
         scanLogOpenProfile: "Open the person's profile",
         scanLogBadge: "Badge",
@@ -48,6 +47,7 @@ jest.mock("@/lib/i18n", () => ({
         scannerAccreditation: "Badge assigned",
         scannerPresence: "Door scan",
         scannerActivity: "Activity scan",
+        typeMeal: "Meal",
         scannerIn: "Entry",
         scannerOut: "Exit",
         scanLogLoadMore: "Load more",
@@ -121,7 +121,7 @@ describe("scan history context", () => {
     const user = userEvent.setup();
     await renderMobile(<ScanLogScreen />);
 
-    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
+    expect(screen.getByText("Activity scan, Lunch, Meal")).toBeTruthy();
     expect(screen.getByText("Correction")).toBeTruthy();
     expect(screen.getByText("Door scan, Entry")).toBeTruthy();
 
@@ -142,7 +142,7 @@ describe("scan history context", () => {
       options.headerSearchBarOptions.onChangeText({ nativeEvent: { text: "Lunch" } });
     });
 
-    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
+    expect(screen.getByText("Activity scan, Lunch, Meal")).toBeTruthy();
     expect(screen.queryByText("Door scan, Entry")).toBeNull();
   });
 });

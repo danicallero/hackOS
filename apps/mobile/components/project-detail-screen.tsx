@@ -14,7 +14,6 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { DetailBar, DetailHeading, DetailPage, DetailSkeleton } from "@/components/detail-page";
 import { DynamicForm } from "@/components/dynamic-form";
 import { EmptyArt } from "@/components/empty-art";
-import { InkContext } from "@/components/form-ink";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -28,7 +27,7 @@ import {
   ProjectMeshHero,
   StateMark,
   TeamStack,
-  WASH_INK,
+  WashInk,
 } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
@@ -192,7 +191,7 @@ export function ProjectReadView({
   const projectHero = useProjectHero(project.files);
   const state = projectStateOf(project);
   return (
-    <InkContext.Provider value={WASH_INK}>
+    <WashInk>
       <DetailPage
         testID="project-detail"
         title={project.name}
@@ -286,7 +285,7 @@ export function ProjectReadView({
         </OpenSection>
         <ChallengeStates project={project} chosen={project.challenges} />
       </DetailPage>
-    </InkContext.Provider>
+    </WashInk>
   );
 }
 
@@ -719,7 +718,7 @@ export function ProjectEditor({
         ? { label: t("projectSaving"), tone: "neutral" as const }
         : { label: t("projectUnsaved"), tone: "warning" as const };
   return (
-    <InkContext.Provider value={WASH_INK}>
+    <WashInk>
       <DetailPage
         testID="project-editor"
         title={name.trim() || t("projectFields")}
@@ -923,6 +922,6 @@ export function ProjectEditor({
           />
         </OpenSection>
       </DetailPage>
-    </InkContext.Provider>
+    </WashInk>
   );
 }

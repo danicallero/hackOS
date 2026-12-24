@@ -28,9 +28,15 @@ export const nativeStackScreenOptions = {
     ? {
         headerLeft: (props: { canGoBack?: boolean }) => createElement(AndroidStackBack, props),
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: {
+          get backgroundColor() {
+            return colors.background;
+          },
+        },
         headerTitleStyle: {
-          color: colors.label,
+          get color() {
+            return colors.label;
+          },
           fontSize: type.title2.fontSize,
           fontWeight: "700" as const,
         },

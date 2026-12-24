@@ -64,15 +64,17 @@ export const HELP_STATUS: Record<
   },
 };
 
-const chevron = (
-  <SymbolView
-    name="chevron.right"
-    tintColor={colors.tertiaryLabel}
-    size={12}
-    weight="semibold"
-    accessible={false}
-  />
-);
+function Chevron() {
+  return (
+    <SymbolView
+      name="chevron.right"
+      tintColor={colors.tertiaryLabel}
+      size={12}
+      weight="semibold"
+      accessible={false}
+    />
+  );
+}
 
 export function requestOwner(request: HelpRequest, fallback: string): string {
   return request.requester?.displayName ?? fallback;
@@ -457,7 +459,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
         </View>
-        {chevron}
+        <Chevron />
       </PressableFeedback>
     </Link>
   );

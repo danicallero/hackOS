@@ -30,7 +30,6 @@ const retryExempt = new Set([
   "apps/web/src/components/layout/full-page-error.tsx",
   // H25: a queued scan can be accepted later without changing it.
   "apps/mobile/components/sync-queue-screen.tsx",
-  "apps/mobile/components/scanner-transaction-status.tsx",
   // They draw the Retry that `showFailure` and `RequestFeedback` already decided.
   "apps/mobile/components/error-toast.tsx",
   "apps/mobile/components/status-notice.tsx",

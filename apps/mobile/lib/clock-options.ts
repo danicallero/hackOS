@@ -56,7 +56,7 @@ export function clockLabel(hour: number, minute: number, uses24: boolean, second
 export function formatClock(
   value: string | number | Date,
   timeZone: string,
-  locale: string | undefined,
+  locale: string,
   options: Intl.DateTimeFormatOptions,
 ): string {
   const uses24 = deviceUses24Hour();
@@ -88,7 +88,7 @@ const DEVICE_DATE_TIME: Intl.DateTimeFormatOptions = {
 
 export function formatDeviceClock(
   value: string | number | Date,
-  locale: string | undefined,
+  locale: string,
   options = DEVICE_DATE_TIME,
 ): string {
   return formatClock(value, deviceTimeZone(), locale, options);

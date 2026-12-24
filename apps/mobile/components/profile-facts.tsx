@@ -24,7 +24,6 @@ const CHIP_LIMIT = 4;
 const wrap = { flexDirection: "row", flexWrap: "wrap", gap: space.sm } as const;
 const chip = {
   alignItems: "center",
-  backgroundColor: colors.surface,
   borderRadius: radius.full,
   paddingHorizontal: space.md,
   paddingVertical: space.xs,
@@ -33,7 +32,6 @@ const chip = {
 /** Over a person's wash: translucent, so the tint shows through the tags. */
 const prominentChip = {
   alignItems: "center",
-  backgroundColor: colors.glassCard,
   borderCurve: "continuous",
   borderRadius: radius.full,
   flexDirection: "row",
@@ -200,7 +198,9 @@ export function Chips({
   // One tag over the limit shows itself: "+1" would take the same room. A person's page shows
   // every tag: they are its point, and a sheet of plain rows lost their shape (#935).
   const shown = prominent || items.length <= CHIP_LIMIT + 1 ? items : items.slice(0, CHIP_LIMIT);
-  const tagStyle = prominent ? prominentChip : chip;
+  const tagStyle = prominent
+    ? { ...prominentChip, backgroundColor: colors.glassCard }
+    : { ...chip, backgroundColor: colors.surface };
   const hidden = items.length - shown.length;
   const tag = (item: (typeof items)[number]) => {
     const { onPress } = item;

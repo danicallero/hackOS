@@ -334,19 +334,22 @@ function CameraPreview({
         accessibilityState={{ disabled: !scanningEnabled }}
         disabled={!scanningEnabled}
         onPress={onNfc}
-        style={styles.primaryButton}
+        style={[styles.primaryButton, { backgroundColor: colors.primaryAction }]}
       >
-        <Text style={styles.primaryButtonText}>{t("scannerNfcScan")}</Text>
+        <Text style={[styles.primaryButtonText, { color: colors.primaryActionText }]}>
+          {t("scannerNfcScan")}
+        </Text>
       </Pressable>
     );
   }
 
-  if (!permission || nfcSessionPending) return <View style={styles.black} />;
+  if (!permission || nfcSessionPending)
+    return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
   if (permission.status === "undetermined") {
     if (!scanningEnabled || (requestCameraOnFocus && !permissionError))
-      return <View style={styles.black} />;
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
     return (
-      <View style={styles.permissionScreen}>
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
         <FixedLayout
           contentStyle={[
             styles.permission,
@@ -359,14 +362,18 @@ function CameraPreview({
           <Pressable
             accessibilityRole="button"
             onPress={requestCamera}
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: colors.primaryAction }]}
           >
-            <Text style={styles.primaryButtonText}>{t("scannerCamera")}</Text>
+            <Text style={[styles.primaryButtonText, { color: colors.primaryActionText }]}>
+              {t("scannerCamera")}
+            </Text>
           </Pressable>
           {nfcPermissionButton()}
           {onClose ? (
             <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>{t("close")}</Text>
+              <Text style={[styles.secondaryButtonText, { color: colors.interactiveText }]}>
+                {t("close")}
+              </Text>
             </Pressable>
           ) : null}
         </FixedLayout>
@@ -374,9 +381,10 @@ function CameraPreview({
     );
   }
   if (!permission.granted) {
-    if (!scanningEnabled) return <View style={styles.black} />;
+    if (!scanningEnabled)
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
     return (
-      <View style={styles.permissionScreen}>
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
         <FixedLayout
           contentStyle={[
             styles.permission,
@@ -389,10 +397,10 @@ function CameraPreview({
             tintColor={colors.secondaryLabel}
             size={42}
           />
-          <Text selectable style={styles.permissionTitle}>
+          <Text selectable style={[styles.permissionTitle, { color: colors.label }]}>
             {t("scannerCameraAccess")}
           </Text>
-          <Text selectable style={styles.permissionBody}>
+          <Text selectable style={[styles.permissionBody, { color: colors.secondaryLabel }]}>
             {t("scannerCameraPermissionBody")}
           </Text>
           {nfcPermissionButton()}
@@ -408,20 +416,26 @@ function CameraPreview({
             }
             style={styles.secondaryButton}
           >
-            <Text style={styles.secondaryButtonText}>{t("mobileSurfaceOpenSettings")}</Text>
+            <Text style={[styles.secondaryButtonText, { color: colors.interactiveText }]}>
+              {t("mobileSurfaceOpenSettings")}
+            </Text>
           </Pressable>
           {permission.canAskAgain && Platform.OS !== "ios" ? (
             <Pressable
               accessibilityRole="button"
               onPress={requestCamera}
-              style={styles.primaryButton}
+              style={[styles.primaryButton, { backgroundColor: colors.primaryAction }]}
             >
-              <Text style={styles.primaryButtonText}>{t("scannerRetryCamera")}</Text>
+              <Text style={[styles.primaryButtonText, { color: colors.primaryActionText }]}>
+                {t("scannerRetryCamera")}
+              </Text>
             </Pressable>
           ) : null}
           {onClose ? (
             <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>{t("close")}</Text>
+              <Text style={[styles.secondaryButtonText, { color: colors.interactiveText }]}>
+                {t("close")}
+              </Text>
             </Pressable>
           ) : null}
         </FixedLayout>
@@ -440,7 +454,7 @@ function CameraPreview({
             : { height: next.height, width: next.width },
         );
       }}
-      style={styles.black}
+      style={[styles.black, { backgroundColor: colors.cameraGround }]}
     >
       {isFocused || closing ? (
         <CameraView
@@ -583,7 +597,7 @@ function CameraPreview({
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const FRAME_RADIUS = 28;
 const styles = StyleSheet.create({
-  black: { backgroundColor: colors.cameraGround, flex: 1 },
+  black: { flex: 1 },
   hint: {
     color: "white",
     fontSize: type.callout.fontSize,
@@ -616,7 +630,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
-  permissionScreen: { backgroundColor: colors.background, flex: 1 },
+  permissionScreen: { flex: 1 },
   permission: {
     alignItems: "center",
     gap: 14,
@@ -624,19 +638,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   permissionTitle: {
-    color: colors.label,
     fontSize: type.title2.fontSize,
     fontWeight: "700",
     textAlign: "center",
   },
   permissionBody: {
-    color: colors.secondaryLabel,
     fontSize: type.callout.fontSize,
     lineHeight: 22,
     textAlign: "center",
   },
   primaryButton: {
-    backgroundColor: colors.primaryAction,
     borderCurve: "continuous",
     borderRadius: radius.full,
     marginTop: 8,
@@ -644,14 +655,12 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   primaryButtonText: {
-    color: colors.primaryActionText,
     fontSize: type.callout.fontSize,
     fontWeight: "700",
     textAlign: "center",
   },
   secondaryButton: { padding: 12 },
   secondaryButtonText: {
-    color: colors.interactiveText,
     fontSize: type.callout.fontSize,
     fontWeight: "600",
     textAlign: "center",

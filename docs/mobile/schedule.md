@@ -57,7 +57,7 @@ separate glass search button that swaps the row for an inline text field
 with a Cancel button. People Finder reuses the same component
 so the fallback search transition and 44-point hit targets stay identical.
 
-The filter is the shared `FilterMenu` (`useScheduleFilterMenu` in `components/schedule-filter-button.tsx`): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
+The filter is the shared `FilterMenu` (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 
 ## Pinned dates (H45)
 
