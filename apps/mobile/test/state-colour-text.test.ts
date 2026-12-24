@@ -13,8 +13,6 @@ const TEXT_VARIABLE = /^(color|ink|foreground|(action|error|label|text|time)Colo
 /** Files other work of #1935 is rewriting now, with what they still hold. It only shrinks. */
 const PENDING: Record<string, number> = {
   "components/native-ui.tsx": 2,
-  "components/scanner-transaction-status.tsx": 1,
-  "components/sync-queue-screen.tsx": 9,
 };
 
 function usesTone(node: ts.Node): boolean {

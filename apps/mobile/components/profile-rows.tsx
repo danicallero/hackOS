@@ -1,8 +1,19 @@
-import type { AvatarRowItem } from "@/components/avatar-row";
+import type { Href } from "expo-router";
 import { PageRow, RowList } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { UserAvatar } from "@/components/user-avatar";
 import { MIN_TARGET, space } from "@/theme";
+
+export interface ProfileRowItem {
+  key: string;
+  userId?: number;
+  name: string;
+  firstName?: string;
+  surname?: string | null;
+  uri: string | null;
+  subtitle?: string | null;
+  href?: Href;
+}
 
 /** H48 */
 export function ProfileRows({
@@ -10,7 +21,7 @@ export function ProfileRows({
   kind = "person",
   compact = false,
 }: {
-  items: (Omit<AvatarRowItem, "href"> & Partial<Pick<AvatarRowItem, "href">>)[];
+  items: ProfileRowItem[];
   kind?: "person" | "sponsor";
   compact?: boolean;
 }) {

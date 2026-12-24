@@ -53,11 +53,12 @@ export function scanFailureText(code: string, t: Translate): string {
   if (code === SCAN_REPLAY_EXPIRED) {
     return t("scanReplayExpired", { days: String(SCANNER_REPLAY_MAX_AGE_DAYS) });
   }
+  if (code === "network" || code === "http_408") return t("apiErrorNetwork");
   const key = errorReasonCopyKey(code);
   if (key in commonEn) return t(key as MessageKey);
   if (code === "http_401") return t("apiErrorSessionExpired");
   if (code === "http_403") return t("apiErrorForbidden");
   if (code === "http_429") return t("apiErrorRateLimited");
   if (/^http_5/.test(code)) return t("apiErrorServer");
-  return t("requestError");
+  return t("scannerBusinessRejected");
 }
