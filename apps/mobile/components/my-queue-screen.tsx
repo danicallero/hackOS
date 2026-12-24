@@ -11,12 +11,13 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { EmptyState } from "@/components/native-ui";
 import { RowList } from "@/components/page-section";
 import { QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
 import { QueueTutorial } from "@/components/queue-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { type RevealController, RevealOverlay, WalletCircle } from "@/components/reveal-overlay";
+import { type RevealController, RevealOverlay } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { apiFetch } from "@/lib/api";
@@ -231,11 +232,11 @@ export function QueueReveal({
       trailingClose
       title={t("projectQueue")}
       accessory={
-        <WalletCircle
+        <GlassIconButton
           testID="queue-help"
-          symbol="questionmark.circle"
-          symbolSize={28}
-          label={t("queueHowItWorksTitle")}
+          icon="questionmark.circle"
+          iconSize={28}
+          accessibilityLabel={t("queueHowItWorksTitle")}
           onPress={() => setHelpRequest((count) => count + 1)}
         />
       }

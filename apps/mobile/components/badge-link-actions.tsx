@@ -1,12 +1,10 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { View } from "react-native";
 import { MenuView } from "@/components/app-menu";
-import { GlassView } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { ActionButton, MenuTriggerIcon } from "@/components/native-ui";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
-import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
 
 export interface ScanActionLabels {
   nfc: MessageKey;
@@ -82,21 +80,14 @@ export function BadgeLinkActions({
             onAlternative(nativeEvent.event);
         }}
       >
-        <GlassView
-          isInteractive={!disabled}
-          glassEffectStyle="regular"
-          style={{ width: 50, height: 50, borderRadius: radius.full, overflow: "hidden" }}
-        >
+        <GlassCircle isInteractive={!disabled} size={50}>
           <MenuTriggerIcon
             icon="ellipsis"
             accessibilityLabel={t(labels.options)}
-            tintColor={colors.accent}
             disabled={disabled}
             size={50}
-            iconSize={20}
-            weight="regular"
           />
-        </GlassView>
+        </GlassCircle>
       </MenuView>
     </View>
   );

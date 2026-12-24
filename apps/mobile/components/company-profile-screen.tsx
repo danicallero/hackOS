@@ -24,7 +24,8 @@ import {
   useLargeTitleFade,
   useNameReveal,
 } from "@/components/floating-title";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -53,7 +54,7 @@ import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
 import { useRead } from "@/lib/use-read";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, motion, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -97,15 +98,12 @@ function BarStar({
         glass ? null : fade,
       ]}
     >
-      <GlassView
-        colorScheme="auto"
+      <GlassCircle
         glassEffectStyle={{
           style: shown ? "regular" : "none",
           animate: true,
           animationDuration: motion.duration.slow / 1000,
         }}
-        isInteractive
-        style={{ borderRadius: radius.full, height: MIN_TARGET, width: MIN_TARGET }}
       >
         <Animated.View style={glass ? fade : null}>
           <PressableFeedback
@@ -125,7 +123,7 @@ function BarStar({
             <FavouriteStar on={starred} size={20} />
           </PressableFeedback>
         </Animated.View>
-      </GlassView>
+      </GlassCircle>
     </Animated.View>
   );
 }

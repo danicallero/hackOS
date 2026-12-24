@@ -127,8 +127,8 @@ export function FormModalShell({
             top={sheetTop}
             side="right"
             icon="checkmark"
+            prominent
             colorScheme={ink.scheme}
-            tintColor={colors.accent}
             accessibilityLabel={t("save")}
             accessibilityState={{ busy: pending }}
             disabled={pending || saveDisabled || Boolean(placeholder)}

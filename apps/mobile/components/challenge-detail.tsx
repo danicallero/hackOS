@@ -15,6 +15,7 @@ import {
   useLargeTitleFade,
   useNameReveal,
 } from "@/components/floating-title";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
@@ -33,7 +34,7 @@ import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 function useChallenge(id: number) {
@@ -249,27 +250,13 @@ export function ChallengeDetailScreen() {
                   <View style={{ height: LOGO }} />
                 )}
                 {site ? (
-                  <PressableFeedback
+                  <GlassIconButton
+                    flat
+                    icon="globe"
                     accessibilityRole="link"
                     accessibilityLabel={site.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                    feedback="opacity"
                     onPress={() => void Linking.openURL(site)}
-                    style={{
-                      alignItems: "center",
-                      backgroundColor: colors.surface,
-                      borderRadius: radius.full,
-                      height: MIN_TARGET,
-                      justifyContent: "center",
-                      width: MIN_TARGET,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name="globe"
-                      size={20}
-                      tintColor={colors.label}
-                    />
-                  </PressableFeedback>
+                  />
                 ) : null}
               </View>
               <View style={{ gap: space.xs }}>

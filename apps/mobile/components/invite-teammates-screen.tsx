@@ -3,11 +3,11 @@ import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
-import { CircleButton } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
@@ -137,13 +137,17 @@ export function InviteTeammatesScreen() {
         : {
             headerLeft: () => (
               <HeaderLeading>
-                <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />
+                <GlassIconButton
+                  icon="xmark"
+                  accessibilityLabel={t("cancel")}
+                  onPress={() => router.back()}
+                />
               </HeaderLeading>
             ),
             headerRight: () => (
-              <CircleButton
+              <GlassIconButton
                 icon="checkmark"
-                label={t("projectSend")}
+                accessibilityLabel={t("projectSend")}
                 prominent
                 disabled={!canConfirm}
                 onPress={() => void confirm()}
@@ -258,13 +262,13 @@ export function InviteTeammatesScreen() {
             textContentType="emailAddress"
             value={draft}
           />
-          <CircleButton
-            icon="plus"
-            label={t("add")}
-            filled
+          <IconButton
+            icon="plus.circle.fill"
+            iconSize={26}
+            tintColor={colors.interactiveText}
+            accessibilityLabel={t("add")}
             disabled={!draftValid || busy}
             onPress={add}
-            size={34}
           />
         </View>
         {busy ? <RequestFeedback loading compact /> : null}

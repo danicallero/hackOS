@@ -1,5 +1,12 @@
 import Stack from "expo-router/stack";
-import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type ColorValue,
   type LayoutChangeEvent,
@@ -30,6 +37,7 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { EmptyArt, emptyArt } from "@/components/empty-art";
 import { type Ink, useInk } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import {
   GlassView,
   type GlassViewProps,
@@ -40,7 +48,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
-import { type HapticIntent, haptic } from "@/lib/haptics";
+import type { HapticIntent } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -780,18 +788,11 @@ export function LegacyScreenHeader({
             <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
               {actions}
               {searchEnabled && showSearchButton ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    icon="magnifyingglass"
-                    accessibilityLabel={searchLabel}
-                    onPress={onOpenSearch}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  icon="magnifyingglass"
+                  accessibilityLabel={searchLabel}
+                  onPress={onOpenSearch}
+                />
               ) : null}
             </View>
             {inlineTitle ? (
@@ -838,85 +839,9 @@ export function LegacyScreenHeader({
   );
 }
 
-export function LegacyHeaderIconButton({
-  icon,
-  accessibilityLabel,
-  accessibilityState,
-  tintColor,
-  onPress,
-  iconSize = 19,
-  weight = "semibold",
-  width = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  accessibilityLabel: string;
-  accessibilityState?: { expanded?: boolean; selected?: boolean };
-  tintColor?: ColorValue;
-  onPress: () => void;
-  iconSize?: number;
-  weight?: SymbolViewProps["weight"];
-  width?: number;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      onPress={() => {
-        void haptic("light");
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        cursor: "pointer",
-        borderRadius: radius.full,
-        height: 44,
-        justifyContent: "center",
-        opacity: pressed ? 0.6 : 1,
-        width,
-      })}
-    >
-      <SymbolView
-        accessible={false}
-        name={icon}
-        tintColor={tintColor ?? colors.label}
-        size={iconSize}
-        weight={weight}
-      />
-    </Pressable>
-  );
-}
-
-/** H55 */
-export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconButton>[0]) {
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton {...props} />
-    </GlassView>
-  );
-}
-
 export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
-    >
-      <LegacyHeaderIconButton
-        accessibilityLabel={t("back")}
-        icon="chevron.left"
-        onPress={onPress}
-      />
-    </GlassView>
-  );
+  return <GlassIconButton accessibilityLabel={t("back")} icon="chevron.left" onPress={onPress} />;
 }
 
 /** Content starts at `insets.top + this + 16`. */
@@ -1157,67 +1082,25 @@ export function AdaptiveToolbarButton({
   );
 }
 
+/** Placed in a corner of a sheet or a viewer, concentric with it. */
 export function FloatingGlassButton({
   top,
   side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: SymbolViewProps["name"];
-  tintColor?: SymbolViewProps["tintColor"];
-  /**
-   * Camera surfaces pass "dark" so the opaque fallback (Android, iOS <26) isn't a white pill over
-   * the viewfinder.
-   */
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
+  ...button
+}: ComponentProps<typeof GlassIconButton> & { top: number; side?: "left" | "right" }) {
   const inset = useSideInsets();
   return (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
+    <GlassIconButton
+      {...button}
       style={{
-        borderRadius: radius.full,
-        height: 44,
         position: "absolute",
         top,
-        width: 44,
         zIndex: zIndex.viewerControl,
         ...(side === "left"
           ? { left: CONTROL_INSET + inset.left }
           : { right: CONTROL_INSET + inset.right }),
       }}
-    >
-      <Pressable
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={accessibilityState}
-        disabled={disabled}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flex: 1,
-          justifyContent: "center",
-          cursor: disabled ? "auto" : "pointer",
-          borderRadius: radius.full,
-          opacity: disabled ? 0.4 : 1,
-        }}
-      >
-        <SymbolView name={icon} tintColor={tintColor ?? colors.label} size={19} weight="semibold" />
-      </Pressable>
-    </GlassView>
+    />
   );
 }
 

@@ -2,7 +2,7 @@ import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { useIsFocused } from "expo-router";
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,7 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { FixedLayout } from "@/components/fixed-layout";
-import { GlassView } from "@/components/glass-view";
+import { CAMERA_CONTROL_SIZE, GlassIconButton } from "@/components/glass-icon-button";
 import { ActionButton } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { QrCameraClosing, QrCameraModal } from "@/components/qr-camera-modal";
@@ -36,7 +36,7 @@ import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { type OperatorLayout, scanFrameSize } from "@/theme/layout-screens";
-import { radius, type, zIndex } from "@/theme/tokens";
+import { type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
   onValue,
@@ -465,81 +465,53 @@ function CameraPreview({
         </Text>
       )}
       {onNfc ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="wave.3.right"
           colorScheme="dark"
+          size={CAMERA_CONTROL_SIZE}
+          accessibilityLabel={t("scannerNfcScan")}
+          disabled={!scanningEnabled}
+          onPress={onNfc}
           style={[styles.cameraControl, { bottom: tabBarBottomInset + 76 }]}
-        >
-          <Pressable
-            accessibilityLabel={t("scannerNfcScan")}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !scanningEnabled }}
-            disabled={!scanningEnabled}
-            onPress={onNfc}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView name="wave.3.right" tintColor="white" size={23} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       {cameraControls.showTorch ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon={torchEnabled ? "flashlight.on.fill" : "flashlight.off.fill"}
           colorScheme="dark"
+          size={CAMERA_CONTROL_SIZE}
+          accessibilityLabel={
+            torchEnabled ? t("scannerTurnOffFlashlight") : t("scannerTurnOnFlashlight")
+          }
+          accessibilityState={{ selected: torchEnabled }}
+          onPress={() => {
+            setTorchEnabled((current) => !current);
+          }}
           style={[styles.cameraControl, { bottom: tabBarBottomInset + 4 }]}
-        >
-          <Pressable
-            accessibilityLabel={
-              torchEnabled ? t("scannerTurnOffFlashlight") : t("scannerTurnOnFlashlight")
-            }
-            accessibilityRole="button"
-            accessibilityState={{ selected: torchEnabled }}
-            onPress={() => {
-              void haptic("selection");
-              setTorchEnabled((current) => !current);
-            }}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView
-              name={torchEnabled ? "flashlight.on.fill" : "flashlight.off.fill"}
-              tintColor="white"
-              size={23}
-              weight="semibold"
-            />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
-      <GlassView
-        glassEffectStyle="regular"
-        isInteractive
+      <GlassIconButton
+        icon="keyboard"
         colorScheme="dark"
+        size={CAMERA_CONTROL_SIZE}
+        testID={UI_TEST_IDS.scanner.manualEntry}
+        accessibilityLabel={t("scannerEnterManually")}
+        onPress={() => {
+          scanCandidate.current = null;
+          setManualEntryVisible(true);
+        }}
         style={[
           styles.cameraControl,
           cameraControls.manualEntrySide === "left" && styles.cameraControlLeft,
           { bottom: tabBarBottomInset + 4 },
         ]}
-      >
-        <Pressable
-          testID={UI_TEST_IDS.scanner.manualEntry}
-          accessibilityLabel={t("scannerEnterManually")}
-          accessibilityRole="button"
-          onPress={() => {
-            void haptic("light");
-            scanCandidate.current = null;
-            setManualEntryVisible(true);
-          }}
-          style={styles.cameraControlPressable}
-        >
-          <SymbolView name="keyboard" tintColor="white" size={23} weight="semibold" />
-        </Pressable>
-      </GlassView>
+      />
       {onClose ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="chevron.left"
           colorScheme="dark"
+          accessibilityLabel={t("back")}
+          onPress={onClose}
           style={[
             styles.backControl,
             { top: insets.top + 12 },
@@ -549,16 +521,7 @@ function CameraPreview({
               [sideRegion.edge]: Math.max(8, (sideRegion.size - 44) / 2),
             },
           ]}
-        >
-          <Pressable
-            accessibilityLabel={t("back")}
-            accessibilityRole="button"
-            onPress={onClose}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView name="chevron.left" tintColor="white" size={19} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       <ScannerCodeEntry
         visible={manualEntryVisible}
@@ -584,27 +547,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   cameraControl: {
-    borderRadius: radius.full,
-    height: 60,
     position: "absolute",
     right: 22,
     zIndex: zIndex.overlay,
-    width: 60,
   },
   cameraControlLeft: { left: 22, right: undefined },
   backControl: {
-    borderRadius: radius.full,
-    height: 44,
     left: 16,
     position: "absolute",
     zIndex: zIndex.overlay,
-    width: 44,
-  },
-  cameraControlPressable: {
-    alignItems: "center",
-    borderRadius: radius.full,
-    flex: 1,
-    justifyContent: "center",
   },
   permissionScreen: { backgroundColor: colors.background, flex: 1 },
   permission: {

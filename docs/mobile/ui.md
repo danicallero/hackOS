@@ -79,7 +79,7 @@ Mobile filter triggers draw one background: standalone `FilterMenu` owns its cir
 
 Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
-48-point circular trigger keeps the same horizontal-lines symbol, tinted blue
+44-point circular trigger keeps the same horizontal-lines symbol, tinted blue
 when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
 uses an anchored scrollable panel that stays open between choices. Schedule kind
 and audience groups retain their AND semantics and permission gates. Within each
@@ -124,7 +124,7 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 
 ## Android parity with iOS chrome
 
-Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
+Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `GlassIconButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
 Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view keeps its floating title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
 

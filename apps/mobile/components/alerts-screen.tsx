@@ -38,8 +38,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState, LegacyGlassIconButton, Section, Separator } from "@/components/native-ui";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -143,18 +144,18 @@ export default function NotificationsScreen() {
     if (glassAvailable) return;
     navigation.setOptions({
       headerLeft: () => (
-        <LegacyGlassIconButton icon="xmark" accessibilityLabel={t("close")} onPress={close} />
+        <GlassIconButton icon="xmark" accessibilityLabel={t("close")} onPress={close} />
       ),
       headerRight: () => (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <LegacyGlassIconButton
+          <GlassIconButton
             icon={filterIcon}
             accessibilityLabel={t("notificationsUnreadOnly")}
             accessibilityState={{ selected: unreadOnly }}
             tintColor={unreadOnly ? colors.accent : colors.label}
             onPress={toggleUnread}
           />
-          <LegacyGlassIconButton
+          <GlassIconButton
             icon="gearshape"
             accessibilityLabel={t("notificationsPreferences")}
             onPress={openPreferences}

@@ -66,6 +66,52 @@
                       "SlideOutDown"
                     ],
                     "message": "Slide presets pin the position measured at mount, so a layout that settles mid-slide stays off center (#1897). Use slideIn/slideOut from @/lib/slide-transition."
+                  },
+                  "@/components/glass-view": {
+                    "importNames": ["GlassView"],
+                    "message": "Draw a round icon button with GlassIconButton and a menu's circle with GlassCircle (@/components/glass-icon-button), and a text button with ActionButton (@/components/native-ui), so size, shadow and symbol weight stay the same everywhere (H55). A new glass panel or capsule is added to the exceptions in biome.json."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/mobile/components/diary-screen.tsx",
+        "apps/mobile/components/entity-picker.tsx",
+        "apps/mobile/components/error-toast.tsx",
+        "apps/mobile/components/glass-icon-button.tsx",
+        "apps/mobile/components/native-ui.tsx",
+        "apps/mobile/components/networking-profile-screen.tsx",
+        "apps/mobile/components/opaque-router-tabs.tsx",
+        "apps/mobile/components/role-pill.tsx",
+        "apps/mobile/components/scanner-action-button.tsx",
+        "apps/mobile/components/scanner-error-card.tsx",
+        "apps/mobile/components/scanner-transaction-status.tsx",
+        "apps/mobile/components/schedule-form-parts.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native-reanimated": {
+                    "importNames": [
+                      "SlideInLeft",
+                      "SlideInRight",
+                      "SlideInUp",
+                      "SlideInDown",
+                      "SlideOutLeft",
+                      "SlideOutRight",
+                      "SlideOutUp",
+                      "SlideOutDown"
+                    ],
+                    "message": "Slide presets pin the position measured at mount, so a layout that settles mid-slide stays off center (#1897). Use slideIn/slideOut from @/lib/slide-transition."
                   }
                 }
               }

@@ -235,6 +235,7 @@ export function FieldLibraryPicker({
             top={16}
             side="right"
             icon="checkmark"
+            prominent
             accessibilityLabel={t("close")}
             onPress={() => setOpen(false)}
           />

@@ -26,6 +26,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
+| Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
@@ -142,6 +143,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `glass` is only for a button that floats over content. `destructive` turns the label red. While
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
   fails on a filled button drawn by hand; its exceptions are swipe actions, tiles and the onboarding dock.
+- **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
+  symbol, on every screen and on Android; only the controls over the camera are larger. The confirm
+  of a sheet is `prominent` (filled) and Close is not. `flat` replaces the glass inside a page's
+  content, where there is nothing for it to float over. Biome rejects a `GlassView` import outside
+  the short list in `biome.json`.
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
   plain or quiet action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one
   as a light pill with `onBackdropInverse` text, or `destructiveFill` when destructive: the page's
@@ -243,7 +249,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `nativeStackScreenOptions.headerLeft`, never `headerLeft: undefined`, and
   keeps `headerBackVisible` iOS-only), and the drawn headers use
   `LegacyBackButton` / `AndroidDetailHeader`. Bar icon actions sit in the same
-  glass circle (`LegacyGlassIconButton`), never bare.
+  glass circle (`GlassIconButton`), never bare.
 - **Sheets, menus, alerts, switches, spinners and pickers are drawn Apple-style
   on Android, one shared implementation each** (H55, H59). Use `SheetModal`
   (`app-sheet.tsx`: scrim, 22 pt top corners, grabber, top edge below the status

@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  type ColorValue,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
@@ -169,62 +162,6 @@ export function FieldRow({
         <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>
       ) : null}
     </View>
-  );
-}
-
-export function CircleButton({
-  icon,
-  label,
-  onPress,
-  disabled = false,
-  prominent = false,
-  filled = false,
-  size = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  prominent?: boolean;
-  filled?: boolean;
-  size?: number;
-}) {
-  const active = prominent && !disabled;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      hitSlop={6}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        // H55: Android bars have no glass platter behind their items, so the circle is drawn.
-        // On Android `elevatedSurface` is the page's own color, so the circle would not show.
-        backgroundColor: active
-          ? colors.accent
-          : process.env.EXPO_OS === "android"
-            ? colors.surface
-            : filled
-              ? colors.elevatedSurface
-              : undefined,
-        borderRadius: size / 2,
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
-    >
-      <SymbolView
-        name={icon}
-        tintColor={
-          active ? colors.primaryActionText : disabled ? colors.tertiaryLabel : colors.label
-        }
-        size={size > 36 ? 19 : 16}
-        weight="semibold"
-        accessible={false}
-      />
-    </Pressable>
   );
 }
 

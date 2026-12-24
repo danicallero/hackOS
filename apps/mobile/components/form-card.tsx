@@ -197,9 +197,9 @@ export function FormCard({
             colorScheme={ink.scheme}
             disabled={saveDisabled}
             icon="checkmark"
+            prominent
             onPress={onSave}
             side="right"
-            tintColor={ink.label}
             top={chromeTop}
           />
           {notice?.(noticeTop)}

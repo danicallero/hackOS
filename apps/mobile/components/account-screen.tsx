@@ -31,7 +31,8 @@ import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/component
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
 import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
   InfoRow,
@@ -74,7 +75,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -285,23 +286,20 @@ export default function AccountScreen() {
             image={me.image}
             size={44}
             trigger={
-              <GlassView
+              <GlassCircle
                 colorScheme="dark"
-                glassEffectStyle="regular"
-                isInteractive
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel={t("profilePhotoChange")}
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  height: 44,
-                  justifyContent: "center",
-                  width: 44,
-                }}
               >
-                <SymbolView accessible={false} name="pencil" size={18} tintColor={colors.onStage} />
-              </GlassView>
+                <SymbolView
+                  accessible={false}
+                  name="pencil"
+                  size={19}
+                  tintColor={colors.onStage}
+                  weight="semibold"
+                />
+              </GlassCircle>
             }
           />
         }
