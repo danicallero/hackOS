@@ -306,7 +306,8 @@ A whole list row that navigates (a challenge, person, company, repository or
 activity in an open section) uses `list-row` on the row and `row-target` on its
 link or button. The row paints hover, pressed and focus over exactly its own box,
 so they meet both ends of its hairline, and the target covers the row: any other
-control in it sits above and keeps its own click. Text, controls and folded
+control in it sits above and keeps its own click, and so does a photo that
+enlarges (`UserAvatar` with `enlarge="nested"`). Text, controls and folded
 content share the inset `--row-inset`, the same as a table cell. Never give a row
 a negative margin, and round it (`rounded-control`) only where it has no hairline.
 `PageRow`, `MobileRow`, `MobileLinkRow` and `CollapsibleTrigger` already draw it.

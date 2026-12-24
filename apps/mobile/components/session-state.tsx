@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
+import { ActionButton } from "@/components/native-ui";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
@@ -38,7 +39,11 @@ export function SessionState({
 
   const offlineAction =
     showOfflineAction && onContinueOffline ? (
-      <AuthButton label={t("continueOffline")} onPress={onContinueOffline} />
+      <ActionButton
+        variant={!loading && isTransientError(error) ? "quiet" : "filled"}
+        label={t("continueOffline")}
+        onPress={onContinueOffline}
+      />
     ) : null;
 
   function returnToSignIn() {
@@ -97,31 +102,11 @@ export function SessionState({
         description={t("sessionRecoveryDescription")}
       />
       <View style={{ gap: 12 }}>
-        {isTransientError(error) ? <AuthButton label={t("retry")} onPress={onRetry} /> : null}
+        {isTransientError(error) ? (
+          <ActionButton variant="filled" label={t("retry")} onPress={onRetry} />
+        ) : null}
         {offlineAction}
-        <Pressable
-          accessibilityLabel={t("backToSignIn")}
-          accessibilityRole="link"
-          onPress={returnToSignIn}
-          style={({ pressed }) => ({
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Text
-            selectable
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {t("backToSignIn")}
-          </Text>
-        </Pressable>
+        <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} />
       </View>
     </AuthScreen>
   );

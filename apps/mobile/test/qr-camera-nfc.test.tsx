@@ -59,6 +59,7 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarBottomInset: () => 0 }));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
+  isRealLiquidGlassAvailable: () => require("react-native").Platform.OS === "ios",
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/modules/camera-capabilities", () => ({

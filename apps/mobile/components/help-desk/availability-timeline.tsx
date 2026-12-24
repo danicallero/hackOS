@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
   type AvailabilityInterval,
@@ -147,7 +147,7 @@ export function DayTrack({
   const stretchFill = onBackdrop ? ink.label : colors.accent;
   const lineFill = onBackdrop ? ink.separator : colors.separator;
   const track = (
-    <Pressable
+    <TapSurface
       accessible={false}
       disabled={!onTouch}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -188,33 +188,36 @@ export function DayTrack({
           }}
         />
       ))}
-      {pieces.map((piece) => (
-        <Pressable
-          key={piece.index}
-          accessible={onEdit !== undefined}
-          accessibilityRole={onEdit ? "button" : undefined}
-          accessibilityLabel={`${dayLabel}, ${clockRange(piece.interval, language)}`}
-          disabled={!onEdit}
-          // A half-hour stretch is only a few points wide.
-          hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
-          onPress={() => onEdit?.(piece.index)}
-          style={{
-            backgroundColor: stretchFill,
-            borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
-            borderBottomRightRadius: piece.toNext ? 0 : 6,
-            borderCurve: "continuous",
-            borderTopLeftRadius: piece.fromPrev ? 0 : 6,
-            borderTopRightRadius: piece.toNext ? 0 : 6,
-            bottom: onTouch ? 4 : 0,
-            left: percent(piece.start),
-            position: "absolute",
-            top: onTouch ? 4 : 0,
-            width: percent(piece.end - piece.start),
-          }}
-        />
-      ))}
+      {pieces.map((piece) => {
+        const style = {
+          backgroundColor: stretchFill,
+          borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
+          borderBottomRightRadius: piece.toNext ? 0 : 6,
+          borderCurve: "continuous",
+          borderTopLeftRadius: piece.fromPrev ? 0 : 6,
+          borderTopRightRadius: piece.toNext ? 0 : 6,
+          bottom: onTouch ? 4 : 0,
+          left: percent(piece.start),
+          position: "absolute",
+          top: onTouch ? 4 : 0,
+          width: percent(piece.end - piece.start),
+        } as const;
+        return onEdit ? (
+          <PressableFeedback
+            key={piece.index}
+            accessibilityRole="button"
+            accessibilityLabel={`${dayLabel}, ${clockRange(piece.interval, language)}`}
+            // A half-hour stretch is only a few points wide.
+            hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
+            onPress={() => onEdit(piece.index)}
+            style={style}
+          />
+        ) : (
+          <View key={piece.index} style={style} />
+        );
+      })}
       {onTouch ? now : null}
-    </Pressable>
+    </TapSurface>
   );
   // The read-only line clips its own children, and the mark has to stick out of it.
   return onTouch ? (

@@ -11,10 +11,10 @@ jest.mock("@/components/auth-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
   return {
-    AuthButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    AuthLink: ({ label, onPress }: { label: string; onPress: () => void }) =>
       ReactLib.createElement(
         Native.Pressable,
-        { accessibilityLabel: label, accessibilityRole: "button", onPress },
+        { accessibilityLabel: label, accessibilityRole: "link", onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
     AuthHeader: ({ title, description }: { title: string; description: string }) =>
@@ -28,6 +28,7 @@ jest.mock("@/components/auth-ui", () => {
       ReactLib.createElement(Native.View, { testID: "session-state" }, children),
   };
 });
+jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/lib/auth-client", () => ({
   forceLocalSignOut: jest.fn(),
 }));

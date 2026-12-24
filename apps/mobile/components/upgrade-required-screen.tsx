@@ -10,10 +10,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, G, Path } from "react-native-svg";
-
 import { AuthBackdrop } from "@/components/auth-backdrop";
-import { AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { AuthHeader, AuthScreen } from "@/components/auth-ui";
 import { BACKDROP_INK } from "@/components/form-ink";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VersionText } from "@/components/version-text";
 import { appVersionLabel } from "@/lib/app-version";
@@ -113,7 +113,8 @@ export function UpgradeRequiredScreen() {
           <AuthHeader title={t("upgradeRequiredTitle")} description={t("upgradeRequiredBody")} />
         </View>
         <View style={{ gap: space.md }}>
-          <AuthButton
+          <ActionButton
+            variant="filled"
             label={t("upgradeRequiredAction")}
             onPress={() => void Linking.openURL(storeUrl(Platform.OS))}
             testID="upgrade-required-action"

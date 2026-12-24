@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo, Modal, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Modal, Text, View } from "react-native";
 import Animated, {
   Easing,
   type SharedValue,
@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Logo } from "@/components/company-logo";
+import { TapSurface } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
 import type { DiarySponsor } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
@@ -171,7 +172,7 @@ function Celebration({
   }));
 
   return (
-    <Pressable
+    <TapSurface
       testID="company-celebration"
       accessibilityRole="button"
       accessibilityLabel={message}
@@ -228,7 +229,7 @@ function Celebration({
           </Animated.View>
         </View>
       </Animated.View>
-    </Pressable>
+    </TapSurface>
   );
 }
 

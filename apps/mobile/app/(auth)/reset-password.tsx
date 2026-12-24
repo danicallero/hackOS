@@ -4,7 +4,6 @@ import type { TextInput } from "react-native";
 import { AuthFormScreen } from "@/components/auth-form-screen";
 import {
   AuthAlert,
-  AuthButton,
   AuthField,
   AuthFieldGroup,
   AuthHeader,
@@ -12,6 +11,7 @@ import {
   AuthScreen,
 } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import { ActionButton } from "@/components/native-ui";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 
@@ -69,7 +69,7 @@ export default function ResetPasswordScreen() {
           title={t("passwordUpdatedTitle")}
           description={t("passwordUpdated")}
         />
-        <AuthButton label={t("backToSignIn")} onPress={back} />
+        <ActionButton variant="filled" label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
@@ -140,7 +140,8 @@ export default function ResetPasswordScreen() {
               onSubmitEditing={() => void onSubmit()}
             />
           </AuthFieldGroup>
-          <AuthButton
+          <ActionButton
+            variant="filled"
             label={t("updatePassword")}
             busy={submitting}
             disabled={submitting}
@@ -148,7 +149,8 @@ export default function ResetPasswordScreen() {
           />
         </>
       ) : (
-        <AuthButton
+        <ActionButton
+          variant="filled"
           label={t("requestAnotherLink")}
           onPress={() => router.replace("/(auth)/forgot-password")}
         />

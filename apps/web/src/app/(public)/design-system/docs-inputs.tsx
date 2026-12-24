@@ -637,6 +637,7 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     },
     prop("nullOption", "{ label: string; defaultValue?: () => string }", "dsPropDateTimeInputNull"),
     prop("suggestedDate", "string", "dsPropDateTimeInputSuggested", '""'),
+    prop("initialDay", "string", "dsPropDateTimeInputInitialDay"),
     prop("min / max", "string", "dsPropDateTimeInputRange"),
     prop("step", "number", "dsPropDateTimeInputStep"),
     prop("clearable", "boolean", "dsPropDateTimeInputClear", "true"),

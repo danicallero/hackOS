@@ -1,18 +1,10 @@
 import { type ReactNode, useMemo } from "react";
-import {
-  type ColorValue,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { Logo } from "@/components/company-logo";
 import { type Ink, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
-import { GlassView } from "@/components/glass-view";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -27,7 +19,7 @@ import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
-import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 /** Heights grow with Dynamic Type. */
@@ -173,152 +165,6 @@ export function FieldRow({
         <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>{hint}</Text>
       ) : null}
     </View>
-  );
-}
-
-export function RowButton({
-  label,
-  onPress,
-  disabled = false,
-  destructive = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
-}) {
-  const ink = useInk();
-  return (
-    <PressableFeedback
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ justifyContent: "center", minHeight: MIN_TARGET, paddingHorizontal: space.xxs }}
-    >
-      <Text style={[type.headline, { color: destructive ? ink.destructive : ink.action }]}>
-        {label}
-      </Text>
-    </PressableFeedback>
-  );
-}
-
-/** `prominent` is for the screen's one primary action. */
-export function GlassButton({
-  label,
-  onPress,
-  disabled = false,
-  busy = false,
-  prominent = false,
-  style,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  prominent?: boolean;
-  style?: object;
-}) {
-  const inactive = disabled || busy;
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive={!inactive}
-      tintColor={prominent ? colors.accent : undefined}
-      style={[
-        { borderCurve: "continuous", borderRadius: radius.full, opacity: disabled ? 0.45 : 1 },
-        style,
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: inactive, busy }}
-        disabled={inactive}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          flexGrow: 1,
-          gap: 8,
-          justifyContent: "center",
-          minHeight: 52,
-          paddingHorizontal: 20,
-        }}
-      >
-        {busy ? (
-          <AppActivityIndicator
-            color={prominent ? colors.primaryActionText : colors.interactiveText}
-          />
-        ) : null}
-        <Text
-          style={{
-            color: prominent ? colors.primaryActionText : colors.interactiveText,
-            fontSize: type.body.fontSize,
-            fontWeight: "600",
-          }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    </GlassView>
-  );
-}
-
-export function CircleButton({
-  icon,
-  label,
-  onPress,
-  disabled = false,
-  prominent = false,
-  filled = false,
-  size = 44,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  prominent?: boolean;
-  filled?: boolean;
-  size?: number;
-}) {
-  const active = prominent && !disabled;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      hitSlop={6}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        // H55: Android bars have no glass platter behind their items, so the circle is drawn.
-        // On Android `elevatedSurface` is the page's own color, so the circle would not show.
-        backgroundColor: active
-          ? colors.accent
-          : process.env.EXPO_OS === "android"
-            ? colors.surface
-            : filled
-              ? colors.elevatedSurface
-              : undefined,
-        borderRadius: size / 2,
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
-    >
-      <SymbolView
-        name={icon}
-        tintColor={
-          active ? colors.primaryActionText : disabled ? colors.tertiaryLabel : colors.label
-        }
-        size={size > 36 ? 19 : 16}
-        weight="semibold"
-        accessible={false}
-      />
-    </Pressable>
   );
 }
 

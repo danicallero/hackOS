@@ -107,8 +107,8 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (!isMobile)
       return page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
     if (reorder) return page.getByRole("button", { name: /^(Ascending|Descending)$/ }).click();
-    await page.getByRole("combobox", { name: "Sort" }).click();
-    await page.getByRole("option", { name: "Applicant", exact: true }).click();
+    await page.getByRole("button", { name: "Sort", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Applicant", exact: true }).click();
   };
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=review");
@@ -123,7 +123,9 @@ test("sorted review tables can navigate and use the shared statistics query", as
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
   for (const figure of ["Submitted", "In review", "Accepted", "Confirmed", "Places"])
-    await expect(page.locator("dt").getByText(figure, { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel("Overview").locator("dt").getByText(figure, { exact: true }),
+    ).toBeVisible();
   const swatchesOf = (text: string) =>
     page
       .locator("span", { hasText: text })
