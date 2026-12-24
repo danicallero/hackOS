@@ -7791,6 +7791,7 @@
   "dsPropVersionHistoryWarning": "Text under the panel title, for a consequence that affects every version.",
   "dsPropVersionHistoryMore": "Adds a control that loads older versions.",
   "dsPropDateTimeInputClear": "Offers to empty the field; turn it off where a date is required.",
+  "dsPropDateTimeInputInitialDay": "Day whose month the calendar opens on while the value is blank; today by default.",
   "dsPropDateTimeInputSuggested": "Day shown while the value is blank; it is stored only once something is picked.",
   "dsPropDateTimeInputDisabled": "Blocks the date, the time and the checkbox.",
   "dsPropPageHeaderLevel": "Use 2 only for a header nested under a page's own h1.",

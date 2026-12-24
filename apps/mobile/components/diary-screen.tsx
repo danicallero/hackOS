@@ -9,7 +9,6 @@ import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
-  Pressable,
   ScrollView,
   Text,
   useColorScheme,
@@ -18,7 +17,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
 import {
@@ -33,6 +32,7 @@ import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
 import { FavouriteStar } from "@/components/favourite-star";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, LegacyScreenHeader, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
@@ -41,10 +41,8 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { WalletCircle } from "@/components/reveal-overlay";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SegmentedControl } from "@/components/segmented-control";
-import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import {
@@ -144,7 +142,6 @@ export function DiaryScreen() {
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [collectionError, setCollectionError] = useState<Error | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
   const [input, setInput] = useState<ScanInput | null>(null);
   const [scanning, setScanning] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
@@ -253,14 +250,7 @@ export function DiaryScreen() {
     setEntries((current) => upsertDiaryEntry(current ?? [], entry));
   }, []);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([load(), loadCollection()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(() => Promise.all([load(), loadCollection()]));
 
   // #935 company-tag links (`app/s/[code].tsx`) open the diary with
   // `?collect=<code>`: collect it once, with the same celebration as a scan.
@@ -605,9 +595,7 @@ export function DiaryScreen() {
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
         paddingTop: 8,
       }}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
     >
       {pendingCount > 0 ? (
         <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
@@ -796,23 +784,20 @@ export function DiaryScreen() {
       <LegacyScreenHeader
         actions={
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <WalletCircle
+            <GlassIconButton
               testID="diary-help"
-              symbol="questionmark.circle"
-              symbolSize={28}
-              label={t("diaryHowItWorks")}
+              icon="questionmark.circle"
+              iconSize={28}
+              accessibilityLabel={t("diaryHowItWorks")}
               onPress={tutorial.show}
             />
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, height: 44, width: 44 }}
-            >
-              <View ref={wallet.anchor} collapsable={false}>
-                <WalletToggle onToggle={wallet.show} />
-              </View>
-            </GlassView>
+            <View ref={wallet.anchor} collapsable={false}>
+              <GlassIconButton
+                icon="wallet.pass"
+                accessibilityLabel={t("tabWallet")}
+                onPress={wallet.show}
+              />
+            </View>
             {searchable ? (
               <GlassView
                 colorScheme="auto"
@@ -821,19 +806,11 @@ export function DiaryScreen() {
                 style={{ borderRadius: radius.full, flexDirection: "row", height: 44 }}
               >
                 <FavouritesToggle visible on={favouritesOnly} onToggle={toggleFavourites} />
-                <Pressable
-                  accessibilityRole="button"
+                <IconButton
+                  icon="magnifyingglass"
                   accessibilityLabel={t("scheduleSearch")}
                   onPress={() => setSearchOpen(true)}
-                  style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-                >
-                  <SymbolView
-                    accessible={false}
-                    name="magnifyingglass"
-                    size={19}
-                    tintColor={colors.label}
-                  />
-                </Pressable>
+                />
               </GlassView>
             ) : null}
           </View>
@@ -883,21 +860,6 @@ function FavouritesToggle({
     >
       {/* Material Symbols ship only an outlined star; this one also fills. */}
       <FavouriteStar on={on} />
-    </PressableFeedback>
-  );
-}
-
-function WalletToggle({ onToggle }: { onToggle: () => void }) {
-  const { t } = useLocale();
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={t("tabWallet")}
-      onPress={onToggle}
-      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-    >
-      <SymbolView accessible={false} name="wallet.pass" size={19} tintColor={colors.label} />
     </PressableFeedback>
   );
 }

@@ -12,7 +12,6 @@ import {
   type LayoutChangeEvent,
   Linking,
   Platform,
-  Pressable,
   Text,
   useColorScheme,
   useWindowDimensions,
@@ -29,8 +28,10 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
+import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
   InfoRow,
@@ -39,7 +40,7 @@ import {
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -50,10 +51,12 @@ import { TitleLine } from "@/components/title-line";
 import { VersionText } from "@/components/version-text";
 import { saveAccountLanguage } from "@/lib/account-language";
 import { alert } from "@/lib/alert";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
+import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -61,6 +64,7 @@ import { NETWORKING_PROFILE_PATH } from "@/lib/networking-profile";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
+import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
@@ -72,7 +76,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -142,12 +146,9 @@ export default function AccountScreen() {
     }, [loadRsvps]),
   );
   const [savingLanguage, setSavingLanguage] = useState(false);
-  const [languageError, setLanguageError] = useState<Error | null>(null);
-  const [languageRetry, setLanguageRetry] = useState<Lang | null>(null);
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<Error | null>(null);
-  const [applicationsError, setApplicationsError] = useState<Error | null>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const highlight = useNotificationsHighlight(
     page.scrollTo,
     page.viewportHeight,
@@ -172,15 +173,14 @@ export default function AccountScreen() {
   async function changeLanguage(nextLanguage: Lang) {
     if (nextLanguage === me?.language || savingLanguage) return;
     setSavingLanguage(true);
-    setLanguageError(null);
-    setLanguageRetry(nextLanguage);
     try {
       await saveAccountLanguage(nextLanguage);
       await refetch();
-      setLanguageRetry(null);
       void haptic("selection");
     } catch (cause) {
-      setLanguageError(cause instanceof Error ? cause : new Error(t("accountLanguageError")));
+      showFailure(cause, apiErrorText(cause, t, t("accountLanguageError")), () => {
+        void changeLanguage(nextLanguage);
+      });
     } finally {
       setSavingLanguage(false);
     }
@@ -189,21 +189,21 @@ export default function AccountScreen() {
   async function openApplications() {
     try {
       await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
-      setApplicationsError(null);
-    } catch (cause) {
-      setApplicationsError(cause instanceof Error ? cause : new Error(String(cause)));
+    } catch {
+      showError(t("accountApplicationsError"));
     }
   }
 
   async function endSession() {
     if (!me || signingOut) return;
     setSigningOut(true);
-    setSignOutError(null);
+    setSignOutFailed(false);
     try {
       const { error: authError } = await signOut();
-      if (authError) throw new Error(authError.message || t("signOutError"));
+      if (authError) throw authError;
     } catch (cause) {
-      setSignOutError(cause instanceof Error ? cause : new Error(t("signOutError")));
+      showFailure(cause, t("signOutError"), () => void endSession());
+      setSignOutFailed(true);
       setSigningOut(false);
       return;
     }
@@ -283,23 +283,20 @@ export default function AccountScreen() {
             image={me.image}
             size={44}
             trigger={
-              <GlassView
+              <GlassCircle
                 colorScheme="dark"
-                glassEffectStyle="regular"
-                isInteractive
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel={t("profilePhotoChange")}
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  height: 44,
-                  justifyContent: "center",
-                  width: 44,
-                }}
               >
-                <SymbolView accessible={false} name="pencil" size={18} tintColor={colors.onStage} />
-              </GlassView>
+                <SymbolView
+                  accessible={false}
+                  name="pencil"
+                  size={19}
+                  tintColor={colors.onStage}
+                  weight="semibold"
+                />
+              </GlassCircle>
             }
           />
         }
@@ -319,16 +316,6 @@ export default function AccountScreen() {
         >
           {intolerancesError ? (
             <RequestFeedback error={intolerancesError} onRetry={() => void loadSupportingData()} />
-          ) : null}
-          {languageError ? (
-            <RequestFeedback
-              error={languageError}
-              message={t("accountLanguageError")}
-              onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
-            />
-          ) : null}
-          {applicationsError ? (
-            <RequestFeedback error={applicationsError} onRetry={() => void openApplications()} />
           ) : null}
           {offline ? (
             <StaleDataBanner updatedAt={staleSince} />
@@ -520,34 +507,7 @@ export default function AccountScreen() {
             />
           </Section>
 
-          {signOutError ? (
-            <>
-              <RequestFeedback
-                error={signOutError}
-                message={t("signOutError")}
-                onRetry={() => void endSession()}
-              />
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("backToSignIn")}
-                accessibilityRole="link"
-                onPress={returnToSignIn}
-                style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-              >
-                <Text
-                  selectable
-                  style={{
-                    color: colors.interactiveText,
-                    fontSize: type.subhead.fontSize,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {t("backToSignIn")}
-                </Text>
-              </PressableFeedback>
-            </>
-          ) : null}
+          {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
           <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
             <ActionButton
               label={t("signOut")}
@@ -557,13 +517,13 @@ export default function AccountScreen() {
               onPress={confirmSignOut}
             />
           </Section>
-          <Pressable
+          <TapSurface
             accessibilityLabel={appVersionLabel}
             onPress={revealDeveloperMode}
             style={{ alignSelf: "center", padding: 8 }}
           >
             <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
-          </Pressable>
+          </TapSurface>
         </View>
       </ProfilePage>
       <AccountWalletButton wallet={wallet} />
@@ -843,9 +803,9 @@ function MenuRow({
   // the whole row stays tappable.
   return (
     <View>
-      <Pressable {...accessibility} onPress={() => menuRef.current?.show()}>
+      <PressableFeedback feedback="row" {...accessibility} onPress={() => menuRef.current?.show()}>
         {row}
-      </Pressable>
+      </PressableFeedback>
       <MenuView
         ref={menuRef}
         actions={actions}

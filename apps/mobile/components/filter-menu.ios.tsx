@@ -2,10 +2,10 @@ import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@e
 import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
-import { GlassView } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
+import { MIN_TARGET } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
@@ -91,11 +91,11 @@ export function FilterMenu({
     );
   };
   const content = (
-    <View style={{ width: 48, height: 48 }}>
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <Host
         colorScheme={colorScheme === "auto" ? undefined : colorScheme}
         matchContents
-        style={{ width: 48, height: 48 }}
+        style={{ width: MIN_TARGET, height: MIN_TARGET }}
         ignoreSafeArea="all"
       >
         <Menu
@@ -107,12 +107,18 @@ export function FilterMenu({
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ selected: active }}
-                style={{ width: 48, height: 48, justifyContent: "center", alignItems: "center" }}
+                style={{
+                  width: MIN_TARGET,
+                  height: MIN_TARGET,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
               >
                 <SymbolView
                   accessible={false}
                   name="line.3.horizontal.decrease"
                   size={19}
+                  weight="semibold"
                   tintColor={
                     active ? colors.accent : colorScheme === "dark" ? "white" : colors.label
                   }
@@ -126,16 +132,5 @@ export function FilterMenu({
       </Host>
     </View>
   );
-  return embedded ? (
-    content
-  ) : (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ width: 48, height: 48, borderRadius: radius.full }}
-    >
-      {content}
-    </GlassView>
-  );
+  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
 }

@@ -1,6 +1,7 @@
 import type { SFSymbol } from "expo-symbols";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { GlassView } from "@/components/glass-view";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
@@ -42,21 +43,20 @@ export function ScannerActionButton({
         backgroundColor: primary ? colors.primaryAction : undefined,
       }}
     >
-      <Pressable
+      <PressableFeedback
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
-        style={({ pressed }) => ({
+        style={{
           flexGrow: 1,
           minHeight: size === "regular" ? 48 : 56,
           paddingHorizontal: size === "compact" ? 6 : 20,
           paddingVertical: size === "regular" ? 10 : size === "compact" ? 8 : 14,
           justifyContent: size === "compact" ? "flex-start" : "center",
-          opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
-        })}
+        }}
       >
         <View
           style={{
@@ -86,7 +86,7 @@ export function ScannerActionButton({
             {label}
           </Text>
         </View>
-      </Pressable>
+      </PressableFeedback>
     </GlassView>
   );
 }

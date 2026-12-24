@@ -1,9 +1,10 @@
 import { useIsFocused } from "expo-router";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
 import { useInk } from "@/components/form-ink";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
@@ -115,13 +116,15 @@ function StatusNotice({
         style={{ flex: 1 }}
         trailing={
           onAction ? (
-            <Pressable
+            <PressableFeedback
               accessibilityRole="button"
               accessibilityLabel={actionLabel}
               accessibilityState={{ busy: state === "loading" }}
-              disabled={state !== "idle"}
+              disabled={state === "loading"}
               hitSlop={8}
-              onPress={() => void runAttempt(key, onAction)}
+              onPress={() => {
+                if (state === "idle") void runAttempt(key, onAction);
+              }}
               style={{ alignItems: "center", justifyContent: "center" }}
             >
               <Text style={[textStyle, { fontWeight: "600", opacity: state === "idle" ? 1 : 0 }]}>
@@ -137,7 +140,7 @@ function StatusNotice({
                   <SymbolView name="xmark.circle.fill" size={14} tintColor={ink.destructive} />
                 </View>
               ) : null}
-            </Pressable>
+            </PressableFeedback>
           ) : null
         }
       >
@@ -272,13 +275,6 @@ export function OfflineNotice({
 
 export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
   return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
-}
-
-/** A failed action, outside the one-per-screen slot that load failures share. */
-export function ActionErrorNotice({ message }: { message: string }) {
-  return (
-    <StatusNotice tone="error" icon="exclamationmark.circle.fill" text={message} actionLabel="" />
-  );
 }
 
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {

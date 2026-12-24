@@ -80,13 +80,22 @@ jest.mock("@/components/header-back-button", () => ({
 jest.mock("expo-router", () => ({
   useScrollToTop: jest.fn(),
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
-  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace }),
+  useRouter: () => ({
+    push: mockPush,
+    back: mockBack,
+    canGoBack: () => true,
+    replace: mockReplace,
+  }),
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
   },
   useLocalSearchParams: () => mockParams,
-  useNavigation: () => ({ addListener: jest.fn(() => () => {}), setOptions: mockSetOptions }),
+  useNavigation: () => ({
+    addListener: jest.fn(() => () => {}),
+    getParent: () => undefined,
+    setOptions: mockSetOptions,
+  }),
 }));
 let mockEditions: unknown[] = [];
 jest.mock("@/lib/me-context", () => ({
@@ -170,8 +179,10 @@ import { clearGallerySnapshots, ProjectGalleryScreen } from "@/components/projec
 import { ProjectInvitesScreen } from "@/components/project-invites-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
 import { paintedSpan } from "./painted-span";
+import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockApi = apiFetch as jest.Mock;
@@ -244,14 +255,17 @@ it("shows the server reason when an invitation cannot be accepted and restores t
   });
   await renderMobile(<ProjectInvitesScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "projectAcceptShort" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()).toEqual({ message: "projectInviteAnswerError" }));
   expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
-it("shows an empty inbox (H19)", async () => {
+it("shows an empty inbox and reads it again on a pull (H19, H55)", async () => {
   mockApi.mockResolvedValue({ invites: [] });
   await renderMobile(<ProjectInvitesScreen />);
   expect(await screen.findByText("projectNoInvites")).toBeTruthy();
+  mockApi.mockResolvedValue({ invites: [{ id: 8, projectId: 8, name: "Lander" }] });
+  await pullToRefresh();
+  expect(await screen.findByText("Lander")).toBeTruthy();
 });
 
 it("invites the user to create a first project and opens the creator (H19)", async () => {
@@ -400,6 +414,31 @@ it("points at My queue only once the projects say whether + is there (H38, #1893
   expect(await screen.findByTestId("coach-mark")).toBeTruthy();
 });
 
+it("a press while the hint shows does its action once and puts the hint away (H38, H55)", async () => {
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/projects")
+      return Promise.resolve({ projects: [project], canCreate: true });
+    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+    if (path === "/api/queue/me")
+      return Promise.resolve([
+        { entryId: 1, repoId: 5, challengeTitle: "Space", status: "waiting", position: 3 },
+      ]);
+    return Promise.resolve([]);
+  });
+  await renderMobile(<MyProjectsScreen />);
+  const hint = await screen.findByTestId("coach-mark");
+  expect(hint.parent?.props.pointerEvents).toBe("none");
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now + 1000);
+  const row = screen.getByRole("button", { name: /^Rover/ });
+  await fireEvent(row, "touchStart");
+  await fireEvent.press(row);
+  clock.mockRestore();
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(mockPush).toHaveBeenCalledWith("/projects/5");
+  expect(screen.queryByTestId("coach-mark")).toBeNull();
+});
+
 it("shows winners only from the approved projection and infers no member photos (H18/H60)", async () => {
   await renderMobile(<ProjectReadView project={project} />);
   expect(screen.getByText("Ana")).toBeTruthy();
@@ -482,7 +521,7 @@ describe("project hero (H55, #1894)", () => {
     await renderMobile(<ChallengeDetailScreen />, { insets: page });
     await screen.findByText("Build with open data.");
     expect(paintedSpan("challenge-hero", 951, page)).toEqual({ left: 0, right: 951 });
-    expect(paintedSpan("challenge-page", 951, page)).toEqual({ left: 0, right: 867 });
+    expect(paintedSpan("challenge-detail-content", 951, page)).toEqual({ left: 0, right: 867 });
   });
 
   it.each([
@@ -716,7 +755,7 @@ it("uploads an Expo File part and explains a server size rejection (H16)", async
     />,
   );
   await fireEvent.press(await screen.findByRole("button", { name: "projectUpload" }));
-  expect(await screen.findByText("projectTooLarge")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("projectTooLarge"));
   expect(append).toHaveBeenCalledWith(
     "file",
     expect.objectContaining({ uri: "file:///a.png", bytes: mockFileBytes }),
@@ -796,7 +835,7 @@ it("selects a challenge optimistically and restores it when the server refuses (
     return Promise.resolve({ ...project, canEdit: true, challenges: [] });
   });
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 08" }));
-  expect(await screen.findByText("requestError")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Challenge 08" }).props.accessibilityState.selected,
@@ -811,7 +850,7 @@ it("locks the picker when the server closes editing (H17/H21)", async () => {
   expect(row.props.accessibilityState.disabled).toBe(true);
 });
 
-it("keeps an empty gallery still (H18)", async () => {
+it("pulls an empty gallery to read it again (H18, H55)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
@@ -822,7 +861,13 @@ it("keeps an empty gallery still (H18)", async () => {
   });
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("projectNoProjects")).toBeTruthy();
-  expect(screen.getByTestId("gallery-list").props.scrollEnabled).toBe(false);
+  const list = screen.getByTestId("gallery-list");
+  expect(list.props.scrollEnabled).not.toBe(false);
+  const reads = () =>
+    mockApi.mock.calls.filter(([path]) => String(path).startsWith("/api/public/projects?")).length;
+  const before = reads();
+  await pullToRefresh();
+  expect(reads()).toBe(before + 1);
 });
 
 it("gives the iOS project scroll marker one child (H18)", async () => {
@@ -1427,8 +1472,7 @@ it.each([
   );
   expect(await screen.findByText(challenges[0].title)).toBeTruthy();
   expect(screen.getByText(/queueStatusCalled/)).toBeTruthy();
-  // The compact bar title is always mounted and shows by scroll position, so it adds one.
-  expect(screen.getAllByText("projectDraft")).toHaveLength(count + 1);
+  expect(screen.getAllByText("projectDraft")).toHaveLength(count);
   expect(screen.getAllByText(/A rather long challenge name/)).toHaveLength(count);
   expect(screen.getAllByLabelText("projectName")).toHaveLength(1);
 });

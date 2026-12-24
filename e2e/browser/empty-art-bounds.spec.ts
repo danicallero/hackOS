@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // H55: a drawing that overhangs its filter region renders cut off.
-test("every empty-state drawing fits inside its filter regions", async ({ page }) => {
+test("every empty-state drawing fits inside its filter regions", async ({ page, browserName }) => {
+  test.skip(browserName === "firefox", "Its getScreenCTM leaves out the origin of a fill-box");
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
   await page.goto("/design-system?view=illustrations");
   await expect(page.locator("li[data-art]").first()).toBeVisible();

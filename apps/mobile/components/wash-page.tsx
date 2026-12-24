@@ -15,10 +15,10 @@ import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { ACTION_HEIGHT } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
-import { STEP_BUTTON_HEIGHT } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import {
@@ -59,7 +59,7 @@ export function WashPage({
   const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
   const scroll = useRef<Animated.ScrollView>(null);
   const typing = useEndAboveKeyboard(scroll);
-  const [dockHeight, setDockHeight] = useState(space.sm + STEP_BUTTON_HEIGHT + dockInset);
+  const [dockHeight, setDockHeight] = useState(space.sm + ACTION_HEIGHT + dockInset);
   const band = insets.top + BAR_HEIGHT;
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
