@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
@@ -20,6 +20,7 @@ import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/float
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { InkTextInput } from "@/components/ink-text-input";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
@@ -413,7 +414,7 @@ export function HelpInput({
         paddingVertical: multiline ? space.md : 0,
       }}
     >
-      <TextInput
+      <InkTextInput
         accessibilityLabel={label}
         autoFocus={autoFocus}
         editable={!disabled}
@@ -421,7 +422,6 @@ export function HelpInput({
         multiline={multiline}
         onChangeText={onChange}
         placeholder={label}
-        placeholderTextColor={ink.tertiaryLabel}
         style={{
           ...type.body,
           color: ink.label,

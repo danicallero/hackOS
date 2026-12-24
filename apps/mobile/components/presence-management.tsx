@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   Text,
-  TextInput,
   useColorScheme,
   useWindowDimensions,
   View,
@@ -16,6 +15,7 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
 import { DateTimeField } from "@/components/date-time-field";
+import { InkTextInput } from "@/components/ink-text-input";
 import {
   ActionButton,
   EmptyState,
@@ -842,14 +842,13 @@ function ActivityPicker({
             </View>
 
             <Section>
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={t("scannerActivitiesSearchPlaceholder")}
                 autoCapitalize="none"
                 autoCorrect={false}
                 clearButtonMode="while-editing"
                 onChangeText={setQuery}
                 placeholder={t("scannerActivitiesSearchPlaceholder")}
-                placeholderTextColor={colors.tertiaryLabel}
                 style={{ ...type.callout, color: colors.label, padding: 16 }}
                 value={query}
               />
@@ -1056,12 +1055,11 @@ function SignalEditor({
           </Section>
 
           <Section title={t("presenceNotes")}>
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t("presenceNotes")}
               multiline
               onChangeText={(notes) => onChange({ ...draft, notes })}
               placeholder={t("presenceNotesPlaceholder")}
-              placeholderTextColor={colors.tertiaryLabel}
               style={{
                 ...type.callout,
                 color: colors.label,

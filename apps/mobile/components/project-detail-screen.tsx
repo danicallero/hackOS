@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
@@ -34,6 +34,8 @@ import {
 } from "@/components/floating-title";
 import { InkContext } from "@/components/form-ink";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { InkTextInput } from "@/components/ink-text-input";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -853,13 +855,10 @@ export function ProjectEditor({
       <ProjectBackdrop uri={projectHero.uri} tone={state.tone} />
       <InkContext.Provider value={WASH_INK}>
         <ScrollEdgeMarker hideEdges={false}>
-          <ScrollView
+          <KeyboardScrollView
             onScroll={(event) => revealTitle(event.nativeEvent.contentOffset.y)}
             scrollEventThrottle={16}
-            automaticallyAdjustKeyboardInsets
             contentInsetAdjustmentBehavior="automatic"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
             refreshControl={
               <AppRefreshControl refreshing={refreshing} onRefresh={() => void pullRefresh()} />
             }
@@ -894,7 +893,7 @@ export function ProjectEditor({
                   )}
                 </View>
                 <Animated.View ref={nameRef} style={largeTitle}>
-                  <TextInput
+                  <InkTextInput
                     accessibilityLabel={t("projectName")}
                     value={name}
                     onChangeText={(next) => {
@@ -908,7 +907,6 @@ export function ProjectEditor({
                     editable={!blocked}
                     multiline
                     placeholder={t("projectName")}
-                    placeholderTextColor={colors.tertiaryLabel}
                     returnKeyType="done"
                     scrollEnabled={false}
                     style={[type.title, { color: colors.label, padding: 0 }]}
@@ -1060,7 +1058,7 @@ export function ProjectEditor({
                 />
               </OpenSection>
             </View>
-          </ScrollView>
+          </KeyboardScrollView>
         </ScrollEdgeMarker>
       </InkContext.Provider>
       {

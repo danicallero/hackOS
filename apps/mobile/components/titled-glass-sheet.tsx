@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetModal } from "@/components/app-sheet";
 import { GlassView } from "@/components/glass-view";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { ActionButton, LegacyHeaderIconButton } from "@/components/native-ui";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -37,10 +38,7 @@ export function TitledGlassSheet({
   const confirmBottom = Math.max(space.lg, insets.bottom);
   const content = (
     <>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
+      <KeyboardScrollView
         contentContainerStyle={{
           gap: space.xxl,
           padding: space.xl,
@@ -51,7 +49,7 @@ export function TitledGlassSheet({
         style={{ flex: 1 }}
       >
         {children}
-      </ScrollView>
+      </KeyboardScrollView>
       <TopEdgeBlur height={TITLE_BAND + space.lg} />
       <Text
         accessibilityRole="header"

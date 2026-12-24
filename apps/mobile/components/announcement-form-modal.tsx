@@ -7,11 +7,12 @@ import {
 } from "@hackos/shared/announcement-form";
 import { filledLanguages } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
 import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
 import { Section, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
@@ -104,7 +105,7 @@ export function AnnouncementFormModal({
   // Lets each language's Title field's "next" key jump straight into its own
   // Message field — a multiline field's own return key inserts a newline
   // instead, so chaining stops there rather than trying to jump languages.
-  const bodyRefs = useRef<Record<AnnouncementLanguage, TextInput | null>>({
+  const bodyRefs = useRef<Record<AnnouncementLanguage, InkTextInputRef | null>>({
     es: null,
     gl: null,
     en: null,
@@ -316,7 +317,7 @@ export function AnnouncementFormModal({
           {destinationText}
         </Text>
         <Section title={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("announcementTitleLabel")}
             onChangeText={(title) => {
               markEdit("title", "es", title);
@@ -334,7 +335,7 @@ export function AnnouncementFormModal({
         </Section>
 
         <Section title={`${t("announcementBodyLabel")}, ${t("spanishTag")}`}>
-          <TextInput
+          <InkTextInput
             ref={(r) => {
               bodyRefs.current.es = r;
             }}
@@ -373,7 +374,7 @@ export function AnnouncementFormModal({
               <Section
                 title={`${t("announcementTitleLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <TextInput
+                <InkTextInput
                   accessibilityLabel={t("announcementTitleLabel")}
                   onChangeText={(title) => {
                     markEdit("title", language, title);
@@ -389,7 +390,6 @@ export function AnnouncementFormModal({
                     }));
                   }}
                   onSubmitEditing={() => bodyRefs.current[language]?.focus()}
-                  placeholderTextColor={colors.tertiaryLabel}
                   returnKeyType="next"
                   style={{
                     color: colors.label,
@@ -402,7 +402,7 @@ export function AnnouncementFormModal({
               <Section
                 title={`${t("announcementBodyLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
               >
-                <TextInput
+                <InkTextInput
                   ref={(r) => {
                     bodyRefs.current[language] = r;
                   }}
@@ -421,7 +421,6 @@ export function AnnouncementFormModal({
                       },
                     }));
                   }}
-                  placeholderTextColor={colors.tertiaryLabel}
                   style={{
                     color: colors.label,
                     fontSize: type.callout.fontSize,

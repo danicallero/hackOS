@@ -11,10 +11,8 @@ import {
 import {
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   type TextInputProps,
   TouchableWithoutFeedback,
   useWindowDimensions,
@@ -41,6 +39,8 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
@@ -106,9 +106,8 @@ export function AuthScreen({
   // horizontal safe area a second time (a foldable's column pushed the form far off-center), so
   // only the vertical safe area is added here.
   const form = (
-    <ScrollView
+    <KeyboardScrollView
       alwaysBounceVertical={false}
-      automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="never"
       contentContainerStyle={{
         flexGrow: 1,
@@ -116,8 +115,6 @@ export function AuthScreen({
         paddingTop: safe.top + 40,
         paddingBottom: safe.bottom + 16,
       }}
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
     >
       <View style={[formColumn, { flexGrow: 1 }]}>
@@ -138,7 +135,7 @@ export function AuthScreen({
           </>
         )}
       </View>
-    </ScrollView>
+    </KeyboardScrollView>
   );
   return backdrop ? (
     <AuthStage from={from} onSwipeBack={onSwipeBack}>
@@ -389,7 +386,7 @@ export function AuthField({
 }: TextInputProps & {
   label: string;
   icon: SymbolViewProps["name"];
-  inputRef?: RefObject<TextInput | null>;
+  inputRef?: RefObject<InkTextInputRef | null>;
   error?: string | null;
   /** Rejected by the server, which does not say which field was wrong. */
   invalid?: boolean;
@@ -399,7 +396,7 @@ export function AuthField({
   const ink = useInk();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const canRevealPassword = Boolean(secureTextEntry && showPasswordLabel && hidePasswordLabel);
-  const fallbackRef = useRef<TextInput>(null);
+  const fallbackRef = useRef<InkTextInputRef>(null);
   const nativeRef = inputRef ?? fallbackRef;
   const typedText = useRef("");
   const lastVisible = useRef(passwordVisible);
@@ -430,15 +427,12 @@ export function AuthField({
         />
       </View>
       <View style={{ flex: 1 }}>
-        <TextInput
+        <InkTextInput
           ref={nativeRef}
           accessibilityLabel={label}
           accessibilityHint={error ?? undefined}
           aria-invalid={Boolean(error) || invalid}
-          keyboardAppearance={ink.scheme}
           placeholder={label}
-          placeholderTextColor={ink.tertiaryLabel}
-          selectionColor={ink.scheme ? ink.label : colors.accent}
           secureTextEntry={secureTextEntry && !passwordVisible}
           style={[
             {

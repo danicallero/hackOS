@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { CircleButton } from "@/components/project-ui";
@@ -236,7 +237,7 @@ export function InviteTeammatesScreen() {
           <Text
             style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}
           >{`${t("add")}:`}</Text>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={t("projectEmail")}
             autoCapitalize="none"
             autoComplete="email"
@@ -246,7 +247,6 @@ export function InviteTeammatesScreen() {
             onChangeText={setDraft}
             onSubmitEditing={add}
             placeholder="name@example.com"
-            placeholderTextColor={colors.tertiaryLabel}
             returnKeyType="next"
             style={{
               color: colors.label,

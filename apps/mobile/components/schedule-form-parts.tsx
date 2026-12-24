@@ -25,7 +25,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   type TextStyle,
   useWindowDimensions,
   View,
@@ -37,6 +36,8 @@ import { SheetModal, useSheetScroll } from "@/components/app-sheet";
 import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
+import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
@@ -432,10 +433,7 @@ function ListScreenBody({
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
+      <KeyboardScrollView
         scrollEnabled={!dragging}
         contentContainerStyle={{
           gap: space.xl,
@@ -447,7 +445,7 @@ function ListScreenBody({
         }}
       >
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
       <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
@@ -517,11 +515,8 @@ function OptionSheetBody({
     // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
     // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
     <>
-      <ScrollView
+      <KeyboardScrollView
         {...sheetScroll}
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
         scrollEnabled={!dragging}
         style={{ backgroundColor: tint, flex: 1 }}
         contentContainerStyle={{
@@ -556,7 +551,7 @@ function OptionSheetBody({
           ) : null}
         </View>
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <PressableFeedback
           accessibilityLabel={label}
@@ -849,7 +844,7 @@ export function DescriptionEditor({
   const chromeTop = useCardChromeTop();
   const side = useSideInsets();
   const { t } = useLocale();
-  const input = useRef<TextInput>(null);
+  const input = useRef<InkTextInputRef>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
   const pending = useRef<Selection | null>(null);
   function moveCursor(selection: Selection) {
@@ -897,7 +892,7 @@ export function DescriptionEditor({
         </ScrollView>
       ) : (
         <>
-          <TextInput
+          <InkTextInput
             ref={input}
             accessibilityLabel={placeholder}
             autoFocus
@@ -911,7 +906,6 @@ export function DescriptionEditor({
               current.current = event.nativeEvent.selection;
             }}
             placeholder={placeholder}
-            placeholderTextColor={ink.tertiaryLabel}
             style={{
               color: ink.label,
               flex: 1,
@@ -941,7 +935,7 @@ export function DescriptionEditor({
                 {run.text}
               </Text>
             ))}
-          </TextInput>
+          </InkTextInput>
           {toolbar}
         </>
       )}

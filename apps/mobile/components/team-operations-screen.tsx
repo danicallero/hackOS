@@ -12,7 +12,6 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   useColorScheme,
   useWindowDimensions,
   View,
@@ -24,6 +23,7 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { InkTextInput } from "@/components/ink-text-input";
 import {
   EmptyState,
   FloatingGlassButton,
@@ -649,7 +649,7 @@ export function TeamOperationsScreen() {
                   >
                     <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
                   </Pressable>
-                  <TextInput
+                  <InkTextInput
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     editable={memberMutation === null && !memberSearch.loading}
                     onChangeText={(value) => {
@@ -660,7 +660,6 @@ export function TeamOperationsScreen() {
                     }}
                     onSubmitEditing={() => void memberSearch.search()}
                     placeholder={t("teamDetailMemberSearchPlaceholder")}
-                    placeholderTextColor={colors.tertiaryLabel}
                     returnKeyType="search"
                     value={memberSearch.query}
                     hitSlop={{ top: 4, bottom: 4 }}

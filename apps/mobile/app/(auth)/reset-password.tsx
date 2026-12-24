@@ -1,6 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import type { TextInput } from "react-native";
 import { AuthFormScreen } from "@/components/auth-form-screen";
 import {
   AuthAlert,
@@ -12,6 +11,7 @@ import {
   AuthScreen,
 } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import type { InkTextInputRef } from "@/components/ink-text-input";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 
@@ -19,8 +19,8 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string; error?: string }>();
   const { t } = useLocale();
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const passwordRef = useRef<InkTextInputRef>(null);
+  const confirmRef = useRef<InkTextInputRef>(null);
   const token = typeof params.token === "string" ? params.token : null;
   const invalidLink = !token || params.error === "INVALID_TOKEN";
   // The native fields own their text: a controlled value fights the suggested strong password.

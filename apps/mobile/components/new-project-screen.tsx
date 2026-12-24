@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
+import { InkTextInput } from "@/components/ink-text-input";
 import { GlassSection } from "@/components/schedule-form-parts";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
@@ -73,14 +74,13 @@ export function NewProjectModal({
       title={t("projectNewTitle")}
     >
       <GlassSection>
-        <TextInput
+        <InkTextInput
           accessibilityLabel={t("projectName")}
           editable={!pending}
           maxLength={NAME_MAX}
           onChangeText={setName}
           onSubmitEditing={() => void create()}
           placeholder={t("projectName")}
-          placeholderTextColor={BACKDROP_INK.tertiaryLabel}
           returnKeyType="done"
           style={{
             color: BACKDROP_INK.label,

@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, Text, View, type ViewStyle } from "react-native";
+import { type ScrollView, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -9,6 +9,7 @@ import { ErrorToastHost } from "@/components/error-toast-host";
 import { FormCard } from "@/components/form-card";
 import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -66,14 +67,11 @@ export function FormModalShell({
   const sheetTop = 16;
   const sheet = (
     <>
-      <ScrollView
+      <KeyboardScrollView
         alwaysBounceVertical
         scrollEnabled={!dragging}
         ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior={nativeHeader ? "automatic" : "never"}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
         style={{ flex: 1 }}
         contentContainerStyle={{
           ...readable.content,
@@ -103,7 +101,7 @@ export function FormModalShell({
         <SortableScrollLock.Provider value={setDragging}>
           <InkContext.Provider value={ink}>{placeholder ?? children}</InkContext.Provider>
         </SortableScrollLock.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
 
       {nativeHeader ? (
         <>

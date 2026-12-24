@@ -1,11 +1,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ErrorToast } from "@/components/error-toast";
 import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -30,7 +31,7 @@ import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
-import { colors, space, type } from "@/theme";
+import { space, type } from "@/theme";
 import { useChallengePicker, useTopicPicker } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
 import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
@@ -424,15 +425,13 @@ function FormField({
         paddingVertical: multiline ? space.md : 0,
       }}
     >
-      <TextInput
+      <InkTextInput
         accessibilityLabel={label}
         editable={!disabled}
         maxLength={maxLength}
         multiline={multiline}
         onChangeText={onChange}
         placeholder={label}
-        placeholderTextColor={BACKDROP_INK.tertiaryLabel}
-        selectionColor={colors.onBackdrop}
         style={{
           ...type.body,
           color: BACKDROP_INK.label,

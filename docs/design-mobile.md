@@ -368,7 +368,15 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
   itself through `InkContext` (`BACKDROP_INK`), and native controls that take
-  a scheme (keyboard, switch track) read `ink.scheme`.
+  a scheme (keyboard, date picker, switch track) read `ink.scheme`. Every text
+  field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
+  keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
+  `test/keyboard-fields.test.ts`.
+- **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
+  iOS insets the content by itself; on Android the scroll view shrinks by what the
+  keyboard covers, so the focused field stays in sight. Pages that also lift a
+  floating button or a whole sheet (`WashPage`, `SheetModal`) keep their own
+  `KeyboardAvoidingView`.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.

@@ -1,9 +1,10 @@
 import { type ReactNode, type Ref, useCallback, useContext, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGrabberDrawnContext } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, HeaderBackdropContext, type Ink, InkContext } from "@/components/form-ink";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SheetDismissContext, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { CardDragArea, RisingCard } from "@/components/rising-card";
@@ -156,9 +157,8 @@ export function FormCard({
       <View style={{ flex: 1 }}>
         {ambient}
         <View style={StyleSheet.absoluteFill}>
-          <ScrollView
+          <KeyboardScrollView
             alwaysBounceVertical
-            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{
               ...readable.content,
               gap: 22,
@@ -168,8 +168,6 @@ export function FormCard({
               paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
             }}
             contentInsetAdjustmentBehavior="never"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
             ref={scrollRef}
             scrollEnabled={!dragging}
             style={{ flex: 1 }}
@@ -178,7 +176,7 @@ export function FormCard({
             <SortableScrollLock.Provider value={setDragging}>
               <InkContext.Provider value={ink}>{children}</InkContext.Provider>
             </SortableScrollLock.Provider>
-          </ScrollView>
+          </KeyboardScrollView>
           {overlay}
           <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
           <FloatingGlassButton

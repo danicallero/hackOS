@@ -7,7 +7,6 @@ import {
   type RefreshControlProps,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import Reanimated from "react-native-reanimated";
@@ -25,6 +24,7 @@ import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -1017,7 +1017,7 @@ function OtpInput({
           );
         })}
       </View>
-      <TextInput
+      <InkTextInput
         accessibilityHint={accessibilityHint}
         accessibilityLabel={accessibilityLabel}
         aria-invalid={error}

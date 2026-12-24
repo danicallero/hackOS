@@ -2,12 +2,13 @@ import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { Image } from "expo-image";
 import { Fragment, type ReactNode, useState } from "react";
-import { Linking, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
 import { ImageStrip } from "@/components/image-strip";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Separator, ToggleRow } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -258,7 +259,7 @@ export function DynamicForm({
     return (
       <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={label}
             editable={!disabled}
             value={value == null ? "" : String(value)}
@@ -282,7 +283,6 @@ export function DynamicForm({
                   ? "https://"
                   : t("formAnswerPlaceholder")
             }
-            placeholderTextColor={colors.tertiaryLabel}
             onChangeText={(next) =>
               onChange?.(item.key, numeric ? (next === "" ? null : Number(next)) : next)
             }

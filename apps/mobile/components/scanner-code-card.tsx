@@ -1,6 +1,7 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Modal, Platform, Pressable, Text, View } from "react-native";
+import { InkTextInput } from "@/components/ink-text-input";
 import { useDialogCardColors } from "@/components/native-ui";
 import { ScannerCodeEntryActions } from "@/components/scanner-code-entry-actions";
 import { useLocale } from "@/lib/i18n";
@@ -75,7 +76,7 @@ export function ScannerCodeCard({
       <Text accessibilityRole="header" style={[type.headline, { color: colors.label }]}>
         {heading}
       </Text>
-      <TextInput
+      <InkTextInput
         testID={UI_TEST_IDS.scanner.manualCode}
         accessibilityLabel={heading}
         autoCapitalize="characters"
@@ -85,7 +86,6 @@ export function ScannerCodeCard({
         onChangeText={setCode}
         onSubmitEditing={submit}
         placeholder={hint ?? undefined}
-        placeholderTextColor={colors.tertiaryLabel}
         returnKeyType="done"
         style={{
           backgroundColor: fill.field,

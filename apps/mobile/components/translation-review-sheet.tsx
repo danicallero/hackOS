@@ -5,8 +5,9 @@ import {
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
-import { type ColorValue, StyleSheet, Text, TextInput, type TextStyle, View } from "react-native";
+import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -152,10 +153,9 @@ function TargetRow({
           <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
         ) : null}
       </View>
-      <TextInput
+      <InkTextInput
         accessibilityLabel={name}
         editable={!disabled}
-        keyboardAppearance={ink.scheme}
         multiline
         onChangeText={onWrite}
         scrollEnabled={false}

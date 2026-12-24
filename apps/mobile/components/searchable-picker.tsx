@@ -10,11 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Keyboard, Platform, ScrollView, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
+import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
@@ -37,7 +38,7 @@ export function SearchField({
   onChange: (text: string) => void;
 }) {
   return (
-    <TextInput
+    <InkTextInput
       accessibilityLabel={placeholder}
       autoFocus={autoFocus}
       autoCapitalize="none"
@@ -45,7 +46,6 @@ export function SearchField({
       clearButtonMode="while-editing"
       onChangeText={onChange}
       placeholder={placeholder}
-      placeholderTextColor={colors.tertiaryLabel}
       returnKeyType="search"
       value={value}
       style={{

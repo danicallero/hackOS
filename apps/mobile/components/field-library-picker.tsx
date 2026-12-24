@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
+import { InkTextInput } from "@/components/ink-text-input";
 import { FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -139,10 +140,9 @@ export function FieldLibraryPicker({
             >
               {heading}
             </Text>
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t("fieldLibrarySearch")}
               placeholder={t("fieldLibrarySearch")}
-              placeholderTextColor={colors.tertiaryLabel}
               value={query}
               onChangeText={setQuery}
               editable={!disabled && !busy}

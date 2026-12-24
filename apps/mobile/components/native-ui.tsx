@@ -9,7 +9,6 @@ import {
   Switch,
   type SwitchProps,
   Text,
-  TextInput,
   type TextStyle,
   useColorScheme,
   useWindowDimensions,
@@ -34,6 +33,7 @@ import {
   type GlassViewProps,
   isRealLiquidGlassAvailable,
 } from "@/components/glass-view";
+import { InkTextInput } from "@/components/ink-text-input";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
@@ -691,12 +691,11 @@ export function LegacyScreenHeader({
                   tintColor={colors.tertiaryLabel}
                   size={16}
                 />
-                <TextInput
+                <InkTextInput
                   autoFocus
                   accessibilityLabel={searchLabel}
                   onChangeText={onSearchQueryChange}
                   placeholder={searchPlaceholder}
-                  placeholderTextColor={colors.tertiaryLabel}
                   returnKeyType="search"
                   style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
                   value={searchQuery}

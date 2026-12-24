@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { InkContext } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
+import { InkTextInput } from "@/components/ink-text-input";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
@@ -135,12 +136,11 @@ export function ProjectGithubScreen() {
           }}
         >
           {Platform.OS !== "ios" ? (
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t("githubSearchRepos")}
               value={query}
               onChangeText={setQuery}
               placeholder={t("githubSearchRepos")}
-              placeholderTextColor={colors.tertiaryLabel}
               style={{
                 backgroundColor: colors.surface,
                 borderRadius: radius.container,
