@@ -441,7 +441,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   wash goes back to `PAGE_INK`. Every text
   field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
   keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
-  `test/keyboard-fields.test.ts`.
+  `test/keyboard-fields.test.ts`. On a wash its multiline cursor is one step off
+  white, because iOS drops the color of a reused field when both are equal.
 - **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
   iOS insets the content by itself; on Android the scroll view shrinks by what the
   keyboard covers, so the focused field stays in sight. Pages that also lift a

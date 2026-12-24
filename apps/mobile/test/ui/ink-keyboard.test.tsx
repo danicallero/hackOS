@@ -42,6 +42,19 @@ it("leaves both to the system on a neutral page (H55)", async () => {
   expect(screen.getByTestId("picker").props.themeVariant).toBeUndefined();
 });
 
+it("gives a reused iOS field a cursor color that differs from the last one's (H55, #1935)", async () => {
+  await render(
+    <InkContext.Provider value={BACKDROP_INK}>
+      <InkTextInput accessibilityLabel="line" />
+      <InkTextInput accessibilityLabel="notes" multiline />
+    </InkContext.Provider>,
+  );
+  const cursor = (label: string) => screen.getByLabelText(label).props.selectionColor;
+  expect(cursor("line")).toBe(colors.onBackdrop);
+  expect(cursor("notes")).toBe(colors.onBackdropMultilineCursor);
+  expect(cursor("notes")).not.toBe(cursor("line"));
+});
+
 describe("on Android (H55)", () => {
   function keyboard() {
     const listeners: Record<string, (event: object) => void> = {};

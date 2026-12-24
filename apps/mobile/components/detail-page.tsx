@@ -142,7 +142,13 @@ export function DetailPage({
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
   const refreshControl = usePullRefresh(() => onRefresh?.());
   const [scrolled, setScrolled] = useState(false);
-  const { progress, scrollY, ref: nameRef, update, shown } = useNameReveal(useBarCentreY());
+  const {
+    progress,
+    scrollY,
+    ref: nameRef,
+    update,
+    shown,
+  } = useNameReveal(useBarCentreY({ floatingBack }));
   const nameFade = useLargeTitleFade(progress);
   const heading = useMemo(
     () => ({ nameRef, nameFade: pane ? null : nameFade }),

@@ -8,6 +8,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { hasNativeScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { nativeBarHeight } from "@/lib/native-bar-height";
 import { useBarInSideColumn } from "@/lib/side-region";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, SCREEN_TITLE_CENTER, space, type } from "@/theme";
@@ -69,18 +70,26 @@ export function useNameReveal(barCentreY: number) {
   return { progress, scrollY, ref, update, shown };
 }
 
+interface BarTitlePlace {
+  /** The screen keeps buttons in the native bar that iOS does not move into a side column. */
+  besideBarItems?: boolean;
+  /** The page draws its own back circle, so the row is as tall as the circle on both platforms. */
+  floatingBack?: boolean;
+}
+
 /**
  * The top of the bar title's row. Beside a side column, `besideBarItems` puts it on the line of the
  * buttons iOS leaves in the bar (a text button, a custom view); with none left it stays at the top.
  */
-function useBarTitleTop(besideBarItems: boolean) {
+function useBarTitleTop({ besideBarItems = false, floatingBack = false }: BarTitlePlace) {
   const barTop = useBarTop();
   const barInColumn = useBarInSideColumn();
-  return barInColumn && besideBarItems ? SCREEN_TITLE_CENTER - ROW_HEIGHT / 2 : barTop;
+  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - ROW_HEIGHT / 2;
+  return floatingBack ? barTop : barTop + (nativeBarHeight() - ROW_HEIGHT) / 2;
 }
 
-export function useBarCentreY(besideBarItems = false) {
-  return useBarTitleTop(besideBarItems) + ROW_HEIGHT / 2;
+export function useBarCentreY(place: BarTitlePlace = {}) {
+  return useBarTitleTop(place) + ROW_HEIGHT / 2;
 }
 
 const NO_INSETS = { left: 0, right: 0 };
@@ -142,11 +151,8 @@ export function ScrollBarTitle({
   padded?: boolean;
   /** False for a screen without a native header region, which keeps the custom band. */
   nativeEdge?: boolean;
-  floatingBack?: boolean;
-  /** The screen keeps buttons in the native bar that iOS does not move into a side column. */
-  besideBarItems?: boolean;
-}) {
-  const top = useBarTitleTop(besideBarItems);
+} & BarTitlePlace) {
+  const top = useBarTitleTop({ besideBarItems, floatingBack });
   const side = useSideInsets();
   const barInColumn = useBarInSideColumn();
   const { left, right } = barTitleInsets(

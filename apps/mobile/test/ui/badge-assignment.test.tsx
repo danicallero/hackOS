@@ -49,9 +49,10 @@ import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
+import { roleDisplayName } from "@/lib/role-filters";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
-import { renderMobile } from "./render";
+import { renderMobile, testMetrics } from "./render";
 
 let mockMenuProps: { onPressAction: (event: { nativeEvent: { event: string } }) => void };
 jest.mock("@/components/app-menu", () => ({
@@ -219,6 +220,7 @@ beforeEach(() => {
   mockPerson.lastPresenceKind = null;
   mockPerson.lastPresenceAt = null;
   jest.mocked(apiFetch).mockReset().mockRejectedValue(new Error("Offline"));
+  mockSyncState.serverSnapshot = { people: [mockPerson] };
   mockSyncState.sync.mockReset().mockResolvedValue(undefined);
   mockNfcVisible = false;
   mockQrCameraMountCount = 0;
@@ -575,4 +577,17 @@ it("keeps presence actions available after local storage while sync is stalled (
       11,
     ),
   );
+});
+
+it.each([
+  ["ios", 44],
+  ["android", 56],
+] as const)("centres the role on Back's line on %s (H55, #1935)", async (os, height) => {
+  Platform.OS = os;
+  mockSyncState.serverSnapshot = { people: [{ ...mockPerson, hasCapabilities: true }] };
+  await renderMobile(<PersonOperationsScreen />);
+  let row = (await screen.findByText(roleDisplayName(mockPerson.role, mockTranslate as never)))
+    .parent;
+  while (row && StyleSheet.flatten(row.props.style)?.position !== "absolute") row = row.parent;
+  expect(row).toHaveStyle({ top: testMetrics.insets.top, height, justifyContent: "center" });
 });
