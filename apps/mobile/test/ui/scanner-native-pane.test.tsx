@@ -20,7 +20,6 @@ jest.mock("expo-router/stack", () => ({
 // The iOS build mounts the pane as a native stack with its own bar; jest renders the same
 // contract: the pane's title and trailing items come from the host, as props of the pane.
 jest.mock("@/components/pane-people-stack", () => ({
-  NATIVE_PANE_STACK: true,
   PanePeopleStack: (props: {
     children: unknown;
     enabled: boolean;
@@ -40,6 +39,10 @@ jest.mock("@/components/pane-people-stack", () => ({
       props.children
     );
   },
+}));
+jest.mock("@/components/pane-native-stack", () => ({
+  ...jest.requireActual("@/components/pane-native-stack"),
+  NATIVE_PANE_STACK: true,
 }));
 jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,

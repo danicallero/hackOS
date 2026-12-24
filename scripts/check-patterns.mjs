@@ -1373,6 +1373,20 @@ routes(appRoot, []);
 for (const name of readdirSync(docSite))
   if (name.endsWith("-specimens.tsx") || name.endsWith("-specimen.tsx"))
     saysOnce([`${docSite}${name}`]);
+// H55, #1935: `TwoPane` is the only list beside a detail, so its split, divider and placeholder
+// cannot drift. The activity route asks for the split only to hand itself over to the Schedule.
+const splitOwners = new Set([
+  "apps/mobile/components/two-pane.tsx",
+  "apps/mobile/components/schedule-detail-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || splitOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\blistDetailLayout\b/.test(line))
+        violations.push(`${file}:${index + 1}: own list and detail split (use TwoPane)`);
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;
