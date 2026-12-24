@@ -38,6 +38,7 @@ import Reanimated, {
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -214,14 +215,16 @@ function FixedAuthScreen({
       edges={["top", "bottom"]}
       style={{ backgroundColor: ink.scheme ? colors.transparent : colors.background, flex: 1 }}
     >
-      <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-        <View style={{ flex: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}>
-          <View style={[formColumn, { flex: 1 }]}>
-            <View style={{ flex: 1, gap: 24, justifyContent: "center" }}>{children}</View>
-            <AuthFooter>{footer}</AuthFooter>
+      <FixedLayout>
+        <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
+          <View style={{ flexGrow: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}>
+            <View style={[formColumn, { flexGrow: 1 }]}>
+              <View style={{ flexGrow: 1, gap: 24, justifyContent: "center" }}>{children}</View>
+              <AuthFooter>{footer}</AuthFooter>
+            </View>
           </View>
-        </View>
-      </TouchableWithoutFeedback>
+        </TouchableWithoutFeedback>
+      </FixedLayout>
     </SafeAreaView>
   );
 }

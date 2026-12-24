@@ -682,8 +682,9 @@ export function ActivityScannerScreen({
           </Text>
         </View>
       )}
-      <View style={{ flex: 1, marginTop: nativePane ? 0 : embedded ? topInset : insets.top + 56 }}>
+      <View style={{ flex: 1 }}>
         <NfcScannerSurface
+          topInset={nativePane ? 0 : embedded ? topInset : insets.top + 56}
           alignLeading={embedded}
           header={(layout) => (
             <>

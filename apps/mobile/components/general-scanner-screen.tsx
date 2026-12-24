@@ -384,8 +384,9 @@ export function GeneralScannerScreen() {
             ]}
             rootTitle={t("tabScan")}
           >
-            <View style={{ flex: 1, marginTop: nativePane ? 0 : insets.top + barHeight + 8 }}>
+            <View style={{ flex: 1 }}>
               <QrCamera
+                surfaceTopInset={nativePane ? 0 : insets.top + barHeight + 8}
                 surfaceHeader={(layout) => (
                   <>
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}

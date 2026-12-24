@@ -139,27 +139,37 @@ export interface SurfaceFit {
   stats: StatBlockLayout;
   actions: ActionLayout;
   dense: boolean;
+  /** Every part keeps its natural height and the surface scrolls (`FixedLayout`). */
+  scrolls: boolean;
 }
 
 /**
  * What a scanner surface shows in the height it was given (the surface's own measured height,
  * never the window): the regular stat block and actions while they fit with a reader area, a
- * dense stats line and one row of icon-over-label actions otherwise. The surface never scrolls.
- * Accessibility text sizes keep the stacked layouts: the reader area gives way first.
+ * dense stats line and one row of icon-over-label actions otherwise. Accessibility text sizes keep
+ * the stacked layouts and scroll: that text fits no window (#1906).
  */
 export function surfaceFit(
   layout: Pick<OperatorLayout, "stats" | "actions">,
   surfaceHeight: number | null,
   fontScale: number,
 ): SurfaceFit {
-  const regular: SurfaceFit = { stats: layout.stats, actions: layout.actions, dense: false };
-  if (surfaceHeight === null || isAccessibilityTextSize(fontScale)) return regular;
+  const scrolls = isAccessibilityTextSize(fontScale);
+  const regular: SurfaceFit = {
+    stats: layout.stats,
+    actions: layout.actions,
+    dense: false,
+    scrolls,
+  };
+  if (surfaceHeight === null || scrolls) return regular;
   const textScale = Math.max(1, fontScale);
   const needed =
     SURFACE_STATS_HEIGHT[layout.stats] * textScale +
     SURFACE_ACTIONS_HEIGHT[layout.actions] +
     SURFACE_READER_MIN_HEIGHT;
-  return surfaceHeight >= needed ? regular : { stats: "compact", actions: "compact", dense: true };
+  return surfaceHeight >= needed
+    ? regular
+    : { stats: "compact", actions: "compact", dense: true, scrolls };
 }
 
 /**
