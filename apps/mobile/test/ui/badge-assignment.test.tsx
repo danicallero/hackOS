@@ -49,6 +49,7 @@ jest.mock("@/components/top-edge-blur", () => ({
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, Dimensions, Platform, StyleSheet } from "react-native";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
+import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
@@ -290,6 +291,35 @@ it("keeps standalone profile content clear of the folded right column and center
       expect.objectContaining({ title: "Badge Tester", headerTitle: "" }),
     ),
   );
+});
+
+it.each([
+  { embedded: false },
+  { embedded: true },
+])("opens a person on the ground of the loaded page (embedded: $embedded)", async ({
+  embedded,
+}) => {
+  const ground = () => {
+    const bleed = screen.getByTestId("person-operations-side-bleed");
+    return {
+      bleed: StyleSheet.flatten(bleed.props.style),
+      backdrop: StyleSheet.flatten(
+        within(bleed).getByTestId("person-operations-neutral-backdrop").props.style,
+      ),
+      layout: screen.getByTestId("person-operations-scroll").props.contentContainerStyle,
+      hero: screen.getAllByTestId(/^person-(operations-pane-)?hero$/).length,
+      wash: screen.queryAllByTestId(/person-operations-activity/).length,
+    };
+  };
+  const loading = await renderMobile(
+    <PersonProfileShell userId={21} embedded={embedded} topInset={72} />,
+  );
+  const before = ground();
+  expect(before.wash).toBe(0);
+  await loading.unmount();
+  await renderMobile(<PersonOperationsScreen embedded={embedded} userId={21} topInset={72} />);
+  await screen.findByText("personPersonalData");
+  expect(ground()).toEqual(before);
 });
 
 it("keeps the expanded embedded profile full width and preserves its photo hero", async () => {

@@ -14,25 +14,27 @@ const mockBarItemFrame = jest.mocked(FoldRegion?.barItemFrame as jest.Mock);
 
 const frame = { x: 300, y: 60, width: 44, height: 44 };
 
-it("shows the callout over the target and dismisses on the dimmed area (H29)", async () => {
-  const onDismiss = jest.fn();
-  const onTargetPress = jest.fn();
+it("lets every press through to what is under it (H38)", async () => {
   await renderMobile(
-    <CoachMark frame={frame} text="Tap here" onDismiss={onDismiss} onTargetPress={onTargetPress} />,
+    <CoachMark frame={frame} text="Tap here" onDismiss={() => {}} onTargetPress={() => {}} />,
   );
-  expect(screen.getAllByText("Tap here").length).toBeGreaterThan(0);
-  fireEvent.press(screen.getByTestId("coach-mark-scrim"));
-  await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
-  expect(onTargetPress).not.toHaveBeenCalled();
+  expect(screen.getByTestId("coach-mark").parent?.props.pointerEvents).toBe("none");
+  expect(screen.getByText("Tap here")).toBeTruthy();
 });
 
-it("dismisses through the target and does what it does", async () => {
+it("a screen reader reaches the hint, follows it and dismisses it (H38, H55)", async () => {
   const onDismiss = jest.fn();
   const onTargetPress = jest.fn();
   await renderMobile(
     <CoachMark frame={frame} text="Tap here" onDismiss={onDismiss} onTargetPress={onTargetPress} />,
   );
-  fireEvent.press(screen.getByTestId("coach-mark-target"));
+  const hint = screen.getByRole("button", { name: "Tap here" });
+  await fireEvent(hint, "accessibilityTap");
+  expect(onTargetPress).toHaveBeenCalledTimes(1);
+  expect(onDismiss).not.toHaveBeenCalled();
+  await fireEvent(hint, "accessibilityAction", { nativeEvent: { actionName: "dismiss" } });
+  await fireEvent(hint, "accessibilityEscape");
+  expect(onDismiss).toHaveBeenCalledTimes(2);
   expect(onTargetPress).toHaveBeenCalledTimes(1);
 });
 
@@ -52,7 +54,7 @@ it("moves the spotlight and the arrow with the target (#1893)", async () => {
   }
   const view = await renderMobile(<Moving />);
   const spotlight = () =>
-    StyleSheet.flatten(view.getByTestId("coach-mark-target").props.style).left as number;
+    StyleSheet.flatten(view.getByTestId("coach-mark-ring").props.style).left as number;
   const before = spotlight();
   await act(async () => moveTo(244));
   expect(spotlight()).toBe(before - 56);
@@ -93,17 +95,47 @@ describe("coach mark persistence (H29)", () => {
       }),
     );
 
-  it("a scrim tap hides it for the visit only and returns on the next one", async () => {
+  const visit = async (result: { current: ReturnType<typeof useCoachMark> }) => {
+    let leave = () => {};
+    await act(async () => {
+      leave = result.current.whileFocused();
+    });
+    return () => act(async () => leave());
+  };
+  const later = (ms: number) => {
+    const now = Date.now();
+    jest.spyOn(Date, "now").mockReturnValue(now + ms);
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it("stays away for good once a press or leaving the screen puts it away (H38)", async () => {
+    for (const how of ["press", "leave"]) {
+      await SecureStore.deleteItemAsync("hackos.coach-mark-seen.projects-queue");
+      const { result, unmount } = await hook();
+      const leave = await visit(result);
+      await waitFor(() => expect(result.current.frame).not.toBeNull());
+      later(1000);
+      if (how === "press") await act(async () => result.current.putAway());
+      else await leave();
+      expect(result.current.frame).toBeNull();
+      await visit(result);
+      expect(result.current.frame).toBeNull();
+      expect(await SecureStore.getItemAsync("hackos.coach-mark-seen.projects-queue")).toBe("1");
+      jest.restoreAllMocks();
+      await unmount();
+    }
+    await SecureStore.deleteItemAsync("hackos.coach-mark-seen.projects-queue");
+  });
+
+  it("is still owed when the screen is left before the hint has faded in", async () => {
     const { result } = await hook();
+    const leave = await visit(result);
     await waitFor(() => expect(result.current.frame).not.toBeNull());
-    await act(async () => {
-      result.current.hide();
-    });
+    later(0);
+    await leave();
     expect(result.current.frame).toBeNull();
-    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
-    await act(async () => {
-      result.current.rearm();
-    });
+    expect(await SecureStore.getItemAsync("hackos.coach-mark-seen.projects-queue")).toBeNull();
+    await visit(result);
     await waitFor(() => expect(result.current.frame).not.toBeNull());
   });
 
@@ -119,7 +151,7 @@ describe("coach mark persistence (H29)", () => {
       "1",
     );
     await act(async () => {
-      result.current.rearm();
+      result.current.whileFocused();
     });
     expect(result.current.frame).toBeNull();
   });
@@ -167,7 +199,7 @@ describe("a target that moves after it was measured (#1893)", () => {
     const { result } = await hook({ current: null });
     let blur = () => {};
     await act(async () => {
-      blur = result.current.rearm();
+      blur = result.current.whileFocused();
     });
     await waitFor(() => expect(result.current.frame).not.toBeNull());
     await act(async () => blur());
