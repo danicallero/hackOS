@@ -71,7 +71,7 @@ export function DiaryNoteEditor({
     onClose();
   };
   return (
-    <OptionSheet tint={noteTint(color)} icon="note.text" title={t("diaryNote")} onClose={close}>
+    <OptionSheet tint={noteTint(color)} title={t("diaryNote")} onClose={close}>
       <NoteField value={note} onChange={change} />
     </OptionSheet>
   );

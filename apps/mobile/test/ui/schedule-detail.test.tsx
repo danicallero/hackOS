@@ -102,7 +102,7 @@ jest.mock("@/components/glass-view", () => ({
 }));
 jest.mock("@/components/native-ui", () => ({
   EmptyState: () => null,
-  LegacyHeaderIconButton: () => null,
+  FloatingGlassButton: () => null,
   Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));

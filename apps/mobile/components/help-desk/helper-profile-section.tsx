@@ -1,19 +1,12 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { MenuView } from "@/components/app-menu";
-import { SheetModal } from "@/components/app-sheet";
 import { DateTimeField } from "@/components/date-time-field";
-import {
-  FloatingGlassButton,
-  MenuRow,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+import { MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import { eventDayKey } from "@/lib/event-time";
@@ -29,7 +22,7 @@ import {
   validAvailability,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { colors, type } from "@/theme";
+import { colors } from "@/theme";
 import { AppText } from "../app-text";
 import { AvailabilityTimeline } from "./availability-timeline";
 import { TopicField } from "./primitives";
@@ -322,63 +315,44 @@ export function HelperProfileSection({
         />
       </Section>
       {error && !draft ? <RequestFeedback error={error} message={error.message} /> : null}
-      <SheetModal
+      <ModalSheet
         visible={draft !== null}
-        animationType="slide"
-        onRequestClose={() => setDraft(null)}
+        title={draft?.label ?? ""}
+        closes="cancel"
+        closeDisabled={busy}
+        onClose={() => setDraft(null)}
+        action={{
+          icon: "checkmark",
+          label: t("save"),
+          tintColor: colors.accent,
+          busy,
+          onPress: commitDraft,
+        }}
       >
-        <AdaptiveFrame>
-          <View style={{ alignItems: "center", height: 76, justifyContent: "center" }}>
-            <Text
-              accessibilityRole="header"
-              style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
-            >
-              {draft?.label}
-            </Text>
-          </View>
-          {draft ? (
-            <View style={{ gap: 24, paddingHorizontal: 16 }}>
-              <Section>
-                <RangeRow
-                  range={draft}
-                  onChange={(patch) => setDraft({ ...draft, ...patch })}
-                  endsNextDay={endsNextDay}
-                />
-                {draft.index !== null ? (
-                  <>
-                    <Separator inset={16} />
-                    <NavRow
-                      destructive
-                      title={t("helpRemoveInterval")}
-                      disabled={busy}
-                      onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
-                    />
-                  </>
-                ) : null}
-              </Section>
-              {error ? <RequestFeedback error={error} message={error.message} /> : null}
-            </View>
-          ) : null}
-          <FloatingGlassButton
-            top={16}
-            side="left"
-            icon="xmark"
-            accessibilityLabel={t("cancel")}
-            disabled={busy}
-            onPress={() => setDraft(null)}
-          />
-          <FloatingGlassButton
-            top={16}
-            side="right"
-            icon="checkmark"
-            tintColor={colors.accent}
-            accessibilityLabel={t("save")}
-            accessibilityState={{ busy }}
-            disabled={busy}
-            onPress={commitDraft}
-          />
-        </AdaptiveFrame>
-      </SheetModal>
+        {draft ? (
+          <>
+            <Section>
+              <RangeRow
+                range={draft}
+                onChange={(patch) => setDraft({ ...draft, ...patch })}
+                endsNextDay={endsNextDay}
+              />
+              {draft.index !== null ? (
+                <>
+                  <Separator inset={16} />
+                  <NavRow
+                    destructive
+                    title={t("helpRemoveInterval")}
+                    disabled={busy}
+                    onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
+                  />
+                </>
+              ) : null}
+            </Section>
+            {error ? <RequestFeedback error={error} message={error.message} /> : null}
+          </>
+        ) : null}
+      </ModalSheet>
     </>
   );
 }

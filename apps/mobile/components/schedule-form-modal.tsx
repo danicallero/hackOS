@@ -717,7 +717,6 @@ export function ScheduleFormModal({
       {sheet === "audience" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.2"
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
         >
@@ -739,7 +738,6 @@ export function ScheduleFormModal({
       {sheet === "publishing" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="globe"
           title={t("schedulePublishingLabel")}
           onClose={() => setSheet(null)}
         >
@@ -803,7 +801,6 @@ export function ScheduleFormModal({
       {sheet === "attendance" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.crop.circle.badge.checkmark"
           title={t("scheduleAttendanceLabel")}
           onClose={() => setSheet(null)}
         >

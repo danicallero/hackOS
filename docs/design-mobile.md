@@ -27,7 +27,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
-| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
+| Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
@@ -110,6 +110,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+- **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it: close on
+  the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
+  edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
+  rests at half height (`tint` for the colour of its form); `SheetModal` is only for the shells (`test/sheet-header.test.ts`).
+  `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
+  made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
+  that page sets `sheetTint`.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

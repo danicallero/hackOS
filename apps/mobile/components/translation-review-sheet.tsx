@@ -11,7 +11,6 @@ import { InkTextInput } from "@/components/ink-text-input";
 import { Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { OptionSheet } from "@/components/schedule-form-parts";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
@@ -359,22 +358,14 @@ export function TranslationReviewSheet({
     </>
   );
 
-  if (tint) {
-    return (
-      <OptionSheet
-        tint={tint}
-        icon="sparkles"
-        fullHeight
-        title={t("translationsTitle")}
-        onClose={onClose}
-        confirm={confirm}
-      >
-        {content}
-      </OptionSheet>
-    );
-  }
   return (
-    <TitledGlassSheet fullHeight title={t("translationsTitle")} onClose={onClose} confirm={confirm}>
+    <TitledGlassSheet
+      tint={tint}
+      fullHeight
+      title={t("translationsTitle")}
+      onClose={onClose}
+      confirm={confirm}
+    >
       {content}
     </TitledGlassSheet>
   );

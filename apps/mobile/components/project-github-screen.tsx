@@ -6,7 +6,6 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { InkTextInput } from "@/components/ink-text-input";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
-import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton, ProjectBackdrop, WashInk } from "@/components/project-ui";
@@ -55,17 +54,11 @@ export function ProjectGithubScreen() {
       title: t("githubChooseRepo"),
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerLeft: nativeStackScreenOptions.headerLeft,
-      headerRight: glass
+      headerLeft: glass
         ? undefined
         : () => (
             <HeaderLeading>
-              <CircleButton
-                icon="xmark"
-                label={t("close")}
-                prominent
-                onPress={() => router.back()}
-              />
+              <CircleButton icon="xmark" label={t("close")} onPress={() => router.back()} />
             </HeaderLeading>
           ),
       ...(Platform.OS === "ios"
@@ -111,7 +104,7 @@ export function ProjectGithubScreen() {
   return (
     <>
       {glass ? (
-        <Stack.Toolbar placement="right">
+        <Stack.Toolbar placement="left">
           <Stack.Toolbar.Button
             separateBackground
             icon="xmark"
