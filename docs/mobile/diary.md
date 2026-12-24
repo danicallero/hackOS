@@ -42,9 +42,10 @@ cards keep fixed sides (ticket left, badge right): a swipe left goes to the
 badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
 is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
 the same drawn header as every list (`ListScreenHeader`): the title and one circle each for the (?), the wallet, the star and the search, which
-expands into the field. Search and the star apply to People only, and only
-once it has someone to search; on Companies the native search and the star are
-removed and leaving People clears the query.
+expands into the field. The bar holds the same buttons from the first frame, in
+both segments and with nobody saved: adding the search once the contacts load
+makes UIKit leave the list scrolled under the bar. Search and the star filter
+the segment on screen; Companies match by name.
 Below the header, the scroll content starts with the shared scan pill
 (`BadgeLinkActions`, as on the scanner screens), then the People | Companies
 control, then the list.
