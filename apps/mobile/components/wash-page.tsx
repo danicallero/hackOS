@@ -89,10 +89,10 @@ export function WashPage({
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
-        <View style={{ flex: 1 }}>
-          <InkContext.Provider value={BACKDROP_INK}>
+      <InkContext.Provider value={BACKDROP_INK}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+          <View style={{ flex: 1 }}>
             <ScrollEdge enabled={nativeEdge} active={underBar}>
               <Animated.ScrollView
                 ref={scroll}
@@ -131,28 +131,28 @@ export function WashPage({
                 {children}
               </Animated.ScrollView>
             </ScrollEdge>
-          </InkContext.Provider>
-          {dock ? (
-            <FloatingDock
-              wash={wash}
-              height={dockHeight}
-              onHeight={setDockHeight}
-              style={{
-                ...readable.content,
-                paddingBottom: typing ? space.sm : dockInset,
-                paddingTop: space.sm,
-              }}
-            >
-              <Animated.View
-                entering={FadeInDown.duration(motion.duration.slow)}
-                exiting={FadeOutDown.duration(motion.duration.fast)}
+            {dock ? (
+              <FloatingDock
+                wash={wash}
+                height={dockHeight}
+                onHeight={setDockHeight}
+                style={{
+                  ...readable.content,
+                  paddingBottom: typing ? space.sm : dockInset,
+                  paddingTop: space.sm,
+                }}
               >
-                {dock}
-              </Animated.View>
-            </FloatingDock>
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
+                <Animated.View
+                  entering={FadeInDown.duration(motion.duration.slow)}
+                  exiting={FadeOutDown.duration(motion.duration.fast)}
+                >
+                  {dock}
+                </Animated.View>
+              </FloatingDock>
+            ) : null}
+          </View>
+        </KeyboardAvoidingView>
+      </InkContext.Provider>
       {nativeEdge ? null : (
         <TopEdgeBlur
           dark
