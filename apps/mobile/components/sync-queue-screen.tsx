@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import {
   ActionButton,
@@ -73,18 +73,10 @@ export default function SyncQueueScreen() {
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [activities, setActivities] = useState<ScannerActivity[]>([]);
   const [labelsError, setLabelsError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const trueTop = useTrueTopScroll(scrollRef);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await sync.sync();
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(sync.sync);
 
   const loadLabels = useCallback(async () => {
     try {
@@ -190,9 +182,7 @@ export default function SyncQueueScreen() {
         paddingTop: space.lg,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
     >
       {clockIsOff ? <ClockSkewBanner /> : null}
       {sync.localError ? (
