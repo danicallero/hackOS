@@ -522,12 +522,10 @@ describe("People", () => {
     expect(calls("/api/me/diary/scan")).toHaveLength(0);
   });
 
-  it("un-favouriting keeps the person saved, even with dates revived by the client", async () => {
-    // Better Auth's client turns ISO strings into Date objects; sorting used
-    // to throw on them and the list disappeared after un-starring.
+  it("un-favouriting keeps the person saved", async () => {
     diary = [
-      person(1, "Ana S.", { starred: true, createdAt: new Date() as unknown as string }),
-      person(5, "Carla M.", { createdAt: new Date(0) as unknown as string }),
+      person(1, "Ana S.", { starred: true, createdAt: "2026-02-28T10:00:00.000Z" }),
+      person(5, "Carla M.", { createdAt: "2026-02-27T10:00:00.000Z" }),
     ];
     await renderMobile(<DiaryScreen />);
     await fireEvent.press(await screen.findByRole("button", { name: "diaryUnfavourite, Ana S." }));

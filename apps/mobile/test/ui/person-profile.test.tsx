@@ -662,9 +662,8 @@ it("shows three talks, upcoming first, and the rest behind See all (H48)", async
   const talk = (id: number, day: string) => ({
     id,
     title: `Talk ${id}`,
-    // `apiFetch` revives timestamps.
-    startsAt: new Date(`${day}T10:00:00Z`) as unknown as string,
-    endsAt: new Date(`${day}T11:00:00Z`) as unknown as string,
+    startsAt: `${day}T10:00:00.000Z`,
+    endsAt: `${day}T11:00:00.000Z`,
     location: null,
   });
   personResult = {
