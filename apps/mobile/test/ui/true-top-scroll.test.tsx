@@ -97,7 +97,6 @@ describe("true-top scroll (#935)", () => {
       "components/scan-log-screen.tsx",
       "components/stands-screen.tsx",
       "components/sync-queue-screen.tsx",
-      "components/wallet-screen.tsx",
     ]) {
       expect(readFileSync(join(root, file), "utf8")).toContain("{...trueTop.scrollProps}");
     }

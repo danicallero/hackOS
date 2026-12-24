@@ -4,34 +4,22 @@ import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Linking, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { LayoutAnimationConfig, runOnJS } from "react-native-reanimated";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
-import { NetworkingInvite } from "@/components/networking-invite";
+import { Linking, Platform, Text, useColorScheme, View } from "react-native";
+import { Gesture } from "react-native-gesture-handler";
+import { runOnJS } from "react-native-reanimated";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { RevealQr } from "@/components/reveal-qr";
-import { SegmentedControl } from "@/components/segmented-control";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView } from "@/components/symbol";
 import { WalletImmersive } from "@/components/wallet-immersive";
-import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { formatDeviceClock } from "@/lib/clock-options";
 import { API_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { declineOwnSpot } from "@/lib/self-service";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
-import { slideIn, slideOut } from "@/lib/slide-transition";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { type WalletTicketPayload, walletCacheKey } from "@/lib/wallet-cache";
 import {
   ANDROID_PKPASS_MIME_TYPES,
@@ -40,45 +28,27 @@ import {
   supportsAppleWalletButton,
   supportsAppleWalletFileHandoff,
 } from "@/lib/wallet-platform";
-import { colors, radius, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { colors, type } from "@/theme";
 
-// Keeps the shorter empty state's swipe area as tall as a full card.
-const WALLET_CARD_MIN_HEIGHT = 400;
-
-/** H28: the title-less `others/wallet` route serves deep links. */
+/** H28: the pass on its dark stage. `WalletReveal` is the only way in. */
 export default function WalletScreen({
   contentTopInset = 0,
   initialPurpose = "ticket",
-  insetAdjustment = "automatic",
   onStage,
 }: {
   contentTopInset?: number;
-  /** "never" when the caller's inset already holds the safe area. */
-  insetAdjustment?: "automatic" | "never";
-  /** Makes the pass a full-screen dark stage, reported here so the buttons over it match. */
-  onStage?: (dark: boolean) => void;
+  /** Reports the dark stage, so the buttons over it match. */
+  onStage: (dark: boolean) => void;
   /** #935 */
   initialPurpose?: "ticket" | "badge";
 }) {
   useColorScheme();
-  const { language, t } = useLocale();
-  const [availableWidth, setAvailableWidth] = useState(0);
-  const readable = useParticipantLayout("grid");
-  const wide = availableWidth >= 720;
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const { me, refetch: refetchMe } = useMeContext();
+  const { t } = useLocale();
+  const { me } = useMeContext();
   const [selectedIndex, setSelectedIndex] = useState(initialPurpose === "badge" ? 1 : 0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<Error | null>(null);
-  const [spotConfirmed, setSpotConfirmed] = useState(false);
-  const [spotDeclined, setSpotDeclined] = useState(false);
   const actionRetry = useRef<{ action: () => Promise<void>; key: string } | null>(null);
-  const confirmationKeys = useRef(new Map<number, string>());
-  const declineKeys = useRef(new Map<number, string>());
-  const scrollRef = useRef<ScrollView>(null);
-
-  const trueTop = useTrueTopScroll(scrollRef);
 
   const fetchTicket = useCallback(() => apiFetch<WalletTicketPayload>("/api/me/ticket"), []);
   const {
@@ -95,17 +65,6 @@ export default function WalletScreen({
     // The QR must open instantly and survive a down or hanging server.
     cacheFirst: true,
   });
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
   useEffect(() => {
     void load();
     const unsubscribeWallet = subscribeToServerEvent(
@@ -210,42 +169,10 @@ export default function WalletScreen({
     }
   }
 
-  async function confirmSpot(responseId: number) {
-    const key = confirmationKeys.current.get(responseId) ?? createIdempotencyKey();
-    confirmationKeys.current.set(responseId, key);
-    await apiFetch(`/api/me/responses/${responseId}/confirm`, {
-      method: "POST",
-      headers: { "Idempotency-Key": key },
-    });
-    setSpotConfirmed(true);
-    void haptic("success");
-    await Promise.all([load(), refetchMe()]);
-  }
-
-  async function declineSpot(responseId: number) {
-    const key = declineKeys.current.get(responseId) ?? createIdempotencyKey();
-    declineKeys.current.set(responseId, key);
-    await declineOwnSpot(responseId, key);
-    setSpotDeclined(true);
-    void haptic("warning");
-    await Promise.all([load(), refetchMe()]);
-  }
-
-  function confirmDeclineSpot(responseId: number) {
-    alert(t("walletDeclineSpotTitle"), t("walletDeclineSpotDescription"), [
-      { text: t("cancel"), style: "cancel" },
-      {
-        text: t("walletDeclineSpotAction"),
-        style: "destructive",
-        onPress: () => void runAction(() => declineSpot(responseId), `decline:${responseId}`),
-      },
-    ]);
-  }
-
-  const stage = onStage !== undefined && ticket?.acceptedSpots.length === 0 && !spotConfirmed;
+  const stage = ticket !== null;
   // Before the paint, or the pass shows for a frame without the stage behind it.
   useLayoutEffect(() => {
-    onStage?.(stage);
+    onStage(stage);
   }, [onStage, stage]);
 
   if (!ticket)
@@ -255,13 +182,9 @@ export default function WalletScreen({
       </View>
     );
 
-  // `simultaneousWithExternalGesture` with a `Gesture.Native()` stand-in is required, or the
-  // ancestor ScrollView's gesture wins and this pan never sees the touch.
-  const scrollNativeGesture = Gesture.Native();
   const walletSwipeGesture = Gesture.Pan()
     .activeOffsetX([-20, 20])
     .failOffsetY([-15, 15])
-    .simultaneousWithExternalGesture(scrollNativeGesture)
     .onEnd((event) => {
       if (event.translationX < -60 && selectedIndex < 1) {
         runOnJS(haptic)("selection");
@@ -280,482 +203,88 @@ export default function WalletScreen({
   const showAppleWalletButton = supportsAppleWalletButton(Platform.OS, Device.deviceType);
   const showAppleWalletFileHandoff = supportsAppleWalletFileHandoff(Platform.OS, Device.deviceType);
 
-  if (stage) {
-    const holder = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
-    const add = () => {
-      if (actionBusy) return;
-      let handoff = downloadPkpass;
-      if (showAppleWalletButton) handoff = addToAppleWallet;
-      if (Platform.OS === "android") handoff = addToGoogleWallet;
-      void runAction(() => handoff(purpose), `wallet:${purpose}`);
+  const holder = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
+  const add = () => {
+    if (actionBusy) return;
+    let handoff = downloadPkpass;
+    if (showAppleWalletButton) handoff = addToAppleWallet;
+    if (Platform.OS === "android") handoff = addToGoogleWallet;
+    void runAction(() => handoff(purpose), `wallet:${purpose}`);
+  };
+  let action = null;
+  if (value && (showAppleWalletButton || Platform.OS === "android")) {
+    const downloadFile = () => {
+      if (!actionBusy) void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`);
     };
-    let action = null;
-    if (value && (showAppleWalletButton || Platform.OS === "android")) {
-      const downloadFile = () => {
-        if (!actionBusy) void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`);
-      };
-      const walletButton = (
-        <RNWalletView
-          buttonStyle={ButtonStyle.BLACK}
-          buttonType={ButtonType.PRIMARY}
-          onPress={add}
-          style={[
-            { opacity: actionBusy ? 0.5 : 1 },
-            Platform.OS === "ios" ? { height: 48, width: "100%" } : null,
-          ]}
-        />
+    const walletButton = (
+      <RNWalletView
+        buttonStyle={ButtonStyle.BLACK}
+        buttonType={ButtonType.PRIMARY}
+        onPress={add}
+        style={[
+          { opacity: actionBusy ? 0.5 : 1 },
+          Platform.OS === "ios" ? { height: 48, width: "100%" } : null,
+        ]}
+      />
+    );
+    action =
+      Platform.OS === "android" ? (
+        <View style={{ alignItems: "center", gap: 8 }}>
+          {walletButton}
+          <PressableFeedback
+            accessibilityRole="button"
+            disabled={actionBusy}
+            onPress={downloadFile}
+            style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16 }}
+          >
+            <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>
+              {t("walletDownloadPkpass")}
+            </Text>
+          </PressableFeedback>
+        </View>
+      ) : (
+        walletButton
       );
-      action =
-        Platform.OS === "android" ? (
-          <View style={{ alignItems: "center", gap: 8 }}>
-            {walletButton}
-            <PressableFeedback
-              accessibilityRole="button"
-              disabled={actionBusy}
-              onPress={downloadFile}
-              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16 }}
-            >
-              <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>
-                {t("walletDownloadPkpass")}
-              </Text>
-            </PressableFeedback>
-          </View>
-        ) : (
-          walletButton
-        );
-    } else if (value && showAppleWalletFileHandoff) {
-      action = (
-        <ActionButton
-          label={t("addToAppleWallet")}
-          icon="arrow.down.circle"
-          busy={busyAction === `wallet:${purpose}`}
-          onPress={add}
-        />
-      );
-    }
-    return (
-      <WalletImmersive
-        value={value}
-        symbol={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
-        qrLabel={t("walletQrCode", { label })}
-        holder={holder}
-        code={purpose === "badge" ? value : null}
-        empty={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
-        tabs={[t("ticketLabel"), t("badgeLabel")]}
-        tabsLabel={t("tabWallet")}
-        selectedIndex={selectedIndex}
-        onSelect={goToPurpose}
-        swipe={walletSwipeGesture}
-        topInset={contentTopInset}
-        action={action}
-        notice={
-          <>
-            <StaleDataBanner updatedAt={staleSince} />
-            {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-            {actionError ? (
-              <RequestFeedback
-                error={actionError}
-                message={t("walletActionError")}
-                onRetry={
-                  retryAction
-                    ? () => void runAction(retryAction.action, retryAction.key)
-                    : undefined
-                }
-              />
-            ) : null}
-          </>
-        }
+  } else if (value && showAppleWalletFileHandoff) {
+    action = (
+      <ActionButton
+        label={t("addToAppleWallet")}
+        icon="arrow.down.circle"
+        busy={busyAction === `wallet:${purpose}`}
+        onPress={add}
       />
     );
   }
-
   return (
-    <GestureDetector gesture={scrollNativeGesture}>
-      <ScrollView
-        ref={scrollRef}
-        onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
-        {...trueTop.scrollProps}
-        contentInsetAdjustmentBehavior={insetAdjustment}
-        contentContainerStyle={{
-          gap: 20,
-          ...readable.content,
-          paddingBottom: Math.max(32, tabBarBottomInset + 16),
-          paddingTop: 16 + contentTopInset,
-        }}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
-      >
-        <StaleDataBanner updatedAt={staleSince} />
-        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {actionError ? (
-          <RequestFeedback
-            error={actionError}
-            message={t("walletActionError")}
-            onRetry={
-              retryAction ? () => void runAction(retryAction.action, retryAction.key) : undefined
-            }
-          />
-        ) : null}
-        {spotConfirmed ? (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{
-              backgroundColor: colors.successSurface,
-              borderCurve: "continuous",
-              borderRadius: radius.control,
-              flexDirection: "row",
-              gap: 9,
-              padding: 14,
-            }}
-          >
-            <SymbolView
-              name="checkmark.circle.fill"
-              tintColor={colors.onSuccessSurface}
-              size={21}
-              accessible={false}
+    <WalletImmersive
+      value={value}
+      symbol={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
+      qrLabel={t("walletQrCode", { label })}
+      holder={holder}
+      code={purpose === "badge" ? value : null}
+      empty={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
+      tabs={[t("ticketLabel"), t("badgeLabel")]}
+      tabsLabel={t("tabWallet")}
+      selectedIndex={selectedIndex}
+      onSelect={goToPurpose}
+      swipe={walletSwipeGesture}
+      topInset={contentTopInset}
+      action={action}
+      notice={
+        <>
+          <StaleDataBanner updatedAt={staleSince} />
+          {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+          {actionError ? (
+            <RequestFeedback
+              error={actionError}
+              message={t("walletActionError")}
+              onRetry={
+                retryAction ? () => void runAction(retryAction.action, retryAction.key) : undefined
+              }
             />
-            <Text
-              selectable
-              style={{
-                color: colors.onSuccessSurface,
-                flex: 1,
-                fontSize: type.subhead.fontSize,
-                lineHeight: 21,
-              }}
-            >
-              {t("walletSpotConfirmed")}
-            </Text>
-          </View>
-        ) : null}
-        {spotConfirmed ? <NetworkingInvite /> : null}
-        {spotDeclined ? (
-          <View
-            accessibilityLiveRegion="polite"
-            style={{
-              backgroundColor: colors.warningSurface,
-              borderCurve: "continuous",
-              borderRadius: radius.control,
-              padding: 14,
-            }}
-          >
-            <Text
-              selectable
-              style={{
-                color: colors.onWarningSurface,
-                fontSize: type.subhead.fontSize,
-                lineHeight: 21,
-              }}
-            >
-              {t("walletSpotDeclined")}
-            </Text>
-          </View>
-        ) : null}
-
-        {ticket.acceptedSpots.map((spot) => (
-          <Section
-            key={spot.responseId}
-            title={t("walletConfirmSpotTitle")}
-            footer={
-              spot.expiresAt
-                ? t("walletConfirmSpotDeadline", {
-                    date: formatDeviceClock(spot.expiresAt, language),
-                  })
-                : undefined
-            }
-          >
-            <View style={{ gap: 12, padding: 16 }}>
-              <View style={{ gap: 4 }}>
-                <Text
-                  selectable
-                  style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
-                >
-                  {spot.applicationName}
-                </Text>
-                <Text
-                  selectable
-                  style={{
-                    color: colors.secondaryLabel,
-                    fontSize: type.compact.fontSize,
-                    lineHeight: 20,
-                  }}
-                >
-                  {t("walletConfirmSpotDescription")}
-                </Text>
-              </View>
-              {isSpotExpired(spot.expiresAt) ? (
-                <View
-                  accessibilityLiveRegion="polite"
-                  style={{
-                    backgroundColor: colors.warningSurface,
-                    borderCurve: "continuous",
-                    borderRadius: radius.chip,
-                    padding: 12,
-                  }}
-                >
-                  <Text
-                    selectable
-                    style={{
-                      color: colors.onWarningSurface,
-                      fontSize: type.compact.fontSize,
-                      lineHeight: 20,
-                    }}
-                  >
-                    {t("walletSpotExpired")}
-                  </Text>
-                </View>
-              ) : (
-                <ActionButton
-                  label={t("walletConfirmSpotAction")}
-                  icon="checkmark.circle.fill"
-                  haptic={false}
-                  busy={busyAction === `spot:${spot.responseId}`}
-                  onPress={() =>
-                    void runAction(() => confirmSpot(spot.responseId), `spot:${spot.responseId}`)
-                  }
-                />
-              )}
-              <ActionButton
-                label={t("walletDeclineSpotAction")}
-                icon="xmark.circle"
-                destructive
-                busy={busyAction === `decline:${spot.responseId}`}
-                onPress={() => confirmDeclineSpot(spot.responseId)}
-              />
-            </View>
-          </Section>
-        ))}
-
-        <View
-          style={{
-            alignSelf: "center",
-            width: "100%",
-            flexDirection: wide ? "row" : "column",
-            gap: 24,
-            alignItems: wide ? "flex-start" : "stretch",
-          }}
-        >
-          <View style={{ flex: wide ? 1 : undefined, gap: 20 }}>
-            <View
-              style={{
-                alignSelf: wide ? "center" : "stretch",
-                width: wide ? 320 : undefined,
-                maxWidth: "100%",
-              }}
-            >
-              <SegmentedControl
-                label={t("tabWallet")}
-                values={[t("ticketLabel"), t("badgeLabel")]}
-                selectedIndex={selectedIndex}
-                onChange={goToPurpose}
-              />
-            </View>
-
-            <GestureDetector gesture={walletSwipeGesture}>
-              {/* GestureDetector needs one child that forwards a native ref, which `EmptyState` doesn't;
-                  `minHeight` keeps the swipe area the same size in both branches. */}
-              <View style={{ justifyContent: "center", minHeight: WALLET_CARD_MIN_HEIGHT }}>
-                {/* Keyed on the index so switching sides remounts and runs `entering`/`exiting`. */}
-                <LayoutAnimationConfig skipEntering>
-                  <Animated.View
-                    key={selectedIndex}
-                    // Each card has a fixed side, ticket left and badge right, so
-                    // its slide follows from its own index. A direction kept in
-                    // state would reach the outgoing card one render late, sending
-                    // it out on the side the new one comes in from.
-                    entering={slideIn(selectedIndex === 1 ? "right" : "left")}
-                    exiting={slideOut(selectedIndex === 0 ? "left" : "right")}
-                  >
-                    {value ? (
-                      <View
-                        style={{
-                          alignItems: "center",
-                          backgroundColor: colors.surface,
-                          borderCurve: "continuous",
-                          borderRadius: radius.container,
-                          gap: 16,
-                          padding: 18,
-                        }}
-                      >
-                        <View style={{ alignItems: "center", gap: 5 }}>
-                          <SymbolView
-                            name={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
-                            tintColor={colors.accent}
-                            size={28}
-                            accessible={false}
-                          />
-                          <Text
-                            selectable
-                            dynamicTypeRamp="title2"
-                            style={{
-                              color: colors.label,
-                              fontSize: type.title2.fontSize,
-                              fontWeight: "700",
-                            }}
-                          >
-                            {label}
-                          </Text>
-                          <Text
-                            selectable
-                            style={{
-                              color: colors.secondaryLabel,
-                              fontSize: type.compact.fontSize,
-                              textAlign: "center",
-                            }}
-                          >
-                            {t("walletScanHint")}
-                          </Text>
-                        </View>
-                        <View
-                          accessibilityLabel={t("walletQrCode", { label })}
-                          accessibilityRole="image"
-                          accessible
-                          style={{
-                            backgroundColor: colors.qrBackground,
-                            borderCurve: "continuous",
-                            borderRadius: radius.container,
-                            maxWidth: "100%",
-                            padding: 16,
-                          }}
-                        >
-                          <RevealQr key={value} value={value} size={196} />
-                        </View>
-                        {purpose === "badge" ? (
-                          <Text
-                            selectable
-                            style={{
-                              color: colors.secondaryLabel,
-                              fontFamily: "SpaceMono",
-                              fontSize: type.footnote.fontSize,
-                            }}
-                          >
-                            {ticket.badgeId}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : (
-                      <EmptyState
-                        icon="key.card"
-                        title={
-                          purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")
-                        }
-                        description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
-                      />
-                    )}
-                  </Animated.View>
-                </LayoutAnimationConfig>
-              </View>
-            </GestureDetector>
-          </View>
-          <View style={{ flex: wide ? 1 : undefined, gap: 20, paddingTop: wide ? 52 : 0 }}>
-            {value && me ? (
-              <Section title={t("walletHolder")}>
-                <InfoRow
-                  icon="person"
-                  label={t("walletHolderName")}
-                  value={[me.name, me.surname].filter(Boolean).join(" ") || me.email}
-                />
-                <Separator />
-                <InfoRow
-                  icon="checkmark.seal"
-                  label={t("walletHolderRole")}
-                  value={roleLabel(me.visibleRoleName, t)}
-                />
-              </Section>
-            ) : null}
-
-            {value &&
-            (showAppleWalletButton || showAppleWalletFileHandoff || Platform.OS === "android") ? (
-              <Section title={t("walletAddPass")} footer={t("walletAddPassHint")}>
-                {showAppleWalletButton ? (
-                  <View style={{ padding: 16 }}>
-                    {/*
-                Apple's Add to Apple Wallet guidelines require apps to use
-                the system PKAddPassButton control rather than custom badge
-                artwork or a styled button; the system picks one- or
-                two-line text layout based on the width available.
-              */}
-                    <RNWalletView
-                      buttonStyle={ButtonStyle.BLACK}
-                      onPress={() => {
-                        if (!actionBusy)
-                          void runAction(() => addToAppleWallet(purpose), `wallet:${purpose}`);
-                      }}
-                      style={{ height: 44, opacity: actionBusy ? 0.5 : 1, width: "100%" }}
-                    />
-                  </View>
-                ) : null}
-                {showAppleWalletButton ? <Separator /> : null}
-                {showAppleWalletFileHandoff ? (
-                  <View style={{ padding: 16 }}>
-                    <ActionButton
-                      label={t("addToAppleWallet")}
-                      icon="arrow.down.circle"
-                      busy={busyAction === `wallet:${purpose}`}
-                      onPress={() =>
-                        void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`)
-                      }
-                    />
-                  </View>
-                ) : null}
-                {Platform.OS === "android" ? (
-                  <View style={{ alignItems: "center", padding: 16 }}>
-                    {/*
-                Google's Add to Google Wallet brand guidelines require the
-                official button asset (bundled natively by this library) —
-                no custom button, recoloring, or free-scaling.
-              */}
-                    <RNWalletView
-                      buttonType={ButtonType.PRIMARY}
-                      onPress={() => {
-                        if (!actionBusy)
-                          void runAction(() => addToGoogleWallet(purpose), `wallet:${purpose}`);
-                      }}
-                      style={{ opacity: actionBusy ? 0.5 : 1 }}
-                    />
-                  </View>
-                ) : null}
-                {Platform.OS === "android" ? <Separator /> : null}
-                {Platform.OS === "android" ? (
-                  <View style={{ padding: 16 }}>
-                    <ActionButton
-                      label={t("walletDownloadPkpass")}
-                      icon="arrow.down.circle"
-                      busy={busyAction === `wallet:${purpose}`}
-                      onPress={() =>
-                        void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`)
-                      }
-                    />
-                    <Text
-                      selectable
-                      style={{
-                        color: colors.secondaryLabel,
-                        fontSize: type.footnote.fontSize,
-                        paddingTop: 4,
-                      }}
-                    >
-                      {t("walletDownloadPkpassHint")}
-                    </Text>
-                  </View>
-                ) : null}
-              </Section>
-            ) : null}
-          </View>
-        </View>
-      </ScrollView>
-    </GestureDetector>
+          ) : null}
+        </>
+      }
+    />
   );
-}
-
-function roleLabel(
-  role: NonNullable<ReturnType<typeof useMeContext>["me"]>["visibleRoleName"],
-  t: ReturnType<typeof useLocale>["t"],
-) {
-  return role ?? t("roleUnassigned");
-}
-
-function isSpotExpired(expiresAt: string | null): boolean {
-  if (!expiresAt) return false;
-  const timestamp = new Date(expiresAt).getTime();
-  return Number.isFinite(timestamp) && timestamp <= Date.now();
 }

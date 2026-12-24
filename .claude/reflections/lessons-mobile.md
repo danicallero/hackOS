@@ -692,3 +692,35 @@ to size or layout also needs an explicit check of each style value.
 ### Exceptions
 A single-line chrome label inside a fixed-size control (listed in
 `scripts/check-font-shrink.mjs`), never one that sits in a row.
+
+## [R59] A redesign deletes the screen it replaces, and captures follow a person's path
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-24
+
+### Trigger
+Redesigning a screen, or taking screenshots of one for a PR.
+
+### Mistake
+The wallet moved to a dark overlay opened from Account, but the old page stayed
+as a route "for deep links" that nothing linked to, and as a second layout inside
+the new one. Weeks later its screenshots went into a PR, because the capture
+opened the route by URL instead of pressing the Ticket button.
+
+### Lesson
+A route kept "just in case" is an old design still in the app. A URL opens
+screens no person can reach, so a capture taken that way proves nothing about
+what people see.
+
+### Action
+Remove the old route, layout, copy, tests and docs in the same change as the
+redesign. For screenshots, sign in and press what a person presses.
+
+### Validation
+`apps/mobile/test/routes-have-an-entry.test.ts` fails when no code opens a
+route. Its exception list only shrinks.
+
+### Exceptions
+Routes the system opens from outside (`+native-intent`, `+not-found`).
