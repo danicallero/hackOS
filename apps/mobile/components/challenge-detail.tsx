@@ -23,7 +23,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
-import { SideBleed } from "@/components/side-bleed";
+import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -33,7 +33,6 @@ import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -167,7 +166,7 @@ export function ChallengeDetailScreen() {
   const navigation = useNavigation();
   const { challenge, error, load } = useChallenge(id);
   const insets = useSafeAreaInsets();
-  const side = useSideInsets();
+  const bleed = useScrollBleed();
   const [scrolled, setScrolled] = useState(false);
   const {
     progress: titleProgress,
@@ -228,10 +227,10 @@ export function ChallengeDetailScreen() {
               flexGrow: 1,
               gap: 24,
               paddingBottom: Math.max(40, insets.bottom + 24),
-              paddingLeft: side.left,
-              paddingRight: side.right,
+              ...bleed.content,
               paddingTop: insets.top + 56,
             }}
+            style={bleed.scroll}
           >
             <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
             <View style={{ gap: space.md, ...readable.content }}>
@@ -308,7 +307,7 @@ export function ChallengeDetailScreen() {
                 ) : null}
               </View>
             </View>
-            <View style={{ gap: 24, ...readable.content }}>
+            <View testID="challenge-page" style={{ gap: 24, ...readable.content }}>
               {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
               <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
             </View>

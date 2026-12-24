@@ -25,7 +25,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
-| Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed` |
+| Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
@@ -155,10 +155,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Design for width, not for a device.** Layouts answer to the window the app has
   now (compact < 600 dp, medium < 840 dp, expanded from 840 dp), never to a
   manufacturer, model or fold posture. Bound reading content (720 dp on smaller
-  windows, 960 dp on expanded ones), not the entire tablet navigator. In large
-  landscape windows (at least 1100 × 800 dp), `AdaptiveFrame` gives navigation
-  the full display width and panes apply their own reading limits. Sheets keep
-  their content cap. Every screen paints `colors.background` (stacks get it from
+  windows, 960 dp on expanded ones), never the navigator: `AdaptiveFrame` gives it
+  the full window, panes apply their own reading limits and backdrops reach the
+  display's edges ([how](./mobile/adaptive.md#full-bleed-backdrops-and-sheets)).
+  Sheets keep their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
   navigation canvas. Top-level titles share one bar row beside a side column
   (`useBarTitleOptions`). A capped form column in an expanded window starts at

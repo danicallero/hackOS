@@ -139,7 +139,7 @@ export default function RootLayout() {
 function StacklessScreen({ children }: { children: ReactNode }) {
   const sideInsets = useSideInsets();
   return (
-    <AdaptiveFrame fill padSides={false}>
+    <AdaptiveFrame padSides={false}>
       <View
         style={{
           backgroundColor: colors.background,
@@ -204,7 +204,7 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame fill={!authenticated} padSides={false}>
+      <AdaptiveFrame padSides={false}>
         <AppBackGesture>
           <RootLayoutNav
             authenticated={authenticated}

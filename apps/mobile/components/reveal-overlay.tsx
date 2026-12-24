@@ -43,6 +43,9 @@ import { space } from "@/theme/tokens";
 
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
+const stageGlow = (centreX: number) =>
+  `radial-gradient(circle at ${centreX}px 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`;
+
 export type RevealController = ReturnType<typeof useReveal>;
 export type AccountWalletController = RevealController;
 
@@ -267,6 +270,19 @@ export function RevealOverlay({
                 contentStyle,
               ]}
             >
+              {dark ? (
+                <View
+                  testID={`${testID}-stage`}
+                  style={[
+                    fill,
+                    {
+                      experimental_backgroundImage: stageGlow(
+                        (screen.width + insets.left - insets.right) / 2,
+                      ),
+                    },
+                  ]}
+                />
+              ) : null}
               <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />

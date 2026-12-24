@@ -1,5 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Pressable as MockPressable, Text as MockText, View as MockView, Text } from "react-native";
+import {
+  Dimensions,
+  Pressable as MockPressable,
+  Text as MockText,
+  View as MockView,
+  Text,
+} from "react-native";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 type MockItem = {
@@ -229,4 +236,21 @@ describe("help desk bar destinations (H63)", () => {
     expect(screen.getByLabelText("More")).toBeTruthy();
     expect(screen.queryByLabelText("Support team")).toBeNull();
   });
+});
+
+it.each([
+  "live",
+  "resolved",
+  "cancelled",
+] as const)("runs the %s request's hero under the Duo's side column (H55, #1894)", async (tone) => {
+  const page = { left: 0, right: 84 };
+  await renderMobile(
+    <HelpPage title="helpRequestTitle" tinted hero={{ tone }}>
+      <Text testID="request">request</Text>
+    </HelpPage>,
+    { insets: page },
+  );
+  const { width } = Dimensions.get("window");
+  expect(paintedSpan("help-hero", width, page)).toEqual({ left: 0, right: width });
+  expect(paintedSpan("request", width, page).right).toBeLessThanOrEqual(width - page.right);
 });

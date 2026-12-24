@@ -85,6 +85,7 @@ export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
   return (
     <>
       <View
+        testID="help-hero"
         pointerEvents="none"
         style={{
           left: 0,

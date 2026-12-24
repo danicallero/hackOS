@@ -38,3 +38,16 @@ export function SideBleed({
     </View>
   );
 }
+
+/**
+ * H55: a scroll view clips what it draws, so on a page padded for the side column it takes the
+ * column too and its content keeps the padding: a hero drawn in it then reaches the display's edge.
+ */
+export function useScrollBleed(edge: "both" | "right" = "both") {
+  const side = useSideInsets();
+  const left = edge === "right" ? 0 : side.left;
+  return {
+    content: { paddingLeft: left, paddingRight: side.right },
+    scroll: { marginLeft: -left, marginRight: -side.right },
+  };
+}
