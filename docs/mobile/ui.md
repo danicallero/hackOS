@@ -86,11 +86,11 @@ Announcement management, the helpers directory and the helper inbox load 50 rows
 
 ## Filters
 
-Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
+Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; as a `control` of `HeaderActions` it keeps that surface unless `sharesSurface`, while Queue Operations uses `embedded` on glass to let its native header item own the background.
 
 Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
-44-point circular trigger keeps the same horizontal-lines symbol, tinted blue
+44-point circular trigger (`MIN_TARGET`, as every round header button; 48 when `embedded` in a bar item, or UIKit leaves it out) keeps the same horizontal-lines symbol, tinted blue
 when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
 uses an anchored scrollable panel that stays open between choices. Schedule kind
 and audience groups retain their AND semantics and permission gates. Within each
@@ -135,11 +135,19 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 - A card that opens from a button (`useReveal`) reads it on opening and again on closing, and forgets it when the window changes size.
 - A menu that hangs from a trigger (`useMenuPopover`) closes when the window changes size.
 
+## Header buttons
+
+`HeaderActions` (`components/header-actions.tsx`) writes the buttons of a native header once, as data: `left` and `right` lists of buttons, menus, a screen's own `control` and `"gap"`. Where the system draws Liquid Glass they are native toolbar items; elsewhere each is a glass circle in the bar. A button may be `prominent`, `selected`, `disabled`, carry a `badge`, stand in its own circle (`separate`) and give its `anchor` to a hint or a card that opens from it. A side left out keeps the navigator's own back button. The X that closes a sheet is always on the left.
+
+`ListScreenHeader` (`components/list-screen-header.tsx`) is the header of a list screen (Contacts, My projects, Gallery, Stands): title, actions and search. On glass it is the system's bar, with a fixed leading title on a tab's root and a large title on a pushed page (`back`). Android and iOS 18 draw `LegacyScreenHeader`, so every list looks the same there. Schedule and the People finder, which also live in panes, draw the same parts themselves.
+
+`pnpm lint` rejects `<Stack.Toolbar` anywhere else, except in the scanners, whose bar carries the state of the sync queue.
+
 ## Android parity with iOS chrome
 
-Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `GlassIconButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
+Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `HeaderActions` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-Android draws its own headers instead of the native bar on Gallery, My Projects and the People finder (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People). The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view". iOS keeps its native headers.
+Android draws its own headers instead of the native bar on Gallery, My Projects and the People finder (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Lists use `ListScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People). The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view".
 
 `SheetModal` (`components/app-sheet.tsx`) draws the card below the
 status bar even when opened from another sheet, moves above the keyboard and closes when its

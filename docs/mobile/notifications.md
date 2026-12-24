@@ -21,8 +21,7 @@ mark read/unread (`POST /api/me/notifications/:id/unread`). Under "unread only",
 a row that was opened or marked stays until the filter changes (H50). The sheet header
 has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
 soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
-to the gear on the right (`Stack.Toolbar` on Liquid Glass,
-`headerLeft`/`headerRight` elsewhere). Settings are not in the sheet: the
+to the gear on the right (`HeaderActions`). Settings are not in the sheet: the
 gear dismisses it and opens `others/account?highlight=notifications&highlightAt=<nonce>` (fresh per tap, so every tap replays from the top), which
 Account consumes once (shows the page at its true top — the resting offset
 under the large-title inset, so the avatar starts expanded — then after the
