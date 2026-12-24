@@ -8,12 +8,12 @@ import {
   type NativeSyntheticEvent,
   PanResponder,
   Platform,
-  Pressable,
   useWindowDimensions,
   View,
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorToastHost } from "@/components/error-toast-host";
+import { TapSurface } from "@/components/pressable-feedback";
 import { colors, radius, space } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
@@ -87,7 +87,7 @@ export function SheetModal({
       {...rest}
     >
       <KeyboardAvoidingView behavior="padding" style={{ backgroundColor: colors.scrim, flex: 1 }}>
-        <Pressable
+        <TapSurface
           accessible={false}
           onPress={onRequestClose}
           style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}

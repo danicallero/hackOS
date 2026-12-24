@@ -7,21 +7,21 @@ import {
 import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  Linking,
-  Pressable,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Linking, ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { InkTextInput } from "@/components/ink-text-input";
-import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
+import {
+  ActionButton,
+  EmptyState,
+  InfoRow,
+  Section,
+  Separator,
+  StatusPill,
+} from "@/components/native-ui";
 import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -31,9 +31,11 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { showFailure } from "@/lib/show-failure";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
@@ -148,7 +150,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
 /** H21 */
-function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled = true) {
+function useMemberCandidateSearch(enabled = true) {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -172,12 +174,12 @@ function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled 
         setCandidates(result.users);
         setSearched(true);
       } catch (cause) {
-        setError(cause instanceof Error ? cause : new Error(t("teamDetailMemberSearchError")));
+        setError(cause instanceof Error ? cause : new Error(String(cause)));
       } finally {
         setLoading(false);
       }
     },
-    [query, t],
+    [query],
   );
 
   useEffect(() => {
@@ -229,8 +231,7 @@ export function TeamOperationsScreen() {
   const [tabLoading, setTabLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [loadState, setLoadState] = useState<TeamLoadState>("loading");
-  const memberSearch = useMemberCandidateSearch(t);
-  const [memberMutationError, setMemberMutationError] = useState<Error | null>(null);
+  const memberSearch = useMemberCandidateSearch();
   const [memberMutation, setMemberMutation] = useState<string | null>(null);
   const [showAddChallenge, setShowAddChallenge] = useState(false);
   const [availableChallenges, setAvailableChallenges] = useState<
@@ -276,10 +277,11 @@ export function TeamOperationsScreen() {
         setError(cause instanceof Error ? cause : new Error(String(cause)));
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(t("queueOpsNotifyError")));
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
       setLoadState((current) => (current === "ready" ? current : "error"));
     }
-  }, [entryId, roomId, t]);
+  }, [entryId, roomId]);
+  const refreshControl = usePullRefresh(load);
 
   useEffect(() => {
     void load();
@@ -292,7 +294,6 @@ export function TeamOperationsScreen() {
       if (!entry) return;
 
       setMemberMutation(`add:${userId}`);
-      setMemberMutationError(null);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/members`, {
           method: "POST",
@@ -306,9 +307,9 @@ export function TeamOperationsScreen() {
         memberSearch.setSearched(false);
         await load();
       } catch (cause) {
-        setMemberMutationError(
-          cause instanceof Error ? cause : new Error(t("teamDetailMemberUpdateError")),
-        );
+        showFailure(cause, apiErrorText(cause, t, t("teamDetailMemberUpdateError")), () => {
+          void addMember(userId);
+        });
       } finally {
         setMemberMutation(null);
       }
@@ -320,16 +321,15 @@ export function TeamOperationsScreen() {
     async (member: TeamMember) => {
       if (!entry || member.userId === null) return;
       setMemberMutation(member.email);
-      setMemberMutationError(null);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/members/${member.userId}`, {
           method: "DELETE",
         });
         await load();
       } catch (cause) {
-        setMemberMutationError(
-          cause instanceof Error ? cause : new Error(t("teamDetailMemberUpdateError")),
-        );
+        showFailure(cause, apiErrorText(cause, t, t("teamDetailMemberUpdateError")), () => {
+          void deleteMember(member);
+        });
       } finally {
         setMemberMutation(null);
       }
@@ -414,7 +414,6 @@ export function TeamOperationsScreen() {
   const enrollChallenge = useCallback(
     async (challengeId: number) => {
       if (!entry || enrolling !== null) return;
-      setChallengeError(null);
       setEnrolling(challengeId);
       try {
         await apiFetch(`/api/repos/${entry.repo_id}/challenges`, {
@@ -427,12 +426,14 @@ export function TeamOperationsScreen() {
         await load();
         closeAddChallenge();
       } catch (cause) {
-        setChallengeError(cause instanceof Error ? cause : new Error(String(cause)));
+        showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
+          void enrollChallenge(challengeId);
+        });
       } finally {
         setEnrolling(null);
       }
     },
-    [entry, load, closeAddChallenge, enrolling],
+    [entry, load, closeAddChallenge, enrolling, t],
   );
 
   const removeFromQueue = useCallback(
@@ -455,7 +456,7 @@ export function TeamOperationsScreen() {
                 });
                 await load();
               } catch (cause) {
-                setError(cause instanceof Error ? cause : new Error(String(cause)));
+                showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")));
               } finally {
                 setRemoving(null);
               }
@@ -530,6 +531,7 @@ export function TeamOperationsScreen() {
     <>
       <EntryBackToolbar fallback="/(tabs)/others" />
       <ScrollView
+        refreshControl={refreshControl}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ ...listColumn, gap: 22, paddingBottom: 40, paddingTop: 16 }}
         style={{ backgroundColor: colors.background }}
@@ -629,7 +631,7 @@ export function TeamOperationsScreen() {
                     paddingHorizontal: 8,
                   }}
                 >
-                  <Pressable
+                  <PressableFeedback
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     accessibilityRole="button"
                     onPress={() => void memberSearch.search()}
@@ -638,7 +640,7 @@ export function TeamOperationsScreen() {
                     hitSlop={{ top: 15, bottom: 14, left: 29, right: 0 }}
                   >
                     <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
-                  </Pressable>
+                  </PressableFeedback>
                   <InkTextInput
                     accessibilityLabel={t("teamDetailMemberSearch")}
                     editable={memberMutation === null && !memberSearch.loading}
@@ -662,7 +664,8 @@ export function TeamOperationsScreen() {
                     }}
                   />
                   {memberSearch.query.length > 0 ? (
-                    <Pressable
+                    <PressableFeedback
+                      accessibilityRole="button"
                       accessibilityLabel={t("cancel")}
                       onPress={() => {
                         memberSearch.setQuery("");
@@ -679,19 +682,13 @@ export function TeamOperationsScreen() {
                         size={16}
                         accessible={false}
                       />
-                    </Pressable>
+                    </PressableFeedback>
                   ) : null}
                 </View>
                 {memberSearch.error ? (
                   <RequestFeedback
                     error={memberSearch.error}
-                    message={memberSearch.error.message}
-                  />
-                ) : null}
-                {memberMutationError ? (
-                  <RequestFeedback
-                    error={memberMutationError}
-                    message={memberMutationError.message}
+                    message={t("teamDetailMemberSearchError")}
                   />
                 ) : null}
                 {memberSearch.candidates.map((candidate) => (
@@ -713,26 +710,16 @@ export function TeamOperationsScreen() {
                           memberMutation === `add:${candidate.id}` ? (
                             <AppActivityIndicator size="small" color={colors.accent} />
                           ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
                               accessibilityLabel={t("teamDetailAddCandidate", {
                                 name: memberCandidateName(candidate),
                               })}
                               disabled={memberMutation !== null}
                               onPress={() => void addMember(candidate.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.interactiveText }}>
-                                {t("add")}
-                              </Text>
-                            </PressableFeedback>
+                              style={{ paddingHorizontal: 0 }}
+                            />
                           )
                         }
                       >
@@ -872,24 +859,14 @@ export function TeamOperationsScreen() {
                           enrolling === ch.id ? (
                             <AppActivityIndicator size="small" color={colors.accent} />
                           ) : (
-                            <PressableFeedback
-                              feedback="opacity"
-                              accessibilityRole="button"
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
                               accessibilityLabel={t("teamDetailAddQueue")}
                               disabled={enrolling !== null}
                               onPress={() => void enrollChallenge(ch.id)}
-                              hitSlop={8}
-                              style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ ...type.body, color: colors.interactiveText }}>
-                                {t("add")}
-                              </Text>
-                            </PressableFeedback>
+                              style={{ paddingHorizontal: 0 }}
+                            />
                           )
                         }
                       >
@@ -1252,36 +1229,13 @@ function QueueDetailView({
         {canEdit ? (
           <>
             <Separator inset={16} />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("teamDetailRemoveFromQueue")}
-              disabled={removing === queue.id}
+            <ActionButton
+              destructive
+              icon="trash"
+              label={t("teamDetailRemoveFromQueue")}
+              busy={removing === queue.id}
               onPress={() => onRemove(queue)}
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 8,
-                justifyContent: "center",
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              {removing === queue.id ? (
-                <AppActivityIndicator size="small" color={colors.destructiveText} />
-              ) : (
-                <SymbolView
-                  name="trash"
-                  tintColor={colors.destructiveText}
-                  size={16}
-                  accessible={false}
-                />
-              )}
-              <Text style={{ ...type.subhead, color: colors.destructiveText, fontWeight: "600" }}>
-                {t("teamDetailRemoveFromQueue")}
-              </Text>
-            </PressableFeedback>
+            />
           </>
         ) : null}
       </Section>

@@ -107,7 +107,7 @@ export function FormModalShell({
           action={{
             icon: "checkmark",
             label: t("save"),
-            tintColor: colors.accent,
+            prominent: true,
             busy: pending,
             disabled: saveDisabled || Boolean(placeholder),
             onPress: onSave,

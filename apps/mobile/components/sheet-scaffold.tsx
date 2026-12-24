@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { type ColorValue, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal, useSheetScroll } from "@/components/app-sheet";
@@ -23,7 +23,8 @@ export const SHEET_BAR_HEIGHT = BAR_TOP + CONTROL_SIZE + space.md;
 export interface SheetAction {
   icon: SymbolViewProps["name"];
   label: string;
-  tintColor?: ColorValue;
+  /** The confirm of the sheet. */
+  prominent?: boolean;
   busy?: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -54,7 +55,7 @@ export function SheetBar({
   // Over Liquid Glass the tint is translucent, so the band blurs what scrolls under it instead.
   const tint = isRealLiquidGlassAvailable() ? undefined : ink.sheetTint;
   const trailing = done
-    ? { icon: "checkmark" as const, label: t("close"), onPress: onClose }
+    ? { icon: "checkmark" as const, label: t("close"), prominent: true, onPress: onClose }
     : action;
   return (
     <>
@@ -91,8 +92,6 @@ export function SheetBar({
           top={BAR_TOP}
           side="left"
           icon="xmark"
-          colorScheme={ink.scheme}
-          tintColor={ink.label}
           accessibilityLabel={t(closes)}
           disabled={closeDisabled}
           onPress={onClose}
@@ -103,8 +102,7 @@ export function SheetBar({
           top={BAR_TOP}
           side="right"
           icon={trailing.icon}
-          colorScheme={ink.scheme}
-          tintColor={trailing.tintColor ?? ink.label}
+          prominent={trailing.prominent}
           accessibilityLabel={trailing.label}
           accessibilityState={{ busy: trailing.busy ?? false }}
           disabled={trailing.disabled || trailing.busy}

@@ -16,8 +16,6 @@ export interface PanePeopleStackProps {
   children: ReactNode;
 }
 
-export const NATIVE_PANE_STACK = false;
-
 /** H22-H26, H55: the pane under the finder stays mounted. */
 export function PanePeopleStack({
   backLabel,

@@ -40,6 +40,7 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: () => undefined }),
+  useRoute: () => ({ key: "detail" }),
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
@@ -97,10 +98,11 @@ jest.mock("@/components/profile-rows", () => ({
   },
 }));
 jest.mock("@/components/glass-view", () => ({
-  GlassView: () => null,
+  GlassView: ({ children }: { children?: unknown }) => children ?? null,
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   EmptyState: () => null,
   FloatingGlassButton: () => null,
   Separator: () => null,

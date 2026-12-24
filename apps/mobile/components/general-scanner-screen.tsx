@@ -2,21 +2,20 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { BackHandler, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { safeBack } from "@/components/navigation";
-import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-stack";
-import { PanePlaceholder } from "@/components/pane-placeholder";
+import { PanePeopleStack } from "@/components/pane-people-stack";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
 import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { OfflineNotice } from "@/components/status-notice";
+import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { apiFetch } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -49,16 +48,12 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { screenTitleElement } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
-import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useBookCrease } from "@/theme/fold-region";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { resolveListPaneWidth } from "@/theme/pane-width";
 import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
 import { zIndex } from "@/theme/tokens";
-import { listDetailLayout } from "@/theme/window-size";
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -78,12 +73,9 @@ export function GeneralScannerScreen() {
   const [barHeight, setBarHeight] = useState(48);
   // The reader sits at the same place in the tree at every width, so a fold or rotation never
   // remounts it.
-  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  const crease = useBookCrease();
-  const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
-  const twoPane = paneLayout.enabled;
-  const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
-  const listPaneStyle = useAnimatedPaneWidth(listWidth);
+  const { fontScale } = useWindowDimensions();
+  const panes = useTwoPane();
+  const { enabled: twoPane, native: nativePane, listWidth } = panes;
   const detailBand = twoPaneBandHeight(fontScale);
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
@@ -105,9 +97,6 @@ export function GeneralScannerScreen() {
   const back = backAction(twoPane, peopleOpen, selection);
   // The finder covers the whole pane, the title line included, so the pane's title steps aside.
   const finderCovering = twoPane && peopleOpen;
-  // iOS two-pane: the scanner pane is its own native stack (title, role filter and sync status in
-  // ITS bar, the finder pushed over it), so the route's header and toolbars step aside.
-  const nativePane = NATIVE_PANE_STACK && twoPane;
   useFocusEffect(
     useCallback(() => {
       if (back === "system") return undefined;
@@ -154,7 +143,7 @@ export function GeneralScannerScreen() {
   const loadPeople = useCallback(() => {
     void listScannerPeople()
       .then(setPeople)
-      .catch((cause) => setError(errorText(cause, t, t("requestError"))));
+      .catch((cause) => setError(apiErrorText(cause, t, t("requestError"))));
   }, [t]);
 
   useEffect(() => loadPeople(), [loadPeople]);
@@ -342,90 +331,72 @@ export function GeneralScannerScreen() {
           </View>
         </View>
       )}
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Animated.View
-          style={[
-            {
-              flex: twoPane ? 0 : 1,
-              // The finder slides in from this pane's right edge and must not spill over the detail.
-              overflow: "hidden",
-            },
-            twoPane ? listPaneStyle : null,
+      <TwoPane
+        layout={panes}
+        // The finder slides in from the list pane's right edge.
+        clipList
+        placeholder={{
+          art: "scan",
+          body: t("panePlaceholderScanBody"),
+          icon: "qrcode.viewfinder",
+          title: t("panePlaceholderScanTitle"),
+        }}
+        detail={
+          selection ? (
+            <PersonOperationsScreen
+              key={selectionKey(selection)}
+              embedded
+              focusLogId={selection.focusLogId}
+              focusSource={selection.focusSource}
+              topInset={detailBand}
+              userId={selection.userId}
+            />
+          ) : null
+        }
+      >
+        <PanePeopleStack
+          backLabel={t("tabScan")}
+          enabled={twoPane}
+          onClose={() => setPeopleOpen(false)}
+          onSelect={selectFromFinder}
+          open={peopleOpen}
+          rootHeaderRight={[
+            roleFilter.barItem,
+            queueStatusBarItem({
+              health: queueHealth,
+              label: queueHealth.needsAttention
+                ? t("scannerStateAttention")
+                : t("scannerStateReady"),
+              onPress: () => router.push("/scan/sync-queue"),
+              showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
+            }),
           ]}
+          rootTitle={t("tabScan")}
         >
-          <PanePeopleStack
-            backLabel={t("tabScan")}
-            enabled={twoPane}
-            onClose={() => setPeopleOpen(false)}
-            onSelect={selectFromFinder}
-            open={peopleOpen}
-            rootHeaderRight={[
-              roleFilter.barItem,
-              queueStatusBarItem({
-                health: queueHealth,
-                label: queueHealth.needsAttention
-                  ? t("scannerStateAttention")
-                  : t("scannerStateReady"),
-                onPress: () => router.push("/scan/sync-queue"),
-                showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
-              }),
-            ]}
-            rootTitle={t("tabScan")}
-          >
-            <View style={{ flex: 1 }}>
-              <QrCamera
-                surfaceTopInset={nativePane ? 0 : insets.top + barHeight + 8}
-                surfaceHeader={(layout) => (
-                  <>
-                    {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
-                    <ScannerGroupStatistics stats={stats} layout={layout.stats} />
-                  </>
-                )}
-                surfaceError={error}
-                onDismissSurfaceError={() => setError(null)}
-                onOpenPeople={() =>
-                  peopleDestination(twoPane) === "overlay"
-                    ? setPeopleOpen(true)
-                    : router.push("/scan/people")
-                }
-                nfcFirst
-                hint={null}
-                onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
-                onValue={(value) => void resolve(value)}
-              />
-            </View>
-          </PanePeopleStack>
-        </Animated.View>
-        {twoPane ? (
-          <View
-            style={{
-              borderLeftColor: colors.separator,
-              borderLeftWidth: StyleSheet.hairlineWidth,
-              flex: 1,
-              // The crease stays page colour; the hairline and the detail start after it.
-              marginLeft: paneLayout.gutter,
-            }}
-          >
-            {selection ? (
-              <PersonOperationsScreen
-                key={selectionKey(selection)}
-                embedded
-                focusLogId={selection.focusLogId}
-                focusSource={selection.focusSource}
-                topInset={detailBand}
-                userId={selection.userId}
-              />
-            ) : (
-              <PanePlaceholder
-                body={t("panePlaceholderScanBody")}
-                icon="qrcode.viewfinder"
-                art="scan"
-                title={t("panePlaceholderScanTitle")}
-              />
-            )}
+          <View style={{ flex: 1 }}>
+            <QrCamera
+              surfaceTopInset={nativePane ? 0 : insets.top + barHeight + 8}
+              surfaceHeader={(layout) => (
+                <>
+                  {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
+                  <ScannerGroupStatistics stats={stats} layout={layout.stats} />
+                </>
+              )}
+              surfaceError={error}
+              onDismissSurfaceError={() => setError(null)}
+              onOpenPeople={() =>
+                peopleDestination(twoPane) === "overlay"
+                  ? setPeopleOpen(true)
+                  : router.push("/scan/people")
+              }
+              nfcFirst
+              hint={null}
+              onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
+              onValue={(value) => void resolve(value)}
+            />
           </View>
-        ) : null}
-      </View>
+        </PanePeopleStack>
+      </TwoPane>
     </View>
   );
 }

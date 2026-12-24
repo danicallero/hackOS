@@ -8,7 +8,9 @@ import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
+import { showError } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
 import {
   type AvailabilityInterval,
@@ -22,6 +24,7 @@ import {
   validAvailability,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import { colors } from "@/theme";
 import { AppText } from "../app-text";
 import { AvailabilityTimeline } from "./availability-timeline";
@@ -86,7 +89,6 @@ export function HelperProfileSection({
   ): Promise<boolean> {
     const previous = latest.current.profile;
     const ticket = ++sequence.current;
-    setError(null);
     if (previous) setProfile({ ...previous, ...optimistic });
     try {
       const saved = await request();
@@ -94,7 +96,9 @@ export function HelperProfileSection({
       return true;
     } catch (cause) {
       if (ticket === sequence.current && previous) setProfile(previous);
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => {
+        void save(optimistic, request);
+      });
       return false;
     }
   }
@@ -191,7 +195,6 @@ export function HelperProfileSection({
   const days = planDays(window, intervals, language);
 
   function openNew(day: PlanDay, minute: number | null) {
-    setError(null);
     // The day's plus continues after what is already stated, else starts at the usual hour.
     const last = day.ranges[day.ranges.length - 1];
     const interval =
@@ -217,7 +220,6 @@ export function HelperProfileSection({
   function openExisting(index: number) {
     const interval = intervals[index];
     if (!interval) return;
-    setError(null);
     setDraft({
       label: dayLabel(interval.startsAt, language),
       index,
@@ -227,12 +229,12 @@ export function HelperProfileSection({
   }
   function commit(next: AvailabilityInterval[]) {
     if (!validAvailability(next)) {
-      setError(new Error(t("helpInvalidInterval")));
+      showError(t("helpInvalidInterval"));
       return;
     }
     // Nobody is available before the hacking time (H62).
     if (window && next.some((item) => Date.parse(item.startsAt) < Date.parse(window.startsAt))) {
-      setError(new Error(t("helpBeforeHacking")));
+      showError(t("helpBeforeHacking"));
       return;
     }
     setBusy(true);
@@ -314,7 +316,7 @@ export function HelperProfileSection({
           onEdit={openExisting}
         />
       </Section>
-      {error && !draft ? <RequestFeedback error={error} message={error.message} /> : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       <ModalSheet
         visible={draft !== null}
         title={draft?.label ?? ""}
@@ -324,33 +326,30 @@ export function HelperProfileSection({
         action={{
           icon: "checkmark",
           label: t("save"),
-          tintColor: colors.accent,
+          prominent: true,
           busy,
           onPress: commitDraft,
         }}
       >
         {draft ? (
-          <>
-            <Section>
-              <RangeRow
-                range={draft}
-                onChange={(patch) => setDraft({ ...draft, ...patch })}
-                endsNextDay={endsNextDay}
-              />
-              {draft.index !== null ? (
-                <>
-                  <Separator inset={16} />
-                  <NavRow
-                    destructive
-                    title={t("helpRemoveInterval")}
-                    disabled={busy}
-                    onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
-                  />
-                </>
-              ) : null}
-            </Section>
-            {error ? <RequestFeedback error={error} message={error.message} /> : null}
-          </>
+          <Section>
+            <RangeRow
+              range={draft}
+              onChange={(patch) => setDraft({ ...draft, ...patch })}
+              endsNextDay={endsNextDay}
+            />
+            {draft.index !== null ? (
+              <>
+                <Separator inset={16} />
+                <NavRow
+                  destructive
+                  title={t("helpRemoveInterval")}
+                  disabled={busy}
+                  onPress={() => commit(intervals.filter((_, index) => index !== draft.index))}
+                />
+              </>
+            ) : null}
+          </Section>
         ) : null}
       </ModalSheet>
     </>

@@ -12,20 +12,14 @@ import {
 import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import {
-  AuthButton,
-  AuthField,
-  AuthFieldGroup,
-  AuthLink,
-  useRejectionShake,
-} from "@/components/auth-ui";
+import { usePullRefresh } from "@/components/app-refresh-control";
+import { AuthField, AuthFieldGroup, AuthLink, useRejectionShake } from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { InkTextInput } from "@/components/ink-text-input";
-import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -35,6 +29,7 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -146,6 +141,7 @@ export default function DeleteAccountScreen() {
   useEffect(() => {
     void loadRemovalEligibility();
   }, [loadRemovalEligibility]);
+  const refreshControl = usePullRefresh(loadRemovalEligibility, colors.onBackdropSecondary);
 
   // No connection when this screen first loaded — keep checking instead of
   // leaving the user stuck behind a manual Retry tap.
@@ -243,7 +239,7 @@ export default function DeleteAccountScreen() {
       setRemovalErrorKind("action");
       return;
     }
-    setRemovalError(cause instanceof Error ? cause : new Error(fallback));
+    setRemovalError(new Error(apiErrorText(cause, t, fallback)));
     setRemovalErrorKind("action");
   }
 
@@ -603,15 +599,10 @@ export default function DeleteAccountScreen() {
         error={toast}
         onDismissError={() => setToast(null)}
         keyboardVisible={keyboardVisible}
-        refreshControl={
-          <AppRefreshControl
-            refreshing={removalLoading && removalEligibility !== null}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void loadRemovalEligibility()}
-          />
-        }
+        refreshControl={refreshControl}
         footer={
-          <AuthButton
+          <ActionButton
+            variant="filled"
             destructive
             busy={requestingRemovalPin || deletingAccount}
             disabled={!removalEligibility || removalLoading || removalErrorKind === "load"}
@@ -646,7 +637,8 @@ export default function DeleteAccountScreen() {
       testID="account-deletion-verification"
       symbol={false}
       footer={
-        <AuthButton
+        <ActionButton
+          variant="filled"
           destructive
           busy={deletingAccount}
           disabled={deletingAccount || !canSubmitCredential}

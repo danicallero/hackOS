@@ -4,17 +4,11 @@ import Stack from "expo-router/stack";
 import { useCallback, useLayoutEffect, useState } from "react";
 import { View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  InfoRow,
-  LegacyGlassIconButton,
-  MenuRow,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
@@ -206,7 +200,6 @@ export function NotificationSettingsScreen() {
     }, [kindsActive, reloadKinds]),
   );
   const kindsOn = liveActivityKinds.kinds.filter((item) => item.enabled).length;
-  const [refreshing, setRefreshing] = useState(false);
   const capabilities = me?.capabilities ?? [];
   // Grouped by what they are about, so a long list reads in two short ones (H51).
   const groups: Array<{ title: string; categories: NotificationCategory[] }> = [
@@ -233,14 +226,10 @@ export function NotificationSettingsScreen() {
     return active > 0 ? t("alertsActiveCount", { count: String(active) }) : undefined;
   }
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([preferences.load(), reminders.reload(), liveActivityKinds.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([preferences.load(), reminders.reload(), liveActivityKinds.load()]),
+    colors.onBackdropSecondary,
+  );
 
   // H51: drawn as the onboarding's notifications step, on its deadline wash.
   return (
@@ -248,13 +237,7 @@ export function NotificationSettingsScreen() {
       wash="deadline"
       symbol="bell"
       title={t("alertsNotifications")}
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          tintColor={String(colors.onBackdropSecondary)}
-          onRefresh={() => void onRefresh()}
-        />
-      }
+      refreshControl={refreshControl}
     >
       {liveActivities.error ? (
         <RequestFeedback error={liveActivities.error} onRetry={liveActivities.retry} />
@@ -262,9 +245,6 @@ export function NotificationSettingsScreen() {
       <StaleDataBanner updatedAt={preferences.staleSince} />
       {preferences.prefs && preferences.error ? (
         <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
-      ) : null}
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
       ) : null}
       {!preferences.prefs ? (
         <RequestFeedback
@@ -354,29 +334,18 @@ export function NotificationCategoryScreen() {
   const preferences = useNotificationPreferences();
   const reminders = useScheduleReminders();
   const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
-  const [refreshing, setRefreshing] = useState(false);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([reminders.reload(), preferences.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([reminders.reload(), preferences.load()]),
+    colors.onBackdropSecondary,
+  );
 
   return (
     <WashPage
       wash="deadline"
       symbol="calendar.badge.clock"
       title={t("notificationsActivityReminders")}
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          tintColor={String(colors.onBackdropSecondary)}
-          onRefresh={() => void onRefresh()}
-        />
-      }
+      refreshControl={refreshControl}
     >
       {preferences.prefs && !query ? (
         <Section>
@@ -403,7 +372,7 @@ export function AnnouncementsManageScreen() {
     if (glassAvailable) return;
     navigation.setOptions({
       headerRight: () => (
-        <LegacyGlassIconButton
+        <GlassIconButton
           icon="plus"
           accessibilityLabel={t("announcementAdd")}
           onPress={() => setFormOpen("create")}

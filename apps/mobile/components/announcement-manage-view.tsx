@@ -2,7 +2,7 @@ import { announcementLacksDestination } from "@hackos/shared/announcement-form";
 import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator, StatusPill } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -79,7 +79,6 @@ export function ManageAnnouncementsView({
   const readable = useParticipantLayout("list");
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const [refreshing, setRefreshing] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
   const [editError, setEditError] = useState<Error | null>(null);
   const [editAttempt, setEditAttempt] = useState(0);
@@ -119,11 +118,7 @@ export function ManageAnnouncementsView({
     };
   }, [formOpen, editAttempt]);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
+  const refreshControl = usePullRefresh(load);
 
   async function submitForm(values: AnnouncementInput) {
     if (formOpen === "create") {
@@ -169,9 +164,7 @@ export function ManageAnnouncementsView({
           paddingBottom: 32,
           paddingTop: 16 + androidTopInset,
         }}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
       >
         {tabSwitcher}
         <StaleDataBanner updatedAt={staleSince} />
