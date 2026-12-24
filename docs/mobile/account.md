@@ -192,7 +192,8 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   answers, and waits five seconds at most for it to register (never while the system's question is
   open): after that it goes on as for a phone without notifications. A step whose data
   cannot be read shows the error with a retry, and "Remind me later" then leaves without recording
-  anything if the server does not allow `defer`: no step may end without content or a way out (#1965). The last step's Continue closes the
+  anything if the server does not allow `defer`: no step may end without content or a way out (#1965). It is asked on each phone, but only when the
+  server lists the step for this person; one the server no longer has when it is answered just moves on. The last step's Continue closes the
   journey for everyone. Identity and the share card stay on the web.
   `OnboardingPrompts` (`components/onboarding-prompts.tsx`, mounted by `_layout.tsx`) pushes it once per app process and sign-in while
   steps are open, only in the foreground, never over a scanner route (`/scan…`,

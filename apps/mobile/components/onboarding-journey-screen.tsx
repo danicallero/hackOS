@@ -712,12 +712,12 @@ function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typ
   return action !== "skip" && answered !== ANSWERED[action];
 }
 
-/** Already decided elsewhere (the web, another phone): the answer stands, move on. */
+/** Already decided elsewhere (409), or switched off meanwhile (404): nothing left to ask, move on. */
 async function decideOnce(...decision: Parameters<typeof decideStep>) {
   try {
     await decideStep(...decision);
   } catch (cause) {
-    if (!(cause instanceof ApiError && cause.status === 409)) throw cause;
+    if (!(cause instanceof ApiError && (cause.status === 409 || cause.status === 404))) throw cause;
   }
 }
 

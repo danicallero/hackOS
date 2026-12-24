@@ -60,6 +60,14 @@ describe("journeySteps", () => {
     ).toEqual(["rsvp", "notifications"]);
   });
 
+  it("asks each phone about notifications only where the server has that step (#1965)", () => {
+    const fresh = { answered: [], profile: null };
+    expect(journeySteps(journey(step("notifications", "completed")), me, fresh)).toEqual([
+      "notifications",
+    ]);
+    expect(journeySteps(journey(step("mentor_profile", "declined")), me, fresh)).toEqual([]);
+  });
+
   it("leaves identity, share and completion to the web", () => {
     expect(
       journeySteps(

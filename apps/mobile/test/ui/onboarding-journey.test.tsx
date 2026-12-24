@@ -596,10 +596,13 @@ describe("OnboardingJourneyScreen", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/onboarding/rsvp", expect.anything());
   });
 
-  it("moves on when the step was already decided on another device", async () => {
+  it.each([
+    ["was already decided on another device", 409],
+    ["was switched off meanwhile (#1965)", 404],
+  ])("moves on when the step %s", async (_, status) => {
     mockApiFetch.mockImplementation((_path: string, init?: { method?: string }) =>
       init?.method
-        ? Promise.reject(new ApiError("Onboarding step already decided", 409))
+        ? Promise.reject(new ApiError("refused", status))
         : Promise.resolve({
             eventKey: "default",
             revision: 1,
