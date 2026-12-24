@@ -25,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
+import { EmptyArt, emptyArt } from "@/components/empty-art";
 import { useInk } from "@/components/form-ink";
 import {
   GlassView,
@@ -35,6 +36,7 @@ import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
@@ -1228,26 +1230,34 @@ export function AdaptiveBackButton({
 
 export function EmptyState({
   icon,
+  art,
   title,
   description,
   action,
   bare = false,
 }: {
   icon: SymbolViewProps["name"];
+  /** The mascot, for a whole screen or list with nothing in it; `icon` stands in without one. */
+  art?: EmptyArtKind;
   title: string;
   description?: string;
   action?: ReactNode;
   bare?: boolean;
 }) {
+  const ink = useInk();
+  // Her fills are the page canvas, so over a wash or a tinted sheet the symbol stays.
+  const drawings = ink.scheme === "dark" ? null : emptyArt(art);
   return (
     <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
-      {bare ? (
-        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
+      {art && drawings ? (
+        <EmptyArt kind={art} drawings={drawings} />
+      ) : bare ? (
+        <SymbolView name={icon} tintColor={ink.secondaryLabel} size={36} accessible={false} />
       ) : (
         <View
           style={{
             alignItems: "center",
-            backgroundColor: colors.surface,
+            backgroundColor: ink.card,
             borderCurve: "continuous",
             borderRadius: radius.container,
             justifyContent: "center",
@@ -1255,14 +1265,14 @@ export function EmptyState({
             minWidth: 64,
           }}
         >
-          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
+          <SymbolView name={icon} tintColor={ink.secondaryLabel} size={30} accessible={false} />
         </View>
       )}
       <Text
         selectable
         accessibilityRole="header"
         style={{
-          color: colors.label,
+          color: ink.label,
           fontSize: type.title3.fontSize,
           fontWeight: "700",
           textAlign: "center",
@@ -1274,7 +1284,7 @@ export function EmptyState({
         <Text
           selectable
           style={{
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             fontSize: type.subhead.fontSize,
             lineHeight: 21,
             textAlign: "center",

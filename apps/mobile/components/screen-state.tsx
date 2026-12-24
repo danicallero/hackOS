@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
 import { ActionButton, EmptyState } from "@/components/native-ui";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -10,10 +11,12 @@ import { useLocale } from "@/lib/i18n";
  */
 export function ScreenState({
   icon,
+  art = "lost",
   title,
   description,
 }: {
   icon: SymbolViewProps["name"];
+  art?: EmptyArtKind;
   title: string;
   description?: string;
 }) {
@@ -26,6 +29,7 @@ export function ScreenState({
     <View style={{ flexGrow: 1, justifyContent: "center", minHeight: height * 0.7 }}>
       <EmptyState
         icon={icon}
+        art={art}
         title={title}
         description={description}
         action={

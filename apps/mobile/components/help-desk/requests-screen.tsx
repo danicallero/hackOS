@@ -130,7 +130,7 @@ export function HelpRequestList({
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
-          <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
+          <EmptyState icon="hand.raised" art="help" title={t("helpNoRequests")} />
         )
       ) : null}
       {groupBy === "challenge" ? (

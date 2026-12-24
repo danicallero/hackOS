@@ -75,7 +75,11 @@ export function HelpCoverageScreen() {
             </HelpGroup>
           ) : null}
           {days.length === 0 ? (
-            <EmptyState icon="calendar.badge.clock" title={t("mobileStatesCoverageEmpty")} />
+            <EmptyState
+              icon="calendar.badge.clock"
+              art="schedule"
+              title={t("mobileStatesCoverageEmpty")}
+            />
           ) : null}
           {days.map((day) => (
             <View key={day.key}>

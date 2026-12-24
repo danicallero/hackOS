@@ -30,7 +30,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
-| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `NoResultsState`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
+| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
@@ -275,6 +275,14 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pending onboarding is what the window opens onto. Reduce Motion crossfades.
 - **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
   wash's middle colour (`expo-splash-screen` in `app.json`).
+- **Empty screens are drawn by Emilia.** `EmptyState` takes `art` when a whole screen or a whole list has
+  nothing in it, and `ScreenState` draws her lost by default (`art="locked"` for no access). Never inside a
+  card, a sheet, a picker or the placeholder of a second pane: those keep the system symbol, and so do pages
+  with a wash, where her fills don't match. The drawings are one ink on the page colour, in
+  `packages/shared/src/mascot-art.ts`: `EMILIA_ART` is shared with the web, `EMILIA_APP_ART` (`schedule`,
+  `help`, `contacts`, `build`, `locked`, `favourite`, `stand`) is the app's. A new one reuses her body, wing
+  and eyes and changes only what she holds or wears. Screens reach them through `lib/brand-artwork.ts`;
+  with `BRAND_ARTWORK` set to `null` every screen falls back to its symbol.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
   with an inked thought cloud full of question marks (still under Reduce Motion),
   and one button.

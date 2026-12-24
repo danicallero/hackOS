@@ -184,6 +184,7 @@ export default function QueueScreen({
         {empty ? (
           <EmptyState
             icon="list.number"
+            art="queue"
             title={t("queueEmptyTitle")}
             description={t("queueEmpty")}
           />

@@ -147,7 +147,7 @@ export function HelpersScreen() {
                 }
               />
             ) : (
-              <EmptyState icon="person.2" title={t("helpNoHelpers")} />
+              <EmptyState icon="person.2" art="help" title={t("helpNoHelpers")} />
             )
           ) : null}
           {[

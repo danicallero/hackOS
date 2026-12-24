@@ -157,7 +157,7 @@ export function StandDetailScreen() {
   }
 
   if (!allowed) {
-    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
+    return <ScreenState icon="lock.fill" art="locked" title={t("requestUnavailable")} />;
   }
 
   const nfcTags = stand?.tags.filter((tag) => tag.kind === "nfc") ?? [];

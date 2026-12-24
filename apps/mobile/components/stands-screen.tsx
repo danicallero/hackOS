@@ -122,7 +122,7 @@ export function StandsScreen() {
   }, [barTitle, glassAvailable, navigation, t]);
 
   if (!allowed) {
-    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
+    return <ScreenState icon="lock.fill" art="locked" title={t("requestUnavailable")} />;
   }
 
   const visible = stands ? filterStands(stands, query) : [];
@@ -200,7 +200,7 @@ export function StandsScreen() {
       ) : stands === null ? (
         <RequestFeedback loading />
       ) : visible.length === 0 ? (
-        <EmptyState icon="building.2" title={t("standsEmpty")} />
+        <EmptyState icon="building.2" art="stand" title={t("standsEmpty")} />
       ) : (
         <Section>
           {visible.map((stand, index) => (

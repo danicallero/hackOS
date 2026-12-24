@@ -47,6 +47,7 @@ export function CompanyAlbum({
     return (
       <EmptyState
         icon="building.2"
+        art="stand"
         title={t("diaryCompaniesEmpty")}
         description={t("diaryCompaniesEmptyDescription")}
       />

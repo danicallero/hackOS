@@ -36,6 +36,7 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, LegacyScreenHeader, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
@@ -649,14 +650,15 @@ export function DiaryScreen() {
           ) : entries.length === 0 && !loadError ? (
             <EmptyState
               icon="person.2.crop.square.stack"
+              art="contacts"
               title={t("diaryEmptyTitle")}
               description={t("diaryEmptyDescription")}
             />
           ) : visible.length === 0 && !loadError ? (
             activeFavourites && !activeQuery.trim() ? (
-              <EmptyState icon="star" title={t("diaryNoFavourites")} />
+              <EmptyState icon="star" art="favourite" title={t("diaryNoFavourites")} />
             ) : (
-              <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
+              <NoResultsState />
             )
           ) : (
             <>

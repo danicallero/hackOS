@@ -599,6 +599,7 @@ export function PeopleDirectoryScreen({
         ) : (
           <EmptyState
             icon="person.2"
+            art={query ? "search" : "contacts"}
             title={query ? t("scannerNoResults") : t("scannerNoSyncedUsers")}
             description={query ? t("scannerTryAnotherSearch") : t("scannerRefreshDirectory")}
           />

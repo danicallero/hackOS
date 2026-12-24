@@ -900,6 +900,7 @@ export default function ScheduleScreen() {
                         ) : (
                           <EmptyState
                             icon="calendar.badge.clock"
+                            art="schedule"
                             title={t("scheduleEmptyTitle")}
                             description={t("scheduleEmpty")}
                           />

@@ -279,6 +279,7 @@ export function QueueOperationsScreen() {
     return (
       <EmptyState
         icon="lock.fill"
+        art="locked"
         title={t("queueOpsAccessTitle")}
         description={t("queueOpsAccessDescription")}
       />
@@ -311,6 +312,7 @@ export function QueueOperationsScreen() {
         ListEmptyComponent={
           <EmptyState
             icon="person.crop.badge.magnifyingglass"
+            art="search"
             title={t("scannerNoResults")}
             description={t("queueOpsNoSearchResults")}
           />
@@ -366,6 +368,7 @@ export function QueueOperationsScreen() {
         ) : (
           <EmptyState
             icon="door.left.hand.closed"
+            art="queue"
             title={t("queueOpsEmptyTitle")}
             description={t("queueOpsEmptyDescription")}
           />

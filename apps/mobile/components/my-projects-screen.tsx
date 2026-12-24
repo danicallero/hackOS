@@ -338,6 +338,7 @@ export function MyProjectsScreen() {
           <EmptyState
             bare
             icon="hammer"
+            art="build"
             title={t("projectNoProjects")}
             description={[t("projectNoProjectsDescription"), creationHold]
               .filter(Boolean)

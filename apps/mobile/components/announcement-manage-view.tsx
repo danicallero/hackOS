@@ -181,6 +181,7 @@ export function ManageAnnouncementsView({
         {!loading && !error && items.length === 0 ? (
           <EmptyState
             icon="megaphone.fill"
+            art="megaphone"
             title={t("announcementEmptyTitle")}
             description={t("announcementEmpty")}
           />
