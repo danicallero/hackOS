@@ -1,6 +1,6 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
+import { withRequestTimeout } from "@hackos/shared/request-timeout";
 import { Image } from "expo-image";
-import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -77,7 +77,7 @@ import {
   readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
-import { registerForPushNotifications } from "@/lib/push";
+import { notificationPermission, registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useEndAboveKeyboard, useKeyboardOpen } from "@/lib/use-keyboard-open";
@@ -301,16 +301,20 @@ interface DockAction {
 
 type StepData = ReturnType<typeof useStepData>;
 
+/** How long the notifications step waits for the phone to register before it goes on without it. */
+const REGISTRATION_WAIT_MS = 5000;
+
 /** What the steps need is read as soon as the queue is known, so a step arrives filled in. */
 function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   const { me } = useMeContext();
   const meId = me?.id;
   const wants = (name: JourneyStep) => queue?.includes(name) ?? false;
-  const { intolerances } = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
+  const catalog = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
   const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
   const preferences = useNotificationPreferences();
   const [deviceChecked, setDeviceChecked] = useState(false);
   const [pushAllowed, setPushAllowed] = useState(false);
+  const [checking, setChecking] = useState(false);
   const loadPreferences = preferences.load;
   const asksNotifications = wants("notifications");
   const onNotifications = step === "notifications";
@@ -318,16 +322,23 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   // Registering may prompt for permission, which waits for the step that explains it.
   const checkDevice = useCallback(async () => {
     if (meId === undefined) return;
-    if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
-      return;
+    setChecking(true);
+    let allowed = false;
+    const register = async () => {
+      allowed = (await notificationPermission({ prompt: onNotifications })) === "granted";
+      if (!allowed) return;
+      await withRequestTimeout(REGISTRATION_WAIT_MS, null, () =>
+        registerForPushNotifications(meId),
+      );
+    };
     // A read already under way may predate the registration, so let it end and read again.
-    await Promise.all([
-      registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined),
-      loadPreferences(),
-    ]);
-    setPushAllowed((await Notifications.getPermissionsAsync()).status === "granted");
-    await loadPreferences();
-    setDeviceChecked(true);
+    await Promise.all([register().catch(() => undefined), loadPreferences()]);
+    if (onNotifications || allowed) {
+      setPushAllowed(allowed);
+      await loadPreferences();
+      setDeviceChecked(true);
+    }
+    setChecking(false);
   }, [meId, onNotifications, loadPreferences]);
   useEffect(() => {
     if (asksNotifications) void checkDevice();
@@ -341,7 +352,7 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
     });
     return () => subscription.remove();
   }, [refused, checkDevice]);
-  return { intolerances, rsvps, preferences, deviceChecked, pushAllowed, checkDevice };
+  return { catalog, rsvps, preferences, deviceChecked, checking, pushAllowed, checkDevice };
 }
 
 /** Disabled until the step can be finished; the postpone link hides while typing. */
@@ -685,9 +696,9 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
     case "mentor_profile":
       return <MentorStep onDone={onDone} />;
     case "rsvp":
-      return <RsvpStep onDone={onDone} />;
+      return <RsvpStep onDone={onDone} onLeave={onLeave} />;
     case "notifications":
-      return <NotificationsStep onDone={onDone} />;
+      return <NotificationsStep onDone={onDone} onLeave={onLeave} />;
     default:
       return <Intro steps={[]} onStart={onLeave} onLater={onLeave} />;
   }
@@ -701,12 +712,12 @@ function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typ
   return action !== "skip" && answered !== ANSWERED[action];
 }
 
-/** Already decided elsewhere (the web, another phone): the answer stands, move on. */
+/** Already decided elsewhere (409), or switched off meanwhile (404): nothing left to ask, move on. */
 async function decideOnce(...decision: Parameters<typeof decideStep>) {
   try {
     await decideStep(...decision);
   } catch (cause) {
-    if (!(cause instanceof ApiError && cause.status === 409)) throw cause;
+    if (!(cause instanceof ApiError && (cause.status === 409 || cause.status === 404))) throw cause;
   }
 }
 
@@ -760,10 +771,23 @@ function Failure({ error }: { error: Error | null }) {
   return error ? <RequestFeedback error={error} /> : null;
 }
 
+/** Without the list, someone with intolerances could not mark theirs or see what they said. */
+function CatalogFeedback() {
+  const catalog = useContext(PageContext)?.data.catalog;
+  if (!catalog || catalog.intolerances.length > 0) return null;
+  return (
+    <RequestFeedback
+      loading={catalog.loading}
+      error={catalog.error}
+      onRetry={() => void catalog.reload()}
+    />
+  );
+}
+
 function DietaryStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const { me, refetch } = useMeContext();
-  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const intolerances = useContext(PageContext)?.data.catalog.intolerances ?? [];
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
     me ? dietaryDraftFromMe(me) : null,
   );
@@ -790,6 +814,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
       }
     >
       <Lead text="onboardingDietaryLead" />
+      {dietary.noRestrictions ? null : <CatalogFeedback />}
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
     </StepPage>
   );
@@ -799,7 +824,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const intolerances = useContext(PageContext)?.data.catalog.intolerances ?? [];
   const ink = useInk();
   const [changing, setChanging] = useState(false);
   if (!me) return null;
@@ -829,6 +854,7 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
       }
     >
       <Lead text="onboardingDietaryLead" />
+      {draft.intolerances.length > 0 ? <CatalogFeedback /> : null}
       <Points>
         {sections.map((section) => (
           <View key={section.title ?? "none"} style={{ gap: space.xs }}>
@@ -1016,7 +1042,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function RsvpStep({ onDone }: { onDone: () => void }) {
+function RsvpStep({ onDone, onLeave }: { onDone: () => void; onLeave: () => void }) {
   const { t } = useLocale();
   const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
@@ -1036,7 +1062,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
                 rsvps.changed ? rsvps.save() : Promise.resolve(),
               ),
           }}
-          later={decide.exit}
+          later={decide.exit ?? (!rsvps.data && rsvps.error ? { onPress: onLeave } : undefined)}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -1045,7 +1071,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
       <Lead text="onboardingRsvpLead" />
       {!rsvps.data ? (
         <RequestFeedback
-          loading={rsvps.loading}
+          loading={rsvps.loading || !rsvps.error}
           error={rsvps.error}
           onRetry={() => void rsvps.load()}
         />
@@ -1060,14 +1086,22 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function NotificationsStep({ onDone }: { onDone: () => void }) {
+function NotificationsStep({ onDone, onLeave }: { onDone: () => void; onLeave: () => void }) {
   const data = useContext(PageContext)?.data;
-  return data ? <NotificationChoices data={data} onDone={onDone} /> : null;
+  return data ? <NotificationChoices data={data} onDone={onDone} onLeave={onLeave} /> : null;
 }
 
-function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
+function NotificationChoices({
+  data,
+  onDone,
+  onLeave,
+}: {
+  data: StepData;
+  onDone: () => void;
+  onLeave: () => void;
+}) {
   const { t } = useLocale();
-  const { preferences, deviceChecked, pushAllowed, checkDevice } = data;
+  const { preferences, deviceChecked, checking, pushAllowed, checkDevice } = data;
   const prefs = preferences.prefs;
   // Another phone, or this one before the permission was refused, may still be registered:
   // without notifications here, the emails that replace them stay on.
@@ -1117,16 +1151,21 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
     challenge: t("notificationsChallenges"),
   };
   const later = decide.exit;
-  if (!prefs || !effective || !draft || !deviceChecked || phase === null)
+  if (!prefs || !effective || !draft || !deviceChecked || phase === null) {
+    const failed = deviceChecked && !preferences.loading && preferences.error !== null;
     return (
-      <StepPage key="loading" actions={<Dock later={later} />}>
+      <StepPage
+        key="loading"
+        actions={<Dock later={later ?? (failed ? { onPress: onLeave } : undefined)} />}
+      >
         <RequestFeedback
-          loading={preferences.loading}
+          loading={!failed}
           error={preferences.error}
           onRetry={() => void preferences.load()}
         />
       </StepPage>
     );
+  }
   if (phase === "phone")
     return (
       <StepPage
@@ -1192,6 +1231,7 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
           <AuthLink
             role="button"
             label={t(pushAllowed ? "retry" : "mobileSurfaceOpenSettings")}
+            disabled={checking}
             onPress={() => void (pushAllowed ? checkDevice() : Linking.openSettings())}
           />
         </Section>

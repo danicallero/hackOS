@@ -8,9 +8,6 @@ const mockPush = jest.fn();
 const mockApiFetch = jest.fn();
 
 let mockPermission = "granted";
-jest.mock("expo-notifications", () => ({
-  getPermissionsAsync: jest.fn(async () => ({ status: mockPermission })),
-}));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
     status: number;
@@ -46,9 +43,13 @@ jest.mock("@/theme/layout-participant", () => ({
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
 jest.mock("@/components/RequestFeedback", () => ({
-  RequestFeedback: ({ error }: { error?: Error | null }) =>
-    error
-      ? require("react").createElement(require("react-native").Text, null, error.message)
+  RequestFeedback: ({ error, loading }: { error?: Error | null; loading?: boolean }) =>
+    loading || error
+      ? require("react").createElement(
+          require("react-native").Text,
+          null,
+          loading ? "loading" : error?.message,
+        )
       : null,
 }));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
@@ -102,23 +103,32 @@ jest.mock("@/components/native-ui", () => {
   };
 });
 jest.mock("@/components/rsvp-fields", () => ({ RsvpFields: () => null }));
+let mockCatalogError: Error | null = null;
 jest.mock("@/lib/use-food-intolerances", () => ({
-  useFoodIntolerances: () => ({ intolerances: [], error: null, loading: false, reload: jest.fn() }),
+  useFoodIntolerances: () => ({
+    intolerances: [],
+    error: mockCatalogError,
+    loading: false,
+    reload: jest.fn(),
+  }),
 }));
 let mockHasPushDevice = true;
+let mockPreferencesError: Error | null = null;
 const mockLoadPreferences = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/lib/use-notification-preferences", () => ({
   useNotificationPreferences: () => ({
-    prefs: {
-      channels: ["in_app", "email", "push"],
-      mandatoryCategories: ["queue"],
-      emailOptInCategories: ["queue", "schedule", "challenge"],
-      hasPushDevice: mockHasPushDevice,
-      overrides: [],
-    },
+    prefs: mockPreferencesError
+      ? null
+      : {
+          channels: ["in_app", "email", "push"],
+          mandatoryCategories: ["queue"],
+          emailOptInCategories: ["queue", "schedule", "challenge"],
+          hasPushDevice: mockHasPushDevice,
+          overrides: [],
+        },
     channels: ["in_app", "email", "push"],
     loading: false,
-    error: null,
+    error: mockPreferencesError,
     load: mockLoadPreferences,
     enabledFor: () => true,
     toggle: jest.fn(),
@@ -127,7 +137,9 @@ jest.mock("@/lib/use-notification-preferences", () => ({
   }),
 }));
 const mockRegister = jest.fn().mockResolvedValue(undefined);
+const mockAskPermission = jest.fn(async (_options: { prompt: boolean }) => mockPermission);
 jest.mock("@/lib/push", () => ({
+  notificationPermission: (options: { prompt: boolean }) => mockAskPermission(options),
   registerForPushNotifications: (...args: unknown[]) => mockRegister(...args),
 }));
 jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () => null }));
@@ -167,6 +179,12 @@ beforeEach(() => {
   mockRsvps = {};
   mockDeviceSteps = ["notifications"];
   mockPermission = "granted";
+  mockCatalogError = null;
+  mockPreferencesError = null;
+  mockAskPermission.mockReset();
+  mockAskPermission.mockImplementation(async () => mockPermission);
+  mockRegister.mockReset();
+  mockRegister.mockResolvedValue(undefined);
   mockBack.mockReset();
   mockPush.mockReset();
   mockApiFetch.mockReset();
@@ -358,7 +376,6 @@ describe("OnboardingJourneyScreen", () => {
 
   it("judges the emails on preferences read after this phone was registered", async () => {
     mockHasPushDevice = true;
-    mockPermission = "undetermined";
     mockLoadPreferences.mockClear();
     mockRegister.mockReset();
     let registered: () => void = () => undefined;
@@ -370,14 +387,76 @@ describe("OnboardingJourneyScreen", () => {
     onlyNotificationsOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(7, { prompt: true }));
+    await waitFor(() => expect(mockAskPermission).toHaveBeenCalledWith({ prompt: true }));
+    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(7));
     expect(screen.queryByLabelText("Continue")).toBeNull();
     const before = mockLoadPreferences.mock.calls.length;
-    mockPermission = "granted";
     registered();
     expect(await screen.findByLabelText("announcements")).toBeTruthy();
     expect(mockLoadPreferences.mock.calls.length).toBeGreaterThan(before);
     mockRegister.mockResolvedValue(undefined);
+  });
+
+  it("goes on with the emails when the phone never finishes registering (#1965)", async () => {
+    mockHasPushDevice = false;
+    mockRegister.mockReturnValue(new Promise(() => undefined));
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("loading")).toBeTruthy();
+    expect(screen.queryByLabelText("Continue")).toBeNull();
+    expect(await screen.findByLabelText("Continue", {}, { timeout: 6500 })).toBeTruthy();
+    expect(disabled("Retry")).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Retry"));
+    expect(disabled("Retry")).toBe(true);
+  }, 10_000);
+
+  it("goes on when the phone cannot say whether notifications are allowed (#1965)", async () => {
+    mockAskPermission.mockRejectedValue(new Error("no answer"));
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "notifications",
+      () => {
+        mockPreferencesError = new Error("refused");
+      },
+    ],
+    [
+      "rsvp",
+      () => {
+        mockRsvps = { error: new Error("refused"), loading: false };
+      },
+    ],
+  ])("lets a person out of %s when it cannot load and may not be put off (#1965)", async (name, fail) => {
+    fail();
+    if (name === "notifications") mockDeviceSteps = [];
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/onboarding" && !init?.method
+        ? Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [{ ...step(name, "pending"), actions: ["complete"] }],
+          })
+        : Promise.resolve({}),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("refused")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Remind me later"));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("says when the food list could not be read (#1965)", async () => {
+    mockCatalogError = new Error("no food list");
+    onlyOpen("dietary");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("no food list")).toBeTruthy();
   });
 
   it("keeps queue emails on when notifications were refused, whatever else is registered", async () => {
@@ -517,10 +596,13 @@ describe("OnboardingJourneyScreen", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/onboarding/rsvp", expect.anything());
   });
 
-  it("moves on when the step was already decided on another device", async () => {
+  it.each([
+    ["was already decided on another device", 409],
+    ["was switched off meanwhile (#1965)", 404],
+  ])("moves on when the step %s", async (_, status) => {
     mockApiFetch.mockImplementation((_path: string, init?: { method?: string }) =>
       init?.method
-        ? Promise.reject(new ApiError("Onboarding step already decided", 409))
+        ? Promise.reject(new ApiError("refused", status))
         : Promise.resolve({
             eventKey: "default",
             revision: 1,
