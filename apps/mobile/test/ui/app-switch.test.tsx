@@ -1,5 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
+import * as Reanimated from "react-native-reanimated";
+import { BACKDROP_INK, InkContext, PAGE_INK, switchOffTrack } from "@/components/form-ink";
 import { AppSwitch } from "@/components/native-ui";
 import { renderMobile } from "./render";
 
@@ -43,6 +45,24 @@ describe("AppSwitch", () => {
     expect(control.props.accessibilityState).toEqual({ checked: false, disabled: false });
     await fireEvent.press(control);
     expect(onValueChange).toHaveBeenCalledWith(true);
+  });
+
+  it("draws the off track for the page it is on, on both platforms (H55)", async () => {
+    expect(switchOffTrack(PAGE_INK)).toBe("token:separator");
+    const offTrack = String(switchOffTrack(BACKDROP_INK));
+    const onWash = (
+      <InkContext.Provider value={BACKDROP_INK}>
+        <AppSwitch accessibilityLabel="x" value={false} onValueChange={jest.fn()} />
+      </InkContext.Provider>
+    );
+    Platform.OS = "ios";
+    const ios = await renderMobile(onWash);
+    expect(screen.getByLabelText("x").props.ios_backgroundColor).toBe(offTrack);
+    await ios.unmount();
+    Platform.OS = "android";
+    const mix = jest.spyOn(Reanimated, "interpolateColor");
+    await renderMobile(onWash);
+    expect(mix).toHaveBeenCalledWith(0, [0, 1], [offTrack, "token:success"]);
   });
 
   it("leaves the native iOS control untouched", async () => {

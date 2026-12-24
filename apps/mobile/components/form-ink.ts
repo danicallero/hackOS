@@ -90,6 +90,11 @@ export const BACKDROP_INK: Ink = {
   scheme: "dark",
 };
 
+/** The off track of a switch, which the page's own colour would lose on a wash. */
+export function switchOffTrack(ink: Ink): ColorValue {
+  return ink.scheme ? colors.onBackdropTrack : colors.separator;
+}
+
 export const InkContext = createContext<Ink>(PAGE_INK);
 
 export function useInk() {

@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
 import { IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
 import { InkTextInput } from "@/components/ink-text-input";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -142,10 +143,9 @@ export function InviteTeammatesScreen() {
           },
         ]}
       />
-      <ScrollView
+      <KeyboardScrollView
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
         style={{ backgroundColor: glass ? "transparent" : colors.surface }}
       >
@@ -284,7 +284,7 @@ export function InviteTeammatesScreen() {
             </Section>
           </View>
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
     </>
   );
 }

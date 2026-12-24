@@ -469,7 +469,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   const readable = useParticipantLayout("form", true);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const typing = useEndAboveKeyboard(scroll);
+  const { typing, onLayout } = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(0);
   if (!page) return null;
   return (
@@ -478,6 +478,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
       <View style={{ flex: 1 }}>
         <ScrollView
           ref={scroll}
+          onLayout={onLayout}
           scrollEnabled={!page.dragging}
           alwaysBounceVertical={false}
           contentInsetAdjustmentBehavior="never"
