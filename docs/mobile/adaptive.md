@@ -194,6 +194,23 @@ page's axis, it drains into the top edge instead (see [the profile page](./profi
 `ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
 view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
+### Freezes while unfolding (iOS 27)
+
+Unfolding rebuilds the two-pane screens, so the main thread and the JS thread measure text at the
+same time. UIKit's search field leaves a main-queue observer on its text storage after both are gone;
+when React Native's JS thread creates a storage at that address, it waits for the main thread while it
+holds the text-measure lock the main thread needs, and the app never answers again (#1898).
+`modules/text-storage-observers` removes a text storage's observers when the storage is freed. It covers
+every screen, since any resize, rotation or synchronous layout can meet the same lock. The lock itself is
+in React Native's core, which is prebuilt on iOS, so `patches/` cannot change it: delete the module once
+the app ships a React Native with [the upstream fix](https://github.com/react/react-native/pull/59614).
+`test/text-storage-observers.test.ts` proves the wait and the fix on a Mac; elsewhere it only checks that
+the module is linked.
+
+To diagnose a freeze, run `sample <pid>` on the simulator app: this one shows
+`TextLayoutManager::measure` waiting on a mutex on the main thread and `NSOperation waitUntilFinished`
+under `NSTextStorage processEditing` on the JS thread.
+
 ### Full-bleed backdrops and sheets
 
 Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `components/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
