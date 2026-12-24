@@ -10,6 +10,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import {
   Linking,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   useColorScheme,
@@ -1091,7 +1092,9 @@ function QueueTabBar({
   const { language } = useLocale();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
-    <View style={{ borderBottomWidth: 0.5, borderBottomColor: colors.separator }}>
+    <View
+      style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal

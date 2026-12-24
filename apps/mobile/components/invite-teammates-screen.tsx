@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -231,7 +231,7 @@ export function InviteTeammatesScreen() {
           style={{
             alignItems: "center",
             borderBottomColor: colors.separator,
-            borderBottomWidth: 0.5,
+            borderBottomWidth: StyleSheet.hairlineWidth,
             flexDirection: "row",
             gap: 8,
             minHeight: 56,

@@ -157,7 +157,7 @@ export function Separator({
     <View
       style={{
         backgroundColor: ink.separator,
-        height: 0.5,
+        height: StyleSheet.hairlineWidth,
         marginLeft: inset,
         marginRight: trailingInset,
       }}

@@ -25,6 +25,7 @@ import {
   type GestureResponderEvent,
   Platform,
   type StyleProp,
+  StyleSheet,
   Text,
   View,
   type ViewStyle,
@@ -1033,7 +1034,7 @@ function TabSurface({
   const borderColor = colorScheme === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.14)";
   const baseStyle: ViewStyle = {
     borderColor,
-    borderWidth: 0.5,
+    borderWidth: StyleSheet.hairlineWidth,
     borderCurve: "continuous",
     borderRadius: ROUTER_TAB_BAR_HEIGHT / 2,
     boxShadow: liquidGlass ? undefined : theme.shadow,
