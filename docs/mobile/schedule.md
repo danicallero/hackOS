@@ -107,14 +107,13 @@ queue timestamps, which describe when something happened on this device.
 
 ## Activity detail
 
-- `app/schedule/[id].tsx` — iOS draws its own page over a category-tinted
-backdrop (`components/activity-hero.tsx`): kind and large title, the company
+- `app/schedule/[id].tsx` — a [`DetailPage`](./ui.md#detail-bar-titles) over a category-tinted
+backdrop (`components/activity-hero.tsx`): the kind over the name, the company
 byline when there is exactly one, the day, the start time in bold with the
 end secondary, and the location. Within a day of the start it shows "Starts
 in …"; while running, a pulsing "Live" with the time left
 (`components/activity-status.tsx`); nothing once over. Glass back and action
-buttons float on top and the title joins them once it scrolls away. Android
-keeps its in-screen header.
+buttons float on top and the title joins them once it scrolls away.
 - **Actions** (`lib/activity-action-plan.ts`) depend on who is looking and
   stay available at any time: scanners get Scanner (highlighted from 30
   minutes before until 30 after), schedule managers Edit, everyone the

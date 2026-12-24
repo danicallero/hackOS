@@ -1,29 +1,24 @@
-import { Link, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { SheetModal } from "@/components/app-sheet";
 import { Logo } from "@/components/company-logo";
-import { ExpandableText } from "@/components/expandable-text";
-import { FloatingBackButton } from "@/components/floating-back-button";
 import {
-  ScrollBarTitle,
-  useBarCentreY,
-  useLargeTitleFade,
-  useNameReveal,
-} from "@/components/floating-title";
-import { EntryBackToolbar } from "@/components/header-back-button";
+  DETAIL_ART,
+  DetailBar,
+  DetailHeading,
+  DetailPage,
+  DetailSkeleton,
+} from "@/components/detail-page";
+import { ExpandableText } from "@/components/expandable-text";
 import { FloatingGlassButton } from "@/components/native-ui";
-import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
 import { PageRow, PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { WebsiteAction } from "@/components/profile-facts";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
-import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
-import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -33,7 +28,7 @@ import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 function useChallenge(id: number) {
@@ -156,38 +151,12 @@ export function ChallengeDetailBody({
   );
 }
 
-const LOGO = 96;
-
 export function ChallengeDetailScreen() {
-  const readable = useParticipantLayout("detail");
   const { challengeId } = useLocalSearchParams<{ challengeId: string }>();
   const id = Number(challengeId);
   const { t } = useLocale();
   const router = useRouter();
-  const navigation = useNavigation();
   const { challenge, error, load } = useChallenge(id);
-  const insets = useSafeAreaInsets();
-  const bleed = useScrollBleed();
-  const [scrolled, setScrolled] = useState(false);
-  const {
-    progress: titleProgress,
-    scrollY,
-    ref: nameRef,
-    update: revealTitle,
-  } = useNameReveal(useBarCentreY());
-  const nameFade = useLargeTitleFade(titleProgress);
-  // Android has no transparent bar that floats over the hero: the screen draws
-  // its own back circle, like the company page (H44), and clears the status bar.
-  const android = process.env.EXPO_OS === "android";
-  const nativeEdge = !android && hasNativeScrollEdge();
-  useLayoutEffect(() => {
-    // The title is drawn over the hero, so the bar stays transparent and empty.
-    navigation.setOptions(
-      android
-        ? { ...transparentDetailHeaderOptions, headerShown: false }
-        : transparentDetailHeaderOptions,
-    );
-  }, [navigation, android]);
   const dark = useColorScheme() === "dark";
   // H45.
   const logo = challenge ? (challenge.company?.logoUrl ?? null) : undefined;
@@ -198,148 +167,74 @@ export function ChallengeDetailScreen() {
   );
   const company = challenge?.company ?? null;
   const site = company?.website;
-  const content =
-    error && !challenge ? (
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 16 }}
-      >
-        <RequestFeedback error={error} onRetry={() => void load()} />
-      </ScrollView>
-    ) : challenge === undefined ? (
-      <RequestFeedback loading />
-    ) : challenge === null ? (
-      <ScreenState icon="trophy" title={t("challengeNotFound")} />
-    ) : (
-      <>
-        <SideBleed reach="window">
-          <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />
-        </SideBleed>
-        <ScrollEdge enabled={nativeEdge} active={scrolled}>
-          <Animated.ScrollView
-            testID="challenge-detail"
-            onScroll={(event) => {
-              const offset = event.nativeEvent.contentOffset.y;
-              setScrolled(offset > 8);
-              revealTitle(offset);
-            }}
-            scrollEventThrottle={16}
-            contentInsetAdjustmentBehavior="never"
-            contentContainerStyle={{
-              flexGrow: 1,
-              gap: 24,
-              paddingBottom: Math.max(40, insets.bottom + 24),
-              ...bleed.content,
-              paddingTop: insets.top + 56,
-            }}
-            style={bleed.scroll}
-          >
-            <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
-            <View style={{ gap: space.md, ...readable.content }}>
-              <View
-                style={{
-                  alignItems: "flex-end",
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                }}
-              >
-                {company ? (
-                  <Logo profile={company} dark={dark} muted={false} size={LOGO} />
-                ) : (
-                  <View style={{ height: LOGO }} />
-                )}
-                {site ? (
-                  <PressableFeedback
-                    accessibilityRole="link"
-                    accessibilityLabel={site.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                    feedback="opacity"
-                    onPress={() => void Linking.openURL(site)}
-                    style={{
-                      alignItems: "center",
-                      backgroundColor: colors.surface,
-                      borderRadius: radius.full,
-                      height: MIN_TARGET,
-                      justifyContent: "center",
-                      width: MIN_TARGET,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name="globe"
-                      size={20}
-                      tintColor={colors.label}
-                    />
-                  </PressableFeedback>
-                ) : null}
-              </View>
-              <View style={{ gap: space.xs }}>
-                <Animated.Text
-                  accessibilityRole="header"
-                  selectable
-                  ref={nameRef}
-                  dynamicTypeRamp="title1"
-                  style={[{ color: titleColor ?? colors.label, ...type.title }, nameFade]}
-                >
-                  {challenge.title}
-                </Animated.Text>
-                {company ? (
-                  <Link href={`/companies/${company.id}`} asChild>
-                    <PressableFeedback
-                      accessibilityRole="link"
-                      accessibilityLabel={company.name}
-                      feedback="opacity"
-                      style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          type.subhead,
-                          { color: titleColor ?? colors.secondaryLabel, flexShrink: 1 },
-                        ]}
-                      >
-                        {company.name}
-                      </Text>
-                      <SymbolView
-                        accessible={false}
-                        name="chevron.right"
-                        size={11}
-                        tintColor={titleColor ?? colors.tertiaryLabel}
-                      />
-                    </PressableFeedback>
-                  </Link>
-                ) : null}
-              </View>
-            </View>
-            <View testID="challenge-page" style={{ gap: 24, ...readable.content }}>
-              {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-              <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
-            </View>
-          </Animated.ScrollView>
-        </ScrollEdge>
-        {scrolled ? (
-          <ScrollBarTitle
-            nativeEdge={nativeEdge}
-            progress={titleProgress}
-            title={challenge.title}
-            subtitle={company?.name ?? undefined}
-            end={16}
-            padded
-            scrollY={scrollY}
-            backdrop={
-              <SideBleed reach="window">
-                <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />
-              </SideBleed>
-            }
-            hero={<ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
-          />
-        ) : null}
-      </>
-    );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <EntryBackToolbar fallback="/(tabs)/queue" />
-      {content}
-      {android ? <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/queue")} /> : null}
+      <DetailBar fallback="/(tabs)/queue" title={challenge?.title} />
+      <DetailPage
+        testID="challenge-detail"
+        title={challenge?.title}
+        subtitle={company?.name}
+        padded
+        backdrop={
+          challenge ? <ImageBackdrop uri={logo} dark={dark} fallback={NO_PHOTO_TINT} /> : null
+        }
+        hero={
+          challenge ? (
+            <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
+          ) : null
+        }
+        barHero={<ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} />}
+        onRefresh={load}
+      >
+        {challenge ? (
+          <DetailHeading
+            title={challenge.title}
+            color={titleColor}
+            art={
+              company ? (
+                <Logo profile={company} dark={dark} muted={false} size={DETAIL_ART} />
+              ) : undefined
+            }
+            actions={site ? <WebsiteAction site={site} /> : undefined}
+          >
+            {company ? (
+              <Link href={`/companies/${company.id}`} asChild>
+                <PressableFeedback
+                  accessibilityRole="link"
+                  accessibilityLabel={company.name}
+                  feedback="opacity"
+                  hitSlop={{ bottom: space.md, top: space.md }}
+                  style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      type.subhead,
+                      { color: titleColor ?? colors.secondaryLabel, flexShrink: 1 },
+                    ]}
+                  >
+                    {company.name}
+                  </Text>
+                  <SymbolView
+                    accessible={false}
+                    name="chevron.right"
+                    size={11}
+                    tintColor={titleColor ?? colors.tertiaryLabel}
+                  />
+                </PressableFeedback>
+              </Link>
+            ) : null}
+          </DetailHeading>
+        ) : null}
+        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+        {challenge ? (
+          <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
+        ) : challenge === null ? (
+          <ScreenState icon="trophy" title={t("challengeNotFound")} />
+        ) : error ? null : (
+          <DetailSkeleton testID="challenge-skeleton" header />
+        )}
+      </DetailPage>
     </View>
   );
 }

@@ -39,6 +39,15 @@ const retryExempt = new Set([
   // The "don't" of the empty state: a failed read dressed as one.
   "apps/web/src/app/(public)/design-system/docs-data.tsx",
 ]);
+// H55, #1935: `DetailPage` is the only page of one thing, so the large title, the bar title that
+// takes over from it and their spacing cannot drift. The others are not detail pages of that kind.
+const barTitleModule = "@/components/floating-title";
+const barTitleOwners = new Set([
+  "apps/mobile/components/detail-page.tsx",
+  "apps/mobile/components/help-desk/primitives.tsx",
+  "apps/mobile/components/help-desk/request-screen.tsx",
+  "apps/mobile/components/people-directory-screen.tsx",
+]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
@@ -1366,6 +1375,17 @@ function colours(dir) {
 }
 for (const root of roots) walk(root);
 for (const root of retryRoots) walkRetry(root);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || barTitleOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (
+        line.includes(`"${barTitleModule}"`) ||
+        /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)
+      )
+        violations.push(`${file}:${index + 1}: own bar title (use DetailPage)`);
+  }
 colours("apps/web/src");
 colours("packages/shared/src");
 routes(appRoot, []);
