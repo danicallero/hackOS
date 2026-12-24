@@ -5,6 +5,7 @@ import Animated, {
   FadeInLeft,
   FadeInRight,
   FadeOut,
+  ReduceMotion,
   useReducedMotion,
   useSharedValue,
   withSequence,
@@ -83,7 +84,7 @@ export function PagedTutorial({
           pointerEvents="none"
           entering={
             reduced
-              ? FadeIn.duration(motion.duration.fast)
+              ? FadeIn.duration(motion.duration.fast).reduceMotion(ReduceMotion.Never)
               : () => {
                   "worklet";
                   return {
@@ -109,7 +110,7 @@ export function PagedTutorial({
           }
           exiting={
             reduced
-              ? FadeOut.duration(motion.duration.fast)
+              ? FadeOut.duration(motion.duration.fast).reduceMotion(ReduceMotion.Never)
               : () => {
                   "worklet";
                   return {
@@ -156,7 +157,7 @@ export function PagedTutorial({
                   ? undefined
                   : slideIn(forward ? "right" : "left", { duration: motion.duration.base })
                 : reduced
-                  ? FadeIn.duration(motion.duration.fast)
+                  ? FadeIn.duration(motion.duration.fast).reduceMotion(ReduceMotion.Never)
                   : (forward ? FadeInRight : FadeInLeft)
                       .duration(motion.duration.base)
                       .withInitialValues({

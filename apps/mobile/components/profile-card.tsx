@@ -211,9 +211,7 @@ export function ProfileCard({
   }
 
   const actionsAtEnd = identityTrailing ? (
-    <View
-      style={{ alignItems: "center", flexDirection: "row", marginRight: -11, marginVertical: -11 }}
-    >
+    <View style={{ alignItems: "center", flexDirection: "row", margin: -11 }}>
       {identityTrailing}
     </View>
   ) : undefined;

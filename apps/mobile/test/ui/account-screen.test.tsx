@@ -636,7 +636,7 @@ describe("account removal UI flow", () => {
     const oneLine = contentTop();
     const name = screen
       .getAllByText("Ada Lovelace", { includeHiddenElements: true })
-      .find((text) => text.props.numberOfLines === 2 && text.props.onLayout);
+      .find((text) => text.props.dynamicTypeRamp === "title1" && text.props.onLayout);
     if (!name) throw new Error("no page name");
     await act(async () => {
       fireEvent(name, "layout", { nativeEvent: { layout: { width: 200, height: 68 } } });

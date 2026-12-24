@@ -1,5 +1,13 @@
 import { useIsFocused } from "expo-router";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
@@ -164,17 +172,26 @@ const styles = StyleSheet.create({
   },
 });
 
-// One notice per visible screen, however many requests failed. Every mounted notice
+// One notice per visible surface, however many requests failed. Every mounted notice
 // registers here; a single one renders, and when the device is offline it speaks for
 // the failed loads too (no connection is their cause), its action retrying them all.
 interface Slot {
   id: number;
+  surface: symbol | null;
   tone: Tone;
   icon: SymbolViewProps["name"];
   text: string;
   actionLabel: string;
   action: { current?: Action };
 }
+const SurfaceContext = createContext<symbol | null>(null);
+
+/** What is drawn over a page hides the page's notice, so it shows one of its own (H28, H55). */
+export function NoticeSurface({ children }: { children: ReactNode }) {
+  const [surface] = useState(() => Symbol("notice surface"));
+  return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
+}
+
 const slots: Slot[] = [];
 const slotListeners = new Set<() => void>();
 let slotVersion = 0;
@@ -200,7 +217,7 @@ function useScreenFocused(): boolean {
   }
 }
 
-function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }): {
+function useNoticeSlot(slot: Omit<Slot, "id" | "surface" | "action"> & { action?: Action }): {
   tone: Tone;
   icon: SymbolViewProps["name"];
   text: string;
@@ -208,6 +225,7 @@ function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }):
   action?: Action;
 } | null {
   const id = useRef(++nextId).current;
+  const surface = useContext(SurfaceContext);
   const focused = useScreenFocused();
   const action = useRef<Action | undefined>(slot.action);
   action.current = slot.action;
@@ -216,25 +234,26 @@ function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }):
   // shows a frame without its notice (that frame was the jump).
   useLayoutEffect(() => {
     if (!focused) return;
-    const entry: Slot = { id, tone, icon, text, actionLabel, action };
+    const entry: Slot = { id, surface, tone, icon, text, actionLabel, action };
     slots.push(entry);
     emitSlots();
     return () => {
       slots.splice(slots.indexOf(entry), 1);
       emitSlots();
     };
-  }, [focused, id, tone, icon, text, actionLabel]);
+  }, [focused, id, surface, tone, icon, text, actionLabel]);
   useSyncExternalStore(
     subscribeSlots,
     () => slotVersion,
     () => 0,
   );
-  const owner = slots.find((entry) => entry.tone === "offline") ?? slots[0];
+  const shown = slots.filter((entry) => entry.surface === surface);
+  const owner = shown.find((entry) => entry.tone === "offline") ?? shown[0];
   if (!owner) return null;
   // The representative's own element renders it; the rest stay silent.
-  const representative = slots.find((entry) => entry.tone === owner.tone) ?? owner;
+  const representative = shown.find((entry) => entry.tone === owner.tone) ?? owner;
   if (representative.id !== id) return null;
-  const actions = slots.map((entry) => entry.action);
+  const actions = shown.map((entry) => entry.action);
   const anyAction = actions.some((ref) => ref.current);
   return {
     tone: representative.tone,

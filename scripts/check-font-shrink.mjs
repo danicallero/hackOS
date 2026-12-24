@@ -8,7 +8,6 @@ const root = new URL("../apps/mobile/", import.meta.url).pathname;
 const CHROME = "single-line chrome label in a fixed control, not in a list row or animated layout";
 const allowed = {
   "components/native-ui.tsx": CHROME,
-  "components/wallet-immersive.tsx": CHROME,
   "components/activity-scanner-screen.tsx": CHROME,
   "components/diary-note-editor.tsx": CHROME,
   "components/file-viewer.tsx": CHROME,

@@ -355,7 +355,7 @@ export function QuietAction({
       onPress={onPress}
       style={{ alignItems: "center", justifyContent: "center", minHeight: TARGET }}
     >
-      <Text style={{ ...type.subhead, color: ink.destructive }}>{label}</Text>
+      <Text style={{ ...type.subhead, color: ink.destructive, textAlign: "center" }}>{label}</Text>
     </PressableFeedback>
   );
 }
