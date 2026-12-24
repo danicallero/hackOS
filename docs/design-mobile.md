@@ -299,6 +299,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   keeps `headerBackVisible` iOS-only), and the drawn headers use
   `LegacyBackButton` / `AndroidDetailHeader`. Bar icon actions sit in the same
   glass circle (`GlassIconButton`), never bare.
+  A page that draws its own title takes `transparentDetailHeaderOptions`, whose
+  bar shows none.
 - **Sheets, menus, alerts, switches, spinners and pickers are drawn Apple-style
   on Android, one shared implementation each** (H55, H59). Use `SheetModal`
   (`app-sheet.tsx`: scrim, 22 pt top corners, grabber, top edge below the status
