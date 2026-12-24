@@ -10,6 +10,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
+import { colors } from "@/theme/colors";
 
 type Mesh = readonly [string, string, string];
 
@@ -50,10 +51,10 @@ function mix(rgb: string, base: number, amount: number) {
 
 /**
  * The brightest a wash under white text may be (WCAG relative luminance): the secondary text of a
- * card on it still has 4.5:1. Yellow and green get there far sooner than blue, so the limit is on
+ * card on it still has 4.5:1, also where the large faint symbol is behind that card. Yellow and green get there far sooner than blue, so the limit is on
  * the result and not on the strength.
  */
-const WHITE_TEXT_LUMINANCE = 0.081;
+const WHITE_TEXT_LUMINANCE = 0.062;
 
 function luminance(channels: number[]) {
   const [r, g, b] = channels.map((value) => {
@@ -213,7 +214,7 @@ export function ActivityHero({
               accessible={false}
               name={activityKindSymbol(type)}
               size={300}
-              tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
+              tintColor={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
             />
           </Animated.View>
         ) : null}

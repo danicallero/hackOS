@@ -76,7 +76,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
   that belongs to that text shares its color. The base tone (`success`, `accent`) is only for marks
   and fills: as text it stops at 2 to 4:1 (`test/state-colour-text.test.ts`). On a wash, state
-  text takes the label color beside a colored mark, or `useInk().action` and `.destructive`.
+  text takes the label color beside a colored mark, or `useInk().action` and `.destructive`, and so
+  do the marks and controls of a component that reads `useInk()`: the blue and the red sink there.
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
   `…Surface` goes in its list. Android tokens
   resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
@@ -200,9 +201,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
-  and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
+  and the pale red of a destructive action have 4.5:1 on the page and on a card, also with the large
+  faint symbol (`colors.onBackdropSymbol`) behind that card. The limit is one
   luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
-  category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category.
+  category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category and the sign-in wash.
 - **What stands in for content follows the page.** Notices, `RequestFeedback`, skeletons and
   `AppActivityIndicator` take their colors from `useInk()`: on a wash a loading card is a faint
   card, never a white block. Their ground is `ink.fill` (`test/ui/feedback-ink.test.tsx`; a new

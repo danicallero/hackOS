@@ -364,7 +364,7 @@ export function SocialLinksEditor({
               <SymbolView
                 name="plus.circle.fill"
                 size={24}
-                tintColor={ink.scheme === "dark" ? colors.successOnBackdrop : colors.success}
+                tintColor={ink.scheme === "dark" ? ink.label : colors.success}
               />
             </View>
             <Text style={{ ...type.body, color: ink.label }}>{t("networkingLinkAdd")}</Text>

@@ -493,7 +493,6 @@ export function InfoRow({
           tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
-          accessible={!!accessoryLabel}
           accessibilityLabel={accessoryLabel}
         />
       ) : null}
@@ -774,7 +773,11 @@ export function LegacyScreenHeader({
               onPress={onCloseSearch}
             >
               <Text
-                style={{ color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" }}
+                style={{
+                  color: colors.interactiveText,
+                  fontSize: type.callout.fontSize,
+                  fontWeight: "600",
+                }}
               >
                 {cancelLabel}
               </Text>

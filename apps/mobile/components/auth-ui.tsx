@@ -552,6 +552,7 @@ export function AuthLink({
           color: ink.scheme ? ink.secondaryLabel : colors.interactiveText,
           fontSize: type.subhead.fontSize,
           fontWeight: "600",
+          textAlign: "center",
         }}
       >
         {label}

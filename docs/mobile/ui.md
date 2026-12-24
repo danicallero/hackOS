@@ -171,6 +171,11 @@ it maps to `notifications_none`/`notifications` with an overlaid accent badge do
 This gives Android a visible unread indicator on the Schedule header bell
 that matches iOS SF Symbol badge behavior without altering geometry. 
 
+A symbol is not read: a row with no label of its own is read as what is inside it, and iOS adds the
+name it gives each SF Symbol ("add, Añadir enlace"). `SymbolView` hides itself from VoiceOver and
+TalkBack unless it has an `accessibilityLabel`, so give one only to a symbol that says something the
+text beside it does not (`test/ui/symbol-reading.test.tsx`).
+
 ## Dynamic Type and hit areas (#1168)
 
 Dynamic Type. `patches/react-native@0.86.3.patch` makes every root `Text`

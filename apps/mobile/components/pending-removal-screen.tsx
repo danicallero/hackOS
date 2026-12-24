@@ -222,6 +222,7 @@ export function PendingRemovalScreen({
             style={{
               color: colors.secondaryLabel,
               fontSize: type.footnote.fontSize,
+              textAlign: "center",
               textDecorationLine: "underline",
             }}
           >

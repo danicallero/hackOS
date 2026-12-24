@@ -100,6 +100,14 @@ const SPECS = {
     ios: () => "rgba(255, 255, 255, 0.84)",
     android: () => "rgba(255, 255, 255, 0.84)",
   },
+  /**
+   * The large faint symbol of a dark wash. A card in front of it is lighter by as much, so with
+   * `onBackdropSecondary` it decides that card's contrast (`test/ui/wash-contrast.test.ts`).
+   */
+  onBackdropSymbol: {
+    ios: () => "rgba(255, 255, 255, 0.07)",
+    android: () => "rgba(255, 255, 255, 0.07)",
+  },
   onBackdropTertiary: {
     ios: () => "rgba(255, 255, 255, 0.5)",
     android: () => "rgba(255, 255, 255, 0.5)",
@@ -159,11 +167,6 @@ const SPECS = {
   success: {
     ios: () => Color.ios.systemGreen,
     android: () => schemeHex("#248a3d", "#30d158"),
-  },
-  /** Green marks on a dark colour wash, where the light-scheme success green sinks. */
-  successOnBackdrop: {
-    ios: () => Color.ios.systemGreen,
-    android: () => "#30d158",
   },
   successText: STATE_TEXT.success,
   warningText: STATE_TEXT.warning,
