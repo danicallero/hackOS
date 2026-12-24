@@ -12,16 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  AppState,
-  BackHandler,
-  KeyboardAvoidingView,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AppState, BackHandler, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInLeft, FadeInRight, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
@@ -30,6 +21,7 @@ import { DietaryFields } from "@/components/dietary-fields";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
@@ -469,11 +461,11 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   const readable = useParticipantLayout("form", true);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
-  const { typing, onLayout } = useEndAboveKeyboard(scroll);
+  const onLayout = useEndAboveKeyboard(scroll);
   const [dockHeight, setDockHeight] = useState(0);
   if (!page) return null;
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <KeyboardRoomView rest={Math.max(space.lg, insets.bottom) - space.sm} style={{ flex: 1 }}>
       {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
       <View style={{ flex: 1 }}>
         <ScrollView
@@ -520,14 +512,14 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
           style={{
             ...readable.content,
             gap: space.xs,
-            paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
+            paddingBottom: space.sm,
             paddingTop: space.sm,
           }}
         >
           {actions}
         </FloatingDock>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardRoomView>
   );
 }
 

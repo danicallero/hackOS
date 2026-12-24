@@ -299,7 +299,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   are iOS-only: on Android they leave a floating header over unshifted content.
   Gate those options on `process.env.EXPO_OS === "ios"` and let Android keep its
   opaque compact app bar, or pad the scroll content by the full header height
-  yourself. Header-less Android tab screens draw edge-to-edge under a
+  yourself. `glassSheetOptions` already does it for every sheet. Header-less Android tab screens draw edge-to-edge under a
   transparent status bar, so they need `AndroidStatusBarScrim` (`native-ui`) to
   keep scrolled rows from sliding behind the clock. Person and company profiles
   are the exception: their tinted hero runs to the top edge and content scrolls
@@ -440,12 +440,18 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
   keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
   `test/keyboard-fields.test.ts`. On a wash its multiline cursor is one step off
-  white, because iOS drops the color of a reused field when both are equal.
+  white, because iOS drops the color of a reused field when both are equal. With `autoFocus`
+  it also asks Android for the keyboard until it is up: a `Modal` gives the
+  cursor to its field before its window can take input, and that first request
+  is lost.
 - **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
   iOS insets the content by itself; on Android the scroll view shrinks by what the
-  keyboard covers, so the focused field stays in sight. Pages that also lift a
-  floating button, a dialog or a whole sheet (`WashPage`, `AlertHost`,
-  `SheetModal`) keep their own `KeyboardAvoidingView`. A surface that makes room
+  keyboard covers, so the focused field stays in sight. A page that also
+  lifts a docked button or a toolbar (`WashPage`, the onboarding, the activity's
+  description) uses `KeyboardRoomView` (`components/keyboard-room-view.tsx`),
+  which moves in step with the keyboard. On iOS never use
+  `KeyboardAvoidingView`: it relies on `LayoutAnimation`, which does not run in
+  this app, so the page jumps before the keyboard arrives. A surface that makes room
   by itself provides `KeyboardRoomContext`, so the form inside it does not make
   room a second time and jump. `fadingEdgeLength` keeps the focused field off
   the keyboard's edge.

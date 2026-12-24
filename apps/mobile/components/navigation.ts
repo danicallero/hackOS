@@ -109,7 +109,8 @@ export const helpSheetOptions = {
   headerLargeTitle: false,
   headerShadowVisible: false,
   headerShown: true,
-  headerTransparent: true,
+  // Only iOS insets the content under a transparent bar: Android's would cover its first rows.
+  headerTransparent: Platform.OS === "ios",
   ...sheetPresentation,
   scrollEdgeEffects: { top: "soft" },
 } as const;

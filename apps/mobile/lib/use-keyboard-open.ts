@@ -21,18 +21,15 @@ export function useKeyboardOpen(): boolean {
 
 /**
  * For a page whose only typed field closes it: the end of the page is where the field is.
- * `onLayout` goes on the scroll view: Android announces the keyboard before the page has made room
- * for it, and scrolling then stops short of the end.
+ * The result goes on the scroll view's `onLayout`: Android announces the keyboard before the page
+ * has made room for it, and scrolling then stops short of the end. On iOS the page shrinks frame by
+ * frame with the keyboard, so each step goes straight to the end.
  */
-export function useEndAboveKeyboard(scroll: RefObject<{ scrollToEnd: () => void } | null>): {
-  typing: boolean;
-  onLayout: () => void;
-} {
+export function useEndAboveKeyboard(
+  scroll: RefObject<{ scrollToEnd: (options?: { animated?: boolean }) => void } | null>,
+): () => void {
   const typing = useKeyboardOpen();
-  return {
-    typing,
-    onLayout: () => {
-      if (typing) scroll.current?.scrollToEnd();
-    },
+  return () => {
+    if (typing) scroll.current?.scrollToEnd({ animated: process.env.EXPO_OS !== "ios" });
   };
 }

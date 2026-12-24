@@ -42,7 +42,6 @@ import {
 } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -146,9 +145,8 @@ export default function NotificationsScreen() {
       />
       <MessagesView
         unreadOnly={unreadOnly}
-        headerInset={process.env.EXPO_OS === "ios" && glassAvailable ? 0 : headerHeight}
+        headerInset={process.env.EXPO_OS === "ios" && !glassAvailable ? headerHeight : 0}
       />
-      {Platform.OS === "android" ? <TopEdgeBlur height={headerHeight + 16} /> : null}
     </>
   );
 }
@@ -510,7 +508,7 @@ const MessagesView = memo(function MessagesView({
           gap: 16,
           ...readable.content,
           paddingBottom: Math.max(32, bottomInset + 16),
-          // Liquid Glass insets under its bar itself; elsewhere the transparent bar covers the content.
+          // Liquid Glass insets under its bar itself; older iOS's transparent bar covers the content.
           paddingTop: headerInset + 16,
         }}
         keyboardShouldPersistTaps="handled"

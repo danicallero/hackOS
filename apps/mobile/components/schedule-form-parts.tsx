@@ -20,14 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Keyboard,
-  ScrollView,
-  Text,
-  type TextStyle,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ScrollView, Text, type TextStyle, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
@@ -36,6 +29,7 @@ import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { GlassView } from "@/components/glass-view";
 import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
@@ -456,19 +450,6 @@ export function LanguageMenu({
   );
 }
 
-/** iOS does not resize a full-screen card for the keyboard. */
-function useKeyboardOverlap() {
-  const { height } = useWindowDimensions();
-  const [top, setTop] = useState(() => Keyboard.metrics()?.screenY);
-  useEffect(() => {
-    const change = Keyboard.addListener("keyboardWillChangeFrame", (event) =>
-      setTop(event.endCoordinates.screenY),
-    );
-    return () => change.remove();
-  }, []);
-  return top === undefined ? 0 : Math.max(0, height - top);
-}
-
 type FormatAction = "h1" | "h2" | "bold" | "italic" | "link" | "bullets" | "numbers";
 
 function applyFormat(text: string, selection: Selection, action: FormatAction): TextEdit {
@@ -632,7 +613,6 @@ export function DescriptionEditor({
   }, [value]);
   const [previewing, setPreviewing] = useState(false);
   const runs = useMemo(() => styledRuns(value), [value]);
-  const keyboardOverlap = useKeyboardOverlap();
   const toolbar = (
     <FormatToolbar
       onDismiss={() => input.current?.blur()}
@@ -644,7 +624,7 @@ export function DescriptionEditor({
     />
   );
   return (
-    <View style={{ flex: 1, paddingBottom: keyboardOverlap || insets.bottom }}>
+    <KeyboardRoomView rest={insets.bottom} style={{ flex: 1 }}>
       <View style={{ height: chromeTop + IMMERSIVE_HEADER_BAND }} />
       {previewing ? (
         <ScrollView
@@ -735,6 +715,6 @@ export function DescriptionEditor({
           onPress={() => setPreviewing((current) => !current)}
         />
       </View>
-    </View>
+    </KeyboardRoomView>
   );
 }

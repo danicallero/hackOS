@@ -82,6 +82,22 @@ describe("glassSheetOptions", () => {
     expect(glassSheetOptions({}).sheetAllowedDetents).toEqual([0.6, 0.95]);
   });
 
+  it("runs the content under the bar only where the system insets it (H55, #1935)", () => {
+    for (const [os, transparent] of [
+      ["ios", true],
+      ["android", false],
+    ] as const) {
+      jest.isolateModules(() => {
+        const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+        Platform.OS = os;
+        const navigation = jest.requireActual(
+          "@/components/navigation",
+        ) as typeof import("@/components/navigation");
+        expect(navigation.glassSheetOptions({}).headerTransparent).toBe(transparent);
+      });
+    }
+  });
+
   it("opens a full-height sheet to its single top stop", () => {
     const options = glassSheetOptions({}, { fullHeight: true });
     expect(options.sheetAllowedDetents).toEqual([0.95]);
