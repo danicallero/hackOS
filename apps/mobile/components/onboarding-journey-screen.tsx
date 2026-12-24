@@ -1236,9 +1236,6 @@ function PhoneAlerts({
           </View>
         ))}
       </Section>
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
-      ) : null}
     </>
   );
 }
@@ -1270,9 +1267,6 @@ function LiveActivitiesPhase() {
             onReorder={(order) => void kinds.reorder(order)}
           />
         </Section>
-      ) : null}
-      {kinds.actionError ? (
-        <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
       ) : null}
     </>
   );

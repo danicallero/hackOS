@@ -51,6 +51,7 @@ import { Alert, Dimensions, Platform, StyleSheet } from "react-native";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import { renderMobile } from "./render";
@@ -541,9 +542,7 @@ it("keeps the badge visible and surfaces a rejected removal", async () => {
   await act(async () => {
     alert.mock.calls[0][2]?.find((button) => button.text === "delete")?.onPress?.();
   });
-  await waitFor(() =>
-    expect(alert).toHaveBeenCalledWith("scannerBusinessRejected", "Removal rejected"),
-  );
+  await waitFor(() => expect(currentError()?.message).toBe("changesNotSaved"));
   expect(screen.getByRole("button", { name: "personDeleteBadge" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "personLinkBadgeNfc" })).toBeNull();
 });

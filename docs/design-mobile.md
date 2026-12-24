@@ -24,13 +24,15 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
+| The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
+| A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
 | Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
-| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
+| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
 | Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
@@ -264,7 +266,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
   `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
   (including three-button ones), `AppSwitch`, `AppActivityIndicator`,
-  `AppRefreshControl`, `DateTimeField` (wheel sheet on Android) and never
+  `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme
   (`plugins/withAndroidAppleTheme.js`, needs a native rebuild).

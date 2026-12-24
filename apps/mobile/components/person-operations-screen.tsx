@@ -11,6 +11,7 @@ import { Platform, type ScrollView, Text, useWindowDimensions, View } from "reac
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
@@ -31,8 +32,8 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
-import { ApiError } from "@/lib/api";
-import { errorText, scanFailureText } from "@/lib/api-error-reason";
+import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
+import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -353,6 +354,8 @@ export function PersonOperationsScreen({
     [canAccredit, t, userId],
   );
 
+  const refreshControl = usePullRefresh(() => Promise.all([load(), refreshPresence()]));
+
   // The snapshot is re-published only when the roster changed, so this reloads when something did.
   useEffect(() => {
     void sync.serverSnapshot;
@@ -413,8 +416,7 @@ export function PersonOperationsScreen({
       if (claimFailed) alert(t("personLinkBadge"), t("scannerNfcWriteFailed"));
     } catch (cause) {
       void scanOutcomeHaptic("rejected");
-      const message = errorText(cause, t, t("requestError"));
-      alert(cause instanceof ApiError ? t("scannerBusinessRejected") : t("requestError"), message);
+      showError(apiErrorText(cause, t, t("changesNotSaved")));
     } finally {
       badgeMutationInFlight.current = false;
       setBusy(false);
@@ -522,7 +524,7 @@ export function PersonOperationsScreen({
               void haptic(result.state === "acknowledged" ? "warning" : "light");
             } catch (cause) {
               void haptic("error");
-              alert(t("scannerBusinessRejected"), errorText(cause, t, t("requestError")));
+              showError(apiErrorText(cause, t, t("changesNotSaved")));
             } finally {
               badgeMutationInFlight.current = false;
               setBusy(false);
@@ -554,7 +556,7 @@ export function PersonOperationsScreen({
       if (snapshot) await load(snapshot);
       await refreshPresence();
     } catch (cause) {
-      alert(t("requestError"), errorText(cause, t, t("requestError")));
+      showError(apiErrorText(cause, t, t("requestError")));
     }
   }
 
@@ -902,6 +904,7 @@ export function PersonOperationsScreen({
           importantForAccessibility: badgeInputOpen ? "no-hide-descendants" : "auto",
         }}
         scrollRef={scrollRef}
+        refreshControl={refreshControl}
         {...trueTop.scrollProps}
         onScroll={(event) => {
           const y = event.nativeEvent.contentOffset.y;
