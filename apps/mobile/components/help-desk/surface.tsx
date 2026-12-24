@@ -106,7 +106,7 @@ export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
         name={STATE_MARK[tone]}
         top={0}
         size={220}
-        tint={dark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.32)"}
+        tint={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.32)"}
       />
     </>
   );

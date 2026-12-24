@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react-native";
+import { screen } from "@testing-library/react-native";
 import { useImperativeHandle } from "react";
 import { PresenceScreen } from "@/components/presence-screen";
 import { pullToRefresh } from "./pull";
@@ -12,6 +12,7 @@ jest.mock("expo-router", () => ({
   useNavigation: () => mockNavigation,
 }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
+jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/scanner-db", () => ({ findPersonById: async () => mockFindPerson() }));
 jest.mock("@/components/presence-management", () => ({
   PresenceManagement: ({ ref }: { ref?: React.Ref<{ reload: () => void }> }) => {
@@ -27,10 +28,13 @@ it("reads the timeline again on a pull (H25, H55)", async () => {
   expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
-it("names its bar after the person (H25, H55)", async () => {
-  mockFindPerson.mockReturnValue({ name: "Carmen", surname: "Freire", badgeId: null });
+it.each([
+  ["a person on this device", { name: "Carmen", surname: "Freire", badgeId: null }],
+  ["a person who is not on this device", null],
+])("has a title of its own for %s (H25, H55, #1948)", async (_case, person) => {
+  mockNavigation.setOptions.mockClear();
+  mockFindPerson.mockReturnValue(person);
   await renderMobile(<PresenceScreen />);
-  await waitFor(() =>
-    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ title: "Carmen Freire" }),
-  );
+  expect(mockNavigation.setOptions).toHaveBeenCalledWith({ title: "personPresenceTitle" });
+  if (person) expect(await screen.findByRole("header", { name: "Carmen Freire" })).toBeVisible();
 });

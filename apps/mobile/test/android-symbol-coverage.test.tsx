@@ -36,7 +36,9 @@ describe("Android symbols (H55)", () => {
   it("keeps the size of its box when the system text is larger", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     await render(<SymbolView name="square.and.pencil" size={20} tintColor="black" />);
-    const glyph = await screen.findByText(String.fromCodePoint(glyphs.edit_square as number));
+    const glyph = await screen.findByText(String.fromCodePoint(glyphs.edit_square as number), {
+      includeHiddenElements: true,
+    });
     expect(glyph.props.allowFontScaling).toBe(false);
   });
 });

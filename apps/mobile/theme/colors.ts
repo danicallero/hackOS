@@ -100,6 +100,14 @@ const SPECS = {
     ios: () => "rgba(255, 255, 255, 0.84)",
     android: () => "rgba(255, 255, 255, 0.84)",
   },
+  /**
+   * The large faint symbol of a dark wash. A card in front of it is lighter by as much, so with
+   * `onBackdropSecondary` it decides that card's contrast (`test/ui/wash-contrast.test.ts`).
+   */
+  onBackdropSymbol: {
+    ios: () => "rgba(255, 255, 255, 0.07)",
+    android: () => "rgba(255, 255, 255, 0.07)",
+  },
   onBackdropTertiary: {
     ios: () => "rgba(255, 255, 255, 0.5)",
     android: () => "rgba(255, 255, 255, 0.5)",
@@ -159,11 +167,6 @@ const SPECS = {
   success: {
     ios: () => Color.ios.systemGreen,
     android: () => schemeHex("#248a3d", "#30d158"),
-  },
-  /** Green marks on a dark colour wash, where the light-scheme success green sinks. */
-  successOnBackdrop: {
-    ios: () => Color.ios.systemGreen,
-    android: () => "#30d158",
   },
   successText: STATE_TEXT.success,
   warningText: STATE_TEXT.warning,
@@ -258,6 +261,7 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   onStage: string;
   passInk: string;
   passMutedInk: string;
+  onLogoPlate: string;
   /** The camera cutout's black that a profile photo is drawn into, and the photo viewer's ground (H55). */
   cutout: string;
   /** The ground behind a live camera preview, black in both appearances. */
@@ -297,6 +301,8 @@ function buildPalette(): Palette {
     stageMid: "#222224",
     stageSelection: "rgba(255,255,255,0.18)",
     onStage: "#ffffff",
+    /** What stands in for a logo on its plate, white in both appearances. */
+    onLogoPlate: "#6c6c70",
     passInk: "#000000",
     passMutedInk: "#6c6c70",
     cutout: "#000000",

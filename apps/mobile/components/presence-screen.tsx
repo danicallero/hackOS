@@ -8,6 +8,7 @@ import {
   PresenceManagement,
   type PresenceManagementHandle,
 } from "@/components/presence-management";
+import { useLocale } from "@/lib/i18n";
 import { findPersonById } from "@/lib/scanner-db";
 import { type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -27,6 +28,7 @@ export function PresenceScreen() {
   }>();
   const userId = Number(id);
   const navigation = useNavigation();
+  const { t } = useLocale();
   const insets = useSafeAreaInsets();
   const [personName, setPersonName] = useState<string | null>(null);
   const [personBadgeId, setPersonBadgeId] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function PresenceScreen() {
   useLayoutEffect(() => {
     navigation.setOptions(transparentDetailHeaderOptions);
   }, [navigation]);
-  useBackMenuTitle(personName);
+  useBackMenuTitle(t("personPresenceTitle"));
 
   useEffect(() => {
     let active = true;

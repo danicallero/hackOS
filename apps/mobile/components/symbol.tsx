@@ -8,23 +8,41 @@ import { colors } from "@/theme/colors";
 
 export type SymbolViewProps = Omit<ExpoSymbolViewProps, "name"> & { name: SymbolName };
 
+/**
+ * A row with no label of its own is read as the text inside it. iOS adds the name it gives each
+ * SF Symbol ("add", "tab") and Android the glyph, and `accessible={false}` stops neither. (#1948)
+ */
+const UNREAD = {
+  accessible: false,
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
 export function SymbolView(props: SymbolViewProps) {
+  const reading = props.accessibilityLabel
+    ? { accessible: true, accessibilityLabel: props.accessibilityLabel }
+    : UNREAD;
   if (Platform.OS !== "android") {
-    return <ExpoSymbolView type="hierarchical" {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} {...reading} />;
   }
+  const { accessibilityLabel: _, style, ...drawing } = props;
+  const size = props.size ?? 24;
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
   const symbol = (
     <ExpoSymbolView
       type="hierarchical"
-      {...props}
+      {...drawing}
       name={{ android: ANDROID_SYMBOL_NAMES[props.name], ios: props.name }}
     />
   );
   if (!isBadge) {
-    return symbol;
+    return (
+      <View {...reading} style={[{ height: size, width: size }, style]}>
+        {symbol}
+      </View>
+    );
   }
 
-  const size = typeof props.size === "number" ? props.size : 22;
   const dotSize = Math.round(size * 0.32);
   const dotOffset = Math.round(size * 0.04);
   const dotColor =
@@ -34,18 +52,11 @@ export function SymbolView(props: SymbolViewProps) {
 
   return (
     <View
-      accessible={false}
-      style={{
-        alignItems: "center",
-        height: size,
-        justifyContent: "center",
-        position: "relative",
-        width: size,
-      }}
+      {...reading}
+      style={[{ alignItems: "center", height: size, justifyContent: "center", width: size }, style]}
     >
       {symbol}
       <View
-        accessible={false}
         testID="android-notification-badge-dot"
         style={{
           backgroundColor: dotColor,

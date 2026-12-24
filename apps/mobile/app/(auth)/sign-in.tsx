@@ -178,7 +178,13 @@ export default function SignInScreen() {
       hitSlop={8}
       onPress={() => void Linking.openURL(`${EVENT_WEBSITE_URL}/${path}`)}
     >
-      <Text style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.footnote.fontSize }}>
+      <Text
+        style={{
+          color: BACKDROP_INK.secondaryLabel,
+          fontSize: type.footnote.fontSize,
+          textAlign: "center",
+        }}
+      >
         {label}
       </Text>
     </PressableFeedback>
@@ -210,7 +216,16 @@ export default function SignInScreen() {
           >
             {t("eventAccessNotice", { website: EVENT_WEBSITE_DISPLAY })}
           </Text>
-          <View style={{ flexDirection: "row", gap: space.xl }}>
+          <View
+            testID="sign-in-legal"
+            style={{
+              columnGap: space.xl,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              rowGap: space.md,
+            }}
+          >
             {legalLink(t("accountTerms"), "terms")}
             {legalLink(t("accountPrivacyPolicy"), "privacy")}
           </View>
@@ -239,7 +254,7 @@ export default function SignInScreen() {
                     : t("accountRemovalPending")
               }
             />
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 16 }}>
+            <View style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
               <PressableFeedback
                 feedback="opacity"
                 accessibilityRole="link"

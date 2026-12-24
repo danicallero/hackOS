@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
@@ -39,6 +39,7 @@ export function AvailabilityTimeline({
   onEdit: (index: number) => void;
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   return (
     <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
       {days.map((day) => {
@@ -54,7 +55,7 @@ export function AvailabilityTimeline({
                 hitSlop={12}
                 onPress={() => onAdd(day, null)}
               >
-                <SymbolView name="plus.circle.fill" size={24} tintColor={colors.accent} />
+                <SymbolView name="plus.circle.fill" size={24} tintColor={ink.action} />
               </PressableFeedback>
             </DayHeading>
             <DayTrack
@@ -92,14 +93,20 @@ function DayHeading({
 }) {
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-      <AppText variant="subhead" style={{ fontWeight: "600" }}>
+      {/* Android can measure a text a fraction too narrow and drop its last word: it needs room. */}
+      <AppText variant="subhead" style={{ flexGrow: 1, fontWeight: "600" }}>
         {label}
       </AppText>
       <AppText
         variant="subhead"
         tone="secondary"
         numberOfLines={1}
-        style={{ flex: 1, fontVariant: ["tabular-nums"], textAlign: "right" }}
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          fontVariant: ["tabular-nums"],
+          textAlign: "right",
+        }}
       >
         {summary}
       </AppText>
@@ -126,23 +133,28 @@ export function DayTrack({
   onEdit?: (index: number) => void;
 }) {
   const [width, setWidth] = useState(0);
+  const ink = useInk();
+  const onBackdrop = ink.scheme === "dark";
+  // A stretch on a wash is white, as the mark is on the rest of the track.
+  const nowInStretch =
+    nowMinute !== null &&
+    pieces.some((piece) => piece.start <= nowMinute && nowMinute <= piece.end);
+  const touchMark = onBackdrop && nowInStretch ? colors.onBackdropInverse : ink.label;
   const now =
     nowMinute === null ? null : (
       <View
         pointerEvents="none"
         testID="availability-now"
         style={{
-          backgroundColor: onTouch ? colors.label : colors.destructive,
+          backgroundColor: onTouch ? touchMark : colors.destructive,
           bottom: onTouch ? 0 : -4,
           left: percent(nowMinute),
           position: "absolute",
           top: onTouch ? 0 : -4,
-          width: onTouch ? StyleSheet.hairlineWidth * 2 : 2,
+          width: 2,
         }}
       />
     );
-  const ink = useInk();
-  const onBackdrop = ink.scheme === "dark";
   const trackFill = onBackdrop ? colors.onBackdropTrack : colors.elevatedSurface;
   const stretchFill = onBackdrop ? ink.label : colors.accent;
   const lineFill = onBackdrop ? ink.separator : colors.separator;

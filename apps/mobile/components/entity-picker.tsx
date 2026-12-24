@@ -196,7 +196,7 @@ export function EntityPicker({
       <EntityText entity={entity} />
       {pending === `remove:${entity.key}` ? (
         <View style={{ alignItems: "center", minWidth: 44 }}>
-          <AppActivityIndicator size="small" color={colors.destructive} />
+          <AppActivityIndicator size="small" color={ink.destructive} />
         </View>
       ) : null}
     </>
