@@ -1,11 +1,12 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
+import { CheckRow } from "@/components/check-row";
 import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { NavRow } from "@/components/project-ui";
-import { CheckRow, NO_EXTENT, SearchLead } from "@/components/searchable-picker";
+import { NO_EXTENT, SearchLead } from "@/components/searchable-picker";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";

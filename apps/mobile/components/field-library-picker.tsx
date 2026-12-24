@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { SheetModal } from "@/components/app-sheet";
+import { CheckRow } from "@/components/check-row";
 import { ActionButton, FloatingGlassButton, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -164,14 +165,10 @@ export function FieldLibraryPicker({
                 {names.map((name, index) => (
                   <View key={name}>
                     {index > 0 ? <Separator /> : null}
-                    <PressableFeedback
-                      feedback="row"
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={name}
-                      accessibilityState={{
-                        checked: value.includes(name),
-                        disabled: disabled || busy,
-                      }}
+                    <CheckRow
+                      role="checkbox"
+                      label={name}
+                      selected={value.includes(name)}
                       disabled={disabled || busy}
                       onPress={() =>
                         onChange(
@@ -180,26 +177,7 @@ export function FieldLibraryPicker({
                             : [...value, name],
                         )
                       }
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        paddingHorizontal: 16,
-                      }}
-                    >
-                      <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                        {name}
-                      </Text>
-                      {value.includes(name) && (
-                        <SymbolView
-                          name="checkmark"
-                          tintColor={colors.accent}
-                          size={18}
-                          accessible={false}
-                        />
-                      )}
-                    </PressableFeedback>
+                    />
                   </View>
                 ))}
               </View>

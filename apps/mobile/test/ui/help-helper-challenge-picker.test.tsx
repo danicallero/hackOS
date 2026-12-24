@@ -50,17 +50,6 @@ jest.mock("@/theme/colors", () => ({
 jest.mock("@/components/searchable-picker", () => ({
   NO_EXTENT: { lead: 0, results: 0 },
   SearchLead: require("react").createContext(() => {}),
-  CheckRow: ({
-    label,
-    selected,
-    onPress,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-  }) => (
-    <MockPressable accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress} />
-  ),
   SearchablePickerSheet: ({
     children,
     onConfirm,
