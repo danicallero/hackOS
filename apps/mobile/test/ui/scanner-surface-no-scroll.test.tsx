@@ -9,12 +9,19 @@ jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarBottomInset: () => 0 }));
-jest.mock("@/components/scanner-action-button", () => ({
-  ScannerActionButton: (props: { label: string; size?: string }) => {
-    const { Text } = require("react-native");
-    return <Text>{`${props.label}:${props.size}`}</Text>;
-  },
-}));
+jest.mock("@/components/scanner-action-button", () => {
+  const { Text } = require("react-native");
+  const ScannerActionButton = (props: { label: string; size?: string }) => (
+    <Text>{`${props.label}:${props.size}`}</Text>
+  );
+  return {
+    ScannerActionButton,
+    ScannerActionRow: (props: { actions: { label: string }[]; size?: string }) =>
+      props.actions.map(({ label }) => (
+        <ScannerActionButton key={label} label={label} size={props.size} />
+      )),
+  };
+});
 
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { renderMobile } from "./render";

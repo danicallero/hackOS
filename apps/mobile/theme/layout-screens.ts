@@ -15,7 +15,7 @@ export const OPERATOR_COLUMN_MAX = { compact: 440, medium: 520, expanded: 720 } 
 /** The column holds the stat block on one row from this width (primary + two equal columns). */
 export const STAT_ROW_MIN_WIDTH = 440;
 
-/** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps), so "Enter code manually" never wraps. */
+/** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps). A longer label wraps and the row grows with it. */
 export const ACTION_ROW_MIN_WIDTH = 680;
 
 export const OPERATOR_SHORT_HEIGHT = 520;
