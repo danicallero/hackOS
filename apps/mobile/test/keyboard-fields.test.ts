@@ -2,12 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(__dirname, "..");
-// These lift a floating button, a dialog or a whole sheet together with the page.
+// The first two are Android only: `KeyboardAvoidingView` jumps ahead of the keyboard on iOS.
 const LIFTS_MORE_THAN_THE_PAGE = [
   "components/alert-host.tsx",
   "components/app-sheet.tsx",
-  "components/onboarding-journey-screen.tsx",
-  "components/wash-page.tsx",
+  "components/keyboard-room-view.tsx",
 ];
 
 const SOURCES = ["app", "components"].flatMap((folder) =>

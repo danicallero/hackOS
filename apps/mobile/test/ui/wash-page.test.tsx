@@ -68,11 +68,10 @@ it("scrolls to its field once the page has made room for the keyboard, not befor
   });
   const scrollToEnd = jest.fn();
   const { result } = await renderHook(() => useEndAboveKeyboard({ current: { scrollToEnd } }));
-  result.current.onLayout();
+  result.current();
   await act(() => (listeners.keyboardWillShow ?? listeners.keyboardDidShow)?.());
-  expect(result.current.typing).toBe(true);
   expect(scrollToEnd).not.toHaveBeenCalled();
-  result.current.onLayout();
+  result.current();
   expect(scrollToEnd).toHaveBeenCalledTimes(1);
   listen.mockRestore();
 });

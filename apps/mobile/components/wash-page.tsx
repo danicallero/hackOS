@@ -1,7 +1,7 @@
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
-import { KeyboardAvoidingView, type RefreshControlProps, Text, View } from "react-native";
+import { type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -17,6 +17,7 @@ import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { ACTION_HEIGHT } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -68,8 +69,8 @@ export function WashPage({
   const insets = useSafeAreaInsets();
   const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
   const scroll = useRef<Animated.ScrollView>(null);
-  const { typing, onLayout } = useEndAboveKeyboard(scroll);
-  const [dockHeight, setDockHeight] = useState(space.sm + ACTION_HEIGHT + dockInset);
+  const onLayout = useEndAboveKeyboard(scroll);
+  const [dockHeight, setDockHeight] = useState(2 * space.sm + ACTION_HEIGHT);
   const band = insets.top + nativeBarHeight();
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
@@ -92,7 +93,7 @@ export function WashPage({
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
       <InkContext.Provider value={BACKDROP_INK}>
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <KeyboardRoomView rest={dock ? dockInset - space.sm : 0} style={{ flex: 1 }}>
           {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
           <View style={{ flex: 1 }}>
             <ScrollEdge enabled={nativeEdge} active={underBar}>
@@ -141,7 +142,7 @@ export function WashPage({
                 onHeight={setDockHeight}
                 style={{
                   ...readable.content,
-                  paddingBottom: typing ? space.sm : dockInset,
+                  paddingBottom: space.sm,
                   paddingTop: space.sm,
                 }}
               >
@@ -154,7 +155,7 @@ export function WashPage({
               </FloatingDock>
             ) : null}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoomView>
       </InkContext.Provider>
       {nativeEdge ? null : (
         <TopEdgeBlur
