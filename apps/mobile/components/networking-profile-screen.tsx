@@ -2,7 +2,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActionTile } from "@/components/action-tile";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
@@ -56,7 +56,7 @@ import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, radius, space, type } from "@/theme";
+import { colors, pressed, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -308,18 +308,20 @@ export default function NetworkingProfileScreen() {
     const actions = (
       <View style={{ gap: 14 }}>
         {/* #934: favorite and note belong to whoever scans you, so they are inert here. */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <ActionTiles>
           <View
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             pointerEvents="none"
-            style={{ flex: 2, flexDirection: "row", gap: 10, opacity: 0.4 }}
+            style={{ flex: readable.stacked ? undefined : 2, opacity: pressed.disabledOpacity }}
           >
-            <ActionTile icon="star" label={t("diaryFavourite")} onPress={() => {}} />
-            <ActionTile icon="note.text" label={t("diaryNote")} onPress={() => {}} />
+            <ActionTiles>
+              <ActionTile icon="star" label={t("diaryFavourite")} onPress={() => {}} />
+              <ActionTile icon="note.text" label={t("diaryNote")} onPress={() => {}} />
+            </ActionTiles>
           </View>
           {cvTile}
-        </View>
+        </ActionTiles>
         {manageCv ? (
           <Section>
             <CvRow

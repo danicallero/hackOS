@@ -99,6 +99,10 @@ the official Playwright container matching the version in `pnpm-lock.yaml`, so n
 browser or system library is installed during the run (#1546). WebKit runs
 headed under `xvfb-run`: its headless Linux build crashes the page while a dialog
 animates in.
+That build also never finishes the view transition between two account cards, so
+specs that move between them call `skipCardHandover` (`e2e/browser/card-handover.ts`),
+which changes nothing in the other engines. Each click takes about a second there,
+so the WebKit project has a 60 s limit per test.
 Like the Chromium PR subset it serves
 the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side

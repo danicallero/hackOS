@@ -1,7 +1,8 @@
 @layer components {
   /* H72: the row owns its hover, pressed and focus, so they fill it from one end of its hairline to
      the other. `row-target` is the control the whole row stands for; any other control in the row,
-     a label's own checkbox included, sits above it and keeps its own click. */
+     a label's own checkbox and a photo that enlarges included, sits above it and keeps its own
+     click. */
   .list-row {
     position: relative;
     isolation: isolate;
@@ -29,7 +30,10 @@
     cursor: not-allowed;
   }
 
-  .list-row :where(a, button, input, select, textarea, label, [tabindex]):not(.row-target) {
+  .list-row
+    :where(a, button, input, select, textarea, label, [tabindex], [data-enlarges]):not(
+      .row-target
+    ) {
     position: relative;
     z-index: var(--z-raised);
   }

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
-import { ActionTile } from "@/components/action-tile";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Dimensions, StyleSheet } from "react-native";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { colors, pressed } from "@/theme";
 
@@ -42,5 +42,24 @@ describe("ActionTile (H55)", () => {
     await rerender(<ActionTile icon="plus" label="tile" busy onPress={onPress} />);
     await fireEvent.press(screen.getByRole("button"));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [1, "row", "column", 1],
+    [2.4, "column", "row", undefined],
+  ])("at text scale %s lays the tiles in a %s", async (fontScale, tiles, content, lines) => {
+    const window = Dimensions.get("window");
+    Dimensions.set({ window: { ...window, fontScale } });
+    await render(
+      <ActionTiles>
+        <ActionTile icon="flag" label="Denunciar" onPress={jest.fn()} />
+      </ActionTiles>,
+    );
+    const group = StyleSheet.flatten(screen.root?.props.style);
+    expect(group.flexDirection).toBe(tiles);
+    expect(surface().flexDirection).toBe(content);
+    expect(surface().flex).toBe(tiles === "row" ? 1 : undefined);
+    expect(screen.getByText("Denunciar").props.numberOfLines).toBe(lines);
+    await act(async () => Dimensions.set({ window }));
   });
 });

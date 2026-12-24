@@ -371,7 +371,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           scope={
             <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               {view === "calendar" && canEdit && (
-                <ScheduleAddDay value={extraDay} onChange={setExtraDay} />
+                <ScheduleAddDay items={items ?? []} value={extraDay} onChange={setExtraDay} />
               )}
               <ScheduleViewSwitch view={view} onChange={chooseView} />
             </div>

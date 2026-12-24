@@ -83,7 +83,7 @@ const travelled = (drag: Drag, event: Point) =>
   Math.abs(event.clientX - drag.x) >= CLICK_SLOP_PX ||
   Math.abs(event.clientY - drag.y) >= CLICK_SLOP_PX;
 
-function usePublicEvent() {
+export function usePublicEvent() {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   useEffect(() => {
     let live = true;

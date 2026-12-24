@@ -188,9 +188,12 @@ test("dragging a free range prefills the creation form and clicking opens an act
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
 });
 
-test("an activity can be dragged onto another day", async ({ page }) => {
+test("an activity can be dragged onto another day", async ({ page, isMobile }) => {
   const { updates } = await setup(page, true);
-  await page.getByLabel("Add day").fill("2026-10-14");
+  if (isMobile) {
+    await page.getByRole("button", { name: "Add day", exact: true }).click();
+    await page.getByRole("dialog", { name: "Add day" }).getByText("14", { exact: true }).click();
+  } else await page.getByLabel("Add day").fill("2026-10-14");
   const second = page.getByRole("button", { name: /^Parallel session,/ });
   const item = await second.boundingBox();
   const next = await page.locator("[data-calendar-track]").nth(1).boundingBox();
