@@ -80,7 +80,12 @@ jest.mock("@/components/header-back-button", () => ({
 jest.mock("expo-router", () => ({
   useScrollToTop: jest.fn(),
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
-  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace }),
+  useRouter: () => ({
+    push: mockPush,
+    back: mockBack,
+    canGoBack: () => true,
+    replace: mockReplace,
+  }),
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
@@ -482,7 +487,7 @@ describe("project hero (H55, #1894)", () => {
     await renderMobile(<ChallengeDetailScreen />, { insets: page });
     await screen.findByText("Build with open data.");
     expect(paintedSpan("challenge-hero", 951, page)).toEqual({ left: 0, right: 951 });
-    expect(paintedSpan("challenge-page", 951, page)).toEqual({ left: 0, right: 867 });
+    expect(paintedSpan("challenge-detail-content", 951, page)).toEqual({ left: 0, right: 867 });
   });
 
   it.each([
@@ -1427,8 +1432,7 @@ it.each([
   );
   expect(await screen.findByText(challenges[0].title)).toBeTruthy();
   expect(screen.getByText(/queueStatusCalled/)).toBeTruthy();
-  // The compact bar title is always mounted and shows by scroll position, so it adds one.
-  expect(screen.getAllByText("projectDraft")).toHaveLength(count + 1);
+  expect(screen.getAllByText("projectDraft")).toHaveLength(count);
   expect(screen.getAllByText(/A rather long challenge name/)).toHaveLength(count);
   expect(screen.getAllByLabelText("projectName")).toHaveLength(1);
 });

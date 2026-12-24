@@ -50,7 +50,7 @@ modal route). A sheet's content is capped at 720 dp on compact and medium window
 navigation and backdrops belong at the display edge, and each screen caps its own reading
 column (`useParticipantLayout`, `useOperatorListColumn`). Schedule uses a proportional list beside
 a detail column capped at 760 dp and aligned to the divider. The Scanner
-profile uses the same alignment and its color wash covers the full pane.
+profile uses the same alignment and its photo hero spans the full pane.
 Company profiles, Help requests, the project editor and My queue center their
 reading columns within the full window. Company and project editor hero
 backgrounds still span the viewport. On wide windows the project editor uses
@@ -78,10 +78,9 @@ every person's account photo, whether or not their public profile shares it; the
 screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
 avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
 bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
-while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
-scroll-edge blur continue under the system column while foreground content stays within the host's
-side inset. Folded standalone person routes use the same saturated activity wash and
-symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+over the neutral page. `SideBleed` plus the scroll-edge blur continue under the system column while
+foreground content stays within the host's side inset. Folded standalone person routes use the same
+neutral page under the photo hero; asymmetric side-column insets keep the hero centered
 on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own
