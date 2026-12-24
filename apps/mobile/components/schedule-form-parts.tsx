@@ -813,10 +813,10 @@ function FormatToolbar({
 
 const RUN_STYLES: Record<RunKind, TextStyle> = {
   plain: {},
-  marker: { color: colors.tertiaryLabel },
+  marker: {},
   bold: { fontWeight: type.headline.fontWeight },
   italic: { fontStyle: "italic" },
-  link: { color: colors.interactiveText, textDecorationLine: "underline" },
+  link: { textDecorationLine: "underline" },
   // The extra line height falls above a heading, which would otherwise touch the line before it.
   h1: {
     ...type.title,
@@ -931,7 +931,7 @@ export function DescriptionEditor({
                 style={[
                   RUN_STYLES[run.kind],
                   run.kind === "marker" ? { color: ink.tertiaryLabel } : null,
-                  run.kind === "link" && ink.scheme ? { color: ink.label } : null,
+                  run.kind === "link" ? { color: ink.action } : null,
                   // iOS takes a line's height from its first character: the heading's "#".
                   run.kind === "marker"
                     ? { lineHeight: RUN_STYLES[runs[position + 1]?.kind ?? "plain"].lineHeight }

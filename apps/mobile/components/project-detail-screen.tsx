@@ -32,7 +32,6 @@ import {
   useLargeTitleFade,
   useNameReveal,
 } from "@/components/floating-title";
-import { InkContext } from "@/components/form-ink";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
@@ -48,7 +47,7 @@ import {
   ProjectMeshHero,
   StateMark,
   TeamStack,
-  WASH_INK,
+  WashInk,
 } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useScrollBleed } from "@/components/side-bleed";
@@ -851,7 +850,7 @@ export function ProjectEditor({
   return (
     <>
       <ProjectBackdrop uri={projectHero.uri} tone={state.tone} />
-      <InkContext.Provider value={WASH_INK}>
+      <WashInk>
         <ScrollEdgeMarker hideEdges={false}>
           <ScrollView
             onScroll={(event) => revealTitle(event.nativeEvent.contentOffset.y)}
@@ -1062,7 +1061,7 @@ export function ProjectEditor({
             </View>
           </ScrollView>
         </ScrollEdgeMarker>
-      </InkContext.Provider>
+      </WashInk>
       {
         <ScrollBarTitle
           progress={progress}
