@@ -19,6 +19,7 @@ import {
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import {
   ActionButton,
   EmptyState,
@@ -847,6 +848,7 @@ export function TeamOperationsScreen() {
           </ModalSheet>
         ) : null}
       </ScrollView>
+      <LargeTitleMargin column={listColumn} />
     </>
   );
 }

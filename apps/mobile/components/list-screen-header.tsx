@@ -10,6 +10,7 @@ import {
   headerTitle,
 } from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { LargeTitleMargin, type TitleColumn } from "@/components/large-title-margin";
 import { LegacyBackButton, LegacyScreenHeader } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -59,6 +60,7 @@ export function ListScreenHeader({
   titleElement,
   actions = [],
   back,
+  column,
   search,
 }: {
   title: string;
@@ -70,10 +72,17 @@ export function ListScreenHeader({
   /** Replaces the text of the title on a glass bar. */
   titleElement?: ReactElement;
   actions?: HeaderAction[];
-  /** Where back goes when nothing is below. A tab's root has none and keeps its title fixed. */
-  back?: Href;
   search?: ListSearch;
-}) {
+} & (
+  | {
+      /** Where back goes when nothing is below. */
+      back: Href;
+      /** What the rows stand in, so the large title starts on their line. */
+      column: TitleColumn;
+    }
+  /** A tab's root keeps its title fixed. */
+  | { back?: undefined; column?: undefined }
+)) {
   const { t } = useLocale();
   const navigation = useNavigation();
   const router = useRouter();
@@ -127,6 +136,7 @@ export function ListScreenHeader({
           }
           right={actions}
         />
+        {column ? <LargeTitleMargin column={column} /> : null}
       </>
     );
   return (

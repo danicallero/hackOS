@@ -17,6 +17,7 @@ import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { GroupHeader } from "@/components/help-desk/rows";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ListScreenHeader } from "@/components/list-screen-header";
 import {
   EmptyState,
@@ -433,6 +434,7 @@ export function PeopleDirectoryScreen({
             ? "/(tabs)/schedule"
             : "/(tabs)/scan"
       }
+      column={listColumn}
       search={{
         label: t("scheduleSearch"),
         placeholder: t("scannerPeopleSearchPlaceholder"),
@@ -545,7 +547,13 @@ export function PeopleDirectoryScreen({
 
   // In the pane's native stack the list is the screen's own root scroll view (no wrapping View),
   // so UIKit collapses the large title and draws the scroll-edge blur as it scrolls.
-  if (nativeHeader) return list;
+  if (nativeHeader)
+    return (
+      <>
+        {list}
+        <LargeTitleMargin column={listColumn} />
+      </>
+    );
   // The system's bar reads its scroll view from the screen's first native child.
   if (!panelHeader && glassAvailable)
     return (

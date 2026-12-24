@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -162,97 +163,100 @@ export function StandDetailScreen() {
   const qrTags = stand?.tags.filter((tag) => tag.kind === "qr") ?? [];
 
   return (
-    // The ScrollView is the screen's root so the native large title can track
+    // The ScrollView is the screen's first native child so the native large title can track
     // it and collapse; a wrapping View would draw content under the header.
-    <ScrollView
-      style={{ backgroundColor: colors.background, flex: 1 }}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={refreshControl}
-      contentContainerStyle={{
-        gap: 24,
-        paddingVertical: 16,
-        ...readable.content,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-    >
-      <StandNfcModal stand={active} onCancel={cancel} />
-      {error && stand ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-      {error && !stand ? (
-        <RequestFeedback error={error} onRetry={() => void load()} />
-      ) : missing ? (
-        <ScreenState icon="building.2" title={t("companyNotFound")} />
-      ) : stand === null ? (
-        <RequestFeedback loading />
-      ) : (
-        <>
-          <Section footer={stand.scannable ? undefined : t("standsNotScannableNotice")}>
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 64,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }}
-            >
-              <StandLogo stand={stand} size={40} />
-              <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                {t("standsScannable")}
-              </Text>
-              <AppSwitch
-                accessibilityLabel={t("standsScannableFor", { name: stand.name })}
-                disabled={scanBusy}
-                onValueChange={(value) => void setScannable(value)}
-                value={stand.scannable}
-              />
-            </View>
-          </Section>
-
-          <View style={{ gap: 12 }}>
-            <ActionButton
-              variant="filled"
-              icon="wave.3.right"
-              label={t("standsLinkNfc")}
-              busy={active !== null}
-              disabled={nfcStatus !== "supported"}
-              onPress={() => void link(stand)}
-            />
-            {nfcStatus === "unsupported" ? (
-              <Text
-                selectable
+    <>
+      <ScrollView
+        style={{ backgroundColor: colors.background, flex: 1 }}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={refreshControl}
+        contentContainerStyle={{
+          gap: 24,
+          paddingVertical: 16,
+          ...readable.content,
+          paddingBottom: Math.max(32, tabBarBottomInset + 16),
+        }}
+      >
+        <StandNfcModal stand={active} onCancel={cancel} />
+        {error && stand ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+        {error && !stand ? (
+          <RequestFeedback error={error} onRetry={() => void load()} />
+        ) : missing ? (
+          <ScreenState icon="building.2" title={t("companyNotFound")} />
+        ) : stand === null ? (
+          <RequestFeedback loading />
+        ) : (
+          <>
+            <Section footer={stand.scannable ? undefined : t("standsNotScannableNotice")}>
+              <View
                 style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.subhead.fontSize,
-                  lineHeight: 20,
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 12,
+                  minHeight: 64,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
                 }}
               >
-                {t("standsNfcUnavailable")}
-              </Text>
-            ) : null}
-            {outcome ? <StandLinkResult outcome={outcome} /> : null}
-          </View>
+                <StandLogo stand={stand} size={40} />
+                <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
+                  {t("standsScannable")}
+                </Text>
+                <AppSwitch
+                  accessibilityLabel={t("standsScannableFor", { name: stand.name })}
+                  disabled={scanBusy}
+                  onValueChange={(value) => void setScannable(value)}
+                  value={stand.scannable}
+                />
+              </View>
+            </Section>
 
-          {stand.tags.length === 0 ? <EmptyState icon="tag" title={t("standsNoTags")} /> : null}
-          {nfcTags.length > 0 ? (
-            <TagSection
-              title={t("standsNfcTags")}
-              tags={nfcTags}
-              removing={removing}
-              onRemove={confirmRemove}
-            />
-          ) : null}
-          {qrTags.length > 0 ? (
-            <TagSection
-              title={t("standsQrCodes")}
-              tags={qrTags}
-              removing={removing}
-              onRemove={confirmRemove}
-            />
-          ) : null}
-        </>
-      )}
-    </ScrollView>
+            <View style={{ gap: 12 }}>
+              <ActionButton
+                variant="filled"
+                icon="wave.3.right"
+                label={t("standsLinkNfc")}
+                busy={active !== null}
+                disabled={nfcStatus !== "supported"}
+                onPress={() => void link(stand)}
+              />
+              {nfcStatus === "unsupported" ? (
+                <Text
+                  selectable
+                  style={{
+                    color: colors.secondaryLabel,
+                    fontSize: type.subhead.fontSize,
+                    lineHeight: 20,
+                  }}
+                >
+                  {t("standsNfcUnavailable")}
+                </Text>
+              ) : null}
+              {outcome ? <StandLinkResult outcome={outcome} /> : null}
+            </View>
+
+            {stand.tags.length === 0 ? <EmptyState icon="tag" title={t("standsNoTags")} /> : null}
+            {nfcTags.length > 0 ? (
+              <TagSection
+                title={t("standsNfcTags")}
+                tags={nfcTags}
+                removing={removing}
+                onRemove={confirmRemove}
+              />
+            ) : null}
+            {qrTags.length > 0 ? (
+              <TagSection
+                title={t("standsQrCodes")}
+                tags={qrTags}
+                removing={removing}
+                onRemove={confirmRemove}
+              />
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+      <LargeTitleMargin column={readable.content} />
+    </>
   );
 }
 

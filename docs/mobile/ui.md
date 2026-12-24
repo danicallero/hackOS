@@ -143,6 +143,8 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 
 `ListScreenHeader` (`components/list-screen-header.tsx`) is the header of a list screen (Contacts, My projects, Gallery, Stands, the People finder): title, actions and search. On glass it is the system's bar, with a fixed leading title on a tab's root and a large title on a pushed page (`back`). Android and iOS 18 draw `LegacyScreenHeader`, so every list looks the same there. `subtitle` goes under the title once a large one has collapsed: the People finder shows the role group there, from `useFirstRowBelowBar`, because a list counts the rows under the transparent bar as visible. While there is a subtitle the bar has the firm scroll edge: with the soft one the names show through it. Schedule and the People finder inside a pane draw the same parts themselves.
 
+A large title starts on the line of the page's rows. UIKit draws it at the bar's own margin (20 pt on an iPad) and no screen option moves it, so a page with one renders `LargeTitleMargin` (`components/large-title-margin.tsx`) with the `column` style of its rows. `ListScreenHeader` does it for the lists and asks for `column` together with `back`. `modules/large-title-margin` lays that style out and gives its edges to the bar as margins; the buttons stay where they were. `test/ui/large-title-margin.test.tsx` lists the pages. **Native dependency:** in a development client or store build without the module the title stays at the system's margin.
+
 `pnpm lint` rejects `<Stack.Toolbar` anywhere else, except in the scanners, whose bar carries the state of the sync queue.
 
 ## Android parity with iOS chrome

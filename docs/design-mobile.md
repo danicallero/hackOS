@@ -291,6 +291,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Let the native scroll inset clear that toolbar once; do not add a second
   floating-button row. Floating controls remain for camera/modal surfaces and
   the platform fallback, aligned within their own safe-area coordinate space.
+- A large title and the rows under it start on one line at every window size
+  ([`ui.md`](./mobile/ui.md#header-buttons)).
 - Touch and layout: primary targets ≥ 44 pt; safe-area insets respected for
   fixed actions and scanner feedback; critical scan actions never depend on
   small overflow menus.

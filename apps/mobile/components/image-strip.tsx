@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, useWindowDimensions } from "react-native";
 import { space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -18,10 +18,12 @@ export function ImageStrip({
   inside?: number;
   children: ReactNode;
 }) {
-  const { gutter } = useParticipantLayout("list");
-  const edge = gutter + inside;
+  const { width } = useWindowDimensions();
+  const { columnWidth, gutter } = useParticipantLayout("list");
+  const edge = (width - columnWidth) / 2 + gutter + inside;
   return (
     <ScrollView
+      testID="strip"
       horizontal
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"

@@ -282,7 +282,8 @@ export function ProjectGalleryScreen() {
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
   const showDetailPane = twoPane && projects.length > 0;
-  const gutter = showDetailPane ? space.lg : readable.content.paddingHorizontal;
+  const column = showDetailPane ? { paddingHorizontal: space.lg } : readable.content;
+  const gutter = column.paddingHorizontal;
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
@@ -293,6 +294,7 @@ export function ProjectGalleryScreen() {
       <ListScreenHeader
         title={t("gallery")}
         back="/(tabs)/queue"
+        column={column}
         actions={[{ id: "filter", control: filter }]}
         search={{
           label: t("projectSearch"),
@@ -317,7 +319,7 @@ export function ProjectGalleryScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingVertical: 16,
-            ...(showDetailPane ? { paddingHorizontal: gutter } : readable.content),
+            ...column,
             gap: 20,
             paddingBottom: 32,
           }}
