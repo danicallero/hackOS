@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { FormCard } from "@/components/form-card";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { FloatingGlassButton, LegacyBackButton } from "@/components/native-ui";
@@ -72,6 +73,24 @@ describe("GlassIconButton (H55)", () => {
     expect(StyleSheet.flatten(screen.getByRole("button").props.style).opacity).toBe(
       pressed.disabledOpacity,
     );
+  });
+
+  it("is white on a wash when it confirms, as the filled text button is", async () => {
+    await renderMobile(
+      <FormCard
+        ambient={null}
+        saveDisabled={false}
+        saving={false}
+        title="Activity"
+        ink={BACKDROP_INK}
+        onClose={() => {}}
+        onSave={() => {}}
+      >
+        {null}
+      </FormCard>,
+    );
+    const tints = screen.getAllByTestId("glass").map((node) => node.props.tintColor);
+    expect(tints).toEqual([undefined, colors.onBackdrop]);
   });
 
   it("takes the ink and the scheme of the wash around it", async () => {
