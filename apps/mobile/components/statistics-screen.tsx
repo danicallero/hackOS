@@ -21,7 +21,7 @@ import { colors } from "@/theme/colors";
 /** H22-H27 */
 export default function StatisticsScreen() {
   const router = useRouter();
-  const { t } = useLocale();
+  const { language, t } = useLocale();
   const { me, loading, error, refetch } = useMeContext();
   const [myStats, setMyStats] = useState<MyScanStats | null>(null);
   const [statsError, setStatsError] = useState<Error | null>(null);
@@ -142,7 +142,7 @@ export default function StatisticsScreen() {
             <Separator />
             <InfoRow
               label={t("statisticsLastScan")}
-              value={formatLastScan(myStats?.lastScanAt ?? null, t)}
+              value={formatLastScan(myStats?.lastScanAt ?? null, { language, t })}
             />
           </Section>
 
@@ -202,11 +202,14 @@ function displayCount(value: number | null | undefined): string {
   return typeof value === "number" ? String(value) : "";
 }
 
-function formatLastScan(iso: string | null, t: ReturnType<typeof useLocale>["t"]): string {
+function formatLastScan(
+  iso: string | null,
+  { language, t }: Pick<ReturnType<typeof useLocale>, "language" | "t">,
+): string {
   if (!iso) return t("statisticsNoScans");
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return t("statisticsNoScans");
-  return formatDeviceClock(date, undefined, {
+  return formatDeviceClock(date, language, {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",

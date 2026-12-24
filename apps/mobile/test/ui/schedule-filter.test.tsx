@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { ScheduleFilterButton } from "@/components/schedule-filter-button";
+import { FilterMenu } from "@/components/filter-menu";
+import { useScheduleFilterMenu } from "@/components/schedule-filter-menu";
 import type { ScheduleListPrefs } from "@/lib/schedule-list-prefs";
 import { renderMobile } from "./render";
 
@@ -34,6 +35,10 @@ jest.mock("@/components/filter-menu", () => ({
   },
 }));
 
+function ScheduleFilter(props: Parameters<typeof useScheduleFilterMenu>[0]) {
+  return <FilterMenu {...useScheduleFilterMenu(props)} />;
+}
+
 const onChange = jest.fn();
 const props = {
   kinds: ["meal", "other"],
@@ -44,7 +49,7 @@ const props = {
 beforeEach(() => jest.clearAllMocks());
 
 it("preserves each kind selection and toggles it", async () => {
-  await renderMobile(<ScheduleFilterButton {...props} />);
+  await renderMobile(<ScheduleFilter {...props} />);
   expect(screen.getByLabelText("kind:meal").props.accessibilityState.selected).toBe(true);
   expect(screen.getByLabelText("kind:other").props.accessibilityState.selected).toBe(false);
   await fireEvent.press(screen.getByLabelText("kind:other"));
@@ -54,20 +59,20 @@ it("preserves each kind selection and toggles it", async () => {
 });
 
 it("marks All only while nothing is filtered, and All clears the filters", async () => {
-  await renderMobile(<ScheduleFilterButton {...props} />);
+  await renderMobile(<ScheduleFilter {...props} />);
   expect(screen.getByLabelText("all").props.accessibilityState.selected).toBe(false);
   await fireEvent.press(screen.getByLabelText("all"));
   expect(onChange).toHaveBeenCalledWith({ kinds: [], scannableOnly: false });
 });
 
 it("toggles the scannable filter", async () => {
-  await renderMobile(<ScheduleFilterButton {...props} />);
+  await renderMobile(<ScheduleFilter {...props} />);
   await fireEvent.press(screen.getByLabelText("scannable"));
   expect(onChange).toHaveBeenCalledWith({ scannableOnly: true });
 });
 
 it("changes the sort", async () => {
-  await renderMobile(<ScheduleFilterButton {...props} />);
+  await renderMobile(<ScheduleFilter {...props} />);
   await fireEvent.press(screen.getByLabelText("sort:title:desc"));
   expect(onChange).toHaveBeenCalledWith({ sort: "title:desc" });
 });

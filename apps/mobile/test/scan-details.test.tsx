@@ -1,11 +1,9 @@
-jest.mock("@/lib/api", () => ({ CLOCK_SKEW_TOLERANCE_MS: 60_000 }));
-
 import {
   buildPeopleIndex,
   detailLabel,
   findSubject,
   subjectLabel,
-} from "@/components/scanner-transaction-status";
+} from "@/components/scan-details";
 import type { PendingScan, ScannerActivity, ScannerPerson } from "@/lib/scanner-types";
 
 function person(overrides: Partial<ScannerPerson> = {}): ScannerPerson {
