@@ -21,7 +21,6 @@ import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { InkTextInput } from "@/components/ink-text-input";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
@@ -879,19 +878,7 @@ function RemovalOutcome({
         {anonymize ? (
           <>
             <Separator />
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityLabel={disclosure}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: retainedExpanded }}
-              onPress={onToggleRetained}
-            >
-              <InfoRow
-                label={disclosure}
-                value=""
-                accessoryIcon={retainedExpanded ? "chevron.up" : "chevron.down"}
-              />
-            </PressableFeedback>
+            <InfoRow label={disclosure} expanded={retainedExpanded} onPress={onToggleRetained} />
             {retainedExpanded
               ? retainedFields.map((field) => (
                   <View key={field}>

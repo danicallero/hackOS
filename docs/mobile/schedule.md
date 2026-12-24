@@ -41,7 +41,7 @@ The header branches on
 `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
 a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
 own Stack so `navigation.setOptions` can drive one) with a compact
-left-aligned title, `Stack.Toolbar.Button` pair for the Notifications bell (unread
+left-aligned title, `HeaderActions` for the Notifications bell (unread
 count badge, `lib/use-unread-notifications.ts`) and the filter —
 real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
 on its own, no manual divider or shadow to get wrong — and Apple's own

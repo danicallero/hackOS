@@ -5,12 +5,12 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal, useSheetScroll } from "@/components/app-sheet";
 import { InkContext, PAGE_INK, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { DrawnHeaderActions, type HeaderButton } from "@/components/header-actions";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
-import { FloatingGlassButton } from "@/components/native-ui";
 import { SortableScrollLock } from "@/components/sortable-list";
-import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { CONTROL_INSET, colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
@@ -20,16 +20,6 @@ const BAR_TOP = space.lg;
 /** Where a sheet's content starts, clear of its bar. */
 export const SHEET_BAR_HEIGHT = BAR_TOP + CONTROL_SIZE + space.md;
 
-export interface SheetAction {
-  icon: SymbolViewProps["name"];
-  label: string;
-  /** The confirm of the sheet. */
-  prominent?: boolean;
-  busy?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}
-
 export interface SheetBarProps {
   title: string;
   onClose: () => void;
@@ -38,7 +28,7 @@ export interface SheetBarProps {
   closeDisabled?: boolean;
   /** Choices already apply as they are made, so the check is the way out. */
   done?: boolean;
-  action?: SheetAction;
+  action?: HeaderButton;
 }
 
 /** The one header of a sheet: close on the left, title in the middle, action on the right. */
@@ -52,11 +42,21 @@ export function SheetBar({
 }: SheetBarProps) {
   const { t } = useLocale();
   const ink = useInk();
+  const side = useSideInsets();
   // Over Liquid Glass the tint is translucent, so the band blurs what scrolls under it instead.
   const tint = isRealLiquidGlassAvailable() ? undefined : ink.sheetTint;
-  const trailing = done
-    ? { icon: "checkmark" as const, label: t("close"), prominent: true, onPress: onClose }
-    : action;
+  const close = {
+    icon: "xmark",
+    label: t(closes),
+    disabled: closeDisabled,
+    onPress: onClose,
+  } as const;
+  const check = {
+    icon: "checkmark",
+    label: t("close"),
+    prominent: true,
+    onPress: onClose,
+  } as const;
   return (
     <>
       <TopEdgeBlur
@@ -87,28 +87,21 @@ export function SheetBar({
           {title}
         </Text>
       </View>
-      {done ? null : (
-        <FloatingGlassButton
-          top={BAR_TOP}
-          side="left"
-          icon="xmark"
-          accessibilityLabel={t(closes)}
-          disabled={closeDisabled}
-          onPress={onClose}
-        />
-      )}
-      {trailing ? (
-        <FloatingGlassButton
-          top={BAR_TOP}
-          side="right"
-          icon={trailing.icon}
-          prominent={trailing.prominent}
-          accessibilityLabel={trailing.label}
-          accessibilityState={{ busy: trailing.busy ?? false }}
-          disabled={trailing.disabled || trailing.busy}
-          onPress={trailing.onPress}
-        />
-      ) : null}
+      <View
+        pointerEvents="box-none"
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          left: CONTROL_INSET + side.left,
+          position: "absolute",
+          right: CONTROL_INSET + side.right,
+          top: BAR_TOP,
+          zIndex: zIndex.bandControl,
+        }}
+      >
+        <DrawnHeaderActions actions={[!done && close]} />
+        <DrawnHeaderActions actions={[done ? check : action]} />
+      </View>
     </>
   );
 }

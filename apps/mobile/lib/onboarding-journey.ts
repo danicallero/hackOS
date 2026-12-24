@@ -108,7 +108,10 @@ export function journeySteps(
       !(profile?.directoryVisible || profile?.consentedAt || profile?.onboardingCompletedAt),
     mentor_profile: open("mentor_profile"),
     rsvp: open("rsvp"),
-    notifications: !local.answered.includes("notifications"),
+    // Asked on each phone, also when answered elsewhere, but only where the edition has the step.
+    notifications:
+      journey.steps.some((item) => item.step === "notifications") &&
+      !local.answered.includes("notifications"),
   };
   return JOURNEY_STEPS.filter((step) => owed[step]);
 }

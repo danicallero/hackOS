@@ -1,22 +1,13 @@
 import { SSE_TOPICS } from "@hackos/shared/events";
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EntryBackToolbar } from "@/components/header-back-button";
 import { ImageStrip } from "@/components/image-strip";
-import {
-  ActionButton,
-  EmptyState,
-  LegacyBackButton,
-  LegacyScreenHeader,
-  Separator,
-} from "@/components/native-ui";
-import { safeBack } from "@/components/navigation";
+import { ListScreenHeader } from "@/components/list-screen-header";
+import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
@@ -35,11 +26,9 @@ import {
   type NativeProject,
   winsOf,
 } from "@/lib/projects";
-import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, space } from "@/theme";
+import { space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18: not open yet is a date, not a permission error. */
@@ -123,10 +112,7 @@ export function ProjectGalleryScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const router = useRouter();
-  const navigation = useNavigation();
   const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const androidTopInset = useAndroidTopInset();
   const params = useLocalSearchParams<{ challengeId?: string }>();
   const [challengeIds, setChallengeIds] = useState<number[]>(
     params.challengeId ? [Number(params.challengeId)] : [],
@@ -142,7 +128,6 @@ export function ProjectGalleryScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const generation = useRef(0);
-  const glassAvailable = isRealLiquidGlassAvailable();
   const filterItems: FilterMenuProps["items"] = [
     ...(challengeIds.length > 0
       ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
@@ -173,34 +158,6 @@ export function ProjectGalleryScreen() {
   const panes = useTwoPane();
   const twoPane = panes.enabled;
   const readable = useParticipantLayout("list");
-  useLayoutEffect(() => {
-    if (Platform.OS === "android") {
-      navigation.setOptions({ headerShown: false });
-      return;
-    }
-    navigation.setOptions({
-      // The soft scroll edge lets the list pass under the bar with UIKit's blur instead of a hard cut.
-      title: t("gallery"),
-      headerShown: true,
-      headerLargeTitle: Platform.OS === "ios",
-      headerBlurEffect: "none",
-      // Android has no large-title bar or content inset: a transparent header there floats over the list.
-      headerTransparent: Platform.OS === "ios",
-      headerStyle: Platform.OS === "ios" ? undefined : { backgroundColor: colors.background },
-      scrollEdgeEffects: { top: "soft" },
-      headerLargeTitleShadowVisible: false,
-      headerShadowVisible: false,
-      headerRight: glassAvailable ? undefined : () => filter,
-      headerSearchBarOptions: {
-        placeholder: t("projectSearch"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton" as const,
-        ...searchBarTextHandlers(setSearch),
-      },
-    });
-  });
   const load = useCallback(
     async (nextPage = 1, quiet = false) => {
       const request = ++generation.current;
@@ -332,31 +289,17 @@ export function ProjectGalleryScreen() {
   const filtered = Boolean(search.trim()) || challengeIds.length > 0;
   return (
     <>
-      <EntryBackToolbar fallback="/(tabs)/queue" />
-      {Platform.OS === "android" ? (
-        <LegacyScreenHeader
-          actions={filter}
-          cancelLabel={t("cancel")}
-          leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/queue")} />}
-          onCloseSearch={() => {
-            setSearchOpen(false);
-            setSearch("");
-          }}
-          onOpenSearch={() => setSearchOpen(true)}
-          onSearchQueryChange={setSearch}
-          searchLabel={t("projectSearch")}
-          searchOpen={searchOpen}
-          searchPlaceholder={t("projectSearch")}
-          searchQuery={search}
-          title={t("gallery")}
-          topInset={androidTopInset}
-        />
-      ) : null}
-      {glassAvailable ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.View hidesSharedBackground>{filter}</Stack.Toolbar.View>
-        </Stack.Toolbar>
-      ) : null}
+      <ListScreenHeader
+        title={t("gallery")}
+        back="/(tabs)/queue"
+        actions={[{ id: "filter", control: filter }]}
+        search={{
+          label: t("projectSearch"),
+          placeholder: t("projectSearch"),
+          query: search,
+          onChange: setSearch,
+        }}
+      />
       <TwoPane
         layout={{ ...panes, enabled: showDetailPane }}
         placeholder={{ icon: "hammer", art: "build", title: t("galleryChooseProject") }}

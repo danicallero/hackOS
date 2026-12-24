@@ -1,4 +1,3 @@
-import Stack from "expo-router/stack";
 import {
   type ComponentProps,
   type ReactElement,
@@ -36,14 +35,10 @@ import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/
 import { EmptyArt } from "@/components/empty-art";
 import { type Ink, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
-import {
-  GlassView,
-  type GlassViewProps,
-  isRealLiquidGlassAvailable,
-} from "@/components/glass-view";
-import { InkTextInput } from "@/components/ink-text-input";
+import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
@@ -64,21 +59,38 @@ import {
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
 
-/** The title of a `Section`, for a block that has no card of its own. */
-export function SectionHeading({ children }: { children: string }) {
+/** The name over a group. `trailing` is the control that acts on that group. */
+export function GroupTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
   const ink = useInk();
-  return (
+  const heading = (
     <Text
       selectable
       accessibilityRole="header"
       style={{
         ...type.headline,
         color: ink.secondaryLabel,
-        paddingHorizontal: space.lg,
+        flexShrink: 1,
+        paddingHorizontal: trailing ? 0 : space.lg,
       }}
     >
-      {children}
+      {title}
     </Text>
+  );
+  if (!trailing) return heading;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        justifyContent: "space-between",
+        minHeight: MIN_TARGET,
+        paddingLeft: space.lg,
+      }}
+    >
+      {heading}
+      {trailing}
+    </View>
   );
 }
 
@@ -94,7 +106,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? <SectionHeading>{title}</SectionHeading> : null}
+      {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,
@@ -162,7 +174,7 @@ export function Separator({
     <View
       style={{
         backgroundColor: ink.separator,
-        height: 0.5,
+        height: StyleSheet.hairlineWidth,
         marginLeft: inset,
         marginRight: trailingInset,
       }}
@@ -253,6 +265,8 @@ export function MenuRow({
   label,
   detail,
   value,
+  icon,
+  busy = false,
   accessibilityLabel,
   onPress,
   menu,
@@ -260,18 +274,27 @@ export function MenuRow({
   label: string;
   detail?: string;
   value: string;
+  icon?: SymbolViewProps["name"];
+  /** The choice is being saved: the menu's options cannot be picked meanwhile. */
+  busy?: boolean;
   accessibilityLabel?: string;
   onPress?: () => void;
   menu: (trigger: ReactElement) => ReactNode;
 }) {
   const ink = useInk();
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const text = <RowText label={label} detail={detail} />;
+  const text = (
+    <>
+      {icon ? <RowIcon name={icon} /> : null}
+      <RowText label={label} detail={detail} />
+    </>
+  );
   const trigger = (
     <View
       accessible
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `${label}, ${value}`}
+      accessibilityState={{ busy, disabled: busy }}
       style={{
         alignItems: "center",
         flexDirection: "row",
@@ -314,7 +337,7 @@ export function MenuRow({
           <Disclosure />
         </PressableFeedback>
       ) : stacked ? (
-        <View style={{ flexDirection: "row" }}>{text}</View>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.md }}>{text}</View>
       ) : (
         text
       )}
@@ -386,7 +409,7 @@ export function ToggleRow({
 
 export function InfoRow({
   label,
-  value,
+  value = "",
   icon,
   iconColor,
   accessoryIcon,
@@ -394,9 +417,12 @@ export function InfoRow({
   accessoryLabel,
   valueStyle,
   loading = false,
+  onPress,
+  external = false,
+  expanded,
 }: {
   label: string;
-  value: string;
+  value?: string;
   loading?: boolean;
   icon?: SymbolViewProps["name"];
   iconColor?: ColorValue;
@@ -405,13 +431,19 @@ export function InfoRow({
   /** Only when the icon means more than a disclosure chevron, which stays hidden from VoiceOver. */
   accessoryLabel?: string;
   valueStyle?: TextStyle;
+  onPress?: () => void;
+  /** Leaves the app, so it is a link with its own mark. */
+  external?: boolean;
+  /** Set on a row that opens what is under it. */
+  expanded?: boolean;
 }) {
   // At accessibility text sizes the value moves under its label, as in
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
-  return (
+  const accessory = accessoryIcon ?? (onPress ? rowAccessory(external, expanded) : undefined);
+  const row = (
     <View style={[ROW_STYLE, { paddingVertical: space.row }]}>
       {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
@@ -429,14 +461,17 @@ export function InfoRow({
               }
         }
       >
-        <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
+        <Text
+          selectable={!onPress}
+          style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}
+        >
           {label}
         </Text>
         {loading ? (
           <SkeletonBar width={72} height={type.body.fontSize} />
         ) : stacked && !value ? null : (
           <Text
-            selectable
+            selectable={!onPress}
             style={[
               stacked
                 ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
@@ -452,9 +487,9 @@ export function InfoRow({
           </Text>
         )}
       </View>
-      {accessoryIcon ? (
+      {accessory ? (
         <SymbolView
-          name={accessoryIcon}
+          name={accessory}
           tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
@@ -464,6 +499,23 @@ export function InfoRow({
       ) : null}
     </View>
   );
+  if (!onPress) return row;
+  return (
+    <PressableFeedback
+      feedback="row"
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole={external ? "link" : "button"}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+    >
+      {row}
+    </PressableFeedback>
+  );
+}
+
+function rowAccessory(external: boolean, expanded?: boolean): SymbolViewProps["name"] {
+  if (expanded !== undefined) return expanded ? "chevron.up" : "chevron.down";
+  return external ? "arrow.up.right" : "chevron.right";
 }
 
 export function StatusPill({
@@ -708,37 +760,14 @@ export function LegacyScreenHeader({
               paddingTop: 8,
             }}
           >
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              style={{ borderRadius: radius.control, flex: 1, height: 40, overflow: "hidden" }}
-            >
-              <View
-                style={{
-                  alignItems: "center",
-                  flex: 1,
-                  flexDirection: "row",
-                  gap: 6,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="magnifyingglass"
-                  tintColor={colors.tertiaryLabel}
-                  size={16}
-                />
-                <InkTextInput
-                  autoFocus
-                  accessibilityLabel={searchLabel}
-                  onChangeText={onSearchQueryChange}
-                  placeholder={searchPlaceholder}
-                  returnKeyType="search"
-                  style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-                  value={searchQuery}
-                />
-              </View>
-            </GlassView>
+            <View style={{ flex: 1 }}>
+              <SearchField
+                autoFocus
+                onChange={onSearchQueryChange}
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+              />
+            </View>
             <PressableFeedback
               accessibilityLabel={cancelLabel}
               accessibilityRole="button"
@@ -950,58 +979,6 @@ export function AndroidFilterMenu({
   );
 }
 
-/** Use the floating controls instead when the action belongs to a camera or modal surface. */
-export function AdaptiveToolbarButton({
-  top,
-  side = "left",
-  icon,
-  tintColor,
-  colorScheme = "auto",
-  accessibilityLabel,
-  accessibilityState,
-  disabled = false,
-  onPress,
-}: {
-  top: number;
-  side?: "left" | "right";
-  icon: Extract<SymbolViewProps["name"], string>;
-  tintColor?: SymbolViewProps["tintColor"];
-  colorScheme?: GlassViewProps["colorScheme"];
-  accessibilityLabel: string;
-  accessibilityState?: { selected?: boolean; busy?: boolean };
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  if (process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable()) {
-    return (
-      <Stack.Toolbar placement={side}>
-        <Stack.Toolbar.Button
-          accessibilityLabel={accessibilityLabel}
-          disabled={disabled}
-          icon={icon}
-          onPress={onPress}
-          selected={accessibilityState?.selected}
-          tintColor={tintColor}
-        />
-      </Stack.Toolbar>
-    );
-  }
-
-  return (
-    <FloatingGlassButton
-      top={top}
-      side={side}
-      icon={icon}
-      tintColor={tintColor}
-      colorScheme={colorScheme}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={onPress}
-    />
-  );
-}
-
 /** Placed in a corner of a sheet or a viewer, concentric with it. */
 export function FloatingGlassButton({
   top,
@@ -1071,7 +1048,7 @@ export function AdaptiveBackButton({
 }) {
   const { t } = useLocale();
   return (
-    <AdaptiveToolbarButton
+    <FloatingGlassButton
       top={top}
       icon="chevron.left"
       colorScheme={colorScheme}

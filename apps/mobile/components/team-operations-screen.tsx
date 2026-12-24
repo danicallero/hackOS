@@ -7,13 +7,20 @@ import {
 import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Linking, ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
+import {
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { InkTextInput } from "@/components/ink-text-input";
 import {
   ActionButton,
   EmptyState,
@@ -26,6 +33,7 @@ import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
+import { SearchField } from "@/components/search-field";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -619,72 +627,20 @@ export function TeamOperationsScreen() {
                 <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
                   {t("teamDetailAddMemberHint")}
                 </Text>
-                <View
-                  style={{
-                    alignItems: "center",
-                    backgroundColor: colors.elevatedSurface,
-                    borderCurve: "continuous",
-                    borderRadius: radius.chip,
-                    flexDirection: "row",
-                    gap: 8,
-                    minHeight: 36,
-                    paddingHorizontal: 8,
+                <SearchField
+                  disabled={memberMutation !== null || memberSearch.loading}
+                  label={t("teamDetailMemberSearch")}
+                  onCard
+                  onChange={(value) => {
+                    memberSearch.setQuery(value);
+                    memberSearch.setCandidates([]);
+                    memberSearch.setError(null);
+                    memberSearch.setSearched(false);
                   }}
-                >
-                  <PressableFeedback
-                    accessibilityLabel={t("teamDetailMemberSearch")}
-                    accessibilityRole="button"
-                    onPress={() => void memberSearch.search()}
-                    // 15pt glyph in a 36pt field: stretch the touch box to 44x44 leftwards
-                    // and vertically so it never overlaps the text input.
-                    hitSlop={{ top: 15, bottom: 14, left: 29, right: 0 }}
-                  >
-                    <SymbolView name="magnifyingglass" tintColor={colors.tertiaryLabel} size={15} />
-                  </PressableFeedback>
-                  <InkTextInput
-                    accessibilityLabel={t("teamDetailMemberSearch")}
-                    editable={memberMutation === null && !memberSearch.loading}
-                    onChangeText={(value) => {
-                      memberSearch.setQuery(value);
-                      memberSearch.setCandidates([]);
-                      memberSearch.setError(null);
-                      memberSearch.setSearched(false);
-                    }}
-                    onSubmitEditing={() => void memberSearch.search()}
-                    placeholder={t("teamDetailMemberSearchPlaceholder")}
-                    returnKeyType="search"
-                    value={memberSearch.query}
-                    hitSlop={{ top: 4, bottom: 4 }}
-                    style={{
-                      ...type.body,
-                      color: colors.label,
-                      flex: 1,
-
-                      minHeight: 36,
-                    }}
-                  />
-                  {memberSearch.query.length > 0 ? (
-                    <PressableFeedback
-                      accessibilityRole="button"
-                      accessibilityLabel={t("cancel")}
-                      onPress={() => {
-                        memberSearch.setQuery("");
-                        memberSearch.setCandidates([]);
-                        memberSearch.setError(null);
-                        memberSearch.setSearched(false);
-                      }}
-                      // 16pt glyph at the field's trailing edge: stretch to 44x44 inward-out.
-                      hitSlop={{ top: 14, bottom: 14, left: 0, right: 28 }}
-                    >
-                      <SymbolView
-                        name="xmark.circle.fill"
-                        tintColor={colors.tertiaryLabel}
-                        size={16}
-                        accessible={false}
-                      />
-                    </PressableFeedback>
-                  ) : null}
-                </View>
+                  onSubmit={() => void memberSearch.search()}
+                  placeholder={t("teamDetailMemberSearchPlaceholder")}
+                  value={memberSearch.query}
+                />
                 {memberSearch.error ? (
                   <RequestFeedback
                     error={memberSearch.error}
@@ -767,19 +723,13 @@ export function TeamOperationsScreen() {
             {links.map((link, index) => (
               <View key={link.label}>
                 {index > 0 ? <Separator /> : null}
-                <PressableFeedback
-                  feedback="opacity"
-                  accessibilityRole="link"
+                <InfoRow
+                  external
+                  label={link.label}
+                  value={link.url!}
+                  icon={link.icon}
                   onPress={() => void Linking.openURL(link.url!)}
-                  style={{}}
-                >
-                  <InfoRow
-                    label={link.label}
-                    value={link.url!}
-                    icon={link.icon}
-                    accessoryIcon="chevron.right"
-                  />
-                </PressableFeedback>
+                />
               </View>
             ))}
           </Section>
@@ -1036,7 +986,9 @@ function QueueTabBar({
   const { language } = useLocale();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
-    <View style={{ borderBottomWidth: 0.5, borderBottomColor: colors.separator }}>
+    <View
+      style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal

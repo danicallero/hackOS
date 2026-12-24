@@ -2,7 +2,6 @@ import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
 import {
   Children,
   type ComponentProps,
@@ -30,6 +29,7 @@ import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activi
 import { ActivityStatus } from "@/components/activity-status";
 import { DetailBar, DetailHeading, DetailPage } from "@/components/detail-page";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions } from "@/components/header-actions";
 import { MarkdownText } from "@/components/markdown-text";
 import { safeBack } from "@/components/navigation";
 import { SectionTitle } from "@/components/page-section";
@@ -657,25 +657,25 @@ export function ScheduleDetailScreen({
       {!embedded ? (
         <>
           <DetailBar fallback="/(tabs)/schedule" title={shownTitle} />
-          <Stack.Toolbar placement="right">
-            {item && reminderOn !== null ? (
-              <Stack.Toolbar.Button
-                icon={reminderOn ? "bell.fill" : "bell"}
-                accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
-                  name: item.title,
-                })}
-                selected={reminderOn}
-                onPress={() => void notifications.toggleEntry(item)}
-              />
-            ) : null}
-            {item && hasEditAction ? (
-              <Stack.Toolbar.Button
-                icon="pencil"
-                accessibilityLabel={t("scheduleEdit")}
-                onPress={() => setEditing(true)}
-              />
-            ) : null}
-          </Stack.Toolbar>
+          <HeaderActions
+            right={[
+              item &&
+                reminderOn !== null && {
+                  icon: reminderOn ? "bell.fill" : "bell",
+                  label: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
+                    name: item.title,
+                  }),
+                  selected: reminderOn,
+                  onPress: () => void notifications.toggleEntry(item),
+                },
+              item &&
+                hasEditAction && {
+                  icon: "pencil",
+                  label: t("scheduleEdit"),
+                  onPress: () => setEditing(true),
+                },
+            ]}
+          />
         </>
       ) : null}
       {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
@@ -880,7 +880,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
             key={isValidElement(row) ? row.key : index}
             style={{
               borderTopColor: colors.separator,
-              borderTopWidth: index > 0 ? 0.5 : 0,
+              borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
             }}
           >
             {row}

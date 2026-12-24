@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, StyleSheet } from "react-native";
 
 const mockApiFetch = jest.fn();
@@ -204,6 +204,7 @@ jest.mock("@/lib/github", () => ({
 
 import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
+import { pressed } from "@/theme/tokens";
 import NetworkingProfileRoute from "../../app/networking-profile";
 import { renderMobile } from "./render";
 
@@ -251,6 +252,9 @@ const withApplicationCv = {
   cv: { filename: "app.pdf", source: "application" as const },
 };
 
+const tileOpacity = (name: string) =>
+  opacityOf(within(screen.getByRole("button", { name })).getByTestId("tile-surface"));
+
 function opacityOf(element: { props: { style?: unknown } }): number | undefined {
   return (StyleSheet.flatten(element.props.style as object) as { opacity?: number })?.opacity;
 }
@@ -295,13 +299,13 @@ describe("NetworkingProfileScreen", () => {
     await screen.findByLabelText("networkingHeadline");
     const eye = screen.getByRole("switch", { name: /^directoryCv, / });
     expect(eye.props.accessibilityState.checked).toBe(true);
-    expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(1);
+    expect(tileOpacity("directoryCv")).toBe(1);
 
     await fireEvent.press(eye);
     expect(
       screen.getByRole("switch", { name: /^directoryCv, / }).props.accessibilityState.checked,
     ).toBe(false);
-    expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(0.4);
+    expect(tileOpacity("directoryCv")).toBe(pressed.disabledOpacity);
 
     await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), " Rovers ");
     await fireEvent.press(screen.getByRole("button", { name: "save" }));

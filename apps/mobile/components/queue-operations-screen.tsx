@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -31,7 +32,7 @@ import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-even
 import { showFailure } from "@/lib/show-failure";
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useHeldList } from "@/lib/use-held-list";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -89,7 +90,7 @@ export function QueueOperationsScreen() {
       ...(usesListTitle ? { title: "", headerLargeTitle: false } : barTitle),
       headerRight: () => (
         <FilterMenu
-          embedded
+          embedded={isRealLiquidGlassAvailable()}
           accessibilityLabel={t("scheduleFilter")}
           active={roomFilters.length > 0}
           items={[
@@ -115,16 +116,7 @@ export function QueueOperationsScreen() {
           onSelect={selectRoomFilter}
         />
       ),
-      headerSearchBarOptions: {
-        placeholder: t("queueOpsSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        // Match the People directory: keep the inactive search control as a
-        // compact native button even when regular-width iPad has room.
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder"), setQuery),
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);
 

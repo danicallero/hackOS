@@ -1,11 +1,10 @@
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { EntityChoices } from "@/components/entity-choices";
-import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
+import { IconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderLeading } from "@/components/header-leading";
+import { HeaderActions } from "@/components/header-actions";
 import { InkTextInput } from "@/components/ink-text-input";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -37,7 +36,6 @@ export function InviteTeammatesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLocale();
   const router = useRouter();
-  const navigation = useNavigation();
   const [draft, setDraft] = useState("");
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [busy, setBusy] = useState(false);
@@ -130,58 +128,20 @@ export function InviteTeammatesScreen() {
   }
   const canConfirm = (recipients.length > 0 || draftValid) && !busy;
   const glass = isRealLiquidGlassAvailable();
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      title: t("projectInvite"),
-      // iOS 26 draws the native toolbar buttons below as perfect glass circles.
-      ...(glass
-        ? { headerLeft: undefined, headerRight: undefined }
-        : {
-            headerLeft: () => (
-              <HeaderLeading>
-                <GlassIconButton
-                  icon="xmark"
-                  accessibilityLabel={t("cancel")}
-                  onPress={() => router.back()}
-                />
-              </HeaderLeading>
-            ),
-            headerRight: () => (
-              <GlassIconButton
-                icon="checkmark"
-                accessibilityLabel={t("projectSend")}
-                prominent
-                disabled={!canConfirm}
-                onPress={() => void confirm()}
-              />
-            ),
-          }),
-    });
-  });
   return (
     <>
-      {glass ? (
-        <>
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button
-              separateBackground
-              icon="xmark"
-              accessibilityLabel={t("cancel")}
-              onPress={() => router.back()}
-            />
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              separateBackground
-              variant="prominent"
-              icon="checkmark"
-              accessibilityLabel={t("projectSend")}
-              disabled={!canConfirm}
-              onPress={() => void confirm()}
-            />
-          </Stack.Toolbar>
-        </>
-      ) : null}
+      <HeaderActions
+        left={[{ icon: "xmark", label: t("cancel"), onPress: () => router.back() }]}
+        right={[
+          {
+            icon: "checkmark",
+            label: t("projectSend"),
+            prominent: true,
+            disabled: !canConfirm,
+            onPress: () => void confirm(),
+          },
+        ]}
+      />
       <ScrollView
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
@@ -232,7 +192,7 @@ export function InviteTeammatesScreen() {
           style={{
             alignItems: "center",
             borderBottomColor: colors.separator,
-            borderBottomWidth: 0.5,
+            borderBottomWidth: StyleSheet.hairlineWidth,
             flexDirection: "row",
             gap: 8,
             minHeight: 56,

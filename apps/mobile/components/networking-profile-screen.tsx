@@ -2,6 +2,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
@@ -19,7 +20,7 @@ import {
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
-import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
+import { VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -55,7 +56,7 @@ import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, radius, space, type } from "@/theme";
+import { colors, pressed, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -280,10 +281,9 @@ export default function NetworkingProfileScreen() {
   function renderCard(current: NetworkingProfile, form: NetworkingDraft): ReactNode {
     const hasCv = current.cv !== null;
     const cvTile = hasCv ? (
-      <QuickAction
+      <ActionTile
         icon="doc.text"
         label={t("directoryCv")}
-        title={t("directoryCv")}
         busy={cvBusy !== null || cv.opening}
         dimmed={form.shareCv === false}
         onPress={openCv}
@@ -296,10 +296,9 @@ export default function NetworkingProfileScreen() {
         }
       />
     ) : (
-      <QuickAction
+      <ActionTile
         icon="plus"
         label={t("networkingCvUpload")}
-        title={t("networkingCvUpload")}
         busy={cvBusy === "upload"}
         onPress={() => void changeCv("upload")}
       />
@@ -309,30 +308,20 @@ export default function NetworkingProfileScreen() {
     const actions = (
       <View style={{ gap: 14 }}>
         {/* #934: favorite and note belong to whoever scans you, so they are inert here. */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <ActionTiles>
           <View
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             pointerEvents="none"
-            style={{ flex: 2, flexDirection: "row", gap: 10, opacity: 0.4 }}
+            style={{ flex: readable.stacked ? undefined : 2, opacity: pressed.disabledOpacity }}
           >
-            <QuickAction
-              icon="star"
-              label={t("diaryFavourite")}
-              title={t("diaryFavourite")}
-              busy={false}
-              onPress={() => {}}
-            />
-            <QuickAction
-              icon="note.text"
-              label={t("diaryNote")}
-              title={t("diaryNote")}
-              busy={false}
-              onPress={() => {}}
-            />
+            <ActionTiles>
+              <ActionTile icon="star" label={t("diaryFavourite")} onPress={() => {}} />
+              <ActionTile icon="note.text" label={t("diaryNote")} onPress={() => {}} />
+            </ActionTiles>
           </View>
           {cvTile}
-        </View>
+        </ActionTiles>
         {manageCv ? (
           <Section>
             <CvRow

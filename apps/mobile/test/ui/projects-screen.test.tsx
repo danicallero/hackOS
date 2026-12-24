@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { ActionSheetIOS, Alert, Dimensions, StyleSheet, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
@@ -120,11 +120,16 @@ jest.mock("expo-router/stack", () => {
     Button: () => null,
     Badge: () => null,
     Spacer: () => null,
+    View: () => null,
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
 });
+let mockGlass = false;
+afterEach(() => {
+  mockGlass = false;
+});
 jest.mock("@/components/glass-view", () => ({
-  isRealLiquidGlassAvailable: () => false,
+  isRealLiquidGlassAvailable: () => mockGlass,
   GlassView: ({ children }: { children?: unknown }) => children ?? null,
 }));
 jest.mock("expo-network", () => ({
@@ -181,6 +186,7 @@ import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
+import { drawnButtons } from "./header-options";
 import { paintedSpan } from "./painted-span";
 import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
@@ -278,7 +284,8 @@ it("invites the user to create a first project and opens the creator (H19)", asy
   expect(await screen.findByText("projectNoProjects")).toBeTruthy();
   expect(screen.getByText("projectNoProjectsDescription")).toBeTruthy();
   expect(screen.queryByLabelText("projectName")).toBeNull();
-  await fireEvent.press(screen.getByRole("button", { name: "createProject" }));
+  // The header's plus and the empty state's button open the same creator.
+  await fireEvent.press(screen.getAllByRole("button", { name: "createProject" }).at(-1)!);
   expect(screen.getByLabelText("projectName")).toBeTruthy();
 });
 
@@ -406,6 +413,7 @@ it("points at My queue only once the projects say whether + is there (H38, #1893
       ]);
     return Promise.resolve([]);
   });
+  mockGlass = true;
   await renderMobile(<MyProjectsScreen />);
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(mockApi.mock.calls.map(([path]) => path)).toContain("/api/queue/me");
@@ -425,6 +433,7 @@ it("a press while the hint shows does its action once and puts the hint away (H3
       ]);
     return Promise.resolve([]);
   });
+  mockGlass = true;
   await renderMobile(<MyProjectsScreen />);
   const hint = await screen.findByTestId("coach-mark");
   expect(hint.parent?.props.pointerEvents).toBe("none");
@@ -711,7 +720,8 @@ it.each([
     />,
   );
   const withdraw = await screen.findByRole("button", { name: "projectWithdraw" });
-  expect(StyleSheet.flatten(withdraw.props.style).backgroundColor === "#171717").toBe(main);
+  const surface = within(withdraw).getByTestId("tile-surface");
+  expect(StyleSheet.flatten(surface.props.style).backgroundColor === "#171717").toBe(main);
 });
 
 const settle = (overrides: Record<string, unknown>) =>
@@ -965,6 +975,7 @@ it("gives the gallery the common large title with a soft scroll edge, not a hard
       pageSize: 20,
     },
   });
+  mockGlass = true;
   await renderMobile(<ProjectGalleryScreen />);
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
   expect(options.headerLargeTitle).toBe(true);
@@ -1110,11 +1121,14 @@ it("opens the invite sheet from the Team section (H19)", async () => {
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/projects/invite", params: { id: "5" } });
 });
 
+function sendInvites() {
+  return drawnButtons(mockSetOptions.mock.calls.at(-1)?.[0].headerRight)[0]!;
+}
+
 it("invites several teammates: each valid email becomes a row, confirm sends them all (H19)", async () => {
   mockApi.mockResolvedValue({});
   await renderMobile(<InviteTeammatesScreen />);
-  const confirm = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight();
-  expect(confirm().props.disabled).toBe(true);
+  expect(sendInvites().disabled).toBe(true);
   expect(screen.getByLabelText("projectEmail").props.autoFocus).not.toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "nope");
   expect(screen.getByRole("button", { name: "add" }).props.accessibilityState.disabled).toBe(true);
@@ -1123,7 +1137,7 @@ it("invites several teammates: each valid email becomes a row, confirm sends the
   expect(screen.getByText("leo@example.com")).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "ana@example.com");
   await act(async () => {
-    confirm().props.onPress();
+    sendInvites().onPress();
   });
   for (const email of ["leo@example.com", "ana@example.com"])
     expect(mockApi).toHaveBeenCalledWith(
@@ -1145,7 +1159,7 @@ it("keeps only the refused recipient and shows why (H19)", async () => {
     await fireEvent.press(screen.getByRole("button", { name: "add" }));
   }
   await act(async () => {
-    mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
+    sendInvites().onPress();
   });
   expect(await screen.findByText("full@example.com")).toBeTruthy();
   expect(screen.queryByText("ok@example.com")).toBeNull();
@@ -1220,7 +1234,7 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Leo" }));
   expect(await screen.findByRole("button", { name: "remove Leo" })).toBeTruthy();
   await act(async () => {
-    mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
+    sendInvites().onPress();
   });
   expect(mockApi).toHaveBeenCalledWith(
     "/api/me/projects/5/invites",

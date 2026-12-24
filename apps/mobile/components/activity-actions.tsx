@@ -1,20 +1,10 @@
-import type { ComponentProps } from "react";
-import { Text, View } from "react-native";
-import { washSurface } from "@/components/activity-hero";
+import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
 import { ActionButton } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, colors, radius, space, type } from "@/theme";
 
-export interface ActivityAction {
-  key: string;
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  accessibilityLabel?: string;
-  selected?: boolean;
-  primary?: boolean;
-  onPress: () => void;
-}
+export type ActivityAction = Pick<
+  ActionTileProps,
+  "icon" | "label" | "accessibilityLabel" | "selected" | "primary" | "onPress"
+> & { key: string };
 
 /** H45: a lone action is a wide button, not an orphan tile. */
 export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
@@ -33,45 +23,10 @@ export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
     );
   }
   return (
-    <View style={{ flexDirection: "row", gap: space.sm }}>
-      {actions.map((action) => {
-        const color = action.primary ? colors.primaryActionText : colors.label;
-        return (
-          <View key={action.key} style={{ flex: 1 }}>
-            <PressableFeedback
-              feedback="scale"
-              accessibilityRole="button"
-              accessibilityLabel={action.accessibilityLabel ?? action.label}
-              accessibilityState={{ selected: action.selected }}
-              onPress={action.onPress}
-              style={{
-                alignItems: "center",
-                backgroundColor: action.primary
-                  ? colors.primaryAction
-                  : (washSurface ?? colors.surface),
-                borderCurve: "continuous",
-                borderRadius: radius.container,
-                flexDirection: "column",
-                gap: space.xs,
-                justifyContent: "center",
-                minHeight: 68,
-                paddingHorizontal: space.sm,
-              }}
-            >
-              <SymbolView accessible={false} name={action.icon} size={20} tintColor={color} />
-              <Text
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                minimumFontScale={0.75}
-                numberOfLines={1}
-                style={[type.footnote, { color, fontWeight: "600" }]}
-              >
-                {action.label}
-              </Text>
-            </PressableFeedback>
-          </View>
-        );
-      })}
-    </View>
+    <ActionTiles>
+      {actions.map(({ key, ...action }) => (
+        <ActionTile key={key} {...action} />
+      ))}
+    </ActionTiles>
   );
 }

@@ -410,7 +410,7 @@ describe("Food intolerances page (H7, #933)", () => {
 
   it("opens from Account", async () => {
     await renderMobile(<AccountScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "accountFoodIntolerances" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^accountFoodIntolerances/ }));
     expect(mockPush).toHaveBeenCalledWith("/others/dietary");
   });
 

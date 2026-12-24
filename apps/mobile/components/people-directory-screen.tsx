@@ -5,7 +5,6 @@ import {
   usePathname,
   useRouter,
 } from "expo-router";
-import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Text, useWindowDimensions, View } from "react-native";
 import { Touchable } from "react-native-gesture-handler";
@@ -24,6 +23,7 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderActions } from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { GroupHeader } from "@/components/help-desk/rows";
 import {
@@ -56,7 +56,7 @@ import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { headerSearchOptions } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -310,14 +310,7 @@ export function PeopleDirectoryScreen({
         headerLargeTitle: true,
         // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
         unstable_headerRightItems: () => withBarGaps([filterBarItem]),
-        headerSearchBarOptions: {
-          placeholder: t("scannerPeopleSearchPlaceholder"),
-          autoCapitalize: "none",
-          hideWhenScrolling: true,
-          allowToolbarIntegration: false,
-          placement: "integratedButton",
-          ...searchBarTextHandlers(setQuery),
-        },
+        headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
         headerShadowVisible: false,
         headerTransparent: true,
         title: t("scannerPeople"),
@@ -333,16 +326,7 @@ export function PeopleDirectoryScreen({
     // the challenge page, so the native large title stays off.
     navigation.setOptions({
       ...transparentDetailHeaderOptions,
-      headerSearchBarOptions: {
-        placeholder: t("scannerPeopleSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        // iOS 26 otherwise expands this into a full field on regular-width
-        // iPads whenever UIKit decides there is enough trailing space.
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
+      headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
       headerRight: undefined,
     });
   }, [backLabel, embedded, filterBarItem, glassAvailable, nativeHeader, navigation, t]);
@@ -462,9 +446,7 @@ export function PeopleDirectoryScreen({
       cancelLabel={t("cancel")}
       leading={
         embedded ? (
-          <View style={{ alignItems: "center", height: 48, justifyContent: "center", width: 48 }}>
-            <LegacyBackButton onPress={() => onClose?.()} />
-          </View>
+          <LegacyBackButton onPress={() => onClose?.()} />
         ) : (
           <LegacyBackButton
             onPress={() =>
@@ -622,9 +604,7 @@ export function PeopleDirectoryScreen({
           {list}
         </ScrollEdge>
         <EntryBackToolbar fallback="/(tabs)/others/account" />
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.View hidesSharedBackground>{filterMenu}</Stack.Toolbar.View>
-        </Stack.Toolbar>
+        <HeaderActions right={[{ id: "filter", control: filterMenu }]} />
         {titleShown ? (
           <ScrollBarTitle
             end={listColumn.paddingHorizontal + 96}

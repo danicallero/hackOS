@@ -7,13 +7,13 @@ import {
 } from "@hackos/shared/announcement-form";
 import { filledLanguages } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
 import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
 import { InkTextInput, type InkTextInputRef } from "@/components/ink-text-input";
-import { Section, ToggleRow } from "@/components/native-ui";
+import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
@@ -490,11 +490,7 @@ export function AnnouncementFormModal({
             <Section title={t("announcementChannelsLabel")}>
               {ANNOUNCEMENT_CHANNELS.map((channel, index) => (
                 <View key={channel}>
-                  {index > 0 ? (
-                    <View
-                      style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                    />
-                  ) : null}
+                  {index > 0 ? <Separator /> : null}
                   <ToggleRow
                     label={channelLabel(channel, t)}
                     value={values.channels.includes(channel)}
@@ -545,7 +541,11 @@ export function AnnouncementFormModal({
               </MenuView>
               {!canTargetSpecific ? (
                 <View
-                  style={{ borderTopColor: colors.separator, borderTopWidth: 0.5, padding: 16 }}
+                  style={{
+                    borderTopColor: colors.separator,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    padding: 16,
+                  }}
                 >
                   <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
                     {t("announcementScreenTargetingDisabledHint")}
@@ -568,11 +568,7 @@ export function AnnouncementFormModal({
                 </Text>
                 {roles.map((role, index) => (
                   <View key={role.id}>
-                    {index > 0 ? (
-                      <View
-                        style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                      />
-                    ) : null}
+                    {index > 0 ? <Separator /> : null}
                     <ToggleRow
                       label={role.name}
                       value={values.roleIds.includes(role.id)}
@@ -599,9 +595,7 @@ export function AnnouncementFormModal({
                 </Text>
                 {intolerances.map((intolerance) => (
                   <View key={intolerance.id}>
-                    <View
-                      style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
-                    />
+                    <Separator />
                     <ToggleRow
                       label={intoleranceName(intolerance)}
                       value={values.intoleranceIds.includes(intolerance.id)}
