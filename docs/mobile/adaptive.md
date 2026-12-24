@@ -91,6 +91,9 @@ tablet-width windows without NFC, the availability message and alternative
 actions stay together below the stats. The embedded Activities scanner aligns
 that column with the leading edge of its pane, with regular-width actions
 grouped below the statistics.
+Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
+column: a long label ("Introducir código manualmente") wraps and every button takes the tallest
+height. On iOS the row is a single SwiftUI `Host`, since separate Hosts size themselves alone (#1895).
 Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
 remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
 

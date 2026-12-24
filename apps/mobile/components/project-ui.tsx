@@ -214,6 +214,7 @@ export function GlassButton({
         style={{
           alignItems: "center",
           flexDirection: "row",
+          flexGrow: 1,
           gap: 8,
           justifyContent: "center",
           minHeight: 52,

@@ -2,7 +2,11 @@ import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useIsFocused } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from "react-native";
-import { ScannerActionButton } from "@/components/scanner-action-button";
+import {
+  ScannerActionButton,
+  ScannerActionRow,
+  type ScannerActionRowProps,
+} from "@/components/scanner-action-button";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -64,9 +68,36 @@ export function NfcScannerSurface({
   }, [focused, scanningEnabled]);
   const actionRow = layout.actions !== "column";
   const desktopActions = alignLeading && compactUnavailable && layout.actions === "row";
-  const actionStyle = actionRow ? { flex: 1 } : undefined;
   const actionSize =
     layout.actions === "compact" ? "compact" : desktopActions ? "regular" : "large";
+  const actions: ScannerActionRowProps["actions"] = [
+    ...(onOpenPeople
+      ? [
+          {
+            label: t("scannerViewPeople"),
+            icon: "person.crop.badge.magnifyingglass" as const,
+            onPress: onOpenPeople,
+          },
+        ]
+      : []),
+    {
+      label: t("scannerCamera"),
+      icon: "camera",
+      primary: !onNfc,
+      disabled: !scanningEnabled,
+      onPress: onCamera,
+    },
+    {
+      testID: UI_TEST_IDS.scanner.manualEntry,
+      label: t("scannerEnterManually"),
+      icon: "keyboard",
+      disabled: !scanningEnabled,
+      onPress: () => {
+        onManual?.();
+        setManualEntryVisible(true);
+      },
+    },
+  ];
   const setHeight =
     (set: (update: (current: number | null) => number | null) => void) =>
     ({ nativeEvent }: LayoutChangeEvent) =>
@@ -145,46 +176,14 @@ export function NfcScannerSurface({
               </Text>
             ) : null}
           </View>
-          <View
-            style={{
-              flexDirection: actionRow ? "row" : "column",
-              maxWidth: desktopActions ? ACTION_ROW_MIN_WIDTH : undefined,
-              gap: 12,
-            }}
-          >
-            {onOpenPeople ? (
-              <View style={actionStyle}>
-                <ScannerActionButton
-                  size={actionSize}
-                  label={t("scannerViewPeople")}
-                  icon="person.crop.badge.magnifyingglass"
-                  onPress={onOpenPeople}
-                />
-              </View>
-            ) : null}
-            <View style={actionStyle}>
-              <ScannerActionButton
-                size={actionSize}
-                primary={!onNfc}
-                label={t("scannerCamera")}
-                icon="camera"
-                disabled={!scanningEnabled}
-                onPress={onCamera}
-              />
-            </View>
-            <View style={actionStyle}>
-              <ScannerActionButton
-                size={actionSize}
-                testID={UI_TEST_IDS.scanner.manualEntry}
-                label={t("scannerEnterManually")}
-                icon="keyboard"
-                disabled={!scanningEnabled}
-                onPress={() => {
-                  onManual?.();
-                  setManualEntryVisible(true);
-                }}
-              />
-            </View>
+          <View style={{ gap: 12, maxWidth: desktopActions ? ACTION_ROW_MIN_WIDTH : undefined }}>
+            {actionRow ? (
+              <ScannerActionRow actions={actions} size={actionSize} />
+            ) : (
+              actions.map((action) => (
+                <ScannerActionButton key={action.label} {...action} size={actionSize} />
+              ))
+            )}
           </View>
         </View>
       </View>

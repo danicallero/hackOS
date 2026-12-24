@@ -16,6 +16,12 @@ export interface ScannerActionButtonProps {
   testID?: string;
 }
 
+export interface ScannerActionRowProps {
+  actions: Omit<ScannerActionButtonProps, "size">[];
+  size?: ScannerActionButtonProps["size"];
+  gap?: number;
+}
+
 export function ScannerActionButton({
   label,
   icon,
@@ -33,6 +39,7 @@ export function ScannerActionButton({
       glassEffectStyle="regular"
       style={{
         borderRadius: size === "regular" ? 24 : size === "compact" ? 20 : 28,
+        flexGrow: 1,
         overflow: "hidden",
         backgroundColor: primary ? colors.primaryAction : undefined,
       }}
@@ -45,6 +52,7 @@ export function ScannerActionButton({
         disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => ({
+          flexGrow: 1,
           minHeight: size === "regular" ? 48 : 56,
           paddingHorizontal: size === "compact" ? 6 : 20,
           paddingVertical: size === "regular" ? 10 : size === "compact" ? 6 : 14,
@@ -85,5 +93,18 @@ export function ScannerActionButton({
         </View>
       </Pressable>
     </GlassView>
+  );
+}
+
+/** Every button takes the height of the tallest one, whatever its label needs (#1895). */
+export function ScannerActionRow({ actions, size = "large", gap = 12 }: ScannerActionRowProps) {
+  return (
+    <View style={{ flexDirection: "row", gap }}>
+      {actions.map((action) => (
+        <View key={action.label} style={{ flex: 1 }}>
+          <ScannerActionButton {...action} size={size} />
+        </View>
+      ))}
+    </View>
   );
 }
