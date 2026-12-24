@@ -16,6 +16,8 @@ export interface HeaderButton {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Its work is running: it cannot be pressed again. */
+  busy?: boolean;
   prominent?: boolean;
   selected?: boolean;
   tint?: ColorValue;
@@ -90,7 +92,7 @@ function toolbarItem(action: ShownAction, index: number) {
     <Stack.Toolbar.Button
       key={action.label}
       accessibilityLabel={action.label}
-      disabled={action.disabled}
+      disabled={action.disabled || action.busy}
       icon={action.icon}
       onPress={action.onPress}
       selected={action.selected}
@@ -147,8 +149,8 @@ export function DrawnHeaderActions({ actions }: { actions: HeaderAction[] }) {
           <View key={action.label} ref={action.anchor} collapsable={false}>
             <GlassIconButton
               accessibilityLabel={action.label}
-              accessibilityState={{ selected: action.selected }}
-              disabled={action.disabled}
+              accessibilityState={{ busy: action.busy, selected: action.selected }}
+              disabled={action.disabled || action.busy}
               icon={action.icon}
               onPress={action.onPress}
               prominent={action.prominent}

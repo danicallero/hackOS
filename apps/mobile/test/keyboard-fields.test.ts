@@ -40,7 +40,6 @@ it("a page with a text field scrolls in the shared view (H55, #1977)", () => {
   const typed = filesWith(/<InkTextInput\b/).filter((file) => plain.includes(file));
   expect(typed).toEqual([
     "components/alert-host.tsx", // Scrolls only its text.
-    "components/presence-management.tsx", // Inside a sheet, which lifts itself.
     "components/schedule-form-parts.tsx", // The preview, which has no field.
   ]);
 });

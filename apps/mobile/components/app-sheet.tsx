@@ -8,7 +8,6 @@ import {
   type NativeSyntheticEvent,
   PanResponder,
   Platform,
-  ScrollView,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -133,10 +132,6 @@ const SheetScrollContext = createContext<SheetScroll | null>(null);
 export function useSheetScroll() {
   const onScroll = useContext(SheetScrollContext);
   return onScroll ? { onScroll, scrollEventThrottle: 16 } : {};
-}
-
-export function SheetScrollView(props: ComponentProps<typeof ScrollView>) {
-  return <ScrollView {...useSheetScroll()} {...props} />;
 }
 
 /**

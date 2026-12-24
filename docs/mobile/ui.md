@@ -153,13 +153,15 @@ Android draws its own headers instead of the native bar on Gallery, My Projects 
 
 `SheetModal` (`components/app-sheet.tsx`) draws the card below the
 status bar even when opened from another sheet, moves above the keyboard and closes when its
-header is pulled down. Every SF Symbol needs a Material alias in `components/symbol.tsx`, or the
-icon is blank on Android (`test/android-symbol-coverage.test.ts`).
+header is pulled down.
 
 ## Symbols
 
 `components/symbol.tsx` — drop-in `SymbolView` mapping SF Symbols to Material
-Symbols on Android. For `bell.badge` and `bell.badge.fill`, where Material Symbols
+Symbols on Android. The names live in `lib/symbol-names.ts`: one without an Android
+drawing does not compile, and `test/android-symbol-coverage.test.tsx` checks that each
+drawing exists. Android draws a symbol as text, so `patches/expo-symbols` stops it from
+growing out of its box with the system text size. For `bell.badge` and `bell.badge.fill`, where Material Symbols
 has no badge-dot equivalent (only `notifications_active` depicting ringing waves),
 it maps to `notifications_none`/`notifications` with an overlaid accent badge dot.
 This gives Android a visible unread indicator on the Schedule header bell

@@ -274,7 +274,6 @@
   "teamDetailRemoveFromQueue": "Eliminar de la cola",
   "teamDetailRemoveFromQueueConfirm": "¿Eliminar a {team} de {challenge}?",
   "teamDetailNoQueues": "No está en ninguna cola",
-  "teamDetailSelectChallenge": "Seleccionar un reto",
   "teamDetailAlreadyEnqueued": "Ya inscrito",
   "teamDetailHistory": "Historial",
   "teamDetailHistoryTransition": "{from} → {to}",

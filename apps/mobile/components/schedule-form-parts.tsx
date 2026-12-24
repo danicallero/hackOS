@@ -23,16 +23,14 @@ import {
 import {
   Keyboard,
   ScrollView,
-  StyleSheet,
   Text,
   type TextStyle,
   useWindowDimensions,
   View,
 } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
-import { SheetModal, useSheetScroll } from "@/components/app-sheet";
+import { SheetModal } from "@/components/app-sheet";
 import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
@@ -42,7 +40,6 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
-  ActionButton,
   AppSwitch,
   FloatingGlassButton,
   Section,
@@ -53,7 +50,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
-import type { SheetConfirm } from "@/components/titled-glass-sheet";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
@@ -264,61 +261,28 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
   );
 }
 
-const CONFIRM_HEIGHT = 50;
-const GLYPH_SIZE = 56;
-
-/** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
+/** Choices apply as they are made, so Confirm and close only dismiss. */
 export function OptionSheet({
   tint,
-  icon,
   title,
-  explanation,
   onClose,
-  confirm,
-  fullHeight = false,
   children,
 }: {
   tint: string;
-  icon: SymbolName;
   title: string;
-  explanation?: string;
   onClose: () => void;
-  confirm?: SheetConfirm;
-  /** Opens to the top, with no half-height stop. */
-  fullHeight?: boolean;
   children: ReactNode;
 }) {
-  const body = (
-    // A picker opened from this sheet takes the same glass.
-    <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
-      <OptionSheetBody
-        icon={icon}
-        title={title}
-        explanation={explanation}
-        onClose={onClose}
-        confirm={confirm}
-        tint={tint}
-      >
-        {children}
-      </OptionSheetBody>
-    </InkContext.Provider>
-  );
-  if (process.env.EXPO_OS === "ios") {
-    return (
-      <NativeFormSheet
-        route="/glass-sheet"
-        fullHeight={fullHeight}
-        content={body}
-        onClose={onClose}
-      />
-    );
-  }
+  const { t } = useLocale();
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} resizable={!fullHeight} visible>
-      <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
-        {body}
-      </GestureHandlerRootView>
-    </SheetModal>
+    <TitledGlassSheet
+      tint={tint}
+      title={title}
+      onClose={onClose}
+      confirm={{ label: t("confirm"), onPress: onClose }}
+    >
+      {children}
+    </TitledGlassSheet>
   );
 }
 
@@ -415,94 +379,6 @@ export function EditorScreen({
     <SheetModal animationType="slide" fullScreen onRequestClose={onClose} visible>
       <View style={{ backgroundColor: colors.background, flex: 1 }}>{body}</View>
     </SheetModal>
-  );
-}
-
-function OptionSheetBody({
-  icon,
-  title,
-  explanation,
-  onClose,
-  confirm,
-  children,
-  tint,
-}: {
-  icon: SymbolName;
-  title: string;
-  explanation?: string;
-  onClose: () => void;
-  confirm?: SheetConfirm;
-  children: ReactNode;
-  tint: string;
-}) {
-  const ink = useInk();
-  const { t } = useLocale();
-  const { label, busy = false, onPress } = confirm ?? { label: t("confirm"), onPress: onClose };
-  const insets = useSafeAreaInsets();
-  const confirmBottom = Math.max(space.lg, insets.bottom);
-  const [dragging, setDragging] = useState(false);
-  const sheetScroll = useSheetScroll();
-  return (
-    // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
-    // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
-    <>
-      <KeyboardScrollView
-        {...sheetScroll}
-        scrollEnabled={!dragging}
-        style={{ backgroundColor: tint, flex: 1 }}
-        contentContainerStyle={{
-          gap: space.xl,
-          padding: space.lg,
-          paddingBottom: confirmBottom + CONFIRM_HEIGHT + space.lg,
-          paddingTop: space.xl,
-        }}
-      >
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: ink.glass,
-            borderRadius: radius.full,
-            height: GLYPH_SIZE,
-            justifyContent: "center",
-            width: GLYPH_SIZE,
-          }}
-        >
-          <SymbolView accessible={false} name={icon} size={26} tintColor={ink.label} />
-        </View>
-        <View style={{ gap: space.sm }}>
-          <Text
-            accessibilityRole="header"
-            dynamicTypeRamp="title2"
-            style={{ ...type.title2, color: ink.label }}
-          >
-            {title}
-          </Text>
-          {explanation ? (
-            <Text style={{ ...type.body, color: ink.secondaryLabel }}>{explanation}</Text>
-          ) : null}
-        </View>
-        <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
-      </KeyboardScrollView>
-      <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        <ActionButton
-          variant="filled"
-          label={label}
-          busy={busy}
-          onPress={onPress}
-          style={{ bottom: confirmBottom, left: space.lg, position: "absolute", right: space.lg }}
-        />
-        <FloatingGlassButton
-          // Centred on the line of the round glyph opposite.
-          top={space.xl + (GLYPH_SIZE - 44) / 2}
-          side="right"
-          icon="xmark"
-          colorScheme={ink.scheme}
-          tintColor={ink.label}
-          accessibilityLabel={t("close")}
-          onPress={onClose}
-        />
-      </View>
-    </>
   );
 }
 

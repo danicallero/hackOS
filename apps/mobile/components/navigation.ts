@@ -18,6 +18,8 @@ import { type } from "@/theme/tokens";
  * tab navigator would offer the route group's name, "(tabs)".
  */
 export const nativeStackScreenOptions = {
+  // H55: a route with no title of its own shows its file name, "scan/person/presence/[id]".
+  title: "",
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
   headerBackButtonDisplayMode: "minimal",

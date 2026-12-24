@@ -16,16 +16,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { SheetModal } from "@/components/app-sheet";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import {
   ActionButton,
   EmptyState,
-  FloatingGlassButton,
   InfoRow,
   Section,
   Separator,
@@ -36,6 +32,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { SearchField } from "@/components/search-field";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -228,7 +225,6 @@ export function TeamOperationsScreen() {
   const headerNavigation = useNavigation(isPadIdiom() ? "/(tabs)/others" : undefined);
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const insets = useSafeAreaInsets();
   const [entry, setEntry] = useState<TeamEntry | null>(null);
   const [room, setRoom] = useState<RoomView["room"] | null>(null);
   const [repoChallenges, setRepoChallenges] = useState<RepoChallenge[]>([]);
@@ -505,7 +501,7 @@ export function TeamOperationsScreen() {
 
   if (loadState === "error" && error && !entry) {
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+      <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}>
         <RequestFeedback error={error} onRetry={() => void load()} />
       </View>
     );
@@ -782,119 +778,73 @@ export function TeamOperationsScreen() {
         ) : null}
 
         {showAddChallenge ? (
-          <SheetModal animationType="slide" onRequestClose={closeAddChallenge}>
-            <AdaptiveFrame>
-              <ScrollView
-                alwaysBounceVertical
-                contentInsetAdjustmentBehavior="automatic"
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{
-                  gap: 22,
-                  padding: 16,
-                  paddingBottom: Math.max(32, insets.bottom + 16),
-                  paddingTop: 16,
+          <ModalSheet title={t("teamDetailAddQueue")} onClose={closeAddChallenge}>
+            {challengeError ? (
+              <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
+            ) : null}
+            {availableChallengesLoading ? (
+              <View style={{ paddingVertical: 24 }}>
+                <AppActivityIndicator size="small" color={colors.accent} />
+              </View>
+            ) : availableChallenges.length > 0 ? (
+              <Section>
+                {availableChallenges.map((ch, index) => (
+                  <View key={ch.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        gap: 12,
+                        minHeight: 44,
+                        alignItems: "center",
+                        paddingHorizontal: 16,
+                        paddingVertical: 10,
+                      }}
+                    >
+                      <TitleLine
+                        gap={12}
+                        style={{ flex: 1 }}
+                        trailing={
+                          enrolling === ch.id ? (
+                            <AppActivityIndicator size="small" color={colors.accent} />
+                          ) : (
+                            <ActionButton
+                              size="compact"
+                              label={t("add")}
+                              accessibilityLabel={t("teamDetailAddQueue")}
+                              disabled={enrolling !== null}
+                              onPress={() => void enrollChallenge(ch.id)}
+                              style={{ paddingHorizontal: 0 }}
+                            />
+                          )
+                        }
+                      >
+                        <Text
+                          numberOfLines={accessibilityText ? undefined : 1}
+                          style={{ ...type.body, color: colors.label }}
+                        >
+                          {ch.title}
+                        </Text>
+                      </TitleLine>
+                    </View>
+                  </View>
+                ))}
+              </Section>
+            ) : !challengeError ? (
+              <Text
+                selectable
+                style={{
+                  ...type.footnote,
+                  color: colors.secondaryLabel,
+
+                  paddingTop: 4,
+                  textAlign: "center",
                 }}
               >
-                <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-                  <Text
-                    selectable
-                    dynamicTypeRamp="title3"
-                    style={{
-                      ...type.title3,
-                      color: colors.label,
-
-                      fontWeight: "700",
-                      textAlign: "center",
-                    }}
-                  >
-                    {t("teamDetailAddQueue")}
-                  </Text>
-                </View>
-
-                <Section>
-                  <View style={{ gap: 4, paddingHorizontal: 16, paddingVertical: 10 }}>
-                    <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                      {t("teamDetailSelectChallenge")}
-                    </Text>
-                  </View>
-                </Section>
-
-                {challengeError ? (
-                  <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
-                ) : null}
-                {availableChallengesLoading ? (
-                  <View style={{ paddingVertical: 24 }}>
-                    <AppActivityIndicator size="small" color={colors.accent} />
-                  </View>
-                ) : availableChallenges.length > 0 ? (
-                  <Section>
-                    {availableChallenges.map((ch, index) => (
-                      <View key={ch.id}>
-                        {index > 0 ? <Separator /> : null}
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            gap: 12,
-                            minHeight: 44,
-                            alignItems: "center",
-                            paddingHorizontal: 16,
-                            paddingVertical: 10,
-                          }}
-                        >
-                          <TitleLine
-                            gap={12}
-                            style={{ flex: 1 }}
-                            trailing={
-                              enrolling === ch.id ? (
-                                <AppActivityIndicator size="small" color={colors.accent} />
-                              ) : (
-                                <ActionButton
-                                  size="compact"
-                                  label={t("add")}
-                                  accessibilityLabel={t("teamDetailAddQueue")}
-                                  disabled={enrolling !== null}
-                                  onPress={() => void enrollChallenge(ch.id)}
-                                  style={{ paddingHorizontal: 0 }}
-                                />
-                              )
-                            }
-                          >
-                            <Text
-                              numberOfLines={accessibilityText ? undefined : 1}
-                              style={{ ...type.body, color: colors.label }}
-                            >
-                              {ch.title}
-                            </Text>
-                          </TitleLine>
-                        </View>
-                      </View>
-                    ))}
-                  </Section>
-                ) : !challengeError ? (
-                  <Text
-                    selectable
-                    style={{
-                      ...type.footnote,
-                      color: colors.secondaryLabel,
-
-                      paddingTop: 4,
-                      textAlign: "center",
-                    }}
-                  >
-                    {t("teamDetailAlreadyEnqueued")}
-                  </Text>
-                ) : null}
-              </ScrollView>
-
-              <FloatingGlassButton
-                top={16}
-                side="left"
-                icon="xmark"
-                accessibilityLabel={t("cancel")}
-                onPress={closeAddChallenge}
-              />
-            </AdaptiveFrame>
-          </SheetModal>
+                {t("teamDetailAlreadyEnqueued")}
+              </Text>
+            ) : null}
+          </ModalSheet>
         ) : null}
       </ScrollView>
     </>

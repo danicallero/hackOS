@@ -2,26 +2,14 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import {
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
+import { Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal } from "@/components/app-sheet";
 import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
 import { InkTextInput } from "@/components/ink-text-input";
 import {
   ActionButton,
   EmptyState,
-  FloatingGlassButton,
-  GroupTitle,
   InfoRow,
   Section,
   Separator,
@@ -32,6 +20,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
 import { SegmentedControl } from "@/components/segmented-control";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -755,7 +744,6 @@ function ActivityPicker({
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -795,71 +783,34 @@ function ActivityPicker({
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
 
-      <SheetModal animationType="slide" onRequestClose={() => setOpen(false)} visible={open}>
-        <AdaptiveFrame>
-          <ScrollView
-            alwaysBounceVertical
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              gap: 22,
-              padding: 16,
-              paddingBottom: Math.max(32, insets.bottom + 16),
-              paddingTop: 16,
-            }}
-          >
-            <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-              <Text
-                dynamicTypeRamp="title3"
-                style={{
-                  ...type.title3,
-                  color: colors.label,
+      <ModalSheet title={t("presenceActivity")} onClose={() => setOpen(false)} visible={open}>
+        <SearchField
+          onChange={setQuery}
+          placeholder={t("scannerActivitiesSearchPlaceholder")}
+          value={query}
+        />
 
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                {t("presenceActivity")}
-              </Text>
-            </View>
-
-            <SearchField
-              onChange={setQuery}
-              placeholder={t("scannerActivitiesSearchPlaceholder")}
-              value={query}
-            />
-
-            {filtered.length === 0 ? (
-              <NoResultsState inline />
-            ) : (
-              <Section>
-                {filtered.map((activity, index) => (
-                  <View key={activity.id}>
-                    {index > 0 ? <Separator /> : null}
-                    <CheckRow
-                      label={activityLabel(activity)}
-                      selected={activity.id === selectedId}
-                      onPress={() => {
-                        void haptic("light");
-                        onSelect(activity.id);
-                        setOpen(false);
-                      }}
-                    />
-                  </View>
-                ))}
-              </Section>
-            )}
-          </ScrollView>
-
-          <FloatingGlassButton
-            top={16}
-            side="left"
-            icon="xmark"
-            accessibilityLabel={t("close")}
-            onPress={() => setOpen(false)}
-          />
-        </AdaptiveFrame>
-      </SheetModal>
+        {filtered.length === 0 ? (
+          <NoResultsState inline />
+        ) : (
+          <Section>
+            {filtered.map((activity, index) => (
+              <View key={activity.id}>
+                {index > 0 ? <Separator /> : null}
+                <CheckRow
+                  label={activityLabel(activity)}
+                  selected={activity.id === selectedId}
+                  onPress={() => {
+                    void haptic("light");
+                    onSelect(activity.id);
+                    setOpen(false);
+                  }}
+                />
+              </View>
+            ))}
+          </Section>
+        )}
+      </ModalSheet>
     </>
   );
 }
@@ -885,7 +836,6 @@ function SignalEditor({
 }) {
   useColorScheme();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -931,122 +881,83 @@ function SignalEditor({
   };
 
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose}>
-      <AdaptiveFrame>
-        <ScrollView
-          alwaysBounceVertical
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: 22,
-            padding: 16,
-            paddingBottom: Math.max(32, insets.bottom + 16),
-            paddingTop: 16,
-          }}
-        >
-          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-            <Text
-              selectable
-              dynamicTypeRamp="title3"
-              style={{
-                ...type.title3,
-                color: colors.label,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
-            </Text>
-          </View>
+    <ModalSheet
+      title={draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
+      closes="cancel"
+      onClose={onClose}
+      action={{
+        icon: "checkmark",
+        label: t("save"),
+        prominent: true,
+        busy: saving,
+        onPress: () => void save(),
+      }}
+    >
+      {isLockedToActivity ? null : (
+        <SegmentedControl
+          label={t("personMovement")}
+          values={kinds.map((kind) => kindLabels[kind])}
+          selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
+          onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
+        />
+      )}
 
-          {isLockedToActivity ? null : (
-            <View style={{ gap: space.sm }}>
-              <GroupTitle title={t("personMovement")} />
-              <SegmentedControl
-                label={t("personMovement")}
-                values={kinds.map((kind) => kindLabels[kind])}
-                selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
-                onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
-              />
-            </View>
-          )}
-
-          {draft.kind === "activity" ? (
-            <Section title={t("presenceActivity")}>
-              {activities.length > 0 ? (
-                <ActivityPicker
-                  activities={activities}
-                  selectedId={draft.activityId}
-                  onSelect={(activityId) => onChange({ ...draft, activityId })}
-                />
-              ) : (
-                <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
-                  {t("presenceNoActivities")}
-                </Text>
-              )}
-            </Section>
-          ) : null}
-
-          <Section title={t("presenceDateAndTime")}>
-            <View style={{ gap: 12, padding: 16 }}>
-              <DateTimeField
-                dateAccessibilityLabel={t("presenceDateField")}
-                timeAccessibilityLabel={t("presenceTimeField")}
-                maximumDate={new Date()}
-                value={draft.occurredAt}
-                onChange={(date) => onChange({ ...draft, occurredAt: date })}
-              />
-            </View>
-          </Section>
-
-          <Section title={t("presenceNotes")}>
-            <InkTextInput
-              accessibilityLabel={t("presenceNotes")}
-              multiline
-              onChangeText={(notes) => onChange({ ...draft, notes })}
-              placeholder={t("presenceNotesPlaceholder")}
-              style={{
-                ...type.callout,
-                color: colors.label,
-
-                lineHeight: 22,
-                minHeight: 110,
-                padding: 16,
-                textAlignVertical: "top",
-              }}
-              value={draft.notes}
+      {draft.kind === "activity" ? (
+        <Section title={t("presenceActivity")}>
+          {activities.length > 0 ? (
+            <ActivityPicker
+              activities={activities}
+              selectedId={draft.activityId}
+              onSelect={(activityId) => onChange({ ...draft, activityId })}
             />
-          </Section>
-
-          {error ? (
-            <Text
-              selectable
-              style={{ ...type.compact, color: colors.destructiveText, textAlign: "center" }}
-            >
-              {error}
+          ) : (
+            <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
+              {t("presenceNoActivities")}
             </Text>
-          ) : null}
-        </ScrollView>
+          )}
+        </Section>
+      ) : null}
 
-        <FloatingGlassButton
-          top={16}
-          side="left"
-          icon="xmark"
-          accessibilityLabel={t("cancel")}
-          onPress={onClose}
+      <Section title={t("presenceDateAndTime")}>
+        <View style={{ gap: 12, padding: 16 }}>
+          <DateTimeField
+            dateAccessibilityLabel={t("presenceDateField")}
+            timeAccessibilityLabel={t("presenceTimeField")}
+            maximumDate={new Date()}
+            value={draft.occurredAt}
+            onChange={(date) => onChange({ ...draft, occurredAt: date })}
+          />
+        </View>
+      </Section>
+
+      <Section title={t("presenceNotes")}>
+        <InkTextInput
+          accessibilityLabel={t("presenceNotes")}
+          multiline
+          onChangeText={(notes) => onChange({ ...draft, notes })}
+          placeholder={t("presenceNotesPlaceholder")}
+          style={{
+            ...type.callout,
+            color: colors.label,
+
+            lineHeight: 22,
+            minHeight: 110,
+            padding: 16,
+            textAlignVertical: "top",
+          }}
+          value={draft.notes}
         />
-        <FloatingGlassButton
-          top={16}
-          side="right"
-          icon="checkmark"
-          prominent
-          accessibilityLabel={t("save")}
-          accessibilityState={{ busy: saving }}
-          disabled={saving}
-          onPress={() => void save()}
-        />
-      </AdaptiveFrame>
-    </SheetModal>
+      </Section>
+
+      {error ? (
+        <Text
+          selectable
+          style={{ ...type.compact, color: colors.destructiveText, textAlign: "center" }}
+        >
+          {error}
+        </Text>
+      ) : null}
+    </ModalSheet>
   );
 }
 
