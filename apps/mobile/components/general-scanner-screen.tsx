@@ -430,6 +430,7 @@ export function GeneralScannerScreen() {
               <PanePlaceholder
                 body={t("panePlaceholderScanBody")}
                 icon="qrcode.viewfinder"
+                art="scan"
                 title={t("panePlaceholderScanTitle")}
               />
             )}

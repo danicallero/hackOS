@@ -22,7 +22,7 @@ export function PageState<E = unknown>({
   onRetry,
   retrying,
   action,
-  art = "warning",
+  art = "unplugged",
   artVariant,
 }: RetryProps<E> & {
   title: string;

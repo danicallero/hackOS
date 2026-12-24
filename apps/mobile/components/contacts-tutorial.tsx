@@ -105,6 +105,7 @@ export function ContactsTutorial({
     {
       key: "scan",
       symbol: "wave.3.right",
+      art: "scan",
       title: t("diaryTourScanTitle"),
       body: t("diaryTourScanBody"),
       glass: true,
@@ -114,6 +115,7 @@ export function ContactsTutorial({
     {
       key: "profile",
       symbol: "person.2",
+      art: "contacts",
       title: t("diaryTourProfileTitle"),
       body: t("diaryTourProfileBody"),
       grounded: true,
@@ -123,6 +125,7 @@ export function ContactsTutorial({
     {
       key: "companies",
       symbol: "building.2",
+      art: "stand",
       title: t("diaryTourCompaniesTitle"),
       body: t("diaryTourCompaniesBody"),
       example: <CompaniesExample />,
