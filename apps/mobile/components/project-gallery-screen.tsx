@@ -2,7 +2,7 @@ import { SSE_TOPICS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
@@ -18,23 +18,17 @@ import {
 import { safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { ProjectCover } from "@/components/project-cover";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
-import {
-  firstPhotoUri,
-  ProjectRow,
-  ProjectRowsSkeleton,
-  ProjectThumb,
-} from "@/components/project-ui";
+import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SymbolView } from "@/components/symbol";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
+import { WINNER_CARD_WIDTH, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import {
+  bestWin,
   fetchChallengeCatalogue,
   type GalleryPage,
   mergeProjects,
@@ -44,7 +38,7 @@ import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, space, type } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18: not open yet is a date, not a permission error. */
@@ -70,47 +64,6 @@ interface GallerySnapshot {
   at: number;
 }
 
-function FeaturedCard({
-  project,
-  onOpen,
-}: {
-  project: NativeProject;
-  onOpen: (id: number) => void;
-}) {
-  const win = project.winners?.[0];
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={[project.name, win?.challengeTitle].filter(Boolean).join(", ")}
-      onPress={() => onOpen(project.id)}
-      style={{ gap: space.xs, width: 220 }}
-    >
-      <ProjectCover
-        name={project.name}
-        seed={project.challenges[0]?.title}
-        uri={firstPhotoUri(project.files)}
-        width={220}
-        height={132}
-      />
-      <Text numberOfLines={1} style={[type.headline, { color: colors.label }]}>
-        {project.name}
-      </Text>
-      {win?.challengeTitle ? (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-          <SymbolView name="trophy.fill" size={12} tintColor={colors.accent} accessible={false} />
-          <Text
-            numberOfLines={1}
-            style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
-          >
-            {win.challengeTitle}
-          </Text>
-        </View>
-      ) : null}
-    </PressableFeedback>
-  );
-}
-
 const GalleryRow = memo(function GalleryRow({
   project,
   sponsor,
@@ -123,6 +76,10 @@ const GalleryRow = memo(function GalleryRow({
   onOpen: (id: number) => void;
 }) {
   const { t } = useLocale();
+  const win = bestWin(project);
+  const titles = win
+    ? (project.winners ?? []).map((item) => item.challengeTitle)
+    : project.challenges.map((challenge) => challenge.title);
   return (
     <View>
       {separated ? <Separator inset={72 + space.md} /> : null}
@@ -134,12 +91,12 @@ const GalleryRow = memo(function GalleryRow({
             challengeTitle={project.challenges[0]?.title}
             files={project.files}
             sponsor={sponsor}
-            badge={
-              project.winners?.length ? { label: t("projectShortWon"), tone: "accent" } : undefined
-            }
+            winRank={win?.rank}
           />
         }
-        subtitle={project.challenges.map((challenge) => challenge.title).join(", ") || undefined}
+        label={win ? t("projectWinner") : undefined}
+        subtitle={titles.filter(Boolean).join(", ") || undefined}
+        subtitleTone={win ? "gold" : undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -362,7 +319,11 @@ export function ProjectGalleryScreen() {
   );
   const closed = galleryClosedNotice(error, t, language);
   const unfiltered = !search.trim() && challengeIds.length === 0;
-  const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
+  const winners = unfiltered
+    ? projects
+        .filter((project) => project.winners?.length)
+        .sort((a, b) => (bestWin(a)?.rank ?? 0) - (bestWin(b)?.rank ?? 0))
+    : [];
   const showDetailPane = twoPane && projects.length > 0;
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
@@ -435,10 +396,17 @@ export function ProjectGalleryScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
+                snapToInterval={WINNER_CARD_WIDTH + space.md}
                 contentContainerStyle={{ gap: space.md }}
               >
-                {winners.map((project) => (
-                  <FeaturedCard key={project.id} project={project} onOpen={openProject} />
+                {winners.map((project, index) => (
+                  <WinnerCard
+                    key={project.id}
+                    project={project}
+                    index={index}
+                    onOpen={openProject}
+                  />
                 ))}
               </ScrollView>
             </View>

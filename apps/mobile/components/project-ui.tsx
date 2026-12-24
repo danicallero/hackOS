@@ -17,13 +17,15 @@ import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
+import { QueuePlaceLine } from "@/components/queue-place";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
+import { MetalFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
-import type { ProjectFile, StateTone } from "@/lib/projects";
+import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
 
@@ -336,6 +338,7 @@ export function firstPhotoUri(files?: ProjectFile[]) {
 
 /** `test/ui/project-contrast.test.ts` holds its text contrast. */
 export function projectMeshType(tone: StateTone | undefined) {
+  if (tone === "gold") return "ceremony";
   return tone === "success" ? "games" : "talk";
 }
 export const PROJECT_MESH_STRENGTH = 0.75;
@@ -384,6 +387,8 @@ function toneColor(tone: StateTone) {
       return colors.accent;
     case "destructive":
       return colors.destructive;
+    case "gold":
+      return colors.gold;
     default:
       return colors.tertiaryLabel;
   }
@@ -400,6 +405,8 @@ function toneTextColor(tone: StateTone) {
       return colors.interactiveText;
     case "destructive":
       return colors.destructiveText;
+    case "gold":
+      return colors.onGoldSurface;
     default:
       return colors.secondaryLabel;
   }
@@ -415,6 +422,8 @@ export function toneSurface(tone: StateTone): { background: ColorValue; ink: Col
       return { background: colors.accentSurface, ink: colors.onAccentSurface };
     case "destructive":
       return { background: colors.destructiveSurface, ink: colors.onDestructiveSurface };
+    case "gold":
+      return { background: colors.goldSurface, ink: colors.onGoldSurface };
     default:
       return { background: colors.surface, ink: colors.label };
   }
@@ -681,6 +690,10 @@ export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) 
   );
 }
 
+const WIN_FRAME = 3;
+const WIN_MEDAL = 32;
+const WIN_MEDAL_DROP = 6;
+
 /** Fixed by `pickProjectFace` so every list shows the same face. */
 export function ProjectThumb({
   name,
@@ -689,6 +702,7 @@ export function ProjectThumb({
   sponsor,
   size = PROJECT_TILE,
   badge,
+  winRank,
 }: {
   name: string;
   challengeTitle?: string;
@@ -696,10 +710,38 @@ export function ProjectThumb({
   sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   size?: number;
   badge?: { label: string; tone: StateTone };
+  /** H60: a winner wears its medal instead of a capsule. */
+  winRank?: number;
 }) {
   const dark = useColorScheme() === "dark";
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
+  if (winRank !== undefined) {
+    const inner = size - WIN_FRAME * 2;
+    return (
+      <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
+        <MetalFrame
+          rank={winRank}
+          width={size}
+          height={size}
+          radius={radius.control}
+          thickness={WIN_FRAME}
+        >
+          {face === "logo" && sponsor ? (
+            <Logo profile={sponsor} dark={dark} muted={false} size={inner} flat />
+          ) : (
+            <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
+          )}
+        </MetalFrame>
+        <View
+          pointerEvents="none"
+          style={{ bottom: -WIN_MEDAL_DROP, position: "absolute", right: -WIN_MEDAL_DROP }}
+        >
+          <WinnerMedal rank={winRank} size={WIN_MEDAL} />
+        </View>
+      </View>
+    );
+  }
   return (
     <Badged badge={badge} size={size}>
       {face === "logo" && sponsor ? (
@@ -771,52 +813,27 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
   );
 }
 
-function QuietLine({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
+function QuietLine({
+  icon,
+  text,
+  tone,
+}: {
+  icon: SymbolViewProps["name"];
+  text: string;
+  tone?: StateTone;
+}) {
   const ink = useInk();
+  const color = tone ? toneTextColor(tone) : ink.secondaryLabel;
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <SymbolView name={icon} size={18} tintColor={ink.secondaryLabel} accessible={false} />
+      <SymbolView name={icon} size={18} tintColor={color} accessible={false} />
       <Text
         numberOfLines={1}
         ellipsizeMode="tail"
-        style={[type.subhead, { color: ink.secondaryLabel, flex: 1 }]}
+        style={[type.subhead, { color, flex: 1, fontWeight: tone ? "600" : "400" }]}
       >
         {text}
       </Text>
-    </View>
-  );
-}
-
-function QuietEntries({ entries }: { entries: { icon: SymbolViewProps["name"]; text: string }[] }) {
-  const ink = useInk();
-  return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs, overflow: "hidden" }}>
-      {entries.map((entry, index) => (
-        <View
-          // biome-ignore lint/suspicious/noArrayIndexKey: entries repeat the same text across queues
-          key={index}
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            flexShrink: index === 0 ? 0 : 1,
-            gap: space.xs,
-          }}
-        >
-          <SymbolView
-            name={entry.icon}
-            size={18}
-            tintColor={ink.secondaryLabel}
-            accessible={false}
-          />
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={[type.subhead, { color: ink.secondaryLabel, flexShrink: 1 }]}
-          >
-            {index < entries.length - 1 ? `${entry.text},` : entry.text}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }
@@ -826,15 +843,21 @@ export function ProjectRow({
   leading,
   meta = [],
   titleLines = 1,
-  status,
+  queues = [],
   subtitle,
+  subtitleTone,
+  label,
   onPress,
 }: {
   name: string;
   leading?: ReactNode;
   subtitle?: string;
   meta?: MetaSegment[];
-  status?: { icon: SymbolViewProps["name"]; text: string }[];
+  queues?: { id: number; title: string; label: string; place: QueuePlace }[];
+  /** Said, not drawn: what the picture shows. */
+  label?: string;
+  /** Gold for a prize won (H60). */
+  subtitleTone?: StateTone;
   /** A name written by a person may run to two lines. */
   titleLines?: number;
   onPress: () => void;
@@ -847,9 +870,10 @@ export function ProjectRow({
       accessibilityRole="button"
       accessibilityLabel={[
         name,
+        label,
         subtitle,
         ...meta.map((segment) => segment.text),
-        ...(status ?? []).map((entry) => entry.text),
+        ...queues.map((queue) => `${queue.title}, ${queue.label}`),
       ]
         .filter(Boolean)
         .join(", ")}
@@ -867,9 +891,11 @@ export function ProjectRow({
         <Text numberOfLines={titleLines} style={[type.headline, { color: ink.label }]}>
           {name}
         </Text>
-        {subtitle ? <QuietLine icon="trophy" text={subtitle} /> : null}
+        {queues.map((queue) => (
+          <QueuePlaceLine key={queue.id} place={queue.place} title={queue.title} />
+        ))}
+        {subtitle ? <QuietLine icon="trophy" text={subtitle} tone={subtitleTone} /> : null}
         {meta.length ? <MetaSegments segments={meta} /> : null}
-        {status?.length ? <QuietEntries entries={status} /> : null}
       </View>
     </PressableFeedback>
   );

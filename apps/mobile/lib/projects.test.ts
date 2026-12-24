@@ -1,9 +1,10 @@
 import {
+  bestWin,
   ProjectDraftWriter,
   pickProjectFace,
   projectDraftWriter,
   projectStateOf,
-  queueListEntryOf,
+  queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
@@ -140,7 +141,7 @@ describe("project state and queue status (H19-H21)", () => {
     ).toEqual({
       key: "projectWinner",
       shortKey: "projectShortWon",
-      tone: "accent",
+      tone: "gold",
       art: "trophy",
     });
   });
@@ -198,22 +199,46 @@ describe("short state labels (H19)", () => {
   });
 });
 
-describe("queueListEntryOf (H29)", () => {
+describe("queuePlaceOf (H29, H38)", () => {
   const t = ((key: string, vars?: Record<string, string>) =>
     `${key}(${Object.values(vars ?? {}).join("|")})`) as never;
-  it("reads a door, room or position as a short label and value", () => {
-    expect(queueListEntryOf({ status: "called", room: { name: "2.4" } }, t)).toBe(
-      "queueListDoor(2.4)",
+  it("gives the place and the time left while the team waits", () => {
+    expect(queuePlaceOf({ status: "waiting", position: 3, etaMinutes: 25 }, t)).toMatchObject({
+      eta: "queueEtaMinutes(25)",
+      next: false,
+      position: 3,
+      short: "3",
+    });
+    expect(queuePlaceOf({ status: "waiting", position: 1, etaMinutes: 10 }, t).next).toBe(true);
+  });
+  it("gives the door or room to go to once the team is called", () => {
+    const room = { name: "2.4" };
+    expect(queuePlaceOf({ status: "called", position: 1, room }, t)).toMatchObject({
+      eta: null,
+      next: false,
+      position: null,
+      short: "queueListDoor(2.4)",
+      tone: "warning",
+    });
+    expect(queuePlaceOf({ status: "in_room", room }, t).short).toBe("queueListEnter(2.4)");
+    expect(queuePlaceOf({ status: "presenting", room }, t).short).toBe("queueListPresenting(2.4)");
+  });
+  it("names the state when there is neither place nor room", () => {
+    expect(queuePlaceOf({ status: "waiting", position: null }, t).short).toBe(
+      "queueStatusWaiting()",
     );
-    expect(queueListEntryOf({ status: "in_room", room: { name: "2.4" } }, t)).toBe(
-      "queueListEnter(2.4)",
-    );
-    expect(queueListEntryOf({ status: "presenting", room: { name: "2.4" } }, t)).toBe(
-      "queueListPresenting(2.4)",
-    );
-    expect(queueListEntryOf({ status: "waiting", position: 1, etaMinutes: 10 }, t)).toBe(
-      "queueListPosition(1|queueEtaMinutes(10))",
-    );
+    expect(queuePlaceOf({ status: "called", room: null }, t).short).toBe("queueStatusCalled()");
+  });
+});
+
+describe("bestWin (H60)", () => {
+  it("shows the best place of a project that won several", () => {
+    const winners = [
+      { challengeId: 1, rank: 3 },
+      { challengeId: 2, rank: 1 },
+    ];
+    expect(bestWin({ winners })?.challengeId).toBe(2);
+    expect(bestWin({ winners: [] })).toBeUndefined();
   });
 });
 

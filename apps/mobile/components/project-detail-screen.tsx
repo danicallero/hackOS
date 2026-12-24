@@ -29,11 +29,14 @@ import {
   TeamStack,
   WashInk,
 } from "@/components/project-ui";
+import { QueuePlaceTile } from "@/components/queue-place";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
+import { WinnerPlaques } from "@/components/winner-card";
+import { WinnerMedal } from "@/components/winner-medal";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
@@ -54,6 +57,7 @@ import {
   projectMutation,
   projectStateOf,
   queueEntryOf,
+  queuePlaceOf,
   queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
@@ -63,7 +67,7 @@ import { showFailure } from "@/lib/show-failure";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, isAccessibilityTextSize, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, MIN_TARGET, space, type } from "@/theme";
 
 const BARE_PANE = { top: space.lg, paddingRight: 0, bleedRight: 0 };
 
@@ -266,20 +270,7 @@ export function ProjectReadView({
             <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
           </OpenSection>
         ) : null}
-        {project.winners?.length ? (
-          <OpenSection>
-            {project.winners.map((winner, index) => (
-              <View key={`${winner.challengeId}:${winner.rank}`}>
-                {index > 0 ? <Separator trailingInset={space.lg} /> : null}
-                <InfoRow
-                  icon="trophy.fill"
-                  label={t("projectWinner")}
-                  value={winner.challengeTitle ?? String(winner.rank)}
-                />
-              </View>
-            ))}
-          </OpenSection>
-        ) : null}
+        <WinnerPlaques winners={project.winners} />
         <DynamicForm
           template={project.template}
           sections={project.sections}
@@ -294,24 +285,6 @@ export function ProjectReadView({
       </DetailPage>
     </WashInk>
   );
-}
-
-/** Presentations match a challenge by title. */
-function challengeSymbol(status: string | undefined, submitted: boolean, won: boolean) {
-  if (won) return "trophy.fill";
-  switch (status) {
-    case "waiting":
-      return "list.number";
-    case "called":
-      return "door.left.hand.closed";
-    case "in_room":
-    case "presenting":
-      return "door.left.hand.open";
-    case "completed":
-      return "checkmark.circle";
-    default:
-      return submitted ? "checkmark.circle" : "pencil";
-  }
 }
 
 function ChallengeStates({
@@ -340,38 +313,36 @@ function ChallengeStates({
       ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);
-        const won = project.winners?.some((winner) => winner.challengeId === challenge.id);
+        const win = project.winners?.find((winner) => winner.challengeId === challenge.id);
         const entry = queueEntryOf(entries, project.id, challenge);
         // The entry is the live read of this queue; the presentation is the fallback.
         const status = entry?.status ?? presentation?.status;
-        const queued = status
-          ? queueStatusOf(
-              {
-                status,
-                position: entry ? entry.position : presentation?.position,
-                etaMinutes: entry?.etaMinutes,
-                room: entry?.room && resolveRoom(entry.room, language),
-              },
-              t,
-            )
+        const live = status
+          ? {
+              status,
+              position: entry ? entry.position : presentation?.position,
+              etaMinutes: entry?.etaMinutes,
+              room: entry?.room && resolveRoom(entry.room, language),
+            }
           : null;
+        const place = live && !win ? queuePlaceOf(live, t) : null;
         const submitted = project.submissionStatus === "submitted";
-        const state = won
-          ? { label: t("projectWinner"), tone: "accent" as const }
-          : (queued ??
-            (draftState
-              ? {
-                  label: t(submitted ? "projectSubmitted" : "projectDraft"),
-                  tone: submitted ? ("success" as const) : ("warning" as const),
-                }
-              : null));
+        const label = win
+          ? t("projectWinnerPlace", { rank: String(win.rank) })
+          : live
+            ? queueStatusOf(live, t).label
+            : draftState
+              ? t(submitted ? "projectSubmitted" : "projectDraft")
+              : null;
+        // The tile already shows the place.
+        const caption = place?.position != null && place.eta ? place.eta : label;
         return (
           <View key={challenge.id}>
             {index > 0 ? <Separator trailingInset={space.lg} /> : null}
             <PressableFeedback
               feedback="row"
               accessibilityRole="button"
-              accessibilityLabel={[challenge.title, state?.label].filter(Boolean).join(", ")}
+              accessibilityLabel={[challenge.title, label].filter(Boolean).join(", ")}
               onPress={() =>
                 router.push({
                   pathname: "/projects/challenge",
@@ -387,6 +358,11 @@ function ChallengeStates({
                 paddingVertical: space.row,
               }}
             >
+              {win ? (
+                <WinnerMedal rank={win.rank} size={MIN_TARGET} />
+              ) : place ? (
+                <QueuePlaceTile place={place} />
+              ) : null}
               <TitleLine
                 gap={space.md}
                 style={{ flex: 1 }}
@@ -413,21 +389,10 @@ function ChallengeStates({
                   <Text numberOfLines={2} style={[type.body, { color: colors.label }]}>
                     {challenge.title}
                   </Text>
-                  {state ? (
-                    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-                      <SymbolView
-                        name={challengeSymbol(presentation?.status, submitted, Boolean(won))}
-                        size={14}
-                        tintColor={colors.label}
-                        accessible={false}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[type.subhead, { color: colors.label, flexShrink: 1 }]}
-                      >
-                        {state.label}
-                      </Text>
-                    </View>
+                  {caption ? (
+                    <Text numberOfLines={1} style={[type.subhead, { color: colors.label }]}>
+                      {caption}
+                    </Text>
                   ) : null}
                 </View>
               </TitleLine>

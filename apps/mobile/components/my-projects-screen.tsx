@@ -32,12 +32,15 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
 import {
+  bestWin,
   type NativeProject,
   type ProjectInvite,
   type ProjectQueueEntry,
   projectStateOf,
   queueBriefFor,
-  queueListEntryOf,
+  queueEntryOf,
+  queuePlaceOf,
+  queueStatusOf,
   settleProjectDrafts,
 } from "@/lib/projects";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -49,8 +52,8 @@ import { colors, radius, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-function queueGroupNeedsAction(status: string) {
-  return status === "called" || status === "in_room" || status === "presenting";
+function isInQueue({ status }: ProjectQueueEntry) {
+  return ["waiting", "called", "in_room", "presenting"].includes(status);
 }
 
 /** H19 */
@@ -202,9 +205,7 @@ export function MyProjectsScreen() {
 
   function rowFor(project: NativeProject) {
     const state = projectStateOf(project);
-    const mine = queueBriefFor(queue, project.id);
-    const waiting = mine.filter((entry) => entry.status === "waiting");
-    const badge = { label: t(state.shortKey), tone: state.tone };
+    const win = bestWin(project);
     const company = project.challenges[0] ? companies.get(project.challenges[0].id) : null;
     const leading = (
       <ProjectThumb
@@ -212,30 +213,28 @@ export function MyProjectsScreen() {
         challengeTitle={project.challenges[0]?.title}
         files={project.files}
         sponsor={company}
-        badge={badge}
+        badge={{ label: t(state.shortKey), tone: state.tone }}
+        winRank={win?.rank}
       />
     );
-    const subtitle = project.challenges.map((challenge) => challenge.title).join(", ") || undefined;
-    // Most urgent first, so it survives the ellipsis.
-    const ordered = [
-      ...mine.filter((entry) => queueGroupNeedsAction(entry.status)),
-      ...waiting.sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9)),
-    ];
-    const status = ordered.map((entry) => {
-      const atDoor = queueGroupNeedsAction(entry.status);
+    const mine = win ? [] : queueBriefFor(queue, project.id).filter(isInQueue);
+    const queues = mine.map((entry) => {
+      const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {
-        icon: (atDoor
-          ? entry.status === "called"
-            ? "door.left.hand.closed"
-            : "door.left.hand.open"
-          : "list.number") as SymbolViewProps["name"],
-        text: queueListEntryOf(
-          { ...entry, room: entry.room && resolveRoom(entry.room, language) },
-          t,
-        ),
+        id: entry.entryId,
+        title: entry.challengeTitle,
+        label: queueStatusOf(place, t).label,
+        place: queuePlaceOf(place, t),
       };
     });
-    return { subtitle, leading, status };
+    const queued = new Set(
+      project.challenges.filter((challenge) => queueEntryOf(mine, project.id, challenge)),
+    );
+    const titles = win
+      ? project.winners?.map((item) => item.challengeTitle)
+      : project.challenges.filter((item) => !queued.has(item)).map((item) => item.title);
+    const subtitle = titles?.filter(Boolean).join(", ") || undefined;
+    return { subtitle, leading, queues, state: t(state.key), won: win !== undefined };
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -344,7 +343,9 @@ export function MyProjectsScreen() {
                   key={project.id}
                   name={project.name}
                   leading={row.leading}
-                  status={row.status}
+                  queues={row.queues}
+                  label={row.state}
+                  subtitleTone={row.won ? "gold" : undefined}
                   subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}
                 />

@@ -862,17 +862,26 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [
-        { ...project, winners: [{ challengeId: 9, rank: 1, challengeTitle: "Space" }] },
+        { ...project, winners: [{ challengeId: 9, rank: 2, challengeTitle: "Space" }] },
         { ...project, id: 6, name: "Lander" },
+        { ...project, id: 7, name: "Rover", winners: [{ challengeId: 8, rank: 1 }] },
       ],
-      total: 2,
+      total: 3,
       page: 1,
       pageSize: 20,
     },
   });
   await renderMobile(<ProjectGalleryScreen />);
-  expect(await screen.findByText("projectShortWon")).toBeTruthy();
-  expect(screen.getAllByText(/projectShortWon/)).toHaveLength(1);
+  // A card on the shelf and a row in the list for each winner, best place first.
+  const names = (await screen.findAllByRole("button", { name: /projectWinner/ })).map(
+    (node) => node.props.accessibilityLabel,
+  );
+  expect(names).toHaveLength(4);
+  expect(names[0]).toMatch(/^Rover, projectWinner, projectWinnerPlace/);
+  expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(4);
+  expect(screen.getByRole("button", { name: /^Lander/ }).props.accessibilityLabel).not.toMatch(
+    /projectWinner/,
+  );
 });
 
 it("lists projects without grouping them under their first challenge (H18)", async () => {
@@ -1496,27 +1505,36 @@ it("hangs the state capsule from a wrapper that does not clip, outside the clipp
   expect(wrapper?.children.some((child) => styleOf(child).overflow === "hidden")).toBe(true);
 });
 
-it("lists every challenge and every queue state on one ellipsized line each, top-aligned", async () => {
+it("puts each place beside the challenge it is for, with the time left (H38)", async () => {
   const { ProjectRow } = require("@/components/project-ui");
-  const { StyleSheet } = require("react-native");
+  const { queuePlaceOf } = require("@/lib/projects");
+  const t = (key: string, vars?: Record<string, string>) => vars?.room ?? key;
   const view = await renderMobile(
     <ProjectRow
       name="Atlas"
       leading={<View />}
-      subtitle="FOSS, Next, Next"
-      status={[
-        { icon: "door.left.hand.closed", text: "2.4" },
-        { icon: "list.number", text: "Position 2, ~20 min" },
+      subtitle="Next"
+      queues={[
+        {
+          id: 1,
+          title: "FOSS",
+          label: "Door 2.4",
+          place: queuePlaceOf({ status: "called", room: { name: "2.4" } }, t),
+        },
+        {
+          id: 2,
+          title: "Space",
+          label: "Position 2, ~20 min",
+          place: queuePlaceOf({ status: "waiting", position: 2, etaMinutes: 20 }, t),
+        },
       ]}
       onPress={() => {}}
     />,
   );
-  for (const text of ["FOSS, Next, Next", "2.4,", "Position 2, ~20 min"]) {
-    const node = view.getByText(text);
-    expect(node.props.numberOfLines).toBe(1);
-  }
-  expect(StyleSheet.flatten(view.getByRole("button").props.style)).toEqual(
-    expect.objectContaining({ alignItems: "flex-start" }),
+  for (const text of ["Next", "FOSS", "2.4", "Space", "2", "queueEtaMinutes"])
+    expect(view.getByText(text).props.numberOfLines).toBe(1);
+  expect(view.getByRole("button").props.accessibilityLabel).toBe(
+    "Atlas, Next, FOSS, Door 2.4, Space, Position 2, ~20 min",
   );
 });
 
