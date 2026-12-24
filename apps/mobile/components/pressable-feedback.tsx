@@ -15,6 +15,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import {
   colors,
@@ -97,6 +98,7 @@ export function PressableFeedback({
   ...rest
 }: PressableFeedbackProps) {
   const reduceMotion = useReducedMotion();
+  const ink = useInk();
   const progress = useSharedValue(0);
   const hover = useSharedValue(0);
   const pointerState = usePointerState({ disabled });
@@ -186,7 +188,7 @@ export function PressableFeedback({
           // visible.
           feedback === "row" && (pressed || (pointerState.hovered && !pressed))
             ? {
-                backgroundColor: colors.hover,
+                backgroundColor: ink.fill,
                 borderCurve: "continuous",
                 borderRadius: focusRadius,
               }
