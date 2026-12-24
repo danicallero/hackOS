@@ -765,7 +765,7 @@ function AndroidOverflowMenuRow({
         <Text
           selectable={false}
           style={{
-            color: selected ? colors.accent : labelColor,
+            color: selected ? colors.interactiveText : labelColor,
             flex: 1,
             fontSize: type.subhead.fontSize,
             fontWeight: selected ? "600" : "400",
@@ -776,7 +776,7 @@ function AndroidOverflowMenuRow({
         <SymbolView
           accessible={false}
           name={icon}
-          tintColor={selected ? colors.accent : mutedIconColor}
+          tintColor={selected ? colors.interactiveText : mutedIconColor}
           size={17}
         />
       </PressableFeedback>

@@ -1117,7 +1117,7 @@ function QueueTabBar({
               style={{
                 alignItems: "center",
                 borderBottomWidth: 2,
-                borderBottomColor: selected ? colors.accent : "transparent",
+                borderBottomColor: selected ? colors.interactiveText : "transparent",
                 gap: 2,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
@@ -1127,7 +1127,7 @@ function QueueTabBar({
                 numberOfLines={accessibilityText ? undefined : 1}
                 style={{
                   ...type.subhead,
-                  color: selected ? colors.accent : colors.secondaryLabel,
+                  color: selected ? colors.interactiveText : colors.secondaryLabel,
 
                   fontWeight: selected ? "600" : "400",
                 }}

@@ -8,7 +8,6 @@ const root = new URL("../apps/mobile/", import.meta.url).pathname;
 const SWIPE = "a swipe action, as tall as its row";
 const TILE = "a tile, its icon over its label";
 const allowed = {
-  "components/step-navigation-row.tsx": "the onboarding dock, one piece with its back circle",
   "components/person-operations-screen.tsx": SWIPE,
   "components/presence-management.tsx": SWIPE,
   "components/scanner-transaction-status.tsx": SWIPE,

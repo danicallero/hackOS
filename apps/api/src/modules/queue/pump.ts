@@ -5,6 +5,7 @@ import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { queueFixtureMarker } from "./broadcast.js";
+import { lockEvaluationEntriesForGroup } from "./evaluation-lock.js";
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
@@ -170,15 +171,7 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     if (!(await lockServingRoomsAnyRunning(client, queueGroupId))) return [];
 
     // Id order, matching queue ordering and call_next.
-    await client.query(
-      `SELECT qe.id
-         FROM queue_group_challenges qgc
-         JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
-        WHERE qgc.queue_group_id = $1
-        ORDER BY qe.id
-        FOR UPDATE`,
-      [queueGroupId],
-    );
+    await lockEvaluationEntriesForGroup(client, queueGroupId);
 
     // An entry inserted during the first inspection could have mixed the graph.
     if ((await queueFixtureMarker(client, "queueGroup", queueGroupId)) !== groupMarker) return [];

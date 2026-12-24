@@ -182,9 +182,7 @@ function GithubRow({
         style={rowStyle}
       >
         <SocialTile kind="github" />
-        <Text style={{ ...type.body, color: ink.scheme === "dark" ? ink.label : colors.accent }}>
-          {t("networkingGithubLink")}
-        </Text>
+        <Text style={{ ...type.body, color: ink.action }}>{t("networkingGithubLink")}</Text>
       </PressableFeedback>
     );
   }

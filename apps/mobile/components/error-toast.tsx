@@ -24,6 +24,7 @@ const VISIBLE_WITH_ACTION_MS = 8000;
 // A flick or a drag past this many points sends it away.
 const DISMISS_DISTANCE = 24;
 const DISMISS_VELOCITY = -400;
+const ABOVE_SCREEN = 120;
 
 export interface FormError {
   message: string;
@@ -57,7 +58,7 @@ export function ErrorToast({
     .onEnd(({ translationY, velocityY }) => {
       if (translationY < -DISMISS_DISTANCE || velocityY < DISMISS_VELOCITY) {
         drag.value = withTiming(
-          -(top + 120),
+          -(top + ABOVE_SCREEN),
           { duration: 180, easing: Easing.in(Easing.quad) },
           (finished) => {
             if (finished) runOnJS(onDismiss)();
@@ -71,7 +72,7 @@ export function ErrorToast({
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new error enters again
   useEffect(() => {
     drag.value = 0;
-    entrance.value = reducedMotion ? 1 : withSpring(1, { damping: 11, mass: 0.9, stiffness: 180 });
+    entrance.value = reducedMotion ? 1 : withSpring(1, { damping: 17, mass: 0.9, stiffness: 180 });
   }, [error, drag, entrance, reducedMotion]);
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(error.message);
@@ -83,9 +84,8 @@ export function ErrorToast({
   }, [error, held, onDismiss]);
   // The spring overshoots 1, which tips the toast the other way before it settles.
   const motionStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(entrance.value, [0, 0.4], [0, 1], "clamp"),
     transform: [
-      { translateY: interpolate(entrance.value, [0, 1], [-24, 0]) + drag.value },
+      { translateY: interpolate(entrance.value, [0, 1], [-(top + ABOVE_SCREEN), 0]) + drag.value },
       { scale: interpolate(entrance.value, [0, 1], [0.85, 1]) },
       { rotate: `${interpolate(entrance.value, [0, 1], [-4, 0])}deg` },
     ],

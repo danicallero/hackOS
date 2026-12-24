@@ -477,7 +477,7 @@ export function StatusPill({
   style?: ViewStyle;
 }) {
   const palette = {
-    neutral: { background: colors.elevatedSurface, foreground: colors.secondaryLabel },
+    neutral: { background: colors.elevatedSurface, foreground: colors.onElevatedSurface },
     accent: { background: colors.accentSurface, foreground: colors.onAccentSurface },
     success: { background: colors.successSurface, foreground: colors.onSuccessSurface },
     warning: { background: colors.warningSurface, foreground: colors.onWarningSurface },
@@ -516,7 +516,7 @@ export function StatusPill({
   );
 }
 
-const ACTION_HEIGHT = 50;
+export const ACTION_HEIGHT = 50;
 
 type ActionVariant = "plain" | "quiet" | "filled";
 
@@ -533,17 +533,13 @@ function actionColors(ink: Ink, variant: ActionVariant, destructive: boolean) {
       ? { fill: colors.destructiveFill, foreground: colors.onBadge }
       : { fill: colors.primaryAction, foreground: colors.primaryActionText };
   }
-  const danger = onWash ? colors.onBackdropDestructive : colors.destructiveText;
   if (variant === "quiet") {
     return {
       fill: onWash ? colors.onBackdropCard : colors.quietAction,
-      foreground: destructive ? danger : ink.label,
+      foreground: destructive ? ink.destructive : ink.label,
     };
   }
-  return {
-    fill: undefined,
-    foreground: destructive ? danger : onWash ? ink.label : colors.interactiveText,
-  };
+  return { fill: undefined, foreground: destructive ? ink.destructive : ink.action };
 }
 
 /**

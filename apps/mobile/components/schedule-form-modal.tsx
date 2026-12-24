@@ -594,7 +594,7 @@ export function ScheduleFormModal({
         <>
           <ActivityBackdrop dark rich type={type} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-            <ActivityHero dark type={type} />
+            <ActivityHero dark rich type={type} />
           </View>
         </>
       )}

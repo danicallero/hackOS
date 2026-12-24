@@ -136,8 +136,13 @@ export function DynamicForm({
                   },
                 ]}
               >
-                <SymbolView name="plus" tintColor={colors.accent} size={24} accessible={false} />
-                <Text style={{ color: colors.accent, fontSize: type.subhead.fontSize }}>
+                <SymbolView
+                  name="plus"
+                  tintColor={colors.interactiveText}
+                  size={24}
+                  accessible={false}
+                />
+                <Text style={{ color: colors.interactiveText, fontSize: type.subhead.fontSize }}>
                   {t("projectAddPhotos")}
                 </Text>
               </PressableFeedback>
@@ -183,11 +188,11 @@ export function DynamicForm({
             >
               <SymbolView
                 name="plus.circle.fill"
-                tintColor={colors.accent}
+                tintColor={colors.interactiveText}
                 size={22}
                 accessible={false}
               />
-              <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>
+              <Text style={{ color: colors.interactiveText, fontSize: type.body.fontSize }}>
                 {t("projectUpload")}
               </Text>
             </PressableFeedback>

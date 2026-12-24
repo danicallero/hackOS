@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
+import { ApiError } from "@/lib/api";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -12,7 +13,11 @@ jest.mock("expo-notifications", () => ({
 }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
-    status = 0;
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
   },
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
@@ -40,7 +45,12 @@ jest.mock("@/theme/layout-participant", () => ({
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
-jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/RequestFeedback", () => ({
+  RequestFeedback: ({ error }: { error?: Error | null }) =>
+    error
+      ? require("react").createElement(require("react-native").Text, null, error.message)
+      : null,
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
@@ -485,6 +495,43 @@ describe("OnboardingJourneyScreen", () => {
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText(/contact the organization/)).toBeTruthy();
     expect(screen.queryByLabelText("Change")).toBeNull();
+  });
+
+  it("stays on the activities and says why when their answers are rejected", async () => {
+    const items = [{ activityId: 1, answer: null, locked: false }];
+    const rejected = new ApiError("Changes to this RSVP are closed", 409);
+    mockRsvps = {
+      data: { items },
+      items,
+      draft: { 1: "yes" },
+      changed: true,
+      save: jest.fn().mockRejectedValue(rejected),
+    };
+    onlyOpen("rsvp");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Continue"));
+    const dock = within(await screen.findByTestId("floating-dock"));
+    expect(await dock.findByText(rejected.message)).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/onboarding/rsvp", expect.anything());
+  });
+
+  it("moves on when the step was already decided on another device", async () => {
+    mockApiFetch.mockImplementation((_path: string, init?: { method?: string }) =>
+      init?.method
+        ? Promise.reject(new ApiError("Onboarding step already decided", 409))
+        : Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [step("mentor_profile", "pending")],
+          }),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });
 
   it("keeps Continue disabled until every open activity has an answer", async () => {

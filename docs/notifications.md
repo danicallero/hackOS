@@ -176,8 +176,8 @@ delayed receipt check below).
 People with event access are asked once which of those three categories they
 also want by email. `GET /api/me` carries `notificationOnboardingRequired`
 (`users.notification_onboarded_at IS NULL` and event access); web shows a
-dialog after the profile prompt and mobile a sheet (`/notification-onboarding`, only when the onboarding journey, which asks the same, cannot be read)
-after it, never over a scanner. Nothing is pre-selected: the switches show how
+dialog after the profile prompt and mobile a screen (`/notification-onboarding`, only when the onboarding journey, which asks the same, cannot be read),
+never over a scanner. Nothing is pre-selected: the switches show how
 things are today (email on without a device, locked on for queue calls). Saving
 calls `POST /api/me/notification-preferences/onboarding`, which stores only the
 choices that differ from the default and stamps the account, so no other device
