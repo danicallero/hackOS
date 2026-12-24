@@ -95,8 +95,8 @@ const SPECS = {
   /** White ink and a faint card for a form on a dark painted backdrop, in either appearance. */
   onBackdrop: { ios: () => "#ffffff", android: () => "#ffffff" },
   onBackdropSecondary: {
-    ios: () => "rgba(255, 255, 255, 0.76)",
-    android: () => "rgba(255, 255, 255, 0.76)",
+    ios: () => "rgba(255, 255, 255, 0.84)",
+    android: () => "rgba(255, 255, 255, 0.84)",
   },
   onBackdropTertiary: {
     ios: () => "rgba(255, 255, 255, 0.5)",
@@ -114,8 +114,8 @@ const SPECS = {
   /** Text on a solid white button over the backdrop. */
   onBackdropInverse: { ios: () => "#111111", android: () => "#111111" },
   onBackdropCard: {
-    ios: () => "rgba(255, 255, 255, 0.13)",
-    android: () => "rgba(255, 255, 255, 0.13)",
+    ios: () => "rgba(255, 255, 255, 0.11)",
+    android: () => "rgba(255, 255, 255, 0.11)",
   },
   /** A field sunk into the backdrop: dark enough for white characters on any wash, red included. */
   onBackdropWell: {
@@ -180,7 +180,7 @@ const SPECS = {
     android: () => schemeHex("#d70015", "#ff453a"),
   },
   /** Destructive text that stays readable on a painted backdrop. */
-  onBackdropDestructive: { ios: () => "#ffb3ae", android: () => "#ffb3ae" },
+  onBackdropDestructive: { ios: () => "#ffd9d6", android: () => "#ffd9d6" },
   /** A solid red that carries white text, over any backdrop. */
   destructiveFill: { ios: () => "#d70015", android: () => "#d70015" },
   /** The error toast's glass tint: red enough for white text, clear enough to stay glass. */

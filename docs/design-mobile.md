@@ -140,6 +140,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
+  and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
+  and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
+  luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
+  category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category.
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
   plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
   light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.

@@ -47,6 +47,36 @@ function mix(rgb: string, base: number, amount: number) {
   return `rgb(${channels.join(", ")})`;
 }
 
+/**
+ * The brightest a wash under white text may be (WCAG relative luminance): the secondary text of a
+ * card on it still has 4.5:1. Yellow and green get there far sooner than blue, so the limit is on
+ * the result and not on the strength.
+ */
+const WHITE_TEXT_LUMINANCE = 0.081;
+
+function luminance(channels: number[]) {
+  const [r, g, b] = channels.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function holdWhiteText(rgb: string) {
+  const channels = rgb.split(",").map(Number);
+  let strength = 1;
+  while (luminance(channels.map((channel) => channel * strength)) > WHITE_TEXT_LUMINANCE) {
+    strength -= 0.01;
+  }
+  return channels.map((channel) => Math.floor(channel * strength)).join(", ");
+}
+
+/** A blend is never brighter than its brightest colour, so these hold white text in any mix. */
+function whiteTextMesh(type: string | null): Mesh {
+  const [a, b, c] = meshFor(type);
+  return [holdWhiteText(a), holdWhiteText(b), holdWhiteText(c)];
+}
+
 export function backdropStops(type: string | null, dark: boolean, rich = false, vivid = false) {
   const [a, , c] = meshFor(type);
   const base = dark ? 0 : 255;
@@ -57,7 +87,13 @@ export function backdropStops(type: string | null, dark: boolean, rich = false, 
         ? [0.52, 0.44, 0.36]
         : [0.34, 0.24, 0.14]
       : [0.3, 0.26, 0.18];
-  return [mix(a, base, strengths[0]), mix(c, base, strengths[1]), mix(c, base, strengths[2])];
+  const stops = [
+    mix(a, base, strengths[0]),
+    mix(c, base, strengths[1]),
+    mix(c, base, strengths[2]),
+  ];
+  if (!dark || !(rich || vivid)) return stops;
+  return stops.map((stop) => `rgb(${holdWhiteText(stop.slice(4, -1))})`);
 }
 
 /** H45. */
@@ -102,17 +138,24 @@ export function activityColors(type: string | null): [string, string] {
 const TOP = -300;
 const HEIGHT = 640;
 
+export function heroMesh(type: string | null, whiteText: boolean): Mesh {
+  return whiteText ? whiteTextMesh(type) : meshFor(type);
+}
+
 /** H45. */
 export function ActivityHero({
   type,
   dark,
+  rich = false,
   showSymbol = true,
 }: {
   type: string | null;
   dark: boolean;
+  /** Over a `rich` or `vivid` dark backdrop, whose text is white. */
+  rich?: boolean;
   showSymbol?: boolean;
 }) {
-  const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const [a, b, c] = heroMesh(type, dark && rich);
   const drift = useDrift();
   const sway = useAnimatedStyle(() => ({
     transform: [
