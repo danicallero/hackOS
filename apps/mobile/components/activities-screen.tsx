@@ -18,7 +18,8 @@ import { ActivityScannerScreen } from "@/components/activity-scanner-screen";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { ActionButton, EmptyState, LegacyScreenHeader, StatusPill } from "@/components/native-ui";
+import { EmptyState, LegacyScreenHeader, StatusPill } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -413,19 +414,11 @@ export function ActivitiesScreen({
                     onRetry={() => void refresh()}
                   />
                 ) : filtering ? (
-                  <EmptyState
-                    icon="magnifyingglass"
-                    title={t("scannerActivitiesNoMatches")}
-                    description={t("scannerActivitiesNoMatchesBody")}
-                    action={
-                      <ActionButton
-                        label={t("scheduleFilterClear")}
-                        onPress={() => {
-                          setQuery("");
-                          setSelectedKinds([]);
-                        }}
-                      />
-                    }
+                  <NoResultsState
+                    onClear={() => {
+                      setQuery("");
+                      setSelectedKinds([]);
+                    }}
                   />
                 ) : (
                   <EmptyState

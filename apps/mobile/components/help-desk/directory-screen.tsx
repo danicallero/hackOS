@@ -12,7 +12,7 @@ import { seedPeople } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { AvatarStack } from "./avatar-stack";
-import { HelpPage, HelpText } from "./primitives";
+import { HelpPage } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
 import { HelperRow, HelpGroup } from "./rows";
 
@@ -129,7 +129,7 @@ export function HelpersScreen() {
       search={allowed ? { placeholder: t("helpSearchHelpers"), onChange: setQuery } : undefined}
     >
       {!allowed ? (
-        <HelpText>{t("helpNoAccess")}</HelpText>
+        <EmptyState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
       ) : (
         <>
           {result.loading && !result.data ? <HelpRowsSkeleton /> : null}

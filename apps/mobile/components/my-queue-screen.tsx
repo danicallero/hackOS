@@ -167,7 +167,6 @@ export default function QueueScreen({
         contentContainerStyle={{
           flexGrow: 1,
           gap: space.xl,
-          justifyContent: empty ? "center" : undefined,
           paddingBottom: insets.bottom + space.xl,
           paddingTop: contentTopInset + space.sm,
           ...readable.content,

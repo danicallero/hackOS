@@ -519,11 +519,7 @@ export function TeamOperationsScreen() {
           justifyContent: "center",
         }}
       >
-        <ScreenState
-          icon="person.2"
-          title={t("screenNotFoundTitle")}
-          description={t("requestUnavailable")}
-        />
+        <ScreenState icon="person.2" title={t("projectNotAvailable")} />
       </View>
     );
   }
@@ -836,11 +832,7 @@ export function TeamOperationsScreen() {
           </View>
         ) : !error ? (
           <Section>
-            <EmptyState
-              icon="tray"
-              title={t("teamDetailNoQueues")}
-              description={t("teamDetailQueueEmpty")}
-            />
+            <EmptyState icon="tray" title={t("teamDetailNoQueues")} />
           </Section>
         ) : null}
 

@@ -4,7 +4,7 @@ import type { TextStyle } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { EventStatistics } from "@/components/event-statistics";
 import { BACKDROP_INK } from "@/components/form-ink";
-import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
@@ -104,12 +104,7 @@ export default function StatisticsScreen() {
   if (loading && !me) return page(<RequestFeedback loading />);
   if (!me) return page(<RequestFeedback error={error} onRetry={() => void refetch()} />);
   if (!canViewStats) {
-    return page(
-      <RequestFeedback
-        error={new Error(t("statisticsStaffOnly"))}
-        message={t("statisticsStaffOnly")}
-      />,
-    );
+    return page(<EmptyState icon="lock.fill" art="locked" title={t("statisticsStaffOnly")} />);
   }
 
   const totalScans = myStats

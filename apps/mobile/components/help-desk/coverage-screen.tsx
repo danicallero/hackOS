@@ -11,7 +11,7 @@ import { has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { CoverageDayStrip } from "./coverage-chart";
-import { HelpPage, HelpText } from "./primitives";
+import { HelpPage } from "./primitives";
 import { GroupHeader, HelpGroup } from "./rows";
 
 /** H67, H24. */
@@ -27,7 +27,7 @@ export function HelpCoverageScreen() {
   const days = report ? coverageDays(report.slots, (iso) => eventDayKey(iso)) : [];
   return (
     <HelpPage title={t("helpCoverage")} fixedTitle refresh={() => result.load()}>
-      {allowed ? null : <HelpText>{t("helpNoAccess")}</HelpText>}
+      {allowed ? null : <EmptyState icon="lock.fill" art="locked" title={t("noAccessTitle")} />}
       <RequestFeedback
         loading={result.loading && !report}
         error={result.error}

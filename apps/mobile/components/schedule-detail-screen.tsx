@@ -629,8 +629,7 @@ export function ScheduleDetailScreen({
               ) : (
                 <ScreenState
                   icon="calendar.badge.exclamationmark"
-                  title={t("scheduleDetails")}
-                  description={t("scheduleItemUnavailable")}
+                  title={t("scheduleItemUnavailable")}
                 />
               )
             ) : (

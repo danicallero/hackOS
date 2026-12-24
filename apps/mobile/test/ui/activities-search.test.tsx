@@ -69,8 +69,7 @@ jest.mock("@/lib/i18n", () => ({
     t: (key: string) =>
       ({
         scannerActivitiesNext: "Next",
-        scannerActivitiesNoMatches: "No matching activities",
-        scannerActivitiesNoMatchesBody: "Try another search term.",
+        scannerNoResults: "No results",
         scheduleNow: "Now",
         typeMeal: "Meal",
         typeTalk: "Talk",
@@ -201,7 +200,7 @@ describe("activities list search, filter and now marker (H25, H26)", () => {
 
     await search("nothing here");
 
-    expect(screen.getByText("No matching activities")).toBeTruthy();
+    expect(screen.getByText("No results")).toBeTruthy();
   });
 
   it("marks the running activity as Now and the following one as Next once it ends", async () => {

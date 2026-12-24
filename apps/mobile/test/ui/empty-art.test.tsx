@@ -1,5 +1,6 @@
 import { EMILIA_APP_ART, EMILIA_ART } from "@hackos/shared/mascot-art";
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 const mockBrand: { BRAND_ARTWORK: { emptyArt: Record<string, readonly string[]> } | null } = {
   BRAND_ARTWORK: null,
@@ -38,7 +39,7 @@ describe("the mascot on empty screens (H55)", () => {
     expect(drawn("lost")).toBeTruthy();
   });
 
-  it("keeps the symbol without a mascot, over a wash and inside a section", async () => {
+  it("keeps the symbol without a mascot and inside a section, and draws her over a wash", async () => {
     mockBrand.BRAND_ARTWORK = null;
     await renderMobile(<EmptyState icon="hammer" art="build" title="No projects" />);
     expect(drawn("build")).toBeNull();
@@ -48,7 +49,7 @@ describe("the mascot on empty screens (H55)", () => {
         <EmptyState icon="hammer" art="build" title="No projects" />
       </InkContext.Provider>,
     );
-    expect(drawn("build")).toBeNull();
+    expect(drawn("build")).toBeTruthy();
     await renderMobile(<EmptyState icon="hammer" title="No projects" />);
     expect(screen.queryByTestId(/^empty-art-/, { includeHiddenElements: true })).toBeNull();
   });
@@ -63,5 +64,26 @@ describe("the mascot on empty screens (H55)", () => {
       [...JSON.stringify(art).matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name),
     );
     expect([...names].sort()).toEqual(["--background", "--muted"]);
+  });
+});
+
+describe("an empty page (H55)", () => {
+  it("fills the page under what comes before it, and only as the page's content", async () => {
+    mockBrand.BRAND_ARTWORK = { emptyArt: art };
+    const { unmount } = await renderMobile(
+      <EmptyState icon="hammer" art="build" title="No projects" />,
+    );
+    const box = screen.getByText("No projects").parent;
+    const before = StyleSheet.flatten(box?.props.style).minHeight;
+    expect(before).toBeGreaterThan(300);
+    await fireEvent(box as never, "layout", { nativeEvent: { layout: { y: 100 } } });
+    expect(StyleSheet.flatten(screen.getByText("No projects").parent?.props.style).minHeight).toBe(
+      before - 100,
+    );
+    await unmount();
+    await renderMobile(<EmptyState icon="hammer" title="No projects" />);
+    expect(
+      StyleSheet.flatten(screen.getByText("No projects").parent?.props.style).minHeight,
+    ).toBeUndefined();
   });
 });

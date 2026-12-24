@@ -30,7 +30,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
 | Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
-| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
+| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
@@ -277,12 +277,22 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   wash's middle colour (`expo-splash-screen` in `app.json`).
 - **Empty screens are drawn by Emilia.** `EmptyState` takes `art` when a whole screen or a whole list has
   nothing in it, and `ScreenState` draws her lost by default (`art="locked"` for no access). Never inside a
-  card, a sheet, a picker or the placeholder of a second pane: those keep the system symbol, and so do pages
-  with a wash, where her fills don't match. The drawings are one ink on the page colour, in
-  `packages/shared/src/mascot-art.ts`: `EMILIA_ART` is shared with the web, `EMILIA_APP_ART` (`schedule`,
-  `help`, `contacts`, `build`, `locked`, `favourite`, `stand`) is the app's. A new one reuses her body, wing
-  and eyes and changes only what she holds or wears. Screens reach them through `lib/brand-artwork.ts`;
-  with `BRAND_ARTWORK` set to `null` every screen falls back to its symbol.
+  card, a sheet or a picker: those keep the system symbol. The drawings are one ink on the page colour
+  (`theme/art-fill.ts`, with a set of its own for pages with a wash), in `packages/shared/src/mascot-art.ts`:
+  `EMILIA_ART` is shared with the web, `EMILIA_APP_ART` (`schedule`, `help`, `contacts`, `build`, `locked`,
+  `favourite`, `stand`, `meals`) is the app's. A new one reuses her body, wing and eyes and changes only what she
+  holds or wears. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
+  every screen falls back to its symbol.
+- **Which empty state.** Never by hand (`test/empty-states.test.ts`):
+  - `EmptyState`: there was never anything. The title names what is missing, without a full stop. A
+    description only when it says how it gets filled, and `action` when the person can fill it:
+    a label and what it does, always drawn as the same filled capsule.
+  - `NoResultsState`: a search or a filter hides everything. Pass `onClear` when a filter is on; `inline`
+    in a card, a sheet or a picker.
+  - `ScreenState`: the page itself is missing or closed to this person. It always has a way out.
+  - `PanePlaceholder`: the second pane before anything is chosen.
+- **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
+  never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
   with an inked thought cloud full of question marks (still under Reduce Motion),
   and one button.

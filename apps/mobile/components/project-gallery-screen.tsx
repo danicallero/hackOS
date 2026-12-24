@@ -16,7 +16,9 @@ import {
   Separator,
 } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
+import { NoResultsState } from "@/components/no-results-state";
 import { SectionTitle } from "@/components/page-section";
+import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
@@ -373,6 +375,7 @@ export function ProjectGalleryScreen() {
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
   const empty = !loading && projects.length === 0;
+  const filtered = Boolean(search.trim()) || challengeIds.length > 0;
   return (
     <>
       <EntryBackToolbar fallback="/(tabs)/queue" />
@@ -413,9 +416,7 @@ export function ProjectGalleryScreen() {
               paddingVertical: 16,
               ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
               gap: 20,
-              paddingBottom: empty ? 288 : 32,
-              flexGrow: 1,
-              justifyContent: empty && (!error || closed) ? "center" : undefined,
+              paddingBottom: 32,
             }}
           >
             {catalogue.error ? (
@@ -424,39 +425,14 @@ export function ProjectGalleryScreen() {
             {error && !closed ? (
               <RequestFeedback error={error} onRetry={() => void load()} />
             ) : null}
-            {closed || (!loading && !error && projects.length === 0) ? (
-              <View style={{ alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
-                <SymbolView
-                  accessible={false}
-                  name={
-                    closed
-                      ? "clock"
-                      : search.trim() || challengeIds.length > 0
-                        ? "magnifyingglass"
-                        : "hammer"
-                  }
-                  size={36}
-                  tintColor={colors.secondaryLabel}
-                />
-                <Text
-                  accessibilityRole="header"
-                  style={[type.title3, { color: colors.label, textAlign: "center" }]}
-                >
-                  {closed ??
-                    t(
-                      search.trim() || challengeIds.length > 0
-                        ? "scannerNoResults"
-                        : "projectNoGallery",
-                    )}
-                </Text>
-                {!closed && challengeIds.length > 0 ? (
-                  <ActionButton
-                    label={t("scheduleFilterClear")}
-                    onPress={() => setChallengeIds([])}
-                  />
-                ) : null}
-              </View>
-            ) : null}
+            {closed ? <EmptyState icon="clock" art="clock" title={closed} /> : null}
+            {closed || error || !empty ? null : filtered ? (
+              <NoResultsState
+                onClear={challengeIds.length > 0 ? () => setChallengeIds([]) : undefined}
+              />
+            ) : (
+              <EmptyState icon="hammer" art="folder" title={t("projectNoProjects")} />
+            )}
             {winners.length > 0 ? (
               <View style={{ gap: space.sm }}>
                 <SectionTitle>{t("galleryWinners")}</SectionTitle>
@@ -511,9 +487,7 @@ export function ProjectGalleryScreen() {
             {selectedId !== null ? (
               <ProjectDetailScreen embedded gallery="1" id={String(selectedId)} />
             ) : (
-              <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-                <EmptyState icon="hammer" title={t("gallery")} />
-              </View>
+              <PanePlaceholder icon="hammer" title={t("galleryChooseProject")} />
             )}
           </View>
         ) : null}

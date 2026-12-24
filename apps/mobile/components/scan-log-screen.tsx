@@ -9,8 +9,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { HeaderBackButton } from "@/components/header-back-button";
-import { ActionButton, Section, Separator } from "@/components/native-ui";
+import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -184,18 +185,13 @@ export function ScanLogScreen() {
 
   if (items.length === 0) {
     return (
-      <View
-        style={{ alignItems: "center", flex: 1, gap: 10, justifyContent: "center", padding: 32 }}
-      >
-        <SymbolView
-          accessible={false}
-          name="clock.arrow.circlepath"
-          size={36}
-          tintColor={colors.tertiaryLabel}
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <EmptyState
+          icon="clock.arrow.circlepath"
+          art="clock"
+          fill={false}
+          title={t("statisticsNoScans")}
         />
-        <Text style={{ ...type.subhead, color: colors.secondaryLabel, textAlign: "center" }}>
-          {t("scanLogEmpty")}
-        </Text>
       </View>
     );
   }
@@ -237,38 +233,7 @@ export function ScanLogScreen() {
           onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
         />
       ) : null}
-      {filteredItems.length === 0 && !error ? (
-        <View style={{ alignItems: "center", gap: 8, paddingHorizontal: 24, paddingVertical: 36 }}>
-          <SymbolView
-            accessible={false}
-            name="magnifyingglass"
-            size={28}
-            tintColor={colors.tertiaryLabel}
-          />
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: colors.label,
-              ...type.headline,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {t("scanLogNoMatches")}
-          </Text>
-          <Text
-            style={{
-              ...type.compact,
-              color: colors.secondaryLabel,
-
-              lineHeight: 20,
-              textAlign: "center",
-            }}
-          >
-            {t("scanLogNoMatchesDescription")}
-          </Text>
-        </View>
-      ) : null}
+      {filteredItems.length === 0 && !error ? <NoResultsState /> : null}
       {groups.map((group) => (
         <Section
           key={group.heading}

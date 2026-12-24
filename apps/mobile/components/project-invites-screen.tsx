@@ -62,9 +62,6 @@ export function ProjectInvitesScreen() {
         gap: 16,
         paddingVertical: 16,
         ...readable.content,
-        ...(invites?.length === 0 && !error
-          ? { justifyContent: "center", paddingBottom: 192 }
-          : null),
       }}
       style={{ backgroundColor: colors.background }}
     >

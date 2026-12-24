@@ -11,6 +11,7 @@ import {
   SWITCH_IN_ROW_STYLE,
   ToggleRow,
 } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -106,7 +107,7 @@ export function ScheduleReminderSections({
       return <RequestFeedback error={notifications.error} onRetry={notifications.retry} />;
     if (error && !loading) return <RequestFeedback error={error} onRetry={() => void reload()} />;
     if (loading || !notifications.ready) return <RequestFeedback loading />;
-    return <EmptyState icon="calendar" title={t("scheduleEmpty")} />;
+    return <EmptyState icon="calendar" art="schedule" title={t("scheduleEmptyTitle")} />;
   }
 
   const matches = searching
@@ -134,7 +135,7 @@ export function ScheduleReminderSections({
 
       {searching ? (
         matches.length === 0 ? (
-          <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
+          <NoResultsState />
         ) : (
           <Section>
             {matches.map((item, index) => (
@@ -231,7 +232,11 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
           onRetry={() => void reload()}
         />
       ) : days.length === 0 ? (
-        <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
+        query.trim() ? (
+          <NoResultsState />
+        ) : (
+          <EmptyState icon="calendar" art="schedule" title={t("remindersNoActivities")} />
+        )
       ) : (
         days.map((day) => (
           <Section key={day.key} title={day.title}>

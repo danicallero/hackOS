@@ -45,6 +45,7 @@ import {
 } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
+import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
@@ -838,10 +839,6 @@ export default function ScheduleScreen() {
                       contentInsetAdjustmentBehavior={listInsetAdjustment}
                       topInset={insetListForNativeHeader ? listHeaderHeight : 0}
                       contentContainerStyle={{
-                        // H45: flexGrow sizes content to the whole scroll view, header inset included,
-                        // so a filled list would scroll its first cards under the title. Only the empty
-                        // states need it, to center.
-                        flexGrow: sections.length === 0 ? 1 : 0,
                         // UIKit adds the bottom safe area only under automatic adjustment.
                         paddingBottom:
                           canManage && !glassAvailable
@@ -902,7 +899,6 @@ export default function ScheduleScreen() {
                             icon="calendar.badge.clock"
                             art="schedule"
                             title={t("scheduleEmptyTitle")}
-                            description={t("scheduleEmpty")}
                           />
                         )
                       }
@@ -1049,7 +1045,7 @@ export default function ScheduleScreen() {
                   />
                 ) : (
                   <PaneNativeStack enabled={nativePane} rootOptions={emptyDetailOptions}>
-                    <EmptyState icon="calendar" title={t("scheduleDetails")} />
+                    <PanePlaceholder icon="calendar" title={t("presenceChooseActivity")} />
                   </PaneNativeStack>
                 )}
                 {nativePane ? null : (

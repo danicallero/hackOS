@@ -6,8 +6,10 @@ import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { ActionErrorNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
@@ -277,10 +279,10 @@ export function QueueOperationsScreen() {
 
   if (!canOperate) {
     return (
-      <EmptyState
+      <ScreenState
         icon="lock.fill"
         art="locked"
-        title={t("queueOpsAccessTitle")}
+        title={t("noAccessTitle")}
         description={t("queueOpsAccessDescription")}
       />
     );
@@ -310,12 +312,7 @@ export function QueueOperationsScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            icon="person.crop.badge.magnifyingglass"
-            art="search"
-            title={t("scannerNoResults")}
-            description={t("queueOpsNoSearchResults")}
-          />
+          <NoResultsState onClear={roomFilters.length > 0 ? () => setRoomFilters([]) : undefined} />
         }
         renderItem={renderTeamQueueCard}
       />
@@ -365,6 +362,8 @@ export function QueueOperationsScreen() {
           <RequestFeedback loading />
         ) : error ? (
           <RequestFeedback error={error} onRetry={() => void load()} />
+        ) : rooms.length > 0 ? (
+          <NoResultsState onClear={() => setRoomFilters([])} />
         ) : (
           <EmptyState
             icon="door.left.hand.closed"

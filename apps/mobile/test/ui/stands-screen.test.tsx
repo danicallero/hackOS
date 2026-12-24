@@ -176,7 +176,7 @@ describe("StandsScreen (#935)", () => {
   it("is staff only and does not load without sponsors:manage", async () => {
     mockDevice.capabilities = [CAPABILITIES.ACCREDIT_SCAN];
     await renderMobile(<StandsScreen />);
-    expect(screen.getByText("requestUnavailable")).toBeTruthy();
+    expect(screen.getByText("noAccessTitle")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

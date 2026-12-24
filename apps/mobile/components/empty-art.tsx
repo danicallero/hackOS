@@ -21,11 +21,19 @@ export function emptyArt(kind: EmptyArtKind | undefined): readonly string[] | nu
 }
 
 /** H55: the mascot on a screen or list with nothing in it. Kinds with several drawings take turns. */
-export function EmptyArt({ kind, drawings }: { kind: EmptyArtKind; drawings: readonly string[] }) {
+export function EmptyArt({
+  kind,
+  drawings,
+  onWash = false,
+}: {
+  kind: EmptyArtKind;
+  drawings: readonly string[];
+  onWash?: boolean;
+}) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const [variant] = useState(() => rotation.acquire(kind, drawings.length));
   useEffect(() => () => rotation.release(kind), [kind]);
-  const fill = artFill[scheme];
+  const fill = artFill[onWash ? "wash" : scheme];
   const markup = drawings[variant % drawings.length]
     .replaceAll("var(--background)", fill.paper)
     .replaceAll("var(--muted)", fill.shade);

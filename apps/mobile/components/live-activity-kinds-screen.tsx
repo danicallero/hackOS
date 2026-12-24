@@ -82,7 +82,7 @@ export function LiveActivityKindsScreen() {
           <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
         ) : null}
         {kinds.ready && !kinds.error && kinds.kinds.length === 0 ? (
-          <EmptyState icon="bell" title={t("scannerNoResults")} />
+          <EmptyState icon="bell" art="clock" title={t("liveActivityNoKinds")} />
         ) : null}
         {kinds.kinds.length > 0 ? (
           <Section footer={kinds.kinds.length > 1 ? t("liveActivityOrderFooter") : undefined}>

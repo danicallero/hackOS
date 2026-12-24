@@ -275,6 +275,14 @@ const STAND = `<path d="M24 0v54M100 0v54"/>
 ${solid("M20 54h84q3 0 3 3v27q0 3-3 3H20q-3 0-3-3V57q0-3 3-3z")}<path d="M17 63h90"/><path d="M62 70.500l1.900 3.800 4.200.6-3 3 .7 4.200-3.800-2-3.800 2 .7-4.200-3-3 4.200-.6z" fill="currentColor" stroke-width="1.200"/>
 ${solid("M22-14h80l8 13c0 8-13 8-14 0 0 8-14 8-14 0 0 8-13 8-13 0 0 8-14 8-14 0 0 8-13 8-13 0-1 8-14 8-14 0-1 8-14 8-14 0z")}<path d="M42-1L45-14M55-1L56-14M69-1L68-14M82-1L79-14M28-1L33-14M96-1L91-14" stroke-width="2"/>`;
 
+/** Napkin on, for meals. */
+const MEALS = `${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+${solid("M46.500 27.500Q54 33 62 28L66 45Q54 54 43 44z")}<path d="M50 37.500l8 1.500M49 43l10 1.500" stroke-width="2"/>
+<g transform="rotate(12 95 30)">${solid("M92.500 17h5v36h-5z")}${solid("M85-6h3.500V7h4.500V-6h4V7h4.500V-6H105V9q0 9-10 9T85 9z")}</g>
+${HELD_WING}${SPARK}`;
+
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
   search: [SEARCH, SEARCH_BINO],
@@ -311,6 +319,7 @@ export const EMILIA_APP_ART = {
   locked: [LOCKED],
   favourite: [FAVOURITE],
   stand: [STAND],
+  meals: [MEALS],
 };
 
 /** The mascot in parts, so it can walk, look and blink. Soles rest on the box's bottom edge. */

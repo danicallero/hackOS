@@ -254,10 +254,22 @@ jest.mock("@/components/native-ui", () => ({
       ))}
     </MockView>
   ),
-  EmptyState: ({ title, action }: { title: string; action?: React.ReactNode }) => (
+  EmptyState: ({
+    title,
+    action,
+  }: {
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => (
     <MockView>
       <MockText>{title}</MockText>
-      {action}
+      {action ? (
+        <MockPressable
+          accessibilityLabel={action.label}
+          accessibilityRole="button"
+          onPress={action.onPress}
+        />
+      ) : null}
     </MockView>
   ),
   StatusPill: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
@@ -687,8 +699,23 @@ describe("HelpRequestList states", () => {
     );
     expect(screen.queryByText("No help requests")).toBeNull();
     expect(screen.getByText("No results")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Clear filters"));
+    await fireEvent.press(screen.getByRole("button", { name: "Clear filters" }));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to ask for help from an empty list of one's own requests, and only there (H64)", async () => {
+    const onRequest = jest.fn();
+    const { rerender } = await render(
+      <HelpRequestList own resource={resource([])} onRequest={onRequest} />,
+    );
+    const button = () => screen.queryAllByRole("button");
+    expect(button()).toHaveLength(1);
+    await fireEvent.press(button()[0]);
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    await rerender(<HelpRequestList own={false} resource={resource([])} onRequest={onRequest} />);
+    expect(button()).toHaveLength(0);
+    await rerender(<HelpRequestList own resource={resource([])} />);
+    expect(button()).toHaveLength(0);
   });
 
   it("separates viewer claims, other helpers' claims, open queue and closed requests", async () => {

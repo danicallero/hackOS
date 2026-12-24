@@ -26,6 +26,24 @@ export const nativeUi = {
     </Pressable>
   ),
   AndroidStatusBarScrim: () => null,
+  EmptyState: ({
+    title,
+    action,
+  }: {
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => (
+    <View>
+      <Text>{title}</Text>
+      {action ? (
+        <Pressable
+          accessibilityLabel={action.label}
+          accessibilityRole="button"
+          onPress={action.onPress}
+        />
+      ) : null}
+    </View>
+  ),
   InfoRow: ({ label, value }: { label: string; value: string }) => (
     <View>
       <Text>{label}</Text>

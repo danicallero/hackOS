@@ -18,12 +18,14 @@ import { SheetModal } from "@/components/app-sheet";
 import { DateTimeField } from "@/components/date-time-field";
 import {
   ActionButton,
+  EmptyState,
   FloatingGlassButton,
   InfoRow,
   Section,
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -269,41 +271,11 @@ export function PresenceManagement({
           ) : rows.length === 0 ? (
             <>
               <Separator />
-              <View
-                style={{ alignItems: "center", gap: 6, paddingHorizontal: 32, paddingVertical: 24 }}
-              >
-                <SymbolView
-                  name="clock.badge.questionmark"
-                  tintColor={colors.secondaryLabel}
-                  size={26}
-                  accessible={false}
-                />
-                <Text
-                  selectable
-                  accessibilityRole="header"
-                  style={{
-                    ...type.callout,
-                    color: colors.label,
-
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {t("presenceNoWindows")}
-                </Text>
-                <Text
-                  selectable
-                  style={{
-                    ...type.compact,
-                    color: colors.secondaryLabel,
-
-                    lineHeight: 19,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("presenceNoWindowsDescription")}
-                </Text>
-              </View>
+              <EmptyState
+                icon="clock.badge.questionmark"
+                title={t("presenceNoWindows")}
+                description={t("presenceNoWindowsDescription")}
+              />
             </>
           ) : null}
         </Section>
@@ -861,9 +833,7 @@ function ActivityPicker({
             </Section>
 
             {filtered.length === 0 ? (
-              <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
-                {t("scannerNoResults")}
-              </Text>
+              <NoResultsState inline />
             ) : (
               <Section>
                 {filtered.map((activity, index) => (

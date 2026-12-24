@@ -152,7 +152,7 @@ describe("schedule list (#374)", () => {
 
     const [list] =
       screen.root?.queryAll((node) => node.props.contentContainerStyle !== undefined) ?? [];
-    expect(list.props.contentContainerStyle).toMatchObject({ flexGrow: 0 });
+    expect(list.props.contentContainerStyle).not.toHaveProperty("flexGrow");
   });
 
   it("toggles the reminder straight from the list without opening the detail view", async () => {
