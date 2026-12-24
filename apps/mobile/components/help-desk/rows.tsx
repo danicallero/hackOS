@@ -314,6 +314,7 @@ export function GroupHeader({
     <>
       <Text
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
       >
         {title}

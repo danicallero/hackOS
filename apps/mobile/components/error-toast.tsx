@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Text } from "react-native";
+import { AccessibilityInfo, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, {
   Easing,
@@ -15,7 +15,7 @@ import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 const VISIBLE_MS = 5000;
@@ -42,6 +42,7 @@ export function ErrorToast({
   testID?: string;
 }) {
   const reducedMotion = useReducedMotion();
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const [held, setHeld] = useState(false);
   const entrance = useSharedValue(0);
@@ -132,24 +133,32 @@ export function ErrorToast({
               size={20}
               tintColor={colors.onBackdrop}
             />
-            <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
-              {error.message}
-            </Text>
-            {error.onRetry ? (
-              <PressableFeedback
-                accessibilityRole="button"
-                feedback="opacity"
-                hitSlop={8}
-                onPress={() => {
-                  onDismiss();
-                  error.onRetry?.();
-                }}
-              >
-                <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
-                  {t("retry")}
-                </Text>
-              </PressableFeedback>
-            ) : null}
+            <View
+              style={
+                stacked
+                  ? { alignItems: "flex-start", flexShrink: 1, gap: space.xs }
+                  : { alignItems: "center", flexDirection: "row", flexShrink: 1, gap: space.md }
+              }
+            >
+              <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
+                {error.message}
+              </Text>
+              {error.onRetry ? (
+                <PressableFeedback
+                  accessibilityRole="button"
+                  feedback="opacity"
+                  hitSlop={8}
+                  onPress={() => {
+                    onDismiss();
+                    error.onRetry?.();
+                  }}
+                >
+                  <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
+                    {t("retry")}
+                  </Text>
+                </PressableFeedback>
+              ) : null}
+            </View>
           </PressableFeedback>
         </GlassView>
       </Reanimated.View>

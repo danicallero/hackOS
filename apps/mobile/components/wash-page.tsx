@@ -85,6 +85,7 @@ export function WashPage({
             <Text
               accessibilityRole="header"
               selectable
+              dynamicTypeRamp="largeTitle"
               style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
             >
               {title}

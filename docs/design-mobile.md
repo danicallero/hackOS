@@ -23,6 +23,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | --- | --- |
 | Text | `AppText` (`app-text`) |
 | Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
 | Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
@@ -353,6 +354,19 @@ uses the shared cap in `theme/dynamic-type.ts`, and capped single-line labels
 shrink to fit rather than truncate. Side-by-side label/value rows (`InfoRow`)
 stack the value under its label at accessibility sizes, and at any size when the
 value does not fit beside it.
+
+A name never shares its line with something that keeps its own width at those
+sizes: `TitleLine` puts the pill, time, value or button under the name, which
+otherwise broke inside its words (#1914). A Schedule card also moves its icon,
+bell and times above the name and takes the place of its time column. Two short
+texts side by side use `flexWrap`.
+
+Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
+as its own titles: 1.8 times for a large title at AX5. Without it React Native
+applies the body's 3.6 times, and one word no longer fits a phone.
+
+`pnpm check:text-rows` fails on a hand-written row that squeezes its text and on
+a title without its ramp.
 
 A screen without a scroll view of its own lays out its content in `FixedLayout`
 (`components/fixed-layout.tsx`), which scrolls at accessibility sizes: that text

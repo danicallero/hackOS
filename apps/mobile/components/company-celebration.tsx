@@ -212,6 +212,7 @@ function Celebration({
             style={[{ alignItems: "center", gap: 6, paddingHorizontal: 32 }, labelStyle]}
           >
             <Text
+              dynamicTypeRamp="title2"
               style={{
                 color: colors.label,
                 fontSize: type.title2.fontSize,

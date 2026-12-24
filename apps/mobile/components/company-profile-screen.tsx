@@ -389,6 +389,7 @@ export function CompanyProfileScreen() {
                     accessibilityRole="header"
                     selectable
                     ref={nameRef}
+                    dynamicTypeRamp="title1"
                     style={[
                       {
                         color: nameColor ?? colors.label,

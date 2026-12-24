@@ -8,6 +8,7 @@ import { EmptyState, Section, Separator, StatusPill } from "@/components/native-
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleSwipeRow } from "@/components/schedule-swipe-row";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import {
   type AdminAnnouncement,
@@ -209,27 +210,29 @@ export function ManageAnnouncementsView({
                         paddingVertical: 14,
                       }}
                     >
-                      <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+                      <TitleLine
+                        trailing={
+                          status !== "expired" && announcementLacksDestination(item) ? (
+                            <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
+                          ) : (
+                            <StatusPill tone={statusTone(status)}>
+                              {statusLabel(status, t)}
+                            </StatusPill>
+                          )
+                        }
+                      >
                         <Text
                           selectable
                           numberOfLines={accessibilityText ? undefined : 1}
                           style={{
                             color: colors.label,
-                            flex: 1,
                             fontSize: type.callout.fontSize,
                             fontWeight: "600",
                           }}
                         >
                           {item.title}
                         </Text>
-                        {status !== "expired" && announcementLacksDestination(item) ? (
-                          <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
-                        ) : (
-                          <StatusPill tone={statusTone(status)}>
-                            {statusLabel(status, t)}
-                          </StatusPill>
-                        )}
-                      </View>
+                      </TitleLine>
                       <Text
                         selectable
                         numberOfLines={2}

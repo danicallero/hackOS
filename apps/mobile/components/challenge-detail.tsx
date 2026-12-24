@@ -101,6 +101,7 @@ export function ChallengeDetailBody({
       {showTitle ? (
         <Text
           accessibilityRole="header"
+          dynamicTypeRamp="title1"
           style={{
             color: titleColor ?? colors.label,
             fontSize: type.title.fontSize,
@@ -276,6 +277,7 @@ export function ChallengeDetailScreen() {
                   accessibilityRole="header"
                   selectable
                   ref={nameRef}
+                  dynamicTypeRamp="title1"
                   style={[{ color: titleColor ?? colors.label, ...type.title }, nameFade]}
                 >
                   {challenge.title}

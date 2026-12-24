@@ -30,11 +30,22 @@ export function ActivityStatus({
       </Text>
     );
   return (
-    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-      <PulsingDot />
-      <Text style={[noTextShadow, type.subhead, { color: colors.destructive, fontWeight: "600" }]}>
-        {label}
-      </Text>
+    <View
+      style={{
+        alignItems: "center",
+        columnGap: space.sm,
+        flexDirection: "row",
+        flexWrap: "wrap",
+      }}
+    >
+      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <PulsingDot />
+        <Text
+          style={[noTextShadow, type.subhead, { color: colors.destructive, fontWeight: "600" }]}
+        >
+          {label}
+        </Text>
+      </View>
       <Text style={[noTextShadow, type.footnote, TABULAR, { color: colors.secondaryLabel }]}>
         {time}
       </Text>
