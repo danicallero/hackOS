@@ -54,7 +54,7 @@ import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
 import { useRead } from "@/lib/use-read";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, MIN_TARGET, motion, space, type } from "@/theme";
+import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
@@ -111,7 +111,8 @@ function BarStar({
             accessibilityLabel={label}
             accessibilityState={{ busy, selected: starred }}
             disabled={busy}
-            feedback="opacity"
+            feedback="circle"
+            focusRadius={radius.full}
             onPress={onPress}
             style={{
               alignItems: "center",

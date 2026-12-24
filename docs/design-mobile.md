@@ -157,7 +157,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
   symbol, on every screen and on Android; only the controls over the camera are larger. The confirm
   of a sheet is `prominent` (filled) and Close is not. `flat` replaces the glass inside a page's
-  content, where there is nothing for it to float over. Biome rejects a `GlassView` import outside
+  content, where there is nothing for it to float over. The press belongs to the whole circle: it
+  shrinks and takes a tint of the symbol's color, and 4 pt around the edge count too. The glass is
+  drawn inside the control, never around it, and never under a parent that fades. Biome rejects a `GlassView` import outside
   the short list in `biome.json`.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
   and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
@@ -177,7 +179,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
   list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
-  cards, `none` when the control draws its own) replaces ad-hoc
+  cards, `circle` for round icon buttons, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
   swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`

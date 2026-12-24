@@ -143,21 +143,34 @@ tie to the person, such as a badge accredited on this device and not yet synced.
 A scan rejected as "timestamp must be in the past" (device clock running
 ahead of the server's) is corrected once by the measured clock skew — read
 from the API's `Date` response header in `lib/api.ts` — and retried before
-being failed permanently; the "Device queue" sheet (`ScannerQueueStatus` in
-`components/scanner-transaction-status.tsx`) shows a clock-skew warning
-banner when this is happening. A permanently rejected scan expands into a
-`ManualLogDetails` block with every field (person/badge/user IDs, method,
+being failed permanently; the sync queue shows a clock-skew warning banner
+while the clock is off.
+
+There is one queue: `/scan/sync-queue` (`components/sync-queue-screen.tsx`). The
+status button of both scanners opens it with one tap (`ScannerQueueButton`, or
+`queueStatusBarItem` in the native iPad pane), on top of the scanner, so Back
+returns to the scanner it came from. It counts and filters scans by the same
+three states as the button's badge (`scannerQueueHealth`: rejected, waiting,
+confirmed), lists the rejected ones first, and links to the full scan history.
+When this device cannot write its database (`localError` in
+`lib/use-scanner.ts`), the button shows `!` and the screen says not to scan
+offline with it: online scans still reach the server, but the next one without
+connection would be lost. A permanently rejected scan shows a `ManualLogDetails` block
+(`components/scan-details.tsx`) with every field (person/badge/user IDs, method,
 reason, timestamp, activity, etc., resolved against the local
 `scanner_people`/`scanner_activities` cache where possible) an operator
-needs to log the transaction by hand in the web admin panel; swiping that
-row left (`react-native-gesture-handler`'s `Swipeable`, OS notification
-center-style — the row's `GestureHandlerRootView` wrapper lives in
-`app/_layout.tsx`) reveals a delete action that discards it (`deleteScan`
-in `lib/scanner-db.ts`) on the follow-up tap — always a manual, per-scan
-gesture, never automatic or triggered by attempt count alone.
+needs to log the transaction by hand in the web admin panel, with Retry and
+Discard under it. Discard (`deleteScan` in `lib/scanner-db.ts`) asks first, and
+is always a manual, per-scan action, never automatic or triggered by attempt
+count alone.
 
-The dedicated sync-queue screen reconciles waiting, confirmed, and
-attention-needed scans and exposes the complete local replay-error journal.
+One case leaves the queue on its own (H54): the server says that the person or
+their badge no longer exists. `forgetRejectedScan` deletes the scan, with its
+encrypted payload, and leaves in the error history only its kind, the time and
+the reason, so the operator still learns that it did not count.
+
+The same screen shows the local error history. Attempts of one scan that failed the
+same way are one line.
 Retryable errors remain attached to their queue item until the next attempt;
 permanently rejected errors remain visible until an operator explicitly
 discards that scan, so a transient or business failure is never silently lost.

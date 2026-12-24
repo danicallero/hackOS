@@ -66,11 +66,11 @@ presence door-scans, and activity/meal scans by the *actor* who performed
 them (extends H22-H27; not a new story). Defaults to the caller's own
 scans; a scan-capable operator without `LOGISTICS_STATS` may only request
 their own `staffId`. Backs the mobile "scan history" screen
-(`components/scan-log-screen.tsx`), reachable through a route in the stack
-that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
-`app/(tabs)/scan/scan-log.tsx` from the device-queue popup. Keeping both
+(`components/scan-log-screen.tsx`), reachable through a route on top of the
+screen that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
+`app/scan/scan-log.tsx` from the scanners' sync queue. Keeping both
 thin routes prevents Account from switching to the Scanner tab and leaves
-each history screen with a working native back action . Each
+each history screen with a working native back action. Each
 entry includes the person, exact timestamp, scan source, badge/method,
 activity/category, door direction, and operator notes where available.
 Tapping an activity or door entry opens that person's presence timeline with
