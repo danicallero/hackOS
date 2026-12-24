@@ -21,10 +21,6 @@
       "entitlements": {
         "com.apple.developer.pass-type-identifiers": ["$(TeamIdentifierPrefix)*"],
         "com.apple.developer.usernotifications.time-sensitive": true
-      },
-      "infoPlist": {
-        "NSCalendarsUsageDescription": "hackOS opens the calendar only when you add an activity to it.",
-        "NSCalendarsWriteOnlyAccessUsageDescription": "hackOS opens the calendar only when you add an activity to it."
       }
     },
     "android": {
@@ -84,15 +80,12 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "hackOS scans ticket and badge QR codes for event check-in and attendance.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "hackOS reads the photo you choose as your profile picture.",
-          "cameraPermission": "hackOS takes a photo to use as your profile picture.",
           "microphonePermission": false
         }
       ],

@@ -26,6 +26,24 @@ export function deviceUses24Hour(): boolean | undefined {
   return sample.includes("13");
 }
 
+/**
+ * H55. The app's language with the phone's region, for native pickers, which otherwise follow the
+ * phone. An explicit locale loses the 12/24-hour setting, so it travels along.
+ */
+export function pickerLocale(language: string): string | undefined {
+  if (Platform.OS !== "ios") return undefined;
+  const stored: unknown = Settings.get("AppleLocale");
+  const [identifier = "", keywords = ""] = (typeof stored === "string" ? stored : "").split("@");
+  const region = identifier.split(/[_-]/).find((part) => /^(?:[A-Z]{2}|\d{3})$/.test(part));
+  const uses24 = deviceUses24Hour();
+  const extras = [
+    ...keywords.split(";").filter((keyword) => keyword && !keyword.startsWith("hours=")),
+    ...(uses24 === undefined ? [] : [`hours=${uses24 ? "h23" : "h12"}`]),
+  ];
+  const locale = region ? `${language}_${region}` : language;
+  return extras.length > 0 ? `${locale}@${extras.join(";")}` : locale;
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function clockLabel(hour: number, minute: number, uses24: boolean, second?: number) {

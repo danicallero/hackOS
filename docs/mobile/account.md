@@ -31,6 +31,23 @@ from `/api/me`. `mobile.json` is intentionally smaller than the web app's
 `web.json`: it covers scanner and participant controls, not the full web
 admin surface.
 
+### Language and iOS (H7, #1918)
+
+The account holds the language. iOS picks the language of its own buttons, alerts and permission
+texts, so `components/language-sync.tsx` and `lib/system-language.ts` keep both in step:
+
+- `app.config.ts` declares English, Spanish and Galician through `locales`. The permission texts are
+  in `packages/shared/locales/{en,es,gl}/ios-permissions.json`, never in `app.json` or a plugin
+  option; `test/ios-languages.test.ts` fails when a plugin adds one without its three languages.
+- Before sign-in the app opens in the phone's first language that hackOS has, else in English.
+- At sign-in the account's language wins. It is written to `AppleLanguages`, which iOS reads when the
+  app starts: after a language change, Apple's buttons and alerts follow on the next launch.
+- Picking a language for hackOS in the iOS Settings app while signed in saves it to the account.
+- iOS has no Galician. The app writes `gl, es`, and `CFBundleAllowMixedLocalizations` lets Apple's
+  controls take Spanish instead of English.
+- Native date pickers get `pickerLocale(language)` (`lib/clock-options.ts`): the app's language with
+  the phone's region and 12/24-hour setting. It applies at once.
+
 Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
