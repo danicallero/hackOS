@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
 import { firstPhotoUri } from "@/components/project-ui";
@@ -6,6 +6,7 @@ import { MetalFrame, WinnerMedal } from "@/components/winner-medal";
 import { useLocale } from "@/lib/i18n";
 import { bestWin, type NativeProject } from "@/lib/projects";
 import { colors, radius, space, type } from "@/theme";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 export const WINNER_CARD_WIDTH = 272;
 const WINNER_CARD_HEIGHT = 340;
@@ -26,6 +27,8 @@ export function WinnerCard({
 }) {
   const { t } = useLocale();
   const win = bestWin(project);
+  // Large text climbs up the card, and the shade goes with it.
+  const shade = isAccessibilityTextSize(useWindowDimensions().fontScale) ? 22 : 52;
   if (!win) return null;
   return (
     <PressableFeedback
@@ -60,8 +63,7 @@ export function WinnerCard({
           style={[
             StyleSheet.absoluteFill,
             {
-              experimental_backgroundImage:
-                "linear-gradient(180deg, rgba(0,0,0,0) 52%, rgba(0,0,0,0.62) 70%, rgba(0,0,0,0.82) 100%)",
+              experimental_backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) ${shade}%, rgba(0,0,0,0.62) ${shade + 18}%, rgba(0,0,0,0.82) 100%)`,
               justifyContent: "space-between",
               padding: space.lg,
             },

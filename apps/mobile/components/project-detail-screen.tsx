@@ -835,6 +835,7 @@ export function ProjectEditor({
             submitted={project.submissionStatus === "submitted"}
           />
         </ActionTiles>
+        <WinnerPlaques winners={project.winners} />
         <DynamicForm
           template={project.template}
           sections={project.sections}

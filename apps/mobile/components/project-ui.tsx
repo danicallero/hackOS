@@ -28,6 +28,7 @@ import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 /** Heights grow with Dynamic Type. */
 export function NavRow({
@@ -683,7 +684,12 @@ export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) 
             paddingVertical: space.xxs,
           }}
         >
-          <Text style={[type.caption, { color: surface.ink, fontWeight: "600" }]}>{label}</Text>
+          <Text
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+            style={[type.caption, { color: surface.ink, fontWeight: "600" }]}
+          >
+            {label}
+          </Text>
         </View>
       </View>
     </View>

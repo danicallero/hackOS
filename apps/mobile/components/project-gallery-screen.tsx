@@ -8,6 +8,7 @@ import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { ImageStrip } from "@/components/image-strip";
 import {
   ActionButton,
   EmptyState,
@@ -325,6 +326,7 @@ export function ProjectGalleryScreen() {
         .sort((a, b) => (bestWin(a)?.rank ?? 0) - (bestWin(b)?.rank ?? 0))
     : [];
   const showDetailPane = twoPane && projects.length > 0;
+  const gutter = showDetailPane ? space.lg : readable.content.paddingHorizontal;
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
@@ -373,7 +375,7 @@ export function ProjectGalleryScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingVertical: 16,
-            ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
+            ...(showDetailPane ? { paddingHorizontal: gutter } : readable.content),
             gap: 20,
             paddingBottom: 32,
           }}
@@ -393,12 +395,10 @@ export function ProjectGalleryScreen() {
           {winners.length > 0 ? (
             <View style={{ gap: space.sm }}>
               <SectionTitle>{t("galleryWinners")}</SectionTitle>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                decelerationRate="fast"
-                snapToInterval={WINNER_CARD_WIDTH + space.md}
-                contentContainerStyle={{ gap: space.md }}
+              <ImageStrip
+                tileWidth={WINNER_CARD_WIDTH}
+                gap={space.md}
+                inside={gutter - readable.content.paddingHorizontal}
               >
                 {winners.map((project, index) => (
                   <WinnerCard
@@ -408,7 +408,7 @@ export function ProjectGalleryScreen() {
                     onOpen={openProject}
                   />
                 ))}
-              </ScrollView>
+              </ImageStrip>
             </View>
           ) : null}
           {projects.length > 0 ? (

@@ -222,7 +222,10 @@ export function MyProjectsScreen() {
       const place = { ...entry, room: entry.room && resolveRoom(entry.room, language) };
       return {
         id: entry.entryId,
-        title: entry.challengeTitle,
+        // The queue answers in the event's language, the project in the reader's.
+        title:
+          project.challenges.find((item) => queueEntryOf([entry], project.id, item))?.title ??
+          entry.challengeTitle,
         label: queueStatusOf(place, t).label,
         place: queuePlaceOf(place, t),
       };

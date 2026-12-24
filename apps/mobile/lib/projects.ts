@@ -229,8 +229,7 @@ export function queuePlaceOf(
 
 /** The win a picture shows: the best place, whatever the challenge (H60). */
 export function bestWin(project: Pick<NativeProject, "winners">) {
-  if (!project.winners?.length) return undefined;
-  return project.winners.reduce((best, win) => (win.rank < best.rank ? win : best));
+  return [...(project.winners ?? [])].sort((a, b) => a.rank - b.rank).at(0);
 }
 
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
