@@ -114,6 +114,8 @@ A company, a challenge, a project and an activity are one page: `DetailPage` (`c
 
 Those screens share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
 
+The native bar is 44 pt tall on iOS and 56 on Android. Anything we draw beside its Back (a bar title, the role pill of a person, the top of a wash page) takes its height from `nativeBarHeight()` (`lib/native-bar-height.ts`), never from a number: at 44 it sits 6 pt above Back on Android (#1977). A page that draws its own round Back passes `floatingBack` and keeps 44 on both.
+
 Beside a side column (iPhone Duo, H55) iOS stands the bar's buttons in the column and draws no scroll edge at the top of the page, so the title would sit straight on the content (#1915). There (`useBarInSideColumn`) `ScrollBarTitle` paints a band of its own from the page's wash. A screen that uses it passes:
 
 - `backdrop`, the wash that stays still, and `hero` with `scrollY` (from `useNameReveal`), the wash that scrolls. With only one of the two the band is another color than the page around it.

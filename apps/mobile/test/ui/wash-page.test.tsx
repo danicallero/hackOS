@@ -1,9 +1,10 @@
 import { screen } from "@testing-library/react-native";
 import { StatusBar } from "expo-status-bar";
-import { Text } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { WashPage } from "@/components/wash-page";
-import { renderMobile } from "./render";
+import { space } from "@/theme";
+import { renderMobile, testMetrics } from "./render";
 
 let mockFocused = true;
 jest.mock("expo-router", () => ({
@@ -39,4 +40,21 @@ it.each([
     </WashPage>,
   );
   expect(jest.mocked(StatusBar).mock.calls.length > 0).toBe(focused);
+});
+
+it.each([
+  ["ios", 44],
+  ["android", 56],
+] as const)("starts under the whole native bar on %s (H55, #1935)", async (os, bar) => {
+  jest.replaceProperty(Platform, "OS", os);
+  await renderMobile(
+    <WashPage wash="destructive" title="Page" testID="scroll">
+      {null}
+    </WashPage>,
+  );
+  const { paddingTop } = StyleSheet.flatten(
+    screen.getByTestId("scroll").props.contentContainerStyle,
+  );
+  expect(paddingTop).toBe(testMetrics.insets.top + bar + space.sm);
+  jest.restoreAllMocks();
 });

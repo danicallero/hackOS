@@ -37,6 +37,7 @@ import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { nativeBarHeight } from "@/lib/native-bar-height";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
 import { iconForRole, roleDisplayName } from "@/lib/role-filters";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
@@ -936,7 +937,7 @@ export function PersonOperationsScreen({
           pointerEvents="none"
           style={{
             alignItems: "center",
-            height: 44,
+            height: nativeBarHeight(),
             justifyContent: "center",
             position: "absolute",
             right: 16,

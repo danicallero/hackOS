@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { ScrollBarTitle } from "@/components/floating-title";
 import { NO_SIDE_REGION, type SideRegion, SideRegionProvider } from "@/lib/side-region";
 import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
-import { renderMobile } from "./render";
+import { renderMobile, testMetrics } from "./render";
 
 const COLUMN: SideRegion = { edge: "right", size: 84 };
 
@@ -44,6 +44,21 @@ function layerOf(match: (layer: ReturnType<typeof within>) => unknown) {
 }
 const band = () => layerOf((layer) => layer.queryByTestId("page-wash"));
 const title = () => layerOf((layer) => layer.queryByRole("header"));
+
+describe("the line of a scrolled title, on Back's (H55, #1935)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    ["ios", false, 22],
+    ["android", false, 28],
+    ["ios", true, 22],
+    ["android", true, 22],
+  ] as const)("on %s with a floating Back %s", async (os, floatingBack, centre) => {
+    jest.replaceProperty(Platform, "OS", os);
+    await renderTitle(NO_SIDE_REGION, { floatingBack });
+    expect(title().top + title().height / 2).toBe(testMetrics.insets.top + centre);
+  });
+});
 
 describe("the band behind a scrolled title (H18, H61, H55, #1915)", () => {
   it("paints the page's wash behind the whole title beside a side column", async () => {
