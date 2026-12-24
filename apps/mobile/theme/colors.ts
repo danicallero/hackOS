@@ -94,6 +94,8 @@ const SPECS = {
   },
   /** White ink and a faint card for a form on a dark painted backdrop, in either appearance. */
   onBackdrop: { ios: () => "#ffffff", android: () => "#ffffff" },
+  /** One step off `onBackdrop`, so it never equals it: `InkTextInput` says why. */
+  onBackdropMultilineCursor: { ios: () => "#fffffe", android: () => "#fffffe" },
   onBackdropSecondary: {
     ios: () => "rgba(255, 255, 255, 0.84)",
     android: () => "rgba(255, 255, 255, 0.84)",
