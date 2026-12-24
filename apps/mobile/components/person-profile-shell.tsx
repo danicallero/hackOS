@@ -148,6 +148,7 @@ export function PersonProfileShell({
                 <Text
                   accessibilityRole="header"
                   numberOfLines={2}
+                  dynamicTypeRamp="title1"
                   style={{
                     ...type.title,
                     color: nameColor ?? colors.label,

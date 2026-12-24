@@ -78,6 +78,7 @@ export function ScannerStatBlock({
             <Text
               selectable
               maxFontSizeMultiplier={cap}
+              dynamicTypeRamp="title1"
               style={{
                 ...(compact ? type.headline : type.title),
                 color: colors.label,

@@ -121,6 +121,7 @@ export function WalletImmersive({
                     selectable
                     adjustsFontSizeToFit
                     numberOfLines={2}
+                    dynamicTypeRamp="title2"
                     style={{
                       color: colors.passInk,
                       fontSize: type.title2.fontSize,

@@ -127,6 +127,7 @@ export function StandNfcModal({
           <SymbolView accessible={false} name="wave.3.right" size={48} tintColor={colors.accent} />
           <Text
             accessibilityRole="header"
+            dynamicTypeRamp="title2"
             style={{
               color: colors.label,
               fontSize: type.title2.fontSize,

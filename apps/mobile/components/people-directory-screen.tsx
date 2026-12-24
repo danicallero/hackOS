@@ -554,6 +554,7 @@ export function PeopleDirectoryScreen({
               <Animated.Text
                 ref={titleRef}
                 accessibilityRole="header"
+                dynamicTypeRamp="largeTitle"
                 style={[
                   {
                     color: colors.label,
