@@ -34,6 +34,7 @@ export function SectionTitle({
         <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
           <Text
             accessibilityRole="header"
+            dynamicTypeRamp="title2"
             style={[noTextShadow, type.title2, { color: colors.label, flexShrink: 1 }]}
           >
             {children}

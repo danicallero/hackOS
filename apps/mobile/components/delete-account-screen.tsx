@@ -778,6 +778,7 @@ function RemovalPage({
                 <Text
                   accessibilityRole="header"
                   selectable
+                  dynamicTypeRamp="largeTitle"
                   style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
                 >
                   {title}
@@ -1002,6 +1003,7 @@ function OtpInput({
               }}
             >
               <Text
+                dynamicTypeRamp="title2"
                 style={{
                   color: colors.onBackdrop,
                   fontSize: type.title2.fontSize,

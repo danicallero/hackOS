@@ -157,6 +157,7 @@ export function ScheduleDetailScreen({
   const [titleShown, setTitleShown] = useState(false);
   const {
     progress: titleProgress,
+    scrollY,
     ref: nameRef,
     update: revealTitle,
     shown: nameShown,
@@ -533,7 +534,7 @@ export function ScheduleDetailScreen({
               // As the large title's own text leaves, not the padding under it.
               // The title block is measured inside the content, below the bar's own padding.
               if (!nativePane) {
-                revealTitle();
+                revealTitle(offset);
               } else if (titleBottom !== null) {
                 const crossed =
                   (nativePane ? offset : offset + topBand) - (titleBottom - TITLE_PADDING);
@@ -595,6 +596,7 @@ export function ScheduleDetailScreen({
                 {largeTitleInContent ? (
                   <Animated.Text
                     accessibilityRole="header"
+                    dynamicTypeRamp="largeTitle"
                     ref={nameRef}
                     style={[type.largeTitle, { color: colors.label }, nativePane ? null : nameFade]}
                   >
@@ -646,12 +648,23 @@ export function ScheduleDetailScreen({
                         .join(", ")}
                       style={{ gap: space.xxs, paddingBottom: space.sm }}
                     >
-                      <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
+                      <Text
+                        dynamicTypeRamp="headline"
+                        style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}
+                      >
                         {date}
                       </Text>
-                      <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+                      <View
+                        style={{
+                          alignItems: "baseline",
+                          columnGap: space.sm,
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <Text
                           selectable
+                          dynamicTypeRamp="title3"
                           style={[
                             noTextShadow,
                             type.title3,
@@ -666,6 +679,7 @@ export function ScheduleDetailScreen({
                         </Text>
                         <Text
                           selectable
+                          dynamicTypeRamp="body"
                           style={[
                             noTextShadow,
                             type.body,
@@ -782,7 +796,9 @@ export function ScheduleDetailScreen({
           progress={titleProgress}
           title={shownTitle}
           end={titleEnd}
+          scrollY={scrollY}
           backdrop={<ActivityBackdrop dark={dark} type={detailItem.type} />}
+          hero={<ActivityHero dark={dark} showSymbol={false} type={detailItem.type} />}
         />
       ) : null}
       {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}

@@ -402,6 +402,7 @@ function RangeRow({
       style={{
         alignItems: "center",
         flexDirection: "row",
+        flexWrap: "wrap",
         gap: 8,
         justifyContent: "space-between",
         minHeight: 50,

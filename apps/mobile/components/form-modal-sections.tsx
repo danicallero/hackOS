@@ -14,6 +14,7 @@ import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -87,6 +88,7 @@ export function FormModalShell({
             <Text
               accessibilityRole="header"
               selectable
+              dynamicTypeRamp="title3"
               style={{
                 color: colors.label,
                 fontSize: type.title3.fontSize,
@@ -217,7 +219,39 @@ export function FormModalTranslationsDisclosure({
 
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+      <TitleLine
+        trailing={
+          translateAvailable ? (
+            <PressableFeedback
+              feedback="opacity"
+              accessibilityRole="button"
+              accessibilityLabel={t("toastTranslate")}
+              disabled={translateDisabled}
+              onPress={onTranslate}
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.elevatedSurface,
+                borderCurve: "continuous",
+                borderRadius: radius.chip,
+                flexDirection: "row",
+                gap: 8,
+                ...translateButtonStyle,
+              }}
+            >
+              <SymbolView name="sparkles" tintColor={colors.accent} size={16} accessible={false} />
+              <Text
+                style={{
+                  color: colors.accent,
+                  fontSize: type.subhead.fontSize,
+                  fontWeight: "600",
+                }}
+              >
+                {t("toastTranslate")}
+              </Text>
+            </PressableFeedback>
+          ) : null
+        }
+      >
         <PressableFeedback
           feedback="opacity"
           accessibilityRole="button"
@@ -227,7 +261,6 @@ export function FormModalTranslationsDisclosure({
           onPress={onToggle}
           style={{
             alignItems: "center",
-            flex: 1,
             flexDirection: "row",
             gap: 6,
             paddingVertical: 8,
@@ -243,6 +276,7 @@ export function FormModalTranslationsDisclosure({
           <Text
             style={{
               color: colors.secondaryLabel,
+              flexShrink: 1,
               fontSize: type.footnote.fontSize,
               fontWeight: "600",
             }}
@@ -250,36 +284,7 @@ export function FormModalTranslationsDisclosure({
             {t("translationsAndSettings")}
           </Text>
         </PressableFeedback>
-        {translateAvailable ? (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={t("toastTranslate")}
-            disabled={translateDisabled}
-            onPress={onTranslate}
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.elevatedSurface,
-              borderCurve: "continuous",
-              borderRadius: radius.chip,
-              flexDirection: "row",
-              gap: 8,
-              ...translateButtonStyle,
-            }}
-          >
-            <SymbolView name="sparkles" tintColor={colors.accent} size={16} accessible={false} />
-            <Text
-              style={{
-                color: colors.accent,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "600",
-              }}
-            >
-              {t("toastTranslate")}
-            </Text>
-          </PressableFeedback>
-        ) : null}
-      </View>
+      </TitleLine>
       {expanded ? children : null}
     </View>
   );

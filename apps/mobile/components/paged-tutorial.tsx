@@ -163,7 +163,11 @@ export function PagedTutorial({
             style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
           >
             <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
-              <Text accessibilityRole="header" style={[type.title2, { color: colors.onBackdrop }]}>
+              <Text
+                accessibilityRole="header"
+                dynamicTypeRamp="title2"
+                style={[type.title2, { color: colors.onBackdrop }]}
+              >
                 {step.title}
               </Text>
               <Text style={[type.callout, { color: colors.onBackdropSecondary }]}>{step.body}</Text>

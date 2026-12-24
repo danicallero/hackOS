@@ -169,6 +169,7 @@ export function PendingRemovalScreen({
             </Text>
             <Text
               accessibilityRole="timer"
+              dynamicTypeRamp="title2"
               style={{ color: colors.label, fontSize: type.title2.fontSize, fontWeight: "700" }}
             >
               {countdown}

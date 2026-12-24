@@ -59,6 +59,7 @@ import {
   COMPACT_TIMELINE_NODE,
   TIMELINE_NODE,
   TIMELINE_NODE_TOP,
+  TimelineNode,
   TimelineRail,
 } from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
@@ -921,7 +922,10 @@ export default function ScheduleScreen() {
                           </Text>
                         );
                         const headerStyle = {
-                          height: SECTION_HEADER_HEIGHT,
+                          minHeight: Math.max(
+                            SECTION_HEADER_HEIGHT,
+                            type.footnote.lineHeight * fontScale,
+                          ),
                           justifyContent: "center",
                         } as const;
                         // Only the native soft scroll-edge blur sits behind a pinned date; the banded
@@ -1327,6 +1331,7 @@ function ScheduleRow({
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const paneWidth = selection?.paneWidth ?? Math.min(windowWidth, maxContentWidth(windowWidth));
   const rowPadding = scheduleRowPadding(paneWidth);
+  const accessibilityText = isAccessibilityTextSize(fontScale);
   const badgeInline = badgeFitsBesideTitle(
     paneWidth -
       rowPadding -
@@ -1337,7 +1342,7 @@ function ScheduleRow({
       (compact
         ? TIMELINE_NODE - COMPACT_TIMELINE_NODE + 2 * (space.sm - space.xxs) + space.lg - space.md
         : 0),
-    isAccessibilityTextSize(fontScale),
+    accessibilityText,
   );
   useEventTimeZone();
   const clock = { hour: "2-digit", minute: "2-digit" } as const;
@@ -1366,20 +1371,94 @@ function ScheduleRow({
       <StatusPill tone="warning">{t("scheduleDraftBadge")}</StatusPill>
     ) : null;
 
+  const actions =
+    reminderOn !== null || scannable ? (
+      <View
+        style={{
+          alignItems: accessibilityText ? "center" : "flex-end",
+          flexDirection: accessibilityText ? "row-reverse" : "column",
+          gap: space.sm,
+        }}
+      >
+        {reminderOn !== null ? (
+          <PressableFeedback
+            feedback="opacity"
+            accessibilityLabel={reminderLabel ?? undefined}
+            accessibilityRole="button"
+            accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
+            onPress={(event: GestureResponderEvent) => {
+              event.stopPropagation();
+              onToggleReminder();
+            }}
+            hitSlop={space.sm}
+            style={{
+              alignItems: "flex-end",
+              height: BELL_SIZE - space.md,
+              justifyContent: accessibilityText ? "center" : undefined,
+              width: BELL_SIZE - space.md,
+            }}
+          >
+            <SymbolView
+              name={reminderOn ? "bell.fill" : "bell"}
+              tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
+              size={19}
+            />
+          </PressableFeedback>
+        ) : null}
+        {scannable ? (
+          <SymbolView
+            name="wave.3.right"
+            tintColor={colors.tertiaryLabel}
+            size={19}
+            accessible={false}
+          />
+        ) : null}
+      </View>
+    ) : null;
+  const timeColor = progress !== null ? colors.accent : past ? colors.secondaryLabel : colors.label;
+
   const card = (
     <View
       style={{
         backgroundColor: selected ? colors.accentSurface : colors.surface,
         borderCurve: "continuous",
         borderRadius: radius.container,
-        flexDirection: "row",
+        flexDirection: accessibilityText ? "column" : "row",
         gap: space.sm,
         minHeight: SWIPE_ROW_MIN_HEIGHT,
         padding: space.md,
         paddingLeft: compact ? space.md : space.lg,
       }}
     >
-      <View style={{ flex: 1, gap: space.xxs }}>
+      {accessibilityText ? (
+        <View
+          style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}
+        >
+          <TimelineNode type={item.type} live={progress !== null} past={past} />
+          {actions}
+        </View>
+      ) : null}
+      <View style={{ flex: accessibilityText ? undefined : 1, flexShrink: 1, gap: space.xxs }}>
+        {accessibilityText ? (
+          <View style={{ columnGap: space.xs, flexDirection: "row", flexWrap: "wrap" }}>
+            <Text
+              style={[
+                type.footnote,
+                { color: timeColor, fontVariant: ["tabular-nums"], fontWeight: "600" },
+              ]}
+            >
+              {time}
+            </Text>
+            <Text
+              style={[
+                type.footnote,
+                { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+              ]}
+            >
+              {`– ${end}`}
+            </Text>
+          </View>
+        ) : null}
         <View
           style={{
             alignItems: "flex-start",
@@ -1388,7 +1467,8 @@ function ScheduleRow({
           }}
         >
           <Text
-            numberOfLines={2}
+            dynamicTypeRamp="headline"
+            numberOfLines={accessibilityText ? undefined : 2}
             style={[
               type.headline,
               {
@@ -1403,52 +1483,23 @@ function ScheduleRow({
           {badge}
         </View>
         {meta ? (
-          <Text numberOfLines={2} style={[type.subhead, { color: colors.secondaryLabel }]}>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 2}
+            style={[type.subhead, { color: colors.secondaryLabel }]}
+          >
             {meta}
           </Text>
         ) : null}
         {hosts ? (
-          <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
+          <Text
+            numberOfLines={accessibilityText ? undefined : 1}
+            style={[type.footnote, { color: colors.secondaryLabel }]}
+          >
             {hosts}
           </Text>
         ) : null}
       </View>
-      {reminderOn !== null || scannable ? (
-        <View style={{ alignItems: "flex-end", gap: space.sm }}>
-          {reminderOn !== null ? (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityLabel={reminderLabel ?? undefined}
-              accessibilityRole="button"
-              accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
-              onPress={(event: GestureResponderEvent) => {
-                event.stopPropagation();
-                onToggleReminder();
-              }}
-              hitSlop={space.sm}
-              style={{
-                alignItems: "flex-end",
-                height: BELL_SIZE - space.md,
-                width: BELL_SIZE - space.md,
-              }}
-            >
-              <SymbolView
-                name={reminderOn ? "bell.fill" : "bell"}
-                tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
-                size={19}
-              />
-            </PressableFeedback>
-          ) : null}
-          {scannable ? (
-            <SymbolView
-              name="wave.3.right"
-              tintColor={colors.tertiaryLabel}
-              size={19}
-              accessible={false}
-            />
-          ) : null}
-        </View>
-      ) : null}
+      {accessibilityText ? null : actions}
     </View>
   );
 
@@ -1477,42 +1528,48 @@ function ScheduleRow({
         paddingRight: rowPadding,
       }}
     >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: timeWidth }}
-      >
-        <Text
-          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-          numberOfLines={1}
-          style={[
-            type.footnote,
-            {
-              color:
-                progress !== null ? colors.accent : past ? colors.secondaryLabel : colors.label,
-              fontVariant: ["tabular-nums"],
-              fontWeight: "600",
-            },
-          ]}
-        >
-          {time}
-        </Text>
-        <Text
-          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-          numberOfLines={1}
-          style={[type.caption, { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] }]}
-        >
-          {end}
-        </Text>
-      </View>
-      <TimelineRail
-        type={item.type}
-        first={first}
-        last={last}
-        past={past}
-        progress={progress}
-        compact={compact}
-      />
+      {accessibilityText ? null : (
+        <>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: timeWidth }}
+          >
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={[
+                type.footnote,
+                {
+                  color: timeColor,
+                  fontVariant: ["tabular-nums"],
+                  fontWeight: "600",
+                },
+              ]}
+            >
+              {time}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              numberOfLines={1}
+              style={[
+                type.caption,
+                { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+              ]}
+            >
+              {end}
+            </Text>
+          </View>
+          <TimelineRail
+            type={item.type}
+            first={first}
+            last={last}
+            past={past}
+            progress={progress}
+            compact={compact}
+          />
+        </>
+      )}
       {selection ? (
         <PressableFeedback {...press} feedback="scale" onPress={() => selection.select(item.id)}>
           {card}

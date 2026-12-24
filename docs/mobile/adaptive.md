@@ -113,7 +113,8 @@ a plain `ScrollView` never insets for them. Foreground content is padded per edg
 root screens through `contentStyle` in `app/_layout.tsx`, each tab's Stack through
 `useTabStackScreenOptions` (`components/navigation.ts`; the foldable `TabSlot` stays
 unpadded so the system can move its native bars into the column; Android pads
-`TabSlot` itself), sheets through `SheetFrame` (which measures the
+`TabSlot` itself; a Stack nested in a tab's Stack pads its own screens the same way and its route
+in the parent takes no side padding, or its bar is cut at the column and stays horizontal, #1915), sheets through `SheetFrame` (which measures the
 sheet's own safe area). Backgrounds still fill the display. The DEV badge clears the
 same side.
 

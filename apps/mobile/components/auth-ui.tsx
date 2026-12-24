@@ -278,6 +278,7 @@ export function AuthHeader({
         <Text
           selectable
           accessibilityRole="header"
+          dynamicTypeRamp="largeTitle"
           style={{
             color: ink.label,
             fontSize: leading ? type.largeTitle.fontSize : type.title.fontSize,

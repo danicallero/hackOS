@@ -18,10 +18,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import {
-  nameReveal,
   ScrollBarTitle,
   useBarCentreY,
   useLargeTitleFade,
+  useNameReveal,
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -74,7 +74,6 @@ const SORT_DIRECTIONS = [
 
 type DirectoryRow = ScannerPerson | { header: string; count: number };
 
-const REVEAL_LEAD = 40;
 const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
@@ -119,11 +118,13 @@ export function PeopleDirectoryScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [topIndex, setTopIndex] = useState(0);
-  const titleProgress = useSharedValue(0);
-  const titleLayout = useRef({ height: 0, y: 0 });
-  const barCentreY = useBarCentreY();
+  const {
+    progress: titleProgress,
+    ref: titleRef,
+    update: revealTitle,
+    shown: titleShown,
+  } = useNameReveal(useBarCentreY(true));
   const nameFade = useLargeTitleFade(titleProgress);
   const glassAvailable = isRealLiquidGlassAvailable();
   const androidTopInset = useAndroidTopInset();
@@ -510,18 +511,8 @@ export function PeopleDirectoryScreen({
       style={{ backgroundColor: colors.background, flex: 1 }}
       {...(!embedded && !nativeHeader && glassAvailable
         ? {
-            onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-              setScrolled(event.nativeEvent.contentOffset.y > 8);
-              // Offset 0 is the top of the list below the bar, so the name sits `y - offset` from there.
-              const { height, y } = titleLayout.current;
-              titleProgress.set(
-                nameReveal(
-                  y + height / 2 - event.nativeEvent.contentOffset.y,
-                  height,
-                  barCentreY + REVEAL_LEAD,
-                ),
-              );
-            },
+            onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) =>
+              revealTitle(event.nativeEvent.contentOffset.y),
             onViewableItemsChanged: onViewable,
             scrollEventThrottle: 16,
             viewabilityConfig: VIEWABILITY,
@@ -561,13 +552,9 @@ export function PeopleDirectoryScreen({
           <View style={{ gap: 16, paddingBottom: showInlineListTitle ? 16 : 0, paddingTop: 8 }}>
             {showInlineListTitle ? (
               <Animated.Text
+                ref={titleRef}
                 accessibilityRole="header"
-                onLayout={({ nativeEvent }) => {
-                  titleLayout.current = {
-                    height: nativeEvent.layout.height,
-                    y: nativeEvent.layout.y + 8,
-                  };
-                }}
+                dynamicTypeRamp="largeTitle"
                 style={[
                   {
                     color: colors.label,
@@ -628,16 +615,18 @@ export function PeopleDirectoryScreen({
   if (glassAvailable && !embedded)
     return (
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <ScrollEdge enabled={nativeEdge} active={scrolled}>
+        <ScrollEdge enabled={nativeEdge} active={titleShown}>
           {list}
         </ScrollEdge>
         <EntryBackToolbar fallback="/(tabs)/others/account" />
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.View hidesSharedBackground>{filterMenu}</Stack.Toolbar.View>
         </Stack.Toolbar>
-        {scrolled ? (
+        {titleShown ? (
           <ScrollBarTitle
             end={listColumn.paddingHorizontal + 96}
+            besideBarItems
+            padded
             nativeEdge={nativeEdge}
             progress={titleProgress}
             subtitle={groupSubtitle}

@@ -23,6 +23,7 @@ import {
 } from "@/components/scanner-transaction-status";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { scanFailureText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -399,21 +400,27 @@ const QueueRow = memo(function QueueRow({
     <View style={{ gap: 8, padding: 16 }}>
       <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
         <SymbolView name={status.icon} tintColor={status.color} size={19} accessible={false} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text
-            numberOfLines={accessibilityText ? undefined : 1}
-            style={{ ...type.subhead, color: colors.label, fontWeight: "700" }}
-          >
-            {subject ?? scannerOperationLabel(scan, t)}
-          </Text>
-          <Text
-            numberOfLines={2}
-            style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
-          >
-            {scannerOperationLabel(scan, t)}, {detailLabel(scan, activitiesById, t)}
-          </Text>
-        </View>
-        <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        <TitleLine
+          align="flex-start"
+          gap={10}
+          style={{ flex: 1 }}
+          trailing={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
+        >
+          <View style={{ gap: 2 }}>
+            <Text
+              numberOfLines={accessibilityText ? undefined : 1}
+              style={{ ...type.subhead, color: colors.label, fontWeight: "700" }}
+            >
+              {subject ?? scannerOperationLabel(scan, t)}
+            </Text>
+            <Text
+              numberOfLines={2}
+              style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
+            >
+              {scannerOperationLabel(scan, t)}, {detailLabel(scan, activitiesById, t)}
+            </Text>
+          </View>
+        </TitleLine>
       </View>
       <Text style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 29 }}>
         {formatDateTime(scan.createdAt, "")}
@@ -483,12 +490,18 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
           size={17}
           tintColor={entry.type === "rejected" ? colors.destructive : colors.warning}
         />
-        <Text style={{ ...type.compact, color: colors.label, flex: 1, fontWeight: "700" }}>
-          {t(entry.type === "rejected" ? "scannerErrorRejected" : "scannerErrorRetryable")}
-        </Text>
-        <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
-          {formatDateTime(entry.occurredAt, "")}
-        </Text>
+        <TitleLine
+          style={{ flex: 1 }}
+          trailing={
+            <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
+              {formatDateTime(entry.occurredAt, "")}
+            </Text>
+          }
+        >
+          <Text style={{ ...type.compact, color: colors.label, fontWeight: "700" }}>
+            {t(entry.type === "rejected" ? "scannerErrorRejected" : "scannerErrorRetryable")}
+          </Text>
+        </TitleLine>
       </View>
       <Text
         selectable

@@ -59,6 +59,7 @@ export function SessionState({
           <View style={{ alignItems: "center", gap: 6 }}>
             <Text
               selectable
+              dynamicTypeRamp="title2"
               style={{
                 color: colors.label,
                 fontSize: type.title2.fontSize,

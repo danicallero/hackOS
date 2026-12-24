@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, screen } from "@testing-library/react-native";
-import { StyleSheet, Text } from "react-native";
+import { Dimensions, StyleSheet, Text } from "react-native";
 
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 
@@ -54,6 +54,30 @@ describe("FloatingDock (H55)", () => {
     const style = StyleSheet.flatten(screen.getByRole("button", { name: "Next" }).props.style);
     expect(style.height).toBeUndefined();
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it("puts the second action on its own line at accessibility text sizes (#1914)", async () => {
+    const sharesRow = () => {
+      const row = screen.getByRole("button", { name: "Next" }).parent;
+      return row?.queryAll((node) => node.props.accessibilityLabel === "Not now").length !== 0;
+    };
+    const buttons = (
+      <StepNavigationRow
+        primary={{ label: "Next", onPress: jest.fn() }}
+        secondary={{ label: "Not now", onPress: jest.fn() }}
+      />
+    );
+    const window = jest.spyOn(Dimensions, "get");
+    const metrics = { width: 390, height: 844, scale: 2 };
+    window.mockReturnValue({ ...metrics, fontScale: 1 });
+    await renderMobile(buttons);
+    expect(sharesRow()).toBe(true);
+    await screen.unmount();
+    window.mockReturnValue({ ...metrics, fontScale: 3 });
+    await renderMobile(buttons);
+    expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
+    expect(sharesRow()).toBe(false);
+    window.mockRestore();
   });
 
   it("keeps every step navigation row in a floating dock, never under a clipped scroll", () => {
