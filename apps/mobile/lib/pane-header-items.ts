@@ -1,5 +1,5 @@
-import type { SFSymbol } from "expo-symbols";
 import type { ColorValue } from "react-native";
+import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
 
 /**
@@ -9,7 +9,6 @@ import { colors } from "@/theme/colors";
  * presentation helpers, so the status symbol and the filter rows cannot diverge between layouts.
  * The Activities pane uses these builders too.
  */
-type SymbolName = SFSymbol;
 interface Icon {
   type: "sfSymbol";
   name: SymbolName;

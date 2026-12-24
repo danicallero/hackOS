@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
 import { EmptyState } from "@/components/native-ui";
+import type { SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
