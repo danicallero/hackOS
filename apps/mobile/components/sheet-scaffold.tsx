@@ -114,14 +114,12 @@ export function SheetScaffold({
   children,
   footer,
   footerHeight = 0,
-  gap = space.xxl,
   ...bar
 }: SheetBarProps & {
   children: ReactNode;
   /** Pinned over the bottom of the content, which stops `footerHeight` above it. */
   footer?: ReactNode;
   footerHeight?: number;
-  gap?: number;
 }) {
   const insets = useSafeAreaInsets();
   const sheetScroll = useSheetScroll();
@@ -134,7 +132,7 @@ export function SheetScaffold({
         alwaysBounceVertical
         scrollEnabled={!dragging}
         contentContainerStyle={{
-          gap,
+          gap: space.xxl,
           padding: space.lg,
           paddingBottom: footerHeight + Math.max(space.xxxl, insets.bottom + space.lg),
           paddingTop: SHEET_BAR_HEIGHT + space.xs,
@@ -159,7 +157,6 @@ export function ModalSheet({
   fixed = false,
   children,
   testID,
-  gap,
   ...bar
 }: SheetBarProps & {
   visible?: boolean;
@@ -168,7 +165,6 @@ export function ModalSheet({
   fixed?: boolean;
   children: ReactNode;
   testID?: string;
-  gap?: number;
 }) {
   const pageInk = useInk();
   const tint = pageInk.sheetTint;
@@ -188,9 +184,7 @@ export function ModalSheet({
               {children}
             </View>
           ) : (
-            <SheetScaffold gap={gap} {...bar}>
-              {children}
-            </SheetScaffold>
+            <SheetScaffold {...bar}>{children}</SheetScaffold>
           )}
           {fixed ? <SheetBar {...bar} /> : null}
         </AdaptiveFrame>

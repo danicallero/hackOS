@@ -501,7 +501,7 @@ export function TeamOperationsScreen() {
 
   if (loadState === "error" && error && !entry) {
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+      <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}>
         <RequestFeedback error={error} onRetry={() => void load()} />
       </View>
     );

@@ -114,7 +114,7 @@ export function FieldLibraryPicker({
           />
         </PressableFeedback>
       )}
-      <ModalSheet visible={open} title={heading} done onClose={() => setOpen(false)} gap={16}>
+      <ModalSheet visible={open} title={heading} done onClose={() => setOpen(false)}>
         <SearchField
           disabled={disabled || busy}
           onChange={setQuery}
