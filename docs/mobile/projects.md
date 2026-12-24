@@ -107,8 +107,9 @@ every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
 challenge rows spell the state out and join `/api/queue/me` by challenge id.
 The first time a device has an open queue entry, `components/coach-mark.tsx`
 dims the tab (a darker `coachScrim` with a circular spotlight) and points at
-the My queue button (measured with `measureInWindow` or
-`FoldRegion.barItemFrame` for the native toolbar item). Tapping the scrim hides
+the My queue button. It waits until the projects have loaded, because they decide
+whether "+" stands beside that button, and keeps following it while it shows (see
+[measured positions](./ui.md#measured-positions)). Tapping the scrim hides
 it for that visit only; it returns each time the tab is shown until My queue is
 opened by any path, which stores the seen flag in SecureStore
 (`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next

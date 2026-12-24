@@ -22,6 +22,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { measureTarget } from "@/lib/target-frame";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
@@ -35,7 +36,6 @@ import {
   walletDragDismisses,
   walletDragScale,
 } from "@/lib/wallet-reveal";
-import FoldRegion from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -54,26 +54,26 @@ export function useReveal(label: string) {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<WalletRect | null>(null);
   const anchor = useRef<View>(null);
+  const { width, height } = useWindowDimensions();
+
+  // A resize, rotation or fold moves the button away from where it was measured.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
+  useEffect(() => {
+    setOrigin(null);
+  }, [width, height]);
 
   const show = useCallback(() => {
     void haptic("light");
     setOrigin(null);
-    if (anchor.current) {
-      anchor.current.measureInWindow((x, y, width, height) => {
-        if (width && height) setOrigin({ x, y, width, height });
-      });
-    } else {
-      // A native toolbar item cannot be measured from React.
-      void FoldRegion?.barItemFrame?.(label)
-        .then((frame) => frame && setOrigin(frame))
-        .catch(() => undefined);
-    }
+    measureTarget(anchor, label, setOrigin);
     setOpen(true);
   }, [label]);
+  /** The button may have moved since, and the card flies back to where it is now. */
   const close = useCallback(() => {
     void haptic("light");
+    measureTarget(anchor, label, setOrigin);
     setOpen(false);
-  }, []);
+  }, [label]);
 
   return { open, origin, anchor, show, close };
 }

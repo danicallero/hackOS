@@ -23,18 +23,18 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import type { CoachMarkName } from "@/lib/coach-mark";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { measureTarget, sameRect } from "@/lib/target-frame";
 import { useCoachMarkSeen } from "@/lib/use-coach-mark-seen";
 import type { WalletRect } from "@/lib/wallet-reveal";
-import FoldRegion from "@/modules/fold-region";
 import { colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 const ARROW_HEIGHT = 48;
 const CALLOUT_WIDTH = 220;
 
-/**
- * A native navigation-bar item has no view to measure, so it is found by its accessibility label.
- */
+/** UIKit reports no layout event for a bar item, so the hint asks again while it is owed. */
+const FOLLOW_MS = 250;
+
 export function useCoachMark({
   name,
   userId,
@@ -48,7 +48,7 @@ export function useCoachMark({
   anchor: RefObject<ViewType | null>;
   barItemLabel: string;
 }) {
-  const { seen, markSeen: rememberSeen } = useCoachMarkSeen(name, userId);
+  const { seen, markSeen } = useCoachMarkSeen(name, userId);
   const [frame, setFrame] = useState<WalletRect | null>(null);
 
   const [hidden, setHidden] = useState(false);
@@ -56,32 +56,26 @@ export function useCoachMark({
   useEffect(() => {
     if (!wanted) return;
     let cancelled = false;
-    const found = (next: WalletRect | null) => {
-      if (!cancelled && next?.width && next.height) setFrame(next);
-    };
-    if (anchor.current) {
-      anchor.current.measureInWindow((x, y, width, height) => found({ x, y, width, height }));
-    } else {
-      void FoldRegion?.barItemFrame?.(barItemLabel)
-        .then(found)
-        .catch(() => undefined);
-    }
+    const follow = () =>
+      measureTarget(anchor, barItemLabel, (next) => {
+        if (!cancelled) setFrame((current) => (sameRect(current, next) ? current : next));
+      });
+    follow();
+    const timer = setInterval(follow, FOLLOW_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      setFrame(null);
     };
   }, [wanted, anchor, barItemLabel]);
 
   /** Hides it for this visit only; it comes back the next time the tab is shown. */
-  const hide = useCallback(() => {
-    setHidden(true);
-    setFrame(null);
-  }, []);
-  const rearm = useCallback(() => setHidden(false), []);
-  /** The target was used: the hint has done its job on this device until the next sign-in. */
-  const markSeen = useCallback(() => {
-    rememberSeen();
-    setFrame(null);
-  }, [rememberSeen]);
+  const hide = useCallback(() => setHidden(true), []);
+  /** A focus effect: another screen on top never shows it. */
+  const rearm = useCallback(() => {
+    setHidden(false);
+    return hide;
+  }, [hide]);
 
   return { frame: wanted ? frame : null, hide, rearm, markSeen };
 }
@@ -141,8 +135,9 @@ export function CoachMark({
   const callout = useSharedValue(0);
   const pulse = useSharedValue(0);
 
+  const shown = frame !== null;
   useEffect(() => {
-    if (!frame) return;
+    if (!shown) return;
     AccessibilityInfo.announceForAccessibility(text);
     if (reduceMotion) {
       scrim.value = 1;
@@ -171,7 +166,7 @@ export function CoachMark({
       callout.value = 0;
       pulse.value = 0;
     };
-  }, [frame, reduceMotion, text, scrim, shaft, head, callout, pulse]);
+  }, [shown, reduceMotion, text, scrim, shaft, head, callout, pulse]);
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.value }));
   const ringStyle = useAnimatedStyle(() => ({
