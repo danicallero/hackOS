@@ -7,6 +7,7 @@ import { TapSurface } from "@/components/pressable-feedback";
 import { ScannerCodeEntryActions } from "@/components/scanner-code-entry-actions";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
+import { typedCode } from "@/lib/typed-code";
 import { colors, radius, type } from "@/theme";
 
 /** H22-H26, #935: Android only; iOS prompts natively (`scanner-code-entry.ios.tsx`). */
@@ -58,7 +59,7 @@ export function ScannerCodeCard({
     };
   }, [visible]);
   function submit() {
-    const value = code.trim();
+    const value = typedCode(code);
     if (!value || submitted.current) return;
     submitted.current = true;
     onValue(value);
