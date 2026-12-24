@@ -17,7 +17,10 @@ jest.mock("expo-router", () => ({
   useScrollToTop: jest.fn(),
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/assets/licenses.json", () => [
   {
     name: "@scope/kit",

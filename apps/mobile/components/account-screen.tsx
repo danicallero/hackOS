@@ -58,7 +58,6 @@ import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { NETWORKING_PROFILE_PATH } from "@/lib/networking-profile";
-import { PROFILE_TASKS_PATH } from "@/lib/profile-tasks";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
@@ -383,12 +382,7 @@ export default function AccountScreen() {
                 feedback="opacity"
                 accessibilityLabel={t("accountFoodIntolerances")}
                 accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: PROFILE_TASKS_PATH,
-                    params: { tasks: "dietary", edit: "1" },
-                  })
-                }
+                onPress={() => router.push("/others/dietary")}
               >
                 <InfoRow
                   label={t("accountFoodIntolerances")}

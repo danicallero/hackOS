@@ -790,11 +790,11 @@ export function PersonOperationsScreen({
     <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
       <SymbolView
         name="exclamationmark.triangle.fill"
-        tintColor={colors.warning}
+        tintColor={colors.warningText}
         size={13}
         accessible={false}
       />
-      <Text style={{ ...type.footnote, color: colors.warning, fontWeight: "600" }}>
+      <Text style={{ ...type.footnote, color: colors.warningText, fontWeight: "600" }}>
         {t("presenceActivityOpenIndicator")}
       </Text>
     </View>
@@ -812,11 +812,11 @@ export function PersonOperationsScreen({
     >
       <SymbolView
         name="exclamationmark.triangle.fill"
-        tintColor={colors.warning}
+        tintColor={colors.warningText}
         size={13}
         accessible={false}
       />
-      <Text style={{ ...type.footnote, color: colors.warning, fontWeight: "600" }}>
+      <Text style={{ ...type.footnote, color: colors.warningText, fontWeight: "600" }}>
         {t("presenceFixStaleSession")}
       </Text>
     </PressableFeedback>
@@ -857,7 +857,11 @@ export function PersonOperationsScreen({
             label={t("presenceGuaranteedHours")}
             value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
             accessoryIcon="chevron.right"
-            valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
+            valueStyle={{
+              color: colors.successText,
+              fontVariant: ["tabular-nums"],
+              fontWeight: "700",
+            }}
           />
         </PressableFeedback>
       </Section>
@@ -997,7 +1001,7 @@ export function PersonOperationsScreen({
                   .map((item) => item.label[language] ?? item.label.en ?? String(item.id))
                   .join(", ")}
                 icon="exclamationmark.triangle.fill"
-                valueStyle={{ color: colors.warning, fontWeight: "600" }}
+                valueStyle={{ color: colors.warningText, fontWeight: "600" }}
               />
             ) : null}
             {person.intolerances.length > 0 ? <Separator /> : null}

@@ -40,7 +40,10 @@ jest.mock("@/components/reminders-view", () => ({
     reload: jest.fn().mockResolvedValue(undefined),
   }),
 }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({
+  useRouterTabBarBottomInset: () => 0,
+  useRouterTabBarScrollBottomInset: () => 0,
+}));
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { capabilities: [] } }) }));
 jest.mock("@/lib/use-notification-preferences", () => ({
   useNotificationPreferences: () => ({

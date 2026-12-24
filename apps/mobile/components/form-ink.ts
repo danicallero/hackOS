@@ -6,6 +6,9 @@ export interface Ink {
   label: ColorValue;
   secondaryLabel: ColorValue;
   tertiaryLabel: ColorValue;
+  /** Text that can be pressed, and text for what went wrong or cannot be undone. */
+  action: ColorValue;
+  destructive: ColorValue;
   separator: ColorValue;
   card: ColorValue;
   row: ColorValue;
@@ -20,6 +23,8 @@ export const PAGE_INK: Ink = {
   label: colors.label,
   secondaryLabel: colors.secondaryLabel,
   tertiaryLabel: colors.tertiaryLabel,
+  action: colors.interactiveText,
+  destructive: colors.destructiveText,
   separator: colors.separator,
   card: colors.surface,
   row: colors.surface,
@@ -30,6 +35,8 @@ export const BACKDROP_INK: Ink = {
   label: colors.onBackdrop,
   secondaryLabel: colors.onBackdropSecondary,
   tertiaryLabel: colors.onBackdropTertiary,
+  action: colors.onBackdrop,
+  destructive: colors.onBackdropDestructive,
   separator: colors.onBackdropSeparator,
   card: colors.onBackdropCard,
   row: "transparent",

@@ -916,7 +916,7 @@ export function ProjectEditor({
                   {nameMissing ? (
                     <Text
                       accessibilityRole="alert"
-                      style={{ color: colors.destructive, fontSize: type.footnote.fontSize }}
+                      style={{ color: colors.destructiveText, fontSize: type.footnote.fontSize }}
                     >
                       {t("projectRequired")}
                     </Text>
