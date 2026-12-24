@@ -36,16 +36,33 @@ for (const size of [
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("combobox").click();
     await page.screenshot({ path: info.outputPath("overlay-list.png") });
-    for (const option of await page.getByRole("option").all()) {
-      await expect(option).toBeInViewport({ ratio: 1 });
-      expect(
-        await option.evaluate((node) => {
-          const box = node.getBoundingClientRect();
-          return node.contains(
-            document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
-          );
-        }),
-      ).toBe(true);
+    // The taller rows of a touch screen may need more than the window: then the list reaches its
+    // margin and scrolls.
+    const list = page.locator('[data-slot="select-content"]');
+    const room = await list.evaluate((node) => {
+      const rows = node.querySelector("[data-radix-select-viewport]");
+      if (!rows) throw new Error("no list");
+      return {
+        scrolls: rows.scrollHeight > rows.clientHeight + 1,
+        below: window.innerHeight - node.getBoundingClientRect().bottom,
+      };
+    });
+    if (room.scrolls) expect(room.below).toBeCloseTo(8, 0);
+    for (const [index, option] of (await page.getByRole("option").all()).entries()) {
+      if (index > 0) await page.keyboard.press("ArrowDown");
+      await expect(option).toBeFocused();
+      await expect(option).toBeInViewport({ ratio: 0.99 });
+      // Its arrows come and go with the scroll, and move the rows as they do.
+      await expect
+        .poll(() =>
+          option.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            return node.contains(
+              document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+            );
+          }),
+        )
+        .toBe(true);
     }
     await expect(page.getByRole("option")).toHaveCount(companies.length + 1);
     await page.getByRole("option", { name: "Company 8", exact: true }).click();
