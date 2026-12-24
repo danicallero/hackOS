@@ -1,92 +1,11 @@
 import type { ReactNode } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-export function QuickAction({
-  icon,
-  iconTint,
-  title,
-  label,
-  selected,
-  busy,
-  onPress,
-  iconNode,
-  dimmed = false,
-  accessory,
-}: {
-  icon: SymbolViewProps["name"];
-  iconTint?: SymbolViewProps["tintColor"];
-  iconNode?: ReactNode;
-  title: string;
-  /** May differ from the caption. */
-  label: string;
-  selected?: boolean;
-  busy: boolean;
-  onPress: () => void;
-  /** #934 */
-  dimmed?: boolean;
-  /** Sits outside the dimming. */
-  accessory?: ReactNode;
-}) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const ink = useInk();
-  return (
-    <View style={{ flex: 1 }}>
-      <PressableFeedback
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ busy, disabled: busy, selected }}
-        disabled={busy}
-        feedback="row"
-        focusRadius={radius.container}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          backgroundColor: ink.card,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          flex: 1,
-          gap: 6,
-          justifyContent: "center",
-          minHeight: 64,
-          opacity: dimmed ? 0.4 : 1,
-          paddingHorizontal: 8,
-          paddingVertical: 10,
-        }}
-      >
-        {busy ? (
-          <AppActivityIndicator color={ink.action} />
-        ) : (
-          (iconNode ?? (
-            <SymbolView
-              accessible={false}
-              name={icon}
-              size={22}
-              tintColor={iconTint ?? ink.action}
-            />
-          ))
-        )}
-        <Text
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: ink.action, fontSize: type.footnote.fontSize, fontWeight: "600" }}
-        >
-          {title}
-        </Text>
-      </PressableFeedback>
-      {accessory ? (
-        <View style={{ position: "absolute", right: 4, top: 4 }}>{accessory}</View>
-      ) : null}
-    </View>
-  );
-}
-
-/** #934 */
 export function VisibilityToggle({
   visible,
   label,

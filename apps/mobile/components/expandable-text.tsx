@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { InlineMarkdown } from "@/components/inline-markdown";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { useLocale } from "@/lib/i18n";
 import { type } from "@/theme";
-
-const LINES = 4;
 
 const textStyle = { fontSize: type.callout.fontSize, lineHeight: 23 } as const;
 
 export function ExpandableText({
   text,
+  lines = 4,
+  markdown = false,
   centred = false,
 }: {
   text: string;
+  lines?: number;
+  /** Draws bold, headings and bullets. */
+  markdown?: boolean;
   /** Under a centred header (a profile's), the text and its More are centred too. */
   centred?: boolean;
 }) {
@@ -21,28 +25,29 @@ export function ExpandableText({
   const ink = useInk();
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
+  const content = markdown ? <InlineMarkdown text={text} /> : text;
   return (
     <View style={{ gap: 6 }}>
       <Text
         selectable
-        numberOfLines={expanded ? undefined : LINES}
+        numberOfLines={expanded ? undefined : lines}
         style={[textStyle, { color: ink.label }, centred && { textAlign: "center" }]}
       >
-        {text}
+        {content}
       </Text>
       {/* iOS reports only the clamped lines, so measure an unclamped copy. */}
       <Text
         accessible={false}
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
-        onTextLayout={(event) => setClamped(event.nativeEvent.lines.length > LINES)}
+        onTextLayout={(event) => setClamped(event.nativeEvent.lines.length > lines)}
         style={[
           textStyle,
           centred && { textAlign: "center" },
           { opacity: 0, position: "absolute", left: 0, right: 0 },
         ]}
       >
-        {text}
+        {content}
       </Text>
       {clamped && !expanded ? (
         <PressableFeedback

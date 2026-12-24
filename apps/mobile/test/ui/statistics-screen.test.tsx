@@ -21,13 +21,7 @@ jest.mock("@/components/native-ui", () => {
         { accessibilityRole: "button", accessibilityLabel: label, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
-    InfoRow: ({ label, value }: { label: string; value: string }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        ReactLib.createElement(Native.Text, null, label),
-        ReactLib.createElement(Native.Text, null, value),
-      ),
+    InfoRow: require("./native-ui-mocks").InfoRow,
     Section: ({ title, children }: { title?: string; children: unknown }) =>
       ReactLib.createElement(
         Native.View,

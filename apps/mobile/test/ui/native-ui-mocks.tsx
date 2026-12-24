@@ -50,10 +50,23 @@ export const nativeUi = {
       ) : null}
     </View>
   ),
-  InfoRow: ({ label, value }: { label: string; value: string }) => (
+  InfoRow,
+  MenuRow: ({
+    label,
+    value,
+    menu,
+  }: {
+    label: string;
+    value: string;
+    menu: (trigger: React.ReactElement) => React.ReactNode;
+  }) => (
     <View>
       <Text>{label}</Text>
-      <Text>{value}</Text>
+      {menu(
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}>
+          <Text>{value}</Text>
+        </Pressable>,
+      )}
     </View>
   ),
   Section: ({
@@ -74,3 +87,36 @@ export const nativeUi = {
   Separator: () => <View />,
   StatusPill: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text>,
 };
+
+/** A row's name and role are what a screen test presses; its looks have a test of their own. */
+export function InfoRow({
+  label,
+  value = "",
+  external,
+  expanded,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  external?: boolean;
+  expanded?: boolean;
+  onPress?: () => void;
+}) {
+  const texts = (
+    <>
+      <Text>{label}</Text>
+      <Text>{value}</Text>
+    </>
+  );
+  if (!onPress) return <View>{texts}</View>;
+  return (
+    <Pressable
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole={external ? "link" : "button"}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+    >
+      {texts}
+    </Pressable>
+  );
+}

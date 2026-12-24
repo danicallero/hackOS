@@ -45,7 +45,8 @@ the same drawn header as every list (`ListScreenHeader`): the title and one circ
 expands into the field. The bar holds the same buttons from the first frame, in
 both segments and with nobody saved: adding the search once the contacts load
 makes UIKit leave the list scrolled under the bar. Search and the star filter
-the segment on screen; Companies match by name.
+the segment on screen; Companies match by name and
+by the note on them.
 Below the header, the scroll content starts with the shared scan pill
 (`BadgeLinkActions`, as on the scanner screens), then the People | Companies
 control, then the list.

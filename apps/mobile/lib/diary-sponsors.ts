@@ -38,7 +38,7 @@ export function filterCompanies(
   return items.filter(
     (item) =>
       (!favouritesOnly || item.entry?.starred) &&
-      (!needle || foldSearchText(item.name).includes(needle)),
+      (!needle || foldSearchText(`${item.name} ${item.entry?.note ?? ""}`).includes(needle)),
   );
 }
 

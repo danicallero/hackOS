@@ -1,8 +1,8 @@
 import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import type { QueueEntry, QueueRoom, QueueStep } from "@hackos/shared/queue-ladder";
 import { Text, View } from "react-native";
+import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
-import { ActionTile, ActionTiles } from "@/components/project-ui";
 import { QueueMark, type QueueMarks, QueueRow } from "@/components/queue-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";

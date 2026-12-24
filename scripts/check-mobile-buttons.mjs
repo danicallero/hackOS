@@ -6,14 +6,10 @@ import ts from "typescript";
 
 const root = new URL("../apps/mobile/", import.meta.url).pathname;
 const SWIPE = "a swipe action, as tall as its row";
-const TILE = "a tile, its icon over its label";
 const allowed = {
   "components/person-operations-screen.tsx": SWIPE,
   "components/presence-management.tsx": SWIPE,
   "components/stand-detail-screen.tsx": SWIPE,
-  "components/activity-actions.tsx": TILE,
-  "components/project-ui.tsx": TILE,
-  "components/help-desk/request-screen.tsx": TILE,
 };
 const PRESSABLE = /^(Animated)?Pressable(Feedback)?$/;
 const FILL =

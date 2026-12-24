@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { type AccessibilityActionEvent, View, type ViewStyle } from "react-native";
+import { type AccessibilityActionEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -238,7 +238,11 @@ function SortableRow({
       />
       <Animated.View
         style={[
-          { backgroundColor: ink.separator, height: 0.5, marginLeft: separatorInset },
+          {
+            backgroundColor: ink.separator,
+            height: StyleSheet.hairlineWidth,
+            marginLeft: separatorInset,
+          },
           separatorStyle,
         ]}
       />

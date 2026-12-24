@@ -575,13 +575,13 @@ describe("People", () => {
     await screen.findByText("José P.");
     // Android and earlier iOS: the header's search button opens the field.
     await fireEvent.press(screen.getByRole("button", { name: "scheduleSearch" }));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "jose");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "jose");
     expect(screen.getByText("José P.")).toBeTruthy();
     expect(screen.queryByText("Bea R.")).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "ROBOTICS STAND");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "ROBOTICS STAND");
     expect(screen.getByText("Bea R.")).toBeTruthy();
     expect(screen.queryByText("José P.")).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "nobody");
+    await fireEvent.changeText(screen.getByLabelText("diarySearchPlaceholder"), "nobody");
     expect(screen.getByText("scannerNoResults")).toBeTruthy();
     expect(mockSetOptions).toHaveBeenCalledWith({ headerShown: false });
   });
@@ -600,7 +600,7 @@ describe("People", () => {
       }),
     );
     expect(screen.getByRole("header", { name: "tabDiary" })).toBeTruthy();
-    expect(screen.queryByLabelText("scheduleSearch")).toBeNull();
+    expect(screen.queryByLabelText("diarySearchPlaceholder")).toBeNull();
     expect(nativeSearch()).toEqual(
       expect.objectContaining({ placement: "integratedButton", allowToolbarIntegration: false }),
     );
@@ -674,15 +674,18 @@ describe("People", () => {
 });
 
 describe("Companies", () => {
-  it("searches the album by name and filters it to favourites", async () => {
+  it("searches the album by name or note and filters it to favourites", async () => {
     mockGlass = true;
     const starred = company(9, "Acmé", 3);
-    if (starred.entry) starred.entry.starred = true;
+    if (starred.entry) Object.assign(starred.entry, { starred: true, note: "Robots" });
     collection = { total: 2, collected: 1, items: [starred, company(10, "Zeta", null)] };
     await renderMobile(<WithNativeHeader />);
     await fireEvent.press(await screen.findByRole("tab", { name: "diaryCompaniesTab" }));
     expect(await screen.findByText("Zeta")).toBeTruthy();
     await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "acme" } }));
+    expect(screen.getByText("Acmé")).toBeTruthy();
+    expect(screen.queryByText("Zeta")).toBeNull();
+    await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "robots" } }));
     expect(screen.getByText("Acmé")).toBeTruthy();
     expect(screen.queryByText("Zeta")).toBeNull();
     await act(async () => nativeSearch()?.onChangeText({ nativeEvent: { text: "nobody" } }));
