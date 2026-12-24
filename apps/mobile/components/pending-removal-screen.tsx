@@ -5,7 +5,7 @@ import { AuthAlert, AuthButton, AuthHeader, AuthScreen } from "@/components/auth
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -113,7 +113,7 @@ export function PendingRemovalScreen({
       ) {
         await refresh();
       } else {
-        setError(errorText(cause, t, t("accountRemovalCancelError")));
+        setError(apiErrorText(cause, t, t("accountRemovalCancelError")));
       }
     } finally {
       setCancelling(false);
@@ -129,7 +129,7 @@ export function PendingRemovalScreen({
       const result = await signOut();
       if (result.error) throw new Error(t("signOutError"));
     } catch (cause) {
-      setError(errorText(cause, t, t("signOutError")));
+      setError(apiErrorText(cause, t, t("signOutError")));
       setSignOutFailed(true);
       setSigningOut(false);
     }

@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -53,7 +53,6 @@ export function StandDetailScreen() {
   const [stand, setStand] = useState<StandSummary | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [removing, setRemoving] = useState<Set<number>>(() => new Set());
   const { active, outcome, link, cancel } = useStandTagLink((_stand, tag) =>
@@ -76,6 +75,7 @@ export function StandDetailScreen() {
       setError(err instanceof Error ? err : new Error(String(err)));
     }
   }, [allowed, enterpriseId]);
+  const refreshControl = usePullRefresh(load);
 
   useFocusEffect(
     useCallback(() => {
@@ -167,16 +167,7 @@ export function StandDetailScreen() {
     <ScrollView
       style={{ backgroundColor: colors.background, flex: 1 }}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
+      refreshControl={refreshControl}
       contentContainerStyle={{
         gap: 24,
         paddingVertical: 16,

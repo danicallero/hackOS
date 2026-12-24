@@ -22,6 +22,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
 import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
@@ -43,6 +44,7 @@ import {
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
+import { showFailure } from "@/lib/show-failure";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
@@ -64,16 +66,6 @@ const NOTICE = [
   { icon: "eye", title: "networkingTourEyeTitle", body: "networkingTourEyeBody" },
   { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "networkingNoticeOffBody" },
 ] as const;
-
-interface Failure {
-  message: MessageKey;
-  cause: Error;
-  retry?: () => void;
-}
-
-function asError(cause: unknown): Error {
-  return cause instanceof Error ? cause : new Error(String(cause));
-}
 
 /** #934, #935 */
 export default function NetworkingProfileScreen() {
@@ -101,7 +93,7 @@ export default function NetworkingProfileScreen() {
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
   const [githubAccount, setGithubAccount] = useState<GithubAccount | null>(null);
   const [linkingGithub, setLinkingGithub] = useState(false);
   const focused = useIsFocused();
@@ -137,16 +129,12 @@ export default function NetworkingProfileScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    setFailure(null);
+    setLoadError(null);
     try {
       const next = await fetchNetworkingProfile();
       apply(next);
     } catch (cause) {
-      setFailure({
-        message: "networkingLoadError",
-        cause: asError(cause),
-        retry: () => void load(),
-      });
+      setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
     }
   }, [apply]);
 
@@ -158,11 +146,12 @@ export default function NetworkingProfileScreen() {
   const github = useRead(fetchGithubAccount, setGithubAccount);
   async function linkGithub(selectAccount: boolean) {
     setLinkingGithub(true);
-    setFailure(null);
     try {
       if (await linkGithubAccount(selectAccount)) await github.retry();
     } catch (cause) {
-      setFailure({ message: "networkingGithubLinkError", cause: asError(cause) });
+      showFailure(cause, apiErrorText(cause, t, t("networkingGithubLinkError")), () => {
+        void linkGithub(selectAccount);
+      });
     } finally {
       setLinkingGithub(false);
     }
@@ -182,14 +171,12 @@ export default function NetworkingProfileScreen() {
 
   function update(patch: Partial<NetworkingDraft>) {
     idempotencyKey.current = null;
-    setFailure(null);
     setDraft((current) => current && { ...current, ...patch });
   }
 
   async function save(change: NetworkingDraft | null = draft) {
     if (!change || saving) return;
     setSaving(true);
-    setFailure(null);
     idempotencyKey.current ??= createIdempotencyKey();
     try {
       const next = await saveNetworkingProfile(change, idempotencyKey.current);
@@ -198,10 +185,8 @@ export default function NetworkingProfileScreen() {
       void haptic("success");
       setSaved(true);
     } catch (cause) {
-      setFailure({
-        message: "networkingSaveError",
-        cause: asError(cause),
-        retry: () => void save(change),
+      showFailure(cause, apiErrorText(cause, t, t("networkingSaveError")), () => {
+        void save(change);
       });
     } finally {
       setSaving(false);
@@ -211,7 +196,6 @@ export default function NetworkingProfileScreen() {
   /** The CV file saves on its own; only its sharing waits for Save. */
   async function changeCv(action: "upload" | "remove") {
     if (cvBusy) return;
-    setFailure(null);
     setCvBusy(action);
     try {
       let next: NetworkingProfile;
@@ -229,7 +213,7 @@ export default function NetworkingProfileScreen() {
       setDraft((current) => current && { ...current, shareCv });
       void haptic("success");
     } catch (cause) {
-      setFailure({ message: cvErrorKey(cause, action), cause: asError(cause) });
+      showFailure(cause, apiErrorText(cause, t, t(cvErrorKey(cause, action))));
     } finally {
       setCvBusy(null);
     }
@@ -711,15 +695,15 @@ export default function NetworkingProfileScreen() {
               {/* H61 */}
               <HelperProfileSection onProfileChange={setHelperProfile} />
             </>
-          ) : failure?.message === "networkingLoadError" ? null : (
+          ) : loadError ? null : (
             <RequestFeedback loading />
           )}
 
-          {failure ? (
+          {loadError ? (
             <RequestFeedback
-              error={failure.cause}
-              message={t(failure.message)}
-              onRetry={failure.retry}
+              error={loadError}
+              message={t("networkingLoadError")}
+              onRetry={() => void load()}
             />
           ) : null}
         </FormCard>

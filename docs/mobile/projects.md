@@ -118,9 +118,8 @@ as an action. Sign-out clears it (`lib/auth-client.ts`), so the next
 sign-in sees it once more. The scrim, arrow and callout fade in staggered after
 a short delay and the ring pulses; reduced motion shows them static.
 
-The project viewer and editor drive the compact bar
-title from the scroll offset (`useNameReveal` and `ScrollBarTitle` in
-`components/floating-title.tsx`, shared with the help request detail): it rises
+The project viewer and editor are a [`DetailPage`](./ui.md#detail-bar-titles), like the
+challenge, company and activity pages, with the state under the bar title: it rises
 and fades in 1:1 with the finger as the large name leaves, and reverses on the
 way back. Android, and iOS beside a side column, draw the page's own wash instead of a blur; reduced motion
 keeps the fade and drops the rise.

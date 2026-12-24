@@ -374,3 +374,17 @@ export function QuietAction({
     </PressableFeedback>
   );
 }
+
+/** H44, H45: a company's site, beside its logo. */
+export function WebsiteAction({ site }: { site: string }) {
+  return (
+    <RoundAction
+      role="link"
+      label={displayUrl(site)}
+      busy={false}
+      onPress={() => void Linking.openURL(site)}
+    >
+      <SymbolView accessible={false} name="globe" size={20} tintColor={colors.label} />
+    </RoundAction>
+  );
+}

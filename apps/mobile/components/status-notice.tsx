@@ -274,13 +274,6 @@ export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text
   return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
 }
 
-/** A failed action, outside the one-per-screen slot that load failures share. */
-export function ActionErrorNotice({ message }: { message: string }) {
-  return (
-    <StatusNotice tone="error" icon="exclamationmark.circle.fill" text={message} actionLabel="" />
-  );
-}
-
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {
   const { t } = useLocale();
   const view = useNoticeSlot({

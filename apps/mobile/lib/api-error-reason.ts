@@ -33,14 +33,6 @@ export function apiErrorText(err: unknown, t: Translate, fallback: string): stri
   return apiErrorCopy(err, t) ?? fallback;
 }
 
-/** Client-authored `Error`s are already localized; API errors are not. */
-export function errorText(err: unknown, t: Translate, fallback: string): string {
-  if (err instanceof ApiError || err instanceof RequestTimeoutError) {
-    return apiErrorText(err, t, fallback);
-  }
-  return err instanceof Error ? err.message : fallback;
-}
-
 /** Persisted in the local queue instead of the English message. */
 export function scanFailureCode(err: unknown): string {
   if (!(err instanceof ApiError)) return "network";

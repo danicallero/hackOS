@@ -30,6 +30,7 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: () => undefined }),
+  useRoute: () => ({ key: "detail" }),
   useFocusEffect: (effect: () => void) => {
     mockFocus.add(effect);
   },

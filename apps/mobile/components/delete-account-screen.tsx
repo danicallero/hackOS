@@ -13,7 +13,7 @@ import {
 import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import {
   AuthButton,
   AuthField,
@@ -35,6 +35,7 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -146,6 +147,7 @@ export default function DeleteAccountScreen() {
   useEffect(() => {
     void loadRemovalEligibility();
   }, [loadRemovalEligibility]);
+  const refreshControl = usePullRefresh(loadRemovalEligibility, colors.onBackdropSecondary);
 
   // No connection when this screen first loaded — keep checking instead of
   // leaving the user stuck behind a manual Retry tap.
@@ -243,7 +245,7 @@ export default function DeleteAccountScreen() {
       setRemovalErrorKind("action");
       return;
     }
-    setRemovalError(cause instanceof Error ? cause : new Error(fallback));
+    setRemovalError(new Error(apiErrorText(cause, t, fallback)));
     setRemovalErrorKind("action");
   }
 
@@ -603,13 +605,7 @@ export default function DeleteAccountScreen() {
         error={toast}
         onDismissError={() => setToast(null)}
         keyboardVisible={keyboardVisible}
-        refreshControl={
-          <AppRefreshControl
-            refreshing={removalLoading && removalEligibility !== null}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void loadRemovalEligibility()}
-          />
-        }
+        refreshControl={refreshControl}
         footer={
           <AuthButton
             destructive
