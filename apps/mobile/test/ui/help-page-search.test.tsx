@@ -45,7 +45,7 @@ jest.mock("expo-router/stack", () => {
   };
   return { __esModule: true, default: Stack, Stack };
 });
-jest.mock("@/components/app-refresh-control", () => ({ AppRefreshControl: () => null }));
+jest.mock("@/components/app-refresh-control", () => ({ usePullRefresh: () => undefined }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => mockGlass }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("@/components/native-ui", () => ({ Section: () => null, StatusPill: () => null }));

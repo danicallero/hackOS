@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
-import { ErrorToast } from "@/components/error-toast";
 import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { EmptyState, Separator } from "@/components/native-ui";
@@ -12,6 +11,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { GlassSection, OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
+import { apiErrorText } from "@/lib/api-error-reason";
 import {
   filterRequests,
   type HelpChallenge,
@@ -26,6 +26,7 @@ import { useHelpListPrefs } from "@/lib/help-list-prefs";
 import type { RequestSort } from "@/lib/help-list-prefs-types";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { showFailure } from "@/lib/show-failure";
 import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
@@ -184,8 +185,6 @@ export function NewHelpRequestScreen() {
   const [preferSponsor, setPreferSponsor] = useState(false);
   const other = topics.length === 0;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [dismissedError, setDismissedError] = useState<Error | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const prefilled = useRef(false);
   useEffect(() => {
@@ -238,7 +237,6 @@ export function NewHelpRequestScreen() {
   async function send() {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
       if (edit) {
         await helpMutation<HelpRequest>(
@@ -266,14 +264,13 @@ export function NewHelpRequestScreen() {
       });
       setCreated(request.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void send());
     } finally {
       setBusy(false);
     }
   }
   const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
   const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
-  const toast = error && error !== dismissedError ? error : null;
   return (
     <RisingFormCard dirty={dirty} onClosed={() => router.back()}>
       <FormCard
@@ -286,15 +283,6 @@ export function NewHelpRequestScreen() {
           </>
         }
         headerBackdrop={<ActivityBackdrop dark rich type={HELP_DESK_TINT} />}
-        notice={(top) =>
-          toast ? (
-            <ErrorToast
-              error={{ message: toast.message || t("helpSaveError") }}
-              onDismiss={() => setDismissedError(toast)}
-              top={top}
-            />
-          ) : null
-        }
         onClose={() => router.back()}
         onSave={() => void submit()}
         saveDisabled={!valid || busy}

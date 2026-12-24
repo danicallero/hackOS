@@ -6,10 +6,12 @@ import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { type HelpTopic, helpMutation } from "@/lib/help-desk";
 import { setTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import { space, type } from "@/theme";
 import { HelpGlassInk } from "./surface";
 
@@ -33,7 +35,6 @@ function HelpTopicPickerScreenBody() {
   const [query, setQuery] = useState("");
   const [topics, setTopics] = useState<HelpTopic[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [addError, setAddError] = useState<Error | null>(null);
   const [adding, setAdding] = useState(false);
   const [retry, setRetry] = useState(0);
   // H64: a request can only ask for what an available helper covers right now;
@@ -98,7 +99,6 @@ function HelpTopicPickerScreenBody() {
   async function add() {
     if (!allowAdd || !name || known || adding || full) return;
     setAdding(true);
-    setAddError(null);
     try {
       const { topic } = await helpMutation<{ topic: HelpTopic; created: boolean }>(
         "/api/helpdesk/topics",
@@ -109,7 +109,7 @@ function HelpTopicPickerScreenBody() {
       setQuery("");
       setRetry((value) => value + 1);
     } catch (cause) {
-      setAddError(cause instanceof Error ? cause : new Error(String(cause)));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void add());
     } finally {
       setAdding(false);
     }
@@ -119,24 +119,12 @@ function HelpTopicPickerScreenBody() {
       title={t("helpCategories")}
       searchPlaceholder={t(allowAdd ? "helpSearchAddCategories" : "helpSearchCategories")}
       query={query}
-      onQuery={(next) => {
-        setAddError(null);
-        setQuery(next);
-      }}
+      onQuery={setQuery}
       onDiscard={() => {
         setTopicSelection(opening.current);
       }}
     >
-      {error ? (
-        <RequestFeedback
-          error={error}
-          message={error.message}
-          onRetry={() => setRetry((v) => v + 1)}
-        />
-      ) : null}
-      {addError ? (
-        <RequestFeedback error={addError} message={addError.message} onRetry={() => void add()} />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => setRetry((v) => v + 1)} /> : null}
       <EntityChoices
         query={name}
         options={(topics ?? []).map(entity)}

@@ -22,9 +22,8 @@ export const nativeStackScreenOptions = {
   fullScreenGestureEnabled: true,
   headerBackButtonDisplayMode: "minimal",
   headerBackButtonMenuEnabled: false,
-  // H55: Android draws its bar like `AndroidDetailHeader` (glass back circle,
-  // bold title on the page color, no Material elevation), so native-bar
-  // screens match the ones that draw their own header.
+  // H55: Android draws its own bar (glass back circle, bold title on the page color, no Material
+  // elevation), so native-bar screens match the ones that draw their own header.
   ...(process.env.EXPO_OS === "android"
     ? {
         headerLeft: (props: { canGoBack?: boolean }) => createElement(AndroidStackBack, props),
