@@ -114,6 +114,7 @@ function EnlargeablePhoto({
             ref={(node) => {
               trigger.current = node;
             }}
+            data-enlarges={loaded || undefined}
             className={box}
             style={style}
             {...hover}
