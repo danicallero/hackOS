@@ -53,7 +53,7 @@ export function NewProjectModal({
     <>
       <ActivityBackdrop dark rich type={AMBIENT_KIND} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-        <ActivityHero dark type={AMBIENT_KIND} showSymbol={false} />
+        <ActivityHero dark rich type={AMBIENT_KIND} showSymbol={false} />
       </View>
     </>
   );
