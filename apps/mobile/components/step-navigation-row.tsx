@@ -1,9 +1,8 @@
 import { useWindowDimensions, View } from "react-native";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { ACTION_HEIGHT, ActionButton } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
-import { SymbolView } from "@/components/symbol";
-import { colors, radius, space } from "@/theme";
+import { space } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 type Action = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
@@ -32,30 +31,14 @@ export function StepNavigationRow({
         {stacked ? second : null}
         <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
           {back ? (
-            <PressableFeedback
+            <GlassIconButton
               accessibilityLabel={back.label}
-              accessibilityRole="button"
               disabled={back.disabled}
-              focusRadius={radius.full}
-              haptic="light"
+              icon="chevron.left"
+              iconSize={19}
               onPress={back.onPress}
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.onBackdrop,
-                borderRadius: radius.full,
-                height: ACTION_HEIGHT,
-                justifyContent: "center",
-                width: ACTION_HEIGHT,
-              }}
-            >
-              <SymbolView
-                accessible={false}
-                name="chevron.left"
-                size={19}
-                tintColor={colors.onBackdropInverse}
-                weight="semibold"
-              />
-            </PressableFeedback>
+              size={ACTION_HEIGHT}
+            />
           ) : null}
           {stacked ? null : second}
           <ActionButton {...primary} variant="filled" style={{ flex: 1, minWidth: 0 }} />

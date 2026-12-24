@@ -309,11 +309,15 @@ Animating a native surface that contains Liquid Glass controls.
 ### Lesson
 UIKit's visual effect views rely on full ancestor opacity and an unmasked
 ancestor hierarchy. A transition can remove the visible material even when
-the controls still use the shared GlassView component.
+the controls still use the shared GlassView component. Unifying a control can
+remove it too: a solid tint or a press effect of ours hides the material and
+replaces the system's own reaction.
 
 ### Action
 Animate geometry with full ancestor opacity. Apply any fades to independent
-layers outside the visual effect view's ancestry.
+layers outside the visual effect view's ancestry. When joining copies of a
+control, never swap Liquid Glass for a fill or for a press effect of ours: the
+system moves and lights it.
 
 ### Validation
 Record the transition on Liquid Glass iOS and inspect the controls at rest
