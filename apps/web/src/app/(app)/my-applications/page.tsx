@@ -192,7 +192,7 @@ export default function MyApplicationsPage() {
                 onRetry={() => open.refetch()}
               />
             ) : openToApply.length === 0 ? (
-              <EmptyState inline art="document" title={t("noOpenFormsTitle")} />
+              <EmptyState inline art="list" title={t("noOpenFormsTitle")} />
             ) : (
               <RowList>
                 {openToApply.map((f) => (

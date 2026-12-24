@@ -840,10 +840,12 @@ The `EmptyState` and `PageState` contract is in
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
-  column or panel that holds it, smaller inside sections and overlays. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `ship`, `blocks`, `queue`, the six `queueWaiting` to `queueDone` steps of a judging turn (H38) and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
-  with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
-  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Illustrations foundation. That page says
+  column or panel that holds it, smaller inside sections and overlays. The kinds are those of `EMILIA_ART`
+  (`packages/shared/src/mascot-art.ts`), one set for the web and the app: add a drawing there, never a web-only one.
+  `lost` is for a missing page or record only and `unplugged` for what could not load. A kind with several drawings
+  takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map.
+  A deployment without a mascot gets the generic line art of `empty-art.tsx` and `empty-icons.ts`. Each one is drawn
+  with a 2.8 main line, and each closed shape casts a light shadow of its own outline and is listed live in the design-system page's Illustrations foundation. That page says
   which kind each situation takes; pick one before drawing a new one. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its

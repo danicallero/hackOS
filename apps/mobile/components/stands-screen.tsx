@@ -186,7 +186,11 @@ export function StandsScreen() {
               })}
             >
               <Text
-                style={{ color: colors.accent, fontSize: type.subhead.fontSize, fontWeight: "600" }}
+                style={{
+                  color: colors.interactiveText,
+                  fontSize: type.subhead.fontSize,
+                  fontWeight: "600",
+                }}
               >
                 {t("standsLinkAnother")}
               </Text>

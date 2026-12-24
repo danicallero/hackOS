@@ -740,7 +740,9 @@ export function TeamOperationsScreen() {
                                 justifyContent: "center",
                               }}
                             >
-                              <Text style={{ ...type.body, color: colors.accent }}>{t("add")}</Text>
+                              <Text style={{ ...type.body, color: colors.interactiveText }}>
+                                {t("add")}
+                              </Text>
                             </PressableFeedback>
                           )
                         }
@@ -923,7 +925,7 @@ export function TeamOperationsScreen() {
                                     justifyContent: "center",
                                   }}
                                 >
-                                  <Text style={{ ...type.body, color: colors.accent }}>
+                                  <Text style={{ ...type.body, color: colors.interactiveText }}>
                                     {t("add")}
                                   </Text>
                                 </PressableFeedback>
@@ -1134,7 +1136,7 @@ function QueueTabBar({
               style={{
                 alignItems: "center",
                 borderBottomWidth: 2,
-                borderBottomColor: selected ? colors.accent : "transparent",
+                borderBottomColor: selected ? colors.interactiveText : "transparent",
                 gap: 2,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
@@ -1144,7 +1146,7 @@ function QueueTabBar({
                 numberOfLines={accessibilityText ? undefined : 1}
                 style={{
                   ...type.subhead,
-                  color: selected ? colors.accent : colors.secondaryLabel,
+                  color: selected ? colors.interactiveText : colors.secondaryLabel,
 
                   fontWeight: selected ? "600" : "400",
                 }}
@@ -1316,16 +1318,16 @@ function QueueDetailView({
               }}
             >
               {removing === queue.id ? (
-                <AppActivityIndicator size="small" color={colors.destructive} />
+                <AppActivityIndicator size="small" color={colors.destructiveText} />
               ) : (
                 <SymbolView
                   name="trash"
-                  tintColor={colors.destructive}
+                  tintColor={colors.destructiveText}
                   size={16}
                   accessible={false}
                 />
               )}
-              <Text style={{ ...type.subhead, color: colors.destructive, fontWeight: "600" }}>
+              <Text style={{ ...type.subhead, color: colors.destructiveText, fontWeight: "600" }}>
                 {t("teamDetailRemoveFromQueue")}
               </Text>
             </PressableFeedback>

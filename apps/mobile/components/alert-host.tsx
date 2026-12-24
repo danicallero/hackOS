@@ -45,7 +45,7 @@ function Divider({ vertical }: { vertical?: boolean }) {
 }
 
 function AlertButtonView({ button, onPress }: { button: AlertButton; onPress: () => void }) {
-  const color = button.style === "destructive" ? colors.destructive : colors.accent;
+  const color = button.style === "destructive" ? colors.destructiveText : colors.interactiveText;
   return (
     <Pressable
       accessibilityRole="button"

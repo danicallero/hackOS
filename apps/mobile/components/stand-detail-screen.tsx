@@ -311,7 +311,7 @@ function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemov
           }}
           style={{
             alignItems: "center",
-            backgroundColor: colors.destructive,
+            backgroundColor: colors.destructiveFill,
             gap: 4,
             justifyContent: "center",
             width: 88,

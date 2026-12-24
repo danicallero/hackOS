@@ -816,7 +816,7 @@ const RUN_STYLES: Record<RunKind, TextStyle> = {
   marker: { color: colors.tertiaryLabel },
   bold: { fontWeight: type.headline.fontWeight },
   italic: { fontStyle: "italic" },
-  link: { color: colors.accent, textDecorationLine: "underline" },
+  link: { color: colors.interactiveText, textDecorationLine: "underline" },
   // The extra line height falls above a heading, which would otherwise touch the line before it.
   h1: {
     ...type.title,

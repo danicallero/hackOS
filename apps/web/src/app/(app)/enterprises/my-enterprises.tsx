@@ -38,7 +38,7 @@ export function MyEnterprises() {
       </SkeletonRegion>
     );
   } else if (data.length === 0) {
-    body = <EmptyState art="shop" title={t("notInAnyEnterprise")} />;
+    body = <EmptyState art="stand" title={t("notInAnyEnterprise")} />;
   } else {
     body = (
       <RowList>

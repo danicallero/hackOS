@@ -223,7 +223,11 @@ export function PresenceManagement({
             icon="checkmark.seal.fill"
             label={t("presenceGuaranteedHours")}
             value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
-            valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
+            valueStyle={{
+              color: colors.successText,
+              fontVariant: ["tabular-nums"],
+              fontWeight: "700",
+            }}
           />
         </Section>
       ) : null}
@@ -598,7 +602,12 @@ function SignalCard({
           </Text>
           {focused ? (
             <Text
-              style={{ ...type.caption, color: colors.accent, fontWeight: "600", marginTop: 1 }}
+              style={{
+                ...type.caption,
+                color: colors.interactiveText,
+                fontWeight: "600",
+                marginTop: 1,
+              }}
             >
               {t("presenceOpenedFromHistory")}
             </Text>
@@ -669,8 +678,13 @@ function SignalCard({
 
         {showHint ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-            <SymbolView name="clock" tintColor={colors.accent} size={13} accessible={false} />
-            <Text style={{ ...type.caption, color: colors.accent, flex: 1 }}>
+            <SymbolView
+              name="clock"
+              tintColor={colors.interactiveText}
+              size={13}
+              accessible={false}
+            />
+            <Text style={{ ...type.caption, color: colors.interactiveText, flex: 1 }}>
               {t("presenceSecureTimeHint")}
             </Text>
           </View>
@@ -1065,7 +1079,7 @@ function SignalEditor({
           {error ? (
             <Text
               selectable
-              style={{ ...type.compact, color: colors.destructive, textAlign: "center" }}
+              style={{ ...type.compact, color: colors.destructiveText, textAlign: "center" }}
             >
               {error}
             </Text>

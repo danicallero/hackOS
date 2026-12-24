@@ -69,8 +69,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
   readable supporting text; reserve `tertiaryLabel` for placeholders, disabled
   content and non-text decoration. Semantic labels adapt to Increase Contrast.
-  Text or icons on a tinted `…Surface` use the matching `on…Surface` token; the
-  base tone is for a tinted mark on the ordinary page background. Android tokens
+  Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
+  plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
+  that belongs to that text shares its color. The base tone (`success`, `accent`) is only for marks
+  and fills: as text it stops at 2 to 4:1 (`test/state-colour-text.test.ts`). On a wash, state
+  text takes the label color beside a colored mark, or `useInk().action` and `.destructive`.
+  `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
+  `…Surface` goes in its list. Android tokens
   resolve at read time, so never capture a `colors.*` value at module scope or in
   a module-scope `StyleSheet.create`.
 - **Content pages (activity, person, company) are flat (H55).** No cards,
@@ -119,6 +124,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
   a stronger blur turns into a dark slab. Never put the actions after the scroll view, which cuts the content
   in a straight line above them. The onboarding, `PagedTutorial` and Delete account use it.
+  `WashPage` takes it as `dock` and lifts both above the keyboard. **A page's Save floats there while there are unsaved changes, never loose at the
+  end of the scroll**: pass `null` when there is nothing to save, which keeps its room so the page never moves
+  when it comes or goes.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
   Beside a side column the native bar is in the column and draws no edge over the page, so every
@@ -135,6 +143,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
+  and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
+  and the pale red of a destructive action have 4.5:1 on the page and on a card. The limit is one
+  luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
+  category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category.
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
   plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
   light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
@@ -285,9 +298,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   nothing in it, and `ScreenState` draws her lost by default (`art="locked"` for no access). Never inside a
   card, a sheet or a picker: those keep the system symbol. The drawings are one ink on the page colour
   (`theme/art-fill.ts`, with a set of its own for pages with a wash), in `packages/shared/src/mascot-art.ts`:
-  `EMILIA_ART` is shared with the web, `EMILIA_APP_ART` (`schedule`, `help`, `contacts`, `build`, `locked`,
-  `favourite`, `stand`, `meals`) is the app's. A new one reuses her body, wing and eyes and changes only what she
-  holds or wears. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
+  one set (`EMILIA_ART`) for the app and the web, so a situation is drawn the same in both; `/design-system`
+  (Illustrations) says which kind each one takes. A new one goes there and reuses her body, wing and eyes: only
+  what she holds or wears changes. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
   every screen falls back to its symbol.
 - **Which empty state.** Never by hand (`test/empty-states.test.ts`):
   - `EmptyState`: there was never anything. The title names what is missing, without a full stop. A
@@ -297,6 +310,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
     in a card, a sheet or a picker.
   - `ScreenState`: the page itself is missing or closed to this person. It always has a way out.
   - `PanePlaceholder`: the second pane before anything is chosen.
+- **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
+  project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
+  "check your email", session recovery, maintenance and the screen shown when the app breaks
+  (`components/app-error-screen.tsx`); and in the second pane of a tablet before anything is chosen. The onboarding
+  goes without her.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
   never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
@@ -416,7 +434,8 @@ dialog only the text scrolls and the buttons stay in view.
 - **Failed actions** (save, send, delete, join) use `showError` /
   `showFailure` (`lib/error-toast.ts`), drawn by `ErrorToastHost`. The pill is
   Liquid Glass tinted `destructiveGlassTint` (opaque red where glass is
-  unavailable), drops in under the header buttons and never over them, is
+  unavailable), drops in from above the screen to under the header buttons and never over them, always at full opacity
+  (a fade around Liquid Glass erases the pill and leaves loose text), is
   announced, and can be tapped or swiped up away (a native pan, so a scroll view
   under it never takes the gesture). It leaves after 5 s, or 8 s when it offers
   Retry, which only transient failures do. Load failures stay inline.

@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { ErrorNotice, OfflineNotice, resetStatusNoticeAttempts } from "@/components/status-notice";
 import { renderMobile } from "./render";
 
@@ -25,6 +26,16 @@ describe("status notices", () => {
       </View>,
     );
     expect(screen.getAllByText(/offlineMode/)).toHaveLength(1);
+  });
+
+  it("writes an error in the ink of the wash it stands on", async () => {
+    await renderMobile(
+      <InkContext.Provider value={BACKDROP_INK}>
+        <ErrorNotice message="Couldn't save" />
+      </InkContext.Provider>,
+    );
+    const text = StyleSheet.flatten(screen.getByText("Couldn't save").props.style);
+    expect(text.color).toBe(BACKDROP_INK.label);
   });
 
   it("merges an offline notice and a failed load into one that retries both", async () => {

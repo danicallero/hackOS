@@ -4,7 +4,7 @@ import { space } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 /** Yoga may start a `flex: 1` box at a content width it measured before, and React Native never shrinks it. */
-const FILL = { flex: 1, flexShrink: 1 } as const;
+export const FILL = { flex: 1, flexShrink: 1 } as const;
 
 /**
  * A name with something that keeps its own width beside it: a pill, a time, a value, a text button.

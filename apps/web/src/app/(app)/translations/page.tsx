@@ -202,7 +202,7 @@ export default function TranslationsPage() {
               )}
             </MobileLinkRow>
           )}
-          empty={{ title: t("noPendingTranslations"), art: "document" }}
+          empty={{ title: t("noPendingTranslations"), art: "list" }}
         />
       </div>
       {subject && (

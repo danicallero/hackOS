@@ -61,7 +61,7 @@ function ReferenceText({ children, style }: { children: string; style: TextStyle
       {expanded ? null : (
         <TextAction
           label={t("scheduleShowMore")}
-          color={ink.scheme ? ink.label : colors.accent}
+          color={ink.action}
           onPress={() => setExpanded(true)}
         />
       )}
@@ -126,7 +126,6 @@ function TargetRow({
   const ink = useInk();
   const name = `${item.label}, ${t(LANGUAGE_LABELS[item.target])}`;
   const isReplaced = item.current.trim() !== "" && item.current.trim() !== item.draft.trim();
-  const actionColor = ink.scheme ? ink.label : colors.accent;
   return (
     <View
       style={{
@@ -194,7 +193,7 @@ function TargetRow({
           <TextAction
             label={t("approveTranslation")}
             accessibilityLabel={`${t("approveTranslation")}, ${name}`}
-            color={actionColor}
+            color={ink.action}
             disabled={disabled}
             onPress={onApprove}
           />
@@ -202,7 +201,7 @@ function TargetRow({
         <TextAction
           label={t("translateAgain")}
           accessibilityLabel={`${t("translateAgain")}, ${name}`}
-          color={actionColor}
+          color={ink.action}
           disabled={disabled}
           onPress={onRetranslate}
         />
@@ -210,7 +209,7 @@ function TargetRow({
           <TextAction
             label={t("translationKeepCurrent")}
             accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
-            color={actionColor}
+            color={ink.action}
             disabled={disabled}
             onPress={() => onWrite(item.current)}
           />

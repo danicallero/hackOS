@@ -5,8 +5,8 @@ import { SymbolView } from "@/components/symbol";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-const HEIGHT = 54;
-const RADIUS = HEIGHT / 2;
+export const STEP_BUTTON_HEIGHT = 54;
+const RADIUS = STEP_BUTTON_HEIGHT / 2;
 
 type Action = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 
@@ -34,7 +34,7 @@ export function StepNavigationRow({
         backgroundColor: colors.onBackdropCard,
         borderRadius: RADIUS,
         justifyContent: "center",
-        minHeight: HEIGHT,
+        minHeight: STEP_BUTTON_HEIGHT,
         maxWidth: stacked ? undefined : "50%",
         minWidth: 104,
         paddingHorizontal: space.sm,
@@ -63,9 +63,9 @@ export function StepNavigationRow({
             alignItems: "center",
             backgroundColor: colors.onBackdrop,
             borderRadius: RADIUS,
-            height: HEIGHT,
+            height: STEP_BUTTON_HEIGHT,
             justifyContent: "center",
-            width: HEIGHT,
+            width: STEP_BUTTON_HEIGHT,
           }}
         >
           <SymbolView accessible={false} name="chevron.left" size={19} tintColor={ink} />
@@ -86,7 +86,7 @@ export function StepNavigationRow({
           borderRadius: RADIUS,
           flex: 1,
           justifyContent: "center",
-          minHeight: HEIGHT,
+          minHeight: STEP_BUTTON_HEIGHT,
           minWidth: 0,
           opacity: primary.disabled && !primary.busy ? 0.45 : 1,
           paddingHorizontal: space.xl,

@@ -36,8 +36,6 @@ export function QuickAction({
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
-  // The accent blue is unreadable on a wash.
-  const tint = ink.scheme === "dark" ? ink.label : colors.accent;
   return (
     <View style={{ flex: 1 }}>
       <PressableFeedback
@@ -63,15 +61,20 @@ export function QuickAction({
         }}
       >
         {busy ? (
-          <AppActivityIndicator color={tint} />
+          <AppActivityIndicator color={ink.action} />
         ) : (
           (iconNode ?? (
-            <SymbolView accessible={false} name={icon} size={22} tintColor={iconTint ?? tint} />
+            <SymbolView
+              accessible={false}
+              name={icon}
+              size={22}
+              tintColor={iconTint ?? ink.action}
+            />
           ))
         )}
         <Text
           numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: tint, fontSize: type.footnote.fontSize, fontWeight: "600" }}
+          style={{ color: ink.action, fontSize: type.footnote.fontSize, fontWeight: "600" }}
         >
           {title}
         </Text>
@@ -153,14 +156,7 @@ export function DetailRow({
   const ink = useInk();
   const content = (
     <>
-      {leading ?? (
-        <SymbolView
-          accessible={false}
-          name={icon}
-          size={20}
-          tintColor={ink.scheme === "dark" ? ink.label : colors.accent}
-        />
-      )}
+      {leading ?? <SymbolView accessible={false} name={icon} size={20} tintColor={ink.action} />}
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
           <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
@@ -171,7 +167,7 @@ export function DetailRow({
           <Text
             selectable={!onPress}
             style={{
-              color: onPress && ink.scheme !== "dark" ? colors.interactiveText : ink.label,
+              color: onPress ? ink.action : ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
             }}

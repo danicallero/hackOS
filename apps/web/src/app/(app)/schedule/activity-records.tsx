@@ -132,7 +132,7 @@ export function ActivityRecords() {
         }
         empty={{
           title: t("noRegistrableActivitiesTitle"),
-          art: "calendar",
+          art: "schedule",
           action: canManageSchedule ? (
             <Link href="/schedule" className={buttonVariants({ variant: "outline" })}>
               {t("schedule")}

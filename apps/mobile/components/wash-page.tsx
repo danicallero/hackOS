@@ -1,7 +1,9 @@
 import { StatusBar } from "expo-status-bar";
-import { type ReactElement, type ReactNode, useState } from "react";
-import { type RefreshControlProps, Text, View } from "react-native";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import { KeyboardAvoidingView, type RefreshControlProps, Text, View } from "react-native";
 import Animated, {
+  FadeInDown,
+  FadeOutDown,
   interpolate,
   runOnJS,
   useAnimatedReaction,
@@ -11,14 +13,20 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { useBackMenuTitle } from "@/components/navigation";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
+import { STEP_BUTTON_HEIGHT } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { colors, space, type } from "@/theme";
+import {
+  useRouterTabBarBottomInset,
+  useRouterTabBarScrollBottomInset,
+} from "@/lib/router-tabs-inset";
+import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
+import { colors, motion, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const BAR_HEIGHT = 44;
@@ -31,6 +39,7 @@ export function WashPage({
   lead,
   refreshControl,
   scrollEnabled,
+  dock,
   children,
 }: {
   wash: string;
@@ -39,12 +48,18 @@ export function WashPage({
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
   scrollEnabled?: boolean;
+  /** `null` keeps the room of an action that comes and goes, so the page never moves with it. */
+  dock?: ReactNode;
   children: ReactNode;
 }) {
   useBackMenuTitle(title);
   const readable = useParticipantLayout("form", true);
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
+  const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
+  const scroll = useRef<Animated.ScrollView>(null);
+  const typing = useEndAboveKeyboard(scroll);
+  const [dockHeight, setDockHeight] = useState(space.sm + STEP_BUTTON_HEIGHT + dockInset);
   const band = insets.top + BAR_HEIGHT;
   // The band shows only once the page runs under Back: at rest the wash reads as one surface.
   const scrolled = useSharedValue(0);
@@ -66,39 +81,69 @@ export function WashPage({
       <SideBleed>
         <ActivityBackdrop dark type={wash} vivid />
       </SideBleed>
-      <InkContext.Provider value={BACKDROP_INK}>
-        <ScrollEdge enabled={nativeEdge} active={underBar}>
-          <Animated.ScrollView
-            contentInsetAdjustmentBehavior="never"
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            refreshControl={refreshControl}
-            scrollEnabled={scrollEnabled}
-            contentContainerStyle={{
-              ...readable.content,
-              gap: space.xxl,
-              paddingTop: band + space.sm,
-              paddingBottom: Math.max(space.xl, bottomInset + space.lg),
-            }}
-          >
-            <DriftingSymbol name={symbol} top={insets.top + space.sm} />
-            <Text
-              accessibilityRole="header"
-              selectable
-              dynamicTypeRamp="largeTitle"
-              style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+        <View style={{ flex: 1 }}>
+          <InkContext.Provider value={BACKDROP_INK}>
+            <ScrollEdge enabled={nativeEdge} active={underBar}>
+              <Animated.ScrollView
+                ref={scroll}
+                keyboardDismissMode="interactive"
+                keyboardShouldPersistTaps="handled"
+                contentInsetAdjustmentBehavior="never"
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                refreshControl={refreshControl}
+                scrollEnabled={scrollEnabled}
+                contentContainerStyle={{
+                  ...readable.content,
+                  gap: space.xxl,
+                  paddingTop: band + space.sm,
+                  paddingBottom:
+                    dock === undefined
+                      ? Math.max(space.xl, bottomInset + space.lg)
+                      : dockClearance(dockHeight),
+                }}
+              >
+                <DriftingSymbol name={symbol} top={insets.top + space.sm} />
+                <Text
+                  accessibilityRole="header"
+                  selectable
+                  dynamicTypeRamp="largeTitle"
+                  style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
+                >
+                  {title}
+                </Text>
+                {lead ? (
+                  <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
+                    {lead}
+                  </Text>
+                ) : null}
+                {children}
+              </Animated.ScrollView>
+            </ScrollEdge>
+          </InkContext.Provider>
+          {dock ? (
+            <FloatingDock
+              wash={wash}
+              height={dockHeight}
+              onHeight={setDockHeight}
+              style={{
+                ...readable.content,
+                paddingBottom: typing ? space.sm : dockInset,
+                paddingTop: space.sm,
+              }}
             >
-              {title}
-            </Text>
-            {lead ? (
-              <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
-                {lead}
-              </Text>
-            ) : null}
-            {children}
-          </Animated.ScrollView>
-        </ScrollEdge>
-      </InkContext.Provider>
+              <Animated.View
+                entering={FadeInDown.duration(motion.duration.slow)}
+                exiting={FadeOutDown.duration(motion.duration.fast)}
+              >
+                {dock}
+              </Animated.View>
+            </FloatingDock>
+          ) : null}
+        </View>
+      </KeyboardAvoidingView>
       {nativeEdge ? null : (
         <TopEdgeBlur
           dark

@@ -518,7 +518,7 @@ export const QR_CODE_DOC: ComponentDoc = {
     },
     prop("showValue", "boolean", "dsPropQrCodeShowValue", "true"),
     prop("showLabel", "boolean", "dsPropQrCodeShowLabel", "true"),
-    prop("emptyArt", "EmptyArtKind", "dsPropQrCodeEmptyArt", '"ticket"'),
+    prop("emptyArt", "EmptyArtKind", "dsPropQrCodeEmptyArt", '"scan"'),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [
@@ -913,7 +913,7 @@ function RecordsDemo({ start }: { start: RecordsState }) {
           },
         }}
         failure={t("couldNotLoadPeople")}
-        empty={<EmptyState art="people" title={t("designSystemSampleEmpty")} />}
+        empty={<EmptyState art="contacts" title={t("designSystemSampleEmpty")} />}
       >
         {(rows) => (
           <RowList>
@@ -974,7 +974,7 @@ function UselessRetry() {
       <PageSection title={t("designSystemSamplePeople")}>
         <EmptyState
           key={attempts}
-          art="warning"
+          art="unplugged"
           title={t("couldNotLoadPeople")}
           action={
             <Button variant="outline" onClick={() => setAttempts((count) => count + 1)}>

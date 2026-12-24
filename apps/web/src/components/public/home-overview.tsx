@@ -78,7 +78,7 @@ export function HomeOverview({
           {sponsors.length ? (
             <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
           ) : (
-            <EmptyState art="shop" inline title={t("sponsorsPending")} />
+            <EmptyState art="stand" inline title={t("sponsorsPending")} />
           )}
         </PageSection>
       </div>

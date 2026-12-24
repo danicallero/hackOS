@@ -300,7 +300,7 @@ function WheelSheet({
       >
         <View style={{ alignItems: "flex-end", height: 48, justifyContent: "center" }}>
           <PressableFeedback accessibilityRole="button" hitSlop={8} onPress={onClose}>
-            <Text style={{ ...type.headline, color: colors.accent }}>{t("close")}</Text>
+            <Text style={{ ...type.headline, color: colors.interactiveText }}>{t("close")}</Text>
           </PressableFeedback>
         </View>
         <View style={{ flexDirection: "row", gap: space.sm }}>
