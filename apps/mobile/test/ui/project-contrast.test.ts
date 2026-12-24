@@ -5,7 +5,7 @@ import { BLACK, over, ratio, rgb, WHITE } from "./contrast";
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 
 describe("project page text over its wash (H19, H21)", () => {
-  for (const tone of ["warning", "success"] as const) {
+  for (const tone of ["warning", "success", "gold"] as const) {
     for (const dark of [false, true]) {
       const type = projectMeshType(tone);
       const page = dark ? BLACK : WHITE;
