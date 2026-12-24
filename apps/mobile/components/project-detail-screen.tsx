@@ -696,11 +696,7 @@ export function ProjectEditor({
         backdrop={<ProjectBackdrop uri={projectHero.uri} tone={state.tone} />}
         hero={<ProjectHero {...projectHero} tone={state.tone} />}
         onRefresh={pullRefresh}
-        scrollProps={{
-          automaticallyAdjustKeyboardInsets: true,
-          keyboardDismissMode: "interactive",
-          keyboardShouldPersistTaps: "handled",
-        }}
+        form
       >
         {notice}
         {state.art ? (
@@ -743,7 +739,6 @@ export function ProjectEditor({
                 editable={!blocked}
                 multiline
                 placeholder={t("projectName")}
-                placeholderTextColor={colors.tertiaryLabel}
                 returnKeyType="done"
                 scrollEnabled={false}
                 style={{ color: colors.label, padding: 0 }}

@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
-import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, Text, View, type ViewStyle } from "react-native";
+import { type ComponentProps, type ReactNode, type Ref, useState } from "react";
+import { type ScrollView, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -10,9 +10,10 @@ import { FormCard } from "@/components/form-card";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions } from "@/components/header-actions";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
-import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SHEET_BAR_HEIGHT, SheetBar } from "@/components/sheet-scaffold";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
@@ -64,47 +65,26 @@ export function FormModalShell({
   const readable = useParticipantLayout("form", true);
   const [dragging, setDragging] = useState(false);
   const ink = useInk();
-  const sheetTop = 16;
   const sheet = (
     <>
-      <ScrollView
+      <KeyboardScrollView
         alwaysBounceVertical
         scrollEnabled={!dragging}
         ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior={nativeHeader ? "automatic" : "never"}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
         style={{ flex: 1 }}
         contentContainerStyle={{
           ...readable.content,
           gap: 22,
           paddingHorizontal: 16,
           paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: sheetTop,
+          paddingTop: nativeHeader ? 16 : SHEET_BAR_HEIGHT,
         }}
       >
-        {nativeHeader ? null : (
-          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-            <Text
-              accessibilityRole="header"
-              selectable
-              dynamicTypeRamp="title3"
-              style={{
-                color: colors.label,
-                fontSize: type.title3.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {title}
-            </Text>
-          </View>
-        )}
         <SortableScrollLock.Provider value={setDragging}>
           <InkContext.Provider value={ink}>{placeholder ?? children}</InkContext.Provider>
         </SortableScrollLock.Provider>
-      </ScrollView>
+      </KeyboardScrollView>
 
       {nativeHeader ? (
         <>
@@ -123,22 +103,21 @@ export function FormModalShell({
           />
         </>
       ) : (
-        <InkContext.Provider value={ink}>
-          <CloseButton onClose={onClose} top={sheetTop} />
-          <FloatingGlassButton
-            top={sheetTop}
-            side="right"
-            icon="checkmark"
-            prominent
-            accessibilityLabel={t("save")}
-            accessibilityState={{ busy: pending }}
-            disabled={pending || saveDisabled || Boolean(placeholder)}
-            onPress={onSave}
-          />
-        </InkContext.Provider>
+        <FormSheetBar
+          title={title}
+          onClose={onClose}
+          action={{
+            icon: "checkmark",
+            label: t("save"),
+            prominent: true,
+            busy: pending,
+            disabled: saveDisabled || Boolean(placeholder),
+            onPress: onSave,
+          }}
+        />
       )}
-      {notice?.(sheetTop + 44 + 12)}
-      <ErrorToastHost top={sheetTop + 44 + 12} />
+      {notice?.(SHEET_BAR_HEIGHT)}
+      <ErrorToastHost top={SHEET_BAR_HEIGHT} />
     </>
   );
 
@@ -183,18 +162,13 @@ export function FormModalShell({
   );
 }
 
-function CloseButton({ onClose, top }: { onClose: () => void; top: number }) {
-  const { t } = useLocale();
+/** Rendered inside the sheet's route, where the card's own way out can be read. */
+function FormSheetBar({
+  onClose,
+  ...bar
+}: Pick<ComponentProps<typeof SheetBar>, "title" | "onClose" | "action">) {
   const dismiss = useSheetDismiss();
-  return (
-    <FloatingGlassButton
-      top={top}
-      side="left"
-      icon="xmark"
-      accessibilityLabel={t("cancel")}
-      onPress={dismiss ?? onClose}
-    />
-  );
+  return <SheetBar {...bar} closes="cancel" onClose={dismiss ?? onClose} />;
 }
 
 export function FormModalTranslationsDisclosure({

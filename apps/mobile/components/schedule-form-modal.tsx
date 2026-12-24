@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { CheckRow } from "@/components/check-row";
 import { CrossFade } from "@/components/cross-fade";
@@ -25,6 +25,7 @@ import { EntityPicker, type PickerEntity, personEntity } from "@/components/enti
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
+import { InkTextInput } from "@/components/ink-text-input";
 import { ActionButton, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
@@ -672,13 +673,12 @@ export function ScheduleFormModal({
               icon="person.crop.circle.badge.questionmark"
               label={t("scheduleContactNoteLabel")}
             >
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={t("scheduleContactNoteLabel")}
                 onChangeText={(contactNote) =>
                   setValues((current) => ({ ...current, contactNote: contactNote || null }))
                 }
                 placeholder={t("scheduleContactNoteLabel")}
-                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
                 style={{
                   color: BACKDROP_INK.label,
                   flex: 1,
@@ -690,14 +690,13 @@ export function ScheduleFormModal({
             </IconField>
             <Separator inset={space.lg + FIELD_ICON_SLOT} />
             <IconField icon="note.text" label={t("scheduleNotesLabel")} top>
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
                 onChangeText={(notes) =>
                   setValues((current) => ({ ...current, notes: notes || null }))
                 }
                 placeholder={t("scheduleNotesLabel")}
-                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
                 style={{
                   color: BACKDROP_INK.label,
                   flex: 1,
@@ -717,7 +716,6 @@ export function ScheduleFormModal({
       {sheet === "audience" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.2"
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
         >
@@ -739,7 +737,6 @@ export function ScheduleFormModal({
       {sheet === "publishing" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="globe"
           title={t("schedulePublishingLabel")}
           onClose={() => setSheet(null)}
         >
@@ -806,7 +803,6 @@ export function ScheduleFormModal({
       {sheet === "attendance" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.crop.circle.badge.checkmark"
           title={t("scheduleAttendanceLabel")}
           onClose={() => setSheet(null)}
         >
@@ -870,7 +866,6 @@ export function ScheduleFormModal({
               onChangeText={setTitle}
               scrollEnabled={false}
               placeholder={t("scheduleTitleLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,
@@ -909,12 +904,11 @@ export function ScheduleFormModal({
 
         <Section>
           <IconField icon="location" label={t("scheduleLocationLabel")}>
-            <TextInput
+            <InkTextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}
               onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,

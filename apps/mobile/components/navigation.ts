@@ -1,7 +1,7 @@
 import type { Href, ImperativeRouter } from "expo-router";
 import { useNavigation } from "expo-router";
 import { createElement, useLayoutEffect, useMemo } from "react";
-import { Platform } from "react-native";
+import { Platform, useColorScheme } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useSideRegion } from "@/lib/side-region";
@@ -56,6 +56,8 @@ export function useTabStackScreenOptions() {
   const { left, right } = useSideInsets();
   const side = useSideRegion();
   const slotPadsSide = Platform.OS === "android";
+  const scheme = useColorScheme();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   return useMemo(
     () => ({
       ...nativeStackScreenOptions,
@@ -67,7 +69,7 @@ export function useTabStackScreenOptions() {
         paddingRight: slotPadsSide && side.edge === "right" ? 0 : right,
       },
     }),
-    [left, right, slotPadsSide, side.edge],
+    [left, right, scheme, slotPadsSide, side.edge],
   );
 }
 

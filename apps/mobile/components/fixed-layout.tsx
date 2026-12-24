@@ -1,12 +1,13 @@
 import type { ReactNode, Ref } from "react";
 import {
   type LayoutChangeEvent,
-  ScrollView,
+  type ScrollView,
   type StyleProp,
   useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
+import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 /**
@@ -35,18 +36,16 @@ export function FixedLayout({
     );
   }
   return (
-    <ScrollView
+    <KeyboardScrollView
       alwaysBounceVertical={false}
-      automaticallyAdjustKeyboardInsets
       contentContainerStyle={[{ flexGrow: 1 }, contentStyle]}
       contentInsetAdjustmentBehavior="never"
-      keyboardShouldPersistTaps="handled"
       onLayout={onLayout}
       ref={scrollRef}
       style={{ flex: 1 }}
       testID={testID}
     >
       {children}
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }

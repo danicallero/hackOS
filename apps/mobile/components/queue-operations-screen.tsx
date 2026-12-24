@@ -411,6 +411,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
   highlighted: boolean;
   onPress: (entryId: number, roomId: number) => void;
 }) {
+  useColorScheme();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const { entry, rooms, challengeTitle } = result;
@@ -607,6 +608,7 @@ const RoomCard = memo(function RoomCard({
   onNotify: (entryId: number) => void;
   onOpenTeam: (entryId: number, roomId: number) => void;
 }) {
+  useColorScheme();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const next = room.next[0] ?? null;

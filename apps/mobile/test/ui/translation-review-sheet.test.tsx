@@ -6,10 +6,7 @@ import { Pressable as MockPressable, View as MockView } from "react-native";
 const mockSuggest = jest.fn();
 const mockReviewed = jest.fn();
 jest.mock("@/components/titled-glass-sheet", () => ({
-  TitledGlassSheet: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
-}));
-jest.mock("@/components/schedule-form-parts", () => ({
-  OptionSheet: ({
+  TitledGlassSheet: ({
     children,
     confirm,
   }: {

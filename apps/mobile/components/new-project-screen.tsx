@@ -81,7 +81,6 @@ export function NewProjectModal({
           onChangeText={setName}
           onSubmitEditing={() => void create()}
           placeholder={t("projectName")}
-          placeholderTextColor={BACKDROP_INK.tertiaryLabel}
           returnKeyType="done"
           style={{
             color: BACKDROP_INK.label,

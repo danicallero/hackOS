@@ -1,8 +1,9 @@
-import { screen } from "@testing-library/react-native";
+import { act, renderHook, screen } from "@testing-library/react-native";
 import { StatusBar } from "expo-status-bar";
-import { Platform, StyleSheet, Text } from "react-native";
+import { Keyboard, Platform, StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { WashPage } from "@/components/wash-page";
+import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { space } from "@/theme";
 import { renderMobile, testMetrics } from "./render";
 
@@ -57,4 +58,30 @@ it.each([
   );
   expect(paddingTop).toBe(testMetrics.insets.top + bar + space.sm);
   jest.restoreAllMocks();
+});
+
+it("scrolls to its field once the page has made room for the keyboard, not before (H55)", async () => {
+  const listeners: Record<string, () => void> = {};
+  const listen = jest.spyOn(Keyboard, "addListener").mockImplementation((name, listener) => {
+    listeners[name] = listener as () => void;
+    return { remove: jest.fn() } as never;
+  });
+  const scrollToEnd = jest.fn();
+  const { result } = await renderHook(() => useEndAboveKeyboard({ current: { scrollToEnd } }));
+  result.current.onLayout();
+  await act(() => (listeners.keyboardWillShow ?? listeners.keyboardDidShow)?.());
+  expect(result.current.typing).toBe(true);
+  expect(scrollToEnd).not.toHaveBeenCalled();
+  result.current.onLayout();
+  expect(scrollToEnd).toHaveBeenCalledTimes(1);
+  listen.mockRestore();
+});
+
+it("listens to the layout of its scroll view (H55)", async () => {
+  await renderMobile(
+    <WashPage wash="destructive" title="Page" testID="page">
+      {null}
+    </WashPage>,
+  );
+  expect(screen.getByTestId("page").props.onLayout).toEqual(expect.any(Function));
 });

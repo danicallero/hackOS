@@ -5,6 +5,7 @@ import {
   ScrollView,
   Text,
   type TextStyle,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -378,6 +379,7 @@ const QueueRow = memo(function QueueRow({
   onRetry: (id: string) => void;
   onDiscard: (id: string) => void;
 }) {
+  useColorScheme();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { language, t } = useLocale();
   const failed = scan.status === "failed";
@@ -454,6 +456,7 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
   peopleIndex: PeopleLookup;
   activitiesById: Map<number, ScannerActivity>;
 }) {
+  useColorScheme();
   const { language, t } = useLocale();
   const rejected = entry.type === "rejected";
   const context = scan

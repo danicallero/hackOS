@@ -1,7 +1,7 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Text, type TextInput, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AuthAlert,
@@ -13,6 +13,7 @@ import {
 } from "@/components/auth-ui";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
+import type { InkTextInputRef } from "@/components/ink-text-input";
 import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VersionText } from "@/components/version-text";
@@ -48,8 +49,8 @@ export default function SignInScreen() {
   const { accessDenied } = useLocalSearchParams<{ accessDenied?: string }>();
   const { t } = useLocale();
   const { refetch } = useMeActions();
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const emailRef = useRef<InkTextInputRef>(null);
+  const passwordRef = useRef<InkTextInputRef>(null);
   // Password AutoFill fills the native fields without a JS event, so no `value` is passed: a
   // re-render must never write over them.
   const emailText = useRef(getSignInEmailDraft());

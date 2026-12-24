@@ -143,7 +143,8 @@ export function ScheduleDetailScreen({
   const [titleShown, setTitleShown] = useState(false);
   const nativePane = embedded && nativePaneProp;
   const [paneBarHeight, setPaneBarHeight] = useState(0);
-  const dark = useColorScheme() === "dark";
+  const scheme = useColorScheme();
+  const dark = scheme === "dark";
   const [adminItem, setAdminItem] = useState<AdminScheduleItem | null>(null);
   useEffect(() => {
     if (editSignal > 0) setEditing(true);
@@ -408,6 +409,7 @@ export function ScheduleDetailScreen({
   useEffect(() => {
     if (titleShown) setTitleEverShown(true);
   }, [titleShown]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneRootOptions = useMemo(
     () => ({
       // Until the large title first scrolls away the bar's title is blank, so none shows through it.
@@ -455,7 +457,17 @@ export function ScheduleDetailScreen({
           : []),
       ],
     }),
-    [barItems, bleedPadding, hasEditAction, item, shownTitle, t, titleEverShown, titleShown],
+    [
+      barItems,
+      bleedPadding,
+      hasEditAction,
+      item,
+      scheme,
+      shownTitle,
+      t,
+      titleEverShown,
+      titleShown,
+    ],
   );
   // With a system column the pane runs under it; its content stays clear of it.
 

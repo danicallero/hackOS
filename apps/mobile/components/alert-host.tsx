@@ -1,14 +1,15 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
 import {
   type AlertButton,
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
+import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
@@ -101,84 +102,85 @@ function AlertCard({ request }: { request: AlertRequest }) {
 
   return (
     <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={dismiss}>
-      <Animated.View
-        entering={FadeIn.duration(motion.duration.fast)}
-        exiting={FadeOut.duration(motion.duration.fast)}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.scrim,
-          flex: 1,
-          justifyContent: "center",
-          paddingVertical: space.xxxl,
-        }}
-      >
-        <TapSurface
-          accessible={false}
-          onPress={request.options?.cancelable ? dismiss : undefined}
-          style={{ ...absoluteFill }}
-        />
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Animated.View
-          accessibilityViewIsModal
-          entering={ZoomIn.duration(motion.duration.base)}
+          entering={FadeIn.duration(motion.duration.fast)}
+          exiting={FadeOut.duration(motion.duration.fast)}
           style={{
-            backgroundColor: colors.surface,
-            borderCurve: "continuous",
-            borderRadius: radius.container,
-            flexShrink: 1,
-            overflow: "hidden",
-            width: WIDTH,
+            alignItems: "center",
+            backgroundColor: colors.scrim,
+            flex: 1,
+            justifyContent: "center",
+            paddingVertical: space.xxxl,
           }}
         >
-          {/* #1906: only the text gives way, so the buttons stay in view at every text size. */}
-          <ScrollView
-            alwaysBounceVertical={false}
-            contentContainerStyle={{ gap: space.xxs, padding: space.lg }}
-            style={{ flexGrow: 0, flexShrink: 1 }}
-            testID="alert-text"
+          <TapSurface
+            accessible={false}
+            onPress={request.options?.cancelable ? dismiss : undefined}
+            style={{ ...absoluteFill }}
+          />
+          <Animated.View
+            accessibilityViewIsModal
+            entering={ZoomIn.duration(motion.duration.base)}
+            style={{
+              backgroundColor: colors.surface,
+              borderCurve: "continuous",
+              borderRadius: radius.container,
+              flexShrink: 1,
+              overflow: "hidden",
+              width: WIDTH,
+            }}
           >
-            <Text accessibilityRole="header" style={[type.headline, centered()]}>
-              {request.title}
-            </Text>
-            {request.message ? (
-              <Text style={[type.footnote, centered()]}>{request.message}</Text>
+            {/* #1906: only the text gives way, so the buttons stay in view at every text size. */}
+            <ScrollView
+              alwaysBounceVertical={false}
+              contentContainerStyle={{ gap: space.xxs, padding: space.lg }}
+              style={{ flexGrow: 0, flexShrink: 1 }}
+              testID="alert-text"
+            >
+              <Text accessibilityRole="header" style={[type.headline, centered()]}>
+                {request.title}
+              </Text>
+              {request.message ? (
+                <Text style={[type.footnote, centered()]}>{request.message}</Text>
+              ) : null}
+            </ScrollView>
+            {request.input ? (
+              <InkTextInput
+                autoFocus
+                maxLength={120}
+                onChangeText={setDraft}
+                placeholder={request.input.placeholder}
+                returnKeyType="done"
+                style={{
+                  ...type.body,
+                  backgroundColor: colors.background,
+                  borderColor: colors.separator,
+                  borderRadius: radius.control,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  color: colors.label,
+                  marginBottom: space.lg,
+                  marginHorizontal: space.lg,
+                  paddingHorizontal: space.md,
+                  paddingVertical: space.sm,
+                }}
+                value={draft}
+              />
             ) : null}
-          </ScrollView>
-          {request.input ? (
-            <TextInput
-              autoFocus
-              maxLength={120}
-              onChangeText={setDraft}
-              placeholder={request.input.placeholder}
-              placeholderTextColor={colors.tertiaryLabel}
-              returnKeyType="done"
-              style={{
-                ...type.body,
-                backgroundColor: colors.background,
-                borderColor: colors.separator,
-                borderRadius: radius.control,
-                borderWidth: StyleSheet.hairlineWidth,
-                color: colors.label,
-                marginBottom: space.lg,
-                marginHorizontal: space.lg,
-                paddingHorizontal: space.md,
-                paddingVertical: space.sm,
-              }}
-              value={draft}
-            />
-          ) : null}
-          <Divider />
-          <View style={{ flexDirection: horizontal ? "row" : "column" }}>
-            {buttons.map((button, index) => (
-              <Fragment key={button.text}>
-                {index > 0 ? <Divider vertical={horizontal} /> : null}
-                <View style={horizontal ? { flex: 1 } : undefined}>
-                  <AlertButtonView button={button} onPress={() => answer(button)} />
-                </View>
-              </Fragment>
-            ))}
-          </View>
+            <Divider />
+            <View style={{ flexDirection: horizontal ? "row" : "column" }}>
+              {buttons.map((button, index) => (
+                <Fragment key={button.text}>
+                  {index > 0 ? <Divider vertical={horizontal} /> : null}
+                  <View style={horizontal ? { flex: 1 } : undefined}>
+                    <AlertButtonView button={button} onPress={() => answer(button)} />
+                  </View>
+                </Fragment>
+              ))}
+            </View>
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { TextInput } from "react-native";
 import { activityTint, sheetTint } from "@/components/activity-hero";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { OptionSheet } from "@/components/schedule-form-parts";
 import { useLocale } from "@/lib/i18n";
 import { useImageTint } from "@/lib/image-tint";
@@ -71,7 +71,7 @@ export function DiaryNoteEditor({
     onClose();
   };
   return (
-    <OptionSheet tint={noteTint(color)} icon="note.text" title={t("diaryNote")} onClose={close}>
+    <OptionSheet tint={noteTint(color)} title={t("diaryNote")} onClose={close}>
       <NoteField value={note} onChange={change} />
     </OptionSheet>
   );
@@ -81,7 +81,7 @@ function NoteField({ value, onChange }: { value: string; onChange: (note: string
   const { t } = useLocale();
   const ink = useInk();
   return (
-    <TextInput
+    <InkTextInput
       accessibilityLabel={t("diaryNote")}
       testID="diary-note-field"
       multiline
@@ -89,8 +89,6 @@ function NoteField({ value, onChange }: { value: string; onChange: (note: string
       value={value}
       onChangeText={onChange}
       placeholder={t("diaryTourProfileNote")}
-      placeholderTextColor={ink.tertiaryLabel}
-      keyboardAppearance={ink.scheme}
       style={{
         color: ink.label,
         fontSize: type.body.fontSize,

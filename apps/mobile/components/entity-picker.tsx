@@ -2,9 +2,7 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LayoutAnimation, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal, SheetScrollView } from "@/components/app-sheet";
 import {
   AVATAR,
   EntityAvatar,
@@ -14,11 +12,12 @@ import {
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton, GroupTitle, Section, Separator } from "@/components/native-ui";
+import { GroupTitle, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchField } from "@/components/search-field";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
@@ -420,50 +419,12 @@ function EntityPickerRoute(props: PickerSheetProps) {
 }
 
 function EntityPickerModal(props: PickerSheetProps) {
-  const { t } = useLocale();
-  const insets = useSafeAreaInsets();
-  const ink = useInk();
   const [query, setQuery] = useState("");
   return (
-    <SheetModal
-      animationType="slide"
-      onRequestClose={props.onClose}
-      resizable
-      tint={ink.sheetTint}
-      visible
-    >
-      <View style={{ backgroundColor: ink.sheetTint ?? colors.background, flex: 1 }}>
-        <View style={{ height: 68, justifyContent: "center", paddingHorizontal: 76 }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{ ...type.headline, color: ink.label, textAlign: "center" }}
-          >
-            {props.title}
-          </Text>
-        </View>
-        <FloatingGlassButton
-          top={space.lg}
-          side="right"
-          icon="checkmark"
-          prominent
-          accessibilityLabel={t("close")}
-          onPress={props.onClose}
-        />
-        <SheetScrollView
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: space.xxl,
-            padding: space.lg,
-            paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
-          }}
-        >
-          <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
-          <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
-        </SheetScrollView>
-      </View>
-    </SheetModal>
+    <ModalSheet title={props.title} done onClose={props.onClose} resizable>
+      <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
+      <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+    </ModalSheet>
   );
 }
 

@@ -198,7 +198,7 @@ function scheduleItemMatchesQuery(item: ScheduleItem, query: string): boolean {
 }
 
 export default function ScheduleScreen() {
-  useColorScheme();
+  const scheme = useColorScheme();
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const [now, setNow] = useState(() => Date.now());
@@ -627,6 +627,7 @@ export default function ScheduleScreen() {
     }),
     [scheduleFilter, t],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneBarItems = useMemo<PaneBarItem[]>(
     () =>
       withBarGaps([
@@ -657,7 +658,7 @@ export default function ScheduleScreen() {
             ]
           : []),
       ]),
-    [bellIcon, bellLabel, canManage, openAlerts, t, unreadCount],
+    [bellIcon, bellLabel, canManage, openAlerts, scheme, t, unreadCount],
   );
   const emptyDetailOptions = useMemo(
     () => ({

@@ -5,12 +5,12 @@ import {
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
-import { type ColorValue, StyleSheet, Text, TextInput, type TextStyle, View } from "react-native";
+import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Section } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { OptionSheet } from "@/components/schedule-form-parts";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -152,10 +152,9 @@ function TargetRow({
           <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
         ) : null}
       </View>
-      <TextInput
+      <InkTextInput
         accessibilityLabel={name}
         editable={!disabled}
-        keyboardAppearance={ink.scheme}
         multiline
         onChangeText={onWrite}
         scrollEnabled={false}
@@ -357,22 +356,14 @@ export function TranslationReviewSheet({
     </>
   );
 
-  if (tint) {
-    return (
-      <OptionSheet
-        tint={tint}
-        icon="sparkles"
-        fullHeight
-        title={t("translationsTitle")}
-        onClose={onClose}
-        confirm={confirm}
-      >
-        {content}
-      </OptionSheet>
-    );
-  }
   return (
-    <TitledGlassSheet fullHeight title={t("translationsTitle")} onClose={onClose} confirm={confirm}>
+    <TitledGlassSheet
+      tint={tint}
+      fullHeight
+      title={t("translationsTitle")}
+      onClose={onClose}
+      confirm={confirm}
+    >
       {content}
     </TitledGlassSheet>
   );

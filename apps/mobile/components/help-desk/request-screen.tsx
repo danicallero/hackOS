@@ -48,7 +48,6 @@ export function HelpRequestScreen() {
   const path = `/api/helpdesk/requests/${encodeURIComponent(id)}`;
   const result = useHelpResource<HelpRequest & { requesterProfile?: DirectoryEntry | null }>(path);
   const request = result.data;
-  // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
   const [busy, setBusy] = useState<Action | null>(null);
 
   // A ref, not just state: two taps in one frame both see the old `busy` (H66 retries).
