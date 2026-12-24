@@ -1,14 +1,6 @@
 import { StyleSheet, Text } from "react-native";
 
-jest.mock("react-native-reanimated", () => {
-  const Native = jest.requireActual("react-native");
-  return {
-    __esModule: true,
-    default: { View: Native.View, createAnimatedComponent: (component: unknown) => component },
-    createAnimatedComponent: (component: unknown) => component,
-    useAnimatedStyle: (factory: () => unknown) => factory(),
-  };
-});
+jest.mock("react-native-reanimated", () => require("./reanimated-mock").reanimatedMock());
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   __esModule: true,
   default: ({
