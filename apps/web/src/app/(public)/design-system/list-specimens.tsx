@@ -113,7 +113,7 @@ export function IndexSpecimen() {
         <DataTable
           label={t("designSystemSamplePeople")}
           columns={columns}
-          empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+          empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
           data={rows}
           getRowId={(person) => person.id}
           getRowHref={(person) => designSystemHref("record", `&person=${person.id}`)}

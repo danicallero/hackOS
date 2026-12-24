@@ -188,7 +188,7 @@ function StatusTable({ glued = false }: { glued?: boolean }) {
       data={SAMPLE_PEOPLE.slice(0, 3)}
       getRowId={(person) => person.id}
       className="w-full"
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
     />
   );
 }
@@ -537,7 +537,7 @@ function EmptyVariants() {
       <MatrixRow label="description">
         <EmptyState
           inline
-          art="shield"
+          art="locked"
           title={t("declinedThisPlaceTitle")}
           description={t("declinedThisPlaceDesc")}
         />

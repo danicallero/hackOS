@@ -5,6 +5,8 @@
  * mascot and are NOT covered by the AGPL (BRANDING.md): apps reach them only
  * through their `brand-artwork.ts`.
  */
+import type { QueueStep } from "./queue-ladder";
+
 const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z" transform="translate(3 3)" fill="var(--muted)" stroke="none"/>
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
 const LEFT_EYE = `<ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/>`;
@@ -252,7 +254,7 @@ ${SPARK}</g>
 const BUILD = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
-<g transform="translate(1.500 -4.500) rotate(14 57 6)">${solid("M41 5C41-15 73-15 73 5z")}<path d="M52-9.500v7M62-9.500v7" stroke-width="2.200"/>${solid("M37 2.500h40q2.500 0 2.500 2.500t-2.500 2.500H37q-2.500 0-2.500-2.500t2.500-2.500z")}</g>
+<g transform="translate(1.500 -4.500) rotate(14 57 6)">${solid("M41 5C41-12.500 73-12.500 73 5z")}<path d="M52-7.500v5.500M62-7.500v5.500" stroke-width="2.200"/>${solid("M37 2.500h40q2.500 0 2.500 2.500t-2.500 2.500H37q-2.500 0-2.500-2.500t2.500-2.500z")}</g>
 <g transform="rotate(12 94 34)">${solid("M91 16h6v36h-6z")}${solid("M82 4h19c6 0 9 3 11 8-4-1-7 0-9 4H82q-2 0-2-2V6q0-2 2-2z")}</g>
 ${HELD_WING}<path d="M30 14l-6-2M31 23l-7 1"/>`;
 
@@ -283,21 +285,67 @@ ${solid("M46.500 27.500Q54 33 62 28L66 45Q54 54 43 44z")}<path d="M50 37.500l8 1
 <g transform="rotate(12 95 30)">${solid("M92.500 17h5v36h-5z")}${solid("M85-6h3.500V7h4.500V-6h4V7h4.500V-6H105V9q0 9-10 9T85 9z")}</g>
 ${HELD_WING}${SPARK}`;
 
+/** Kept for the web; the app's onboarding goes without her. */
+const HELLO = `${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+<g transform="translate(59 57) rotate(-17) scale(1.260) translate(-59 -58)" stroke-width="2.220">${HELD_WING}</g>
+<path d="M103 13q6 6 5 15M111 7q9 10 7 24" stroke-width="2.400"/>${SPARK}`;
+
+/** Phone out, reading a badge. */
+const SCAN = `<g transform="translate(-8 0)">${BODY}
+<g class="eyes">${OPEN_EYES}</g>${BEAK}
+${FEET}
+<g transform="rotate(12 95 27)">${solid("M85 5h20q4 0 4 4v36q0 4-4 4H85q-4 0-4-4V9q0-4 4-4z")}<path d="M92 10h6" stroke-width="2.200"/><path d="M87.500 17h5v5h-5zM97.500 17h5v5h-5zM97.500 27h5v5h-5z" stroke-width="2"/></g>
+${HELD_WING}<path d="M118 16q5 9 1 19M124 10q9 15 2 31" stroke-width="2.400"/>${SPARK}</g>`;
+
+/** Hat and dark glasses, for what the others don't see. */
+const INCOGNITO = `<g transform="translate(4 7) scale(.92)" stroke-width="3.050">${BODY}
+<g transform="translate(-.5 2.500)">${BEAK}</g>
+${WING}
+${FEET}
+<g transform="rotate(16 55 9)"><path d="M38 5h34" stroke-width="2.600"/><path d="M40.500 5h11.500q.5 7.500-5.700 7.500T40.500 5zM59 5h11.500q.5 7.500-5.700 7.500T59 5z" fill="currentColor" stroke-width="1.600"/><path d="M44 7l2.500 2.500M62.500 7l2.500 2.500" stroke="var(--background)" stroke-width="1.600"/></g>
+<g transform="translate(1.500 -6) rotate(14 57 6)">${solid("M43 3L45.500-11q1-5 6-3.500 5.500 2.500 11 0 5-1.500 6 3.500L71 3z")}<path d="M43.500-1.500h27" stroke-width="4.500"/>${solid("M34 3h46q2.500 0 2.500 2.500T80 8H34q-2.500 0-2.500-2.500T34 3z")}</g></g>`;
+
+/** Plug out, for what could not load. */
+const UNPLUGGED = `${BODY}
+<g class="eyes">${OPEN_EYES}</g>${BEAK}
+${FEET}
+<path d="M99 36c5 9 17 6 15 17s-13 9-11 19 8 13 19 12"/>
+<g transform="rotate(-14 97 22)">${solid("M88 14h18v11q0 9-9 9t-9-9z")}<path d="M93 14V4M101 14V4" stroke-width="3.200"/></g>
+${HELD_WING}${SPARK}`;
+
+/** One set for the web and the app: a situation is drawn the same in both. */
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
+  unplugged: [UNPLUGGED],
+  locked: [LOCKED],
   search: [SEARCH, SEARCH_BINO],
   inbox: [INBOX],
   list: [LIST],
   folder: [FOLDER],
   clock: [CLOCK],
+  schedule: [CALENDAR],
   envelope: [ENVELOPE],
-  diploma: [DIPLOMA],
   megaphone: [MEGAPHONE],
+  contacts: [CONTACTS],
+  help: [HELP],
+  stand: [STAND],
+  meals: [MEALS],
+  scan: [SCAN],
+  build: [BUILD],
+  favourite: [FAVOURITE],
+  incognito: [INCOGNITO],
+  chart: [QUEUE_PRESENTING],
+  diploma: [DIPLOMA],
   trophy: [TROPHY],
+  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
+  hello: [HELLO],
   party: [PARTY],
-  sad: [SAD],
   gift: [GIFT],
+  sad: [SAD],
   goodbye: [GOODBYE],
+  done: [QUEUE_DONE],
   ship: [SHIP],
   blocks: [BLOCKS],
   queue: [QUEUE],
@@ -307,19 +355,6 @@ export const EMILIA_ART = {
   queueEnterNow: [QUEUE_ENTER],
   queuePresenting: [QUEUE_PRESENTING],
   queueDone: [QUEUE_DONE],
-  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
-};
-
-/** Kinds only the app draws with her; the web keeps generic icons for these. */
-export const EMILIA_APP_ART = {
-  schedule: [CALENDAR],
-  help: [HELP],
-  contacts: [CONTACTS],
-  build: [BUILD],
-  locked: [LOCKED],
-  favourite: [FAVOURITE],
-  stand: [STAND],
-  meals: [MEALS],
 };
 
 /** The mascot in parts, so it can walk, look and blink. Soles rest on the box's bottom edge. */
@@ -368,7 +403,16 @@ export const EMILIA_FRIENDS = {
 export const LOST_MAP_VARIANT = 1;
 
 export type MascotArtKind = keyof typeof EMILIA_ART;
-export type AppMascotArtKind = MascotArtKind | keyof typeof EMILIA_APP_ART;
+
+/** H38: what a team's turn looks like at each step. */
+export const QUEUE_ART: Record<QueueStep, MascotArtKind> = {
+  waiting: "queueWaiting",
+  getReady: "queueGetReady",
+  goToDoor: "queueGoToDoor",
+  enterNow: "queueEnterNow",
+  presenting: "queuePresenting",
+  done: "queueDone",
+};
 
 /** What a deployment without its own mascot draws for a missing page or record. */
 export const GENERIC_LOST_ART = `<circle cx="60" cy="48" r="30" fill="var(--muted)" stroke="none"/>

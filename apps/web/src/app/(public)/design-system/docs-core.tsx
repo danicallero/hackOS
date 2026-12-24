@@ -92,7 +92,7 @@ function usePeopleTable({ phone = false } = {}) {
     columns,
     getRowId: (person: SamplePerson) => person.id,
     rowName: (person: SamplePerson) => person.name,
-    empty: { title: t("designSystemSampleEmpty"), art: "people" as const },
+    empty: { title: t("designSystemSampleEmpty"), art: "contacts" as const },
     renderMobileRow: narrow
       ? (person: SamplePerson) => (
           <PageRow
@@ -179,7 +179,7 @@ function EditableTableDemo() {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowActions={(person) => [
         {
           id: "remove",
@@ -289,7 +289,7 @@ function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
       data={rows}
       getRowId={(person) => person.id}
       rowName={(person) => person.name}
-      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      empty={{ title: t("designSystemSampleEmpty"), art: "contacts" }}
       rowControl={
         exposed
           ? {
@@ -1126,12 +1126,14 @@ function LiveConsoleDemo() {
       </LiveBar>
       <Lane className="pt-6">
         <LaneSection headingLevel={4} title={t("designSystemSampleAtDoor")} count={door.length}>
-          {door.length === 0 && <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />}
+          {door.length === 0 && (
+            <EmptyState art="queueGoToDoor" title={t("designSystemSampleDoorEmpty")} />
+          )}
           {rows(door, t("designSystemSampleFinish"), finish)}
         </LaneSection>
         <LaneSection headingLevel={4} title={t("judgingQueue")} count={queue.length}>
           {queue.length === 0 && (
-            <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
+            <EmptyState art="contacts" title={t("designSystemSampleQueueEmpty")} />
           )}
           {rows(queue, t("call"), move)}
         </LaneSection>
@@ -1739,7 +1741,7 @@ function InlineConfirmDemo({ variant }: { variant?: "bar" }) {
   if (rows.length === 0)
     return (
       <EmptyState
-        art="people"
+        art="contacts"
         title={t("designSystemSampleEmpty")}
         action={
           <Button variant="outline" onClick={() => setRows(SAMPLE_PEOPLE.slice(0, 2))}>

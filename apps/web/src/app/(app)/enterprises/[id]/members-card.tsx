@@ -171,7 +171,7 @@ export function MembersCard({
       <SectionRecords
         query={{ data, error, refetch }}
         failure={t("couldNotLoadMembers")}
-        empty={<EmptyState art="people" inline title={t("noMembersAdded")} />}
+        empty={<EmptyState art="contacts" inline title={t("noMembersAdded")} />}
       >
         {(people) => (
           <RowList>

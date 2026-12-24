@@ -1,5 +1,6 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   compareQueueEntries,
   QUEUE_CARD_STEPS,
@@ -11,6 +12,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { EmptyArt } from "@/components/empty-art";
 import { EmptyState } from "@/components/native-ui";
 import { RowList } from "@/components/page-section";
 import { QueueRow, QueueRowsSkeleton } from "@/components/queue-row";
@@ -187,6 +189,11 @@ export default function QueueScreen({
             title={t("queueEmptyTitle")}
             description={t("queueEmpty")}
           />
+        ) : null}
+        {items[0] ? (
+          <View style={{ alignItems: "center" }}>
+            <EmptyArt kind={QUEUE_ART[items[0].step]} />
+          </View>
         ) : null}
         {cards.length > 0 ? (
           <View style={{ gap: space.md }}>

@@ -207,6 +207,13 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(new Set(widths).size).toBe(1);
   });
 
+  it("is headed by the drawing of the most urgent turn only (H55)", async () => {
+    mockData = [entry(1, "waiting"), entry(2, "called"), entry(3, "completed")];
+    await renderMobile(<QueueScreen contentTopInset={0} />);
+    const drawings = screen.getAllByTestId(/^empty-art-/, { includeHiddenElements: true });
+    expect(drawings.map((drawing) => drawing.props.testID)).toEqual(["empty-art-queueGoToDoor"]);
+  });
+
   it("tells a team being presented where it is", async () => {
     mockData = [entry(1, "presenting", { room: room(1, "2.4") })];
     await renderMobile(<QueueScreen contentTopInset={0} />);

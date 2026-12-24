@@ -218,7 +218,7 @@ function FaqItemBuilder({
   );
 
   if (items.length === 0)
-    return <EmptyState art="document" title={t("noFaqItemsTitle")} action={add} />;
+    return <EmptyState art="list" title={t("noFaqItemsTitle")} action={add} />;
 
   return (
     <div className="divide-y">

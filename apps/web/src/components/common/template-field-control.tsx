@@ -388,7 +388,7 @@ export function TemplateFieldControl({
           ) : value ? (
             <FileLink value={downloadUrl ?? String(value)} />
           ) : (
-            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
+            <EmptyState art="list" inline title={t("noFileUploadedPeriod")} />
           )}
           {field.shareable_with_sponsors &&
             (applicationId != null ? (

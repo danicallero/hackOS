@@ -127,7 +127,7 @@ export function VersionHistoryPanel({
           <SkeletonRows rows={3} meta trailing />
         </SkeletonRegion>
       ) : !entries?.length ? (
-        <EmptyState art="history" title={t("noVersionsYetTitle")} />
+        <EmptyState art="clock" title={t("noVersionsYetTitle")} />
       ) : (
         <ol className="divide-border divide-y">
           {entries.map((entry) => (
