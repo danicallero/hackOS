@@ -48,14 +48,19 @@ jest.mock("expo-router/stack", () => {
 jest.mock("@/components/app-refresh-control", () => ({ usePullRefresh: () => undefined }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => mockGlass }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
-jest.mock("@/components/native-ui", () => ({
-  LegacyGlassIconButton: ({ icon, accessibilityLabel, onPress }: MockItem) => (
-    <MockPressable accessibilityLabel={accessibilityLabel} onPress={onPress} testID={icon} />
-  ),
-  Section: () => null,
-  StatusPill: () => null,
-}));
+jest.mock("@/components/native-ui", () => ({ Section: () => null, StatusPill: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
+jest.mock("@/components/glass-icon-button", () => ({
+  GlassIconButton: ({
+    icon,
+    accessibilityLabel,
+    onPress,
+  }: {
+    icon: string;
+    accessibilityLabel: string;
+    onPress: () => void;
+  }) => <MockPressable accessibilityLabel={accessibilityLabel} onPress={onPress} testID={icon} />,
+}));
 jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));

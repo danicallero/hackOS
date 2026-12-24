@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Text, useWindowDimensions, View } from "react-native";
-import { AuthAlert, AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { AuthAlert, AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
@@ -180,27 +181,7 @@ export function PendingRemovalScreen({
           </View>
         ) : null}
         {error ? <AuthAlert message={error} /> : null}
-        {signOutFailed ? (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityLabel={t("backToSignIn")}
-            accessibilityRole="link"
-            onPress={returnToSignIn}
-            style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-          >
-            <Text
-              selectable
-              style={{
-                color: colors.interactiveText,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {t("backToSignIn")}
-            </Text>
-          </PressableFeedback>
-        ) : null}
+        {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
         {refreshCause ? (
           <AuthAlert
             testID="account-removal-refresh-error"
@@ -208,7 +189,8 @@ export function PendingRemovalScreen({
           />
         ) : null}
         {refreshCause && isTransientError(refreshCause) ? (
-          <AuthButton
+          <ActionButton
+            variant={processing ? "filled" : "quiet"}
             label={t("retry")}
             onPress={() => void refresh()}
             busy={refreshing}
@@ -216,31 +198,20 @@ export function PendingRemovalScreen({
           />
         ) : null}
         {!processing ? (
-          <AuthButton
+          <ActionButton
+            variant="filled"
             label={t("accountRemovalCancel")}
             onPress={confirmCancel}
             disabled={!canCancel}
             busy={cancelling}
           />
         ) : null}
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityState={{ busy: signingOut, disabled: signingOut }}
+        <AuthLink
+          role="button"
+          label={t("signOut")}
           disabled={signingOut}
           onPress={() => void endSession()}
-          style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-        >
-          <Text
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("signOut")}
-          </Text>
-        </PressableFeedback>
+        />
         <PressableFeedback
           feedback="opacity"
           accessibilityRole="link"

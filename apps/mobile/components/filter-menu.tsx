@@ -1,9 +1,10 @@
 import { View } from "react-native";
-import { GlassView, type GlassViewProps } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import type { GlassViewProps } from "@/components/glass-view";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { MIN_TARGET, radius } from "@/theme/tokens";
+import { MIN_TARGET } from "@/theme/tokens";
 
 export interface FilterMenuProps {
   items: Array<{
@@ -51,21 +52,11 @@ export function FilterMenu({
           accessible={false}
           name="line.3.horizontal.decrease"
           size={19}
+          weight="semibold"
           tintColor={active ? colors.accent : colorScheme === "dark" ? "white" : colors.label}
         />
       </AndroidFilterMenu>
     </View>
   );
-  return embedded ? (
-    content
-  ) : (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: radius.full }}
-    >
-      {content}
-    </GlassView>
-  );
+  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
 }

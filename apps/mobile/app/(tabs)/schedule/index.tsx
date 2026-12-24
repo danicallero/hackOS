@@ -15,7 +15,6 @@ import {
 } from "react";
 import {
   type GestureResponderEvent,
-  Pressable,
   type SectionList,
   StyleSheet,
   Text,
@@ -32,7 +31,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { DrawnHeaderActions, HeaderActions, headerTitle } from "@/components/header-actions";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
 import { EmptyState, LegacyScreenHeader, StatusPill } from "@/components/native-ui";
@@ -722,29 +722,18 @@ export default function ScheduleScreen() {
         />
       ) : null}
       {canManage && !glassAvailable ? (
-        <GlassView
-          colorScheme="auto"
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="plus"
+          accessibilityLabel={t("scheduleAdd")}
+          size={FAB_SIZE}
+          onPress={() => setFormTarget("create")}
           style={{
-            borderRadius: radius.full,
             bottom: tabBarBottomInset + FAB_BOTTOM_OFFSET,
-            height: FAB_SIZE,
             position: "absolute",
             right: FAB_MARGIN,
-            width: FAB_SIZE,
             zIndex: zIndex.control,
           }}
-        >
-          <Pressable
-            accessibilityLabel={t("scheduleAdd")}
-            accessibilityRole="button"
-            onPress={() => setFormTarget("create")}
-            style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
-          >
-            <SymbolView name="plus" tintColor={colors.label} size={20} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       <ScheduleSelectionContext.Provider value={twoPane ? selectionValue : null}>
         {/* The visible route bar insets the nested stacks: cancel it so both panes keep one top line. */}

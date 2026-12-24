@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { Text, View } from "react-native";
 import { washSurface } from "@/components/activity-hero";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, colors, radius, space, type } from "@/theme";
@@ -18,7 +19,19 @@ export interface ActivityAction {
 /** H45: a lone action is a wide button, not an orphan tile. */
 export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
   if (actions.length === 0) return null;
-  const alone = actions.length === 1;
+  const [only] = actions;
+  if (only && actions.length === 1) {
+    return (
+      <ActionButton
+        variant={only.primary ? "filled" : "quiet"}
+        icon={only.icon}
+        label={only.label}
+        accessibilityLabel={only.accessibilityLabel}
+        accessibilityState={{ selected: only.selected }}
+        onPress={only.onPress}
+      />
+    );
+  }
   return (
     <View style={{ flexDirection: "row", gap: space.sm }}>
       {actions.map((action) => {
@@ -37,11 +50,11 @@ export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
                   ? colors.primaryAction
                   : (washSurface ?? colors.surface),
                 borderCurve: "continuous",
-                borderRadius: alone ? radius.full : radius.container,
-                flexDirection: alone ? "row" : "column",
-                gap: alone ? space.sm : space.xs,
+                borderRadius: radius.container,
+                flexDirection: "column",
+                gap: space.xs,
                 justifyContent: "center",
-                minHeight: alone ? 50 : 68,
+                minHeight: 68,
                 paddingHorizontal: space.sm,
               }}
             >
@@ -51,7 +64,7 @@ export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
                 maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
                 minimumFontScale={0.75}
                 numberOfLines={1}
-                style={[alone ? type.headline : type.footnote, { color, fontWeight: "600" }]}
+                style={[type.footnote, { color, fontWeight: "600" }]}
               >
                 {action.label}
               </Text>

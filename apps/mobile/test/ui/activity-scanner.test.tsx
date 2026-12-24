@@ -45,13 +45,13 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
   AdaptiveBackButton: ({ onPress }: { onPress: () => void }) =>
     require("react").createElement(require("react-native").Pressable, {
       accessibilityLabel: "back",
       accessibilityRole: "button",
       onPress,
     }),
-  AdaptiveToolbarButton: () => null,
 }));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: (props: unknown) => mockCamera(props) }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));

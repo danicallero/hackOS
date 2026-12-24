@@ -1,18 +1,12 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ScrollView, Text, useColorScheme, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ListScreenHeader } from "@/components/list-screen-header";
 import { AndroidStatusBarScrim, EmptyState, Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import {
@@ -23,7 +17,6 @@ import {
 } from "@/components/stand-tag-link";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -126,20 +119,19 @@ export function StandsScreen() {
         <StandLinkResult
           outcome={outcome}
           action={
-            <Pressable
+            <PressableFeedback
               accessibilityRole="button"
               accessibilityLabel={t("standsLinkNfcFor", { name: outcome.stand.name })}
               disabled={!nfcSupported || active !== null}
               onPress={() => void link(outcome.stand)}
-              style={({ pressed }) => ({
+              style={{
                 alignItems: "center",
                 alignSelf: "flex-start",
                 flexDirection: "row",
                 gap: 6,
                 marginLeft: 30,
                 minHeight: 36,
-                opacity: pressed ? 0.7 : 1,
-              })}
+              }}
             >
               <Text
                 style={{
@@ -150,7 +142,7 @@ export function StandsScreen() {
               >
                 {t("standsLinkAnother")}
               </Text>
-            </Pressable>
+            </PressableFeedback>
           }
         />
       ) : null}
@@ -231,12 +223,13 @@ function StandRow({
     <View
       style={{
         alignItems: "center",
-        backgroundColor: pressed ? colors.elevatedSurface : "transparent",
+        backgroundColor: pressed ? colors.hover : "transparent",
         flexDirection: "row",
         minHeight: 64,
       }}
     >
-      <Pressable
+      <PressableFeedback
+        feedback="none"
         {...press}
         accessibilityRole="button"
         accessibilityLabel={stand.name}
@@ -268,23 +261,20 @@ function StandRow({
             {stand.scannable ? null : `, ${t("standsNotScannable")}`}
           </Text>
         </View>
-      </Pressable>
-      <Pressable
+      </PressableFeedback>
+      <PressableFeedback
+        haptic="light"
         accessibilityRole="button"
         accessibilityLabel={t("standsLinkNfcFor", { name: stand.name })}
         accessibilityState={{ disabled: disabled || busy, busy }}
         disabled={disabled || busy}
-        onPress={() => {
-          void haptic("light");
-          onLink();
-        }}
-        style={({ pressed }) => ({
+        onPress={onLink}
+        style={{
           alignItems: "center",
           height: 44,
           justifyContent: "center",
-          opacity: disabled && !busy ? 0.35 : pressed ? 0.6 : 1,
           width: 44,
-        })}
+        }}
       >
         <View
           style={{
@@ -308,8 +298,9 @@ function StandRow({
             />
           )}
         </View>
-      </Pressable>
-      <Pressable
+      </PressableFeedback>
+      <PressableFeedback
+        feedback="none"
         {...press}
         accessible={false}
         importantForAccessibility="no"
@@ -328,7 +319,7 @@ function StandRow({
           weight="semibold"
           tintColor={colors.tertiaryLabel}
         />
-      </Pressable>
+      </PressableFeedback>
     </View>
   );
 }

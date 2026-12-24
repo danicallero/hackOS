@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable, type SwitchProps } from "react-native";
+import type { SwitchProps } from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -8,8 +8,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { haptic } from "@/lib/haptics";
-import { colors, motion, pressed } from "@/theme";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { colors, motion } from "@/theme";
 
 const WIDTH = 51;
 const HEIGHT = 31;
@@ -47,18 +47,17 @@ export function IosSwitch({
   }));
 
   return (
-    <Pressable
+    <PressableFeedback
+      feedback="none"
+      haptic="selection"
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       hitSlop={6}
-      onPress={() => {
-        void haptic("selection");
-        onValueChange?.(!value);
-      }}
-      style={[{ opacity: disabled ? pressed.disabledOpacity : 1 }, style]}
+      onPress={() => onValueChange?.(!value)}
+      style={style}
       testID={testID}
     >
       <Animated.View
@@ -81,6 +80,6 @@ export function IosSwitch({
           ]}
         />
       </Animated.View>
-    </Pressable>
+    </PressableFeedback>
   );
 }

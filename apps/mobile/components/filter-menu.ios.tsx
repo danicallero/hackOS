@@ -2,10 +2,10 @@ import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@e
 import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
-import { GlassView } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { MIN_TARGET, radius } from "@/theme/tokens";
+import { MIN_TARGET } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
@@ -118,6 +118,7 @@ export function FilterMenu({
                   accessible={false}
                   name="line.3.horizontal.decrease"
                   size={19}
+                  weight="semibold"
                   tintColor={
                     active ? colors.accent : colorScheme === "dark" ? "white" : colors.label
                   }
@@ -131,16 +132,5 @@ export function FilterMenu({
       </Host>
     </View>
   );
-  return embedded ? (
-    content
-  ) : (
-    <GlassView
-      colorScheme={colorScheme}
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: radius.full }}
-    >
-      {content}
-    </GlassView>
-  );
+  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
 }

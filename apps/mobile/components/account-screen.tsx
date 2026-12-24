@@ -12,7 +12,6 @@ import {
   type LayoutChangeEvent,
   Linking,
   Platform,
-  Pressable,
   Text,
   useColorScheme,
   useWindowDimensions,
@@ -29,8 +28,10 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
+import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassCircle } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
   InfoRow,
@@ -39,7 +40,7 @@ import {
   Section,
   Separator,
 } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -75,7 +76,7 @@ import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountAvatarDrop,
 } from "@/lib/wallet-reveal";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -282,23 +283,20 @@ export default function AccountScreen() {
             image={me.image}
             size={44}
             trigger={
-              <GlassView
+              <GlassCircle
                 colorScheme="dark"
-                glassEffectStyle="regular"
-                isInteractive
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel={t("profilePhotoChange")}
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  height: 44,
-                  justifyContent: "center",
-                  width: 44,
-                }}
               >
-                <SymbolView accessible={false} name="pencil" size={18} tintColor={colors.onStage} />
-              </GlassView>
+                <SymbolView
+                  accessible={false}
+                  name="pencil"
+                  size={19}
+                  tintColor={colors.onStage}
+                  weight="semibold"
+                />
+              </GlassCircle>
             }
           />
         }
@@ -509,27 +507,7 @@ export default function AccountScreen() {
             />
           </Section>
 
-          {signOutFailed ? (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityLabel={t("backToSignIn")}
-              accessibilityRole="link"
-              onPress={returnToSignIn}
-              style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-            >
-              <Text
-                selectable
-                style={{
-                  color: colors.interactiveText,
-                  fontSize: type.subhead.fontSize,
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                {t("backToSignIn")}
-              </Text>
-            </PressableFeedback>
-          ) : null}
+          {signOutFailed ? <AuthLink label={t("backToSignIn")} onPress={returnToSignIn} /> : null}
           <Section title={t("sessionTitle")} footer={t("sessionActive", { email: me.email })}>
             <ActionButton
               label={t("signOut")}
@@ -539,13 +517,13 @@ export default function AccountScreen() {
               onPress={confirmSignOut}
             />
           </Section>
-          <Pressable
+          <TapSurface
             accessibilityLabel={appVersionLabel}
             onPress={revealDeveloperMode}
             style={{ alignSelf: "center", padding: 8 }}
           >
             <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
-          </Pressable>
+          </TapSurface>
         </View>
       </ProfilePage>
       <AccountWalletButton wallet={wallet} />
@@ -825,9 +803,9 @@ function MenuRow({
   // the whole row stays tappable.
   return (
     <View>
-      <Pressable {...accessibility} onPress={() => menuRef.current?.show()}>
+      <PressableFeedback feedback="row" {...accessibility} onPress={() => menuRef.current?.show()}>
         {row}
-      </Pressable>
+      </PressableFeedback>
       <MenuView
         ref={menuRef}
         actions={actions}

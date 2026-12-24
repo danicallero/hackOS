@@ -3,8 +3,8 @@ import Stack from "expo-router/stack";
 import { type ReactElement, type RefObject, useLayoutEffect } from "react";
 import { type ColorValue, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { LegacyGlassIconButton } from "@/components/native-ui";
 import type { SymbolViewProps } from "@/components/symbol";
 import { screenTitleElement } from "@/lib/screen-header-options";
 import { space } from "@/theme";
@@ -112,7 +112,7 @@ function DrawnMenu({ action }: { action: HeaderMenu }) {
   return (
     <>
       <View ref={trigger} collapsable={false}>
-        <LegacyGlassIconButton
+        <GlassIconButton
           accessibilityLabel={action.label}
           accessibilityState={{ expanded: visible }}
           disabled={action.disabled}
@@ -145,7 +145,7 @@ export function DrawnHeaderActions({ actions }: { actions: HeaderAction[] }) {
         if ("menu" in action) return <DrawnMenu key={action.label} action={action} />;
         return (
           <View key={action.label} ref={action.anchor} collapsable={false}>
-            <LegacyGlassIconButton
+            <GlassIconButton
               accessibilityLabel={action.label}
               accessibilityState={{ selected: action.selected }}
               disabled={action.disabled}
