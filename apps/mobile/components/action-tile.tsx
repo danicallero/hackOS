@@ -44,12 +44,14 @@ export function ActionTile({
   onPress,
 }: ActionTileProps) {
   const ink = useInk();
-  const wraps = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  // Only side by side do tiles share a height; stacked, it would leave them none.
+  const fill = stacked ? undefined : { flex: 1 };
   const card = ink.scheme ? ink.card : (washSurface ?? ink.card);
   const plain = destructive ? ink.destructive : ink.label;
   const foreground = primary ? colors.primaryActionText : plain;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={fill}>
       <PressableFeedback
         feedback="scale"
         haptic="light"
@@ -59,21 +61,22 @@ export function ActionTile({
         disabled={disabled || busy}
         focusRadius={radius.container}
         onPress={onPress}
-        style={{ flex: 1 }}
+        style={fill}
       >
         <View
           testID="tile-surface"
           style={{
+            ...fill,
             alignItems: "center",
             backgroundColor: primary ? colors.primaryAction : card,
             borderCurve: "continuous",
             borderRadius: radius.container,
-            flex: 1,
-            gap: space.xs,
+            flexDirection: stacked ? "row" : "column",
+            gap: stacked ? space.md : space.xs,
             justifyContent: "center",
             minHeight: TILE_HEIGHT,
             opacity: dimmed ? pressed.disabledOpacity : 1,
-            paddingHorizontal: space.sm,
+            paddingHorizontal: stacked ? space.lg : space.sm,
             paddingVertical: space.md,
           }}
         >
@@ -85,8 +88,14 @@ export function ActionTile({
             ))
           )}
           <Text
-            numberOfLines={wraps ? undefined : 1}
-            style={{ ...type.footnote, color: foreground, fontWeight: "600", textAlign: "center" }}
+            numberOfLines={stacked ? undefined : 1}
+            style={{
+              ...type.footnote,
+              color: foreground,
+              flexShrink: 1,
+              fontWeight: "600",
+              textAlign: "center",
+            }}
           >
             {label}
           </Text>
@@ -99,6 +108,10 @@ export function ActionTile({
   );
 }
 
+/** One under another at accessibility text sizes, where a third of the width breaks a word. */
 export function ActionTiles({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
+  const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  return (
+    <View style={{ flexDirection: stacked ? "column" : "row", gap: space.sm }}>{children}</View>
+  );
 }
