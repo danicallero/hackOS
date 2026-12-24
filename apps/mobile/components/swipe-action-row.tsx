@@ -29,6 +29,7 @@ function RevealAction({
   translation,
   side,
   before = 0,
+  widest = Number.POSITIVE_INFINITY,
   action,
   close,
 }: {
@@ -36,11 +37,16 @@ function RevealAction({
   side: "leading" | "trailing";
   /** Width of the actions the drag uncovers first. */
   before?: number;
+  /** An action with another one after it stops at its own column, or it would cover that one. */
+  widest?: number;
   action: SwipeAction;
   close: () => void;
 }) {
   const revealed = useAnimatedStyle(() => ({
-    width: Math.max(0, (side === "trailing" ? -translation.value : translation.value) - before),
+    width: Math.min(
+      widest,
+      Math.max(0, (side === "trailing" ? -translation.value : translation.value) - before),
+    ),
   }));
   return (
     <View style={{ width: SWIPE_ACTION_WIDTH }}>
@@ -149,10 +155,15 @@ export function SwipeRowContent({
 }
 
 /**
- * R042: row content paints its own opaque background. The row is one accessible element, read as
- * `accessibilityLabel` or as its own text. With `interactive` its content takes the focus and the
- * actions, through `useSwipeRowActions` or `swipeActions`.
+ * The row is one accessible element read as `accessibilityLabel`: without it, iOS also reads the
+ * names of its symbols. With `interactive` its content takes the focus and the actions, through
+ * `useSwipeRowActions` or `swipeActions`.
  */
+type RowReading =
+  | { interactive: true; accessibilityLabel?: undefined }
+  | { interactive?: false; accessibilityLabel: string };
+
+/** R042: row content paints its own opaque background. */
 export function SwipeActionRow({
   enabled = true,
   leading,
@@ -173,11 +184,9 @@ export function SwipeActionRow({
   scrollGesture?: NativeGesture;
   onDragStart?: () => void;
   onSettle?: () => void;
-  accessibilityLabel?: string;
-  interactive?: boolean;
   contentStyle?: ViewStyle;
   children: ReactNode;
-}) {
+} & RowReading) {
   const swipeable = useRef<SwipeableMethods>(null);
   const close = () => swipeable.current?.close();
   const trailed = trailing ? [trailing].flat() : [];
@@ -223,6 +232,7 @@ export function SwipeActionRow({
                     translation={translation}
                     side="trailing"
                     before={(trailed.length - 1 - index) * SWIPE_ACTION_WIDTH}
+                    widest={index > 0 ? SWIPE_ACTION_WIDTH : undefined}
                     action={action}
                     close={close}
                   />

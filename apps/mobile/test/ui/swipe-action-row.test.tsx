@@ -10,6 +10,7 @@ jest.mock("react-native-reanimated", () => {
     useAnimatedStyle: (factory: () => unknown) => factory(),
   };
 });
+let mockDrag = 0;
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   __esModule: true,
   default: ({
@@ -22,7 +23,7 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
     renderRightActions?: (progress: unknown, translation: { value: number }) => unknown;
   }) => {
     const Native = jest.requireActual("react-native");
-    const rest = { value: 0 };
+    const rest = { value: mockDrag };
     return (
       <Native.View>
         {renderLeftActions?.(rest, rest)}
@@ -34,7 +35,11 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 
-import { SwipeActionRow, useSwipeRowActions } from "@/components/swipe-action-row";
+import {
+  SWIPE_ACTION_WIDTH,
+  SwipeActionRow,
+  useSwipeRowActions,
+} from "@/components/swipe-action-row";
 import { renderMobile } from "./render";
 
 describe("swipe action row (R042, R043)", () => {
@@ -59,6 +64,26 @@ describe("swipe action row (R042, R043)", () => {
       { name: "Mark read", label: "Mark read" },
       { name: "Delete", label: "Delete" },
     ]);
+  });
+
+  it("shows every trailing action when open, none over another", async () => {
+    mockDrag = -2 * SWIPE_ACTION_WIDTH;
+    const screen = await renderMobile(
+      <SwipeActionRow
+        accessibilityLabel="Row"
+        trailing={[
+          { icon: "pencil", label: "Edit", color: "blue", onPress: jest.fn() },
+          { icon: "trash.fill", label: "Delete", color: "red", onPress: jest.fn() },
+        ]}
+      >
+        <Text>Content</Text>
+      </SwipeActionRow>,
+    );
+    mockDrag = 0;
+    for (const label of ["Edit", "Delete"]) {
+      const layer = screen.getByRole("button", { name: label }).parent;
+      expect(StyleSheet.flatten(layer?.props.style).width).toBe(SWIPE_ACTION_WIDTH);
+    }
   });
 
   it("offers every trailing action to a screen reader (H55)", async () => {

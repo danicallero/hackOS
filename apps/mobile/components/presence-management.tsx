@@ -493,9 +493,15 @@ function SignalCard({
           ? t("presenceSignalEntry")
           : t("presenceSignalExit");
   const { icon, background } = iconForSignal(signal);
-  const recordedBy = signal.recordedBy
+  const recorder = signal.recordedBy
     ? [signal.recordedBy.name, signal.recordedBy.surname].filter(Boolean).join(" ")
     : null;
+  const recordedBy = recorder
+    ? t("presenceRecordedBy", { name: recorder })
+    : signal.recordedBy == null
+      ? t("presenceRecordedBySystem")
+      : null;
+  const time = fmtTime(new Date(signal.occurredAt), language);
 
   // Secured windows get no status pill.
   const status = !window
@@ -517,6 +523,18 @@ function SignalCard({
         : durationMinutes(window.start, new Date().toISOString());
   const meterFraction = totalMinutes > 0 ? Math.min(1, elapsedMinutes / totalMinutes) : 0;
   const showHint = window?.status === "provisional" && elapsedMinutes === 0;
+  const meter = t("presenceMeterLabel", {
+    elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
+    total: formatMinutes(totalMinutes, t),
+  });
+  const spoken = [
+    title,
+    time,
+    focused ? t("presenceOpenedFromHistory") : null,
+    recordedBy,
+    window ? (status?.label ?? meter) : null,
+    showHint ? t("presenceSecureTimeHint") : null,
+  ].filter(Boolean);
 
   const content = (
     <View style={{ backgroundColor: colors.surface, gap: 8, padding: 16 }}>
@@ -546,7 +564,7 @@ function SignalCard({
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {fmtTime(new Date(signal.occurredAt), language)}
+              {time}
             </Text>
           }
         >
@@ -575,15 +593,7 @@ function SignalCard({
               numberOfLines={1}
               style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
             >
-              {t("presenceRecordedBy", { name: recordedBy })}
-            </Text>
-          ) : signal.recordedBy == null ? (
-            <Text
-              selectable
-              numberOfLines={1}
-              style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
-            >
-              {t("presenceRecordedBySystem")}
+              {recordedBy}
             </Text>
           ) : null}
         </TitleLine>
@@ -624,10 +634,7 @@ function SignalCard({
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {t("presenceMeterLabel", {
-                  elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
-                  total: formatMinutes(totalMinutes, t),
-                })}
+                {meter}
               </Text>
             )}
           </View>
@@ -671,6 +678,7 @@ function SignalCard({
     >
       {editable ? (
         <SwipeActionRow
+          accessibilityLabel={spoken.join(", ")}
           trailing={[
             {
               icon: "pencil",
