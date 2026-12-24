@@ -1,4 +1,4 @@
-import type { SFSymbol } from "expo-symbols";
+import type { SymbolName } from "@/lib/symbol-names";
 
 /**
  * Canonical registry for destinations rendered as pseudo-tabs in the native
@@ -9,7 +9,7 @@ export const OVERFLOW_TAB_KEYS = ["queue", "diary", "account", "operations", "he
 
 export type OverflowTabKey = (typeof OVERFLOW_TAB_KEYS)[number];
 
-export const OVERFLOW_TAB_ICON: Record<OverflowTabKey, SFSymbol> = {
+export const OVERFLOW_TAB_ICON: Record<OverflowTabKey, SymbolName> = {
   queue: "hammer",
   diary: "person.2.crop.square.stack",
   account: "person.crop.circle",

@@ -3,7 +3,6 @@ import { NavigationBar } from "expo-navigation-bar";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import type { SFSymbol } from "expo-symbols";
 import { Image, Platform, useColorScheme, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { GlassView } from "@/components/glass-view";
@@ -35,6 +34,7 @@ import {
   type OverflowTabKey,
 } from "@/lib/overflow-tabs";
 import { ROUTER_TAB_BAR_VERTICAL_WIDTH, useRouterTabBarInsets } from "@/lib/router-tabs-inset";
+import type { SymbolName } from "@/lib/symbol-names";
 import { useTabPresentation } from "@/lib/tab-presentation";
 import { emitTabReselect } from "@/lib/tab-reselect";
 import { useTabShortcuts } from "@/lib/tab-shortcuts";
@@ -52,9 +52,9 @@ type TabLabelKey =
 
 interface TabDefinition {
   href: Href;
-  icon: SFSymbol;
+  icon: SymbolName;
   labelKey: TabLabelKey;
-  selectedIcon?: SFSymbol;
+  selectedIcon?: SymbolName;
   triggerName: string;
 }
 

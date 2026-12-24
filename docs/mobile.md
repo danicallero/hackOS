@@ -16,7 +16,7 @@ Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file 
   [UI building blocks](./mobile/ui.md)). `zIndex` in `theme/tokens.ts` is the only
   ladder for numeric stacking; never write a literal `zIndex`. Every on/off
   control is `AppSwitch`. Every SF Symbol needs a Material alias in
-  `components/symbol.tsx`. A control smaller than 44 pt still gets a 44 pt hit
+  `lib/symbol-names.ts`: a name without one does not compile. A control smaller than 44 pt still gets a 44 pt hit
   area (#1168).
 - **Layout follows the window**, never a device model or fold posture
   ([foldables](./mobile/adaptive.md)).
