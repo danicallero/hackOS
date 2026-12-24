@@ -23,9 +23,8 @@ and dirty guard. Dates use the event time zone. Gallery routes `/gallery` and
 `/gallery/:id` render on the server with metadata, forward the audience session
 and use no-store reads; authenticated content and unrevealed results must never
 enter a shared rendering cache. Published winners are read independently of the
-private challenge editor: the gallery, public challenge details and the live TV
-mode consume the published projection only. Live TV switches to a paged winner
-wall once results are visible, retaining fullscreen announcement priority. Member photos use separate public-gallery
+private challenge editor: the gallery and public challenge details consume the
+published projection only, and the TV screens never show winners. Member photos use separate public-gallery
 consent, independent of scan-profile sharing. Only API-authorized image URLs
 reach gallery content or social metadata.
 
@@ -51,5 +50,5 @@ shows its question as the label and its site under it.
 
 Challenge records put the challenge title and sponsor identity before all content,
 with a header back action. Description/criteria occupy the main column; published
-winners and prizes occupy the supporting column. Winners use ranked status and the
-shared project action, never a raw list above the challenge identity.
+winners and prizes occupy the supporting column. Winners are links to
+their projects in order of name, without their place, never a raw list above the challenge identity.

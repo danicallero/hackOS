@@ -7,7 +7,7 @@ import {
 } from "@hackos/shared/announcement-form";
 import { filledLanguages } from "@hackos/shared/translation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, personEntity } from "@/components/entity-picker";
@@ -540,17 +540,16 @@ export function AnnouncementFormModal({
                 </View>
               </MenuView>
               {!canTargetSpecific ? (
-                <View
-                  style={{
-                    borderTopColor: colors.separator,
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    padding: 16,
-                  }}
-                >
-                  <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
-                    {t("announcementScreenTargetingDisabledHint")}
-                  </Text>
-                </View>
+                <>
+                  <Separator inset={0} />
+                  <View style={{ padding: 16 }}>
+                    <Text
+                      style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                    >
+                      {t("announcementScreenTargetingDisabledHint")}
+                    </Text>
+                  </View>
+                </>
               ) : null}
             </Section>
 

@@ -113,7 +113,7 @@ describe("the lines of a gallery card (H18, H60, #1882)", () => {
       challenges: [challenge(1), challenge(2)],
       winners: [{ challengeId: 2, rank: 1, challengeTitle: "Best hack" }],
     });
-    expect(container.textContent).toContain("rankLabel, Best hack");
+    expect(container.textContent).toContain("projectWinner, Best hack");
     expect(container.textContent).not.toContain("Challenge");
   });
 

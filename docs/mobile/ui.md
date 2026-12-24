@@ -102,17 +102,24 @@ role, kind or status group, selected values match by OR; All clears the group.
 Every on/off control uses `AppSwitch` (`components/native-ui.tsx`, also behind
 `ToggleRow`) rather than react-native's `Switch`. iOS keeps the native control;
 Android draws UIKit's switch (`components/ios-switch.tsx`): 51 x 31 capsule, white
-thumb, `success` (green) on track, `separator` off track, in both themes.
+thumb, `success` (green) on track, `separator` off track, in both themes. It centers itself in its
+row, so a row never passes it an alignment.
 
 ## Sheets
 
 Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`components/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
+
+iOS 26 draws a sheet that floats (any detent below 1) about 4 % smaller than its content, so a line of one pixel can land between two and vanish (#1977). `Separator` makes up for it; a line that is drawn or animated apart takes the same style from `hairline()` (`components/native-ui.tsx`). Never draw one with a border or a `hairlineWidth` of its own: `test/ui/separator.test.tsx` fails.
+
+Android's sheet bar is opaque. `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
 
 ## Detail bar titles
 
 A company, a challenge, a project and an activity are one page: `DetailPage` (`components/detail-page.tsx`, H16, H44, H45, H48, H55). It owns the wash, the scroll view, the 56 pt between the safe area and the first line, the 24 pt between blocks, pull to refresh, and the title that hands over to the bar. Inside it `DetailHeading` draws the large name (28 pt, `type.title`) with an optional logo and round actions over it, a kicker, an editable `field` in the name's place, and a line under it. `DetailBar` is the route's bar: transparent, with Back, mounted while the page loads and fails. `DetailSkeleton` is its loading shape. A page shown beside a list passes `pane` and leaves the bar to its host. A new detail page uses them and never `floating-title` directly: `scripts/check-patterns.mjs` rejects that import anywhere but in `DetailPage` and the help desk pages. A page with fields (the project editor) passes `form`, so it scrolls with `KeyboardScrollView`.
 
 Those screens share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+
+Between Back and a title there are 12 pt (`BACK_TITLE_GAP` in `native-ui.tsx`), in Android's own bar (`AndroidStackBack`) and in the one the app draws (`LegacyScreenHeader`).
 
 The native bar is 44 pt tall on iOS and 56 on Android. Anything we draw beside its Back (a bar title, the role pill of a person, the top of a wash page) takes its height from `nativeBarHeight()` (`lib/native-bar-height.ts`), never from a number: at 44 it sits 6 pt above Back on Android (#1977). A page that draws its own round Back passes `floatingBack` and keeps 44 on both.
 

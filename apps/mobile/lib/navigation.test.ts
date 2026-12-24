@@ -93,7 +93,12 @@ describe("glassSheetOptions", () => {
         const navigation = jest.requireActual(
           "@/components/navigation",
         ) as typeof import("@/components/navigation");
-        expect(navigation.glassSheetOptions({}).headerTransparent).toBe(transparent);
+        const options = navigation.glassSheetOptions({ backgroundColor: "red" });
+        expect(options.headerTransparent).toBe(transparent);
+        // An opaque bar has the color of the sheet's content (#1977).
+        expect("headerStyle" in options ? options.headerStyle : null).toEqual(
+          transparent ? null : { backgroundColor: "red" },
+        );
       });
     }
   });

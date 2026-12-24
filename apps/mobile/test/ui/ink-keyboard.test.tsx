@@ -134,3 +134,18 @@ describe("on Android (H55)", () => {
     expect(screen.getByText(/2\/26|26\/2/)).toHaveStyle({ color: label });
   });
 });
+
+it("states the line height of every iOS field, so a reused one drops the last (H55, #1977)", async () => {
+  await render(
+    <>
+      <InkTextInput accessibilityLabel="search" style={{ fontSize: 17 }} />
+      <InkTextInput accessibilityLabel="title" style={[{ fontSize: 28 }, { lineHeight: 34 }]} />
+      <InkTextInput accessibilityLabel="bare" />
+    </>,
+  );
+  const lineHeight = (label: string) =>
+    StyleSheet.flatten(screen.getByLabelText(label).props.style).lineHeight;
+  expect(lineHeight("search")).toBeCloseTo(20.3, 1);
+  expect(lineHeight("title")).toBe(34);
+  expect(lineHeight("bare")).toBeGreaterThan(0);
+});

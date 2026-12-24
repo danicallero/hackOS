@@ -446,7 +446,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
   keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
   `test/keyboard-fields.test.ts`. On a wash its multiline cursor is one step off
-  white, because iOS drops the color of a reused field when both are equal. With `autoFocus`
+  white, because iOS drops the color of a reused field when both are equal. On iOS it always states
+  a line height, or a reused field keeps the last one's and its text sits low (#1977). With `autoFocus`
   it also asks Android for the keyboard until it is up: a `Modal` gives the
   cursor to its field before its window can take input, and that first request
   is lost.

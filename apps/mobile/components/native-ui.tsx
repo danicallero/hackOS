@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   type ColorValue,
+  Dimensions,
   type LayoutChangeEvent,
   Platform,
   type StyleProp,
@@ -162,6 +163,29 @@ export function RowIcon({
   );
 }
 
+/** What iOS 26 leaves on each side of a floating sheet. */
+const SHEET_MARGIN = 8;
+
+/**
+ * iOS shrinks a floating sheet to fit between its margins, and a line of one pixel that lands
+ * between two is not drawn. Growing it back by the same share, and a hair more, keeps it on one
+ * pixel in the sheet and changes nothing outside.
+ */
+function sheetGrowth() {
+  const { width, height } = Dimensions.get("screen");
+  const across = Math.min(width, height);
+  return (across / (across - 2 * SHEET_MARGIN)) * 1.001;
+}
+
+/** Read as it renders: a foldable changes its screen. */
+export function hairline(direction: "horizontal" | "vertical" = "horizontal"): ViewStyle {
+  const horizontal = direction === "horizontal";
+  const size = { [horizontal ? "height" : "width"]: StyleSheet.hairlineWidth };
+  if (Platform.OS !== "ios") return size;
+  const growth = sheetGrowth();
+  return { ...size, transform: [horizontal ? { scaleY: growth } : { scaleX: growth }] };
+}
+
 export function Separator({
   inset = space.lg,
   trailingInset = 0,
@@ -173,8 +197,8 @@ export function Separator({
   return (
     <View
       style={{
+        ...hairline(),
         backgroundColor: ink.separator,
-        height: StyleSheet.hairlineWidth,
         marginLeft: inset,
         marginRight: trailingInset,
       }}
@@ -186,11 +210,12 @@ export function Separator({
  * RN's iOS Switch defaults to `alignSelf: "flex-start"`, which overrides a row's
  * `alignItems: "center"` in rows taller than the switch.
  */
-export const SWITCH_IN_ROW_STYLE: ViewStyle = { alignSelf: "center" };
+const CENTERED: ViewStyle = { alignSelf: "center" };
 
 /** Android draws UIKit's switch (`IosSwitch`) instead of Material's. Use this, not RN's Switch. */
-export function AppSwitch(props: SwitchProps) {
+export function AppSwitch({ style, ...rest }: SwitchProps) {
   const ink = useInk();
+  const props = { ...rest, style: [CENTERED, style] };
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
   if (Platform.OS !== "android") {
     return ink.scheme === "dark" ? (
@@ -251,10 +276,10 @@ function RowDivider() {
   return (
     <View
       style={{
+        ...hairline("vertical"),
         alignSelf: "stretch",
         backgroundColor: ink.separator,
         marginVertical: space.md,
-        width: StyleSheet.hairlineWidth,
       }}
     />
   );
@@ -400,7 +425,6 @@ export function ToggleRow({
         accessibilityLabel={accessibilityLabel ?? label}
         disabled={disabled || busy}
         onValueChange={onChange}
-        style={SWITCH_IN_ROW_STYLE}
         value={value}
       />
     </View>
@@ -696,6 +720,9 @@ export function ActionButton({
   );
 }
 
+/** Between Back, or what stands in its place, and the title of a bar we draw or of Android's own. */
+export const BACK_TITLE_GAP = space.md;
+
 /**
  * Fallback for iOS 18, where a transparent native header still owns its area even when its
  * toolbar items don't render reliably.
@@ -802,7 +829,7 @@ export function LegacyScreenHeader({
                 flexGrow: 1,
                 flexShrink: 1,
                 flexDirection: "row",
-                gap: 4,
+                gap: BACK_TITLE_GAP,
               }}
             >
               {leading}
