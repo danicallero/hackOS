@@ -26,6 +26,7 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
 | The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
+| A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
 | Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
 | Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
 | Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
