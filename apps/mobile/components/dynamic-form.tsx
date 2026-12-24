@@ -114,7 +114,16 @@ export function DynamicForm({
               />
             ))}
             {uploading === item.key ? (
-              <View style={[tileStyle, { alignItems: "center", justifyContent: "center" }]}>
+              <View
+                style={[
+                  tileStyle,
+                  {
+                    backgroundColor: colors.elevatedSurface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  },
+                ]}
+              >
                 <AppActivityIndicator
                   accessibilityLabel={t("projectUploading")}
                   color={colors.secondaryLabel}
@@ -128,6 +137,7 @@ export function DynamicForm({
                 onPress={() => onUpload?.(item)}
                 style={[
                   tileStyle,
+                  { backgroundColor: colors.elevatedSurface },
                   {
                     alignItems: "center",
                     gap: 6,
@@ -454,7 +464,6 @@ function displayAnswer(field: TemplateField, value: unknown, language: "en" | "e
 const PHOTO_WIDTH = 160;
 const PHOTO_HEIGHT = 120;
 const tileStyle = {
-  backgroundColor: colors.elevatedSurface,
   borderCurve: "continuous",
   borderRadius: radius.container,
   height: PHOTO_HEIGHT,

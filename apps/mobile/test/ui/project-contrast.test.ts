@@ -1,5 +1,5 @@
 import { activityColors, backdropStops } from "@/components/activity-hero";
-import { PROJECT_MESH_STRENGTH, projectMeshType, TONE_SURFACE } from "@/components/project-ui";
+import { PROJECT_MESH_STRENGTH, projectMeshType, toneSurface } from "@/components/project-ui";
 import { BLACK, over, ratio, rgb, WHITE } from "./contrast";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
@@ -26,6 +26,6 @@ describe("project page text over its wash (H19, H21)", () => {
 
 describe("project state capsules (H19)", () => {
   it("the closed-editing capsule reads in the full label colour", () => {
-    expect(TONE_SURFACE.neutral.ink).toBe(require("@/theme").colors.label);
+    expect(toneSurface("neutral").ink).toBe(require("@/theme").colors.label);
   });
 });
