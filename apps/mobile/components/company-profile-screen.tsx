@@ -111,7 +111,7 @@ function BarStar({
             accessibilityLabel={label}
             accessibilityState={{ busy, selected: starred }}
             disabled={busy}
-            feedback="circle"
+            feedback="opacity"
             focusRadius={radius.full}
             onPress={onPress}
             style={{

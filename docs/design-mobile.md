@@ -155,11 +155,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
   fails on a filled button drawn by hand; its exceptions are swipe actions and tiles.
 - **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
-  symbol, on every screen and on Android; only the controls over the camera are larger. The confirm
-  of a sheet is `prominent` (filled) and Close is not. `flat` replaces the glass inside a page's
-  content, where there is nothing for it to float over. The press belongs to the whole circle: it
-  shrinks and takes a tint of the symbol's color, and 4 pt around the edge count too. The glass is
-  drawn inside the control, never around it, and never under a parent that fades. Biome rejects a `GlassView` import outside
+  symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
+  it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
+  scales or covers it (R040). In a native bar prefer `Stack.Toolbar.Button`. The confirm of a sheet
+  is `prominent`: glass tinted with the accent, and clear with a white check on a wash, never a solid
+  disc. `flat` replaces the glass inside a page's content, where there is nothing for it to float
+  over. Without real glass (Android, older iOS) the `circle` feedback shrinks and lights the whole
+  circle, and 4 pt around its edge count too. Biome rejects a `GlassView` import outside
   the short list in `biome.json`.
 - **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
   itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
@@ -185,7 +187,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
   list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
-  cards, `circle` for round icon buttons, `none` when the control draws its own) replaces ad-hoc
+  cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
   swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
