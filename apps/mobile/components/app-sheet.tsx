@@ -16,6 +16,7 @@ import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { KeyboardRoomContext } from "@/components/keyboard-scroll-view";
 import { TapSurface } from "@/components/pressable-feedback";
+import { NoticeSurface } from "@/components/status-notice";
 import { colors, radius, space } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
@@ -71,7 +72,7 @@ export function SheetModal({
       >
         {/* Before the children so a form inside, which mounts its own host, is the one drawn. */}
         <ErrorToastHost />
-        {children}
+        <NoticeSurface>{children}</NoticeSurface>
         <SheetGrabber />
       </Modal>
     );
@@ -104,7 +105,7 @@ export function SheetModal({
           <SheetGrabberDrawnContext.Provider value={!fullScreen}>
             <KeyboardRoomContext.Provider value>
               <ErrorToastHost />
-              {children}
+              <NoticeSurface>{children}</NoticeSurface>
             </KeyboardRoomContext.Provider>
           </SheetGrabberDrawnContext.Provider>
         </PullDownSheet>
