@@ -1,13 +1,12 @@
 import { useNavigation, useRoute, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
-
+import { View } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { LegacyBackButton } from "@/components/native-ui";
 import { safeBack } from "@/components/navigation";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 
@@ -30,15 +29,12 @@ export function HeaderBackButton({ onPress }: { onPress: () => void }) {
     );
   }
   return (
-    <Pressable
+    <PressableFeedback
+      haptic="light"
       accessibilityLabel={t("back")}
       accessibilityRole="button"
       hitSlop={12}
-      onPress={() => {
-        void haptic("light");
-        onPress();
-      }}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      onPress={onPress}
     >
       <SymbolView
         accessible={false}
@@ -47,7 +43,7 @@ export function HeaderBackButton({ onPress }: { onPress: () => void }) {
         tintColor={colors.label}
         weight="semibold"
       />
-    </Pressable>
+    </PressableFeedback>
   );
 }
 

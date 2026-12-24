@@ -91,6 +91,9 @@ export const pressed = {
   /** Filled controls shrink slightly and dim. */
   scale: 0.96,
   filledOpacity: 0.9,
+  /** A round button is small, so it shrinks more, and its whole circle takes the symbol's color. */
+  circleScale: 0.9,
+  circleHighlight: 0.2,
   /** Disabled controls. */
   disabledOpacity: 0.45,
 } as const;
@@ -101,6 +104,8 @@ export const pointer = {
   hoverOpacity: 0.8,
   /** Filled controls and cards under the cursor. */
   hoverFilledOpacity: 0.94,
+  /** The circle of a round button under the cursor. */
+  circleHighlight: 0.08,
   /** Keyboard focus ring, drawn in `colors.accent`. */
   focusRingWidth: 2,
   focusRingOffset: 2,

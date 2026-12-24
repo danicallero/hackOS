@@ -2,7 +2,7 @@ import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { Image } from "expo-image";
 import { Fragment, type ReactNode, useState } from "react";
-import { Linking, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Linking, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
@@ -306,7 +306,7 @@ export function DynamicForm({
             }}
           />
           {openable ? (
-            <Pressable
+            <PressableFeedback
               accessibilityRole="link"
               accessibilityLabel={openable}
               hitSlop={10}
@@ -318,7 +318,7 @@ export function DynamicForm({
                 size={22}
                 accessible={false}
               />
-            </Pressable>
+            </PressableFeedback>
           ) : null}
         </View>
       </FieldRow>
@@ -337,7 +337,8 @@ export function DynamicForm({
           return (
             <View key={option.value}>
               {index > 0 ? <Separator trailingInset={16} /> : null}
-              <Pressable
+              <PressableFeedback
+                feedback="row"
                 accessibilityRole="button"
                 accessibilityLabel={localizedFormText(option.label, language)}
                 accessibilityState={{ selected, disabled }}
@@ -360,7 +361,6 @@ export function DynamicForm({
                   flexDirection: "row",
                   gap: 12,
                   minHeight: 50,
-                  opacity: disabled ? 0.5 : 1,
                   paddingHorizontal: 16,
                 }}
               >
@@ -376,7 +376,7 @@ export function DynamicForm({
                     accessible={false}
                   />
                 ) : null}
-              </Pressable>
+              </PressableFeedback>
             </View>
           );
         })}
@@ -578,7 +578,7 @@ function Attachment({
         {opening ? <AppActivityIndicator color={colors.secondaryLabel} /> : null}
       </PressableFeedback>
       {onRemove ? (
-        <Pressable
+        <PressableFeedback
           accessibilityRole="button"
           accessibilityLabel={removeLabel}
           hitSlop={10}
@@ -590,7 +590,7 @@ function Attachment({
             size={22}
             accessible={false}
           />
-        </Pressable>
+        </PressableFeedback>
       ) : null}
     </View>
   );
@@ -620,7 +620,7 @@ function PhotoTile({
         <Thumbnail file={file} width={PHOTO_WIDTH} height={PHOTO_HEIGHT} label={file.fileName} />
       </PressableFeedback>
       {onRemove ? (
-        <Pressable
+        <PressableFeedback
           accessibilityRole="button"
           accessibilityLabel={`${removeLabel}, ${file.fileName}`}
           hitSlop={8}
@@ -633,7 +633,7 @@ function PhotoTile({
             size={24}
             accessible={false}
           />
-        </Pressable>
+        </PressableFeedback>
       ) : null}
     </View>
   );
