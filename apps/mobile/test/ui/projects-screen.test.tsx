@@ -908,7 +908,7 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
       items: [
         { ...project, winners: [{ challengeId: 9, rank: 2, challengeTitle: "Space" }] },
         { ...project, id: 6, name: "Lander" },
-        { ...project, id: 7, name: "Rover", winners: [{ challengeId: 8, rank: 1 }] },
+        { ...project, id: 7, name: "Pathfinder", winners: [{ challengeId: 8, rank: 1 }] },
       ],
       total: 3,
       page: 1,
@@ -916,12 +916,14 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
     },
   });
   await renderMobile(<ProjectGalleryScreen />);
-  // A card on the shelf and a row in the list for each winner, best place first.
+  // A card on the shelf and a row in the list for each winner, in the order of the gallery and without the place.
   const names = (await screen.findAllByRole("button", { name: /projectWinner/ })).map(
     (node) => node.props.accessibilityLabel,
   );
   expect(names).toHaveLength(4);
-  expect(names[0]).toMatch(/^Rover, projectWinner, projectWinnerPlace/);
+  expect(names[0]).toBe("Rover, projectWinner, Space");
+  expect(names[1]).toBe("Pathfinder, projectWinner");
+  expect(screen.queryByText(/^[12]$/)).toBeNull();
   expect(screen.getAllByTestId("winner-medal", { includeHiddenElements: true })).toHaveLength(4);
   expect(screen.getByRole("button", { name: /^Lander/ }).props.accessibilityLabel).not.toMatch(
     /projectWinner/,

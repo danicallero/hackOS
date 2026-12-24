@@ -1,5 +1,5 @@
 import {
-  bestWin,
+  type NativeProject,
   ProjectDraftWriter,
   pickProjectFace,
   projectDraftWriter,
@@ -8,6 +8,7 @@ import {
   queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
+  winsOf,
 } from "./projects";
 
 jest.mock("./api", () => ({ apiFetch: jest.fn() }));
@@ -231,14 +232,15 @@ describe("queuePlaceOf (H29, H38)", () => {
   });
 });
 
-describe("bestWin (H60)", () => {
-  it("shows the best place of a project that won several", () => {
+describe("winsOf (H60)", () => {
+  it("follows the project's challenges, so the order does not tell the places", () => {
+    const challenges = [{ id: 1 }, { id: 2 }] as NativeProject["challenges"];
     const winners = [
-      { challengeId: 1, rank: 3 },
       { challengeId: 2, rank: 1 },
+      { challengeId: 1, rank: 3 },
     ];
-    expect(bestWin({ winners })?.challengeId).toBe(2);
-    expect(bestWin({ winners: [] })).toBeUndefined();
+    expect(winsOf({ challenges, winners }).map((win) => win.challengeId)).toEqual([1, 2]);
+    expect(winsOf({ challenges, winners: [] })).toEqual([]);
   });
 });
 

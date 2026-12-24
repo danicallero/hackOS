@@ -227,9 +227,11 @@ export function queuePlaceOf(
   };
 }
 
-/** The win a picture shows: the best place, whatever the challenge (H60). */
-export function bestWin(project: Pick<NativeProject, "winners">) {
-  return [...(project.winners ?? [])].sort((a, b) => a.rank - b.rank).at(0);
+/** In the order of the project's challenges: the order must not tell the places either (H60). */
+export function winsOf(project: Pick<NativeProject, "winners" | "challenges">) {
+  const order = project.challenges.map((challenge) => challenge.id);
+  const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...(project.winners ?? [])].sort((a, b) => at(a.challengeId) - at(b.challengeId));
 }
 
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {

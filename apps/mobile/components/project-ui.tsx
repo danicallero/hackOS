@@ -23,7 +23,7 @@ import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { useColorScheme } from "@/components/useColorScheme";
-import { MetalFrame, WinnerMedal } from "@/components/winner-medal";
+import { GoldFrame, WinnerMedal } from "@/components/winner-medal";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
@@ -708,7 +708,7 @@ export function ProjectThumb({
   sponsor,
   size = PROJECT_TILE,
   badge,
-  winRank,
+  won = false,
 }: {
   name: string;
   challengeTitle?: string;
@@ -717,33 +717,27 @@ export function ProjectThumb({
   size?: number;
   badge?: { label: string; tone: StateTone };
   /** H60: a winner wears its medal instead of a capsule. */
-  winRank?: number;
+  won?: boolean;
 }) {
   const dark = useColorScheme() === "dark";
   const uri = firstPhotoUri(files);
   const face = pickProjectFace(uri, sponsor?.logoUrl);
-  if (winRank !== undefined) {
+  if (won) {
     const inner = size - WIN_FRAME * 2;
     return (
       <View style={{ height: size, marginBottom: WIN_MEDAL_DROP, width: size }}>
-        <MetalFrame
-          rank={winRank}
-          width={size}
-          height={size}
-          radius={radius.control}
-          thickness={WIN_FRAME}
-        >
+        <GoldFrame width={size} height={size} radius={radius.control} thickness={WIN_FRAME}>
           {face === "logo" && sponsor ? (
             <Logo profile={sponsor} dark={dark} muted={false} size={inner} flat />
           ) : (
             <ProjectCover name={name} seed={challengeTitle ?? name} uri={uri} width={inner} />
           )}
-        </MetalFrame>
+        </GoldFrame>
         <View
           pointerEvents="none"
           style={{ bottom: -WIN_MEDAL_DROP, position: "absolute", right: -WIN_MEDAL_DROP }}
         >
-          <WinnerMedal rank={winRank} size={WIN_MEDAL} />
+          <WinnerMedal size={WIN_MEDAL} />
         </View>
       </View>
     );
