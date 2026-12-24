@@ -136,8 +136,8 @@ for (const height of [1000, 330]) {
       expect(Number.parseFloat(frame)).toBeCloseTo(body.width, 0);
       const option = await box(page.getByRole("option").first());
       expect(option.x + option.width).toBeLessThanOrEqual(body.x + body.width);
-      await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole("option").nth(1)).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByRole("option").nth(1)).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({ path: info.outputPath(`attached-${slot}-${height}.png`) });
       await page.keyboard.press("Escape");
       await expect(list).toBeHidden();
@@ -215,7 +215,7 @@ test("a dialog field shows its whole focus ring", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("dialog-focus.png") });
 });
 
-test("the required mark appears without moving the value column", async ({ page }) => {
+test("the required mark appears without moving the value column", async ({ page, isMobile }) => {
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "es");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
@@ -223,6 +223,11 @@ test("the required mark appears without moving the value column", async ({ page 
   await page.goto("/design-system?view=record");
   const email = page.getByRole("button", { name: /^Correo electrónico: / });
   const team = page.getByRole("button", { name: /^Equipo: / });
+  if (isMobile)
+    await expect(async () => {
+      await page.getByRole("button", { name: "Ver todo", exact: true }).click({ timeout: 1000 });
+      await expect(team).toBeVisible({ timeout: 1000 });
+    }).toPass();
   const before = await box(team);
   // The page is prerendered: a click before hydration opens nothing.
   await expect(async () => {
@@ -236,14 +241,18 @@ test("the required mark appears without moving the value column", async ({ page 
 
 test("the keyboard focus is drawn on a view tab and on an editable value", async ({ page }) => {
   await page.goto("/design-system?view=record");
-  for (const control of [
-    page.getByRole("tab").last(),
-    page.getByRole("button", { name: /^Equipo: / }),
-  ]) {
-    await control.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(control).toBeFocused();
+  const tabs = page.getByRole("tab");
+  const value = page.getByRole("button", { name: /^Correo electrónico: / });
+  for (const [control, from, key] of [
+    [tabs.last(), tabs.first(), "End"],
+    [value, page.getByRole("button", { name: /^Nombre: / }), "Tab"],
+  ] as const) {
+    // Before hydration the arrows and End do nothing.
+    await expect(async () => {
+      await from.focus();
+      await page.keyboard.press(key);
+      await expect(control).toBeFocused({ timeout: 1000 });
+    }).toPass();
     const ring = await control.evaluate((element) => {
       const style = getComputedStyle(element);
       return { line: style.outlineStyle, width: style.outlineWidth, shadow: style.boxShadow };

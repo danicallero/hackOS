@@ -1,15 +1,7 @@
 import { fireEvent } from "@testing-library/react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 
-jest.mock("react-native-reanimated", () => {
-  const Native = jest.requireActual("react-native");
-  return {
-    __esModule: true,
-    default: { View: Native.View, createAnimatedComponent: (component: unknown) => component },
-    createAnimatedComponent: (component: unknown) => component,
-    useAnimatedStyle: (factory: () => unknown) => factory(),
-  };
-});
+jest.mock("react-native-reanimated", () => require("./reanimated-mock").reanimatedMock());
 let mockDrag = 0;
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   __esModule: true,
@@ -84,6 +76,30 @@ describe("swipe action row (R042, R043)", () => {
       const layer = screen.getByRole("button", { name: label }).parent;
       expect(StyleSheet.flatten(layer?.props.style).width).toBe(SWIPE_ACTION_WIDTH);
     }
+  });
+
+  it("runs the action pressed on an open row and writes its caption", async () => {
+    mockDrag = -2 * SWIPE_ACTION_WIDTH;
+    const edit = jest.fn();
+    const remove = jest.fn();
+    const screen = await renderMobile(
+      <SwipeActionRow
+        accessibilityLabel="Row"
+        trailing={[
+          { icon: "pencil", label: "Edit tag", caption: "Edit", color: "blue", onPress: edit },
+          { icon: "trash.fill", label: "Delete tag", color: "red", onPress: remove },
+        ]}
+      >
+        <Text>Content</Text>
+      </SwipeActionRow>,
+    );
+    mockDrag = 0;
+    expect(screen.getByText("Edit")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit tag" }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Delete tag" }));
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 
   it("offers every trailing action to a screen reader (H55)", async () => {

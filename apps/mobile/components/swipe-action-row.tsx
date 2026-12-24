@@ -1,8 +1,9 @@
 import { createContext, type ReactNode, useContext, useRef } from "react";
-import { type ColorValue, Pressable, Text, View, type ViewStyle } from "react-native";
+import { type ColorValue, Text, View, type ViewStyle } from "react-native";
 import type { NativeGesture } from "react-native-gesture-handler";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
@@ -63,7 +64,7 @@ function RevealAction({
           revealed,
         ]}
       >
-        <Pressable
+        <PressableFeedback
           accessibilityLabel={action.label}
           accessibilityRole="button"
           onPress={() => {
@@ -96,7 +97,7 @@ function RevealAction({
               {action.caption}
             </Text>
           ) : null}
-        </Pressable>
+        </PressableFeedback>
       </Animated.View>
     </View>
   );

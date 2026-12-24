@@ -44,6 +44,7 @@ export function DateTimeInput({
   type = "datetime-local",
   nullOption,
   suggestedDate = "",
+  initialDay,
   disabled,
   onClear,
   clearable = true,
@@ -64,6 +65,8 @@ export function DateTimeInput({
   nullOption?: { label: string; defaultValue?: () => string };
   /** Shown while `value` is blank; stored only once a time or day is picked. */
   suggestedDate?: string;
+  /** The day the calendar opens on while nothing is chosen. */
+  initialDay?: string;
   disabled?: boolean;
   onClear?: () => void;
   clearable?: boolean;
@@ -383,7 +386,9 @@ export function DateTimeInput({
         >
           <Calendar
             value={datePart}
-            initialDay={suggestedDate || (minDate > eventToday() ? minDate : undefined)}
+            initialDay={
+              suggestedDate || initialDay || (minDate > eventToday() ? minDate : undefined)
+            }
             min={minDate || undefined}
             max={maxDate || undefined}
             onSelect={(day) => {

@@ -16,7 +16,6 @@ import {
 } from "react";
 import {
   type GestureResponderEvent,
-  Pressable,
   type SectionList,
   StyleSheet,
   Text,
@@ -33,14 +32,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
-import {
-  EmptyState,
-  LegacyHeaderIconButton,
-  LegacyScreenHeader,
-  StatusPill,
-} from "@/components/native-ui";
+import { EmptyState, LegacyScreenHeader, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PaneNativeStack } from "@/components/pane-native-stack";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -700,24 +695,12 @@ export default function ScheduleScreen() {
         <LegacyScreenHeader
           actions={
             <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.full,
-                  flexDirection: "row",
-                  height: 44,
-                }}
-              >
-                <LegacyHeaderIconButton
-                  icon={bellIcon}
-                  accessibilityLabel={bellLabel}
-                  tintColor={unreadCount > 0 ? colors.accent : colors.label}
-                  onPress={openAlerts}
-                />
-              </GlassView>
+              <GlassIconButton
+                icon={bellIcon}
+                accessibilityLabel={bellLabel}
+                tintColor={unreadCount > 0 ? colors.accent : colors.label}
+                onPress={openAlerts}
+              />
               <FilterMenu {...scheduleFilter} />
             </View>
           }
@@ -738,29 +721,18 @@ export default function ScheduleScreen() {
         />
       ) : null}
       {canManage && !glassAvailable ? (
-        <GlassView
-          colorScheme="auto"
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="plus"
+          accessibilityLabel={t("scheduleAdd")}
+          size={FAB_SIZE}
+          onPress={() => setFormTarget("create")}
           style={{
-            borderRadius: radius.full,
             bottom: tabBarBottomInset + FAB_BOTTOM_OFFSET,
-            height: FAB_SIZE,
             position: "absolute",
             right: FAB_MARGIN,
-            width: FAB_SIZE,
             zIndex: zIndex.control,
           }}
-        >
-          <Pressable
-            accessibilityLabel={t("scheduleAdd")}
-            accessibilityRole="button"
-            onPress={() => setFormTarget("create")}
-            style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
-          >
-            <SymbolView name="plus" tintColor={colors.label} size={20} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       <ScheduleSelectionContext.Provider value={twoPane ? selectionValue : null}>
         {/* The visible route bar insets the nested stacks: cancel it so both panes keep one top line. */}

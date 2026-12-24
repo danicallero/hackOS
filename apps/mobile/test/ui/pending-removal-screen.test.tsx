@@ -15,32 +15,27 @@ jest.mock("react-native", () => {
   });
 });
 
+jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/components/auth-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
   return {
     AuthAlert: ({ message }: { message: string }) =>
       ReactLib.createElement(Native.Text, { accessibilityRole: "alert" }, message),
-    AuthButton: ({
+    AuthLink: ({
       label,
       onPress,
+      role = "link",
       disabled,
-      busy,
     }: {
       label: string;
       onPress: () => void;
+      role?: "link" | "button";
       disabled?: boolean;
-      busy?: boolean;
     }) =>
       ReactLib.createElement(
         Native.Pressable,
-        {
-          accessibilityLabel: label,
-          accessibilityRole: "button",
-          accessibilityState: { disabled: disabled || busy, busy },
-          disabled: disabled || busy,
-          onPress,
-        },
+        { accessibilityLabel: label, accessibilityRole: role, disabled, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
     AuthHeader: ({ title, description }: { title: string; description: string }) =>

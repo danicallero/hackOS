@@ -441,13 +441,13 @@ const QueueRow = memo(function QueueRow({
           <ManualLogDetails activities={activities} people={people} scan={scan} />
           <View style={{ flexDirection: accessibilityText ? "column" : "row", gap: space.sm }}>
             <ActionButton
-              variant="outlined"
+              variant="quiet"
               label={t("retry")}
               onPress={() => onRetry(scan.id)}
               style={accessibilityText ? undefined : { flex: 1 }}
             />
             <ActionButton
-              variant="outlined"
+              variant="quiet"
               destructive
               label={t("scannerDiscardScan")}
               onPress={() => onDiscard(scan.id)}
