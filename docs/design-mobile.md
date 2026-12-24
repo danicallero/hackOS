@@ -76,8 +76,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text takes the label color beside a colored mark, or `useInk().action` and `.destructive`.
   `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
   `…Surface` goes in its list. Android tokens
-  resolve at read time, so never capture a `colors.*` value at module scope or in
-  a module-scope `StyleSheet.create`.
+  resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
+  a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
+  the scheme changes. The tint of a sheet comes from `sheetTint` or `activityTint`, which are
+  see-through only over Liquid Glass; ask `isRealLiquidGlassAvailable()`, never the iOS version
+  (`test/system-changes.test.ts`).
 - **Content pages (activity, person, company) are flat (H55).** No cards,
   colored tiles, placeholder icons, date blocks or timelines on them:
   - A faint wash of the page's color (category, photo or logo) behind the content.

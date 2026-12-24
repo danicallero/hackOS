@@ -2,14 +2,13 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
-import { InkContext } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { CircleButton, ProjectBackdrop, WASH_INK } from "@/components/project-ui";
+import { CircleButton, ProjectBackdrop, WashInk } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { authorizeGithubForProject, type GithubRepoCandidate } from "@/lib/github";
@@ -121,7 +120,7 @@ export function ProjectGithubScreen() {
         </Stack.Toolbar>
       ) : null}
       <ProjectBackdrop />
-      <InkContext.Provider value={WASH_INK}>
+      <WashInk>
         <ScrollView
           alwaysBounceVertical
           contentInsetAdjustmentBehavior="automatic"
@@ -197,7 +196,7 @@ export function ProjectGithubScreen() {
             </Section>
           ) : null}
         </ScrollView>
-      </InkContext.Provider>
+      </WashInk>
     </>
   );
 }
