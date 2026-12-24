@@ -62,6 +62,7 @@ jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717
 import { QUEUE_STEP_ORDER } from "@hackos/shared/queue-ladder";
 import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
+import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
 const room = (id: number, name: string) => ({ id, name, location: "Floor 2" });
@@ -367,6 +368,37 @@ describe("queue reveal (H38, H28)", () => {
     expect(title.height).toBe(44);
     expect(title.left).toBe(16);
     expect(screen.getByText("My queue")).toBeTruthy();
+  });
+
+  // #1896: the button that opens it stands halfway down the column, below the system's indicators.
+  it.each([
+    ["right", { left: 0, right: 84 }, 304],
+    ["left", { left: 84, right: 0 }, 14],
+  ])("keeps the title, help and close in one row above the queue beside a %s Duo column (H38, H55)", async (_edge, side, openerX) => {
+    mockData = [entry(1, "waiting")];
+    const opener = { x: openerX, y: 236, width: 44, height: 44 };
+    await renderMobile(
+      <SurfaceInsetsContext.Provider value={side}>
+        <QueueReveal reveal={{ ...reveal(true), origin: opener }} />
+      </SurfaceInsetsContext.Provider>,
+      { insets: { top: 0, ...side } },
+    );
+    const flat = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
+    const width = Dimensions.get("window").width;
+    const title = flat("queue-title-frame");
+    const help = flat("queue-accessory-frame");
+    const close = flat("queue-close-frame");
+    expect([title.top, help.top, close.top]).toEqual([20, 20, 20]);
+    expect(title.left).toBe(16 + side.left);
+    expect(close.left).toBe(width - side.right - 16 - 44);
+    const helpRight = width - (help.right as number);
+    expect(helpRight).toBeLessThan(close.left as number);
+    expect(width - (title.right as number)).toBeLessThanOrEqual(helpRight - 44);
+    const list = StyleSheet.flatten(
+      screen.getByTestId("queue-list").props.contentContainerStyle as StyleProp<ViewStyle>,
+    );
+    expect(list.paddingTop).toBeGreaterThanOrEqual((title.top as number) + 44);
   });
 
   it("renders nothing while closed", async () => {

@@ -154,6 +154,7 @@ export default function QueueScreen({
     <>
       <ScrollView
         ref={listRef}
+        testID="queue-list"
         {...trueTop.scrollProps}
         bounces={false}
         onScroll={(event) => {

@@ -22,7 +22,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
@@ -113,6 +113,7 @@ export function RevealOverlay({
   const reduceMotion = useReducedMotion();
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const chrome = accountWalletChrome(useBarTop());
   const progress = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -157,8 +158,9 @@ export function RevealOverlay({
       edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
-  // H55: beside a trailing side column the X stands in it, where the button that opened it was.
-  const closeInColumn = trailingClose && side.right > 0;
+  // H55: beside a trailing side column the X stands in it, where the button that opened it was,
+  // unless the page has a title: the title and its buttons are one bar row (H38).
+  const closeInColumn = trailingClose && side.right > 0 && !title;
   const closeLeft = closeInColumn
     ? toolbarWalletRect({ screenWidth: screen.width, safeAreaTop: insets.top, edge: "right", side })
         .x
@@ -170,7 +172,10 @@ export function RevealOverlay({
           edge: "left",
           side: side.left > 0 ? side : undefined,
         }).x;
-  const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  const openerTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  // A column holds the opener halfway down the display, so its height is no guide for the bar row.
+  const rowTop = side.left > 0 || side.right > 0 ? chrome.buttonTop : openerTop;
+  const closeTop = title ? rowTop : openerTop;
   const size = { width: screen.width, height: screen.height };
 
   const pull = Gesture.Pan()
@@ -225,7 +230,6 @@ export function RevealOverlay({
   }));
 
   if (!present) return null;
-  const chrome = accountWalletChrome(insets.top);
   return (
     <Modal
       transparent
@@ -301,7 +305,7 @@ export function RevealOverlay({
                   left: 16 + side.left,
                   position: "absolute",
                   right: 16 + side.right + 2 * ACCOUNT_WALLET_BUTTON_SIZE + 2 * space.sm,
-                  top: closeTop,
+                  top: rowTop,
                 },
                 titleStyle,
               ]}
@@ -327,7 +331,7 @@ export function RevealOverlay({
                     16 +
                     side.right +
                     (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
-                  top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
+                  top: rowTop,
                 },
                 chromeStyle,
               ]}
