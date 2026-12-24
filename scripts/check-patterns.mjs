@@ -1406,6 +1406,22 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
       if (/\blistDetailLayout\b/.test(line))
         violations.push(`${file}:${index + 1}: own list and detail split (use TwoPane)`);
   }
+// H55, #1935: `HeaderActions` writes a header's buttons once, for the glass bar and for the drawn one.
+// The scanners share their bar with the sync queue's state and its badge.
+const toolbarOwners = new Set([
+  "apps/mobile/components/header-actions.tsx",
+  "apps/mobile/components/activity-scanner-screen.tsx",
+  "apps/mobile/components/general-scanner-screen.tsx",
+  "apps/mobile/components/scanner-queue-button.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || toolbarOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/<Stack\.Toolbar\b/.test(line))
+        violations.push(`${file}:${index + 1}: own header buttons (use HeaderActions)`);
+  }
 // H55, #1935: `usePullRefresh` is the only pull to refresh, and a failure never prints the raw
 // message of an exception. `sync-queue-screen.tsx` still has its own copy.
 const refreshOwners = new Set([

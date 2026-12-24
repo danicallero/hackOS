@@ -7,6 +7,9 @@ import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 import { MIN_TARGET } from "@/theme/tokens";
 
+/** #1944: at 44 points UIKit leaves the control out of a bar item that shares its surface with search. */
+const BAR_ITEM_SIZE = 48;
+
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
 
@@ -90,12 +93,13 @@ export function FilterMenu({
       <Section key="ungrouped">{renderRows(section.items)}</Section>
     );
   };
+  const size = embedded ? BAR_ITEM_SIZE : MIN_TARGET;
   const content = (
-    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
+    <View style={{ width: size, height: size }}>
       <Host
         colorScheme={colorScheme === "auto" ? undefined : colorScheme}
         matchContents
-        style={{ width: MIN_TARGET, height: MIN_TARGET }}
+        style={{ width: size, height: size }}
         ignoreSafeArea="all"
       >
         <Menu
@@ -108,8 +112,8 @@ export function FilterMenu({
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ selected: active }}
                 style={{
-                  width: MIN_TARGET,
-                  height: MIN_TARGET,
+                  width: size,
+                  height: size,
                   justifyContent: "center",
                   alignItems: "center",
                 }}
