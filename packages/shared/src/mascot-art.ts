@@ -254,7 +254,7 @@ ${SPARK}</g>
 const BUILD = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
-<g transform="translate(1.500 -4.500) rotate(14 57 6)">${solid("M41 5C41-15 73-15 73 5z")}<path d="M52-9.500v7M62-9.500v7" stroke-width="2.200"/>${solid("M37 2.500h40q2.500 0 2.500 2.500t-2.500 2.500H37q-2.500 0-2.500-2.500t2.500-2.500z")}</g>
+<g transform="translate(1.500 -4.500) rotate(14 57 6)">${solid("M41 5C41-12.500 73-12.500 73 5z")}<path d="M52-7.500v5.500M62-7.500v5.500" stroke-width="2.200"/>${solid("M37 2.500h40q2.500 0 2.500 2.500t-2.500 2.500H37q-2.500 0-2.500-2.500t2.500-2.500z")}</g>
 <g transform="rotate(12 94 34)">${solid("M91 16h6v36h-6z")}${solid("M82 4h19c6 0 9 3 11 8-4-1-7 0-9 4H82q-2 0-2-2V6q0-2 2-2z")}</g>
 ${HELD_WING}<path d="M30 14l-6-2M31 23l-7 1"/>`;
 

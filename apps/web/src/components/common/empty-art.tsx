@@ -2,7 +2,7 @@
 
 import { createArtRotation } from "@hackos/shared/art-rotation";
 import { GENERIC_LOST_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { boil } from "@/components/common/boiling-line";
 import { EMPTY_ICONS } from "@/components/common/empty-icons";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
@@ -23,6 +23,11 @@ function drawing(markup: string) {
   // biome-ignore lint/security/noDangerouslySetInnerHtml: constants from mascot-art.
   return <g dangerouslySetInnerHTML={{ __html: markup }} />;
 }
+
+/** React writes a new `__html` object again, which would restart the drawing's animation. */
+const Mascot = memo(function Mascot({ markup }: { markup: string }) {
+  return drawing(markup);
+});
 
 /** Every kind, when the deployment has a mascot; their variants take turns. */
 const MASCOT: Partial<Record<EmptyArtKind, readonly string[]>> = BRAND_ARTWORK?.emptyArt ?? {
@@ -290,7 +295,7 @@ export function EmptyArt({
   return (
     <Sketch viewBox="0 0 120 90" className={cn("h-32 w-44", className)}>
       {mascot
-        ? variant !== null && drawing(mascot[variant] ?? mascot[0] ?? "")
+        ? variant !== null && <Mascot markup={mascot[variant] ?? mascot[0] ?? ""} />
         : ART[kind as Exclude<EmptyArtKind, "lost">]}
     </Sketch>
   );
