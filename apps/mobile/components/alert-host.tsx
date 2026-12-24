@@ -1,5 +1,13 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
-import { type AlertButton, Modal, Pressable, Text, TextInput, View } from "react-native";
+import {
+  type AlertButton,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
@@ -99,6 +107,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
           backgroundColor: colors.scrim,
           flex: 1,
           justifyContent: "center",
+          paddingVertical: space.xxxl,
         }}
       >
         <Pressable
@@ -114,18 +123,25 @@ function AlertCard({ request }: { request: AlertRequest }) {
             backgroundColor: colors.surface,
             borderCurve: "continuous",
             borderRadius: radius.container,
+            flexShrink: 1,
             overflow: "hidden",
             width: WIDTH,
           }}
         >
-          <View style={{ gap: space.xxs, padding: space.lg, paddingBottom: space.lg }}>
+          {/* #1906: only the text gives way, so the buttons stay in view at every text size. */}
+          <ScrollView
+            alwaysBounceVertical={false}
+            contentContainerStyle={{ gap: space.xxs, padding: space.lg }}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            testID="alert-text"
+          >
             <Text accessibilityRole="header" style={[type.headline, centered()]}>
               {request.title}
             </Text>
             {request.message ? (
               <Text style={[type.footnote, centered()]}>{request.message}</Text>
             ) : null}
-          </View>
+          </ScrollView>
           {request.input ? (
             <TextInput
               autoFocus

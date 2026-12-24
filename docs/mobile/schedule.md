@@ -66,7 +66,11 @@ after the native bar reports its measured height, with its inset and initial off
 its initial jump to the current activity completes before the list is shown.
 UIKit can report the bar before placing it under the status bar (54 pt, then 116 pt on an iPhone 18 Pro), so that
 jump is repeated at the new height until the person scrolls (#1886).
-Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)), and the React Native iOS patch reapplies inset and offset after view recycling.
+Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)).
+A full-screen modal such as the onboarding moves the bar behind it (64 pt on that phone), and `react-native-screens`
+ignored the layout that puts it back because the modal is still closing, so our patch lets that one through (#1904).
+A filter or sort change mounts a new list on the native scroll view of the old one, which has lost its inset;
+`HeaderInsetSectionList` asks for a slightly different inset on every mount so React Native sends it again.
 The native local
 module `scroll-edge-container` renders the date as a UIKit `UILabel`.
 While it is still in the list it is plain text. Only at the pinned position
@@ -76,9 +80,10 @@ existing soft edge behind it. Putting the protected label inside the source
 scroll content blurs the date itself; registering every inline date extends
 the effect down the entire page. KVO follows native scroll offsets; the pinned state and the push-out by the next
 date come from layout positions, not from React Native's sticky transform,
-which lands frames late and left dates over cards or under the bar. The pin line is the lower of the list's inset
-and the scroll view's safe area, so a late or wrong inset never puts a date behind the title, and a date the next
-one has replaced is hidden instead of scrolling on under the bar (#1886). No second
+which lands frames late and left dates over cards or under the bar. The pin line is the list's own inset, never
+the safe area: while a page is popped UIKit counts the bar twice there (170 pt instead of 116) and doesn't announce
+the way back, which left the date over the first card (#1904). A wrong height is fixed where the bar reports it. A date
+the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
 frosted material is painted. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
 Apple documents custom edge containers in

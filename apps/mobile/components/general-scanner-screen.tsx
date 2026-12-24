@@ -12,7 +12,6 @@ import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-sta
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
-import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
@@ -384,17 +383,17 @@ export function GeneralScannerScreen() {
             ]}
             rootTitle={t("tabScan")}
           >
-            <View style={{ flex: 1, marginTop: nativePane ? 0 : insets.top + barHeight + 8 }}>
+            <View style={{ flex: 1 }}>
               <QrCamera
+                surfaceTopInset={nativePane ? 0 : insets.top + barHeight + 8}
                 surfaceHeader={(layout) => (
                   <>
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
                     <ScannerGroupStatistics stats={stats} layout={layout.stats} />
-                    {error ? (
-                      <ScannerErrorCard message={error} onDismiss={() => setError(null)} />
-                    ) : null}
                   </>
                 )}
+                surfaceError={error}
+                onDismissSurfaceError={() => setError(null)}
                 onOpenPeople={() =>
                   peopleDestination(twoPane) === "overlay"
                     ? setPeopleOpen(true)

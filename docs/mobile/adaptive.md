@@ -84,9 +84,11 @@ under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
 `lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
-The scanner surface (`NfcScannerSurface`) never scrolls: it measures its own height and
-`surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and a row of
-icon-over-label actions, then shrink and hide the reader symbol, instead. On
+The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text sizes: it measures its
+own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
+a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
+text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
+so the actions can always be reached (#1906). On
 tablet-width windows without NFC, the availability message and alternative
 actions stay together below the stats. The embedded Activities scanner aligns
 that column with the leading edge of its pane, with regular-width actions
@@ -201,7 +203,7 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 collapse uses the island region as its morph target; when that sits in the side column, off the
 page's axis, it drains into the top edge instead (see [the profile page](./profiles.md#the-profile-page-h7-h55-935)). Schedule mounts its
 `ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
-view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. The hook also returns the target as a plain width, so the pane keeps its size if Reanimated's first update is lost while the Duo unfolds (#1908). In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
 ### Freezes while unfolding (iOS 27)
 

@@ -42,7 +42,9 @@ with equivalent glass controls on Android. Both operational scanners use the sam
 controls. Checked-in is the general scanner's primary count; confirmed and inside
 remain secondary. Activity/meal scanners lead with total scans/servings, then
 unique people and repeat scans/extra servings. Building occupancy is a separate
-context metric. Both operational surfaces are fixed, non-scrolling layouts: statistics
+context metric. Both operational surfaces are fixed layouts that scroll only at accessibility
+text sizes ([adaptive](./adaptive.md)), fading out under the window's bar or below a
+pane's opaque one: statistics
 stay at the top, the NFC symbol occupies the center of the remaining space, and
 People Finder sits immediately above camera and manual entry at the bottom. Queue
 status is at the top right. The general scanner's role-filter trigger is a

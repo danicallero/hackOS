@@ -13,7 +13,11 @@
     "autolinking": {
       "ios": {
         "buildFromSource": [
-          "ExpoImage"
+          "ExpoImage",
+          "@expo/ui",
+          "expo-widgets",
+          "react-native-nfc-manager",
+          "react-native-screens"
         ]
       }
     }

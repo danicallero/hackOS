@@ -449,6 +449,22 @@ open ios/*.xcworkspace
 open -a "Android Studio" android
 ```
 
+### Patches to native code
+
+iOS builds link prebuilt binaries, so a `patches/` change to a package's native
+code can sit in `node_modules` and never be compiled (#1904):
+
+- React Native's own native code always comes prebuilt. Fix the problem in
+  JavaScript or in a local module; `ios.buildReactNativeFromSource` in `app.json`
+  is the alternative, at the cost of much slower iOS builds.
+- Expo can link any other package prebuilt too, and the choice differs per
+  machine: [EAS Build downloads a prebuilt `react-native-screens`](https://expo.dev/changelog/sdk-56),
+  which a local build compiles. Every package patched on iOS is therefore listed
+  in `expo.autolinking.ios.buildFromSource` in `apps/mobile/package.json`.
+
+`pnpm check:native-patches`, part of `pnpm lint`, fails when a patch breaks
+either rule.
+
 ## 7. Compile and run locally
 
 ### Debug app distribution policy
