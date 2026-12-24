@@ -1,3 +1,5 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
+import { deviceTimeZone } from "@hackos/shared/event-time";
 import {
   type Href,
   useLocalSearchParams,
@@ -17,6 +19,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { formatDeviceClock } from "@/lib/clock-options";
+import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
@@ -35,19 +38,17 @@ const SOURCE_ICON: Record<ScanLogEntry["source"], SymbolViewProps["name"]> = {
   activity: "list.bullet.rectangle",
 };
 
-function dayKey(iso: string): string {
-  return typeof iso === "string" ? iso.slice(0, 10) : "";
-}
+const dayKey = (value: string | Date) => eventDayKey(value, deviceTimeZone());
 
-function dayHeading(iso: string): string {
+function dayHeading(iso: string, language: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  if (dayKey(iso) === dayKey(today.toISOString())) return "today";
-  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "yesterday";
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  if (dayKey(iso) === dayKey(today)) return "today";
+  if (dayKey(iso) === dayKey(yesterday)) return "yesterday";
+  return formatDeviceClock(date, language, { day: "numeric", month: "long" });
 }
 
 export function ScanLogScreen() {
@@ -57,7 +58,7 @@ export function ScanLogScreen() {
   const pathname = usePathname();
   const router = useRouter();
   const [coldLink] = useState(() => !router.canGoBack());
-  const { t } = useLocale();
+  const { language, t } = useLocale();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<ScanLogEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -199,7 +200,7 @@ export function ScanLogScreen() {
 
   const groups: { heading: string; entries: ScanLogEntry[] }[] = [];
   for (const entry of filteredItems) {
-    const heading = dayHeading(entry.occurredAt);
+    const heading = dayHeading(entry.occurredAt, language);
     const last = groups[groups.length - 1];
     if (last?.heading === heading) last.entries.push(entry);
     else groups.push({ heading, entries: [entry] });
@@ -218,16 +219,6 @@ export function ScanLogScreen() {
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
     >
-      <Text
-        style={{
-          ...type.subhead,
-          color: colors.secondaryLabel,
-          lineHeight: 21,
-          paddingHorizontal: 4,
-        }}
-      >
-        {t("scanLogDescription")}
-      </Text>
       {error ? (
         <RequestFeedback
           error={error}
@@ -282,7 +273,6 @@ function searchableEntryText(entry: ScanLogEntry, t: ReturnType<typeof useLocale
     methodLabel(entry, t),
     entry.detail,
     entry.activityName,
-    entry.activityCategory,
     entry.doorKind,
     entry.doorLocation,
     entry.badgeId,
@@ -296,7 +286,7 @@ function searchableEntryText(entry: ScanLogEntry, t: ReturnType<typeof useLocale
 
 function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => void }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const { t } = useLocale();
+  const { language, t } = useLocale();
   const subject =
     [entry.subjectName, entry.subjectSurname].filter(Boolean).join(" ") ||
     t("scanLogUnknownPerson", { id: String(entry.subjectUserId) });
@@ -336,7 +326,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
                 fontVariant: ["tabular-nums"],
               }}
             >
-              {formatTime(entry.occurredAt)}
+              {formatTime(entry.occurredAt, language)}
             </Text>
           }
         >
@@ -385,7 +375,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
 function contextLabel(entry: ScanLogEntry, t: ReturnType<typeof useLocale>["t"]): string {
   if (entry.source === "activity") {
     const activity = entry.activityName ?? entry.detail ?? t("scanLogUnknownActivity");
-    return entry.activityCategory ? `${activity}, ${entry.activityCategory}` : activity;
+    return [activity, scheduleTypeMeta(entry.activityCategory, t)].filter(Boolean).join(", ");
   }
   if (entry.source === "door") {
     const direction = entry.doorKind === "out" ? t("scannerOut") : t("scannerIn");
@@ -405,10 +395,10 @@ function methodLabel(entry: ScanLogEntry, t: ReturnType<typeof useLocale>["t"]):
   return entry.badgeId ? `${method}, ${t("scanLogBadge")} ${entry.badgeId}` : method;
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string, language: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return formatDeviceClock(date, undefined, {
+  return formatDeviceClock(date, language, {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",

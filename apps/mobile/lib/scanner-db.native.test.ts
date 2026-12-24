@@ -410,6 +410,26 @@ describe("scan queue ownership (H25)", () => {
       expect(await scanner.syncErrorHistory(OWNER)).toEqual([]);
     }));
 
+  it("forgets a scan whose person is gone, but not that it was rejected (H54)", () =>
+    withSqliteQueue(async (scanner, sqlite) => {
+      const id = await scanner.enqueueLocalScan(scan, OWNER, "scan-1");
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OTHER_OWNER);
+      expect(await scanner.pendingScans(OWNER)).toHaveLength(1);
+
+      await scanner.forgetRejectedScan(id, "badge_unknown", OWNER);
+      expect(await scanner.pendingScans(OWNER)).toEqual([]);
+      expect(await scanner.syncErrorHistory(OWNER)).toEqual([
+        expect.objectContaining({
+          scanId: id,
+          kind: scan.kind,
+          type: "rejected",
+          message: "badge_unknown",
+        }),
+      ]);
+      expect(sqlite.prepare("SELECT * FROM pending_scans").all()).toEqual([]);
+    }));
+
   it("purges every owner's queue at an API environment boundary", () =>
     withSqliteQueue(async (scanner) => {
       await scanner.enqueueLocalScan(scan, OWNER, "scan-1");

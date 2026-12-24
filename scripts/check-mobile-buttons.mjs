@@ -10,7 +10,6 @@ const TILE = "a tile, its icon over its label";
 const allowed = {
   "components/person-operations-screen.tsx": SWIPE,
   "components/presence-management.tsx": SWIPE,
-  "components/scanner-transaction-status.tsx": SWIPE,
   "components/stand-detail-screen.tsx": SWIPE,
   "components/activity-actions.tsx": TILE,
   "components/project-ui.tsx": TILE,

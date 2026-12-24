@@ -63,7 +63,7 @@ jest.mock("@/components/nfc-reader", () => ({
   },
 }));
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupportStatus: () => mockNfcSupport }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: jest.fn().mockResolvedValue({ items: [], byRole: [] }),

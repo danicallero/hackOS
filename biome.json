@@ -90,7 +90,7 @@
         "apps/mobile/components/role-pill.tsx",
         "apps/mobile/components/scanner-action-button.tsx",
         "apps/mobile/components/scanner-error-card.tsx",
-        "apps/mobile/components/scanner-transaction-status.tsx",
+        "apps/mobile/components/scanner-queue-button.tsx",
         "apps/mobile/components/schedule-form-parts.tsx"
       ],
       "linter": {
