@@ -152,10 +152,11 @@ saves `socials` with the text and sends `shareCv` only when a CV exists.
   | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
   | Notifications | always, in every phase | Remind me later |
 
-  The choice steps open with why, then the two answers as single-choice cards (the way
+  The choice steps open with why, in at most three one-sentence points, then the two answers as single-choice cards (the way
   out says what it means under its label; not being a mentor is only offered when the
   server allows `decline`). Continue on "Set up my profile" or "Yes, I want to help"
-  opens the editor, whose own consent action publishes; the step completes once the
+  opens the editor, whose own consent action publishes (the public profile's full notice about the
+  public screens is there, not in the step); the step completes once the
   profile is actually shared or published. Continue on the way out records `decline`
   (opting out of the public profile also saves it hidden). People who are not
   participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's

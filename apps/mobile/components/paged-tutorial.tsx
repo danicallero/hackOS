@@ -14,13 +14,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { slideIn } from "@/lib/slide-transition";
 import { colors, motion, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 export interface TutorialStep {
   key: string;
@@ -34,6 +37,9 @@ export interface TutorialStep {
   glass?: boolean;
   after?: ReactNode;
 }
+
+const WASH = "activity";
+const DOT = 6;
 
 /** H38, #934, #935: steps show the real component, so tutorial and app cannot drift. */
 export function PagedTutorial({
@@ -50,6 +56,7 @@ export function PagedTutorial({
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
   const direction = useSharedValue(1);
+  const [dockHeight, setDockHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [forward, setForward] = useState(true);
   useEffect(() => {
@@ -58,6 +65,7 @@ export function PagedTutorial({
   const step = steps[index] ?? steps[0];
   if (!step) return null;
   const last = index === steps.length - 1;
+  const dotsTop = Math.max(space.xxl, topInset + space.md);
   return (
     <Modal
       animationType={reduced ? "fade" : "slide"}
@@ -66,7 +74,7 @@ export function PagedTutorial({
       visible={visible}
     >
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <ActivityBackdrop dark type="activity" vivid />
+        <ActivityBackdrop dark type={WASH} vivid />
         <Animated.View
           key={step.key}
           pointerEvents="none"
@@ -124,103 +132,109 @@ export function PagedTutorial({
         >
           <DriftingSymbol name={step.symbol} top={topInset + space.md} />
         </Animated.View>
-        <View
-          style={{
-            flex: 1,
+        <ScrollView
+          // A new step starts at its top, not where the last one was scrolled to.
+          key={step.key}
+          testID="tutorial-scroll"
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            paddingBottom: dockClearance(dockHeight),
             paddingHorizontal: space.xl,
-            paddingTop: Math.max(space.xxl, topInset + space.md),
+            paddingTop: dotsTop + DOT + space.xl,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View
+            entering={
+              step.glass
+                ? reduced
+                  ? undefined
+                  : slideIn(forward ? "right" : "left", { duration: motion.duration.base })
+                : reduced
+                  ? FadeIn.duration(motion.duration.fast)
+                  : (forward ? FadeInRight : FadeInLeft)
+                      .duration(motion.duration.base)
+                      .withInitialValues({
+                        transform: [{ translateX: forward ? space.md : -space.md }],
+                      })
+            }
+            style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
+          >
+            <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
+              <Text accessibilityRole="header" style={[type.title2, { color: colors.onBackdrop }]}>
+                {step.title}
+              </Text>
+              <Text style={[type.callout, { color: colors.onBackdropSecondary }]}>{step.body}</Text>
+            </View>
+            <View
+              style={{
+                alignSelf: "center",
+                maxWidth: 480,
+                pointerEvents: "none",
+                width: "100%",
+                ...(step.grounded
+                  ? {
+                      backgroundColor: colors.background,
+                      borderCurve: "continuous",
+                      borderRadius: radius.container,
+                      overflow: "hidden",
+                      paddingHorizontal: space.lg,
+                    }
+                  : null),
+              }}
+            >
+              {step.example}
+            </View>
+            {step.after}
+          </Animated.View>
+        </ScrollView>
+        <TopEdgeBlur
+          dark
+          height={dotsTop + DOT + space.lg}
+          backdrop={<ActivityBackdrop dark type={WASH} vivid />}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: space.xs,
+            justifyContent: "center",
+            left: 0,
+            position: "absolute",
+            right: 0,
+            top: dotsTop,
+            zIndex: zIndex.bandControl,
           }}
         >
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.xs,
-              justifyContent: "center",
-            }}
-          >
-            {steps.length > 1
-              ? steps.map((item, position) => (
-                  <View
-                    key={item.key}
-                    style={{
-                      backgroundColor:
-                        position <= index ? colors.onBackdrop : colors.onBackdropSeparator,
-                      borderRadius: radius.full,
-                      height: 6,
-                      width: position === index ? 24 : 6,
-                    }}
-                  />
-                ))
-              : null}
-          </View>
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              flexGrow: 1,
-              justifyContent: "center",
-              paddingVertical: space.xl,
-            }}
-            showsVerticalScrollIndicator={false}
-          >
-            <Animated.View
-              key={step.key}
-              entering={
-                step.glass
-                  ? reduced
-                    ? undefined
-                    : slideIn(forward ? "right" : "left", { duration: motion.duration.base })
-                  : reduced
-                    ? FadeIn.duration(motion.duration.fast)
-                    : (forward ? FadeInRight : FadeInLeft)
-                        .duration(motion.duration.base)
-                        .withInitialValues({
-                          transform: [{ translateX: forward ? space.md : -space.md }],
-                        })
-              }
-              style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
-            >
-              <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
-                <Text
-                  accessibilityRole="header"
-                  style={[type.title2, { color: colors.onBackdrop }]}
-                >
-                  {step.title}
-                </Text>
-                <Text style={[type.callout, { color: colors.onBackdropSecondary }]}>
-                  {step.body}
-                </Text>
-              </View>
-              <View
-                style={{
-                  alignSelf: "center",
-                  maxWidth: 480,
-                  pointerEvents: "none",
-                  width: "100%",
-                  ...(step.grounded
-                    ? {
-                        backgroundColor: colors.background,
-                        borderCurve: "continuous",
-                        borderRadius: radius.container,
-                        overflow: "hidden",
-                        paddingHorizontal: space.lg,
-                      }
-                    : null),
-                }}
-              >
-                {step.example}
-              </View>
-              {step.after}
-            </Animated.View>
-          </ScrollView>
+          {steps.length > 1
+            ? steps.map((item, position) => (
+                <View
+                  key={item.key}
+                  style={{
+                    backgroundColor:
+                      position <= index ? colors.onBackdrop : colors.onBackdropSeparator,
+                    borderRadius: radius.full,
+                    height: DOT,
+                    width: position === index ? 24 : DOT,
+                  }}
+                />
+              ))
+            : null}
         </View>
-        <View
+        <FloatingDock
+          wash={WASH}
+          height={dockHeight}
+          onHeight={setDockHeight}
           style={{
             alignSelf: "center",
             maxWidth: 560,
             paddingBottom: Math.max(space.xl, bottomInset),
             gap: space.xs,
             paddingHorizontal: space.xl,
+            paddingTop: space.md,
             width: "100%",
           }}
         >
@@ -258,7 +272,7 @@ export function PagedTutorial({
               },
             }}
           />
-        </View>
+        </FloatingDock>
       </View>
     </Modal>
   );

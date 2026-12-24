@@ -20,7 +20,7 @@ export function StepNavigationRow({
 }) {
   const ink = colors.onBackdropInverse;
   return (
-    <View style={{ flexDirection: "row", gap: space.xs }}>
+    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       {back ? (
         <PressableFeedback
           accessibilityLabel={back.label}
@@ -53,10 +53,12 @@ export function StepNavigationRow({
             alignItems: "center",
             backgroundColor: colors.onBackdropCard,
             borderRadius: RADIUS,
-            height: HEIGHT,
             justifyContent: "center",
+            minHeight: HEIGHT,
+            maxWidth: "50%",
+            minWidth: 104,
             paddingHorizontal: space.sm,
-            width: 104,
+            paddingVertical: space.xs,
           }}
         >
           <Text
@@ -80,11 +82,12 @@ export function StepNavigationRow({
           backgroundColor: colors.onBackdrop,
           borderRadius: RADIUS,
           flex: 1,
-          height: HEIGHT,
           justifyContent: "center",
+          minHeight: HEIGHT,
           minWidth: 0,
           opacity: primary.disabled && !primary.busy ? 0.45 : 1,
           paddingHorizontal: space.xl,
+          paddingVertical: space.xs,
         }}
       >
         {primary.busy ? (

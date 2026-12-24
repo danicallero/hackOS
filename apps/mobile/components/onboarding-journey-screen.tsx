@@ -29,6 +29,7 @@ import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
 import { DietaryFields } from "@/components/dietary-fields";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
@@ -209,6 +210,7 @@ export default function OnboardingJourneyScreen() {
 
   const wash = step ? WASH[step] : "talk";
   const page = {
+    wash,
     dragging,
     decided,
     deferrable,
@@ -276,6 +278,7 @@ export default function OnboardingJourneyScreen() {
 const PhaseFractionContext = createContext<(fraction: number | null) => void>(() => {});
 
 const PageContext = createContext<{
+  wash: string;
   mentorOptOut: boolean;
   deferrable: ReadonlySet<OnboardingStep>;
   dragging: boolean;
@@ -474,6 +477,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const typing = useKeyboardOpen();
+  const [dockHeight, setDockHeight] = useState(0);
   // The only typed field closes its step, so the end of the page is where it is.
   useEffect(() => {
     if (!typing) return;
@@ -484,50 +488,56 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   if (!page) return null;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <ScrollView
-        ref={scroll}
-        scrollEnabled={!page.dragging}
-        alwaysBounceVertical={false}
-        contentInsetAdjustmentBehavior="never"
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          gap: space.xxl,
-          ...readable.content,
-          paddingBottom: space.xxl,
-          paddingTop: insets.top + space.lg,
-        }}
-      >
-        <DriftingSymbol name={page.symbol} top={insets.top + 8} />
-        <EventLockup />
-        <Animated.View
-          entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
-          style={{ gap: space.xxl }}
+      {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
+      <View style={{ flex: 1 }}>
+        <ScrollView
+          ref={scroll}
+          scrollEnabled={!page.dragging}
+          alwaysBounceVertical={false}
+          contentInsetAdjustmentBehavior="never"
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            gap: space.xxl,
+            ...readable.content,
+            paddingBottom: dockClearance(dockHeight),
+            paddingTop: insets.top + space.lg,
+          }}
         >
-          <Text
-            accessibilityRole="header"
-            selectable
-            style={{
-              color: colors.onBackdrop,
-              fontSize: type.largeTitle.fontSize,
-              fontWeight: "700",
-            }}
+          <DriftingSymbol name={page.symbol} top={insets.top + 8} />
+          <EventLockup />
+          <Animated.View
+            entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
+            style={{ gap: space.xxl }}
           >
-            {page.title}
-          </Text>
-          {page.progress}
-          {children}
-        </Animated.View>
-      </ScrollView>
-      <View
-        style={{
-          ...readable.content,
-          gap: space.xs,
-          paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
-          paddingTop: space.sm,
-        }}
-      >
-        {actions}
+            <Text
+              accessibilityRole="header"
+              selectable
+              style={{
+                color: colors.onBackdrop,
+                fontSize: type.largeTitle.fontSize,
+                fontWeight: "700",
+              }}
+            >
+              {page.title}
+            </Text>
+            {page.progress}
+            {children}
+          </Animated.View>
+        </ScrollView>
+        <FloatingDock
+          wash={page.wash}
+          height={dockHeight}
+          onHeight={setDockHeight}
+          style={{
+            ...readable.content,
+            gap: space.xs,
+            paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
+            paddingTop: space.sm,
+          }}
+        >
+          {actions}
+        </FloatingDock>
       </View>
     </KeyboardAvoidingView>
   );
@@ -660,12 +670,10 @@ function Points({ children }: { children: ReactNode }) {
 
 function Why({
   points,
-  note,
   choices,
   actions,
 }: {
   points: { icon: SymbolViewProps["name"]; title: MessageKey; body: MessageKey }[];
-  note?: ReactNode;
   choices: ReactNode;
   actions: ReactNode;
 }) {
@@ -682,7 +690,6 @@ function Why({
           />
         ))}
       </Points>
-      {note}
       <Choices>{choices}</Choices>
     </StepPage>
   );
@@ -906,18 +913,9 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
           title: "publicProfileWhy1Title",
           body: attendsAsParticipant(me) ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest",
         },
-        {
-          icon: "person.crop.circle",
-          title: "publicProfileWhy2Title",
-          body: "publicProfileWhy2Body",
-        },
+        { icon: "tv", title: "networkingNoticeScreensTitle", body: "publicProfileWhy2Body" },
         { icon: "hand.raised", title: "publicProfileWhy3Title", body: "publicProfileWhy3Body" },
       ]}
-      note={
-        <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
-          {t("publicProfileExplainScreensBody")}
-        </Text>
-      }
       choices={
         <>
           <ChoiceCard

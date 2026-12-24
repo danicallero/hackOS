@@ -23,6 +23,7 @@ import {
 } from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
+import { dockClearance, FloatingDock } from "@/components/floating-dock";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
@@ -54,7 +55,6 @@ import { clearAccountData } from "@/lib/storage-usage";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors, ROW_MIN_HEIGHT, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { zIndex } from "@/theme/tokens";
 
 const WASH = "destructive";
 /** The native bar's height: Back sits in it, over the wash. */
@@ -765,7 +765,7 @@ function RemovalPage({
                   ...readable.content,
                   gap: space.xxl,
                   // The action floats over the page, so the last line can scroll clear above it.
-                  paddingBottom: footerHeight + space.xl,
+                  paddingBottom: footer ? dockClearance(footerHeight) : insets.bottom + space.xl,
                   paddingTop: insets.top + BAR_HEIGHT + space.sm,
                 }}
               >
@@ -791,30 +791,22 @@ function RemovalPage({
               </ScrollView>
             </ScrollEdge>
             {footer ? (
-              <TopEdgeBlur
-                dark
-                edge="bottom"
+              <FloatingDock
+                wash={WASH}
                 height={footerHeight}
-                backdrop={<ActivityBackdrop dark type={WASH} vivid />}
-              />
+                onHeight={setFooterHeight}
+                style={{
+                  ...readable.content,
+                  gap: space.md,
+                  paddingBottom: keyboardVisible
+                    ? space.sm
+                    : Math.max(insets.bottom, tabBarBottomInset) + space.sm,
+                  paddingTop: space.md,
+                }}
+              >
+                {footer}
+              </FloatingDock>
             ) : null}
-            <View
-              pointerEvents="box-none"
-              onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-              style={{
-                ...readable.content,
-                bottom: 0,
-                gap: space.md,
-                position: "absolute",
-                zIndex: zIndex.bandControl,
-                paddingBottom: keyboardVisible
-                  ? space.sm
-                  : Math.max(insets.bottom, tabBarBottomInset) + space.sm,
-                paddingTop: space.md,
-              }}
-            >
-              {footer}
-            </View>
           </View>
         </KeyboardAvoidingView>
       </InkContext.Provider>
