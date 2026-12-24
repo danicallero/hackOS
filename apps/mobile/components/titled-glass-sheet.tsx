@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetModal } from "@/components/app-sheet";
-import { GlassView } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { ActionButton, LegacyHeaderIconButton } from "@/components/native-ui";
+import { ActionButton } from "@/components/native-ui";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
-import { CONTROL_INSET, colors, ROW_MIN_HEIGHT, radius, space, type } from "@/theme";
+import { CONTROL_INSET, colors, ROW_MIN_HEIGHT, space, type } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 const TITLE_BAND = space.xxxl * 2;
@@ -78,14 +78,7 @@ export function TitledGlassSheet({
           zIndex: zIndex.bandControl,
         }}
       >
-        <GlassView
-          colorScheme="auto"
-          glassEffectStyle="regular"
-          isInteractive
-          style={{ borderRadius: radius.full, height: 44, width: 44 }}
-        >
-          <LegacyHeaderIconButton accessibilityLabel={t("close")} icon="xmark" onPress={onClose} />
-        </GlassView>
+        <GlassIconButton accessibilityLabel={t("close")} icon="xmark" onPress={onClose} />
       </View>
       {confirm ? (
         <View

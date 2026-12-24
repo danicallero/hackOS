@@ -1222,24 +1222,19 @@ function PhoneAlerts({
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Section title={t("onboardingPhoneAlerts")}>
-        {PHONE_CATEGORIES.map((category, position) => (
-          <View key={category}>
-            {position > 0 ? <Separator /> : null}
-            <ToggleRow
-              label={categoryTitle(category, t)}
-              value={preferences.enabledFor(category, "push")}
-              busy={preferences.savingKey === `${category}:push`}
-              onChange={(on) => void preferences.toggle(category, "push", on)}
-            />
-          </View>
-        ))}
-      </Section>
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
-      ) : null}
-    </>
+    <Section title={t("onboardingPhoneAlerts")}>
+      {PHONE_CATEGORIES.map((category, position) => (
+        <View key={category}>
+          {position > 0 ? <Separator /> : null}
+          <ToggleRow
+            label={categoryTitle(category, t)}
+            value={preferences.enabledFor(category, "push")}
+            busy={preferences.savingKey === `${category}:push`}
+            onChange={(on) => void preferences.toggle(category, "push", on)}
+          />
+        </View>
+      ))}
+    </Section>
   );
 }
 
@@ -1270,9 +1265,6 @@ function LiveActivitiesPhase() {
             onReorder={(order) => void kinds.reorder(order)}
           />
         </Section>
-      ) : null}
-      {kinds.actionError ? (
-        <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
       ) : null}
     </>
   );

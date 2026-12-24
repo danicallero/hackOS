@@ -218,3 +218,13 @@ true top from the offsets seen before the first drag, scrolls there on
 re-press, sets `scrollToOverflowEnabled`, and moves a page iOS restored to
 y 0 back to its true top. Android rests at 0 and is unchanged. A guard test
 fails when a screen with the automatic inset calls `useScrollToTop` directly.
+
+## A modal over a pending push
+
+UIKit starts a push or replace on the next layout, not when it is asked to. A full-screen modal
+presented in between (the onboarding, right after the tabs replace the session screen) takes the
+stack off the window: the transition never starts, and UIKit hands its leftover swipe-back
+interactor to the next push. With `Link.AppleZoom` that push crashes in
+`_startInterruptibleTransition:` (#1948). `patches/react-native-screens@4.31.0.patch` lays the stack
+out before presenting, so the transition starts first; keep it when upgrading until upstream does.
+`test/zoom-push-after-modal.test.ts` fails if it is lost.

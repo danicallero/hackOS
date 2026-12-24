@@ -1,6 +1,6 @@
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
-import { haptic } from "@/lib/haptics";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { radius, type } from "@/theme/tokens";
@@ -43,7 +43,9 @@ export function SegmentedControl({
       {values.map((value, index) => {
         const selected = index === selectedIndex;
         return (
-          <Pressable
+          <PressableFeedback
+            focusRadius={radius.chip}
+            haptic="selection"
             key={value}
             accessibilityLabel={value}
             accessibilityRole="tab"
@@ -53,11 +55,8 @@ export function SegmentedControl({
               min: 1,
               now: selectedIndex + 1,
             }}
-            onPress={() => {
-              void haptic("selection");
-              onChange(index);
-            }}
-            style={({ pressed }) => ({
+            onPress={() => onChange(index)}
+            style={{
               alignItems: "center",
               backgroundColor: selected ? thumb : colors.transparent,
               borderCurve: "continuous",
@@ -66,9 +65,8 @@ export function SegmentedControl({
               flex: 1,
               justifyContent: "center",
               minHeight: 44,
-              opacity: pressed ? 0.65 : 1,
               paddingHorizontal: 8,
-            })}
+            }}
           >
             <Text
               // H55: one line like the iOS control; a long label shrinks instead of wrapping.
@@ -86,7 +84,7 @@ export function SegmentedControl({
             >
               {value}
             </Text>
-          </Pressable>
+          </PressableFeedback>
         );
       })}
     </View>

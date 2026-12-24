@@ -14,12 +14,13 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { CircleButton, NavRow } from "@/components/project-ui";
+import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
 import { useScrollBleed } from "@/components/side-bleed";
@@ -156,8 +157,7 @@ export function HelpPage({
   // under it (H61).
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const barTop = process.env.EXPO_OS === "android" ? headerHeight : 0;
-  // Only a user pull spins the control; background revalidation stays silent.
-  const [pulling, setPulling] = useState(false);
+  const refreshControl = usePullRefresh(() => refresh?.());
   const [scrolled, setScrolled] = useState(false);
   // iOS reports the offset from under the transparent bar, so rest is minus the inset.
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
@@ -189,17 +189,7 @@ export function HelpPage({
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            refreshControl={
-              refresh ? (
-                <AppRefreshControl
-                  refreshing={pulling}
-                  onRefresh={() => {
-                    setPulling(true);
-                    void Promise.resolve(refresh()).finally(() => setPulling(false));
-                  }}
-                />
-              ) : undefined
-            }
+            refreshControl={refresh ? refreshControl : undefined}
             // A tinted page lets its wash run under the bar; only the content starts below it.
             contentContainerStyle={{
               paddingTop: tinted ? 0 : barTop,
@@ -295,11 +285,10 @@ export function HelpPage({
                         {filterMenu ? <HelpFilterControl filterMenu={filterMenu} /> : null}
                         {menu ? <HelpMenuButton menu={menu} /> : null}
                         {action ? (
-                          <CircleButton
+                          <GlassIconButton
                             icon={action.icon}
-                            label={action.label}
+                            accessibilityLabel={action.label}
                             disabled={action.disabled}
-                            size={48}
                             onPress={action.onPress}
                           />
                         ) : null}
@@ -471,10 +460,9 @@ function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
   const only = onlyItem(menu);
   if (only) {
     return (
-      <CircleButton
+      <GlassIconButton
         icon={only.icon as SymbolViewProps["name"]}
-        label={only.title}
-        size={48}
+        accessibilityLabel={only.title}
         onPress={only.onPress}
       />
     );
@@ -482,7 +470,7 @@ function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
   return (
     <>
       <View ref={trigger} collapsable={false}>
-        <CircleButton icon="ellipsis" label={menu.label} size={48} onPress={open} />
+        <GlassIconButton icon="ellipsis" accessibilityLabel={menu.label} onPress={open} />
       </View>
       <MenuPopover
         visible={visible}

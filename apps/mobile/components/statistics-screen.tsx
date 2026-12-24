@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
 import type { TextStyle } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { EventStatistics } from "@/components/event-statistics";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
@@ -28,7 +28,6 @@ export default function StatisticsScreen() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [eventStats, setEventStats] = useState<EventStats | null>(null);
   const [eventError, setEventError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const canViewStats = canViewStaffStatistics(me?.capabilities ?? []);
   const canViewEvent = canViewEventStatistics(me?.capabilities ?? []);
@@ -76,11 +75,10 @@ export default function StatisticsScreen() {
   useRetryOnReconnect(statsError !== null, loadStats);
   useRetryOnReconnect(eventError !== null, loadEventStats);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await Promise.all([refetch(), loadStats(), loadEventStats()]);
-    setRefreshing(false);
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([refetch(), loadStats(), loadEventStats()]),
+    colors.onBackdropSecondary,
+  );
 
   const page = (children: ReactNode) => (
     <WashPage
@@ -88,15 +86,7 @@ export default function StatisticsScreen() {
       symbol="chart.bar.xaxis"
       title={t("accountStatistics")}
       lead={t("statisticsOverviewDescription")}
-      refreshControl={
-        me && canViewStats ? (
-          <AppRefreshControl
-            refreshing={refreshing}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void onRefresh()}
-          />
-        ) : undefined
-      }
+      refreshControl={me && canViewStats ? refreshControl : undefined}
     >
       {children}
     </WashPage>

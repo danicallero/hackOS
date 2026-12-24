@@ -15,7 +15,9 @@ header (`transparentDetailHeaderOptions`, as the scanner's person detail), so
 no bar covers the centered avatar; Android floats its own glass back button.
 
 The scanner's person details use an adaptive neutral backdrop and translucent
-cards, with text and controls adapting to light and dark appearances.
+cards, with text and controls adapting to light and dark appearances. The loading page and the
+loaded one are the same `PersonHeroPage` (`components/person-hero-page.tsx`), so opening a person
+never changes the ground under the photo.
 
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 

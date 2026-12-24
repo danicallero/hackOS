@@ -456,6 +456,7 @@ function EntityPickerModal(props: PickerSheetProps) {
           top={space.lg}
           side="right"
           icon="checkmark"
+          prominent
           accessibilityLabel={t("close")}
           onPress={props.onClose}
         />

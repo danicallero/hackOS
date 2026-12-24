@@ -5,7 +5,6 @@ import { Linking, Text, type TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AuthAlert,
-  AuthButton,
   AuthField,
   AuthFieldGroup,
   AuthHeader,
@@ -14,6 +13,7 @@ import {
 } from "@/components/auth-ui";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
+import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VersionText } from "@/components/version-text";
 import { alert } from "@/lib/alert";
@@ -331,7 +331,8 @@ export default function SignInScreen() {
             onSubmitEditing={() => void onSubmit()}
           />
         </AuthFieldGroup>
-        <AuthButton
+        <ActionButton
+          variant="filled"
           label={t("signInButton")}
           testID={UI_TEST_IDS.auth.submit}
           busy={submitting}

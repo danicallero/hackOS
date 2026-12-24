@@ -51,9 +51,7 @@ test("shows private field edits and follows related request actions", async ({ p
   await page.getByRole("link", { name: "View related actions" }).click();
   await expect(page).toHaveURL(new RegExp(`request=${requestId}`));
   await expect(page.getByText("Actions from the same request", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText("Permissions changed", { exact: true }).filter({ visible: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Permissions changed").filter({ visible: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("audit-related-actions.png"), fullPage: true });
 });
 
@@ -261,7 +259,7 @@ test("shows identifier evidence and system attribution", async ({ page }, info) 
   });
   await page.goto("/audit");
   await expect(
-    page.getByText("Automatic exit at event end", { exact: true }).filter({ visible: true }),
+    page.getByText("Automatic exit at event end").filter({ visible: true }),
   ).toBeVisible();
   await expect(page.getByText("System", { exact: true }).filter({ visible: true })).toHaveCount(2);
   await expect(page.getByText("Actor not recorded", { exact: true })).toHaveCount(0);

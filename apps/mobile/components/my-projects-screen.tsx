@@ -4,15 +4,15 @@ import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassIconButton } from "@/components/glass-icon-button";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { QueueReveal } from "@/components/my-queue-screen";
-import { EmptyState, LegacyHeaderIconButton, LegacyScreenHeader } from "@/components/native-ui";
+import { EmptyState, LegacyScreenHeader } from "@/components/native-ui";
 import { NewProjectModal } from "@/components/new-project-screen";
 import { PageRow, RowList } from "@/components/page-section";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   PROJECT_TILE,
   ProjectRow,
@@ -22,7 +22,7 @@ import {
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { useReveal } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import type { SymbolViewProps } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -45,7 +45,7 @@ import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, space } from "@/theme";
+import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
@@ -112,15 +112,7 @@ export function MyProjectsScreen() {
     () => Promise.all([loadMine(), loadInvites(), loadQueue()]).then(() => undefined),
     [loadMine, loadInvites, loadQueue],
   );
-  const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [load]);
+  const refreshControl = usePullRefresh(load);
   const projects = mine.data?.projects ?? null;
   const canCreate = mine.data?.canCreate ?? false;
   const empty = projects?.length === 0 && !mine.error;
@@ -140,24 +132,36 @@ export function MyProjectsScreen() {
   const barTitle = useBarTitleOptions(t("projects"));
   const openInvites = useCallback(() => router.push("/queue/invites"), [router]);
   const openGallery = useCallback(() => router.push("/projects/gallery"), [router]);
+  const [creating, setCreating] = useState(false);
   const queueReveal = useReveal(t("projectQueue"));
   const openQueue = queueReveal.show;
   const queueHint = useCoachMark({
     name: "projects-queue",
     userId: me?.id,
     // The projects decide whether "+" stands beside the queue button.
-    enabled: !mine.loading && hasOpenQueueEntry(queue),
+    enabled: !mine.loading && !creating && hasOpenQueueEntry(queue),
     anchor: queueReveal.anchor,
     barItemLabel: t("projectQueue"),
   });
-  const { markSeen, rearm } = queueHint;
-  useFocusEffect(rearm);
+  const { markSeen, putAway, whileFocused } = queueHint;
+  useFocusEffect(whileFocused);
   // Opening My queue by any path means the hint did its job.
   useEffect(() => {
     if (queueReveal.open) markSeen();
   }, [queueReveal.open, markSeen]);
-  const [creating, setCreating] = useState(false);
-  const openNew = useCallback(() => setCreating(true), []);
+  // Pressing the tab again scrolls to the top without leaving the screen or touching its content.
+  useEffect(() => {
+    const stops: (() => void)[] = [];
+    for (let level = navigation; level; level = level.getParent())
+      stops.push(level.addListener("tabPress" as never, putAway));
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [navigation, putAway]);
+  const openNew = useCallback(() => {
+    putAway();
+    setCreating(true);
+  }, [putAway]);
   const closeNew = useCallback(() => setCreating(false), []);
   const created = useCallback(
     (id: number) => {
@@ -181,12 +185,24 @@ export function MyProjectsScreen() {
         ? undefined
         : () => (
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <CircleButton icon="photo.on.rectangle" label={t("gallery")} onPress={openGallery} />
+              <GlassIconButton
+                icon="photo.on.rectangle"
+                accessibilityLabel={t("gallery")}
+                onPress={openGallery}
+              />
               <View ref={queueReveal.anchor} collapsable={false}>
-                <CircleButton icon="list.number" label={t("projectQueue")} onPress={openQueue} />
+                <GlassIconButton
+                  icon="list.number"
+                  accessibilityLabel={t("projectQueue")}
+                  onPress={openQueue}
+                />
               </View>
               {canCreate ? (
-                <CircleButton icon="plus" label={t("createProject")} onPress={openNew} />
+                <GlassIconButton
+                  icon="plus"
+                  accessibilityLabel={t("createProject")}
+                  onPress={openNew}
+                />
               ) : null}
             </View>
           ),
@@ -246,50 +262,29 @@ export function MyProjectsScreen() {
     return { subtitle, leading, status };
   }
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View onTouchStart={putAway} style={{ flex: 1, backgroundColor: colors.background }}>
       {androidHeader ? (
         <LegacyScreenHeader
           actions={
             <>
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{ borderRadius: radius.full, height: 44, width: 44 }}
-              >
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t("gallery")}
-                  icon="photo.on.rectangle"
-                  onPress={openGallery}
-                />
-              </GlassView>
+              <GlassIconButton
+                accessibilityLabel={t("gallery")}
+                icon="photo.on.rectangle"
+                onPress={openGallery}
+              />
               <View ref={queueReveal.anchor} collapsable={false}>
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    accessibilityLabel={t("projectQueue")}
-                    icon="list.number"
-                    onPress={openQueue}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  accessibilityLabel={t("projectQueue")}
+                  icon="list.number"
+                  onPress={openQueue}
+                />
               </View>
               {canCreate ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  isInteractive
-                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
-                >
-                  <LegacyHeaderIconButton
-                    accessibilityLabel={t("createProject")}
-                    icon="plus"
-                    onPress={openNew}
-                  />
-                </GlassView>
+                <GlassIconButton
+                  accessibilityLabel={t("createProject")}
+                  icon="plus"
+                  onPress={openNew}
+                />
               ) : null}
             </>
           }
@@ -311,9 +306,7 @@ export function MyProjectsScreen() {
         {...trueTop.scrollProps}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
         contentContainerStyle={{
           gap: 24,
           paddingTop: space.sm,
@@ -403,7 +396,7 @@ export function MyProjectsScreen() {
       <CoachMark
         frame={queueHint.frame}
         text={t("coachProjectsQueue")}
-        onDismiss={queueHint.hide}
+        onDismiss={markSeen}
         onTargetPress={openQueue}
       />
       <QueueReveal
@@ -411,34 +404,5 @@ export function MyProjectsScreen() {
         toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
       />
     </View>
-  );
-}
-
-function CircleButton({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: 44,
-        justifyContent: "center",
-        width: 44,
-      }}
-    >
-      <SymbolView name={icon} tintColor={colors.accent} size={19} weight="semibold" />
-    </PressableFeedback>
   );
 }

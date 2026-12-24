@@ -25,17 +25,9 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Modal, Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -212,7 +204,7 @@ export function MenuPopover({
 
   return (
     <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={onClose}>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}
@@ -489,7 +481,7 @@ function AndroidMenu({
 
   return (
     <>
-      <Pressable
+      <PressableFeedback
         ref={trigger}
         onLongPress={shouldOpenOnLongPress ? show : undefined}
         onPress={shouldOpenOnLongPress ? undefined : show}
@@ -497,7 +489,7 @@ function AndroidMenu({
         testID={testID}
       >
         {children as ReactNode}
-      </Pressable>
+      </PressableFeedback>
       <MenuPopover
         anchor={anchor}
         visible={visible}

@@ -9,7 +9,6 @@ import {
   type LayoutChangeEvent,
   PixelRatio,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   type TextLayoutEvent,
@@ -34,6 +33,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -1049,7 +1049,7 @@ function ProfileHeader({
               scrim,
             ]}
           />
-          <Pressable
+          <TapSurface
             testID="profile-photo-press"
             accessible={false}
             onPress={() => {

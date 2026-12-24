@@ -10,13 +10,11 @@ import {
 } from "react";
 import {
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
-  TouchableWithoutFeedback,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -38,11 +36,10 @@ import Reanimated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { EmptyArt } from "@/components/empty-art";
 import { FixedLayout } from "@/components/fixed-layout";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
@@ -218,14 +215,16 @@ function FixedAuthScreen({
       style={{ backgroundColor: ink.scheme ? colors.transparent : colors.background, flex: 1 }}
     >
       <FixedLayout>
-        <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
-          <View style={{ flexGrow: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}>
-            <View style={[formColumn, { flexGrow: 1 }]}>
-              <View style={{ flexGrow: 1, gap: 24, justifyContent: "center" }}>{children}</View>
-              <AuthFooter>{footer}</AuthFooter>
-            </View>
+        <TapSurface
+          accessible={false}
+          onPress={Keyboard.dismiss}
+          style={{ flexGrow: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}
+        >
+          <View style={[formColumn, { flexGrow: 1 }]}>
+            <View style={{ flexGrow: 1, gap: 24, justifyContent: "center" }}>{children}</View>
+            <AuthFooter>{footer}</AuthFooter>
           </View>
-        </TouchableWithoutFeedback>
+        </TapSurface>
       </FixedLayout>
     </SafeAreaView>
   );
@@ -416,7 +415,7 @@ export function AuthField({
 
   return (
     // The whole row takes the tap, and nothing in it moves with focus or typing.
-    <Pressable
+    <TapSurface
       accessible={false}
       onPress={() => nativeRef.current?.focus()}
       style={{ flexDirection: "row", minHeight: 56, paddingLeft: space.lg }}
@@ -473,17 +472,16 @@ export function AuthField({
         ) : null}
       </View>
       {canRevealPassword ? (
-        <Pressable
+        <PressableFeedback
           accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
           accessibilityRole="button"
           onPress={() => setPasswordVisible((visible) => !visible)}
-          style={({ pressed }) => ({
+          style={{
             alignItems: "center",
             alignSelf: "stretch",
             justifyContent: "center",
             minWidth: 52,
-            opacity: pressed ? 0.6 : 1,
-          })}
+          }}
         >
           <SymbolView
             accessible={false}
@@ -492,9 +490,9 @@ export function AuthField({
             tintColor={ink.secondaryLabel}
             weight="medium"
           />
-        </Pressable>
+        </PressableFeedback>
       ) : null}
-    </Pressable>
+    </TapSurface>
   );
 }
 
@@ -531,64 +529,6 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
         {message}
       </Text>
     </View>
-  );
-}
-
-export function AuthButton({
-  label,
-  onPress,
-  disabled = false,
-  busy = false,
-  destructive = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  destructive?: boolean;
-  testID?: string;
-}) {
-  const inverted = Boolean(useInk().scheme);
-  const background = inverted ? colors.onBackdrop : colors.primaryAction;
-  const foreground = destructive
-    ? colors.destructiveFill
-    : inverted
-      ? colors.onBackdropInverse
-      : colors.primaryActionText;
-  return (
-    <PressableFeedback
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ busy }}
-      disabled={disabled || busy}
-      feedback="scale"
-      haptic="light"
-      onPress={onPress}
-      testID={testID}
-      style={{
-        alignItems: "center",
-        backgroundColor: background,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
-        flexDirection: "row",
-        gap: space.sm,
-        justifyContent: "center",
-        minHeight: 52,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.sm,
-      }}
-    >
-      {busy ? <AppActivityIndicator color={foreground} /> : null}
-      <Text
-        style={[
-          type.body,
-          { color: foreground, flexShrink: 1, fontWeight: "700", textAlign: "center" },
-        ]}
-      >
-        {label}
-      </Text>
-    </PressableFeedback>
   );
 }
 

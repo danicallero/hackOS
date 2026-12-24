@@ -4,6 +4,7 @@ import { BackHandler, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -15,6 +16,7 @@ import {
   onboardingEmailDraft,
   onboardingEmailLocked,
 } from "@/lib/notification-onboarding";
+import { showFailure } from "@/lib/show-failure";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -29,7 +31,6 @@ export default function NotificationOnboardingScreen() {
   const preferences = useNotificationPreferences();
   const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<Error | null>(null);
   const meId = me?.id;
   const prefs = preferences.prefs;
 
@@ -51,7 +52,6 @@ export default function NotificationOnboardingScreen() {
   async function save() {
     if (saving || !prefs || !draft) return;
     setSaving(true);
-    setSaveError(null);
     try {
       const next = await completeNotificationOnboarding(prefs, draft);
       emitNotificationPreferenceChange(next);
@@ -59,7 +59,7 @@ export default function NotificationOnboardingScreen() {
       await refetch();
       router.back();
     } catch (cause) {
-      setSaveError(cause instanceof Error ? cause : new Error("Failed to save"));
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void save());
     } finally {
       setSaving(false);
     }
@@ -130,8 +130,6 @@ export default function NotificationOnboardingScreen() {
             ))}
           </Section>
         )}
-
-        {saveError ? <RequestFeedback error={saveError} onRetry={() => void save()} /> : null}
 
         <View style={{ gap: space.sm }}>
           <ActionButton

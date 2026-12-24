@@ -13,10 +13,10 @@ import {
 import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
@@ -233,9 +233,9 @@ export function SearchablePickerSheet({
           ? undefined
           : () => (
               <HeaderLeading>
-                <CircleButton
+                <GlassIconButton
                   icon="xmark"
-                  label={t("cancel")}
+                  accessibilityLabel={t("cancel")}
                   disabled={closeDisabled}
                   onPress={close}
                 />
@@ -245,9 +245,9 @@ export function SearchablePickerSheet({
       headerRight: glass
         ? undefined
         : () => (
-            <CircleButton
+            <GlassIconButton
               icon="checkmark"
-              label={confirmLabel}
+              accessibilityLabel={confirmLabel}
               prominent
               disabled={confirmDisabled}
               onPress={confirm}

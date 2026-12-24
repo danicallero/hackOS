@@ -36,10 +36,12 @@ import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal, useSheetScroll } from "@/components/app-sheet";
 import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
+import { GlassIconButton, IconButton } from "@/components/glass-icon-button";
 import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
+  ActionButton,
   AppSwitch,
   FloatingGlassButton,
   Separator,
@@ -332,7 +334,7 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
   );
 }
 
-const CONFIRM_HEIGHT = 52;
+const CONFIRM_HEIGHT = 50;
 const GLYPH_SIZE = 56;
 
 /** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
@@ -558,35 +560,13 @@ function OptionSheetBody({
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
       </ScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        <PressableFeedback
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled: busy }}
-          disabled={busy}
-          feedback="opacity"
+        <ActionButton
+          variant="filled"
+          label={label}
+          busy={busy}
           onPress={onPress}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.onBackdrop,
-            borderRadius: radius.full,
-            bottom: confirmBottom,
-            justifyContent: "center",
-            left: space.lg,
-            minHeight: CONFIRM_HEIGHT,
-            position: "absolute",
-            right: space.lg,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.onBackdropInverse,
-              fontSize: type.headline.fontSize,
-              fontWeight: type.headline.fontWeight,
-            }}
-          >
-            {label}
-          </Text>
-        </PressableFeedback>
+          style={{ bottom: confirmBottom, left: space.lg, position: "absolute", right: space.lg }}
+        />
         <FloatingGlassButton
           // Centred on the line of the round glyph opposite.
           top={space.xl + (GLYPH_SIZE - 44) / 2}
@@ -625,15 +605,13 @@ export function LanguageMenu({
   return (
     <View style={{ alignItems: "center", flexDirection: "row" }}>
       {onTranslate && modified ? (
-        <PressableFeedback
-          feedback="opacity"
+        <IconButton
+          icon="sparkles"
+          iconSize={20}
+          tintColor={ink.secondaryLabel}
           accessibilityLabel={translateLabel}
-          accessibilityRole="button"
           onPress={onTranslate}
-          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-        >
-          <SymbolView accessible={false} name="sparkles" size={20} tintColor={ink.secondaryLabel} />
-        </PressableFeedback>
+        />
       ) : null}
       <MenuView
         actions={[
@@ -786,27 +764,11 @@ function FormatToolbar({
           <SymbolView accessible={false} name="list.number" size={19} tintColor={ink.label} />,
         )}
       </GlassView>
-      <GlassView
-        colorScheme={ink.scheme}
-        glassEffectStyle="regular"
-        isInteractive
-        style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
-      >
-        <PressableFeedback
-          accessibilityLabel={t("descriptionFormatHideKeyboard")}
-          accessibilityRole="button"
-          feedback="opacity"
-          onPress={onDismiss}
-          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-        >
-          <SymbolView
-            accessible={false}
-            name="keyboard.chevron.compact.down"
-            size={19}
-            tintColor={ink.label}
-          />
-        </PressableFeedback>
-      </GlassView>
+      <GlassIconButton
+        icon="keyboard.chevron.compact.down"
+        accessibilityLabel={t("descriptionFormatHideKeyboard")}
+        onPress={onDismiss}
+      />
     </View>
   );
 }
@@ -967,28 +929,12 @@ export function DescriptionEditor({
         }}
       >
         {menu}
-        <GlassView
-          colorScheme={ink.scheme}
-          glassEffectStyle="regular"
-          isInteractive
-          style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
-        >
-          <PressableFeedback
-            accessibilityLabel={previewing ? t("descriptionEdit") : t("descriptionPreview")}
-            accessibilityRole="button"
-            accessibilityState={{ selected: previewing }}
-            feedback="opacity"
-            onPress={() => setPreviewing((current) => !current)}
-            style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
-          >
-            <SymbolView
-              accessible={false}
-              name={previewing ? "pencil" : "eye"}
-              size={19}
-              tintColor={ink.label}
-            />
-          </PressableFeedback>
-        </GlassView>
+        <GlassIconButton
+          icon={previewing ? "pencil" : "eye"}
+          accessibilityLabel={previewing ? t("descriptionEdit") : t("descriptionPreview")}
+          accessibilityState={{ selected: previewing }}
+          onPress={() => setPreviewing((current) => !current)}
+        />
       </View>
     </View>
   );
