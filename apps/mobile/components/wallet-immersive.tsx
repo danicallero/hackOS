@@ -1,17 +1,12 @@
 import type { ReactNode } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { type Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  LayoutAnimationConfig,
-  SlideInLeft,
-  SlideInRight,
-  SlideOutLeft,
-  SlideOutRight,
-} from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
+import { slideIn, slideOut } from "@/lib/slide-transition";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 
@@ -89,8 +84,8 @@ export function WalletImmersive({
               <Animated.View
                 key={selectedIndex}
                 // Each pass has its own side, so both slides follow from its index.
-                entering={selectedIndex === 1 ? SlideInRight : SlideInLeft}
-                exiting={selectedIndex === 0 ? SlideOutLeft : SlideOutRight}
+                entering={slideIn(selectedIndex === 1 ? "right" : "left")}
+                exiting={slideOut(selectedIndex === 0 ? "left" : "right")}
                 style={{
                   alignItems: "center",
                   backgroundColor: colors.qrBackground,

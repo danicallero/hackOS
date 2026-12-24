@@ -44,6 +44,37 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["apps/mobile/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native-reanimated": {
+                    "importNames": [
+                      "SlideInLeft",
+                      "SlideInRight",
+                      "SlideInUp",
+                      "SlideInDown",
+                      "SlideOutLeft",
+                      "SlideOutRight",
+                      "SlideOutUp",
+                      "SlideOutDown"
+                    ],
+                    "message": "Slide presets pin the position measured at mount, so a layout that settles mid-slide stays off center (#1897). Use slideIn/slideOut from @/lib/slide-transition."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",
