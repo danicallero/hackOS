@@ -519,6 +519,9 @@ is a circular Liquid Glass button; a back title widens it into a capsule.
 The previous route keeps its localized title so pointer hover can reveal where
 Back returns; do not override `headerBackTitle` with an empty string. A route's
 own compact title can stay hidden without erasing that return label.
+A route that sets no title would show its file name, "scan/person/presence/[id]", so the shared
+options start with an empty one (`test/stack-titles.test.ts`); name every pushed page
+with its `title` option or `useBackMenuTitle`.
 The long-press back menu is off (`headerBackButtonMenuEnabled: false`): it
 lists previous screens by title, and a detail pushed over the tab navigator
 would offer the route group's name, "(tabs)". So that name never surfaces,
