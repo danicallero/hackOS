@@ -148,6 +148,10 @@ export function useMenuPopover() {
     setVisible(false);
     setAnchor(null);
   }, []);
+  const { width, height } = useWindowDimensions();
+  // A resize, rotation or fold moves the trigger away from the open menu.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the window size is the trigger
+  useEffect(close, [width, height]);
   return { trigger, visible, anchor, open, close };
 }
 

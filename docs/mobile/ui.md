@@ -107,6 +107,14 @@ The Contacts and queue help buttons share one circled question mark at the syste
 
 `PagedTutorial` (`components/paged-tutorial.tsx`) is the one shell: paged steps in the onboarding's format, each with the real component as its example, `StepNavigationRow`, Skip until the last step and opacity-only motion with Reduce Motion. A step whose example has Liquid Glass sets `glass`: it slides in without fading (and does not animate with Reduce Motion), because glass never renders under a parent that fades in. My queues (`queue-tutorial.tsx`, from its help circle), the profile's eyes (`profile-visibility-tutorial.tsx`) and Contacts (`contacts-tutorial.tsx`) only supply steps. The last two open by themselves through `useFirstVisitTutorial`: once per install with the coach marks' SecureStore flags (sign-out clears them), only on the focused screen, after the onboarding journey is read and the notification question is settled. Another overlay closes the tutorial without marking it seen, so it returns on a later visit; only Skip or Done counts.
 
+## Measured positions
+
+A target's place on screen is only true when it is read: a neighbour that arrives late, a rotation or a fold moves it, and UIKit reports nothing when a toolbar item moves. Anything drawn over a target reads it through `measureTarget` (`lib/target-frame.ts`) and never keeps the first answer:
+
+- A hint that points at a control (`useCoachMark`) reads it again while it shows, and the spotlight, arrow and callout go with it.
+- A card that opens from a button (`useReveal`) reads it on opening and again on closing, and forgets it when the window changes size.
+- A menu that hangs from a trigger (`useMenuPopover`) closes when the window changes size.
+
 ## Android parity with iOS chrome
 
 Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
