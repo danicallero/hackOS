@@ -5,8 +5,6 @@ import Animated, {
   FadeInLeft,
   FadeInRight,
   FadeOut,
-  SlideInLeft,
-  SlideInRight,
   useReducedMotion,
   useSharedValue,
   withSequence,
@@ -21,6 +19,7 @@ import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { slideIn } from "@/lib/slide-transition";
 import { colors, motion, radius, space, type } from "@/theme";
 
 export interface TutorialStep {
@@ -170,7 +169,7 @@ export function PagedTutorial({
                 step.glass
                   ? reduced
                     ? undefined
-                    : (forward ? SlideInRight : SlideInLeft).duration(motion.duration.base)
+                    : slideIn(forward ? "right" : "left", { duration: motion.duration.base })
                   : reduced
                     ? FadeIn.duration(motion.duration.fast)
                     : (forward ? FadeInRight : FadeInLeft)

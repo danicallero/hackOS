@@ -6,14 +6,7 @@ import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  LayoutAnimationConfig,
-  runOnJS,
-  SlideInLeft,
-  SlideInRight,
-  SlideOutLeft,
-  SlideOutRight,
-} from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig, runOnJS } from "react-native-reanimated";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NetworkingInvite } from "@/components/networking-invite";
@@ -36,6 +29,7 @@ import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { declineOwnSpot } from "@/lib/self-service";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
+import { slideIn, slideOut } from "@/lib/slide-transition";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { type WalletTicketPayload, walletCacheKey } from "@/lib/wallet-cache";
@@ -568,8 +562,8 @@ export default function WalletScreen({
                     // its slide follows from its own index. A direction kept in
                     // state would reach the outgoing card one render late, sending
                     // it out on the side the new one comes in from.
-                    entering={selectedIndex === 1 ? SlideInRight : SlideInLeft}
-                    exiting={selectedIndex === 0 ? SlideOutLeft : SlideOutRight}
+                    entering={slideIn(selectedIndex === 1 ? "right" : "left")}
+                    exiting={slideOut(selectedIndex === 0 ? "left" : "right")}
                   >
                     {value ? (
                       <View
