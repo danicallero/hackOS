@@ -3,7 +3,7 @@ import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
+import { MIN_TARGET, radius } from "@/theme/tokens";
 
 export interface FilterMenuProps {
   items: Array<{
@@ -36,7 +36,7 @@ export function FilterMenu({
   embedded = false,
 }: FilterMenuProps) {
   const content = (
-    <View style={{ width: 48, height: 48 }}>
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <AndroidFilterMenu
         accessibilityLabel={accessibilityLabel}
         items={items.map((item) => ({
@@ -63,7 +63,7 @@ export function FilterMenu({
       colorScheme={colorScheme}
       glassEffectStyle="regular"
       isInteractive
-      style={{ width: 48, height: 48, borderRadius: radius.full }}
+      style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: radius.full }}
     >
       {content}
     </GlassView>

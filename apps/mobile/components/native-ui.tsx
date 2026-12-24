@@ -805,7 +805,7 @@ export function LegacyHeaderIconButton({
   onPress,
   iconSize = 19,
   weight = "semibold",
-  width = 44,
+  width = MIN_TARGET,
 }: {
   icon: SymbolViewProps["name"];
   accessibilityLabel: string;
@@ -831,7 +831,7 @@ export function LegacyHeaderIconButton({
         alignItems: "center",
         cursor: "pointer",
         borderRadius: radius.full,
-        height: 44,
+        height: MIN_TARGET,
         justifyContent: "center",
         opacity: pressed ? 0.6 : 1,
         width,
@@ -860,7 +860,7 @@ export function LegacyGlassIconButton({
       glassEffectStyle="regular"
       isInteractive
       tintColor={filled ? colors.accent : undefined}
-      style={{ borderRadius: radius.full, height: 44, width: 44 }}
+      style={{ borderRadius: radius.full, height: MIN_TARGET, width: MIN_TARGET }}
     >
       <LegacyHeaderIconButton
         {...props}
@@ -1018,7 +1018,7 @@ export function FloatingGlassButton({
       isInteractive
       style={{
         borderRadius: radius.full,
-        height: 44,
+        height: MIN_TARGET,
         position: "absolute",
         top,
         width: 44,

@@ -5,7 +5,7 @@ import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
-import { radius } from "@/theme/tokens";
+import { MIN_TARGET, radius } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
@@ -91,11 +91,11 @@ export function FilterMenu({
     );
   };
   const content = (
-    <View style={{ width: 48, height: 48 }}>
+    <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
       <Host
         colorScheme={colorScheme === "auto" ? undefined : colorScheme}
         matchContents
-        style={{ width: 48, height: 48 }}
+        style={{ width: MIN_TARGET, height: MIN_TARGET }}
         ignoreSafeArea="all"
       >
         <Menu
@@ -107,7 +107,12 @@ export function FilterMenu({
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ selected: active }}
-                style={{ width: 48, height: 48, justifyContent: "center", alignItems: "center" }}
+                style={{
+                  width: MIN_TARGET,
+                  height: MIN_TARGET,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
               >
                 <SymbolView
                   accessible={false}
@@ -133,7 +138,7 @@ export function FilterMenu({
       colorScheme={colorScheme}
       glassEffectStyle="regular"
       isInteractive
-      style={{ width: 48, height: 48, borderRadius: radius.full }}
+      style={{ width: MIN_TARGET, height: MIN_TARGET, borderRadius: radius.full }}
     >
       {content}
     </GlassView>

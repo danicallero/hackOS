@@ -462,9 +462,7 @@ export function PeopleDirectoryScreen({
       cancelLabel={t("cancel")}
       leading={
         embedded ? (
-          <View style={{ alignItems: "center", height: 48, justifyContent: "center", width: 48 }}>
-            <LegacyBackButton onPress={() => onClose?.()} />
-          </View>
+          <LegacyBackButton onPress={() => onClose?.()} />
         ) : (
           <LegacyBackButton
             onPress={() =>

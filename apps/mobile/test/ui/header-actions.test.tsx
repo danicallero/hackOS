@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { createRef, type ReactElement } from "react";
-import { Text, type View } from "react-native";
+import { StyleSheet, Text, type View } from "react-native";
 import { renderMobile } from "./render";
 
 type MockProps = Record<string, unknown> & { children?: unknown };
@@ -37,12 +37,25 @@ jest.mock("expo-router/stack", () => {
   return { __esModule: true, default: { Toolbar } };
 });
 jest.mock("@/components/glass-view", () => ({
-  GlassView: ({ children }: { children?: unknown }) => children ?? null,
+  GlassView: ({ children, style }: MockProps) => {
+    const { View: MockView } = jest.requireActual("react-native");
+    return (
+      <MockView testID="surface" style={style}>
+        {children}
+      </MockView>
+    );
+  },
   isRealLiquidGlassAvailable: () => mockGlass,
 }));
+jest.mock("@expo/ui/swift-ui", () => {
+  const within = ({ children, label }: MockProps) => label ?? children ?? null;
+  return { Host: within, Menu: within, RNHostView: within, Section: within, Toggle: () => null };
+});
+jest.mock("@expo/ui/swift-ui/modifiers", () => ({ menuActionDismissBehavior: () => ({}) }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 
+import { FilterMenu } from "@/components/filter-menu";
 import { HeaderActions } from "@/components/header-actions";
 
 beforeEach(() => {
@@ -95,6 +108,32 @@ describe.each([
     await renderBar(<HeaderActions right={[{ id: "filter", control: <Text>Filter</Text> }]} />);
     expect(screen.getByText("Filter")).toBeTruthy();
   });
+});
+
+it("draws the filter and the buttons beside it at one size (H59, #1935)", async () => {
+  await renderBar(
+    <HeaderActions
+      right={[
+        {
+          id: "filter",
+          control: (
+            <FilterMenu
+              accessibilityLabel="Filter"
+              active={false}
+              items={[]}
+              onSelect={jest.fn()}
+            />
+          ),
+        },
+        { icon: "plus", label: "Add", onPress: jest.fn() },
+      ]}
+    />,
+  );
+  const [filter, button] = screen
+    .getAllByTestId("surface")
+    .map((surface) => StyleSheet.flatten(surface.props.style));
+  expect(filter).toMatchObject({ height: button?.height, width: button?.width });
+  expect(button?.height).toBe(44);
 });
 
 it("leaves the navigator's back button alone when no left side is given", async () => {
