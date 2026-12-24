@@ -14,7 +14,7 @@ import {
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton, Section, SectionTitle, Separator } from "@/components/native-ui";
+import { FloatingGlassButton, GroupTitle, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
@@ -231,7 +231,7 @@ export function EntityPicker({
   return (
     <>
       <View style={{ gap: space.sm }}>
-        <SectionTitle
+        <GroupTitle
           title={title}
           trailing={
             items.length ? (

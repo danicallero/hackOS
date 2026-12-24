@@ -13,9 +13,9 @@ import { FilterMenu } from "@/components/filter-menu";
 import {
   ActionButton,
   EmptyState,
+  GroupTitle,
   InfoRow,
   Section,
-  SectionTitle,
   Separator,
 } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -249,7 +249,7 @@ export default function SyncQueueScreen() {
 
       {sync.queue.length > 0 ? (
         <View style={{ gap: space.sm }}>
-          <SectionTitle
+          <GroupTitle
             title={t("scannerCurrentQueue")}
             trailing={
               <FilterMenu

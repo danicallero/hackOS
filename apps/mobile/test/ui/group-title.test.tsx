@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
-import { Section, SectionTitle } from "@/components/native-ui";
+import { GroupTitle, Section } from "@/components/native-ui";
 
 const heading = (name: string) =>
   StyleSheet.flatten(screen.getByRole("header", { name }).props.style);
@@ -13,7 +13,7 @@ it("a heading with a control beside it reads like one without", async () => {
       <Section title="Datos">
         <Text>row</Text>
       </Section>
-      <SectionTitle title="Cola" trailing={<Text>filter</Text>} />
+      <GroupTitle title="Cola" trailing={<Text>filter</Text>} />
     </>,
   );
   const { paddingHorizontal: _a, ...plain } = heading("Datos");
@@ -25,7 +25,7 @@ it("a heading with a control beside it reads like one without", async () => {
 it("takes the ink of the wash under it", async () => {
   await render(
     <InkContext.Provider value={BACKDROP_INK}>
-      <SectionTitle title="Opciones" />
+      <GroupTitle title="Opciones" />
     </InkContext.Provider>,
   );
   expect(heading("Opciones").color).toBe(BACKDROP_INK.secondaryLabel);

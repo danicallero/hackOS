@@ -71,7 +71,7 @@ it("every line between rows is a whole pixel (H55)", () => {
   expect(countIn(["app", "components"], halfPointRules)).toEqual({});
 });
 
-/** A muted heading is the name of a group, and `SectionTitle` draws all of them. */
+/** A muted heading is the name of a group, and `GroupTitle` draws all of them. */
 function mutedHeadings(tree: ts.SourceFile) {
   let total = 0;
   const visit = (node: ts.Node) => {

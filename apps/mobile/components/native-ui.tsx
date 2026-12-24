@@ -66,7 +66,7 @@ import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/
 import { zIndex } from "@/theme/tokens";
 
 /** The name over a group. `trailing` is the control that acts on that group. */
-export function SectionTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
+export function GroupTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
   const ink = useInk();
   const heading = (
     <Text
@@ -112,7 +112,7 @@ export function Section({
   const ink = useInk();
   return (
     <View style={{ gap: space.sm }}>
-      {title ? <SectionTitle title={title} /> : null}
+      {title ? <GroupTitle title={title} /> : null}
       <View
         style={{
           backgroundColor: ink.card,

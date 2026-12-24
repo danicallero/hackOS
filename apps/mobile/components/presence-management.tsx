@@ -22,9 +22,9 @@ import {
   ActionButton,
   EmptyState,
   FloatingGlassButton,
+  GroupTitle,
   InfoRow,
   Section,
-  SectionTitle,
   Separator,
   StatusPill,
 } from "@/components/native-ui";
@@ -990,7 +990,7 @@ function SignalEditor({
 
           {isLockedToActivity ? null : (
             <View style={{ gap: space.sm }}>
-              <SectionTitle title={t("personMovement")} />
+              <GroupTitle title={t("personMovement")} />
               <SegmentedControl
                 label={t("personMovement")}
                 values={kinds.map((kind) => kindLabels[kind])}

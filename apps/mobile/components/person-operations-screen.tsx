@@ -15,7 +15,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
-import { ActionButton, InfoRow, Section, SectionTitle, Separator } from "@/components/native-ui";
+import { ActionButton, GroupTitle, InfoRow, Section, Separator } from "@/components/native-ui";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -688,7 +688,7 @@ export function PersonOperationsScreen({
   const accreditationSection =
     canAccredit && !person.badgeId ? (
       <View style={{ gap: space.sm }}>
-        <SectionTitle title={t("scannerAccreditation")} />
+        <GroupTitle title={t("scannerAccreditation")} />
         <BadgeLinkActions
           disabled={busy || badgeInputOpen}
           onNfc={() => beginBadgeAction("nfc")}
