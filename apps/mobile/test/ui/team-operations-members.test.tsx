@@ -123,6 +123,15 @@ describe("team member controls (H21)", () => {
     expect(await screen.findByText("Staff Later")).toBeTruthy();
   });
 
+  it("offers a retry when the room cannot be read (H55)", async () => {
+    mockApiFetch.mockRejectedValue(new Error("Offline"));
+    await renderMobile(<TeamOperationsScreen />);
+    const retry = await screen.findByRole("button", { name: "retry" });
+    arrange();
+    await fireEvent.press(retry);
+    expect(await screen.findByText("Staff Added")).toBeTruthy();
+  });
+
   it("gates roster mutations on projects:edit, not queue access", async () => {
     mockCapabilities = ["queue:operate"];
     await renderMobile(<TeamOperationsScreen />);

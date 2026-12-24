@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { HeaderBackButton } from "@/components/header-back-button";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
@@ -167,6 +168,7 @@ export function ScanLogScreen() {
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
         <RequestFeedback loading />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -175,6 +177,7 @@ export function ScanLogScreen() {
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
         <RequestFeedback error={error} onRetry={() => void reload()} />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -188,6 +191,7 @@ export function ScanLogScreen() {
           fill={false}
           title={t("statisticsNoScans")}
         />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -201,53 +205,56 @@ export function ScanLogScreen() {
   }
 
   return (
-    <ScrollView
-      refreshControl={refreshControl}
-      ref={scrollRef}
-      {...trueTop.scrollProps}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        ...listColumn,
-        gap: 20,
-        paddingTop: 16,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-    >
-      {error ? (
-        <RequestFeedback
-          error={error}
-          onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
-        />
-      ) : null}
-      {filteredItems.length === 0 && !error ? <NoResultsState /> : null}
-      {groups.map((group) => (
-        <Section
-          key={group.heading}
-          title={
-            group.heading === "today"
-              ? t("scanLogToday")
-              : group.heading === "yesterday"
-                ? t("scanLogYesterday")
-                : group.heading
-          }
-        >
-          {group.entries.map((entry, index) => (
-            <View key={`${entry.source}-${entry.id}`}>
-              <ScanLogRow entry={entry} onPress={() => openEntry(entry)} />
-              {index < group.entries.length - 1 ? <Separator inset={48} /> : null}
-            </View>
-          ))}
-        </Section>
-      ))}
-      {items.length < total ? (
-        <ActionButton
-          label={t("scanLogLoadMore")}
-          icon="arrow.down.circle"
-          busy={loadingMore}
-          onPress={() => void loadMore()}
-        />
-      ) : null}
-    </ScrollView>
+    <>
+      <ScrollView
+        refreshControl={refreshControl}
+        ref={scrollRef}
+        {...trueTop.scrollProps}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          ...listColumn,
+          gap: 20,
+          paddingTop: 16,
+          paddingBottom: Math.max(32, tabBarBottomInset + 16),
+        }}
+      >
+        {error ? (
+          <RequestFeedback
+            error={error}
+            onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
+          />
+        ) : null}
+        {filteredItems.length === 0 && !error ? <NoResultsState /> : null}
+        {groups.map((group) => (
+          <Section
+            key={group.heading}
+            title={
+              group.heading === "today"
+                ? t("scanLogToday")
+                : group.heading === "yesterday"
+                  ? t("scanLogYesterday")
+                  : group.heading
+            }
+          >
+            {group.entries.map((entry, index) => (
+              <View key={`${entry.source}-${entry.id}`}>
+                <ScanLogRow entry={entry} onPress={() => openEntry(entry)} />
+                {index < group.entries.length - 1 ? <Separator inset={48} /> : null}
+              </View>
+            ))}
+          </Section>
+        ))}
+        {items.length < total ? (
+          <ActionButton
+            label={t("scanLogLoadMore")}
+            icon="arrow.down.circle"
+            busy={loadingMore}
+            onPress={() => void loadMore()}
+          />
+        ) : null}
+      </ScrollView>
+      <LargeTitleMargin column={listColumn} />
+    </>
   );
 }
 

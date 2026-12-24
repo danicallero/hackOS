@@ -89,6 +89,7 @@ type ContentField = keyof typeof CONTENT_FIELD_LABELS;
 const CONTENT_FIELDS = Object.keys(CONTENT_FIELD_LABELS) as ContentField[];
 
 const ICON_COLUMN = 20;
+const TITLE_LINE = 64;
 const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
@@ -859,7 +860,7 @@ export function ScheduleFormModal({
           <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
         ) : null}
         <Section>
-          <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
+          <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.lg }}>
             <TitleInput
               accessibilityLabel={t("scheduleTitleLabel")}
               multiline
@@ -869,12 +870,14 @@ export function ScheduleFormModal({
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,
-                minHeight: 64,
+                minHeight: TITLE_LINE,
                 padding: space.lg,
               }}
               value={titleValue}
             />
-            {languageMenu}
+            <View testID="title-language" style={{ height: TITLE_LINE, justifyContent: "center" }}>
+              {languageMenu}
+            </View>
           </View>
         </Section>
 

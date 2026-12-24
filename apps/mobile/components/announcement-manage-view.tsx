@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
 import { usePullRefresh } from "@/components/app-refresh-control";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator, StatusPill } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -258,6 +259,7 @@ export function ManageAnnouncementsView({
           onRetry={() => void list.loadMore()}
         />
       </ScrollView>
+      <LargeTitleMargin column={readable.content} />
 
       {formOpen === "create" ? (
         <AnnouncementFormModal

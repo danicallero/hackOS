@@ -26,6 +26,7 @@ import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useParticipantLayout } from "@/theme/layout-participant";
 import { type } from "@/theme/tokens";
 
 const LOGO_SIZE = 40;
@@ -42,6 +43,7 @@ export function StandsScreen() {
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const scrollRef = useRef<ScrollView>(null);
   const trueTop = useTrueTopScroll(scrollRef);
+  const readable = useParticipantLayout("list");
   const [stands, setStands] = useState<StandSummary[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [query, setQuery] = useState("");
@@ -78,7 +80,11 @@ export function StandsScreen() {
   if (!allowed) {
     return (
       <>
-        <ListScreenHeader title={t("standsTitle")} back="/(tabs)/others/account" />
+        <ListScreenHeader
+          title={t("standsTitle")}
+          back="/(tabs)/others/account"
+          column={readable.content}
+        />
         <ScreenState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
       </>
     );
@@ -101,7 +107,8 @@ export function StandsScreen() {
       refreshControl={refreshControl}
       contentContainerStyle={{
         gap: 16,
-        padding: 16,
+        paddingTop: 16,
+        ...readable.content,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
     >
@@ -182,6 +189,7 @@ export function StandsScreen() {
       <ListScreenHeader
         title={t("standsTitle")}
         back="/(tabs)/others/account"
+        column={readable.content}
         search={{
           label: t("scheduleSearch"),
           placeholder: t("standsSearchPlaceholder"),

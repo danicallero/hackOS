@@ -19,6 +19,7 @@ import {
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import {
   ActionButton,
   EmptyState,
@@ -495,15 +496,21 @@ export function TeamOperationsScreen() {
         }}
       >
         <RequestFeedback loading />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
 
   if (loadState === "error" && error && !entry) {
     return (
-      <View style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}>
-        <RequestFeedback error={error} onRetry={() => void load()} />
-      </View>
+      <>
+        <View
+          style={{ backgroundColor: colors.background, flex: 1, paddingTop: 16, ...listColumn }}
+        >
+          <RequestFeedback error={error} onRetry={() => void load()} />
+        </View>
+        <LargeTitleMargin column={listColumn} />
+      </>
     );
   }
 
@@ -518,6 +525,7 @@ export function TeamOperationsScreen() {
         }}
       >
         <ScreenState icon="person.2" title={t("projectNotAvailable")} />
+        <LargeTitleMargin column={listColumn} />
       </View>
     );
   }
@@ -847,6 +855,7 @@ export function TeamOperationsScreen() {
           </ModalSheet>
         ) : null}
       </ScrollView>
+      <LargeTitleMargin column={listColumn} />
     </>
   );
 }

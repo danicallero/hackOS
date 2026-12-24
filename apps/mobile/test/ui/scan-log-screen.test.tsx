@@ -28,8 +28,13 @@ jest.mock("@/components/native-ui", () => {
         title ? ReactLib.createElement(Native.Text, null, title) : null,
         children,
       ),
+    EmptyState: () => null,
     Separator: () => ReactLib.createElement(Native.View),
   };
+});
+jest.mock("@/components/large-title-margin", () => {
+  const { View } = jest.requireActual("react-native");
+  return { LargeTitleMargin: () => <View testID="title-line" /> };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
@@ -115,6 +120,17 @@ describe("scan history context", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockFetchScanLog.mockResolvedValue({ items: entries, total: entries.length });
+  });
+
+  it.each([
+    ["loading", () => new Promise(() => {})],
+    ["failed", () => Promise.reject(new Error("offline"))],
+    ["empty", () => Promise.resolve({ items: [], total: 0 })],
+    ["with scans", () => Promise.resolve({ items: entries, total: entries.length })],
+  ])("keeps the large title on one line while the page is %s (H55, #1974)", async (_, answer) => {
+    mockFetchScanLog.mockImplementation(answer);
+    await renderMobile(<ScanLogScreen />);
+    expect(await screen.findByTestId("title-line")).toBeTruthy();
   });
 
   it("shows scan context and opens the relevant presence timeline", async () => {

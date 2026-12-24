@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useRef } from "react";
 import { ScrollView, useColorScheme, View } from "react-native";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import {
   AndroidStatusBarScrim,
   InfoRow,
@@ -60,6 +61,7 @@ export function OthersHubScreen() {
           ))}
         </Section>
       </ScrollView>
+      <LargeTitleMargin column={readable.content} />
       <AndroidStatusBarScrim />
     </View>
   );

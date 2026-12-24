@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable as MockPressable, View as MockView } from "react-native";
+import { Pressable as MockPressable, View as MockView, StyleSheet } from "react-native";
 import type { AdminScheduleItem } from "@/lib/schedule";
 
 const mockAlert = jest.fn();
@@ -175,6 +175,14 @@ describe("schedule form: new entry saved, translations failed", () => {
 });
 
 describe("schedule form: writing language", () => {
+  it("centres the language on the title's first line, at the card's own inset (H55, #1974)", async () => {
+    await renderForm();
+    const title = StyleSheet.flatten(screen.getByLabelText("Title").props.style);
+    const language = screen.getByTestId("title-language");
+    expect(language).toHaveStyle({ height: title.minHeight, justifyContent: "center" });
+    expect(language.parent).toHaveStyle({ paddingRight: title.padding });
+  });
+
   it("keeps the title typed under another language as that translation, not the item's title", async () => {
     mockSaveTranslations.mockResolvedValue(saved);
     const onSubmit = jest.fn().mockResolvedValue(saved);
