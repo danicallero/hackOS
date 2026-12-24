@@ -18,6 +18,7 @@ const mockKinds = {
 };
 
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useFocusEffect: () => undefined,
   useNavigation: () => ({ setOptions: jest.fn() }),
   useRouter: () => ({ push: mockPush }),

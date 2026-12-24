@@ -47,6 +47,7 @@ jest.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   useNavigation: () => ({ setOptions: jest.fn() }),
   useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),

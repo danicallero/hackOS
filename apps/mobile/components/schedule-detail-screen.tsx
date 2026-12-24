@@ -15,7 +15,6 @@ import {
   useState,
 } from "react";
 import {
-  Alert,
   Platform,
   StyleSheet,
   Text,
@@ -49,6 +48,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
+import { alert } from "@/lib/alert";
 import { showError } from "@/lib/error-toast";
 import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -355,7 +355,7 @@ export function ScheduleDetailScreen({
           onPress: () =>
             void addActivityToCalendar(item)
               .then((opened) => {
-                if (!opened) Alert.alert(t("scheduleCalendarError"), t("scheduleCalendarUpdate"));
+                if (!opened) alert(t("scheduleCalendarError"), t("scheduleCalendarUpdate"));
               })
               .catch(() => showError(t("scheduleCalendarError"))),
         },
