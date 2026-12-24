@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
 import {
@@ -142,7 +142,6 @@ export function DiaryScreen() {
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [collectionError, setCollectionError] = useState<Error | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
   const [input, setInput] = useState<ScanInput | null>(null);
   const [scanning, setScanning] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
@@ -251,14 +250,7 @@ export function DiaryScreen() {
     setEntries((current) => upsertDiaryEntry(current ?? [], entry));
   }, []);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([load(), loadCollection()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(() => Promise.all([load(), loadCollection()]));
 
   // #935 company-tag links (`app/s/[code].tsx`) open the diary with
   // `?collect=<code>`: collect it once, with the same celebration as a scan.
@@ -596,9 +588,7 @@ export function DiaryScreen() {
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
         paddingTop: 8,
       }}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
     >
       {pendingCount > 0 ? (
         <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>

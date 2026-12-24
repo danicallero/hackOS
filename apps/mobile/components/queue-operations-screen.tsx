@@ -3,7 +3,7 @@ import { resolveRoom } from "@hackos/shared/localized-text";
 import { useFocusEffect, useNavigation, usePathname, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -11,10 +11,10 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { ActionErrorNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
-import { ApiError, apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -28,6 +28,7 @@ import {
 } from "@/lib/queue-search";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-events";
+import { showFailure } from "@/lib/show-failure";
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { headerSearchOptions } from "@/lib/use-header-search";
@@ -39,17 +40,6 @@ import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 const JUST_CALLED_HIGHLIGHT_MS = 12_000;
 
 const POLL_MS = 10_000;
-
-function actionErrorMessage(cause: unknown, t: ReturnType<typeof useLocale>["t"]): string {
-  if (!(cause instanceof Error)) return t("queueOpsNotifyError");
-  if (cause instanceof ApiError) {
-    if (cause.status === 401) return t("requestSessionExpired");
-    if (cause.status === 404) return t("requestUnavailable");
-    if (cause.status >= 500) return t("requestServerError");
-    return t("requestError");
-  }
-  return t("requestError");
-}
 
 /** H29-H35 */
 export function QueueOperationsScreen() {
@@ -63,10 +53,8 @@ export function QueueOperationsScreen() {
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const { width } = useWindowDimensions();
   const [realtimeConnected, setRealtimeConnected] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [notifyingEntryId, setNotifyingEntryId] = useState<number | null>(null);
   const [notifiedEntryId, setNotifiedEntryId] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [roomFilters, setRoomFilters] = useState<string[]>([]);
   const [justCalledEntryIds, setJustCalledEntryIds] = useState<Set<number>>(new Set());
@@ -219,11 +207,7 @@ export function QueueOperationsScreen() {
     }, [canOperate, load, me?.id]),
   );
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }, [load]);
+  const refreshControl = usePullRefresh(load);
 
   const openTeam = useCallback(
     (entryId: number, roomId: number) => {
@@ -237,7 +221,6 @@ export function QueueOperationsScreen() {
 
   const notifyTeam = useCallback(
     async (entryId: number) => {
-      setActionError(null);
       setNotifiedEntryId(null);
       setNotifyingEntryId(entryId);
       try {
@@ -250,7 +233,9 @@ export function QueueOperationsScreen() {
         void load();
       } catch (cause) {
         void haptic("error");
-        setActionError(actionErrorMessage(cause, t));
+        showFailure(cause, apiErrorText(cause, t, t("queueOpsNotifyError")), () => {
+          void notifyTeam(entryId);
+        });
       } finally {
         setNotifyingEntryId(null);
       }
@@ -280,8 +265,6 @@ export function QueueOperationsScreen() {
     );
   }
 
-  const actionErrorBanner = actionError ? <ActionErrorNotice message={actionError} /> : null;
-
   if (searchActive) {
     return (
       <FlatList
@@ -300,7 +283,6 @@ export function QueueOperationsScreen() {
             {usesListTitle ? <QueueOperationsListTitle /> : null}
             {/* Zero is left to the empty state below — it already says "No results". */}
             {searchResults.length ? <SearchResultCount count={searchResults.length} /> : null}
-            {actionErrorBanner}
           </View>
         }
         ListEmptyComponent={
@@ -338,15 +320,12 @@ export function QueueOperationsScreen() {
         paddingTop: 16,
       }}
       columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
-      }
+      refreshControl={refreshControl}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           {usesListTitle ? <QueueOperationsListTitle /> : null}
           <StaleDataBanner updatedAt={staleSince} />
           {error && data ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-          {actionErrorBanner}
         </View>
       }
       ListEmptyComponent={

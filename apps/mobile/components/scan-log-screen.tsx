@@ -9,7 +9,7 @@ import {
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { HeaderBackButton } from "@/components/header-back-button";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
@@ -115,6 +115,7 @@ export function ScanLogScreen() {
       setLoading(false);
     }
   }, [load]);
+  const refreshControl = usePullRefresh(reload);
 
   useEffect(() => {
     void reload();
@@ -201,7 +202,7 @@ export function ScanLogScreen() {
 
   return (
     <ScrollView
-      refreshControl={<AppRefreshControl refreshing={loading} onRefresh={() => void reload()} />}
+      refreshControl={refreshControl}
       ref={scrollRef}
       {...trueTop.scrollProps}
       contentInsetAdjustmentBehavior="automatic"

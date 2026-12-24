@@ -1,12 +1,15 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { type ProjectInvite, projectMutation } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -35,17 +38,19 @@ export function ProjectInvitesScreen() {
       void load();
     }, [load]),
   );
+  const refreshControl = usePullRefresh(load);
   async function answer(invite: ProjectInvite, action: "accept" | "decline") {
     if (answering !== null) return;
     setAnswering(invite.id);
-    setError(null);
     const before = invites;
     setInvites((current) => current?.filter((item) => item.id !== invite.id) ?? current);
     try {
       await projectMutation(`/api/me/projects/${invite.projectId}/invites/${action}`, "POST");
       void haptic(action === "accept" ? "success" : "light");
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("projectInviteAnswerError")), () => {
+        void answer(invite, action);
+      });
       // Team full, phase closed or already a member: the server list is the truth.
       setInvites(before);
     } finally {
@@ -54,7 +59,7 @@ export function ProjectInvitesScreen() {
   }
   return (
     <ScrollView
-      scrollEnabled={invites?.length !== 0 || Boolean(error) || answering !== null}
+      refreshControl={refreshControl}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         flexGrow: 1,

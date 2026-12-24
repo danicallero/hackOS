@@ -17,6 +17,7 @@ import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
 import { confirmDestructive, promptAlert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { DirectoryEntry } from "@/lib/directory";
 import {
   type HelpRequest,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { seedPeople, seedRequester } from "@/lib/profile-seed";
+import { showFailure } from "@/lib/show-failure";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
@@ -48,7 +50,6 @@ export function HelpRequestScreen() {
   const request = result.data;
   // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
   const [busy, setBusy] = useState<Action | null>(null);
-  const [error, setError] = useState<Error | null>(null);
 
   // A ref, not just state: two taps in one frame both see the old `busy` (H66 retries).
   const pending = useRef(false);
@@ -56,7 +57,6 @@ export function HelpRequestScreen() {
     if (pending.current) return;
     pending.current = true;
     setBusy(action);
-    setError(null);
     try {
       result.setData(
         await helpMutation<HelpRequest>(
@@ -74,12 +74,10 @@ export function HelpRequestScreen() {
         (cause.code === "help_request_already_claimed" ||
           (cause.details as { code?: string } | undefined)?.code ===
             "help_request_already_claimed");
-      setError(
-        conflict
-          ? new Error(t("helpClaimConflict"))
-          : cause instanceof Error
-            ? cause
-            : new Error(String(cause)),
+      showFailure(
+        cause,
+        conflict ? t("helpClaimConflict") : apiErrorText(cause, t, t("changesNotSaved")),
+        () => void act(action, mode, meetingLocation),
       );
       if (cause instanceof ApiError && cause.status === 409) await result.load();
     } finally {
@@ -244,7 +242,7 @@ export function HelpRequestScreen() {
         ) : undefined
       }
     >
-      {result.loading && !request && !result.error ? <DetailSkeleton /> : null}
+      {result.loading && !request && !result.error ? <RequestSkeleton /> : null}
       <RequestFeedback error={result.error} onRetry={() => void result.load()} />
       {request && glass && prominent ? (
         <Text
@@ -414,15 +412,13 @@ export function HelpRequestScreen() {
               </View>
             </DetailSection>
           ) : null}
-
-          <RequestFeedback error={error} message={error?.message} />
         </>
       ) : null}
     </HelpPage>
   );
 }
 
-function DetailSkeleton() {
+function RequestSkeleton() {
   return (
     <SkeletonGroup>
       <View style={{ gap: space.sm }}>

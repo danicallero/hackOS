@@ -14,7 +14,7 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
 import { GlassIconButton } from "@/components/glass-icon-button";
@@ -150,8 +150,7 @@ export function HelpPage({
   // under it (H61).
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const barTop = process.env.EXPO_OS === "android" ? headerHeight : 0;
-  // Only a user pull spins the control; background revalidation stays silent.
-  const [pulling, setPulling] = useState(false);
+  const refreshControl = usePullRefresh(() => refresh?.());
   const [scrolled, setScrolled] = useState(false);
   // iOS reports the offset from under the transparent bar, so rest is minus the inset.
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
@@ -183,17 +182,7 @@ export function HelpPage({
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            refreshControl={
-              refresh ? (
-                <AppRefreshControl
-                  refreshing={pulling}
-                  onRefresh={() => {
-                    setPulling(true);
-                    void Promise.resolve(refresh()).finally(() => setPulling(false));
-                  }}
-                />
-              ) : undefined
-            }
+            refreshControl={refresh ? refreshControl : undefined}
             // A tinted page lets its wash run under the bar; only the content starts below it.
             contentContainerStyle={{
               paddingTop: tinted ? 0 : barTop,

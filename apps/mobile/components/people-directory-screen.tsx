@@ -15,7 +15,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import {
   ScrollBarTitle,
@@ -118,7 +118,6 @@ export function PeopleDirectoryScreen({
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [topIndex, setTopIndex] = useState(0);
   const {
     progress: titleProgress,
@@ -294,17 +293,15 @@ export function PeopleDirectoryScreen({
   const syncError = sync.autoRetryPaused ? sync.error : null;
 
   async function onRefresh() {
-    setRefreshing(true);
     try {
-      await sync.sync();
       // No local reload here: the sync hook attempts it, and a broken cache must not keep the
       // refresh spinning.
+      await sync.sync();
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error());
-    } finally {
-      setRefreshing(false);
     }
   }
+  const refreshControl = usePullRefresh(onRefresh);
 
   useLayoutEffect(() => {
     if (nativeHeader) {
@@ -529,9 +526,7 @@ export function PeopleDirectoryScreen({
       windowSize={7}
       // A clipped header cannot be measured, so the bar title would never take over from it.
       removeClippedSubviews={embedded || nativeHeader || !glassAvailable}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
+      refreshControl={refreshControl}
       ListHeaderComponent={
         showInlineListTitle || (loadError && directory.length > 0) || syncError ? (
           <View style={{ gap: 16, paddingBottom: showInlineListTitle ? 16 : 0, paddingTop: 8 }}>

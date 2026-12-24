@@ -1,7 +1,7 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -67,7 +67,13 @@ interface SignalDraft {
   notes: string;
 }
 
+/** Lets the page that draws the timeline read it again on a pull. */
+export interface PresenceManagementHandle {
+  reload: () => Promise<void>;
+}
+
 export function PresenceManagement({
+  ref,
   userId,
   badgeId,
   refreshKey,
@@ -77,6 +83,7 @@ export function PresenceManagement({
   focusSignal,
   onFocusedSignalLayout,
 }: {
+  ref?: Ref<PresenceManagementHandle>;
   userId: number;
   badgeId?: string | null;
   refreshKey?: string;
@@ -115,6 +122,7 @@ export function PresenceManagement({
       setLoading(false);
     }
   }, [onDoorState, userId]);
+  useImperativeHandle(ref, () => ({ reload: load }), [load]);
 
   useEffect(() => {
     void refreshKey;

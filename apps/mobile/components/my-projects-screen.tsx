@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
 import { GlassIconButton } from "@/components/glass-icon-button";
@@ -112,15 +112,7 @@ export function MyProjectsScreen() {
     () => Promise.all([loadMine(), loadInvites(), loadQueue()]).then(() => undefined),
     [loadMine, loadInvites, loadQueue],
   );
-  const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [load]);
+  const refreshControl = usePullRefresh(load);
   const projects = mine.data?.projects ?? null;
   const canCreate = mine.data?.canCreate ?? false;
   const empty = projects?.length === 0 && !mine.error;
@@ -314,9 +306,7 @@ export function MyProjectsScreen() {
         {...trueTop.scrollProps}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
         contentContainerStyle={{
           gap: 24,
           paddingTop: space.sm,
