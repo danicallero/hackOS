@@ -118,6 +118,7 @@ The Contacts and queue help buttons share one circled question mark at the syste
 
 A target's place on screen is only true when it is read: a neighbour that arrives late, a rotation or a fold moves it, and UIKit reports nothing when a toolbar item moves. Anything drawn over a target reads it through `measureTarget` (`lib/target-frame.ts`) and never keeps the first answer:
 
+- A native toolbar item has no view to measure. `barItemFrame` (`modules/fold-region`) finds the item by the label React gave it, in the navigation items on screen, and asks UIKit for its frame. It never looks through the views UIKit draws: those only carry a label while an accessibility service is on, so nobody else would get the hint.
 - A hint that points at a control (`useCoachMark`) reads it again while it shows, and the spotlight, arrow and callout go with it.
 - A card that opens from a button (`useReveal`) reads it on opening and again on closing, and forgets it when the window changes size.
 - A menu that hangs from a trigger (`useMenuPopover`) closes when the window changes size.
