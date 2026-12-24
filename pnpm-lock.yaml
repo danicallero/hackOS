@@ -21,7 +21,7 @@ patchedDependencies:
     hash: e7d1041c423aaaec976abee4a16c74e20966c05d7f191754ca05d6bcb93875b2
     path: patches/react-native-nfc-manager@3.17.2.patch
   react-native-screens@4.31.0:
-    hash: 35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6
+    hash: c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0
     path: patches/react-native-screens@4.31.0.patch
   react-native@0.86.3:
     hash: c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8
@@ -358,7 +358,7 @@ importers:
         version: 5.7.0(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-screens:
         specifier: 4.31.0
-        version: 4.31.0(patch_hash=35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
+        version: 4.31.0(patch_hash=c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-svg:
         specifier: ~15.15.4
         version: 15.15.4(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
@@ -13210,7 +13210,7 @@ snapshots:
       react-native: 0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3)
       react-native-drawer-layout: 4.2.7(163360178e0db4c3b46f1503bd29cb60)
       react-native-safe-area-context: 5.7.0(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
-      react-native-screens: 4.31.0(patch_hash=35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
+      react-native-screens: 4.31.0(patch_hash=c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       server-only: 0.0.1
       sf-symbols-typescript: 2.2.0
       shallowequal: 1.1.0
@@ -13258,7 +13258,7 @@ snapshots:
       react-native: 0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4)
       react-native-drawer-layout: 4.2.7(42cdb14a71687e5b3152d64cc7a6c427)
       react-native-safe-area-context: 5.7.0(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4))(react@19.2.4)
-      react-native-screens: 4.31.0(patch_hash=35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4))(react@19.2.4)
+      react-native-screens: 4.31.0(patch_hash=c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4))(react@19.2.4)
       server-only: 0.0.1
       sf-symbols-typescript: 2.2.0
       shallowequal: 1.1.0
@@ -15789,14 +15789,14 @@ snapshots:
       react-native: 0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4)
     optional: true
 
-  react-native-screens@4.31.0(patch_hash=35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
+  react-native-screens@4.31.0(patch_hash=c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
     dependencies:
       react: 19.2.3
       react-freeze: 1.0.4(react@19.2.3)
       react-native: 0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.3)
       warn-once: 0.1.1
 
-  react-native-screens@4.31.0(patch_hash=35177388652744785d226584b7ff9f99581d71ccbc91493744a703fadc7c3ad6)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4))(react@19.2.4):
+  react-native-screens@4.31.0(patch_hash=c95b5a231d8b87e277064318dbdec502f7234dd0d3ec869a7086853e8b4248f0)(react-native@0.86.3(patch_hash=c56e150f817465d1c4016db50217f28173c2142478ed6dcaf83817279d52c7d8)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.4))(@react-native/metro-config@0.86.3)(@types/react@19.2.17)(react@19.2.4))(react@19.2.4):
     dependencies:
       react: 19.2.4
       react-freeze: 1.0.4(react@19.2.4)

@@ -49,24 +49,24 @@ diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.
      // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
      [navctr setNavigationBarHidden:YES animated:animated];
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
-index 1f5bdf5..da95901 100644
+index 1f5bdf5..e9efade 100644
 --- a/ios/RNSScreenStack.mm
 +++ b/ios/RNSScreenStack.mm
-@@ -96,6 +96,17 @@ namespace react = facebook::react;
+@@ -102,10 +102,16 @@ namespace react = facebook::react;
+       (screenController.presentedViewController != nil && ![screenController.presentedViewController isBeingDismissed]);
+   BOOL isPresentingSearchController = [screenController.presentedViewController isKindOfClass:UISearchController.class];
+ 
++  // A full screen modal moves the bar behind it up by the status bar, and the layout that moves it back runs while the
++  // modal is being dismissed. No other layout follows, so without this report the screen keeps the wrong height.
++  BOOL isDismissingFullScreenModal = !isNotDismissingModal &&
++      screenController.presentedViewController.modalPresentationStyle == UIModalPresentationFullScreen;
++
+   // Calculate header height during simple transition from one screen to another.
+   // If RNSScreen includes a navigation controller of type RNSNavigationController, it should not calculate
+   // header height, as it could have nested stack.
+-  if (![screenController hasNestedStack] && (isPresentingSearchController || isNotDismissingModal)) {
++  if (![screenController hasNestedStack] &&
++      (isPresentingSearchController || isNotDismissingModal || isDismissingFullScreenModal)) {
+     [screenController calculateAndNotifyHeaderHeightChangeIsModal:NO];
    }
  }
- 
-+- (void)viewDidAppear:(BOOL)animated
-+{
-+  [super viewDidAppear:animated];
-+
-+  // A full screen modal moves the bar behind it up by the status bar. The layout that moves it back runs while the
-+  // modal is being dismissed, when `notifyHeaderHeightChangeToScreen:` stays quiet, so the screen kept the wrong height.
-+  if ([self.topViewController isKindOfClass:[RNSScreen class]]) {
-+    [self notifyHeaderHeightChangeToScreen:(RNSScreen *)self.topViewController];
-+  }
-+}
-+
- - (void)notifyHeaderHeightChangeToScreen:(RNSScreen *)screenController
- {
-   BOOL isNotDismissingModal = screenController.presentedViewController == nil ||

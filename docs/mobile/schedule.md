@@ -68,7 +68,7 @@ UIKit can report the bar before placing it under the status bar (54 pt, then 116
 jump is repeated at the new height until the person scrolls (#1886).
 Expo Router exposes that measurement before its debounced height update ([expo/expo#53691](https://github.com/expo/expo/issues/53691)).
 A full-screen modal such as the onboarding moves the bar behind it (64 pt on that phone), and `react-native-screens`
-skipped the report that puts it back, so our patch reports the height again when the screen reappears (#1904).
+ignored the layout that puts it back because the modal is still closing, so our patch lets that one through (#1904).
 A filter or sort change mounts a new list on the native scroll view of the old one, which has lost its inset;
 `HeaderInsetSectionList` asks for a slightly different inset on every mount so React Native sends it again.
 The native local
