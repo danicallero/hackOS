@@ -1,5 +1,4 @@
 import { Text } from "react-native";
-import { colors, type } from "@/theme";
 
 const BOLD = /\*\*(.+?)\*\*/g;
 const BULLET = /^\s*[-*]\s+/;
@@ -26,23 +25,11 @@ function inline(line: string, key: number) {
   );
 }
 
-export function MarkdownText({
-  text,
-  numberOfLines,
-  onTextLayout,
-}: {
-  text: string;
-  numberOfLines?: number;
-  onTextLayout?: (event: { nativeEvent: { lines: unknown[] } }) => void;
-}) {
+/** A description's bold, headings and bullets in one text, so it can be cut to a few lines. */
+export function InlineMarkdown({ text }: { text: string }) {
   const lines = text.split("\n");
   return (
-    <Text
-      selectable
-      numberOfLines={numberOfLines}
-      onTextLayout={onTextLayout}
-      style={{ ...type.body, color: colors.label }}
-    >
+    <>
       {lines.map((raw, index) => {
         const heading = HEADING.test(raw);
         const bullet = BULLET.test(raw);
@@ -56,6 +43,6 @@ export function MarkdownText({
           </Text>
         );
       })}
-    </Text>
+    </>
   );
 }

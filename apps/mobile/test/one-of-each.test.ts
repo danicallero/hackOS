@@ -1,16 +1,6 @@
 import ts from "typescript";
 import { countIn, sources } from "./source-files";
 
-/** Pairs the next change of #1935 joins. It only shrinks. */
-const PENDING = [
-  "ActionTile",
-  "Celebration",
-  "ExpandableText",
-  "FieldRow",
-  "GroupHeader",
-  "MarkdownText",
-];
-
 /** One component drawn for each platform is one component. */
 const withoutPlatform = (path: string) => path.replace(/(\.(ios|android|native|web))?\.tsx?$/, "");
 
@@ -28,7 +18,7 @@ it("no two components share a name (H55)", () => {
     }
   }
   const repeated = [...files].filter(([, paths]) => paths.size > 1).map(([name]) => name);
-  expect(repeated.sort()).toEqual(PENDING);
+  expect(repeated.sort()).toEqual([]);
 });
 
 /** A row that opens something takes `onPress`, so its name, chevron and highlight are always the same. */
@@ -79,4 +69,31 @@ function halfPointRules(tree: ts.SourceFile) {
 
 it("every line between rows is a whole pixel (H55)", () => {
   expect(countIn(["app", "components"], halfPointRules)).toEqual({});
+});
+
+/** A muted heading is the name of a group, and `GroupTitle` draws all of them. */
+function mutedHeadings(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isJsxOpeningElement(node) &&
+      node.tagName.getText() === "Text" &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /color: \w+\.secondaryLabel/.test(node.getText())
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the heading over a group is only written once (H55)", () => {
+  expect(countIn(["app", "components"], mutedHeadings)).toEqual({
+    // The day over the schedule, and a menu's own sections.
+    "app/(tabs)/schedule/index.tsx": 1,
+    "components/app-menu.tsx": 1,
+    "components/native-ui.tsx": 1,
+  });
 });
