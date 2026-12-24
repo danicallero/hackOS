@@ -37,7 +37,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
@@ -55,6 +55,7 @@ import { TitleLine } from "@/components/title-line";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -64,6 +65,7 @@ import {
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
 import { subscribeToServerEvent } from "@/lib/server-events";
+import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
 import { colors, radius, type } from "@/theme";
@@ -209,12 +211,10 @@ const MessagesView = memo(function MessagesView({
   const router = useRouter();
   const { me } = useMeContext();
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [actionError, setActionError] = useState<Error | null>(null);
+  const [moreError, setMoreError] = useState<Error | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [readingId, setReadingId] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const actionRetry = useRef<(() => Promise<void>) | null>(null);
   const loadingMoreRef = useRef(false);
   const loadMoreRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const pullProgress = useSharedValue(0);
@@ -332,9 +332,7 @@ const MessagesView = memo(function MessagesView({
 
   async function markRead(item: InboxItem) {
     if (item.read_at) return;
-    actionRetry.current = () => markRead(item);
     setReadingId(item.id);
-    setActionError(null);
     held.hold(item);
     try {
       const result = await apiFetch<{ id: number; read_at: string }>(
@@ -346,9 +344,9 @@ const MessagesView = memo(function MessagesView({
       markReadInCaches(item, result.read_at);
       emitNotificationChange();
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause : new Error("Failed to mark notification read"),
-      );
+      showFailure(cause, apiErrorText(cause, t, t("alertsCouldNotUpdate")), () => {
+        void markRead(item);
+      });
     } finally {
       setReadingId(null);
     }
@@ -356,9 +354,7 @@ const MessagesView = memo(function MessagesView({
 
   async function markUnread(item: InboxItem) {
     if (!item.read_at) return;
-    actionRetry.current = () => markUnread(item);
     setReadingId(item.id);
-    setActionError(null);
     try {
       await apiFetch<{ id: number; read_at: null }>(`/api/me/notifications/${item.id}/unread`, {
         method: "POST",
@@ -370,7 +366,9 @@ const MessagesView = memo(function MessagesView({
       emitNotificationChange();
       void haptic("selection");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause : new Error(t("alertsCouldNotUpdate")));
+      showFailure(cause, apiErrorText(cause, t, t("alertsCouldNotUpdate")), () => {
+        void markUnread(item);
+      });
     } finally {
       setReadingId(null);
     }
@@ -414,9 +412,7 @@ const MessagesView = memo(function MessagesView({
   }
 
   async function deleteNotification(item: InboxItem) {
-    actionRetry.current = () => deleteNotification(item);
     setDeletingId(item.id);
-    setActionError(null);
     try {
       await apiFetch<{ id: number }>(`/api/me/notifications/${item.id}`, {
         method: "DELETE",
@@ -431,7 +427,9 @@ const MessagesView = memo(function MessagesView({
       emitNotificationChange();
       void haptic("warning");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause : new Error(t("notificationsCouldNotDelete")));
+      showFailure(cause, apiErrorText(cause, t, t("notificationsCouldNotDelete")), () => {
+        void deleteNotification(item);
+      });
     } finally {
       setDeletingId(null);
     }
@@ -443,9 +441,8 @@ const MessagesView = memo(function MessagesView({
     // start the same page twice before React has rendered `loadingMore`.
     if (!data || loadingMoreRef.current || data.items.length >= data.total) return;
     loadingMoreRef.current = true;
-    actionRetry.current = () => loadMore();
     setLoadingMore(true);
-    setActionError(null);
+    setMoreError(null);
     try {
       const query = unreadOnly ? "&unread=true" : "";
       const nextPage = await apiFetch<InboxResponse>(
@@ -460,23 +457,14 @@ const MessagesView = memo(function MessagesView({
         };
       });
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause : new Error(t("notificationsCouldNotLoadMore")),
-      );
+      setMoreError(cause instanceof Error ? cause : new Error(String(cause)));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([all.load(), unread.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(() => Promise.all([all.load(), unread.load()]));
 
   const items = held.items;
   const canLoadMore =
@@ -544,7 +532,6 @@ const MessagesView = memo(function MessagesView({
     [canLoadMoreSV, triggerLoadMore],
   );
 
-  const retryAction = actionRetry.current;
   const loadMoreIndicator = (
     <>
       <PullHintText
@@ -572,9 +559,7 @@ const MessagesView = memo(function MessagesView({
           paddingTop: headerInset + 16,
         }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
         onScroll={Platform.OS === "ios" ? scrollHandler : undefined}
         onScrollEndDrag={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
         onMomentumScrollEnd={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
@@ -583,10 +568,11 @@ const MessagesView = memo(function MessagesView({
         <StaleDataBanner updatedAt={staleSince} />
 
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {actionError ? (
+        {moreError ? (
           <RequestFeedback
-            error={actionError}
-            onRetry={retryAction ? () => void retryAction() : undefined}
+            error={moreError}
+            message={t("notificationsCouldNotLoadMore")}
+            onRetry={() => void loadMore()}
           />
         ) : null}
         {loading && !data ? <RequestFeedback loading /> : null}

@@ -3,7 +3,7 @@ import { ButtonStyle, ButtonType, RNWalletView } from "@premieroctet/react-nativ
 import * as Device from "expo-device";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Linking, Platform, Text, useColorScheme, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
@@ -13,12 +13,14 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { WalletImmersive } from "@/components/wallet-immersive";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { authClient } from "@/lib/auth-client";
 import { API_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
+import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { type WalletTicketPayload, walletCacheKey } from "@/lib/wallet-cache";
 import {
@@ -47,8 +49,6 @@ export default function WalletScreen({
   const { me } = useMeContext();
   const [selectedIndex, setSelectedIndex] = useState(initialPurpose === "badge" ? 1 : 0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<Error | null>(null);
-  const actionRetry = useRef<{ action: () => Promise<void>; key: string } | null>(null);
 
   const fetchTicket = useCallback(() => apiFetch<WalletTicketPayload>("/api/me/ticket"), []);
   const {
@@ -157,13 +157,13 @@ export default function WalletScreen({
   }
 
   async function runAction(action: () => Promise<void>, key = "wallet") {
-    actionRetry.current = { action, key };
     setBusyAction(key);
-    setActionError(null);
     try {
       await action();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause : new Error(t("walletActionError")));
+      showFailure(cause, apiErrorText(cause, t, t("walletActionError")), () => {
+        void runAction(action, key);
+      });
     } finally {
       setBusyAction(null);
     }
@@ -198,7 +198,6 @@ export default function WalletScreen({
   const purpose = selectedIndex === 0 ? "ticket" : "badge";
   const value = purpose === "ticket" ? ticket.ticketToken : ticket.badgeId;
   const label = purpose === "ticket" ? t("ticketLabel") : t("badgeLabel");
-  const retryAction = actionRetry.current;
   const actionBusy = busyAction !== null;
   const showAppleWalletButton = supportsAppleWalletButton(Platform.OS, Device.deviceType);
   const showAppleWalletFileHandoff = supportsAppleWalletFileHandoff(Platform.OS, Device.deviceType);
@@ -274,15 +273,6 @@ export default function WalletScreen({
         <>
           <StaleDataBanner updatedAt={staleSince} />
           {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-          {actionError ? (
-            <RequestFeedback
-              error={actionError}
-              message={t("walletActionError")}
-              onRetry={
-                retryAction ? () => void runAction(retryAction.action, retryAction.key) : undefined
-              }
-            />
-          ) : null}
         </>
       }
     />

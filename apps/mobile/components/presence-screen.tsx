@@ -1,9 +1,13 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { transparentDetailHeaderOptions } from "@/components/navigation";
-import { PresenceManagement } from "@/components/presence-management";
+import {
+  PresenceManagement,
+  type PresenceManagementHandle,
+} from "@/components/presence-management";
 import { findPersonById } from "@/lib/scanner-db";
 import { type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -41,6 +45,9 @@ export function PresenceScreen() {
           : undefined
       : undefined;
 
+  const timeline = useRef<PresenceManagementHandle>(null);
+  const refreshControl = usePullRefresh(() => timeline.current?.reload());
+
   useLayoutEffect(() => {
     navigation.setOptions(transparentDetailHeaderOptions);
   }, [navigation]);
@@ -63,6 +70,7 @@ export function PresenceScreen() {
 
   return (
     <ScrollView
+      refreshControl={refreshControl}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         gap: 22,
@@ -87,6 +95,7 @@ export function PresenceScreen() {
 
       {/* Unlike the profile's compact link, shown even for an unaccredited person with no signals. */}
       <PresenceManagement
+        ref={timeline}
         accredited
         badgeId={personBadgeId}
         focusSignal={focusSignal}
