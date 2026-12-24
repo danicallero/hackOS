@@ -14,6 +14,7 @@ jest.mock("react-native-reanimated", () => ({
   ...require("./reanimated-mock").reanimatedMock(),
 }));
 const mockSymbol = jest.fn();
+let mockRealGlass = true;
 jest.mock("@/components/symbol", () => ({
   SymbolView: (props: object) => {
     mockSymbol(props);
@@ -24,7 +25,7 @@ jest.mock("@/components/glass-view", () => {
   const { View } = require("react-native");
   return {
     GlassView: (props: object) => <View {...props} testID="glass" />,
-    isRealLiquidGlassAvailable: () => true,
+    isRealLiquidGlassAvailable: () => mockRealGlass,
   };
 });
 
@@ -32,7 +33,10 @@ const glass = () => screen.getByTestId("glass").props;
 const symbol = () => mockSymbol.mock.calls.at(-1)?.[0];
 
 describe("GlassIconButton (H55)", () => {
-  beforeEach(() => mockSymbol.mockClear());
+  beforeEach(() => {
+    mockSymbol.mockClear();
+    mockRealGlass = true;
+  });
 
   it("is the same circle and symbol wherever it is placed", async () => {
     const press = jest.fn();
@@ -76,12 +80,12 @@ describe("GlassIconButton (H55)", () => {
       />,
     );
     expect(glass().tintColor).toBeUndefined();
-    expect(StyleSheet.flatten(screen.getByTestId("button-symbol").props.style).opacity).toBe(
+    expect(StyleSheet.flatten(screen.getByRole("button").props.style).opacity).toBe(
       pressed.disabledOpacity,
     );
   });
 
-  it("is white on a wash when it confirms, as the filled text button is", async () => {
+  it("stays clear glass on a wash when it confirms (R040)", async () => {
     await renderMobile(
       <FormCard
         ambient={null}
@@ -96,7 +100,31 @@ describe("GlassIconButton (H55)", () => {
       </FormCard>,
     );
     const tints = screen.getAllByTestId("glass").map((node) => node.props.tintColor);
-    expect(tints).toEqual([undefined, colors.onBackdrop]);
+    expect(tints).toEqual([undefined, undefined]);
+    expect(symbol()).toMatchObject({ name: "checkmark", tintColor: colors.onBackdrop });
+  });
+
+  it("leaves the press of real glass to the system (R040)", async () => {
+    const button = (iconSize: number) => (
+      <GlassIconButton
+        testID="button"
+        icon="plus"
+        iconSize={iconSize}
+        accessibilityLabel="go"
+        onPress={noop}
+      />
+    );
+    const { rerender } = await render(button(19));
+    await fireEvent(screen.getByTestId("button"), "pressIn");
+    await rerender(button(20));
+
+    expect(within(screen.getByTestId("glass")).getByTestId("button")).toBeTruthy();
+    expect(glass().isInteractive).toBe(true);
+    expect(screen.queryByTestId("press-highlight")).toBeNull();
+    for (const id of ["glass", "button"]) {
+      const { opacity, transform } = StyleSheet.flatten(screen.getByTestId(id).props.style);
+      expect({ opacity, transform }).toEqual({ opacity: undefined, transform: undefined });
+    }
   });
 
   it.each([
@@ -125,7 +153,8 @@ describe("GlassIconButton (H55)", () => {
       "bare",
       <IconButton key="c" testID="button" icon="plus" accessibilityLabel="go" onPress={noop} />,
     ],
-  ])("moves and lights the whole circle under the finger, %s", async (kind, element) => {
+  ])("without real glass, moves and lights the whole circle under the finger, %s", async (kind, element) => {
+    mockRealGlass = false;
     const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
     const { rerender } = await render(element);
     if (kind === "on glass") {
@@ -140,7 +169,6 @@ describe("GlassIconButton (H55)", () => {
 
     expect(styleOf("button").transform).toEqual([{ scale: pressed.circleScale }]);
     expect(styleOf("press-highlight").opacity).toBe(pressed.circleHighlight);
-    // Glass disappears under a parent that fades.
     expect(styleOf("button").opacity).toBeUndefined();
   });
 
