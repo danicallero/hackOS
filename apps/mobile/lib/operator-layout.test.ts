@@ -97,24 +97,29 @@ describe("operator layout", () => {
     const layout = { stats: "row", actions: "column" } as const;
     const needed =
       SURFACE_STATS_HEIGHT.row + SURFACE_ACTIONS_HEIGHT.column + SURFACE_READER_MIN_HEIGHT;
-    expect(surfaceFit(layout, needed, 1)).toEqual({ ...layout, dense: false });
+    expect(surfaceFit(layout, needed, 1)).toEqual({ ...layout, dense: false, scrolls: false });
     expect(surfaceFit(layout, null, 1).dense).toBe(false);
   });
 
   it("goes dense in a short pane instead of scrolling (330pt tall, 440pt wide)", () => {
     const fit = surfaceFit({ stats: "row", actions: "column" }, 330, 1);
-    expect(fit).toEqual({ stats: "compact", actions: "compact", dense: true });
+    expect(fit).toEqual({ stats: "compact", actions: "compact", dense: true, scrolls: false });
     const denseNeeds =
       SURFACE_STATS_HEIGHT.compact + SURFACE_ACTIONS_HEIGHT.compact + SURFACE_READER_MIN_HEIGHT;
     expect(denseNeeds).toBeLessThanOrEqual(330);
   });
 
-  it("keeps stacked layouts at accessibility sizes and lets the reader give way", () => {
-    expect(surfaceFit({ stats: "list", actions: "column" }, 300, 2)).toEqual({
-      stats: "list",
-      actions: "column",
-      dense: false,
-    });
+  it("scrolls the stacked layouts at every accessibility size, however tall the surface (#1906)", () => {
+    for (const fontScale of [1.786, 2.143, 2.643, 3.143, 3.571]) {
+      for (const height of [null, 300, 1000]) {
+        expect(surfaceFit({ stats: "list", actions: "column" }, height, fontScale)).toEqual({
+          stats: "list",
+          actions: "column",
+          dense: false,
+          scrolls: true,
+        });
+      }
+    }
   });
 
   it("shrinks, then drops the caption, then hides the reader symbol with its area", () => {

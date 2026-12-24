@@ -84,9 +84,11 @@ under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
 `lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
-The scanner surface (`NfcScannerSurface`) never scrolls: it measures its own height and
-`surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and a row of
-icon-over-label actions, then shrink and hide the reader symbol, instead. On
+The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text sizes: it measures its
+own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
+a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
+text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
+so the actions can always be reached (#1906). On
 tablet-width windows without NFC, the availability message and alternative
 actions stay together below the stats. The embedded Activities scanner aligns
 that column with the leading edge of its pane, with regular-width actions
