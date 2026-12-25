@@ -5,10 +5,11 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
+jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(), ApiError: class extends Error {} }));
 jest.mock("./sync", () => ({ reconcileLiveActivities: jest.fn(async () => []) }));
 
 import { apiFetch } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import { reconcileLiveActivities } from "./sync";
 import { useLiveActivityKinds } from "./use-live-activity-kinds";
 
@@ -162,15 +163,14 @@ it("exposes failed mutation and retries that exact choice", async () => {
   await act(async () => {
     await result.current.toggle("queue", false);
   });
-  expect(result.current.actionError?.message).toBe("offline");
+  expect(currentError()?.message).toBe("Could not save your changes.");
   expect(result.current.kinds[1].enabled).toBe(true);
   mockApiFetch.mockResolvedValueOnce({
     ...LIST,
     kinds: [LIST.kinds[0], { kind: "queue", enabled: false }],
   });
   await act(async () => {
-    result.current.retry();
+    currentError()?.onRetry?.();
   });
-  await waitFor(() => expect(result.current.actionError).toBeNull());
-  expect(result.current.kinds[1].enabled).toBe(false);
+  await waitFor(() => expect(result.current.kinds[1].enabled).toBe(false));
 });

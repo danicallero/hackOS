@@ -83,6 +83,13 @@ export async function objectExists(key: string): Promise<boolean> {
  * the app network). `publicUrl` governs where it is served from, so S3_PUBLIC_URL
  * must be browser-reachable.
  */
+/**
+ * Uploads run under the owner's row lock so account removal cannot miss the object (H54). The limit
+ * is below DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: otherwise Postgres would drop the lock first and the
+ * upload could land after the removal's cleanup (#1817).
+ */
+const PUT_TIMEOUT_MS = 20_000;
+
 export async function putObject(
   key: string,
   body: Uint8Array | Buffer,
@@ -95,6 +102,7 @@ export async function putObject(
       Body: body,
       ContentType: contentType,
     }),
+    { abortSignal: AbortSignal.timeout(PUT_TIMEOUT_MS) },
   );
   return publicUrl(key);
 }

@@ -51,7 +51,7 @@ export function useHelpdesk<T>(
     if (!enabled || !timeSensitive) return;
     // H62, H67: a schedule boundary changes coverage without a domain mutation.
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") resource.refetch();
+      if (document.visibilityState === "visible") void resource.refetch();
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [enabled, timeSensitive, resource.refetch]);
@@ -59,7 +59,7 @@ export function useHelpdesk<T>(
   const liveRefetch = resource.refetch;
   const refetch = useCallback(() => {
     expireHelpdesk();
-    liveRefetch();
+    return liveRefetch();
   }, [liveRefetch]);
   return { ...resource, refetch };
 }
@@ -69,7 +69,7 @@ export function HelpdeskError({
   fallback = "helpDeskLoadError",
 }: {
   error: unknown;
-  retry?: () => void;
+  retry?: () => Promise<unknown>;
   fallback?: MessageKey;
 }) {
   const { t } = useLocale();
@@ -146,7 +146,7 @@ export function TopicsPicker({
                   ]);
                   expireServerStatePrefix(["helpdesk", "topics"]);
                   setQ("");
-                  if (!q) resource.reload();
+                  if (!q) void resource.reload();
                 } catch (error) {
                   setCreateError(error);
                 } finally {

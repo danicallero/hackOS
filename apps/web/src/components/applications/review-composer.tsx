@@ -17,6 +17,7 @@ import { SaveStatus } from "@/components/common/save-status";
 import { ScaleButtons } from "@/components/common/scale-buttons";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
+import { overlayVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
@@ -58,7 +59,7 @@ function ReviewComposerFields({
   return (
     <>
       <div className="space-y-(--space-related)">
-        <Label className="text-muted-foreground text-xs">{t("scoreRangeLabel")}</Label>
+        <Label className="text-muted-foreground type-label">{t("scoreRangeLabel")}</Label>
         <ScaleButtons
           value={myScore}
           onChange={onScoreChange}
@@ -70,7 +71,7 @@ function ReviewComposerFields({
       </div>
       <div className="space-y-(--space-related)">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={notesId} className="text-muted-foreground text-xs">
+          <Label htmlFor={notesId} className="text-muted-foreground type-label">
             {t("notesLabel")}
           </Label>
           <SaveStatus key={responseId} state={reviewSaveState} />
@@ -80,7 +81,6 @@ function ReviewComposerFields({
           rows={3}
           value={myNotes}
           onChange={(e) => onNotesChange(e.target.value)}
-          placeholder={t("reviewNotesPlaceholder")}
         />
       </div>
     </>
@@ -96,7 +96,8 @@ export function ReviewPanelCard({
   return (
     <div
       className={cn(
-        "border-border bg-popover space-y-3 rounded-surface border p-4 shadow-floating",
+        overlayVariants({ elevation: "floating" }),
+        "space-y-3 p-(--inset-surface)",
         className,
       )}
     >

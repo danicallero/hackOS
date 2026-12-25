@@ -4,13 +4,12 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
-import Link from "next/link";
 import { IssuedCertificates } from "@/components/certificates/issued-certificates";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 
@@ -27,11 +26,13 @@ export default function IssuedCertificatesPage() {
             context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
             primaryAction={create}
             secondaryActions={
-              <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
-                <Link href="/certificates/settings">
-                  <GearSixIcon aria-hidden="true" />
-                </Link>
-              </IconButton>
+              <LinkIconButton
+                label={t("certificateSettingsTitle")}
+                variant="outline"
+                href="/certificates/settings"
+              >
+                <GearSixIcon aria-hidden="true" />
+              </LinkIconButton>
             }
           />
         )}

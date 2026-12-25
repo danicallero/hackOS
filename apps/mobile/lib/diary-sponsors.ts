@@ -1,3 +1,5 @@
+import { foldSearchText } from "@/lib/directory";
+
 /** One collected stand, as `GET /api/me/diary/sponsors` returns it (#935). */
 export interface SponsorCollectionEntry {
   id: number;
@@ -26,6 +28,18 @@ export interface SponsorCollection {
   collected: number;
   /** Sponsor priority (1 first, unset last), then name; collected or not. */
   items: SponsorCollectionItem[];
+}
+
+export function filterCompanies(
+  items: SponsorCollectionItem[],
+  { query, favouritesOnly }: { query: string; favouritesOnly: boolean },
+): SponsorCollectionItem[] {
+  const needle = foldSearchText(query);
+  return items.filter(
+    (item) =>
+      (!favouritesOnly || item.entry?.starred) &&
+      (!needle || foldSearchText(`${item.name} ${item.entry?.note ?? ""}`).includes(needle)),
+  );
 }
 
 export function collectionProgress(collection: Pick<SponsorCollection, "total" | "collected">) {

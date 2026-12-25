@@ -35,6 +35,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
                 image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
                 className="size-8"
                 decorative
+                enlarge="control"
               />
               {href ? (
                 <Link href={href} className="min-w-0 wrap-anywhere hover:underline">
@@ -44,9 +45,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               )}
               {member.status === "invited" && (
-                <span className="ml-auto shrink-0 text-meta text-muted-foreground">
-                  {t("projectMemberInvited")}
-                </span>
+                <span className="type-meta ml-auto shrink-0">{t("projectMemberInvited")}</span>
               )}
             </li>
           );
@@ -55,6 +54,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
       {diary.error && !forbidden ? (
         <ContextualError
           message={apiErrorText(diary.error, t, t("couldNotLoadPerson"))}
+          error={diary.error}
           onRetry={diary.reload}
         />
       ) : null}

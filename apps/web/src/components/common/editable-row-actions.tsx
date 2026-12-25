@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import Link from "next/link";
 import { editableTableControlProps } from "@/components/common/editable-table-grid";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
@@ -26,7 +26,7 @@ export function EditableRowActions({
   const { t } = useLocale();
   const label = t("editRowAria", { name });
   // docs/ui-standard.md §3: an icon, because a word varied in width by row and language.
-  const content = <PencilIcon aria-hidden="true" />;
+  const content = <PencilSimpleIcon aria-hidden="true" />;
   const editButton = (props: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) => (
     <IconButton
       variant="ghost"

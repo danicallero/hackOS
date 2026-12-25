@@ -107,20 +107,23 @@ for (const manager of [true, false]) {
     await expect(page.getByRole("button", { name: "Select by score", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     const apply = page.getByRole("button", { name: "Select 0 matches", exact: true });
-    await expect(apply).toBeDisabled();
-    await page.getByRole("spinbutton", { name: "Score", exact: true }).fill("5");
+    await apply.click();
+    await expect(
+      page.getByRole("spinbutton", { name: "Score (Required)", exact: true }),
+    ).toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("spinbutton", { name: "Score (Required)", exact: true }).fill("5");
     await page.screenshot({
       path: testInfo.outputPath("score-selection-desktop.png"),
       animations: "disabled",
     });
     await page.getByRole("button", { name: "Select 9 matches", exact: true }).click();
-    await expect(page.getByText("9 selected", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^9 selected$/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     await page.getByRole("combobox", { name: "Average score" }).click();
     await page.getByRole("option", { name: "Less than", exact: true }).click();
     await page.getByRole("button", { name: "Select 8 matches", exact: true }).click();
-    await expect(page.getByText("8 selected", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^8 selected$/ })).toBeVisible();
 
     await page.getByRole("searchbox").fill("robotics");
     await expect(
@@ -130,9 +133,9 @@ for (const manager of [true, false]) {
     await page.getByRole("button", { name: "Select by score", exact: true }).click();
     await page.getByRole("combobox", { name: "Average score" }).click();
     await page.getByRole("option", { name: "Equal to", exact: true }).click();
-    await page.getByRole("spinbutton", { name: "Score", exact: true }).fill("7.5");
+    await page.getByRole("spinbutton", { name: "Score (Required)", exact: true }).fill("7.5");
     await page.getByRole("button", { name: "Select 1 match", exact: true }).click();
-    await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^1 selected$/ })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath("review-search-selected.png"),
       animations: "disabled",
@@ -148,6 +151,8 @@ for (const manager of [true, false]) {
       path: testInfo.outputPath("score-selection-mobile.png"),
       animations: "disabled",
     });
-    await expect(page.getByRole("spinbutton", { name: "Score", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("spinbutton", { name: "Score (Required)", exact: true }),
+    ).toBeVisible();
   });
 }

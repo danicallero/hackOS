@@ -1,21 +1,116 @@
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
-import { IconButton } from "@/components/ui/icon-button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CountChip } from "@/components/common/count-chip";
+import { InfoHint } from "@/components/common/info-hint";
+import { KpiStrip } from "@/components/common/kpi-strip";
+import { KeyFacts } from "@/components/common/record-layout";
+import { barTrack } from "@/components/ui/progress";
+import { overlayVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
 
-/** H27: discards are listed by reason because only some ever held a place. */
-export function FunnelSummary({
+/** H27: the figures of a form, with the same words in Statistics and in the application record. */
+export function FunnelFigures({
   funnel: f,
-  className,
+  split = false,
+  children,
 }: {
   funnel: ApplicationFunnel;
-  className?: string;
+  /**
+   * Draws what takes the places as a bar, with the decisions still to send under it. A phone keeps
+   * only the words: they already give every count, and the figures come first there.
+   */
+  split?: boolean;
+  /** More facts, after the counts. */
+  children?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const lines = (parts: Array<string | null>) => parts.filter((p): p is string => p !== null);
+  const unanswered = f.acceptedSent > 0 ? t("funnelUnanswered", { count: f.acceptedSent }) : null;
+  const droppedOut = [
+    { label: t("funnelDeclined"), count: f.declined },
+    { label: t("funnelExpired"), count: f.expired },
+    { label: t("funnelLeftWaitlist"), count: f.leftWaitlist },
+  ];
+  return (
+    <div className="space-y-2">
+      <KpiStrip
+        label={t("statisticsOverviewPanel")}
+        items={[
+          {
+            id: "submitted",
+            label: t("funnelSubmitted"),
+            value: f.total,
+            context: f.drafts > 0 ? t("nonDraftHint", { n: f.drafts }) : null,
+          },
+          { id: "review", label: t("funnelInReview"), value: f.inReview },
+          {
+            id: "accepted",
+            label: t("funnelAccepted"),
+            value: f.acceptedTotal,
+            context: split ? null : unanswered,
+          },
+          { id: "confirmed", label: t("funnelConfirmed"), value: f.confirmed },
+          {
+            id: "places",
+            label: t("funnelPlacesShort"),
+            value:
+              f.capacity === null ? (
+                f.placesTaken
+              ) : (
+                <>
+                  {f.placesTaken}
+                  <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
+                </>
+              ),
+            meter: f.capacity && !split ? f.placesTaken / f.capacity : undefined,
+          },
+        ]}
+      />
+      {split && <PlacesSplit funnel={f} unanswered={unanswered} />}
+      <KeyFacts>
+        <Count label={t("funnelRejected")} count={f.rejectedTotal} />
+        <span className="flex items-center gap-2">
+          <Count
+            label={t("funnelDroppedOut")}
+            count={droppedOut.reduce((sum, { count }) => sum + count, 0)}
+          />
+          {droppedOut.some(({ count }) => count > 0) && (
+            <InfoHint label={t("funnelDroppedOut")}>
+              <ul className="space-y-0.5">
+                {droppedOut.map(({ label, count }) => (
+                  <li key={label} className="flex justify-between gap-2">
+                    {label}
+                    <strong className="tabular-nums">{count}</strong>
+                  </li>
+                ))}
+              </ul>
+            </InfoHint>
+          )}
+        </span>
+        <Count label={t("waitlist")} count={f.waitlist} />
+      </KeyFacts>
+      {children}
+    </div>
+  );
+}
+
+function Count({ label, count }: { label: string; count: number }) {
+  return (
+    <span className="flex items-center gap-2">
+      {label}
+      <CountChip>{count}</CountChip>
+    </span>
+  );
+}
+
+function PlacesSplit({
+  funnel: f,
+  unanswered,
+}: {
+  funnel: ApplicationFunnel;
+  unanswered: string | null;
+}) {
+  const { t } = useLocale();
   const waves = [...new Set(f.internalDecisionsByWave.map(({ wave }) => wave))].sort(
     (a, b) => a - b,
   );
@@ -35,51 +130,11 @@ export function FunnelSummary({
       color: "bg-warning",
       backgroundColor: waveColors.get(wave),
     }));
-  const items = [
-    { key: "review", label: t("funnelInReview"), value: f.inReview, lines: [] },
-    {
-      key: "waitlist",
-      label: t("waitlist"),
-      value: f.waitlist,
-      unsent: f.waitlistUnsent,
-      waves: byWave.filter((entry) => entry.status === "waitlist_internal"),
-      lines: lines([
-        f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
-      ]),
-    },
-    {
-      key: "accepted",
-      label: t("funnelAccepted"),
-      value: f.acceptedTotal,
-      unsent: f.acceptedUnsent,
-      waves: byWave.filter((entry) => entry.status === "accepted_internal"),
-      awaitingReply: f.acceptedSent,
-      lines: [],
-    },
-    {
-      key: "confirmed",
-      label: t("funnelConfirmed"),
-      value: f.confirmed,
-      lines: [],
-    },
-    {
-      key: "rejected",
-      label: t("funnelRejected"),
-      value: f.rejectedTotal,
-      unsent: f.rejectedUnsent,
-      waves: byWave.filter((entry) => entry.status === "rejected_internal"),
-      lines: [],
-    },
-    {
-      key: "dropped",
-      label: t("funnelDroppedOut"),
-      value: f.declined + f.expired,
-      lines: lines([
-        f.declined > 0 ? `${f.declined} ${t("funnelDeclined").toLowerCase()}` : null,
-        f.expired > 0 ? `${f.expired} ${t("funnelExpired").toLowerCase()}` : null,
-      ]),
-    },
-  ];
+  const unsent = [
+    { status: "accepted_internal", label: t("funnelAccepted"), n: f.acceptedUnsent },
+    { status: "waitlist_internal", label: t("waitlist"), n: f.waitlistUnsent },
+    { status: "rejected_internal", label: t("funnelRejected"), n: f.rejectedUnsent },
+  ].filter(({ n }) => n > 0);
   const ungrouped = f.acceptedUnsent - acceptedWaves.reduce((sum, segment) => sum + segment.n, 0);
   // H27: internal decisions reserve capacity too.
   const places: Array<{
@@ -104,7 +159,7 @@ export function FunnelSummary({
             key: "free",
             label: t("funnelFreePlaces"),
             n: free,
-            color: "bg-muted",
+            color: "bg-border",
             backgroundColor: undefined,
           },
         ]
@@ -113,29 +168,11 @@ export function FunnelSummary({
   const [hover, setHover] = useState<{ x: number; y: number; key: string } | null>(null);
   const hovered = hover ? hoverable.find((segment) => segment.key === hover.key) : null;
   return (
-    <div className={cn("space-y-(--page-section-gap)", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
-        <div>
-          <div className="text-2xl font-semibold tabular-nums">{f.total}</div>
-          <div className="text-muted-foreground text-sm">
-            {t("submittedApplications")}
-            {f.drafts > 0 && `, ${t("nonDraftHint", { n: f.drafts })}`}
-          </div>
-        </div>
-        <div className="sm:text-right">
-          <div className="text-2xl font-semibold tabular-nums">
-            {f.placesTaken}
-            {f.capacity !== null && (
-              <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
-            )}
-          </div>
-          <div className="text-muted-foreground text-sm">{t("funnelPlaces")}</div>
-        </div>
-      </div>
+    <div className="space-y-2 pt-1">
       <div
         role="img"
         aria-label={`${t("funnelPlaces")}: ${f.placesTaken}${f.capacity === null ? "" : ` / ${f.capacity}`}`}
-        className="bg-muted relative flex h-3 gap-px overflow-hidden rounded-full"
+        className={cn(barTrack(), "relative flex gap-px max-sm:hidden")}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(event) => {
           const key = (event.target as HTMLElement).dataset.segment;
@@ -166,7 +203,10 @@ export function FunnelSummary({
       {hover && hovered && (
         <div
           role="tooltip"
-          className="bg-popover text-popover-foreground pointer-events-none fixed z-overlay flex items-center gap-2 rounded-control border px-2.5 py-2 text-meta shadow-overlay"
+          className={cn(
+            overlayVariants({ elevation: "floating" }),
+            "pointer-events-none fixed z-overlay flex items-center gap-2 px-2.5 py-2 text-xs",
+          )}
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
           <span
@@ -177,46 +217,33 @@ export function FunnelSummary({
           <strong className="tabular-nums">{hovered.n}</strong>
         </div>
       )}
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:gap-x-(--page-section-gap) lg:grid-cols-6">
-        {items.map((item) => (
-          <div key={item.key} className="min-w-0">
-            <dt className="text-muted-foreground truncate text-xs leading-5 sm:text-sm">
-              {item.label}
-            </dt>
-            <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
-            {Boolean(item.unsent) && (
-              <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                <span className="relative">
-                  {item.key === "accepted" && (
-                    <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
-                  )}
-                  {t("statUnsentCount", { n: item.unsent ?? 0 })}
-                </span>
-                {item.waves && item.waves.length > 0 && (
-                  <WaveCountTooltip
-                    label={`${item.label}, ${t("pendingDecisionsByWave")}`}
-                    waves={item.waves}
-                    waveColors={item.key === "accepted" ? waveColors : undefined}
-                  />
-                )}
-              </div>
-            )}
-            {Boolean(item.awaitingReply) && (
-              <p className="text-muted-foreground text-xs">
-                <span className="relative">
-                  <FunnelSwatches awaitingReply />
-                  {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
-                </span>
-              </p>
-            )}
-            {item.lines.map((line) => (
-              <p key={line} className="text-muted-foreground text-xs">
-                {line}
-              </p>
-            ))}
-          </div>
-        ))}
-      </dl>
+      <KeyFacts>
+        {unanswered && (
+          <span className="flex items-center gap-(--space-related)">
+            <FunnelSwatches awaitingReply />
+            {unanswered}
+          </span>
+        )}
+        {unsent.map(({ status, label, n }) => {
+          const accepted = status === "accepted_internal";
+          const entries = byWave.filter((entry) => entry.status === status);
+          return (
+            <span key={status} className="flex items-center gap-(--space-related)">
+              {accepted && (
+                <FunnelSwatches colors={entries.map(({ wave }) => waveColors.get(wave))} />
+              )}
+              {`${label}, ${t("statUnsentCount", { n })}`}
+              {entries.length > 0 && (
+                <WaveCounts
+                  label={`${label}, ${t("pendingDecisionsByWave")}`}
+                  waves={entries}
+                  waveColors={accepted ? waveColors : undefined}
+                />
+              )}
+            </span>
+          );
+        })}
+      </KeyFacts>
     </div>
   );
 }
@@ -228,14 +255,9 @@ function FunnelSwatches({
   colors?: Array<string | undefined>;
   awaitingReply?: boolean;
 }) {
-  // Capped so the hanging dots stay inside the card padding.
-  const swatches = colors?.length ? colors.slice(0, 3) : [undefined];
+  const swatches = colors?.length ? colors : [undefined];
   return (
-    <span
-      aria-hidden="true"
-      data-slot="funnel-swatches"
-      className="pointer-events-none absolute end-full top-1/2 me-1 flex -translate-y-1/2"
-    >
+    <span aria-hidden="true" data-slot="funnel-swatches" className="flex shrink-0 max-sm:hidden">
       {swatches.map((backgroundColor) => (
         <span
           key={backgroundColor ?? "default"}
@@ -250,7 +272,7 @@ function FunnelSwatches({
   );
 }
 
-function WaveCountTooltip({
+function WaveCounts({
   label,
   waves,
   waveColors,
@@ -260,40 +282,23 @@ function WaveCountTooltip({
   waveColors?: Map<number, string>;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <IconButton
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground -my-1"
-          label={label}
-          onClick={(event) => {
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <InfoIcon className="size-3" aria-hidden="true" />
-        </IconButton>
-      </TooltipTrigger>
-      <TooltipContent sideOffset={4}>
-        <ul className="space-y-0.5">
-          {waves.map(({ wave, count }) => (
-            <li key={wave} className="flex items-center gap-(--space-related)">
-              {waveColors && (
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-warning"
-                  style={{ backgroundColor: waveColors.get(wave) }}
-                />
-              )}
-              <span>{t("decisionWave", { wave })}</span>
-              <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
-            </li>
-          ))}
-        </ul>
-      </TooltipContent>
-    </Tooltip>
+    <InfoHint label={label}>
+      <ul className="space-y-0.5">
+        {waves.map(({ wave, count }) => (
+          <li key={wave} className="flex items-center gap-(--space-related)">
+            {waveColors && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-warning"
+                style={{ backgroundColor: waveColors.get(wave) }}
+              />
+            )}
+            <span>{t("decisionWave", { wave })}</span>
+            <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
+          </li>
+        ))}
+      </ul>
+    </InfoHint>
   );
 }

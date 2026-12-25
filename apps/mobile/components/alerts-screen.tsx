@@ -1,17 +1,7 @@
 import { EVENTS } from "@hackos/shared/events";
-import { useNavigation, useRouter, useScrollToTop } from "expo-router";
+import { useRouter, useScrollToTop } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import Stack from "expo-router/stack";
-import {
-  memo,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AppState,
   type NativeScrollEvent,
@@ -37,9 +27,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState, LegacyGlassIconButton, Section, Separator } from "@/components/native-ui";
+import { HeaderActions } from "@/components/header-actions";
+import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -50,9 +41,10 @@ import {
   swipeActions,
 } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -62,6 +54,7 @@ import {
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
 import { subscribeToServerEvent } from "@/lib/server-events";
+import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useHeldList } from "@/lib/use-held-list";
 import { colors, radius, type } from "@/theme";
@@ -119,7 +112,6 @@ export default function NotificationsScreen() {
   useColorScheme();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { t } = useLocale();
-  const navigation = useNavigation();
   const router = useRouter();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -136,61 +128,25 @@ export default function NotificationsScreen() {
     router.navigate(alertsPreferencesHref());
   }, [router]);
 
-  // Liquid Glass owns the toolbar grouping below; other platforms get the
-  // same controls as plain header buttons.
-  useLayoutEffect(() => {
-    if (glassAvailable) return;
-    navigation.setOptions({
-      headerLeft: () => (
-        <LegacyGlassIconButton icon="xmark" accessibilityLabel={t("close")} onPress={close} />
-      ),
-      headerRight: () => (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <LegacyGlassIconButton
-            icon={filterIcon}
-            accessibilityLabel={t("notificationsUnreadOnly")}
-            accessibilityState={{ selected: unreadOnly }}
-            tintColor={unreadOnly ? colors.accent : colors.label}
-            onPress={toggleUnread}
-          />
-          <LegacyGlassIconButton
-            icon="gearshape"
-            accessibilityLabel={t("notificationsPreferences")}
-            onPress={openPreferences}
-          />
-        </View>
-      ),
-    });
-  }, [close, filterIcon, glassAvailable, navigation, openPreferences, t, toggleUnread, unreadOnly]);
-
   return (
     <>
-      {glassAvailable ? (
-        <>
-          <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon="xmark" accessibilityLabel={t("close")} onPress={close} />
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
-              icon={filterIcon}
-              accessibilityLabel={t("notificationsUnreadOnly")}
-              selected={unreadOnly}
-              tintColor={unreadOnly ? colors.accent : undefined}
-              onPress={toggleUnread}
-            />
-            <Stack.Toolbar.Button
-              icon="gearshape"
-              accessibilityLabel={t("notificationsPreferences")}
-              onPress={openPreferences}
-            />
-          </Stack.Toolbar>
-        </>
-      ) : null}
+      <HeaderActions
+        left={[{ icon: "xmark", label: t("close"), onPress: close }]}
+        right={[
+          {
+            icon: filterIcon,
+            label: t("notificationsUnreadOnly"),
+            selected: unreadOnly,
+            tint: unreadOnly ? colors.accent : undefined,
+            onPress: toggleUnread,
+          },
+          { icon: "gearshape", label: t("notificationsPreferences"), onPress: openPreferences },
+        ]}
+      />
       <MessagesView
         unreadOnly={unreadOnly}
-        headerInset={process.env.EXPO_OS === "ios" && glassAvailable ? 0 : headerHeight}
+        headerInset={process.env.EXPO_OS === "ios" && !glassAvailable ? headerHeight : 0}
       />
-      {Platform.OS === "android" ? <TopEdgeBlur height={headerHeight + 16} /> : null}
     </>
   );
 }
@@ -202,17 +158,16 @@ const MessagesView = memo(function MessagesView({
   unreadOnly: boolean;
   headerInset: number;
 }) {
+  useColorScheme();
   const { t, language } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
   const { me } = useMeContext();
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [actionError, setActionError] = useState<Error | null>(null);
+  const [moreError, setMoreError] = useState<Error | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [readingId, setReadingId] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const actionRetry = useRef<(() => Promise<void>) | null>(null);
   const loadingMoreRef = useRef(false);
   const loadMoreRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const pullProgress = useSharedValue(0);
@@ -330,9 +285,7 @@ const MessagesView = memo(function MessagesView({
 
   async function markRead(item: InboxItem) {
     if (item.read_at) return;
-    actionRetry.current = () => markRead(item);
     setReadingId(item.id);
-    setActionError(null);
     held.hold(item);
     try {
       const result = await apiFetch<{ id: number; read_at: string }>(
@@ -344,9 +297,9 @@ const MessagesView = memo(function MessagesView({
       markReadInCaches(item, result.read_at);
       emitNotificationChange();
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause : new Error("Failed to mark notification read"),
-      );
+      showFailure(cause, apiErrorText(cause, t, t("alertsCouldNotUpdate")), () => {
+        void markRead(item);
+      });
     } finally {
       setReadingId(null);
     }
@@ -354,9 +307,7 @@ const MessagesView = memo(function MessagesView({
 
   async function markUnread(item: InboxItem) {
     if (!item.read_at) return;
-    actionRetry.current = () => markUnread(item);
     setReadingId(item.id);
-    setActionError(null);
     try {
       await apiFetch<{ id: number; read_at: null }>(`/api/me/notifications/${item.id}/unread`, {
         method: "POST",
@@ -368,7 +319,9 @@ const MessagesView = memo(function MessagesView({
       emitNotificationChange();
       void haptic("selection");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause : new Error(t("alertsCouldNotUpdate")));
+      showFailure(cause, apiErrorText(cause, t, t("alertsCouldNotUpdate")), () => {
+        void markUnread(item);
+      });
     } finally {
       setReadingId(null);
     }
@@ -412,9 +365,7 @@ const MessagesView = memo(function MessagesView({
   }
 
   async function deleteNotification(item: InboxItem) {
-    actionRetry.current = () => deleteNotification(item);
     setDeletingId(item.id);
-    setActionError(null);
     try {
       await apiFetch<{ id: number }>(`/api/me/notifications/${item.id}`, {
         method: "DELETE",
@@ -429,7 +380,9 @@ const MessagesView = memo(function MessagesView({
       emitNotificationChange();
       void haptic("warning");
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause : new Error(t("notificationsCouldNotDelete")));
+      showFailure(cause, apiErrorText(cause, t, t("notificationsCouldNotDelete")), () => {
+        void deleteNotification(item);
+      });
     } finally {
       setDeletingId(null);
     }
@@ -441,9 +394,8 @@ const MessagesView = memo(function MessagesView({
     // start the same page twice before React has rendered `loadingMore`.
     if (!data || loadingMoreRef.current || data.items.length >= data.total) return;
     loadingMoreRef.current = true;
-    actionRetry.current = () => loadMore();
     setLoadingMore(true);
-    setActionError(null);
+    setMoreError(null);
     try {
       const query = unreadOnly ? "&unread=true" : "";
       const nextPage = await apiFetch<InboxResponse>(
@@ -458,23 +410,14 @@ const MessagesView = memo(function MessagesView({
         };
       });
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause : new Error(t("notificationsCouldNotLoadMore")),
-      );
+      setMoreError(cause instanceof Error ? cause : new Error(String(cause)));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([all.load(), unread.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(() => Promise.all([all.load(), unread.load()]));
 
   const items = held.items;
   const canLoadMore =
@@ -542,7 +485,6 @@ const MessagesView = memo(function MessagesView({
     [canLoadMoreSV, triggerLoadMore],
   );
 
-  const retryAction = actionRetry.current;
   const loadMoreIndicator = (
     <>
       <PullHintText
@@ -566,13 +508,11 @@ const MessagesView = memo(function MessagesView({
           gap: 16,
           ...readable.content,
           paddingBottom: Math.max(32, bottomInset + 16),
-          // Liquid Glass insets under its bar itself; elsewhere the transparent bar covers the content.
+          // Liquid Glass insets under its bar itself; older iOS's transparent bar covers the content.
           paddingTop: headerInset + 16,
         }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
         onScroll={Platform.OS === "ios" ? scrollHandler : undefined}
         onScrollEndDrag={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
         onMomentumScrollEnd={Platform.OS === "android" ? loadMoreAtAndroidEnd : undefined}
@@ -581,10 +521,11 @@ const MessagesView = memo(function MessagesView({
         <StaleDataBanner updatedAt={staleSince} />
 
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        {actionError ? (
+        {moreError ? (
           <RequestFeedback
-            error={actionError}
-            onRetry={retryAction ? () => void retryAction() : undefined}
+            error={moreError}
+            message={t("notificationsCouldNotLoadMore")}
+            onRetry={() => void loadMore()}
           />
         ) : null}
         {loading && !data ? <RequestFeedback loading /> : null}
@@ -592,8 +533,9 @@ const MessagesView = memo(function MessagesView({
         {!loading && !error && items.length === 0 ? (
           <EmptyState
             icon="tray"
+            art="inbox"
             title={unreadOnly ? t("notificationsNoUnread") : t("notificationsEmptyTitle")}
-            description={t("notificationsEmptyHint")}
+            description={unreadOnly ? undefined : t("notificationsEmptyHint")}
           />
         ) : null}
 
@@ -835,6 +777,7 @@ function NotificationRow({
 
   return (
     <SwipeActionRow
+      interactive
       enabled={!deleting && !busy}
       scrollGesture={scrollGesture}
       onDragStart={() => {
@@ -876,32 +819,35 @@ function NotificationRow({
             }}
           />
           <View style={{ flex: 1, gap: 5 }}>
-            <View style={{ alignItems: "baseline", flexDirection: "row", gap: 8 }}>
+            <TitleLine
+              align="baseline"
+              trailing={
+                <Text
+                  selectable
+                  style={{
+                    color: colors.secondaryLabel,
+                    fontSize: type.caption.fontSize,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {new Date(item.created_at).toLocaleDateString(language, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </Text>
+              }
+            >
               <Text
                 selectable
                 style={{
                   color: colors.label,
-                  flex: 1,
                   fontSize: type.callout.fontSize,
                   fontWeight: unread ? "700" : "500",
                 }}
               >
                 {subject}
               </Text>
-              <Text
-                selectable
-                style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.caption.fontSize,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {new Date(item.created_at).toLocaleDateString(language, {
-                  month: "short",
-                  day: "numeric",
-                })}
-              </Text>
-            </View>
+            </TitleLine>
             {body ? (
               <Text
                 selectable

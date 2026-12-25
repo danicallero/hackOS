@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,7 @@ import { InvitationsScreen } from "./invitations-tab";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+const address = vi.hoisted(() => ({ search: "" }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn() },
@@ -31,7 +33,7 @@ vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: t
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 
 const get = vi.mocked(api.get);
@@ -171,6 +173,15 @@ describe("invitations workspace paging", () => {
 });
 
 describe("invitation inspector", () => {
+  const chooseWithdraw = async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync });
+    const menu = document.body.querySelector<HTMLElement>(
+      '[role="dialog"] [aria-label="moreActions"]',
+    );
+    await act(async () => user.click(menu!));
+    await act(async () => user.click(document.body.querySelector('[role="menuitem"]')!));
+    await flush();
+  };
   const panelButton = (name: string) =>
     [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as
       | HTMLButtonElement
@@ -181,7 +192,7 @@ describe("invitation inspector", () => {
     post.mockResolvedValue({});
     await act(async () => container.querySelector<HTMLElement>("tbody tr")?.click());
     await flush();
-    await act(async () => panelButton("withdrawInvitation")?.click());
+    await chooseWithdraw();
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.body.textContent).toContain("withdrawInvitationDesc");
 
@@ -189,9 +200,27 @@ describe("invitation inspector", () => {
     expect(document.body.textContent).not.toContain("withdrawInvitationDesc");
     expect(post).not.toHaveBeenCalled();
 
-    await act(async () => panelButton("withdrawInvitation")?.click());
+    await chooseWithdraw();
     await act(async () => panelButton("withdrawInvitation")?.click());
     await flush();
     expect(post).toHaveBeenCalledWith("/api/invites/1/expire");
+  });
+});
+
+describe("invitations filter (H5)", () => {
+  it("reads its status from the link and does not call an empty filter an empty list", async () => {
+    act(() => root.unmount());
+    address.search = "status=expired";
+    get.mockImplementation(async (path) =>
+      path === "/api/invites/directory" ? { items: [], total: 0, counts: COUNTS } : [],
+    );
+    resetServerStateForTests();
+    root = createRoot(container);
+    await act(async () => root.render(<InvitationsScreen />));
+    await flush();
+    expect(directoryCalls().at(-1)?.status).toBe("expired");
+    expect(container.textContent).toContain("noResultsLabel");
+    expect(container.textContent).not.toContain("noActiveInvitations");
+    address.search = "";
   });
 });

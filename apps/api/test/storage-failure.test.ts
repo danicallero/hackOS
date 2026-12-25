@@ -57,3 +57,19 @@ describe("storage presence checks (H12, H56)", () => {
     });
   });
 });
+
+describe("uploads under a row lock (H54, #1817)", () => {
+  it("gives up before Postgres would end the idle transaction", async () => {
+    const { config } = await import("../src/config.js");
+    const { objectExists, putObject } = await import("../src/lib/storage.js");
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const key = "storage-failure/slow-upload";
+
+    await expect(putObject(key, Buffer.from("x"), "text/plain")).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(timeout.mock.calls[0]?.[0]).toBeLessThan(config.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS);
+    vi.restoreAllMocks();
+    expect(await objectExists(key)).toBe(false);
+  });
+});

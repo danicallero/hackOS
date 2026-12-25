@@ -29,6 +29,14 @@ const render = (node: React.ReactNode) => act(() => root.render(node));
 const classes = () => container.querySelector('[data-slot="empty-state"]')?.className ?? "";
 
 describe("EmptyState (H55)", () => {
+  it("keeps the same drawing when the page around it renders again", () => {
+    render(<EmptyState art="contacts" title="Nobody yet" />);
+    const line = container.querySelector("svg g path");
+    expect(line).not.toBeNull();
+    render(<EmptyState art="contacts" title="Still nobody" />);
+    expect(container.contains(line)).toBe(true);
+  });
+
   it.each([undefined, true])("centres its content with inline=%s", (inline) => {
     render(<EmptyState inline={inline} art="clock" title="Nothing" />);
     expect(classes()).toContain("items-center");
@@ -37,11 +45,11 @@ describe("EmptyState (H55)", () => {
   });
 
   it("drops the page height inside a titled section", () => {
-    render(<EmptyState art="ticket" title="Nothing" />);
+    render(<EmptyState art="scan" title="Nothing" />);
     expect(classes()).toContain("min-h-");
     render(
       <PageSection title="Passes">
-        <EmptyState art="ticket" title="Nothing" />
+        <EmptyState art="scan" title="Nothing" />
       </PageSection>,
     );
     expect(classes()).not.toBe("");

@@ -7,6 +7,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -46,6 +48,7 @@ export function GithubLink({
     { enabled: status.data?.configured === true && !status.data.link },
   );
   const [choice, setChoice] = useState("");
+  const [choiceMissing, setChoiceMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +62,7 @@ export function GithubLink({
     try {
       await action();
       if (success) toast.success(success, { compactTitle: "GitHub" });
-      status.reload();
+      void status.reload();
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotLoadProject")));
     } finally {
@@ -84,9 +87,9 @@ export function GithubLink({
         />
       )}
       {link ? (
-        <div className="flex items-center justify-between gap-3">
+        <div className="list-row flex items-center justify-between gap-3 rounded-control">
           <a
-            className="row-link group flex min-h-10 min-w-0 flex-1 items-center gap-2 py-2 font-medium"
+            className="row-target group flex min-h-10 min-w-0 flex-1 items-center gap-2 py-2 type-row-title"
             href={`https://github.com/${link.fullName}`}
             target="_blank"
             rel="noreferrer"
@@ -97,6 +100,7 @@ export function GithubLink({
               aria-hidden="true"
               className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
             />
+            <NewTabNote />
           </a>
           {!locked && (
             <Button
@@ -106,11 +110,11 @@ export function GithubLink({
                 run(async () => {
                   await api.delete(base);
                   // The App stays installed: re-read what it can access instead of reusing a stale list.
-                  repos.reload();
+                  void repos.reload();
                 }, t("githubRepoUnlinked"))
               }
             >
-              {t("githubUnlinkRepo")}
+              {t("githubUnlinkRepository")}
             </Button>
           )}
         </div>
@@ -121,24 +125,32 @@ export function GithubLink({
               className="min-w-0 flex-1"
               options={repos.data.repos}
               value={choice}
-              onChange={setChoice}
+              onChange={(id) => {
+                setChoice(id);
+                setChoiceMissing(false);
+              }}
               getId={(repo) => repo.id}
               getLabel={(repo) => repo.fullName}
               placeholder={t("githubChooseRepo")}
+              aria-required
+              aria-invalid={choiceMissing || undefined}
+              aria-describedby={choiceMissing ? "github-repo-error" : undefined}
             />
             <Button
-              disabled={busy || !choice}
-              onClick={() =>
-                run(
+              disabled={busy}
+              onClick={() => {
+                if (!choice) return setChoiceMissing(true);
+                void run(
                   () => api.put(`${base}/repo`, { githubRepoId: Number(choice) }),
                   t("githubRepoLinked"),
-                )
-              }
+                );
+              }}
             >
               {t("githubConfirmLink")}
             </Button>
           </div>
-          <Button variant="ghost" disabled={busy} onClick={() => install()}>
+          {choiceMissing && <FieldError id="github-repo-error">{t("githubChooseRepo")}</FieldError>}
+          <Button variant="outline" disabled={busy} onClick={() => install()}>
             {t("githubShareMoreRepos")}
           </Button>
         </div>

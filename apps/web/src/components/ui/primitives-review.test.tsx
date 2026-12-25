@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FieldRow } from "@/components/common/form-rows";
-import { Alert } from "./alert";
+import { ShellBanner } from "@/components/common/shell-banner";
+import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { Alert, AlertAction } from "./alert";
 import { Checkbox } from "./checkbox";
 import { Input } from "./input";
 import { Progress } from "./progress";
@@ -38,6 +40,39 @@ describe("primitives (H72, H55)", () => {
     ]);
   });
 
+  it("draws every message with the same parts, whatever the variant or component", () => {
+    const view = render(
+      <>
+        <Alert title="a" action={<AlertAction>go</AlertAction>} onDismiss={() => {}}>
+          b
+        </Alert>
+        <ContextualError title="a" message="b" error={null} onRetry={async () => {}} onDismiss={() => {}} />
+        <StaleDataNotice error={null} onRetry={async () => {}} />
+        <ShellBanner tone="warning" icon={<svg />} action={<AlertAction>go</AlertAction>}>
+          b
+        </ShellBanner>
+      </>,
+    );
+    const alerts = [...view.querySelectorAll("[data-slot=alert]")];
+    expect(alerts).toHaveLength(4);
+    for (const alert of alerts) {
+      expect(alert.querySelector("[data-slot=alert-icon] svg")).not.toBeNull();
+      const action = alert.querySelector("[data-slot=alert-action] button");
+      expect(action?.getAttribute("data-size")).toBe("xs");
+      expect(action?.getAttribute("data-variant")).toBe("outline");
+    }
+    const [first, second] = alerts.map((alert) =>
+      [...alert.querySelectorAll("[data-slot]")].map((el) => el.getAttribute("data-slot")),
+    );
+    expect(second).toEqual(first);
+  });
+
+  it("leaves a message without a title in the text colour", () => {
+    const view = render(<Alert variant="destructive">a</Alert>);
+    expect(view.querySelector("[data-slot=alert-title]")).toBeNull();
+    expect(view.querySelector("[data-slot=alert-description]")?.className).toBe("");
+  });
+
   it("scales a determinate Progress by max and leaves it indeterminate without a value", () => {
     const view = render(
       <>
@@ -67,7 +102,7 @@ describe("primitives (H72, H55)", () => {
   });
 
   it("keeps Retry from firing twice while retrying", () => {
-    const view = render(<ContextualError message="x" onRetry={() => {}} retrying />);
+    const view = render(<ContextualError message="x" error={new Error()} onRetry={() => {}} retrying />);
     expect(view.querySelector("button")?.disabled).toBe(true);
   });
 });

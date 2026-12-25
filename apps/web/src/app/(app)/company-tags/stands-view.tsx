@@ -5,45 +5,36 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { FileCsvIcon } from "@phosphor-icons/react/dist/csr/FileCsv";
 import { FileZipIcon } from "@phosphor-icons/react/dist/csr/FileZip";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { CompanyMark } from "@/components/common/company-mark";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError, api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { initials } from "@/lib/initials";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { normalizeUid, type StandSummary, type StandTag, standQrSvgPath } from "@/lib/stands";
@@ -59,23 +50,6 @@ interface StandActions {
   onGenerateQr: (stand: StandSummary) => void;
   onLinkNfc: (stand: StandSummary) => void;
   onDownloadQr: (stand: StandSummary) => void;
-}
-
-function StandLogo({ stand, className }: { stand: StandSummary; className?: string }) {
-  return (
-    <Avatar size="sm" className={className}>
-      {stand.logoUrl ? (
-        <SponsorLogo
-          logoUrl={stand.logoUrl}
-          logoNegativeUrl={stand.logoNegativeUrl}
-          alt=""
-          className="size-full object-contain"
-        />
-      ) : (
-        <AvatarFallback>{initials(stand.name)}</AvatarFallback>
-      )}
-    </Avatar>
-  );
 }
 
 function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
@@ -138,14 +112,18 @@ function standRowActions(stand: StandSummary, actions: StandActions, t: Translat
       disabled: busy,
       onSelect: () => actions.onLinkNfc(stand),
     },
-    {
-      id: "download",
-      label: t("standDownloadQrSvg"),
-      icon: <DownloadSimpleIcon aria-hidden="true" />,
-      loading: busy && actions.busy?.action === "download",
-      disabled: busy || stand.latestQrTagId === null,
-      onSelect: () => actions.onDownloadQr(stand),
-    },
+    ...(stand.latestQrTagId === null
+      ? []
+      : [
+          {
+            id: "download",
+            label: t("standDownloadQrSvg"),
+            icon: <DownloadSimpleIcon aria-hidden="true" />,
+            loading: busy && actions.busy?.action === "download",
+            disabled: busy,
+            onSelect: () => actions.onDownloadQr(stand),
+          },
+        ]),
   ];
 }
 
@@ -157,8 +135,13 @@ function buildColumns(t: Translate): Column<StandSummary>[] {
       sortValue: (s) => s.name.toLowerCase(),
       cell: (s) => (
         <div className="flex min-w-0 items-center gap-3">
-          <StandLogo stand={s} />
-          <span className="truncate font-medium">{s.name}</span>
+          <CompanyMark
+            compact
+            name={s.name}
+            logoUrl={s.logoUrl}
+            logoNegativeUrl={s.logoNegativeUrl}
+          />
+          <span className="truncate type-row-title">{s.name}</span>
         </div>
       ),
     },
@@ -198,12 +181,16 @@ function StandMobileRow({
 }) {
   return (
     <MobileRow
-      leading={<StandLogo stand={stand} />}
+      leading={
+        <CompanyMark
+          compact
+          name={stand.name}
+          logoUrl={stand.logoUrl}
+          logoNegativeUrl={stand.logoNegativeUrl}
+        />
+      }
       title={
-        <Link
-          href={standHref(stand)}
-          className="focus-visible:ring-ring rounded-control outline-none focus-visible:ring-2"
-        >
+        <Link href={standHref(stand)} className="focus-outline rounded-control">
           {stand.name}
         </Link>
       }
@@ -226,12 +213,11 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
 /** #935 */
 export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [stands, setStands] = useState<StandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const hasLoaded = useRef(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [bulkBusy, setBulkBusy] = useState<"generate" | "zip" | "csv" | null>(null);
   const [generated, setGenerated] = useState<string[] | null>(null);
@@ -252,10 +238,9 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       hasLoaded.current = true;
       setStands(data.stands);
     } catch (err) {
-      const message = apiErrorText(err, t, t("standsCouldNotLoad"));
-      setLoadError(message);
+      setLoadError(err);
       if (!hasLoaded.current) setStands([]);
-      toast.error(message, t("companyTags"));
+      toast.error(apiErrorText(err, t, t("standsCouldNotLoad")), t("companyTags"));
     } finally {
       setLoading(false);
     }
@@ -348,8 +333,6 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
 
   const scannable = stands.filter((stand) => stand.scannable);
   const missingQr = scannable.filter((stand) => stand.qrCount === 0).length;
-  const printableQr = scannable.some((stand) => stand.qrCount > 0);
-  const exportable = scannable.some((stand) => stand.qrCount + stand.nfcCount > 0);
 
   async function generateMissing() {
     setBulkBusy("generate");
@@ -494,86 +477,60 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         secondaryActions={
           <>
             {stands.length > 0 && (
-              <span className="text-muted-foreground text-xs tabular-nums">
+              <span className="type-meta tabular-nums">
                 {t("standsScannableCount", { count: scannable.length, total: stands.length })}
               </span>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  label={t("moreActions")}
-                  variant="outline"
-                  loading={bulkBusy === "zip" || bulkBusy === "csv"}
-                  disabled={bulkBusy !== null}
-                >
-                  <DotsThreeIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
-                  <FileZipIcon aria-hidden="true" />
-                  {t("standsDownloadAllQr")}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
-                  <FileCsvIcon aria-hidden="true" />
-                  {t("standsExportCodes")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <MoreMenu
+              loading={bulkBusy === "zip" || bulkBusy === "csv"}
+              disabled={bulkBusy !== null}
+            >
+              <DropdownMenuItem onSelect={() => void download("zip")}>
+                <FileZipIcon aria-hidden="true" />
+                {t("standsDownloadAllQr")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void download("csv")}>
+                <FileCsvIcon aria-hidden="true" />
+                {t("standsExportCodes")}
+              </DropdownMenuItem>
+            </MoreMenu>
           </>
         }
         primaryAction={
-          isMobile ? (
-            <IconButton
-              label={generateLabel}
-              disabled={missingQr === 0 || bulkBusy !== null}
-              loading={bulkBusy === "generate"}
-              onClick={() => void generateMissing()}
-            >
-              <QrCodeIcon aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <Button
-              disabled={missingQr === 0 || bulkBusy !== null}
-              loading={bulkBusy === "generate"}
-              onClick={() => void generateMissing()}
-            >
-              <QrCodeIcon aria-hidden="true" className="size-4" />
-              {generateLabel}
-            </Button>
-          )
+          <Button
+            disabled={missingQr === 0 || bulkBusy !== null}
+            loading={bulkBusy === "generate"}
+            onClick={() => void generateMissing()}
+          >
+            <QrCodeIcon aria-hidden="true" />
+            {generateLabel}
+          </Button>
         }
       />
 
       <div className="space-y-4">
         {generated && (
-          <div
-            role="status"
-            className="bg-card flex items-start gap-3 rounded-surface border px-4 py-3 text-sm"
-          >
-            <QrCodeIcon aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="font-medium">
-                {generated.length === 1
-                  ? t("standsGeneratedOne")
-                  : t("standsGeneratedOther", { count: generated.length })}
-              </p>
-              <p className="text-muted-foreground wrap-break-word">{generated.join(", ")}</p>
-              <Button
-                variant="outline"
-                className="mt-2"
+          <Alert
+            variant="success"
+            title={
+              generated.length === 1
+                ? t("standsGeneratedOne")
+                : t("standsGeneratedOther", { count: generated.length })
+            }
+            onDismiss={() => setGenerated(null)}
+            action={
+              <AlertAction
                 disabled={bulkBusy !== null}
                 loading={bulkBusy === "zip"}
                 onClick={() => void download("zip")}
               >
-                <FileZipIcon aria-hidden="true" className="size-4" />
+                <FileZipIcon aria-hidden="true" />
                 {t("standsDownloadAllQr")}
-              </Button>
-            </div>
-            <IconButton variant="ghost" label={t("dismiss")} onClick={() => setGenerated(null)}>
-              <XIcon aria-hidden="true" className="size-4" />
-            </IconButton>
-          </div>
+              </AlertAction>
+            }
+          >
+            {generated.join(", ")}
+          </Alert>
         )}
 
         <ListToolbar
@@ -581,16 +538,13 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           filters={filters}
         />
         {hasFilters && (
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-muted-foreground block text-xs tabular-nums"
-          >
+          <span role="status" aria-live="polite" className="block type-meta tabular-nums">
             {t("tableResultCount", { count: filtered.length })}
           </span>
         )}
 
         <DataTable
+          label={t("standsView")}
           tableClassName="min-w-[40rem]"
           columns={columns}
           data={held.items}
@@ -609,7 +563,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
               ? { title: t("standsCouldNotLoad"), cause: loadError, onRetry: load }
               : undefined
           }
-          empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
+          empty={{ title: t("noEnterprisesYetTitle"), art: "stand" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
         />
       </div>

@@ -125,8 +125,9 @@ Two background workers do the actual work:
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
   outbox rows with `FOR UPDATE SKIP LOCKED`, dispatches per channel
   (`channels/{email,in-app,push}.ts`), and retries with exponential backoff.
-  The recipient row is share-locked during the send, so new notices for them can
-  still be enqueued. A `queue` push or email whose turn has moved on is marked
+  The row is leased for five minutes and sent with no transaction open
+  ([background workers](background-workers.md#queue-structure-retries-concurrency--the-dead-letter-model)),
+  so a slow provider blocks neither new notices for that person nor the database. A `queue` push or email whose turn has moved on is marked
   `superseded`; an email or push with an unknown template and no subject/body,
   or an address the relay rejects with 5xx, is parked as `failed` at once.
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls
@@ -175,8 +176,8 @@ delayed receipt check below).
 People with event access are asked once which of those three categories they
 also want by email. `GET /api/me` carries `notificationOnboardingRequired`
 (`users.notification_onboarded_at IS NULL` and event access); web shows a
-dialog after the profile prompt and mobile a sheet (`/notification-onboarding`, only when the onboarding journey, which asks the same, cannot be read)
-after it, never over a scanner. Nothing is pre-selected: the switches show how
+dialog after the profile prompt and mobile a screen (`/notification-onboarding`, only when the onboarding journey, which asks the same, cannot be read),
+never over a scanner. Nothing is pre-selected: the switches show how
 things are today (email on without a device, locked on for queue calls). Saving
 calls `POST /api/me/notification-preferences/onboarding`, which stores only the
 choices that differ from the default and stamps the account, so no other device
@@ -291,8 +292,8 @@ writing-language menu, whose translate action opens the review dialog. Texts are
 staged in the form and saved right after the item, previous primary-language
 text included as one more locale.
 
-The mobile scan-station UI (`components/activities-screen.tsx`,
-`activity-scanner-screen.tsx`) doesn't read `scannableActivities()` — it reads
+The mobile activity scanner (`components/activity-scanner-screen.tsx`)
+doesn't read `scannableActivities()` — it reads
 `ScannerActivity` from the offline SQLite sync snapshot
 (`scanner-sync.ts`/`scannerSnapshot()`), a separate pipeline built for
 disconnected operation. That snapshot carries the same three fields

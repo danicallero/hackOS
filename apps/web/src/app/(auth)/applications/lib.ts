@@ -4,7 +4,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
 type TokenActionState = "ready" | "loading" | "done" | "error" | "expired" | "used";
@@ -22,8 +22,7 @@ interface UseTokenActionResult<T> {
   result: T | null;
   errorMsg: string;
   linkInvalid: boolean;
-  /** A deterministic failure never offers Retry (R038). */
-  retryable: boolean;
+  error: unknown;
   retry: () => Promise<void>;
 }
 
@@ -40,14 +39,14 @@ export function useTokenAction<T>({
   const [result, setResult] = useState<T | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [linkInvalid, setLinkInvalid] = useState(false);
-  const [retryable, setRetryable] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const idempotencyKey = useRef<string | null>(null);
 
   const run = useCallback(async () => {
     setState("loading");
     setErrorMsg("");
     setLinkInvalid(false);
-    setRetryable(false);
+    setError(null);
     if (!token) {
       setLinkInvalid(true);
       setErrorMsg(invalidLinkMessage);
@@ -79,14 +78,14 @@ export function useTokenAction<T>({
         setLinkInvalid(true);
         setErrorMsg(invalidLinkMessage);
       } else {
-        setRetryable(canRetry(err));
+        setError(err);
         setErrorMsg(apiErrorText(err, t, fallbackMessage));
       }
       setState("error");
     }
   }, [token, endpoint, isExpired, invalidLinkMessage, fallbackMessage, t]);
 
-  return { state, result, errorMsg, linkInvalid, retryable, retry: run };
+  return { state, result, errorMsg, linkInvalid, error, retry: run };
 }
 
 /** H15: the confirm endpoint signals an expired window in two shapes. */

@@ -21,3 +21,18 @@ it("every drag preview goes through SortableOverlay (H11, H55)", () => {
   );
   expect(offenders).toEqual([]);
 });
+
+it("every reorderable list speaks the reader's language through SortableArea (H11, H72)", () => {
+  // The file viewer docks to a side instead of sorting, and has its own announcements.
+  const own = [
+    "components/common/sortable-area.tsx",
+    "components/applications/review-file-docking.tsx",
+  ];
+  const offenders = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
+    (file) =>
+      file.endsWith(".tsx") &&
+      !own.some((name) => file.endsWith(name)) &&
+      readFileSync(join(root, file), "utf8").includes("<DndContext"),
+  );
+  expect(offenders).toEqual([]);
+});

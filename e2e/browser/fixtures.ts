@@ -1,4 +1,5 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { UI_TEST_IDS } from "../../packages/shared/src/ui-test-ids";
 
 /** H1-H5 */
@@ -78,7 +79,7 @@ export const test = base.extend<UiFixtures>({
  */
 export async function keyboardDragReady(
   page: Page,
-  announced = page.locator('[id^="DndLiveRegion"]').filter({ hasText: "over droppable area" }),
+  announced = page.locator('[id^="DndLiveRegion"]').filter({ hasText: webEn.sortableLifted }),
 ) {
   await expect(announced).toBeAttached();
   await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve)));
