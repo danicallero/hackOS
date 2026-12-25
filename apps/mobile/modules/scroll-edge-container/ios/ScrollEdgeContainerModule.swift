@@ -153,7 +153,8 @@ final class ScrollEdgeContainerView: ExpoView {
     var y: CGFloat = 0
     var view: UIView? = self
     while let current = view, current !== scrollView {
-      y += current.frame.origin.y
+      // Not `frame`, which includes the transform: a late one left yesterday's date pinned after a text size change.
+      y += current.center.y - current.bounds.height * current.layer.anchorPoint.y
       view = current.superview
     }
     return view === scrollView ? y : nil

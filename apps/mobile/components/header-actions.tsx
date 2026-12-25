@@ -92,7 +92,7 @@ function filterRow(row: PaneBarMenuAction | PaneBarSubmenu, index: number): Reac
       palette={row.layout === "palette"}
       title={row.label}
     >
-      {row.items.map(filterRow)}
+      {row.items.map((child, position) => filterRow(child, position))}
     </Stack.Toolbar.Menu>
   );
 }
@@ -107,7 +107,7 @@ function toolbarFilter({ items: rows, ...rest }: HeaderFilter["filter"]) {
       tintColor={tintColor}
     >
       <Stack.Toolbar.Label>{label}</Stack.Toolbar.Label>
-      {menu.items.map(filterRow)}
+      {menu.items.map((child, position) => filterRow(child, position))}
     </Stack.Toolbar.Menu>
   );
 }
