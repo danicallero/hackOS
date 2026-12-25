@@ -16,24 +16,56 @@ public class ScrollEdgeContainerModule: Module {
 
 final class ScrollEdgeContainerView: ExpoView {
   private let titleLabel = UILabel()
-  var title: String = "" { didSet { titleLabel.text = title } }
+  var title: String = "" {
+    didSet {
+      titleLabel.text = title
+      setNeedsLayout()
+    }
+  }
   var horizontalInset: CGFloat = 0 { didSet { setNeedsLayout() } }
   private var edgeInteraction: UIInteraction?
   private var pinnedContainer: UIView?
+  private var wrappedHeight: CGFloat?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     // UIKit recognizes UILabel as an edge-protected element; RN's paragraph view is not one.
-    let sectionFont = UIFont.preferredFont(forTextStyle: .footnote)
+    titleLabel.textColor = .secondaryLabel
+    titleLabel.numberOfLines = 0
+    updateFont()
+    titleLabel.accessibilityTraits.insert(.header)
+    addSubview(titleLabel)
+  }
+
+  // `adjustsFontForContentSizeCategory` does nothing for a font built from a descriptor (#1930).
+  private func updateFont() {
+    let sectionFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
     let descriptor = sectionFont.fontDescriptor.addingAttributes([
       .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]
     ])
     titleLabel.font = UIFont(descriptor: descriptor, size: sectionFont.pointSize + 1)
-    titleLabel.textColor = .secondaryLabel
-    titleLabel.adjustsFontForContentSizeCategory = true
-    titleLabel.accessibilityTraits.insert(.header)
-    addSubview(titleLabel)
+    setNeedsLayout()
   }
+
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if traitCollection.preferredContentSizeCategory != previousTraitCollection?.preferredContentSizeCategory {
+      updateFont()
+    }
+  }
+
+  /// React Native lays out this view without seeing the label, so a date that wraps past the
+  /// section's minimum height has to ask for its own (#1930).
+  private func reserveTitleHeight() {
+    let width = bounds.width - 2 * horizontalInset
+    guard width > 0, !title.isEmpty else { return }
+    let fitting = titleLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+    let height = fitting.height.rounded(.up)
+    guard height != wrappedHeight, wrappedHeight != nil || height > bounds.height else { return }
+    wrappedHeight = height
+    setStyleSize(nil, height: NSNumber(value: Double(height)))
+  }
+
   private weak var contentScrollView: UIScrollView?
   private var offsetObservation: NSKeyValueObservation?
   private var sizeObservation: NSKeyValueObservation?
@@ -55,6 +87,7 @@ final class ScrollEdgeContainerView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    reserveTitleHeight()
     if pinnedContainer == nil {
       titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
     }

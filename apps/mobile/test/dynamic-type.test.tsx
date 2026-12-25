@@ -57,6 +57,35 @@ describe("Text font-scale remount (Dynamic Type)", () => {
   });
 });
 
+/**
+ * TextMeasureCache.h compares two paragraphs without `maxFontSizeMultiplier`: at AX5 the scanner's
+ * uncapped "0" got the height of the capped one and lost its lower half (#1929).
+ */
+describe("Text measured with and without a size cap (H25, #1929)", () => {
+  const scaleOf = async (props: TextProps) => {
+    const view = await render(<Text {...props}>0</Text>);
+    const { minimumFontScale } = screen.getByText("0").props;
+    await view.unmount();
+    return minimumFontScale;
+  };
+
+  it("differs in an attribute the native cache compares", async () => {
+    const uncapped = await scaleOf({});
+    const chrome = await scaleOf({ maxFontSizeMultiplier: CHROME_MAX_FONT_SIZE_MULTIPLIER });
+    const nearby = await scaleOf({ maxFontSizeMultiplier: 1.3 });
+
+    expect(uncapped).toBeUndefined();
+    expect(chrome).toBeGreaterThan(0);
+    // floatEquality treats differences under 0.005 as equal.
+    expect(Math.abs(chrome - nearby)).toBeGreaterThan(0.005);
+  });
+
+  it("keeps a scale the caller asked for, and ignores a cap React Native ignores", async () => {
+    expect(await scaleOf({ maxFontSizeMultiplier: 1.353, minimumFontScale: 0.7 })).toBe(0.7);
+    expect(await scaleOf({ maxFontSizeMultiplier: 0 })).toBeUndefined();
+  });
+});
+
 describe("accessibility text sizes", () => {
   it("starts above the largest standard size, where chrome stops growing", () => {
     // React Native's multipliers for iOS Large, xxxLarge and AX1 (Accessibility Medium).

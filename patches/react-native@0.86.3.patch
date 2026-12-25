@@ -1,5 +1,5 @@
 diff --git a/Libraries/Text/Text.js b/Libraries/Text/Text.js
-index 8e7b29c..d7818b4 100644
+index 8e7b29c..6f0ff78 100644
 --- a/Libraries/Text/Text.js
 +++ b/Libraries/Text/Text.js
 @@ -20,6 +20,7 @@ import usePressability from '../Pressability/usePressability';
@@ -61,7 +61,25 @@ index 8e7b29c..d7818b4 100644
    const hasTextAncestor = useContext(TextAncestorContext);
    if (hasTextAncestor) {
      processedProps.disabled = disabled;
-@@ -309,6 +345,8 @@ const TextImpl: component(
+@@ -291,6 +327,17 @@ const TextImpl: component(
+   processedProps.ellipsizeMode = ellipsizeMode ?? 'tail';
+   processedProps.children = children;
+ 
++  // The native measurement cache ignores `maxFontSizeMultiplier`, so a capped
++  // and an uncapped paragraph with the same text and style shared one height
++  // and the larger one was clipped. The cache does compare `minimumFontScale`,
++  // which Fabric reads for nothing else.
++  if (
++    processedProps.maxFontSizeMultiplier >= 1 &&
++    processedProps.minimumFontScale == null
++  ) {
++    processedProps.minimumFontScale = 1 / processedProps.maxFontSizeMultiplier;
++  }
++
+   if (isPressable) {
+     nativeText = (
+       <PressableText
+@@ -309,6 +356,8 @@ const TextImpl: component(
        );
    }
  
