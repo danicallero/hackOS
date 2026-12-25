@@ -2,7 +2,7 @@ import { projectCreationHold } from "@hackos/shared/event-dates";
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
 import { CoachMark, useCoachMark } from "@/components/coach-mark";
@@ -162,7 +162,9 @@ export function MyProjectsScreen() {
   const created = useCallback(
     (id: number) => {
       // H19: the creator's card is replaced by the project, so a dismissal never races the push.
-      router.replace(`/projects/${id}`);
+      // On Android the creator is a modal, not a route: replacing would take the tabs away (#1948).
+      if (Platform.OS === "ios") router.replace(`/projects/${id}`);
+      else router.push(`/projects/${id}`);
       setCreating(false);
     },
     [router],

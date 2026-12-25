@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
 import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -55,6 +56,7 @@ export function ImmersiveHeader({
   const frame = immersiveHeaderFrame(side);
   return (
     <>
+      <StatusBar style="light" />
       <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
       <CardDragArea>
         <View

@@ -310,7 +310,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   transparent status bar, so they need `AndroidStatusBarScrim` (`native-ui`) to
   keep scrolled rows from sliding behind the clock. Person and company profiles
   are the exception: their tinted hero runs to the top edge and content scrolls
-  under the status bar with no band, as on iOS.
+  under the status bar with no band, as on iOS. A page under the opaque bar takes
+  the bar's color: a wash that starts below it reads as a band.
+- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+  Android `Modal` copies the page's, so in light mode the clock was black on the
+  activity creator. `ImmersiveHeader` asks for every form card; a new black or
+  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
+  root layout keeps both bars on the appearance for every other route.
+- **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
+  what it created replaces the route on iOS and pushes on Android, where
+  `router.replace` would take the tabs away and Back would leave the app.
 - **One Android header look.** Every Android bar leads with the 44pt glass
   back circle and a bold 22pt title on the page color, with no Material arrow
   or elevation: `nativeStackScreenOptions` gives native bars this through

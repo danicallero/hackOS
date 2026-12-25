@@ -27,6 +27,7 @@ import {
 import { OnboardingPrompts } from "@/components/onboarding-prompts";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { SessionState } from "@/components/session-state";
+import { SystemBars } from "@/components/system-bars";
 import { UpgradeRequiredScreen } from "@/components/upgrade-required-screen";
 import { useColorScheme } from "@/components/useColorScheme";
 import { ApiModeProvider, useApiMode } from "@/lib/api-mode";
@@ -101,6 +102,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <SystemBars />
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
