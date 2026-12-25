@@ -65,10 +65,31 @@ const SPECS = {
     ios: () => Color.ios.secondaryLabel,
     android: () => schemeHex("#6c6c70", "#98989e"),
   },
-  /** Placeholders, disabled content and non-text decoration only. (#1167) */
+  /** Disabled content and marks, never text to read. On Android it holds 3:1 on the page. (#1167, #2005) */
   tertiaryLabel: {
     ios: () => Color.ios.tertiaryLabel,
-    android: () => schemeHex("#b1b1b6", "#6d6d72"),
+    android: () => schemeHex("#86868b", "#7c7c80"),
+  },
+  /** iOS keeps Apple's own grey. (#1948, #2005) */
+  placeholder: {
+    ios: () => Color.ios.tertiaryLabel,
+    android: () => schemeHex("#6c6c70", "#98989e"),
+  },
+  /**
+   * The greys of a page with a category wash. On Android they are see-through, so they darken with
+   * the colour under them; `test/ui/page-wash-contrast.test.ts` holds them on every category. (#2005)
+   */
+  washSecondaryLabel: {
+    ios: () => Color.ios.secondaryLabel,
+    android: () => schemeHex("rgba(0, 0, 0, 0.74)", "rgba(255, 255, 255, 0.84)"),
+  },
+  washTertiaryLabel: {
+    ios: () => Color.ios.tertiaryLabel,
+    android: () => schemeHex("rgba(0, 0, 0, 0.58)", "rgba(255, 255, 255, 0.58)"),
+  },
+  washPlaceholder: {
+    ios: () => Color.ios.tertiaryLabel,
+    android: () => schemeHex("rgba(0, 0, 0, 0.74)", "rgba(255, 255, 255, 0.84)"),
   },
   background: {
     ios: () => Color.ios.systemGroupedBackground,

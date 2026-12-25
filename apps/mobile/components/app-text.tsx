@@ -1,6 +1,6 @@
 import { Text, type TextProps } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { colors, type TypeVariant, type } from "@/theme";
+import { type TypeVariant, type } from "@/theme";
 
 type Tone = "primary" | "secondary";
 
@@ -19,6 +19,6 @@ export function AppText({
   ...props
 }: TextProps & { variant?: TypeVariant; tone?: Tone }) {
   const ink = useInk();
-  const color = (ink.scheme === "dark" ? ink : colors)[TONE_KEY[tone]];
+  const color = ink[TONE_KEY[tone]];
   return <Text {...props} style={[type[variant], { color }, style]} />;
 }

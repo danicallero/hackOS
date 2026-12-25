@@ -145,27 +145,39 @@ export function activityColors(type: string | null): [string, string] {
 }
 
 // Same box as `ImageHero`: it starts above the content to cover the pull-down bounce.
-const TOP = -300;
-const HEIGHT = 640;
+export const HERO_TOP = -300;
+export const HERO_HEIGHT = 640;
 
-export function heroMesh(type: string | null, whiteText: boolean): Mesh {
-  return whiteText ? whiteTextMesh(type) : meshFor(type);
+/** Text on a dark page is white, so a dark hero is never brighter than white text allows. */
+export function heroMesh(type: string | null, dark: boolean): Mesh {
+  return dark ? whiteTextMesh(type) : meshFor(type);
+}
+
+/** What the hero paints, topmost first: blobs over a sheet that goes from one colour to the other. */
+export function heroPaint(type: string | null, dark: boolean) {
+  const [a, b, c] = heroMesh(type, dark);
+  return {
+    alpha: dark ? 0.5 : 0.62,
+    blobs: [
+      { rgb: b, reach: 260, x: 0.92, y: 0.52 },
+      { rgb: c, reach: 300, x: 0.04, y: 0.74 },
+      { rgb: a, reach: 380, x: 0.34, y: 0.46 },
+    ],
+    sheet: { top: { rgb: a, alpha: 0.28 }, bottom: { rgb: c, alpha: 0.18 } },
+  };
 }
 
 /** H45. */
 export function ActivityHero({
   type,
   dark,
-  rich = false,
   showSymbol = true,
 }: {
   type: string | null;
   dark: boolean;
-  /** Over a `rich` or `vivid` dark backdrop, whose text is white. */
-  rich?: boolean;
   showSymbol?: boolean;
 }) {
-  const [a, b, c] = heroMesh(type, dark && rich);
+  const { alpha, blobs, sheet } = heroPaint(type, dark);
   const drift = useDrift();
   const sway = useAnimatedStyle(() => ({
     transform: [
@@ -175,13 +187,10 @@ export function ActivityHero({
       { scale: 1 + drift.value * 0.03 },
     ],
   }));
-  const strength = dark ? 0.5 : 0.62;
-  const blob = (rgb: string, size: number, at: string, alpha = strength) =>
-    `radial-gradient(circle ${size}px at ${at}, rgba(${rgb}, ${alpha}) 0%, rgba(${rgb}, 0) 100%)`;
   return (
     <View
       pointerEvents="none"
-      style={{ height: HEIGHT, left: 0, position: "absolute", right: 0, top: TOP }}
+      style={{ height: HERO_HEIGHT, left: 0, position: "absolute", right: 0, top: HERO_TOP }}
     >
       <MaskedView
         style={StyleSheet.absoluteFill}
@@ -200,10 +209,11 @@ export function ActivityHero({
             StyleSheet.absoluteFill,
             {
               experimental_backgroundImage: [
-                blob(b, 260, "92% 52%"),
-                blob(c, 300, "4% 74%"),
-                blob(a, 380, "34% 46%"),
-                `linear-gradient(to bottom, rgba(${a}, 0.28), rgba(${c}, 0.18))`,
+                ...blobs.map(
+                  ({ rgb, reach, x, y }) =>
+                    `radial-gradient(circle ${reach}px at ${x * 100}% ${y * 100}%, rgba(${rgb}, ${alpha}) 0%, rgba(${rgb}, 0) 100%)`,
+                ),
+                `linear-gradient(to bottom, rgba(${sheet.top.rgb}, ${sheet.top.alpha}), rgba(${sheet.bottom.rgb}, ${sheet.bottom.alpha}))`,
               ].join(", "),
             },
           ]}

@@ -3,7 +3,7 @@ import { type ColorValue, StyleSheet, Text, useWindowDimensions, View } from "re
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ImageBackdrop } from "@/components/ambient-hero";
 import { Logo } from "@/components/company-logo";
-import { type Ink, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
+import { type Ink, InkContext, useInk, washInk } from "@/components/form-ink";
 import { Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -173,7 +173,7 @@ export function WashInk({ children }: { children: ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colours resolve per scheme, so the ink is rebuilt when it changes.
   const ink = useMemo<Ink>(() => {
     const card = washSurface ?? colors.surface;
-    return { ...PAGE_INK, secondaryLabel: colors.label, card, row: card };
+    return { ...washInk(), secondaryLabel: colors.label, card, row: card };
   }, [scheme]);
   return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
 }
@@ -237,7 +237,7 @@ function toneColor(tone: StateTone) {
     case "gold":
       return colors.gold;
     default:
-      return colors.tertiaryLabel;
+      return colors.washTertiaryLabel;
   }
 }
 
@@ -255,7 +255,7 @@ function toneTextColor(tone: StateTone) {
     case "gold":
       return colors.onGoldSurface;
     default:
-      return colors.secondaryLabel;
+      return colors.washSecondaryLabel;
   }
 }
 
@@ -328,7 +328,7 @@ export function StateMark({
         style={[
           type[size],
           {
-            color: strong ? colors.label : colors.secondaryLabel,
+            color: strong ? colors.label : colors.washSecondaryLabel,
             flexShrink: 1,
             fontWeight: strong ? "600" : type[size].fontWeight,
           },
@@ -362,11 +362,11 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
         <SymbolView
           name="lock.fill"
           size={12}
-          tintColor={colors.secondaryLabel}
+          tintColor={colors.washSecondaryLabel}
           accessible={false}
         />
       ) : null}
-      <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
+      <Text numberOfLines={1} style={[type.footnote, { color: colors.washSecondaryLabel }]}>
         {label}
       </Text>
     </View>
@@ -750,7 +750,7 @@ export function TeamStack({
           </View>
         ))}
       </View>
-      <Text style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}>
+      <Text style={[type.footnote, { color: colors.washSecondaryLabel, flexShrink: 1 }]}>
         {extra > 0 ? `${namesOf(shown)} +${extra}` : namesOf(shown)}
       </Text>
     </View>

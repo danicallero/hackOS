@@ -13,8 +13,9 @@ and rejects 800/900 weights. Proportional avatar initials remain geometry-derive
 Auth headings and the shared `SCREEN_TITLE` style use the platform typeface.
 Primary row labels, names, and choices release their single-line limit at
 accessibility text sizes (#1166); secondary metadata may stay truncated.
-Readable supporting text uses `colors.secondaryLabel`; `colors.tertiaryLabel`
-is reserved for placeholders, disabled content and non-text decoration. Text
+Readable supporting text uses `colors.secondaryLabel`; `colors.placeholder`
+is for empty fields, and `colors.tertiaryLabel` for marks and disabled content. On a colour wash
+they are `useInk()`'s, or the `wash…` tokens (#2005). Text
 on tinted surfaces uses the corresponding `on…Surface` foreground token.
 Fixed navigation titles and live-camera overlays retain the shared chrome cap
 and navigation labels shrink to fit.

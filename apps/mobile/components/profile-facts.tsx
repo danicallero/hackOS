@@ -55,7 +55,7 @@ export function IdentityButtons({
 }) {
   const { t } = useLocale();
   if (links.length === 0 && !cv && !trailing) return null;
-  const tint = bare ? colors.secondaryLabel : colors.label;
+  const tint = bare ? colors.washSecondaryLabel : colors.label;
   const Item = bare ? BareAction : RoundAction;
   const items = (
     <>
@@ -270,6 +270,7 @@ export function Chips({
 }
 
 export function EntryRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -286,12 +287,7 @@ export function EntryRow({ label, onPress }: { label: string; onPress: () => voi
       }}
     >
       <Text style={{ ...type.body, color: colors.label, flex: 1 }}>{label}</Text>
-      <SymbolView
-        accessible={false}
-        name="chevron.right"
-        size={13}
-        tintColor={colors.tertiaryLabel}
-      />
+      <SymbolView accessible={false} name="chevron.right" size={13} tintColor={ink.tertiaryLabel} />
     </PressableFeedback>
   );
 }

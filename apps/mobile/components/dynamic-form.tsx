@@ -183,8 +183,8 @@ export function DynamicForm({
             />
           ) : uploading === item.key ? (
             <View style={{ alignItems: "center", flexDirection: "row", gap: 10, minHeight: 44 }}>
-              <AppActivityIndicator color={colors.secondaryLabel} />
-              <Text style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}>
+              <AppActivityIndicator color={colors.washSecondaryLabel} />
+              <Text style={{ color: colors.washSecondaryLabel, fontSize: type.body.fontSize }}>
                 {t("projectUploading")}
               </Text>
             </View>
@@ -233,7 +233,7 @@ export function DynamicForm({
               </Text>
               <SymbolView
                 name="arrow.up.right"
-                tintColor={colors.tertiaryLabel}
+                tintColor={colors.washTertiaryLabel}
                 size={14}
                 weight="semibold"
                 accessible={false}
@@ -551,11 +551,11 @@ function Attachment({
           >
             {file.fileName}
           </Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+          <Text style={{ color: colors.washSecondaryLabel, fontSize: type.footnote.fontSize }}>
             {fileSummary(file)}
           </Text>
         </View>
-        {opening ? <AppActivityIndicator color={colors.secondaryLabel} /> : null}
+        {opening ? <AppActivityIndicator color={colors.washSecondaryLabel} /> : null}
       </PressableFeedback>
       {onRemove ? (
         <PressableFeedback
@@ -566,7 +566,7 @@ function Attachment({
         >
           <SymbolView
             name="xmark.circle.fill"
-            tintColor={colors.tertiaryLabel}
+            tintColor={colors.washTertiaryLabel}
             size={22}
             accessible={false}
           />

@@ -7,6 +7,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
@@ -23,6 +24,7 @@ export function ActivityStatus({
   time: string;
   live: boolean;
 }) {
+  const ink = useInk();
   if (!live)
     return (
       <Text style={[noTextShadow, type.subhead, TABULAR, { color: colors.label }]}>
@@ -44,7 +46,7 @@ export function ActivityStatus({
           {label}
         </Text>
       </View>
-      <Text style={[noTextShadow, type.footnote, TABULAR, { color: colors.secondaryLabel }]}>
+      <Text style={[noTextShadow, type.footnote, TABULAR, { color: ink.secondaryLabel }]}>
         {time}
       </Text>
     </View>

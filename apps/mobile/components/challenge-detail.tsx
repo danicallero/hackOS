@@ -177,7 +177,7 @@ export function ChallengeDetailScreen() {
                     numberOfLines={1}
                     style={[
                       type.subhead,
-                      { color: titleColor ?? colors.secondaryLabel, flexShrink: 1 },
+                      { color: titleColor ?? colors.washSecondaryLabel, flexShrink: 1 },
                     ]}
                   >
                     {company.name}
@@ -186,7 +186,7 @@ export function ChallengeDetailScreen() {
                     accessible={false}
                     name="chevron.right"
                     size={11}
-                    tintColor={titleColor ?? colors.tertiaryLabel}
+                    tintColor={titleColor ?? colors.washTertiaryLabel}
                   />
                 </PressableFeedback>
               </Link>
