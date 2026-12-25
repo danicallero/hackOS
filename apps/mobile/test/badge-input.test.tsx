@@ -16,7 +16,8 @@ let mockMenuProps: {
   actions: { id: string }[];
   onPressAction: (event: { nativeEvent: { event: string } }) => void;
 };
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: (props: typeof mockMenuProps & { children: unknown }) => {
     mockMenuProps = props;
     return props.children;

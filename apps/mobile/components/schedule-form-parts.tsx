@@ -158,6 +158,7 @@ export function MenuOptionRow({
         style={{ flex: 1 }}
         trailing={
           <MenuView
+            accessibilityLabel={`${label}, ${value}`}
             actions={actions}
             onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
           >
@@ -401,6 +402,7 @@ export function LanguageMenu({
         />
       ) : null}
       <MenuView
+        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
         actions={[
           ...FORM_LANGUAGES.map((language) => ({
             id: language,

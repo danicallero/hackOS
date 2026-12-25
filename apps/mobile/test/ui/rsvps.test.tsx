@@ -43,7 +43,8 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
-jest.mock("@expo/ui/community/menu", () => ({
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
   MenuView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("expo-router", () => ({

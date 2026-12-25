@@ -131,10 +131,11 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ bottom: 34, left: 0, right: 0, top: 47 }),
 }));
 const mockMenuActions: { current: string[] } = { current: [] };
-jest.mock("@expo/ui/community/menu", () => {
+jest.mock("@/components/app-menu", () => {
   const ReactLib = require("react");
   const Native = jest.requireActual("react-native");
   return {
+    ...jest.requireActual("@/components/app-menu"),
     MenuView: ({ children, actions }: { children: unknown; actions?: { id: string }[] }) => {
       mockMenuActions.current = (actions ?? []).map(({ id }) => id);
       return ReactLib.createElement(Native.View, null, children);

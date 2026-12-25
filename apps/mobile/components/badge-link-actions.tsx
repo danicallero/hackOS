@@ -60,6 +60,7 @@ export function BadgeLinkActions({
         style={{ flex: 1 }}
       />
       <MenuView
+        accessibilityLabel={t(labels.options)}
         shouldOpenOnLongPress={false}
         actions={[
           {
