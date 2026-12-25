@@ -71,19 +71,21 @@ allowed, then only staff change it), and so is the page if it locks while open.
 "Edit networking profile" (#934, #935), always shown in the same section, opens the
 `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
 `lib/networking-profile.ts`). It is the form card (`RisingFormCard` + `FormCard`,
-like the activity and help request creators) and is always the editor: X or a drag
-leaves, asking first when there are unsaved edits (`useHelpDraftGuard`), and the
-checkmark saves and slides the card away. A glass panel docked at the bottom, as wide as the cards, holds the
-"Share my profile" switch with a line saying what the checkmark will do (shared,
-not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
+like the activity and help request creators) and is always the editor. There is no
+checkmark: edits save themselves a moment after the last one, and on closing or leaving
+the app, so the X or a drag only closes. Saves run one after another (`lib/networking-profile.ts`)
+and an answer never overwrites what was typed meanwhile. A failed save keeps the edits and
+offers Retry; a link that is invalid or repeated is marked on its row and left out, without
+holding back the rest. While a CV or photo uploads, saving and closing wait for it. A glass panel docked at the bottom, as wide as the cards, holds the
+"Share my profile" switch with a line saying whether it is shared, "More info" (a glass card: wristband scanning, being a
 dot in the connections graph on public screens, which can be photographed, and
 turning sharing off) and
 "Preview", which opens the pending card in the very screen a scan opens
-(`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
-only control that saves: the switch just changes the draft, and a save that
-starts sharing first asks for confirmation with the full notice (#934, #935);
-canceling it keeps the edits. Opened from onboarding while nothing is shared, the
-switch starts on, so the checkmark shares right away (after that confirmation).
+(`PersonProfileScreen` with `preview`; nothing there writes). The switch is the only
+decision and applies at once: turning it on first asks for confirmation with the full notice
+(#934, #935), turning it off never asks, and a failure puts it back. Onboarding opens the same
+screen: closing it shared completes the step, and closing it unshared comes back with "Opt out"
+chosen, so Continue goes on.
 
 The card keeps its layout and is edited in place: headline under the name,
 bio and where-to-find-you as inputs (headline and location carry a visible
