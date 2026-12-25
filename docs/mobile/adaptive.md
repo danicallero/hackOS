@@ -96,7 +96,8 @@ The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text si
 own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
 a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
 text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
-so the actions can always be reached (#1906). On
+so the actions can always be reached (#1906). `useNativeBarClearance` gives `topInset`: beside a side
+column the top inset is 0 but the native bar still stands lower, so there its own height counts (#1921). On
 tablet-width windows without NFC, the availability message and alternative
 actions stay together below the stats.
 Actions side by side go through `ScannerActionRow`, never through one `ScannerActionButton` per
@@ -110,6 +111,10 @@ only holds short words, so the manual entry action reads "Teclear código" there
 "Introducir código manualmente"; a word over eight letters would be split (#1907).
 Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
 remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
+
+A list pane with a native bar is at least `NATIVE_SEARCH_PANE_MIN` (388 pt) wide: UIKit never makes an
+open search field narrower than 280 pt, and in a narrower bar the field ran off the display's leading
+edge (#1922).
 
 ### Asymmetric safe areas
 
@@ -230,7 +235,9 @@ under `NSTextStorage processEditing` on the JS thread.
 
 ### Full-bleed backdrops and sheets
 
-A backdrop reaches the display's edges on every device and only the content keeps its reading width (#1894). Three things cut it short, so a new one goes through the shared piece for each: a page padded for the side column (draw the base wash in `SideBleed`), a scroll view on that page, which clips a hero drawn inside it (`useScrollBleed` gives the scroll view the column and hands the padding back to its content), and a width cap above it (never put a hero inside `readable.content`; the ticket's stage is painted by `RevealOverlay`, behind the capped frame). `test/ui/painted-span.ts` measures the stretch a view really paints; assert it for a new hero.
+A backdrop reaches the display's edges on every device and only the content keeps its reading width (#1894). Three things cut it short, so a new one goes through the shared piece for each: a page padded for the side column (draw the base wash in `SideBleed`), a scroll view on that page, which clips a hero drawn inside it (`useScrollBleed` gives the scroll view the column and hands the padding back to its content), and a width cap above it (never put a hero inside `readable.content`; the ticket's stage is painted by `RevealOverlay`, behind the capped frame). `test/ui/painted-span.ts` measures the stretch a view really paints; assert it for a new hero. When the content container is itself the reading column (`WashPage`, onboarding, the gallery), `useScrollBleed().column(readable.content)` keeps the column's width and place. A horizontal strip (`ImageStrip`) runs under the column too, so its page's scroll view has to bleed (#1916).
+
+`SheetBar` adds no side inset: every sheet's frame already stands beside the column, and a second offset put the action over the title on a folded Duo (#1917).
 
 Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `components/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and draws them with `ActionButton`; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery

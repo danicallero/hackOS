@@ -13,6 +13,7 @@ import { SectionTitle } from "@/components/page-section";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
 import { ProjectRow, ProjectRowsSkeleton, ProjectThumb } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { useScrollBleed } from "@/components/side-bleed";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { useWinnerCardWidth, WinnerCard } from "@/components/winner-card";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -284,6 +285,7 @@ export function ProjectGalleryScreen() {
   const showDetailPane = twoPane && projects.length > 0;
   const column = showDetailPane ? { paddingHorizontal: space.lg } : readable.content;
   const gutter = column.paddingHorizontal;
+  const bleed = useScrollBleed();
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
   );
@@ -317,9 +319,10 @@ export function ProjectGalleryScreen() {
           refreshControl={refreshControl}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
+          style={showDetailPane ? undefined : bleed.scroll}
           contentContainerStyle={{
             paddingVertical: 16,
-            ...column,
+            ...(showDetailPane ? column : bleed.column(readable.content)),
             gap: 20,
             paddingBottom: 32,
           }}

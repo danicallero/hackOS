@@ -10,7 +10,6 @@ import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { CONTROL_INSET, colors, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
@@ -31,7 +30,11 @@ export interface SheetBarProps {
   action?: HeaderButton;
 }
 
-/** The one header of a sheet: close on the left, title in the middle, action on the right. */
+/**
+ * The one header of a sheet: close on the left, title in the middle, action on the right. The
+ * sheet's frame already stands beside the system's side column, so the bar adds no side inset of
+ * its own: the action would move in over the title (H55, #1917).
+ */
 export function SheetBar({
   title,
   onClose,
@@ -42,7 +45,6 @@ export function SheetBar({
 }: SheetBarProps) {
   const { t } = useLocale();
   const ink = useInk();
-  const side = useSideInsets();
   // Over Liquid Glass the tint is translucent, so the band blurs what scrolls under it instead.
   const tint = isRealLiquidGlassAvailable() ? undefined : ink.sheetTint;
   const close = {
@@ -79,6 +81,7 @@ export function SheetBar({
         }}
       >
         <Text
+          testID="sheet-title"
           accessibilityRole="header"
           maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
           numberOfLines={2}
@@ -88,13 +91,14 @@ export function SheetBar({
         </Text>
       </View>
       <View
+        testID="sheet-buttons"
         pointerEvents="box-none"
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
-          left: CONTROL_INSET + side.left,
+          left: CONTROL_INSET,
           position: "absolute",
-          right: CONTROL_INSET + side.right,
+          right: CONTROL_INSET,
           top: BAR_TOP,
           zIndex: zIndex.bandControl,
         }}

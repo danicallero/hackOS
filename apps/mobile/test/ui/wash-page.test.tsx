@@ -5,6 +5,7 @@ import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { WashPage } from "@/components/wash-page";
 import { useEndAboveKeyboard } from "@/lib/use-keyboard-open";
 import { space } from "@/theme";
+import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 import { renderMobile, testMetrics } from "./render";
 
 let mockFocused = true;
@@ -83,4 +84,21 @@ it("listens to the layout of its scroll view (H55)", async () => {
     </WashPage>,
   );
   expect(screen.getByTestId("page").props.onLayout).toEqual(expect.any(Function));
+});
+
+it("draws its symbol under the Duo's side column and keeps its content beside it (H55, #1916)", async () => {
+  const { page, width } = FOLDED_DUO;
+  const restore = windowWidth(width);
+  await renderMobile(
+    <WashPage wash="destructive" title="Page" testID="scroll">
+      <Text testID="content" />
+    </WashPage>,
+    { insets: page },
+  );
+  expect(paintedSpan("scroll", width, page)).toEqual({ left: 0, right: width });
+  expect(paintedSpan("content", width, page)).toEqual({
+    left: space.lg,
+    right: width - page.right - space.lg,
+  });
+  await act(async () => restore());
 });

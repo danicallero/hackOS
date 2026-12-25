@@ -2,11 +2,16 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import { StyleSheet, Text } from "react-native";
 import { BACKDROP_INK, InkContext, PAGE_INK, useInk } from "@/components/form-ink";
 import { ModalSheet } from "@/components/sheet-scaffold";
+import { paintedSpan } from "./painted-span";
 
 jest.mock(
   "react-native-safe-area-context",
   () => jest.requireActual("react-native-safe-area-context/jest/mock").default,
 );
+jest.mock("@/theme/fold-region", () => ({
+  ...jest.requireActual("@/theme/fold-region"),
+  useVerticalBarEdge: () => "right",
+}));
 jest.mock("@/components/keyboard-scroll-view", () => {
   const { View } = jest.requireActual("react-native");
   return {
@@ -86,4 +91,20 @@ it("is neutral over a colour page unless that page tints its sheets (H55)", asyn
     </InkContext.Provider>,
   );
   expect(screen.getByTestId("ink")).toHaveTextContent("dark");
+});
+
+it("keeps the action off the title beside the Duo's side column (H55, #1917)", async () => {
+  await render(
+    <ModalSheet
+      title="Engadir evento"
+      onClose={jest.fn()}
+      action={{ icon: "checkmark", label: "Save", onPress: jest.fn() }}
+    >
+      <Text>Body</Text>
+    </ModalSheet>,
+  );
+  const title = paintedSpan("sheet-title", 466);
+  const buttons = paintedSpan("sheet-buttons", 466);
+  expect(title.left - buttons.left).toBeGreaterThanOrEqual(44);
+  expect(buttons.right - title.right).toBeGreaterThanOrEqual(44);
 });

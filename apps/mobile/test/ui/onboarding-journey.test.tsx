@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 import { ApiError } from "@/lib/api";
+import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -34,11 +35,15 @@ jest.mock("@/lib/me-context", () => ({
     refetch: jest.fn().mockResolvedValue(undefined),
   }),
 }));
+let mockColumn = 0;
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: mockColumn }),
 }));
 jest.mock("@/theme/layout-participant", () => ({
-  useParticipantLayout: () => ({ content: {}, gutter: 16 }),
+  useParticipantLayout: () => ({
+    content: { alignSelf: "center", maxWidth: 472, paddingHorizontal: 16, width: "100%" },
+    gutter: 16,
+  }),
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
@@ -236,6 +241,18 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.queryByText("Food and allergies")).toBeNull();
     expect(screen.queryByText("Public profile")).toBeNull();
     expect(screen.queryByText("Share that you're coming")).toBeNull();
+  });
+
+  it("draws its symbol under the Duo's side column (H55, #1916)", async () => {
+    const { page, width } = FOLDED_DUO;
+    mockColumn = page.right;
+    const restore = windowWidth(width);
+    await render(<OnboardingJourneyScreen />);
+    await screen.findByText("Mentor profile");
+    mockColumn = 0;
+    expect(paintedSpan("onboarding-step", width, page).right).toBe(width);
+    expect(paintedSpan("onboarding-title", width, page).right).toBe(width - page.right - 16);
+    await act(async () => restore());
   });
 
   it("records turning mentoring down and leaves when nothing else is open", async () => {
