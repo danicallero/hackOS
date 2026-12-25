@@ -1,4 +1,5 @@
-import { act } from "react";
+import userEvent from "@testing-library/user-event";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -96,6 +97,65 @@ describe("UnderlineNav (docs/ui-standard.md §3)", () => {
       tabs[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     });
     expect(onValueChange).toHaveBeenCalledWith("a");
+  });
+});
+
+describe("the More menu (H55)", () => {
+  const views = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+    { value: "c", label: "C" },
+  ];
+  function Views({ marks = {} }: { marks?: { unsaved?: boolean; count?: number } }) {
+    const [value, setValue] = useState("a");
+    return (
+      <Tabs value={value} onValueChange={setValue}>
+        <UnderlineNav
+          label="Sections"
+          value={value}
+          onValueChange={setValue}
+          items={views.map((view) => (view.value === "c" ? { ...view, ...marks } : view))}
+        />
+        {views.map((view) => (
+          <TabsContent key={view.value} value={view.value}>
+            Panel {view.label}
+          </TabsContent>
+        ))}
+      </Tabs>
+    );
+  }
+  const more = () => container.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+
+  beforeEach(() => {
+    available = 250;
+  });
+
+  it("stands beside the tabs, never among them", () => {
+    act(() => root.render(<Views />));
+    expect(more()?.closest('[role="tablist"]')).toBeNull();
+    const inside = container.querySelector('[role="tablist"]')?.children ?? [];
+    expect([...inside].map((child) => child.getAttribute("role"))).toEqual(["tab"]);
+  });
+
+  it("focuses the tab of the view chosen in it", async () => {
+    const user = userEvent.setup();
+    act(() => root.render(<Views />));
+    await act(async () => user.click(more()!));
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (node) => node.textContent === "C",
+    );
+    await act(async () => user.click(item!));
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("tab"));
+    expect(document.activeElement?.textContent).toBe("C");
+  });
+
+  it("says what the views it holds say, unsaved changes first", () => {
+    act(() => root.render(<Views />));
+    expect(more()?.textContent).toBe("more");
+    act(() => root.render(<Views marks={{ count: 4 }} />));
+    expect(more()?.textContent).toBe("morehiddenViewsNoted");
+    act(() => root.render(<Views marks={{ count: 4, unsaved: true }} />));
+    expect(more()?.textContent).toBe("moreunsavedChanges");
   });
 });
 

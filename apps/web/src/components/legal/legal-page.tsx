@@ -29,9 +29,7 @@ export function LegalPage({
       >
         <header className="border-b pb-8">
           <h1 className="type-page-title mt-2 text-balance">{title}</h1>
-          <p className="text-muted-foreground mt-4 max-w-2xl text-pretty text-base leading-7">
-            {description}
-          </p>
+          <p className="type-prose mt-4 text-pretty">{description}</p>
           <p className="text-muted-foreground mt-4 text-sm">
             {t("lastUpdated")}: {updatedAt}
           </p>

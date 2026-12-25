@@ -50,8 +50,16 @@ describe("adaptive layout", () => {
     });
   });
 
-  it("uses the full landscape tablet window for the navigator, keeping sheets bounded", async () => {
-    setWindow(1366, 1032);
+  // R028, #1894: a capped navigator cuts every screen's backdrop short of the display's edges.
+  it.each([
+    ["iPad landscape", 1366, 1032],
+    ["iPad portrait", 1032, 1366],
+    ["11-inch iPad portrait", 834, 1210],
+    ["iPad mini landscape", 1133, 744],
+    ["Duo unfolded", 951, 669],
+    ["Duo unfolded, upright", 669, 951],
+  ])("gives the navigator the whole window and keeps sheets bounded: %s", async (_name, width, height) => {
+    setWindow(width, height);
     await renderMobile(
       <>
         <AdaptiveFrame padSides={false}>
@@ -62,22 +70,8 @@ describe("adaptive layout", () => {
         </AdaptiveFrame>
       </>,
     );
-    expect(ancestorStyle("content", "maxWidth").maxWidth).toBe(1366);
-    expect(ancestorStyle("sheet", "maxWidth").maxWidth).toBe(EXPANDED_MAX_CONTENT_WIDTH);
-  });
-
-  it.each([
-    [951, 669],
-    [669, 951],
-    [1032, 1366],
-  ])("preserves the Duo and portrait frame at %s × %s", async (width, height) => {
-    setWindow(width, height);
-    await renderMobile(
-      <AdaptiveFrame padSides={false}>
-        <View testID="content" />
-      </AdaptiveFrame>,
-    );
-    expect(ancestorStyle("content", "maxWidth").maxWidth).toBe(
+    expect(ancestorStyle("content", "maxWidth").maxWidth).toBe(width);
+    expect(ancestorStyle("sheet", "maxWidth").maxWidth).toBe(
       width >= 840 ? EXPANDED_MAX_CONTENT_WIDTH : MAX_CONTENT_WIDTH,
     );
   });

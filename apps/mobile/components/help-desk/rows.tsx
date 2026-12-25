@@ -64,15 +64,17 @@ export const HELP_STATUS: Record<
   },
 };
 
-const chevron = (
-  <SymbolView
-    name="chevron.right"
-    tintColor={colors.tertiaryLabel}
-    size={12}
-    weight="semibold"
-    accessible={false}
-  />
-);
+function Chevron() {
+  return (
+    <SymbolView
+      name="chevron.right"
+      tintColor={colors.tertiaryLabel}
+      size={12}
+      weight="semibold"
+      accessible={false}
+    />
+  );
+}
 
 export function requestOwner(request: HelpRequest, fallback: string): string {
   return request.requester?.displayName ?? fallback;
@@ -143,27 +145,6 @@ export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => strin
 }
 
 /** H63. */
-export function RoleBadge({ role }: { role: string | null }) {
-  if (!role) return null;
-  return (
-    <View
-      style={{
-        alignSelf: "center",
-        backgroundColor: colors.accentSurface,
-        borderRadius: radius.full,
-        paddingHorizontal: space.sm,
-        paddingVertical: space.xxs,
-        flexShrink: 1,
-      }}
-    >
-      <Text style={{ ...type.footnote, fontWeight: "600", color: colors.interactiveText }}>
-        {role}
-      </Text>
-    </View>
-  );
-}
-
-/** H63. */
 export function HelperCompany({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
   if (!helper.affiliation) return null;
@@ -196,13 +177,13 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       <View
         style={{
-          backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
+          backgroundColor: helper.present ? colors.success : colors.washTertiaryLabel,
           borderRadius: radius.full,
           height: 7,
           width: 7,
         }}
       />
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
         {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
       </Text>
     </View>
@@ -335,6 +316,7 @@ export function GroupHeader({
     <>
       <Text
         accessibilityRole="header"
+        dynamicTypeRamp="title3"
         style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
       >
         {title}
@@ -477,7 +459,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
         </View>
-        {chevron}
+        <Chevron />
       </PressableFeedback>
     </Link>
   );

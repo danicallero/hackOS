@@ -52,6 +52,7 @@ export function useWaitlistWithdraw({
     } catch (err) {
       setActionError({
         action: "withdraw",
+        cause: err,
         message: apiErrorText(err, t, t("couldNotWithdrawFromWaitlist")),
       });
     } finally {

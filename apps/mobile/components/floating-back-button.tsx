@@ -1,9 +1,8 @@
 import { View } from "react-native";
-import { GlassView } from "@/components/glass-view";
-import { LegacyHeaderIconButton } from "@/components/native-ui";
+import { GlassIconButton } from "@/components/glass-icon-button";
 import { useLocale } from "@/lib/i18n";
 import { useBarTop } from "@/lib/vertical-bar-edge";
-import { CONTROL_INSET, radius } from "@/theme";
+import { CONTROL_INSET } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 /** Drawn in the screen itself so it rides along while a zoom transition slides. */
@@ -13,18 +12,7 @@ export function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const top = useBarTop();
   return (
     <View style={{ left: CONTROL_INSET, position: "absolute", top, zIndex: zIndex.control }}>
-      <GlassView
-        colorScheme="auto"
-        glassEffectStyle="regular"
-        isInteractive
-        style={{ borderRadius: radius.full, height: 44, width: 44 }}
-      >
-        <LegacyHeaderIconButton
-          accessibilityLabel={t("back")}
-          icon="chevron.left"
-          onPress={onPress}
-        />
-      </GlassView>
+      <GlassIconButton accessibilityLabel={t("back")} icon="chevron.left" onPress={onPress} />
     </View>
   );
 }

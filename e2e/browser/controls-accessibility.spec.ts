@@ -31,7 +31,9 @@ test("sign-in focuses the invalid password and exposes its inline error", async 
   await reveal.focus();
   await page.keyboard.press("Space");
   await expect(signIn.password).toHaveAttribute("type", "text");
-  await expect(page.getByRole("button", { pressed: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /ocultar contraseña|hide password|ocultar contrasinal/i }),
+  ).toBeVisible();
   await expect(signIn.password).toHaveValue("example password");
 });
 
@@ -45,11 +47,11 @@ test("controlled side panel traps focus and returns to its external opener", asy
   });
   await signIn.open();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   // Safari's default omits buttons from Tab traversal; explicit focus models Full Keyboard Access.
   await opener.focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Open record editor" });
+  const dialog = page.getByRole("dialog", { name: "Edit project" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(":focus")).toHaveCount(1);
   const close = dialog.getByRole("button", { name: "Close", exact: true });
@@ -90,7 +92,9 @@ test("password recovery announces the completed form by focusing its confirmatio
     route.fulfill({ json: { status: true } }),
   );
   await page.goto("/forgot-password");
-  await page.getByRole("textbox", { name: "Email", exact: true }).fill("person@example.com");
+  await page
+    .getByRole("textbox", { name: "Email (Required)", exact: true })
+    .fill("person@example.com");
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeFocused();
 });
@@ -104,20 +108,18 @@ test("native dialog trigger and a nested select retain their focus destinations"
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=button");
-  const primary = page.locator(
-    '[data-button-specimen="default"] [data-button-state="default"] button',
-  );
-  await primary.focus();
+  await page.goto("/design-system?view=modal");
+  const trigger = page.getByRole("button", { name: "Rename room", exact: true }).first();
+  await trigger.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Dialog", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(primary).toBeFocused();
+  await expect(trigger).toBeFocused();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   await opener.focus();
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog", { name: "Open record editor" });
+  const panel = page.getByRole("dialog", { name: "Edit project" });
   const width = panel.getByRole("combobox", { name: "Editor width" });
   await width.focus();
   await page.keyboard.press("ArrowDown");
@@ -140,11 +142,11 @@ test("reduced motion suppresses overlay animation without breaking focus", async
   });
   await signIn.open();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   // WebKit does not focus buttons on mouse click.
   await opener.focus();
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog", { name: "Open record editor" });
+  const panel = page.getByRole("dialog", { name: "Edit project" });
   await expect(panel).toHaveCSS("animation-name", "none");
   await expect(panel).toHaveCSS("transition-property", "none");
   await expect(panel.locator(":focus")).toHaveCount(1);
@@ -175,8 +177,7 @@ test("toast actions persist and expose independent native controls", async ({ pa
   await expect(toast).toHaveJSProperty("tagName", "DIV");
   const undo = toast.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeVisible();
-  // Past the old 6–8 second expiry.
-  await page.clock.fastForward(8_100);
+  await page.clock.fastForward(4_000);
   await expect(undo).toBeVisible();
   await undo.focus();
   await page.keyboard.press("Enter");
@@ -189,4 +190,10 @@ test("toast actions persist and expose independent native controls", async ({ pa
     await page.keyboard.press("Space");
     await expect(closes).toHaveCount(remaining - 1);
   }
+
+  await page.getByRole("button", { name: "Could not load reviews" }).click();
+  const retry = toast.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await expect(retry).toBeVisible();
 });

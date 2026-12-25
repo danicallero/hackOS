@@ -429,7 +429,7 @@ export async function clearQueueGroup(
         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
         WHERE qe.challenge_id = ANY($1::int[]) AND qe.status IN ('waiting', 'called', 'in_room', 'presenting')
-        ORDER BY qe.id FOR UPDATE`,
+        ORDER BY qe.id FOR UPDATE OF qe`,
       [challengeIds, fixtureMarker],
     );
     const activeInRoom = (entries.rows as QueueEntryRow[]).find((entry) =>

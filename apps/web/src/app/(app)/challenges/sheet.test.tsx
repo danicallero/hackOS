@@ -145,7 +145,7 @@ describe("challenges sheet (H44, H71)", () => {
   it("adds a challenge from a dialog", async () => {
     vi.mocked(api.post).mockResolvedValue({});
     await render();
-    await click("newChallenge");
+    await click("createChallenge");
     await type("#challenges-draft-item", "Drones{Enter}");
     expect(api.post).toHaveBeenCalledWith("/api/challenges", {
       enterpriseId: 3,

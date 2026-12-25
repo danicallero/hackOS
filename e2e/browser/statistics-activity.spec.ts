@@ -43,6 +43,7 @@ test("application charts stay in Before while During shows live meal coverage", 
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
     await page.getByRole("link", { name: "Meals served", exact: true }).click();
+    await expect(page).toHaveURL(/#meals$/);
     await expect(page.getByRole("heading", { name: "Meals", level: 2, exact: true })).toBeVisible();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),

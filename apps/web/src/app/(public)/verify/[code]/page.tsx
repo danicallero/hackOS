@@ -3,27 +3,28 @@
 // #1083: shows the SHA-256 of the single stored copy so a third party can check their PDF is that
 // file.
 
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton, LinkIconButton } from "@/components/ui/link-button";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { canRetry } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 type State =
   | { kind: "loading" }
   | { kind: "valid" }
   | { kind: "revoked" }
   | { kind: "missing" }
-  | { kind: "error" };
+  | { kind: "error"; cause: unknown };
 
 export default function VerifyCertificatePage() {
   const { t } = useLocale();
@@ -58,7 +59,7 @@ export default function VerifyCertificatePage() {
       .catch((err) => {
         // A malformed code is as unknown as a missing one; an outage must not read as a forgery.
         const unknown = isNotFoundError(err) || (err instanceof ApiError && err.status === 400);
-        if (!cancelled) setState({ kind: unknown ? "missing" : "error" });
+        if (!cancelled) setState(unknown ? { kind: "missing" } : { kind: "error", cause: err });
       });
     return () => {
       cancelled = true;
@@ -83,7 +84,7 @@ export default function VerifyCertificatePage() {
               </span>
             }
           >
-            {state.kind === "error" ? (
+            {state.kind === "error" && canRetry(state.cause) ? (
               <Button
                 type="button"
                 variant="outline"
@@ -93,9 +94,9 @@ export default function VerifyCertificatePage() {
                 {t("retry")}
               </Button>
             ) : (
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/verify">{t("certificateTryAnother")}</Link>
-              </Button>
+              <LinkButton variant="outline" className="w-full" href="/verify">
+                {t("certificateTryAnother")}
+              </LinkButton>
             )}
           </AuthCard>
         )}
@@ -107,7 +108,7 @@ export default function VerifyCertificatePage() {
     <div className="flex h-dvh flex-col">
       <PublicTopBar />
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
         tabIndex={-1}
         className="outline-none bg-muted/40 relative min-h-0 flex-1"
       >
@@ -121,26 +122,31 @@ export default function VerifyCertificatePage() {
           {sha256 && (
             <div className="bg-background shrink-0 border-t px-4 py-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="ghost"
-                  aria-expanded={showHash}
-                  onClick={() => setShowHash((open) => !open)}
+                <DisclosureButton
+                  open={showHash}
+                  controls="certificate-hash"
+                  onOpenChange={setShowHash}
                 >
-                  SHA-256
-                  <CaretDownIcon className={showHash ? "rotate-180" : undefined} />
-                </Button>
+                  {t("certificateShowHash")}
+                </DisclosureButton>
                 {editionName && <span className="font-medium">{editionName}</span>}
                 {superseded && <span role="status">{t("certificateNewerVersion")}</span>}
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <IconButton asChild variant="outline" label={t("certificateDownload")}>
-                    <a href={`${API_URL}${endpoint}/pdf?download=1`}>
-                      <DownloadSimpleIcon />
-                    </a>
-                  </IconButton>
+                  <LinkIconButton
+                    variant="outline"
+                    label={t("certificateDownloadThis")}
+                    href={`${API_URL}${endpoint}/pdf?download=1`}
+                  >
+                    <DownloadSimpleIcon />
+                  </LinkIconButton>
                   <PdfCheck code={code} />
                 </div>
               </div>
-              {showHash && <code className="mt-2 block font-mono text-xs break-all">{sha256}</code>}
+              {showHash && (
+                <code id="certificate-hash" className="mt-2 block font-mono text-xs break-all">
+                  {sha256}
+                </code>
+              )}
             </div>
           )}
         </div>

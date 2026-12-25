@@ -9,6 +9,7 @@ import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
+import { InkContext, useWashInk } from "@/components/form-ink";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
@@ -43,7 +44,6 @@ import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
-import { isTransientError } from "@/lib/offline-error";
 import {
   type PersonSeed,
   personSeed,
@@ -123,6 +123,7 @@ export function PersonProfileScreen({
   const barTop = useBarTop();
   const sideRegion = useSideRegion();
   const dark = useColorScheme() === "dark";
+  const ink = useWashInk();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
@@ -339,19 +340,13 @@ export function PersonProfileScreen({
   const content = (
     <View style={{ gap: space.lg, ...readable.content }}>
       {loadError && state.status === "ready" ? (
-        <RequestFeedback
-          error={loadError}
-          onRetry={isTransientError(loadError) ? () => load() : undefined}
-        />
+        <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
       {state.status === "missing" ? (
         <ScreenState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
       ) : !shown ? (
         state.status === "error" ? (
-          <RequestFeedback
-            error={state.error}
-            onRetry={isTransientError(state.error) ? () => load() : undefined}
-          />
+          <RequestFeedback error={state.error} onRetry={() => load()} />
         ) : (
           // Opened without a list behind it (a deep link): the page's shape, not a spinner.
           <SkeletonGroup testID="person-profile-skeleton">
@@ -369,7 +364,7 @@ export function PersonProfileScreen({
                 <RequestFeedback
                   error={state.error}
                   message={t("profileRestError")}
-                  onRetry={isTransientError(state.error) ? () => load() : undefined}
+                  onRetry={() => load()}
                 />
               ) : (
                 <SkeletonGroup testID="person-profile-skeleton">
@@ -423,7 +418,7 @@ export function PersonProfileScreen({
                       alignItems: "center",
                       flexDirection: "row",
                       gap: space.xs,
-                      height: MIN_TARGET,
+                      minHeight: MIN_TARGET,
                       paddingHorizontal: 11,
                     }}
                   >
@@ -431,10 +426,14 @@ export function PersonProfileScreen({
                       accessible={false}
                       name={entry.note ? "note.text" : "square.and.pencil"}
                       size={20}
-                      tintColor={colors.secondaryLabel}
+                      tintColor={colors.washSecondaryLabel}
                     />
                     <Text
-                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
+                      style={{
+                        ...type.subhead,
+                        color: colors.washSecondaryLabel,
+                        fontWeight: "600",
+                      }}
                     >
                       {t("diaryNote")}
                     </Text>
@@ -493,9 +492,11 @@ export function PersonProfileScreen({
                           accessible={false}
                           name="bell"
                           size={15}
-                          tintColor={colors.secondaryLabel}
+                          tintColor={colors.washSecondaryLabel}
                         />
-                        <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
+                        <Text
+                          style={{ ...type.subhead, color: colors.washSecondaryLabel, flex: 1 }}
+                        >
                           {helper.challenges.map((challenge) => challenge.name).join(", ")}
                         </Text>
                       </View>
@@ -509,12 +510,12 @@ export function PersonProfileScreen({
                             language={language}
                           />
                         </View>
-                        <Text style={{ ...type.footnote, color: colors.tertiaryLabel }}>
+                        <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
                           {t("helpScheduleNote")}
                         </Text>
                       </>
                     ) : (
-                      <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
+                      <Text style={{ ...type.subhead, color: colors.washSecondaryLabel }}>
                         {t("helpScheduleEmpty")}
                       </Text>
                     )}
@@ -595,7 +596,9 @@ export function PersonProfileScreen({
               paddingRight: side.right,
             }}
           >
-            <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            <InkContext.Provider value={ink}>
+              <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            </InkContext.Provider>
           </View>
         </ProfilePage>
       ) : (

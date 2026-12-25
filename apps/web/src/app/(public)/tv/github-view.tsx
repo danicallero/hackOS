@@ -193,13 +193,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   );
 }
 
-/** GitHub's contribution greens, so the grid reads as a commit graph. */
-const HEAT_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
-
 function heatColor(value: number, max: number) {
-  if (value <= 0) return HEAT_GREENS[0];
+  if (value <= 0) return "color-mix(in srgb, var(--success) 10%, var(--brand-cream))";
   const level = Math.min(4, Math.max(1, Math.ceil((value / max) * 4)));
-  return HEAT_GREENS[level];
+  return `color-mix(in srgb, var(--success) ${level * 25}%, var(--brand-cream))`;
 }
 
 /** A heatmap survives ties and empty hours, which a rank chart over so few commits does not. */

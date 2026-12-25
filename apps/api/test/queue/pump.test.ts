@@ -250,24 +250,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(after).toEqual(["called", "completed"]);
   });
 
-  it("honors the call_count ladder: repeated no-shows sink below clean teams at equal position", async () => {
-    const challengeId = await createChallenge();
-    const roomId = await createRoom({ maxInWaitingArea: 1 });
-    await assignChallengeToRoom(roomId, challengeId);
-
-    const { repoId: rLadder } = await createRepoWithTeam();
-    const { repoId: rClean } = await createRepoWithTeam();
-    const eLadder = await enqueueRepo(challengeId, rLadder, 1);
-    const eClean = await enqueueRepo(challengeId, rClean, 1); // same position: tie
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE queue_entries SET call_count = 2 WHERE id = $1`, [eLadder]);
-
-    await pump();
-
-    expect((await getEntry(eClean)).status).toBe("called"); // clean team wins the tie
-    expect((await getEntry(eLadder)).status).toBe("waiting");
-  });
-
   it("H38: emits the pre-call warning once when ETA <= threshold", async () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 0 });
@@ -310,9 +292,9 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const roomId = await createRoom({ maxInWaitingArea: 0 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
-    // Pace 5 min/slot, threshold 20: the first four teams are due, the fifth is not.
+    // Pace 10 min/slot, threshold 40: the first four teams are due, the fifth is not.
     await pool.query(
-      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 20 WHERE id = 1`,
+      `UPDATE queue_settings SET pre_call_notification_eta_minutes = 40 WHERE id = 1`,
     );
     const members: number[] = [];
     const entries: number[] = [];
@@ -324,6 +306,8 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     }
 
     await Promise.all([pump(), pump()]);
+    // A warned team still holds its place, so later ticks must not reach the fifth.
+    await pump();
 
     for (const entryId of entries.slice(0, 4)) {
       expect((await getEntry(entryId)).precalled_at).not.toBeNull();

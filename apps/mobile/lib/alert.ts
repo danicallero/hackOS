@@ -34,6 +34,7 @@ export function alert(...args: Parameters<typeof Alert.alert>): void {
   emit();
 }
 
+/** UIKit's field takes no placeholder, so iOS shows it as the message. */
 export function promptAlert(
   title: string,
   buttons: { text: string; style?: "cancel"; onPress?: (value: string) => void }[],
@@ -42,7 +43,7 @@ export function promptAlert(
   if (Platform.OS === "ios") {
     Alert.prompt(
       title,
-      undefined,
+      placeholder,
       buttons.map((button) => ({
         text: button.text,
         style: button.style,
@@ -85,7 +86,42 @@ export function subscribeAlerts(listener: () => void): () => void {
   };
 }
 
-/** HIG Action sheets. */
+interface SheetAction {
+  text: string;
+  destructive?: boolean;
+  onPress: () => void;
+}
+
+/** HIG Action sheets. Android stacks every action and Cancel in the app's own dialog. */
+export function chooseAction(title: string, actions: SheetAction[], cancel: string): void {
+  if (Platform.OS === "ios") {
+    const destructive = actions.findIndex((action) => action.destructive);
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: [...actions.map((action) => action.text), cancel],
+        cancelButtonIndex: actions.length,
+        destructiveButtonIndex: destructive < 0 ? undefined : destructive,
+      },
+      (index) => actions[index]?.onPress(),
+    );
+    return;
+  }
+  alert(
+    title,
+    undefined,
+    [
+      ...actions.map(({ text, destructive, onPress }) => ({
+        text,
+        style: destructive ? ("destructive" as const) : undefined,
+        onPress,
+      })),
+      { text: cancel, style: "cancel" },
+    ],
+    { cancelable: true },
+  );
+}
+
 export function confirmDestructive({
   title,
   confirm,
@@ -97,17 +133,5 @@ export function confirmDestructive({
   cancel: string;
   onConfirm: () => void;
 }): void {
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions(
-      { title, options: [confirm, cancel], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
-      (index) => {
-        if (index === 0) onConfirm();
-      },
-    );
-    return;
-  }
-  alert(title, undefined, [
-    { text: cancel, style: "cancel" },
-    { text: confirm, style: "destructive", onPress: onConfirm },
-  ]);
+  chooseAction(title, [{ text: confirm, destructive: true, onPress: onConfirm }], cancel);
 }

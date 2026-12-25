@@ -101,6 +101,17 @@ for (const width of [320, 393, 1440]) {
       await page.evaluate(() => document.fonts.ready);
       const scoreButton = page.getByRole("button", { name: "Select by score", exact: true });
       await expect(scoreButton).toBeVisible();
+      if (width === 393) {
+        const toolbar = page.locator('[data-slot="list-toolbar"] > fieldset');
+        const middles = await toolbar.locator("input, button").evaluateAll((controls) =>
+          controls
+            .map((control) => control.getBoundingClientRect())
+            .filter((box) => box.width > 0)
+            .map((box) => box.top + box.height / 2),
+        );
+        expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(8);
+        await expect(toolbar.getByRole("button", { name: "Select by score" })).toHaveCount(0);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

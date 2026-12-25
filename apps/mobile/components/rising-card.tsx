@@ -1,5 +1,13 @@
 import { StatusBar } from "expo-status-bar";
-import { createContext, type ReactElement, type ReactNode, useContext, useEffect } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
@@ -45,10 +53,22 @@ export function RisingCard({
   const offset = useSharedValue(height);
   const grabbedAt = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
+  const leaving = useSharedValue(false);
   const frameLeft = useSharedValue(frameInsets.left);
   const frameRight = useSharedValue(frameInsets.right);
 
+  // Callers pass inline callbacks: a render must not restart the spring, nor pop two routes.
+  const latestOnClosed = useRef(onClosed);
+  latestOnClosed.current = onClosed;
+  const reported = useRef(false);
+  const reportClosed = useCallback(() => {
+    if (reported.current) return;
+    reported.current = true;
+    latestOnClosed.current();
+  }, []);
+
   useEffect(() => {
+    leaving.value = closing;
     if (!closing) {
       offset.value = withSpring(0, { dampingRatio: 0.88, duration: 520 });
       return;
@@ -58,10 +78,10 @@ export function RisingCard({
       height,
       { dampingRatio: 1, duration: 380, overshootClamping: true, velocity: releaseVelocity.value },
       (finished) => {
-        if (finished) runOnJS(onClosed)();
+        if (finished) runOnJS(reportClosed)();
       },
     );
-  }, [closing, height, offset, onClosed, releaseVelocity]);
+  }, [closing, height, leaving, offset, releaseVelocity, reportClosed]);
 
   useEffect(() => {
     const transition = (value: number) =>
@@ -73,13 +93,16 @@ export function RisingCard({
   const drag = Gesture.Pan()
     .activeOffsetY([-8, 8])
     .onStart(() => {
+      if (leaving.value) return;
       grabbedAt.value = offset.value;
     })
     .onUpdate(({ translationY }) => {
+      if (leaving.value) return;
       const next = grabbedAt.value + translationY;
       offset.value = next < 0 ? -rubberBand(-next, STRETCH_LIMIT) : next;
     })
     .onEnd(({ velocityY }) => {
+      if (leaving.value) return;
       if (shouldDismissCard(offset.value, velocityY, height)) {
         releaseVelocity.value = velocityY;
         runOnJS(onDismiss)();

@@ -31,7 +31,7 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
       </div>
       <div
         className={cn(
-          "aspect-video w-full overflow-hidden rounded-surface border",
+          "aspect-video w-full overflow-hidden rounded-frame border",
           !error && "bg-print-dark",
         )}
       >

@@ -117,7 +117,7 @@ describe("acceptance confirmation", () => {
     expect(container.querySelector('[data-testid="share-preview"]')).not.toBeNull();
     await act(async () => {
       [...container.querySelectorAll("button")]
-        .find((button) => button.textContent === "onboardingStart")
+        .find((button) => button.textContent === "completeYourProfile")
         ?.click();
     });
     expect(state.push).toHaveBeenCalledWith("/onboarding");
