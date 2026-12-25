@@ -194,7 +194,7 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/router-tabs-inset", () => ({
   useRouterTabBarBottomInset: () => 0,
   useRouterTabBarScrollBottomInset: () => 0,

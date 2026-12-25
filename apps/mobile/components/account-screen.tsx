@@ -699,6 +699,7 @@ function PickRow({
       busy={saving}
       menu={(trigger) => (
         <MenuView
+          accessibilityLabel={`${label}, ${value}`}
           actions={options.map(
             (option): MenuAction => ({
               id: option.id,
