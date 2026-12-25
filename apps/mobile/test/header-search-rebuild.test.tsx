@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { act, render } from "@testing-library/react-native";
 import { useHeaderConfigProps } from "expo-router/build/react-navigation/native-stack/views/useHeaderConfigProps";
 import { NavigationContainer, NavigationContext } from "expo-router/react-navigation";
@@ -111,4 +113,18 @@ it("opens it once its stack has appeared when it was not on screen yet (#1908)",
   expect(mockCommands.focus).toHaveBeenCalledTimes(2);
   expect(mockCommands.setText).toHaveBeenLastCalledWith("taller");
   expect(appear).toHaveLength(0);
+});
+
+it("keeps the native search able to open from its button and to report being closed (#1908)", () => {
+  const source = readFileSync(
+    join(dirname(require.resolve("react-native-screens/package.json")), "ios/RNSSearchBar.mm"),
+    "utf8",
+  );
+  expect(source).toContain("_controller.delegate = self;");
+  expect(source).toMatch(
+    /- \(void\)focus\n\{[^}]*becomeFirstResponder[^}]*_controller\.active = YES;/,
+  );
+  expect(source).toMatch(
+    /- \(void\)didDismissSearchController:[^{]*\{[^}]*emitOnChangeTextEventWithText:@""/,
+  );
 });
