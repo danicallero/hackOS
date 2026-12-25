@@ -1922,7 +1922,7 @@ describe("email confirmation deadline", () => {
        WHERE user_id = $1 AND type = 'spot_confirmation'`,
       [userId],
     );
-    const deadlineDay = tokens[0].expires_at.toLocaleDateString("en", {
+    const deadlineDay = tokens[0]!.expires_at.toLocaleDateString("en", {
       day: "numeric",
       month: "long",
       year: "numeric",
