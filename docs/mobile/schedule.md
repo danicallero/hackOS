@@ -75,6 +75,8 @@ A filter or sort change mounts a new list on the native scroll view of the old o
 `HeaderInsetSectionList` asks for a slightly different inset on every mount so React Native sends it again.
 The native local
 module `scroll-edge-container` renders the date as a UIKit `UILabel`.
+The label wraps and reserves its own height, because React Native cannot measure it, and rebuilds its
+font when the system text size changes with the app open (#1930).
 While it is still in the list it is plain text. Only at the pinned position
 does the module move that label into a sibling overlay outside the scroll
 content and attach `UIScrollEdgeElementContainerInteraction` to extend the
