@@ -27,7 +27,8 @@ linked companies (no speakers, no pictures). On compact single-pane screens,
 small dots use the leading color of the activity's detail gradient, replacing
 the rail icons, and its gaps narrow to give the
 cards more horizontal room while keeping the times separate. The time column
-grows with text size so repeated hours stay legible. At accessibility text sizes
+comes from `timeColumnWidth` (`lib/time-column.ts`), which fits the widest label of
+the phone's clock ("12:30 AM") and grows with text size (#2002). At accessibility text sizes
 the card takes the full width, with the category icon, the bell and the times
 above the title, and the timeline is not drawn (#1914). The list rests below the
 transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The

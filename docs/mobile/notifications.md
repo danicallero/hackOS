@@ -63,8 +63,8 @@ own reminder switch; the per-type screen has the same search. Switch rows use `T
 `components/native-ui.tsx`; any other `Switch` placed in a row needs
 `SWITCH_IN_ROW_STYLE`, because React Native's iOS Switch defaults to
 `alignSelf: "flex-start"` and otherwise sits at the top of the row.
-Reminder times use a leading column sized for the locale's longest time
-(12-hour vs 24-hour), on one line.
+Reminder times use a leading column sized by `timeColumnWidth` (`lib/time-column.ts`),
+on one line; at accessibility text sizes the time goes above the name (#2002).
 
 ## Time format
 
