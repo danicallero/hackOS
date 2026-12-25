@@ -401,9 +401,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   - `PanePlaceholder`: the second pane before anything is chosen.
 - **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
   project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
-  "check your email", session recovery, maintenance and the screen shown when the app breaks
-  (`components/app-error-screen.tsx`); and in the second pane of a tablet before anything is chosen. The onboarding
+  "check your email" and every screen that holds the whole app: `key` while the session is checked, `unplugged`
+  when it cannot be recovered or the app breaks (`components/app-error-screen.tsx`), `build` during
+  maintenance, `goodbye` while an account is being deleted; and in the second pane of a tablet before anything is chosen. The onboarding
   goes without her.
+- **Her drawings move** (`components/mascot-part.tsx`). A part marked with a class in `mascot-art.ts` plays its
+  motion from `packages/shared/src/mascot-motion.ts` when the drawing appears and then rests as drawn; the key
+  keeps turning while the session is checked, and her open eyes blink every few seconds. With Reduce Motion nothing
+  moves. The web plays the same motions as keyframes in `globals.css`, and `mascot-motion.test.ts` there fails when
+  the two differ. `EMILIA_BOX` is what the app cuts a drawing to: `e2e/browser/empty-art-bounds.spec.ts` checks that
+  every drawing stays inside it, also while it moves.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
   never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia

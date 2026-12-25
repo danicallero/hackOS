@@ -230,14 +230,12 @@ function FixedAuthScreen({
 export function AuthHeader({
   title,
   description,
-  context,
   icon,
   art,
   align = "center",
 }: {
   title: string;
   description?: string;
-  context?: string;
   icon?: SymbolViewProps["name"];
   art?: EmptyArtKind;
   align?: "center" | "leading";
@@ -267,19 +265,6 @@ export function AuthHeader({
         }
       />
       <View style={{ alignItems: leading ? "flex-start" : "center", gap: 6 }}>
-        {context ? (
-          <Text
-            selectable
-            style={{
-              color: ink.scheme ? ink.secondaryLabel : colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-              textAlign: leading ? "left" : "center",
-            }}
-          >
-            {context}
-          </Text>
-        ) : null}
         <Text
           selectable
           accessibilityRole="header"

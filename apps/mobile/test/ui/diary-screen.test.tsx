@@ -154,10 +154,6 @@ jest.mock("@/components/wallet-screen", () => ({
     return null;
   },
 }));
-jest.mock("react-native-svg", () => {
-  const { View } = require("react-native");
-  return { __esModule: true, default: View, Path: View, Circle: View, SvgXml: View };
-});
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({

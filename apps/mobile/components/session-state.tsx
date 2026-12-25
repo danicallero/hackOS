@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import { ActionButton } from "@/components/native-ui";
@@ -8,7 +8,6 @@ import { forceLocalSignOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
-import { type } from "@/theme/tokens";
 
 /** H4 */
 export function SessionState({
@@ -55,37 +54,18 @@ export function SessionState({
     return (
       <AuthScreen scrollable={false}>
         <View
+          accessible
           accessibilityLabel={t("sessionRestoringTitle")}
           accessibilityLiveRegion="polite"
           accessibilityRole="progressbar"
           style={{ alignItems: "center", gap: 18 }}
         >
-          <AppActivityIndicator color={colors.interactiveText} size="large" />
-          <View style={{ alignItems: "center", gap: 6 }}>
-            <Text
-              selectable
-              dynamicTypeRamp="title2"
-              style={{
-                color: colors.label,
-                fontSize: type.title2.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {t("sessionRestoringTitle")}
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: colors.secondaryLabel,
-                fontSize: type.subhead.fontSize,
-                lineHeight: 21,
-                textAlign: "center",
-              }}
-            >
-              {t("sessionRestoringDescription")}
-            </Text>
-          </View>
+          <AuthHeader
+            art="key"
+            title={t("sessionRestoringTitle")}
+            description={t("sessionRestoringDescription")}
+          />
+          <AppActivityIndicator color={colors.interactiveText} />
         </View>
         {offlineAction}
       </AuthScreen>
@@ -95,9 +75,7 @@ export function SessionState({
   return (
     <AuthScreen scrollable={false}>
       <AuthHeader
-        align="leading"
         art="unplugged"
-        context="hackOS"
         title={t("sessionRecoveryTitle")}
         description={t("sessionRecoveryDescription")}
       />

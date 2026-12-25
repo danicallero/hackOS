@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Text, useWindowDimensions, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { AuthAlert, AuthHeader, AuthLink, AuthScreen } from "@/components/auth-ui";
 import { ActionButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -29,7 +29,6 @@ export function PendingRemovalScreen({
 }) {
   const { t } = useLocale();
   const router = useRouter();
-  const { fontScale } = useWindowDimensions();
   const [now, setNow] = useState(Date.now());
   const [cancelling, setCancelling] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -139,10 +138,9 @@ export function PendingRemovalScreen({
   const processing = removal.status === "processing" || secondsRemaining === 0;
 
   return (
-    <AuthScreen scrollable={fontScale > 1.2}>
+    <AuthScreen>
       <AuthHeader
-        align="leading"
-        context="hackOS"
+        art="goodbye"
         title={t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
         description={t(
           processing ? "accountRemovalProcessingDescription" : "accountRemovalPendingDescription",
