@@ -1,6 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import type { PoolClient } from "pg";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
@@ -209,6 +210,111 @@ describe("concurrent transitions: exactly one winner", () => {
       [repoId],
     );
     expect(activeRows[0].n).toBe(1);
+  });
+});
+
+describe("call_next while another transaction holds the queue (H29, H30)", () => {
+  const callNext = (roomId: number) =>
+    app.inject({
+      method: "POST",
+      url: `/api/queue/rooms/${roomId}/call-next`,
+      headers: asUser(operatorId),
+      payload: {},
+    });
+
+  async function untilSomeoneWaitsFor(holder: PoolClient): Promise<void> {
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await holder.query(`SELECT pg_backend_pid() AS pid`);
+    await vi.waitFor(
+      async () => {
+        const blocked = await pool.query(
+          `SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))`,
+          [rows[0].pid],
+        );
+        expect(blocked.rowCount).toBeGreaterThan(0);
+      },
+      { timeout: 5_000 },
+    );
+  }
+
+  async function queueOfTeams(challengeId: number, repoIds: number[]): Promise<number[]> {
+    const entryIds: number[] = [];
+    for (const [index, repoId] of repoIds.entries()) {
+      entryIds.push(await enqueueRepo(challengeId, repoId, index + 1));
+    }
+    return entryIds;
+  }
+
+  it("two rooms of one queue calling at once each get a team", async () => {
+    const { challengeId, roomId } = await setup();
+    const otherRoomId = await createRoom({ maxInWaitingArea: 1 });
+    await assignChallengeToRoom(otherRoomId, challengeId);
+    const { repoId: r1 } = await createRepoWithTeam();
+    const { repoId: r2 } = await createRepoWithTeam();
+    const entryIds = await queueOfTeams(challengeId, [r1, r2]);
+
+    const responses = await Promise.all([callNext(roomId), callNext(otherRoomId)]);
+
+    expect(responses.map((response) => response.json().entry?.id).sort()).toEqual(
+      [...entryIds].sort(),
+    );
+  });
+
+  it("waits for a transition in the same queue and calls from the order it leaves", async () => {
+    const { challengeId, roomId } = await setup();
+    const { repoId: r1 } = await createRepoWithTeam();
+    const { repoId: r2 } = await createRepoWithTeam();
+    const [first, second] = await queueOfTeams(challengeId, [r1, r2]);
+    const { withTransaction } = await import("../../src/db/pool.js");
+    const { lockEntry } = await import("../../src/modules/queue/internal.js");
+    const { placeEntry } = await import("../../src/modules/queue/ordering.js");
+
+    const call = await withTransaction(async (client) => {
+      await lockEntry(client, first!);
+      const pending = callNext(roomId).then((response) => response);
+      await untilSomeoneWaitsFor(client);
+      await placeEntry(client, challengeId, first!, "bottom");
+      return { pending };
+    });
+
+    expect((await call.pending).json().entry?.id).toBe(second);
+  });
+
+  it("calls a team whose project row is locked by unrelated work", async () => {
+    const { challengeId, roomId } = await setup();
+    const { repoId } = await createRepoWithTeam();
+    const [entryId] = await queueOfTeams(challengeId, [repoId]);
+    const { withTransaction } = await import("../../src/db/pool.js");
+
+    const response = await withTransaction(async (client) => {
+      await client.query(`SELECT id FROM repos WHERE id = $1 FOR KEY SHARE`, [repoId]);
+      return callNext(roomId);
+    });
+
+    expect(response.json().entry?.id).toBe(entryId);
+  });
+
+  it("keeps no H30 lock of a team it passed over", async () => {
+    const { challengeId, roomId } = await setup();
+    const elsewhere = await setup();
+    const { repoId: busyRepo } = await createRepoWithTeam();
+    const { repoId: freeRepo } = await createRepoWithTeam();
+    const [, free] = await queueOfTeams(challengeId, [busyRepo, freeRepo]);
+    await enqueueRepo(elsewhere.challengeId, busyRepo, 1);
+    expect((await callNext(elsewhere.roomId)).json().called).toBe(true);
+    const { withTransaction } = await import("../../src/db/pool.js");
+    const { findBusyMemberEntry } = await import("../../src/modules/queue/guard.js");
+
+    const call = await withTransaction(async (client) => {
+      await findBusyMemberEntry(client, freeRepo);
+      const pending = callNext(roomId).then((response) => response);
+      await untilSomeoneWaitsFor(client);
+      await client.query(`SET LOCAL lock_timeout = '1s'`);
+      await findBusyMemberEntry(client, busyRepo);
+      return { pending };
+    });
+
+    expect((await call.pending).json().entry?.id).toBe(free);
   });
 });
 

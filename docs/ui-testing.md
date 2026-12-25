@@ -99,6 +99,10 @@ the official Playwright container matching the version in `pnpm-lock.yaml`, so n
 browser or system library is installed during the run (#1546). WebKit runs
 headed under `xvfb-run`: its headless Linux build crashes the page while a dialog
 animates in.
+That build also never finishes the view transition between two account cards, so
+specs that move between them call `skipCardHandover` (`e2e/browser/card-handover.ts`),
+which changes nothing in the other engines. Each click takes about a second there,
+so the WebKit project has a 60 s limit per test.
 Like the Chromium PR subset it serves
 the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side
@@ -282,9 +286,9 @@ be added without creating a second selector vocabulary.
 **A PR that changes what a screen looks like ships screenshots in a PR
 comment.** Component tests prove behavior, not appearance: a card can pass
 every assertion and still have an icon two points off the title's center line.
-Most reviewers are not going to spend 15 minutes compiling a dev client to see
-a spacing change, so a PR without pictures gets reviewed on the diff alone —
-which is exactly how alignment and truncation bugs survive review.
+Most reviewers are not going to compile a dev client to see a spacing change, so
+a PR without pictures gets reviewed on the diff alone — which is exactly how
+alignment and truncation bugs survive review.
 
 This applies to `apps/mobile` and `apps/web` alike, and to agents as much as
 humans. Show the states that changed: for a collapse/expand affordance that is
@@ -306,7 +310,8 @@ lsof -nP -iTCP:3000 -sTCP:LISTEN
 printf 'EXPO_PUBLIC_API_URL=http://127.0.0.1:3005\n' > apps/mobile/.env
 cd apps/api && PORT=3005 BETTER_AUTH_URL=http://127.0.0.1:3005 WORKERS_INLINE=true pnpm dev
 
-# 2. Build and launch the dev client (first run compiles RN from source, ~15 min)
+# 2. Build and launch the dev client. The first run is the slow one: it installs
+#    the pods and compiles the native modules (React Native itself is prebuilt)
 cd apps/mobile && APP_VARIANT=development pnpm exec expo run:ios --device "iPhone 17 Pro"
 
 # 3. Drive it — Orca's simulator helper, normalized 0..1 coordinates
@@ -317,6 +322,18 @@ orca emulator gesture '[{"type":"begin","x":0.5,"y":0.78},{"type":"move","x":0.5
 
 # 4. Capture
 xcrun simctl io booted screenshot shot.png
+```
+
+On an iPhone Duo, set the hinge angle (0 to 180) after attaching, and name the
+display to capture, because `simctl` refuses to choose between the two:
+
+```sh
+orca emulator exec --command "fold 180" --device <device-udid>  # unfold
+orca emulator exec --command "fold 130" --device <device-udid>  # book pose
+orca emulator exec --command "fold 0" --device <device-udid>    # fold
+
+xcrun simctl io <device-udid> screenshot --display=1 outer.png  # folded
+xcrun simctl io <device-udid> screenshot --display=3 inner.png  # unfolded
 ```
 
 Gotchas that cost real time:
@@ -337,6 +354,10 @@ Gotchas that cost real time:
   never leave a terminate/relaunch loop running in the background (the
   relaunch race crashes the dev client with `AppContextLost`). Prefer Metro
   hot reload and deep links over terminate/launch.
+- **`fold` can report a failure and still fold.** On a very busy Mac it exits 1
+  with "guest helper (serve-sim-duo-hid) failed to start or reply", and the pose
+  can change a few seconds later. Capture both displays before retrying: the one
+  not in use comes out black.
 - **Running Metro writes `apps/mobile/.expo/types/router.d.ts`**, which narrows
   `router.push()` and makes `pnpm typecheck` fail on pre-existing call sites.
   `rm -rf apps/mobile/.expo/types` before typechecking. Never commit `.env`.

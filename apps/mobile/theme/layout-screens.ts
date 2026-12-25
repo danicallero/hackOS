@@ -15,7 +15,7 @@ export const OPERATOR_COLUMN_MAX = { compact: 440, medium: 520, expanded: 720 } 
 /** The column holds the stat block on one row from this width (primary + two equal columns). */
 export const STAT_ROW_MIN_WIDTH = 440;
 
-/** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps), so "Enter code manually" never wraps. */
+/** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps). A longer label wraps and the row grows with it. */
 export const ACTION_ROW_MIN_WIDTH = 680;
 
 export const OPERATOR_SHORT_HEIGHT = 520;
@@ -126,7 +126,7 @@ export const STAT_PRIMARY_COMPACT_TYPE = { fontSize: 28, fontWeight: "700" } as 
 
 /** Natural heights of a scanner surface's parts (regular type), used to decide what fits. */
 export const SURFACE_STATS_HEIGHT = { row: 120, stacked: 190, list: 330, compact: 76 } as const;
-export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 56 } as const;
+export const SURFACE_ACTIONS_HEIGHT = { column: 192, row: 56, compact: 74 } as const;
 /** Least the reader area keeps for its symbol, caption and padding before anything else gives. */
 export const SURFACE_READER_MIN_HEIGHT = 112;
 /** Chrome around the reader symbol (touch padding, gap, caption, vertical padding). */
@@ -139,27 +139,37 @@ export interface SurfaceFit {
   stats: StatBlockLayout;
   actions: ActionLayout;
   dense: boolean;
+  /** Every part keeps its natural height and the surface scrolls (`FixedLayout`). */
+  scrolls: boolean;
 }
 
 /**
  * What a scanner surface shows in the height it was given (the surface's own measured height,
  * never the window): the regular stat block and actions while they fit with a reader area, a
- * dense stats line and one row of icon-over-label actions otherwise. The surface never scrolls.
- * Accessibility text sizes keep the stacked layouts: the reader area gives way first.
+ * dense stats line and one row of icon-over-label actions otherwise. Accessibility text sizes keep
+ * the stacked layouts and scroll: that text fits no window (#1906).
  */
 export function surfaceFit(
   layout: Pick<OperatorLayout, "stats" | "actions">,
   surfaceHeight: number | null,
   fontScale: number,
 ): SurfaceFit {
-  const regular: SurfaceFit = { stats: layout.stats, actions: layout.actions, dense: false };
-  if (surfaceHeight === null || isAccessibilityTextSize(fontScale)) return regular;
+  const scrolls = isAccessibilityTextSize(fontScale);
+  const regular: SurfaceFit = {
+    stats: layout.stats,
+    actions: layout.actions,
+    dense: false,
+    scrolls,
+  };
+  if (surfaceHeight === null || scrolls) return regular;
   const textScale = Math.max(1, fontScale);
   const needed =
     SURFACE_STATS_HEIGHT[layout.stats] * textScale +
     SURFACE_ACTIONS_HEIGHT[layout.actions] +
     SURFACE_READER_MIN_HEIGHT;
-  return surfaceHeight >= needed ? regular : { stats: "compact", actions: "compact", dense: true };
+  return surfaceHeight >= needed
+    ? regular
+    : { stats: "compact", actions: "compact", dense: true, scrolls };
 }
 
 /**

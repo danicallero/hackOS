@@ -87,9 +87,10 @@ export function PersonAvatar({
   const bleed = useImageBleed(kind === "sponsor" ? shown : null);
   const imageSize = kind === "sponsor" && bleed ? size * 0.84 : size;
   useEffect(() => prefetchImageTint(shown), [shown]);
+  const onPlate = kind === "sponsor" && !negative;
   const frame = {
     alignItems: "center" as const,
-    backgroundColor: kind === "sponsor" && !negative ? colors.accentText : colors.elevatedSurface,
+    backgroundColor: onPlate ? colors.accentText : colors.elevatedSurface,
     // A white logo tile vanishes on a white card or row; the hairline keeps its edge.
     ...(kind === "sponsor"
       ? { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }
@@ -141,7 +142,7 @@ export function PersonAvatar({
             accessible={false}
             name={kind === "person" ? "person.fill" : "building.2"}
             size={size * 0.45}
-            tintColor={colors.secondaryLabel}
+            tintColor={onPlate ? colors.onLogoPlate : colors.secondaryLabel}
           />
         )}
       </Animated.View>

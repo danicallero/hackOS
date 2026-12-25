@@ -150,7 +150,7 @@ export function useTalkEditor({
   const talks = (list: SponsorTalk[]) =>
     list.length === 0 ? (
       <EmptyState
-        art="calendar"
+        art="schedule"
         title={t("sponsorNoTalks")}
         action={addable.length > 0 ? createButton : undefined}
       />

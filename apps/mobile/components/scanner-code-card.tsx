@@ -1,10 +1,13 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Modal, Platform, Text, View } from "react-native";
+import { InkTextInput } from "@/components/ink-text-input";
 import { useDialogCardColors } from "@/components/native-ui";
+import { TapSurface } from "@/components/pressable-feedback";
 import { ScannerCodeEntryActions } from "@/components/scanner-code-entry-actions";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
+import { typedCode } from "@/lib/typed-code";
 import { colors, radius, type } from "@/theme";
 
 /** H22-H26, #935: Android only; iOS prompts natively (`scanner-code-entry.ios.tsx`). */
@@ -56,7 +59,7 @@ export function ScannerCodeCard({
     };
   }, [visible]);
   function submit() {
-    const value = code.trim();
+    const value = typedCode(code);
     if (!value || submitted.current) return;
     submitted.current = true;
     onValue(value);
@@ -75,7 +78,7 @@ export function ScannerCodeCard({
       <Text accessibilityRole="header" style={[type.headline, { color: colors.label }]}>
         {heading}
       </Text>
-      <TextInput
+      <InkTextInput
         testID={UI_TEST_IDS.scanner.manualCode}
         accessibilityLabel={heading}
         autoCapitalize="characters"
@@ -85,7 +88,6 @@ export function ScannerCodeCard({
         onChangeText={setCode}
         onSubmitEditing={submit}
         placeholder={hint ?? undefined}
-        placeholderTextColor={colors.tertiaryLabel}
         returnKeyType="done"
         style={{
           backgroundColor: fill.field,
@@ -110,7 +112,7 @@ export function ScannerCodeCard({
   );
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable
+      <TapSurface
         accessibilityLabel={t("close")}
         accessibilityRole="button"
         onPress={onClose}

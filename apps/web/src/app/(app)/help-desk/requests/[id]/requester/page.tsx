@@ -31,7 +31,7 @@ export default function RequesterPage() {
     if (resource.error || resource.data) {
       return (
         <PageState
-          art={resource.error ? "warning" : "lost"}
+          art={resource.error ? "unplugged" : "lost"}
           title={resource.error ? t("helpDeskLoadError") : t("personNotFound")}
           description={
             resource.error ? apiErrorText(resource.error, t, t("helpDeskLoadError")) : undefined

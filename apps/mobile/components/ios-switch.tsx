@@ -1,15 +1,17 @@
 import { useEffect } from "react";
-import { Pressable, type SwitchProps } from "react-native";
+import type { SwitchProps } from "react-native";
 import Animated, {
   interpolateColor,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { haptic } from "@/lib/haptics";
-import { colors, motion, pressed } from "@/theme";
+import { switchOffTrack, useInk } from "@/components/form-ink";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { colors, motion } from "@/theme";
 
 const WIDTH = 51;
 const HEIGHT = 31;
@@ -31,34 +33,37 @@ export function IosSwitch({
 }: SwitchProps) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(value ? 1 : 0);
+  const position = useSharedValue(value ? 1 : 0);
   useEffect(() => {
+    const to = value ? 1 : 0;
+    // Under Reduce Motion the thumb jumps and only the color fades.
+    position.value = reduceMotion ? to : withSpring(to, motion.spring);
     progress.value = reduceMotion
-      ? withTiming(value ? 1 : 0, { duration: motion.duration.fast })
-      : withSpring(value ? 1 : 0, motion.spring);
-  }, [value, reduceMotion, progress]);
+      ? withTiming(to, { duration: motion.duration.fast, reduceMotion: ReduceMotion.Never })
+      : withSpring(to, motion.spring);
+  }, [value, reduceMotion, position, progress]);
 
-  const off = String(colors.separator);
+  const off = String(switchOffTrack(useInk()));
   const on = String(colors.success);
   const track = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [off, on]),
   }));
   const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * (WIDTH - THUMB - INSET * 2) }],
+    transform: [{ translateX: position.value * (WIDTH - THUMB - INSET * 2) }],
   }));
 
   return (
-    <Pressable
+    <PressableFeedback
+      feedback="none"
+      haptic="selection"
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       hitSlop={6}
-      onPress={() => {
-        void haptic("selection");
-        onValueChange?.(!value);
-      }}
-      style={[{ opacity: disabled ? pressed.disabledOpacity : 1 }, style]}
+      onPress={() => onValueChange?.(!value)}
+      style={style}
       testID={testID}
     >
       <Animated.View
@@ -81,6 +86,6 @@ export function IosSwitch({
           ]}
         />
       </Animated.View>
-    </Pressable>
+    </PressableFeedback>
   );
 }

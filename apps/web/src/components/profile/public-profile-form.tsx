@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import {
   Select,
   SelectContent,
@@ -313,9 +314,10 @@ function GithubAccountRow({
             href={`https://github.com/${login}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground block truncate underline-offset-4 hover:underline"
+            className="relative text-muted-foreground block truncate underline-offset-4 hover:underline"
           >
             @{login}
+            <NewTabNote />
           </a>
         )}
       </div>

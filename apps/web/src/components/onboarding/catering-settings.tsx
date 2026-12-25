@@ -112,7 +112,7 @@ function SettingsForm({
         )}
       </RowGroup>
       {draft.enabled && settings.isMeal && (
-        <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
+        <EmptyState art="contacts" inline title={t("rsvpMealsNoParticipants")} />
       )}
       {invalid && <FieldError>{t(invalid)}</FieldError>}
 

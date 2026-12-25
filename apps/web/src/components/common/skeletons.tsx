@@ -242,23 +242,21 @@ export function SkeletonCardGrid({ className }: { className?: string }) {
   return (
     <div className={className}>
       {keys("card", 6).map((key) => (
-        <Surface as="section" key={key} padding="none" className="flex min-w-0 flex-col">
-          <div className="type-section-title px-(--inset-surface) pt-(--inset-surface)">
+        <Surface key={key} className="flex min-w-0 flex-col gap-3">
+          <div className="type-section-title">
             <Skeleton className="h-[1lh] w-3/5" />
           </div>
-          <div className="flex-1 space-y-3 p-(--inset-surface)">
-            <Skeleton className="aspect-video w-full" />
-            <div className="min-h-[2lh] space-y-1 text-sm">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
-            </div>
+          <Skeleton className="aspect-video w-full" />
+          <div className="min-h-[2lh] space-y-1 text-sm">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
           </div>
-          <div className="flex items-center justify-between gap-3 px-(--inset-surface) pb-(--inset-surface)">
-            <div className="flex items-center gap-2">
-              <Skeleton className="size-7 rounded-full" />
-              <Skeleton className="size-7 rounded-full" />
-            </div>
-            <Skeleton className="h-control w-28" />
+          <div className="text-sm">
+            <Skeleton className="h-[1lh] w-2/5" />
+          </div>
+          <div className="mt-auto flex min-h-10 items-center gap-2">
+            <Skeleton className="size-7 rounded-full" />
+            <Skeleton className="h-4 w-1/2" />
           </div>
         </Surface>
       ))}
