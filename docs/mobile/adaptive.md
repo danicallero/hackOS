@@ -149,7 +149,10 @@ keeps horizontal bars on the inner display in portrait. On a foldable iPhone wit
 Liquid Glass, `modules/system-tab-bar`'s `SystemSideBar` hosts a `UITabBarController`
 over the whole window, so UIKit places the column around the camera: the direct tabs
 are `UITab`s, and the overflow is a separate prominent tab (iOS 27) whose `UIMenu`
-opens from it. It takes touches only on its tabs. The overflow's menu button must
+opens from it. It takes touches only on its tabs. The controller is attached and
+sized only at layout, never on entering the window, by autoresizing or to an empty size. A page
+covered while the phone unfolds comes back with its old size and grows in the same pass, and UIKit
+drops the column of a controller narrower than the window until the next resize (#1923). The overflow's menu button must
 already stand over that tab before the touch: a button moved there on press opens its
 menu in the window's top corner. It is used only while the system reports a vertical
 bar edge. Android, older systems and binaries without the module use the JS
