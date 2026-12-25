@@ -343,10 +343,49 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.getByLabelText("Set up my profile").props.accessibilityState.checked).toBe(true);
     expect(disabled("Continue")).toBe(false);
     await fireEvent.press(screen.getByLabelText("Continue"));
-    expect(mockPush).toHaveBeenCalledWith("/networking-profile?from=onboarding");
+    expect(mockPush).toHaveBeenCalledWith("/networking-profile");
     expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
       "/api/me/onboarding/networking",
     );
+  });
+
+  async function openEditorAndReturn(shared: boolean) {
+    onlyOpen("networking");
+    const api = mockApiFetch.getMockImplementation();
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/public-profile"
+        ? Promise.resolve({
+            socials: [],
+            cv: null,
+            preview: { socials: [] },
+            directoryVisible: shared && mockPush.mock.calls.length > 0,
+          })
+        : api?.(path, init),
+    );
+    const view = await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Set up my profile"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await view.rerender(<OnboardingJourneyScreen />);
+  }
+  const checked = (label: string) => screen.getByLabelText(label).props.accessibilityState.checked;
+
+  it("goes on by itself when the profile comes back shared", async () => {
+    await openEditorAndReturn(true);
+    await waitFor(() => expect(mockBack).toHaveBeenCalled(), { timeout: 4000 });
+    expect(mockApiFetch).toHaveBeenCalledWith(
+      "/api/me/onboarding/networking",
+      expect.objectContaining({ body: expect.stringContaining("complete") }),
+    );
+  });
+
+  it("comes back unshared with not taking part chosen, and lets it be changed", async () => {
+    await openEditorAndReturn(false);
+    await waitFor(() => expect(checked("Opt out")).toBe(true), { timeout: 4000 });
+    expect(disabled("Continue")).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Set up my profile"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(checked("Set up my profile")).toBe(true);
   });
 
   it("keeps Continue disabled on food until it is answered", async () => {

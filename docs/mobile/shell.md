@@ -103,8 +103,8 @@ mounted while the profile revalidates. Every route stays registered in the
 hidden `TabList`; only the direct buttons and, when needed, the separate
 Others circle are capability-driven. The fetch refetches on app foreground, so a
 capability change made elsewhere (web admin) shows up without a reinstall
-(H55's explicit acceptance bar). `useMe` only surfaces `loading: true` for
-the *first* fetch (no cached profile yet, e.g. after sign-in); a foreground
+(H55's explicit acceptance bar). `useMe` only surfaces `loading: true` while
+it is unknown whether someone is signed in (`docs/mobile/auth.md`); a foreground
 revalidation of an already-loaded profile — including the `inactive ->
 active` blip iOS sends when Control Center, Notification Center, or the app
 switcher briefly covers the app — refreshes quietly instead. The tab layout

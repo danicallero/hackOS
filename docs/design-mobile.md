@@ -113,7 +113,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   (activity create, help request, public profile, mentor profile) are `FormCard`
   (`components/form-card.tsx`): a card that rises over the page that opened it, its wash running
   under the foldable side column, grabber and centered title on the soft edge, X and checkmark as
-  glass buttons at `useCardChromeTop`, rows padded clear of the column. Its own route wraps it in
+  glass buttons at `useCardChromeTop` (no checkmark on a form that saves itself, like the public
+  profile: the X only closes), rows padded clear of the column. Its own route wraps it in
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
