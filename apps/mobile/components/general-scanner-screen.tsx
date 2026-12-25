@@ -48,6 +48,7 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { screenTitleElement } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
+import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -77,6 +78,7 @@ export function GeneralScannerScreen() {
   const panes = useTwoPane();
   const { enabled: twoPane, native: nativePane, listWidth } = panes;
   const detailBand = twoPaneBandHeight(fontScale);
+  const belowBar = useNativeBarClearance(insets.top + barHeight + 8);
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
   const params = useLocalSearchParams<{
@@ -375,7 +377,7 @@ export function GeneralScannerScreen() {
         >
           <View style={{ flex: 1 }}>
             <QrCamera
-              surfaceTopInset={nativePane ? 0 : insets.top + barHeight + 8}
+              surfaceTopInset={nativePane ? 0 : belowBar}
               surfaceHeader={(layout) => (
                 <>
                   {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}

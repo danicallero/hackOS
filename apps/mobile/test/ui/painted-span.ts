@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react-native";
-import { StyleSheet, type ViewStyle } from "react-native";
+import { Dimensions, StyleSheet, type ViewStyle } from "react-native";
 
 type Span = { left: number; right: number };
 const NONE: Span = { left: 0, right: 0 };
@@ -64,4 +64,15 @@ export function paintedSpan(testID: string, windowWidth: number, page: Span = NO
     container = scrolls;
   }
   return overlap(clip, box);
+}
+
+/** A folded iPhone Duo: its outer display and the side column the route's `contentStyle` pads. */
+export const FOLDED_DUO = { width: 466, page: { left: 0, right: 84 } };
+
+/** Sets the window's width for the test that calls it. */
+export function windowWidth(width: number) {
+  const before = Dimensions.get("window");
+  const metrics = { ...before, height: 678, width };
+  Dimensions.set({ window: metrics, screen: metrics });
+  return () => Dimensions.set({ window: before, screen: before });
 }

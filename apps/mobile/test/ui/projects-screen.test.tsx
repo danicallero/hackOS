@@ -187,7 +187,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { currentError } from "@/lib/error-toast";
 import type { NativeProject } from "@/lib/projects";
 import { drawnButtons } from "./header-options";
-import { paintedSpan } from "./painted-span";
+import { FOLDED_DUO, paintedSpan, windowWidth } from "./painted-span";
 import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
@@ -964,6 +964,15 @@ it("lists projects without grouping them under their first challenge (H18)", asy
   expect(screen.getByText("Second project")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "FOSS" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Root 2" })).toBeNull();
+});
+
+it("gives the winners the display up to its edge beside the Duo's side column (H18, H55, #1916)", async () => {
+  mockApi.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  const { page, width } = FOLDED_DUO;
+  const restore = windowWidth(width);
+  await renderMobile(<ProjectGalleryScreen />, { insets: page });
+  expect(paintedSpan("gallery-list", width, page)).toEqual({ left: 0, right: width });
+  await act(async () => restore());
 });
 
 it("gives the gallery the common large title with a soft scroll edge, not a hard cut (H18)", async () => {

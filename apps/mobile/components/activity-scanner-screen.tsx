@@ -49,6 +49,7 @@ import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
+import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
@@ -84,6 +85,7 @@ export function ActivityScannerScreen() {
   const router = useRouter();
   const { language, t } = useLocale();
   const insets = useSafeAreaInsets();
+  const belowBar = useNativeBarClearance(insets.top + 56);
   const { gutter } = useOperatorLayout(null);
   const { width: windowWidth } = useWindowDimensions();
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -546,7 +548,7 @@ export function ActivityScannerScreen() {
       )}
       <View style={{ flex: 1 }}>
         <NfcScannerSurface
-          topInset={insets.top + 56}
+          topInset={belowBar}
           header={(layout) => (
             <>
               {!activity && !activityLoaded ? <RequestFeedback loading compact /> : null}
