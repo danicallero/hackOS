@@ -154,7 +154,7 @@ jest.mock("@/components/wallet-screen", () => ({
     return null;
   },
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({
     me: { id: 1, name: "Dani", surname: "C.", email: "d@x.test", image: null },

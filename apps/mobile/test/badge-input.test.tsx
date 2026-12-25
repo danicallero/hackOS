@@ -30,7 +30,7 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./ui/haptics-mock").hapticsMock());
 jest.mock("@/theme/colors", () => ({
   colors: { label: "black", accent: "blue", primaryAction: "blue", primaryActionText: "white" },
 }));

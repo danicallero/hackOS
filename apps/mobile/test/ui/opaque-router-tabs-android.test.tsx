@@ -149,7 +149,7 @@ jest.mock("expo-symbols", () => ({
     return ReactLib.createElement(Native.View, { testID: `symbol-${resolvedName}` });
   },
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/api", () => ({ getCurrentSessionCookie: () => "session=abc" }));
 jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
 jest.mock("@/lib/i18n", () => ({

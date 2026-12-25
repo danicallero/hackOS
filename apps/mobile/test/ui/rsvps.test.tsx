@@ -122,7 +122,7 @@ jest.mock("@/lib/api-mode", () => ({
 }));
 jest.mock("@/lib/app-version", () => ({ appVersionLabel: "1.0.0" }));
 jest.mock("@/lib/auth-client", () => ({ forceLocalSignOut: jest.fn(), signOut: jest.fn() }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",

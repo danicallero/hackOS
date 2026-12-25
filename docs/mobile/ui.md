@@ -218,7 +218,8 @@ the layout has room. Decorative badges and the sheet grabber are exempt.
 meaningful outcomes. Selection/light feedback is used for custom toggles,
 segmented choices, scanner capture and retry actions; success/warning/error
 feedback is reserved for confirmed mutations and scanner outcomes (H22-H26,
-H51). Native `Switch`, segmented `Picker`, Wallet controls and system menus
+H51). One press gives one haptic: `PressableFeedback` plays its own only when the action
+played none, and `AppSwitch` on iOS leaves it to the system switch. Native `Switch`, segmented `Picker`, Wallet controls and system menus
 keep their platform-provided feedback, and passive navigation/QR frame
 detection stays silent.
 The OS decides whether a haptic plays: iOS drops it when System Haptics is
