@@ -10,6 +10,7 @@ public class ScrollEdgeContainerModule: Module {
       Prop("horizontalInset") { (view: ScrollEdgeContainerView, value: Double) in
         view.horizontalInset = CGFloat(value)
       }
+      Prop("listShown") { (view: ScrollEdgeContainerView, value: Bool) in view.listShown = value }
     }
   }
 }
@@ -23,8 +24,23 @@ final class ScrollEdgeContainerView: ExpoView {
     }
   }
   var horizontalInset: CGFloat = 0 { didSet { setNeedsLayout() } }
+  /// UIKit ignores for good an edge interaction added inside a transparent view, and the list is
+  /// transparent until its first jump (#1989).
+  var listShown = false { didSet { updatePinnedProtection() } }
   private var edgeInteraction: UIInteraction?
   private var pinnedContainer: UIView?
+
+  /// UIKit fades content hardly at all behind a lone label, but fully behind a button that has a
+  /// title: this blank one, never seen or touched, makes the soft edge cover the date (#1989).
+  private let edgeShape: UIButton = {
+    let button = UIButton(type: .system)
+    button.setTitle("\u{00a0}", for: .normal)
+    button.isAccessibilityElement = false
+    return button
+  }()
+
+  /// The edge is strong only above its lower end, so it ends this far below the date.
+  private func edgeReach(below height: CGFloat) -> CGFloat { max(48, height * 0.8) }
   private var wrappedHeight: CGFloat?
 
   required init(appContext: AppContext? = nil) {
@@ -137,7 +153,8 @@ final class ScrollEdgeContainerView: ExpoView {
     var y: CGFloat = 0
     var view: UIView? = self
     while let current = view, current !== scrollView {
-      y += current.frame.origin.y
+      // Not `frame`, which includes the transform: a late one left yesterday's date pinned after a text size change.
+      y += current.center.y - current.bounds.height * current.layer.anchorPoint.y
       view = current.superview
     }
     return view === scrollView ? y : nil
@@ -150,7 +167,7 @@ final class ScrollEdgeContainerView: ExpoView {
   }
 
   private func updatePinnedProtection() {
-    guard #available(iOS 26.0, *), let scrollView = contentScrollView,
+    guard #available(iOS 26.0, *), listShown, let scrollView = contentScrollView,
       let naturalY = contentY(in: scrollView), !title.isEmpty
     else {
       titleLabel.isHidden = false
@@ -185,6 +202,7 @@ final class ScrollEdgeContainerView: ExpoView {
       container.clipsToBounds = true
       parent.addSubview(container)
       titleLabel.removeFromSuperview()
+      container.addSubview(edgeShape)
       container.addSubview(titleLabel)
       pinnedContainer = container
       let interaction = UIScrollEdgeElementContainerInteraction()
@@ -196,8 +214,11 @@ final class ScrollEdgeContainerView: ExpoView {
     }
     let hidden = max(0, pinnedY - shownY)
     let viewport = scrollView.convert(scrollView.bounds, to: parent)
+    // The date coming up next has to stay sharp, so the edge gives way to it.
+    let reach = min(edgeReach(below: height), max(0, pushedY - pinnedY))
     container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,
-                             width: viewport.width, height: max(0, height - hidden))
+                             width: viewport.width, height: max(0, height - hidden) + reach)
+    edgeShape.frame = container.bounds
     titleLabel.frame = CGRect(x: horizontalInset, y: -hidden,
                               width: viewport.width - 2 * horizontalInset, height: height)
   }

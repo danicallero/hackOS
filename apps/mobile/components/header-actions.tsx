@@ -3,9 +3,15 @@ import Stack from "expo-router/stack";
 import { type ReactElement, type RefObject, useLayoutEffect } from "react";
 import { type ColorValue, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import type { SymbolViewProps } from "@/components/symbol";
+import {
+  filterMenuBarItem,
+  type PaneBarMenuAction,
+  type PaneBarSubmenu,
+} from "@/lib/pane-header-items";
 import { screenTitleElement } from "@/lib/screen-header-options";
 import { space } from "@/theme";
 
@@ -38,16 +44,21 @@ export interface HeaderMenu {
   menu: { id: string; title: string; icon?: HeaderIcon; onPress: () => void }[];
 }
 
+/** A native menu on a glass bar, where iOS 27 folds what does not fit into a menu of its own. */
+export interface HeaderFilter {
+  filter: Pick<FilterMenuProps, "accessibilityLabel" | "active" | "items" | "onSelect">;
+}
+
+/** iOS cannot put it in the bar's overflow menu: a control that does not fit is lost (#1989). */
 export interface HeaderControl {
   id: string;
   control: ReactElement;
-  /** The control has no surface of its own and takes the bar's. */
-  sharesSurface?: boolean;
 }
 
 export type HeaderAction =
   | HeaderButton
   | HeaderMenu
+  | HeaderFilter
   | HeaderControl
   | "gap"
   | false
@@ -60,15 +71,57 @@ export function shownActions(actions: HeaderAction[] = []): ShownAction[] {
   return actions.filter((action): action is ShownAction => Boolean(action));
 }
 
+function filterRow(row: PaneBarMenuAction | PaneBarSubmenu, index: number): ReactElement {
+  if (row.type === "action")
+    return (
+      <Stack.Toolbar.MenuAction
+        key={`${row.label}-${index}`}
+        icon={row.icon?.name}
+        isOn={row.state === "on"}
+        onPress={row.onPress}
+        unstable_keepPresented={row.keepsMenuPresented}
+      >
+        {row.label}
+      </Stack.Toolbar.MenuAction>
+    );
+  return (
+    <Stack.Toolbar.Menu
+      key={`${row.label}-${index}`}
+      icon={row.icon?.name}
+      inline={row.inline}
+      palette={row.layout === "palette"}
+      title={row.label}
+    >
+      {row.items.map((child, position) => filterRow(child, position))}
+    </Stack.Toolbar.Menu>
+  );
+}
+
+function toolbarFilter({ items: rows, ...rest }: HeaderFilter["filter"]) {
+  const { accessibilityLabel, icon, label, menu, tintColor } = filterMenuBarItem({ ...rest, rows });
+  return (
+    <Stack.Toolbar.Menu
+      key={label}
+      accessibilityLabel={accessibilityLabel}
+      icon={icon.name}
+      tintColor={tintColor}
+    >
+      <Stack.Toolbar.Label>{label}</Stack.Toolbar.Label>
+      {menu.items.map((child, position) => filterRow(child, position))}
+    </Stack.Toolbar.Menu>
+  );
+}
+
 // Called, never rendered: expo-router reads the type of each direct child of the toolbar.
 function toolbarItem(action: ShownAction, index: number) {
   if (action === "gap") return <Stack.Toolbar.Spacer key={`gap-${index}`} width={space.sm} />;
   if ("control" in action)
     return (
-      <Stack.Toolbar.View key={action.id} hidesSharedBackground={!action.sharesSurface}>
+      <Stack.Toolbar.View key={action.id} hidesSharedBackground>
         {action.control}
       </Stack.Toolbar.View>
     );
+  if ("filter" in action) return toolbarFilter(action.filter);
   const variant = action.prominent ? "prominent" : undefined;
   if ("menu" in action)
     return (
@@ -80,7 +133,7 @@ function toolbarItem(action: ShownAction, index: number) {
         title={action.text ? action.label : undefined}
         variant={variant}
       >
-        {action.text ? <Stack.Toolbar.Label>{action.text}</Stack.Toolbar.Label> : null}
+        <Stack.Toolbar.Label>{action.text ?? action.label}</Stack.Toolbar.Label>
         {action.menu.map((item) => (
           <Stack.Toolbar.MenuAction key={item.id} icon={item.icon} onPress={item.onPress}>
             {item.title}
@@ -100,6 +153,7 @@ function toolbarItem(action: ShownAction, index: number) {
       tintColor={action.tint}
       variant={variant}
     >
+      <Stack.Toolbar.Label>{action.label}</Stack.Toolbar.Label>
       {action.badge ? <Stack.Toolbar.Badge>{action.badge}</Stack.Toolbar.Badge> : null}
     </Stack.Toolbar.Button>
   );
@@ -144,6 +198,8 @@ export function DrawnHeaderActions({ actions }: { actions: HeaderAction[] }) {
       {shownActions(actions).map((action) => {
         if (action === "gap") return null;
         if ("control" in action) return <View key={action.id}>{action.control}</View>;
+        if ("filter" in action)
+          return <FilterMenu key={action.filter.accessibilityLabel} {...action.filter} />;
         if ("menu" in action) return <DrawnMenu key={action.label} action={action} />;
         return (
           <View key={action.label} ref={action.anchor} collapsable={false}>
