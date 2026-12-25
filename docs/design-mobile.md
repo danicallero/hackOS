@@ -349,7 +349,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Android 15 the system breaks lines by the ink of the letters and React Native
   measures by their advance, so a short text could lose its last word.
   `plugins/withAndroidTextWidth.js` makes both use the advance. Never give a
-  text extra room to work around a missing word.
+  text extra room to work around a missing word. What stands beside a text on its
+  line takes whole pixels (`PixelRatio.roundToNearestPixel`, as `StatusNotice` does):
+  beside half a pixel, a text that just fits was measured on two lines and drawn on
+  one, above the middle of its box (#2004).
 - Mobile authentication (H4) shares the activity editor's language: the dark
   wash (white content in both appearances: a few shades lighter and bluer in
   light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large
