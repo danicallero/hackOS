@@ -1,9 +1,9 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { ALERT_ACTION, Alert } from "@/components/ui/alert";
+import { LinkButton } from "@/components/ui/link-button";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
@@ -32,7 +32,7 @@ export function PublishProfileNotice({ compact = false }: { compact?: boolean })
   const search = useSearchParams().toString();
   // Holds the row so a late notice does not push the request down (H72).
   if (!compact && canOffer && !profile && !own.error) {
-    return <div aria-hidden="true" className="min-h-control" />;
+    return <div aria-hidden="true" className="min-h-11" />;
   }
   if (!canOffer || !profile?.eligible || profile.published !== false) return null;
   const href = withReturnPath(
@@ -41,17 +41,20 @@ export function PublishProfileNotice({ compact = false }: { compact?: boolean })
   );
   if (compact) {
     return (
-      <Button asChild variant="outline" title={t("helpDeskPublishToClaim")}>
-        <Link href={href}>{t("helpDeskPublishProfile")}</Link>
-      </Button>
+      <LinkButton variant="outline" title={t("helpDeskPublishToClaim")} href={href}>
+        {t("helpDeskPublishProfile")}
+      </LinkButton>
     );
   }
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <p className="type-label">{t("helpDeskPublishToClaim")}</p>
-      <Button asChild>
-        <Link href={href}>{t("helpDeskPublishProfile")}</Link>
-      </Button>
-    </div>
+    <Alert
+      action={
+        <LinkButton {...ALERT_ACTION} href={href}>
+          {t("helpDeskMySupportProfile")}
+        </LinkButton>
+      }
+    >
+      {t("helpDeskPublishToClaim")}
+    </Alert>
   );
 }

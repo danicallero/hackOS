@@ -11,8 +11,14 @@ vi.mock("@/lib/i18n", () => ({
 }));
 vi.mock("@/lib/api", () => ({ api: { post: vi.fn() } }));
 
-function Harness({ status }: { status: ResponseRow["status"] }) {
-  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | null>(null);
+function Harness({
+  status,
+  canOverride = true,
+}: {
+  status: ResponseRow["status"];
+  canOverride?: boolean;
+}) {
+  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | "decline" | null>(null);
   return (
     <>
       <DecisionMenu
@@ -21,9 +27,10 @@ function Harness({ status }: { status: ResponseRow["status"] }) {
         busy={false}
         run={async () => undefined}
         responseId={5}
-        canOverride={false}
+        canOverride={canOverride}
         onRequestRevoke={() => setConfirming("revoke")}
         onRequestReaccept={() => setConfirming("reaccept")}
+        onRequestDecline={() => setConfirming("decline")}
         onAccepted={() => undefined}
       />
       {confirming && (
@@ -73,11 +80,21 @@ describe("DecisionMenu confirmations", () => {
   it.each([
     ["accepted", "revokeSpot", "revoke"],
     ["rejected", "reaccept", "reaccept"],
+    ["accepted", "declineOverride", "decline"],
   ] as const)("keeps focus on the in-place confirmation for %s → %s", async (status, item, request) => {
     const trigger = await choose(status, item);
 
     expect(document.querySelector("section[aria-label]")?.getAttribute("aria-label")).toBe(request);
     expect(document.activeElement).not.toBe(trigger);
     expect(document.activeElement?.textContent).toBe("cancel");
+  });
+
+  it("does not offer declining for somebody without the override permission (H15)", async () => {
+    act(() => root.render(<Harness status="accepted" canOverride={false} />));
+    const trigger = document.querySelector('[data-slot="dropdown-menu-trigger"]') as HTMLElement;
+    await act(async () => userEvent.click(trigger));
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
+    expect(items).toContain("revokeSpot");
+    expect(items).not.toContain("declineOverride");
   });
 });

@@ -63,7 +63,7 @@ export function LiveSettings({
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <div className="divide-y divide-border/60">
+    <div className="divide-y divide-border">
       <BlockToggle
         id={id("timer")}
         label={t("liveBlockTimer")}
@@ -71,14 +71,16 @@ export function LiveSettings({
         onChange={(show) => onChange({ ...value, timer: { ...value.timer, show } })}
       >
         <div className="grid gap-2">
-          <Label htmlFor={id("timer-target")}>{t("timerTargetLabel")}</Label>
+          <Label htmlFor={id("timer-target")} required>
+            {t("timerTargetLabel")}
+          </Label>
           <Select
             value={value.timer.target}
             onValueChange={(target) =>
               onChange({ ...value, timer: { ...value.timer, target: target as TimerTarget } })
             }
           >
-            <SelectTrigger id={id("timer-target")}>
+            <SelectTrigger id={id("timer-target")} aria-required>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -128,9 +130,12 @@ export function LiveSettings({
         onChange={(show) => onChange({ ...value, schedule: { ...value.schedule, show } })}
       >
         <div className="grid gap-2">
-          <Label htmlFor={id("schedule-rows")}>{t("liveScheduleRowsLabel")}</Label>
+          <Label htmlFor={id("schedule-rows")} required>
+            {t("liveScheduleRowsLabel")}
+          </Label>
           <Input
             id={id("schedule-rows")}
+            aria-required
             type="number"
             min={1}
             max={20}

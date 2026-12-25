@@ -11,14 +11,14 @@
  *   common.json, `kind<Pascal>` in web.json) and typed as template literals,
  *   so the apps fail to typecheck until both keys exist, and
  *   `pnpm check:copy` fails until all three locales do;
- * - `symbol` is the SF Symbol the mobile app renders (a mobile test asserts it
- *   also has an Android fallback in components/symbol.tsx);
+ * - `symbol` is the SF Symbol the mobile app renders (it does not
+ *   compile without an Android alias in apps/mobile/lib/symbol-names.ts);
  * - `scan: "meal"` carries the meal semantics (always scannable, repeat
  *   counting, meal stats) instead of hardcoding `'meal'` in SQL.
  */
 
 export interface ActivityKindDefinition {
-  /** Needs an Android alias in apps/mobile/components/symbol.tsx. */
+  /** Needs an Android alias in apps/mobile/lib/symbol-names.ts. */
   readonly symbol: string;
   /** `"meal"`: scannable without opting in, everyone is entitled, repeats are counted (H25). */
   readonly scan: "meal" | "activity";

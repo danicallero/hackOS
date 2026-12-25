@@ -1,21 +1,22 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { Text, type View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hasNativeScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { useSideRegion } from "@/lib/side-region";
+import { nativeBarHeight } from "@/lib/native-bar-height";
+import { useBarInSideColumn } from "@/lib/side-region";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, space, type } from "@/theme";
+import { colors, SCREEN_TITLE_CENTER, space, type } from "@/theme";
 import { zIndex } from "@/theme/tokens";
 
 /** How far below its place the bar title starts: it rises this much over the scroll that hands over. */
 const RISE = 16;
+const ROW_HEIGHT = 44;
 
 /** The bar's leading corner where a back circle stands: its inset, 44 pt and a gap. */
 const BACK_ROOM = 84;
@@ -33,11 +34,6 @@ export function barTitleInsets(
   return { left: backInColumn ? side.left + space.lg : BACK_ROOM, right: end + side.right };
 }
 
-function useBarTitleInsets(end: number, floatingBack: boolean) {
-  const side = useSideInsets();
-  const edge = useSideRegion().edge;
-  return barTitleInsets(end, side, process.env.EXPO_OS === "ios" && edge !== null && !floatingBack);
-}
 /** The soft shadow copy of the name that stands in for blur while it rises. */
 const DIFFUSE_BLUR = 8;
 const clamp01 = (value: number) => {
@@ -51,48 +47,122 @@ export function nameReveal(centreY: number, height: number, barCentreY: number) 
   return clamp01((barCentreY + height / 2 - centreY) / height);
 }
 
-/** Measures the name on screen, so no offset arithmetic over the layout above it can drift. */
+/**
+ * Measures the name on screen, so no offset arithmetic over the layout above it can drift.
+ * `scrollY` is for the page's hero alone (`ScrollBarTitle`).
+ */
 export function useNameReveal(barCentreY: number) {
   const progress = useSharedValue(0);
+  const scrollY = useSharedValue(0);
   const ref = useRef<Text & View>(null);
   const [shown, setShown] = useState(false);
-  const update = useCallback(() => {
-    ref.current?.measureInWindow((_x, y, _width, height) => {
-      const next = nameReveal(y + height / 2, height, barCentreY);
-      progress.value = next;
-      setShown(next > 0);
-    });
-  }, [progress, barCentreY]);
-  return { progress, ref, update, shown };
+  const update = useCallback(
+    (offset: number) => {
+      scrollY.value = offset;
+      ref.current?.measureInWindow((_x, y, _width, height) => {
+        const next = nameReveal(y + height / 2, height, barCentreY);
+        progress.value = next;
+        setShown(next > 0);
+      });
+    },
+    [progress, scrollY, barCentreY],
+  );
+  return { progress, scrollY, ref, update, shown };
 }
 
-export function useBarCentreY() {
-  return useSafeAreaInsets().top + 22;
+interface BarTitlePlace {
+  /** The screen keeps buttons in the native bar that iOS does not move into a side column. */
+  besideBarItems?: boolean;
+  /** The page draws its own back circle, so the row is as tall as the circle on both platforms. */
+  floatingBack?: boolean;
 }
 
-/** Android has no blur, so it draws the page's wash itself as the edge. */
+/**
+ * The top of the bar title's row. Beside a side column, `besideBarItems` puts it on the line of the
+ * buttons iOS leaves in the bar (a text button, a custom view); with none left it stays at the top.
+ */
+function useBarTitleTop({ besideBarItems = false, floatingBack = false }: BarTitlePlace) {
+  const barTop = useBarTop();
+  const barInColumn = useBarInSideColumn();
+  if (barInColumn && besideBarItems) return SCREEN_TITLE_CENTER - ROW_HEIGHT / 2;
+  return floatingBack ? barTop : barTop + (nativeBarHeight() - ROW_HEIGHT) / 2;
+}
+
+export function useBarCentreY(place: BarTitlePlace = {}) {
+  return useBarTitleTop(place) + ROW_HEIGHT / 2;
+}
+
+const NO_INSETS = { left: 0, right: 0 };
+
+/**
+ * What the page shows with its content taken away: the fixed backdrop and the hero where the scroll
+ * left it. Any other color would read as a slab over the page.
+ */
+function PageWash({
+  backdrop,
+  hero,
+  scrollY,
+  bleed,
+}: {
+  backdrop: ReactNode;
+  hero: ReactNode;
+  scrollY?: SharedValue<number>;
+  bleed: { left: number; right: number };
+}) {
+  const scrolled = useAnimatedStyle(() => ({
+    transform: [{ translateY: -(scrollY?.value ?? 0) }],
+  }));
+  return (
+    <>
+      <View style={[StyleSheet.absoluteFill, bleed]}>{backdrop}</View>
+      {hero ? (
+        <Animated.View style={[StyleSheet.absoluteFill, scrolled]}>{hero}</Animated.View>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Android has no blur, so it draws the page's wash itself as the edge. So does iOS beside a side
+ * column, where no native bar draws one (H55, #1915).
+ */
 export function ScrollBarTitle({
   title,
   subtitle,
   end,
   backdrop,
+  hero,
+  scrollY,
   progress,
+  padded = false,
   nativeEdge = hasNativeScrollEdge(),
   floatingBack = false,
+  besideBarItems = false,
 }: {
   title?: string;
   subtitle?: string;
   end: number;
   backdrop: ReactNode;
+  /** The wash that scrolls with the content, and the offset it scrolls by. */
+  hero?: ReactNode;
+  scrollY?: SharedValue<number>;
   progress: SharedValue<number>;
+  /** The route pads this page clear of the side column, and its wash runs under it. */
+  padded?: boolean;
   /** False for a screen without a native header region, which keeps the custom band. */
   nativeEdge?: boolean;
-  floatingBack?: boolean;
-}) {
-  const barTop = useBarTop();
-  const { left, right } = useBarTitleInsets(end, floatingBack);
+} & BarTitlePlace) {
+  const top = useBarTitleTop({ besideBarItems, floatingBack });
+  const side = useSideInsets();
+  const barInColumn = useBarInSideColumn();
+  const { left, right } = barTitleInsets(
+    end,
+    padded ? NO_INSETS : side,
+    barInColumn && !floatingBack,
+  );
+  const bleed = padded ? side : NO_INSETS;
   const reduceMotion = useReducedMotion();
-  const height = barTop + 44 + space.xxl;
+  const height = top + ROW_HEIGHT + space.xxl;
   const band = useAnimatedStyle(() => ({ opacity: progress.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -102,7 +172,6 @@ export function ScrollBarTitle({
   // the sharp one as it rises (Android has no blur: opacity and rise only).
   const diffuse = useAnimatedStyle(() => ({ opacity: 4 * progress.value * (1 - progress.value) }));
   const android = process.env.EXPO_OS === "android";
-  const blurProgress = progress;
   return (
     <>
       {android ? (
@@ -115,20 +184,40 @@ export function ScrollBarTitle({
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
+      ) : barInColumn ? (
+        <View
+          pointerEvents="none"
+          style={{
+            height,
+            left: -bleed.left,
+            position: "absolute",
+            right: -bleed.right,
+            top: 0,
+            zIndex: zIndex.band,
+          }}
+        >
+          <TopEdgeBlur
+            strong
+            painted
+            height={height}
+            progress={progress}
+            backdrop={<PageWash backdrop={backdrop} hero={hero} scrollY={scrollY} bleed={bleed} />}
+          />
+        </View>
       ) : nativeEdge ? null : (
-        <TopEdgeBlur strong height={height} progress={blurProgress} />
+        <TopEdgeBlur strong height={height} progress={progress} />
       )}
       {title ? (
         <Animated.View
           pointerEvents="none"
           style={[
             {
-              height: 44,
+              height: ROW_HEIGHT,
               justifyContent: "center",
               left,
               position: "absolute",
               right,
-              top: barTop,
+              top,
               zIndex: zIndex.bandContent,
             },
             name,
@@ -157,12 +246,12 @@ export function ScrollBarTitle({
           pointerEvents="none"
           style={[
             {
-              height: 44,
+              height: ROW_HEIGHT,
               justifyContent: "center",
               left,
               position: "absolute",
               right,
-              top: barTop,
+              top,
               transform: [{ translateY: 0 }],
               zIndex: zIndex.bandContent,
             },

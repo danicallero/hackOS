@@ -47,6 +47,7 @@ export function ProjectPicker({
       open={open}
       onOpenChange={setOpen}
       label={null}
+      current={null}
       placeholder={placeholder ?? t("selectProjectPlaceholder")}
       searchPlaceholder={t("projectNameLabel")}
       query={query}
@@ -62,7 +63,6 @@ export function ProjectPicker({
         {options.map((repo) => (
           <ComboboxItem
             key={repo.id}
-            selected={false}
             value={String(repo.id)}
             onSelect={() => {
               onChange(repo.id);

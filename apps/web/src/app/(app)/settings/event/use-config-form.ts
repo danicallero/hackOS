@@ -4,9 +4,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { type DefaultValues, type FieldValues, useForm } from "react-hook-form";
+import { type DefaultValues, type FieldValues, useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useSaveError } from "@/hooks/use-save-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -36,6 +37,7 @@ export function useConfigForm<V extends FieldValues>({
     defaultValues,
   });
   const { reset, formState } = form;
+  const { saveError, failSave, clearSaveError } = useSaveError(useWatch({ control: form.control }));
   const [loaded, setLoaded] = useState(false);
   // Reading dirtyFields subscribes, so react-hook-form preserves dirty values during reset.
   void formState.dirtyFields;
@@ -50,6 +52,7 @@ export function useConfigForm<V extends FieldValues>({
 
   async function save(payload: Record<string, unknown>) {
     setSaveState("saving");
+    clearSaveError();
     try {
       const next = await api.put<EventConfig>("/api/event", payload);
       applyConfig(next);
@@ -58,14 +61,16 @@ export function useConfigForm<V extends FieldValues>({
       toast.success(t("saved"), { compactTitle: t(toastKey) });
     } catch (err) {
       setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t(toastKey));
+      failSave(apiErrorText(err, t, t("couldNotSaveEventSettings")));
     }
   }
 
   return {
     form,
     save,
+    saveError,
     discard: () => {
+      clearSaveError();
       if (config) reset(fromConfig(config));
     },
     ready: loaded && config !== null && status !== "error",

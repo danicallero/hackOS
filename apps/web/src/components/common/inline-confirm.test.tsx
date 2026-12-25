@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InlineConfirm } from "./inline-confirm";
@@ -112,5 +112,103 @@ describe("InlineConfirm", () => {
     expect(section?.getAttribute("aria-label")).toBeNull();
     expect(section?.className).toContain("invisible");
     expect(document.activeElement).not.toBe(button("Cancel"));
+  });
+
+  // H72
+  function Replaced() {
+    const [open, setOpen] = useState(false);
+    const close = () => setOpen(false);
+    return (
+      <div>
+        <a href="/other">Before</a>
+        {open ? (
+          <InlineConfirm
+            title="Delete room"
+            description="Its queue is deleted too."
+            cancelLabel="Cancel"
+            confirmLabel="Delete"
+            onCancel={close}
+            onConfirm={close}
+          />
+        ) : (
+          <button type="button" onClick={() => setOpen(true)}>
+            Delete room
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  function Swapped() {
+    const [open, setOpen] = useState(false);
+    return (
+      <div>
+        <button type="button" onClick={() => setOpen(true)}>
+          Send proposal
+        </button>
+        <InlineConfirm
+          active={open}
+          title="Send the proposal?"
+          description="Both addresses get an email."
+          cancelLabel="Cancel"
+          confirmLabel="Send"
+          onCancel={() => setOpen(false)}
+          onConfirm={() => setOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  const openFrom = (name: string) => {
+    button(name).focus();
+    act(() => button(name).click());
+    expect(document.activeElement).toBe(button("Cancel"));
+  };
+
+  it.each(["Cancel", "Delete"])("returns focus to the control it replaced after %s", (choice) => {
+    act(() => root.render(<Replaced />));
+    openFrom("Delete room");
+    act(() => button(choice).click());
+    expect(document.activeElement).toBe(button("Delete room"));
+  });
+
+  it("returns focus to a control that stayed in place", () => {
+    act(() => root.render(<Swapped />));
+    openFrom("Send proposal");
+    act(() => button("Cancel").click());
+    expect(document.activeElement).toBe(button("Send proposal"));
+  });
+
+  it("cancels on Escape before the overlay that holds it", () => {
+    const host = vi.fn();
+    document.addEventListener("keydown", host, true);
+    act(() => root.render(<Replaced />));
+    openFrom("Delete room");
+    act(() => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+    document.removeEventListener("keydown", host, true);
+    expect(host).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button("Delete room"));
+  });
+
+  it("leaves focus where the caller moved it", () => {
+    act(() =>
+      root.render(
+        <>
+          <input aria-label="Reason" />
+          <Replaced />
+        </>,
+      ),
+    );
+    openFrom("Delete room");
+    const field = container.querySelector("input");
+    act(() => {
+      field?.focus();
+      button("Cancel").click();
+    });
+    expect(document.activeElement).toBe(field);
   });
 });

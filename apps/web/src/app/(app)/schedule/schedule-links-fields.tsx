@@ -2,7 +2,7 @@
 
 // H48, H59, H69: replace-all lists sent with the item, so create and edit work the same.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
@@ -13,7 +13,7 @@ import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { IconButton } from "@/components/ui/icon-button";
@@ -177,7 +177,6 @@ function SortableRows({
   onChange: (ids: number[]) => void;
 }) {
   const { t } = useLocale();
-  const sensors = useSortableSensors();
 
   function move(from: number, to: number) {
     if (to < 0 || to >= ids.length) return;
@@ -192,10 +191,10 @@ function SortableRows({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <SortableArea onDragEnd={onDragEnd}>
       <SortableContext items={ids.map(String)} strategy={verticalListSortingStrategy}>
         {/* Bounded: a ceremony can have ~15 speakers. */}
-        <ul aria-label={label} className="max-h-64 divide-y overflow-y-auto border-b">
+        <ul aria-label={label} className="relative max-h-64 divide-y overflow-y-auto border-b">
           {ids.map((id, index) => {
             const name = nameOf(id);
             return (
@@ -216,7 +215,7 @@ function SortableRows({
                         disabled={index === 0}
                         onClick={() => move(index, index - 1)}
                       >
-                        <ArrowUpIcon className="size-4" />
+                        <ArrowUpIcon />
                       </IconButton>
                       <IconButton
                         label={`${t("moveDown")}: ${name}`}
@@ -224,14 +223,14 @@ function SortableRows({
                         disabled={index === ids.length - 1}
                         onClick={() => move(index, index + 1)}
                       >
-                        <ArrowDownIcon className="size-4" />
+                        <ArrowDownIcon />
                       </IconButton>
                       <IconButton
                         label={`${removeLabel}: ${name}`}
                         variant="ghost"
                         onClick={() => onChange(ids.filter((x) => x !== id))}
                       >
-                        <XIcon className="size-4" />
+                        <XIcon />
                       </IconButton>
                     </div>
                   )}
@@ -241,6 +240,6 @@ function SortableRows({
           })}
         </ul>
       </SortableContext>
-    </DndContext>
+    </SortableArea>
   );
 }

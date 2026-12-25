@@ -39,6 +39,7 @@ export default function RequestPage() {
         title={t("helpDeskLoadError")}
         description={apiErrorText(resource.error, t, t("helpDeskLoadError"))}
         back={{ href: returnTo, label: t("helpDeskAllRequests") }}
+        error={resource.error}
         onRetry={resource.refetch}
       />
     );
@@ -53,7 +54,9 @@ export default function RequestPage() {
             : t("helpDeskViewRequest")
         }
       />
-      {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
+      {resource.stale ? (
+        <StaleDataNotice error={resource.staleError} onRetry={resource.refetch} />
+      ) : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
       {resource.loading ? (
         <SkeletonRegion>

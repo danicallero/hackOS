@@ -31,8 +31,8 @@ event key, it is asked to at least one role (`role_ids` non-empty) or legacy kin
 entry is `shown` (an ended entry is still offered), and the person has a **derived attendance kind**
 (`attendanceKind`, participant-first) that is in `kinds` or they hold at least one
 of the roles in `role_ids` or the schedule entry’s explicit `role:<id>`
-audiences. The same offer query drives web onboarding and next-entry mobile
-tasks. The editor picks `role_ids` from the publicly visible
+audiences. The same offer query drives the onboarding
+on web and mobile. The editor picks `role_ids` from the publicly visible
 roles (the same dropdown as the schedule audience; the API refuses others with
 `400 rsvp_role_invalid`). Migration 0805 moved existing `kinds` to the seeded roles
 they stood for (Participant, Mentor, Sponsor, and the seeded roles with event
@@ -65,6 +65,24 @@ someone who could not have answered.
   answer changed (plus `logistics.meal_plan.updated` for meals).
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
+
+## On the person record
+
+Attendance on `/users/:id` has an RSVP section with every item offered to that
+person, meals or not, in time order. It is hidden when nothing is offered.
+
+- It reads `GET /api/users/:id/rsvps`, open to `users:read` or
+  `meal-plans:manage`, for anybody, participants included.
+- Correcting needs `meal-plans:manage` (`PUT` on the same path), one answer per
+  request. Closed items, and every item without that capability, only read.
+- A status of its own, apart from the answer, says whether the person came:
+  "Served" for a meal and "Attended" for an activity when there is a pass
+  (`activityId` in `GET /api/users/:id/activity`). Repeated servings count once;
+  each one is listed in Activity passes.
+- "No pass" appears only when `passDue` is true: the activity has ended and
+  people are scanned at it (a meal, or `requires_scan`). Otherwise a missing pass
+  says nothing, so the row shows none. `passDue` is only in the staff routes.
+- Names are in the reader's language.
 
 ## Company members
 
@@ -105,7 +123,8 @@ intolerances and dietary notes.
 
 `GET`/`PUT /api/me/meal-plan` and `/api/users/:id/meal-plan` keep their yes/no
 shape over the meal RSVPs. `not_sponsor` became `meal_plan_not_eligible` (403:
-participants and unclassified accounts). "Unsure" reads as unanswered.
+participants and unclassified accounts). "Unsure" reads as unanswered in `meals`; the RSVP routes
+keep it apart.
 `meal_plan_incomplete`, `meal_plan_locked` and `meal_not_offered` are unchanged.
 The facade still requires every open meal in a self submission.
 
@@ -164,8 +183,8 @@ and only then appears here.
 - Attendees change their answers in the onboarding RSVP step (listed
   while any of them can still be answered or changed) and in My profile › RSVP
   (always available with event access). Mobile Account uses the same
-  yes/no/unsure API and shows open activities and closed answers; next-entry
-  profile tasks include pending activity RSVPs for every eligible attendee.
+  yes/no/unsure API and shows open activities and closed answers; its
+  onboarding asks for the pending ones, also those offered later, when the app comes back to the front.
   Unchanged or unanswered items are never submitted as implicit No answers.
 
 ## Self-reminders

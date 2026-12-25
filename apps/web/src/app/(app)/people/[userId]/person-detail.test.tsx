@@ -265,7 +265,7 @@ describe("PersonDetail (#934, #935)", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
     expect(toggle?.textContent).toBe("showLess");
     expect(document.querySelector("[role=dialog]")).toBeNull();
-    expect(container.querySelector("a[href='/gallery/3']")?.parentElement?.textContent).toContain(
+    expect(container.querySelector("a[href='/gallery/3']")?.closest("li")?.textContent).toContain(
       "Mejor hack",
     );
   });

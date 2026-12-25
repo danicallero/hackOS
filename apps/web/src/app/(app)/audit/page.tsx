@@ -249,6 +249,7 @@ export default function AuditPage() {
       {vocabularyError != null && (
         <ContextualError
           message={apiErrorText(vocabularyError, t, t("couldNotLoadAuditLog"))}
+          error={vocabularyError}
           onRetry={reloadVocabulary}
         />
       )}
@@ -274,7 +275,7 @@ export default function AuditPage() {
             filters.period === "custom" && (
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:items-end">
                 <div className="min-w-0 space-y-1">
-                  <Label htmlFor="audit-from" className="text-muted-foreground text-xs">
+                  <Label htmlFor="audit-from" className="text-muted-foreground type-label">
                     {t("fromLabel")}
                   </Label>
                   <DateTimeInput
@@ -285,7 +286,7 @@ export default function AuditPage() {
                   />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <Label htmlFor="audit-to" className="text-muted-foreground text-xs">
+                  <Label htmlFor="audit-to" className="text-muted-foreground type-label">
                     {t("toLabel")}
                   </Label>
                   <DateTimeInput
@@ -313,7 +314,7 @@ export default function AuditPage() {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesTitle"),
-          art: "history",
+          art: "clock",
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
       />

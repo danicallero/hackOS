@@ -26,6 +26,10 @@ which identify it across operators, and `takenOffline`, which records a repeat
 that could not be confirmed and marks it in the audit log. The web screens over this module are read and repair only
 ([logistics-web.md](../logistics-web.md)).
 
+`GET /api/activities/scannable` lists what records scans with its scans, people and
+repeats (H25, H26), and a `summary` that counts each person once across the list, beside
+how many are accredited. Schedule, Attendance draws its figures from it.
+
 ### Schedule (H48)
 
 Schedule items carry an optional `audiences` set made only of publicly

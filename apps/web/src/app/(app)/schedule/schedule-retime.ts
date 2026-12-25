@@ -5,8 +5,6 @@ import type { Translate } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 
-const UNDO_MS = 6_000;
-
 export function retimed(before: PublicScheduleItem, after: { startsAt: string; endsAt: string }) {
   return (
     Date.parse(before.startsAt) !== Date.parse(after.startsAt) ||
@@ -22,20 +20,13 @@ export function offerRetimeUndo(
 ) {
   toast.success(t("schedulePublishedTimeChanged"), {
     compactTitle: t("toastMoveActivity"),
-    duration: UNDO_MS,
     position: "bottom-center",
-    action: {
-      label: t("undo"),
-      onClick: () => {
-        logisticsApi
-          .updateSchedule(before.id, { startsAt: before.startsAt, endsAt: before.endsAt })
-          .then(onRestored, (err) =>
-            toast.error(
-              apiErrorText(err, t, t("couldNotMoveScheduleItem")),
-              t("toastMoveActivity"),
-            ),
-          );
-      },
+    undo: () => {
+      logisticsApi
+        .updateSchedule(before.id, { startsAt: before.startsAt, endsAt: before.endsAt })
+        .then(onRestored, (err) =>
+          toast.error(apiErrorText(err, t, t("couldNotMoveScheduleItem")), t("toastMoveActivity")),
+        );
     },
   });
 }

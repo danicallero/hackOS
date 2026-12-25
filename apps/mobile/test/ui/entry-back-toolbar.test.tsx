@@ -9,10 +9,7 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ getState: () => ({ routes: mockRoutes }) }),
   useRoute: () => ({ key: "entry" }),
 }));
-jest.mock("expo-router/stack", () => {
-  const { Pressable, View } = require("react-native");
-  return { __esModule: true, default: { Toolbar: Object.assign(View, { Button: Pressable }) } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => true }));
 jest.mock("@/theme/colors", () => ({ colors: { label: "#000000" } }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));

@@ -20,7 +20,9 @@ export default function AppError({
     <PageState
       title={t("pageCouldNotLoad")}
       description={t("pageCouldNotLoadDescription")}
+      error={error}
       onRetry={reset}
+      retrying={false}
     />
   );
 }

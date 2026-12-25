@@ -154,10 +154,9 @@ export function registerEnterpriseInviteLinkRoutes(app: FastifyInstance): void {
           [req.params.id],
         );
         const link = rows[0] as EnterpriseInviteLinkRow | undefined;
-        if (!link)
-          throw new NotFoundError("Enterprise invite link not found", { id: req.params.id });
+        if (!link) throw new NotFoundError("Company invite link not found", { id: req.params.id });
         if (link.revoked_at !== null) {
-          throw new ConflictError("Enterprise invite link is already withdrawn", {
+          throw new ConflictError("Company invite link is already withdrawn", {
             id: req.params.id,
           });
         }

@@ -28,7 +28,7 @@ export function AuthForm<T extends FieldValues>({
   const { t } = useLocale();
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         {children}
         <AuthFormError
           message={(form.formState.errors.root as { message?: string } | undefined)?.message}
@@ -42,7 +42,7 @@ export function AuthForm<T extends FieldValues>({
           {submit}
         </SubmitButton>
         {legal && (
-          <p className="text-muted-foreground text-pretty text-center text-xs leading-5">
+          <p className="text-pretty text-center type-meta">
             {t("signUpLegalPrefix")}{" "}
             <Link className="text-foreground underline underline-offset-4" href="/terms">
               {t("termsAndConditions").toLocaleLowerCase()}

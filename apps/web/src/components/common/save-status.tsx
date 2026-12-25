@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils";
 export function SaveStatus({
   state,
   className,
+  labelClassName,
   showIcon = true,
 }: {
   state: SaveState;
   className?: string;
+  labelClassName?: string;
   showIcon?: boolean;
 }) {
   const { t } = useLocale();
@@ -36,7 +38,7 @@ export function SaveStatus({
       role="status"
       aria-live="polite"
       className={cn(
-        "inline-flex min-h-4 items-center gap-(--space-related) text-xs font-medium",
+        "inline-flex min-h-4 items-center gap-(--space-related) type-label",
         state === "error" ? "text-destructive" : "text-muted-foreground",
         className,
       )}
@@ -48,7 +50,9 @@ export function SaveStatus({
         ) : (
           <Spinner className="size-3.5" />
         ))}
-      {visible && <span className="self-baseline">{saveStateLabel(state, t)}</span>}
+      {visible && (
+        <span className={cn("self-baseline", labelClassName)}>{saveStateLabel(state, t)}</span>
+      )}
     </span>
   );
 }

@@ -1,9 +1,7 @@
 "use client";
 
 import { useLocale } from "@/lib/i18n";
-
-/** #1173 */
-export const MAIN_CONTENT_ID = "main-content";
+import { MAIN_CONTENT_ID } from "@/lib/main-content";
 
 /** #1173 */
 export function SkipLink() {

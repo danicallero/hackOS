@@ -7,7 +7,7 @@ export function DriftingSymbol({
   name,
   top,
   size = 210,
-  tint = colors.onBackdropCard,
+  tint = colors.onBackdropSymbol,
 }: {
   name: SymbolViewProps["name"];
   top: number;
