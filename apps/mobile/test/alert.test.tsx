@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Alert, Platform } from "react-native";
 import { AlertHost } from "@/components/alert-host";
 import { alert, currentAlert, dismissAlert } from "@/lib/alert";
@@ -38,6 +38,21 @@ describe("alert (H55, H59)", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onCancel).not.toHaveBeenCalled();
       expect(screen.queryByText("Remove?")).toBeNull();
+    });
+
+    it("scrolls long text and keeps the buttons outside it, always in view (#1906)", async () => {
+      await render(<AlertHost />);
+      await act(async () => {
+        alert("Share?", "A long explanation. ".repeat(30), [
+          { text: "Cancel", style: "cancel" },
+          { text: "Share" },
+        ]);
+      });
+      const text = within(screen.getByTestId("alert-text"));
+      expect(text.getByText(/A long explanation/)).toBeTruthy();
+      expect(text.queryByText("Share")).toBeNull();
+      expect(screen.getByText("Share")).toBeTruthy();
+      expect(screen.getByText("Cancel")).toBeTruthy();
     });
 
     it("shows queued alerts one after another", async () => {

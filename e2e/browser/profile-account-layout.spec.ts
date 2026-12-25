@@ -50,7 +50,7 @@ test("account includes preferences and keeps the legacy link", async ({ page }) 
     await route.fulfill({ json: body });
   });
   await page.goto("/settings/profile?tab=preferences");
-  await expect(page.getByText("Language", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Language/ })).toBeVisible();
   if ((page.viewportSize()?.width ?? 0) >= 1024)
     await expect(page.getByRole("link", { name: "Account", exact: true })).toHaveAttribute(
       "aria-current",

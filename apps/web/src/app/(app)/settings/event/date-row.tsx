@@ -7,6 +7,7 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { ChoiceRow, Row } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
+import { FieldError } from "@/components/ui/field-error";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { FOLLOW, isFollowing, type Moment, type Values } from "./dates-model";
@@ -69,39 +70,41 @@ export function DateRow({
           <span className="flex h-10 w-11 shrink-0 items-center text-sm tabular-nums">{time}</span>
         ) : undefined
       }
-      error={error}
-      errorId={`${id}-error`}
       className="flex-col items-stretch justify-center gap-0"
     >
-      <PlainButton
-        type="button"
-        id={id}
-        aria-expanded={open}
-        aria-controls={open ? `${id}-editor` : undefined}
-        aria-describedby={note}
-        onClick={onToggle}
-        className="flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
-      >
-        <span className="min-w-0 flex-1 text-sm">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium">{label}</span>
-            {details.map((detail) => (
-              <span key={detail} className="text-muted-foreground">
-                {detail}
-              </span>
-            ))}
-          </span>
-          {before && (
-            <span className="block text-muted-foreground text-xs">
-              {t("dateBefore", { value: before })}
+      <div className="list-row">
+        <PlainButton
+          type="button"
+          id={id}
+          aria-expanded={open}
+          aria-controls={open ? `${id}-editor` : undefined}
+          aria-describedby={note}
+          onClick={onToggle}
+          className="row-target flex min-h-10 w-full min-w-0 items-center gap-3 py-2 text-left"
+        >
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="type-row-title">{label}</span>
+              {error ? (
+                <FieldError id={`${id}-error`}>{error}</FieldError>
+              ) : (
+                details.map((detail) => (
+                  <span key={detail} className="text-muted-foreground">
+                    {detail}
+                  </span>
+                ))
+              )}
             </span>
-          )}
-        </span>
-        <CaretDownIcon
-          aria-hidden="true"
-          className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
-        />
-      </PlainButton>
+            {before && (
+              <span className="block type-meta">{t("dateBefore", { value: before })}</span>
+            )}
+          </span>
+          <CaretDownIcon
+            aria-hidden="true"
+            className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
+          />
+        </PlainButton>
+      </div>
       {open && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be named by the row's own button.
         <div
@@ -111,7 +114,7 @@ export function DateRow({
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) onSettled();
           }}
-          className="space-y-3 pb-4"
+          className="space-y-3 px-(--row-inset) pt-2 pb-4"
         >
           {moment.description && (
             <p className="text-muted-foreground text-sm">{t(moment.description)}</p>
@@ -150,7 +153,7 @@ export function DateRow({
             </div>
           )}
           {(custom || !choices) && (
-            <div className={cn("sm:ml-0 sm:max-w-80", dated && "-ml-14")}>
+            <div className={cn("sm:ml-0 sm:max-w-80", dated && "-ml-16")}>
               <DateTimeInput
                 aria-label={label}
                 aria-invalid={error ? true : undefined}
@@ -165,7 +168,7 @@ export function DateRow({
         </div>
       )}
       {warning && !error && (
-        <p id={`${id}-warning`} role="status" className="flex gap-2 pb-3 text-sm">
+        <p id={`${id}-warning`} role="status" className="flex gap-2 px-(--row-inset) pb-3 text-sm">
           <WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
           {warning}
         </p>

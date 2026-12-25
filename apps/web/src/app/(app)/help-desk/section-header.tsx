@@ -12,6 +12,7 @@ import { usePublishProfileHref } from "@/app/(app)/help-desk/publish-profile-not
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
 import { CountChip } from "@/components/common/count-chip";
+import { Dot } from "@/components/common/dot";
 import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { loadHelpers, useHelpdesk } from "@/components/help-desk/shared";
@@ -23,12 +24,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import type { HelperCard } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
-import { cn } from "@/lib/utils";
 
 /** H64 */
 function HelpDeskClosed() {
@@ -110,12 +109,9 @@ function HelpDeskNavigation() {
           badge:
             href === "/help-desk/helpers" && directory.data ? (
               <CountChip title={t("helpDeskAvailableCount", { count: available })}>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    available > 0 ? "bg-success" : "bg-muted-foreground/50",
-                  )}
+                <Dot
+                  tone={available > 0 ? "success" : "neutral"}
+                  className={available > 0 ? undefined : "opacity-50"}
                 />
                 <span aria-hidden="true">{available}</span>
                 <span className="sr-only">{t("helpDeskAvailableCount", { count: available })}</span>
@@ -166,12 +162,7 @@ function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
       <DropdownMenuTrigger asChild>
         <IconButton label={t("helpDeskOptions")} variant="outline" className="relative">
           <GearSixIcon aria-hidden="true" />
-          {publish && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1 right-1 size-2 rounded-full bg-warning"
-            />
-          )}
+          {publish && <Dot tone="warning" className="absolute top-1 right-1 size-2" />}
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -197,9 +188,8 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const _isMobile = useIsMobile();
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
-import { Alert } from "react-native";
+import { promptAlert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
+import { typedCode } from "@/lib/typed-code";
 
 /**
- * H22-H26, #935: alert text fields cannot be capitalized or disabled, so the value is upper-cased
- * and an empty one ignored on submit.
+ * H22-H26, #935: alert text fields cannot be capitalized or disabled, so an empty value is
+ * ignored on submit.
  */
 export function ScannerCodeEntry({
   visible,
@@ -30,22 +31,20 @@ export function ScannerCodeEntry({
 
   useEffect(() => {
     if (!visible) return;
-    Alert.prompt(
+    promptAlert(
       heading,
-      placeholder ?? undefined,
       [
         { text: cancel, style: "cancel", onPress: () => latest.current.onClose() },
         {
           text: confirm,
-          isPreferred: true,
-          onPress: (value?: string) => {
-            const code = value?.trim().toUpperCase();
+          onPress: (value) => {
+            const code = typedCode(value);
             if (code) latest.current.onValue(code);
             latest.current.onClose();
           },
         },
       ],
-      "plain-text",
+      placeholder ?? undefined,
     );
   }, [visible, heading, confirm, cancel, placeholder]);
 

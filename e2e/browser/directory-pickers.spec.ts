@@ -8,14 +8,19 @@ const longName =
 // H12
 for (const directory of ["degrees", "universities"] as const) {
   for (const width of [390, 1440]) {
-    test(`${directory} normalization at ${width}px`, async ({ page }, info) => {
+    test(`${directory} merge at ${width}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.addInitScript(() => {
         localStorage.setItem("hackos-language", "en");
         localStorage.setItem("hackos.cookie-notice.dismissed", "true");
       });
-      let normalized: unknown;
+      const merges: { path: string; body: unknown }[] = [];
+      let entries = [
+        { id: 1, name: `Original ${longName}`, usage: 214 },
+        { id: 2, name: longName, usage: 27 },
+        { id: 3, name: "Short", usage: 8 },
+      ];
       await page.route("**/api/**", (route) => {
         const path = new URL(route.request().url()).pathname;
         if (path === "/api/me/public-profile") return route.fallback();
@@ -23,52 +28,34 @@ for (const directory of ["degrees", "universities"] as const) {
           return route.fulfill({
             json: { ...shellUser, capabilities: [CAPABILITIES.INTOLERANCES_MANAGE] },
           });
-        if (path === `/api/${directory}/1/normalize`) {
-          normalized = route.request().postDataJSON();
+        if (path.endsWith("/merge")) {
+          const body = route.request().postDataJSON() as { sourceIds: number[] };
+          merges.push({ path, body });
+          entries = entries.filter((entry) => !body.sourceIds.includes(entry.id));
           return route.fulfill({ json: {} });
         }
-        if (path === `/api/public/${directory}`)
-          return route.fulfill({
-            json: {
-              [directory]: [
-                { id: 1, name: `Original ${longName}` },
-                { id: 2, name: longName },
-              ],
-            },
-          });
+        if (path === `/api/${directory}`) return route.fulfill({ json: { [directory]: entries } });
         return route.fulfill({ json: {} });
       });
       await page.goto(`/settings/libraries?tab=${directory}`);
-      await page
-        .getByRole("row")
-        .filter({ hasText: `Original ${longName}` })
-        .getByRole("button", { name: /Merge/ })
-        .click();
       const dialog = page.getByRole("alertdialog");
-      const picker = dialog.getByRole("combobox").first();
-      await picker.click();
-      await page.getByRole("combobox", { name: /Search/ }).fill("ingenieria");
-      const option = page.getByRole("option", { name: longName, exact: true });
+      const confirm = dialog.getByRole("button", { name: "Merge", exact: true });
+
+      const row = page.getByRole("row").filter({ hasText: "Short" });
+      await row.hover();
+      await row.getByRole("button", { name: "Actions for Short" }).click();
+      await page.getByRole("menuitem", { name: "Merge with…" }).click();
+      await expect(dialog.getByRole("radio")).toHaveCount(1);
+      const height = (await dialog.boundingBox())?.height;
+      await confirm.click();
+      await expect(dialog.getByRole("alert")).toHaveText("Add at least one more value to merge.");
+      expect((await dialog.boundingBox())?.height).toBe(height);
+      const search = dialog.getByRole("combobox");
+      await search.click();
+      await page.getByRole("combobox", { name: /Search/ }).fill("original ingenieria");
+      const option = page.getByRole("option", { name: /^Original/ });
       await expect(option).toBeVisible();
-      await page.screenshot({
-        path: info.outputPath(`${directory}-${width}-accent-search.png`),
-        style: "nextjs-portal { visibility: hidden }",
-      });
-      await option.scrollIntoViewIfNeeded();
-      await expect(option).toBeInViewport();
-      await option.click();
-      await expect(picker).toContainText(longName);
-      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-      const confirm = dialog.getByRole("button", { name: /Merge/ });
-      await expect(confirm).toBeInViewport();
-      await page.screenshot({
-        path: info.outputPath(`${directory}-${width}-selected.png`),
-        style: "nextjs-portal { visibility: hidden }",
-      });
-      await picker.click();
-      await expect(option).toBeVisible();
-      await option.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-      // Visibility alone would pass for an option clipped by the modal.
+      // Visibility alone would pass for an option clipped by the dialog.
       expect(
         await option.evaluate((node) => {
           const box = node.getBoundingClientRect();
@@ -77,16 +64,34 @@ for (const directory of ["degrees", "universities"] as const) {
           );
         }),
       ).toBe(true);
+      await option.click();
+      await expect(dialog.getByRole("radio", { name: /^Original/ })).toBeChecked();
+      await expect(dialog).toContainText("8 answers will move to");
+      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
       await page.screenshot({
-        path: info.outputPath(`${directory}-${width}.png`),
+        path: info.outputPath(`${directory}-${width}-row.png`),
         style: "nextjs-portal { visibility: hidden }",
       });
-      await page.keyboard.press("Escape");
-      await expect(picker).toBeFocused();
-      await expect(dialog).toBeVisible();
-      await confirm.click();
-      await expect.poll(() => normalized).toEqual({ targetId: 2 });
+      await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
+
+      for (const box of await page.locator("tbody").getByRole("checkbox").all()) await box.click();
+      await expect(page.getByText("3 selected").first()).toBeVisible();
+      await page.getByRole("button", { name: "Merge", exact: true }).click();
+      await expect(dialog).toContainText(`Merge 3 ${directory}`);
+      await expect(dialog).toContainText("35 answers will move to");
+      await dialog.getByText("Short", { exact: true }).click();
+      await expect(dialog).toContainText("241 answers will move to “Short”.");
+      await expect(confirm).toBeInViewport();
+      await page.screenshot({
+        path: info.outputPath(`${directory}-${width}-selection.png`),
+        style: "nextjs-portal { visibility: hidden }",
+      });
+      await confirm.click();
+      await expect(dialog).toBeHidden();
+      expect(merges).toEqual([{ path: `/api/${directory}/3/merge`, body: { sourceIds: [1, 2] } }]);
+      await expect(page.locator("tbody").getByRole("checkbox")).toHaveCount(1);
+      await expect(page.getByRole("searchbox")).toBeVisible();
     });
   }
 }

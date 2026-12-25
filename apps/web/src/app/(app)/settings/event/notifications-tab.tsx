@@ -6,6 +6,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useSaveError } from "@/hooks/use-save-error";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -27,6 +28,9 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const parts = [reminders.part, judging.part, liveActivities.part];
   const dirty = parts.some((part) => part.dirty);
   const invalid = parts.some((part) => part.invalid);
+  const { saveError, failSave, clearSaveError } = useSaveError(
+    JSON.stringify([reminders.draft, judging.draft, liveActivities.draft]),
+  );
   const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
 
   async function onSubmit(event: React.FormEvent) {
@@ -34,18 +38,24 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
     if (!dirty || invalid || pending) return;
     setPending(true);
     setSaveState("saving");
+    clearSaveError();
     const changed = parts.filter((part) => part.dirty);
     const results = await Promise.allSettled(changed.map((part) => part.save()));
-    results.forEach((result, index) => {
-      if (result.status === "fulfilled") return;
-      const part = changed[index];
-      toast.error(apiErrorText(result.reason, t, t(part.saveErrorKey)), t(part.titleKey));
-    });
     if (results.every((result) => result.status === "fulfilled")) {
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("notificationsAutomationTitle") });
     } else {
       setSaveState("error");
+      failSave(
+        results
+          .flatMap((result, index) => {
+            if (result.status === "fulfilled") return [];
+            const part = changed[index];
+            const reason = apiErrorText(result.reason, t, t(part.saveErrorKey));
+            return [`${t(part.titleKey)}: ${reason}`];
+          })
+          .join(" "),
+      );
     }
     setPending(false);
   }
@@ -53,10 +63,10 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   return (
     <ConfigForm
       onSubmit={onSubmit}
-      noValidate
       pending={pending}
       dirty={dirty}
       disabled={invalid}
+      error={saveError}
       onDiscard={() => {
         for (const part of parts) part.discard();
       }}

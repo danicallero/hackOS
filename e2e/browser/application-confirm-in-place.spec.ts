@@ -150,7 +150,7 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await shot(page, "duplicates-confirm");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(confirmation.getByRole("button", { name: "Send" })).toBeInViewport();
+  await expect(confirmation.getByRole("button", { name: "Propose merge" })).toBeInViewport();
   await shot(page, "duplicates-confirm-narrow");
 
   await confirmation.getByRole("button", { name: "Cancel" }).click();

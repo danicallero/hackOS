@@ -4,19 +4,25 @@ import { Pressable, Text, View } from "react-native";
 export const nativeUi = {
   ROW_ICON_INSET: 58,
   RowIcon: () => null,
+  ACTION_HEIGHT: 50,
   ActionButton: ({
     busy,
     disabled,
     label,
+    accessibilityLabel = label,
     onPress,
+    testID,
   }: {
     busy?: boolean;
     disabled?: boolean;
     label: string;
+    accessibilityLabel?: string;
     onPress: () => void;
+    testID?: string;
   }) => (
     <Pressable
-      accessibilityLabel={label}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
@@ -26,10 +32,41 @@ export const nativeUi = {
     </Pressable>
   ),
   AndroidStatusBarScrim: () => null,
-  InfoRow: ({ label, value }: { label: string; value: string }) => (
+  EmptyState: ({
+    title,
+    action,
+  }: {
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => (
+    <View>
+      <Text>{title}</Text>
+      {action ? (
+        <Pressable
+          accessibilityLabel={action.label}
+          accessibilityRole="button"
+          onPress={action.onPress}
+        />
+      ) : null}
+    </View>
+  ),
+  InfoRow,
+  MenuRow: ({
+    label,
+    value,
+    menu,
+  }: {
+    label: string;
+    value: string;
+    menu: (trigger: React.ReactElement) => React.ReactNode;
+  }) => (
     <View>
       <Text>{label}</Text>
-      <Text>{value}</Text>
+      {menu(
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}>
+          <Text>{value}</Text>
+        </Pressable>,
+      )}
     </View>
   ),
   Section: ({
@@ -50,3 +87,36 @@ export const nativeUi = {
   Separator: () => <View />,
   StatusPill: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text>,
 };
+
+/** A row's name and role are what a screen test presses; its looks have a test of their own. */
+export function InfoRow({
+  label,
+  value = "",
+  external,
+  expanded,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  external?: boolean;
+  expanded?: boolean;
+  onPress?: () => void;
+}) {
+  const texts = (
+    <>
+      <Text>{label}</Text>
+      <Text>{value}</Text>
+    </>
+  );
+  if (!onPress) return <View>{texts}</View>;
+  return (
+    <Pressable
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole={external ? "link" : "button"}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+    >
+      {texts}
+    </Pressable>
+  );
+}

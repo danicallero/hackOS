@@ -54,7 +54,7 @@ describe("ProjectImagesField (H16)", () => {
     await user.click(button("a.jpg")[0]);
     expect(dialogImage()).toBe("https://api.test/f/a");
     expect(document.body.textContent).toContain("1 / 2");
-    await user.click(button("next")[0]);
+    await user.click(button("nextPhoto")[0]);
     expect(dialogImage()).toBe("https://api.test/f/b");
   });
 
@@ -65,7 +65,7 @@ describe("ProjectImagesField (H16)", () => {
         <ProjectImagesField uploadPath="/u" value={["a", "b"]} files={files} onChange={change} />,
       ),
     );
-    await userEvent.click(button("removePhoto")[0]);
+    await userEvent.click(button("removePhoto: a.jpg")[0]);
     expect(change).toHaveBeenCalledWith(["b"]);
   });
 });

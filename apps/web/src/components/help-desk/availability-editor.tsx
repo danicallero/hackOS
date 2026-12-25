@@ -113,6 +113,11 @@ export function AvailabilityEditor({
           {t("helpDeskAddInterval")}
         </Button>
       </div>
+      {profile.availability.length >= MAX_AVAILABILITY_INTERVALS ? (
+        <p className="text-muted-foreground text-sm">
+          {t("helpDeskIntervalLimit", { count: MAX_AVAILABILITY_INTERVALS })}
+        </p>
+      ) : null}
       <AvailabilityTimeline
         intervals={optimistic ?? profile.availability}
         days={plannedDays}
@@ -226,6 +231,7 @@ function AddIntervalDialog({
     <IntervalDialog
       title={t(editing ? "helpDeskEditIntervalTitle" : "helpDeskAddInterval")}
       submitLabel={t(editing ? "saveChanges" : "helpDeskAddInterval")}
+      removeLabel={t("helpDeskIntervalRemove")}
       initial={initial}
       incompleteMessage={t("helpDeskIntervalIncomplete")}
       validate={(interval) => {

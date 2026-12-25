@@ -5,11 +5,11 @@ import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
 import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
 import { PasswordInput } from "@/components/common/password-input";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,
@@ -58,7 +58,7 @@ function PasswordField({
       name={name}
       render={({ field }) => (
         <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
+          <FormLabel required>{label}</FormLabel>
           <FormControl>
             <PasswordInput autoComplete={autoComplete} {...field} />
           </FormControl>
@@ -103,25 +103,46 @@ export function PasswordRow() {
     toast.success(t("passwordChanged"), { compactTitle: t("toastChangePassword") });
   }
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) form.reset();
+  }
+
   return (
     <li className="flex items-center gap-3 py-3">
       <KeyIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
-      <p className="min-w-0 flex-1 type-label">{t("changePassword")}</p>
+      <p className="min-w-0 flex-1 type-label">{t("password")}</p>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        {t("updatePassword")}
+        {t("changePassword")}
       </Button>
       <Modal
         open={open}
-        onOpenChange={(next) => {
-          if (form.formState.isSubmitting) return;
-          setOpen(next);
-          if (!next) form.reset();
-        }}
+        pending={form.formState.isSubmitting}
+        onOpenChange={changeOpen}
         title={t("changePassword")}
         icon={KeyIcon}
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={form.formState.isSubmitting}
+              onClick={() => changeOpen(false)}
+            >
+              {t("cancel")}
+            </Button>
+            <SubmitButton form="change-password-form" pending={form.formState.isSubmitting}>
+              {t("changePassword")}
+            </SubmitButton>
+          </>
+        }
       >
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-(--page-section-gap)">
+          <form
+            noValidate
+            id="change-password-form"
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--space-within-section)"
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <PasswordField
                 control={form.control}
@@ -144,9 +165,8 @@ export function PasswordRow() {
               />
             </div>
             {form.formState.errors.root && (
-              <FieldError className="pb-0">{form.formState.errors.root.message}</FieldError>
+              <ContextualError message={form.formState.errors.root.message} />
             )}
-            <SubmitButton pending={form.formState.isSubmitting}>{t("updatePassword")}</SubmitButton>
           </form>
         </Form>
       </Modal>

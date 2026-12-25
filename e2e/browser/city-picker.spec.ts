@@ -87,18 +87,19 @@ test("can select a city and complete the location while Photon is unavailable", 
   await city.fill("Aldea Perdida");
   await expect(page.getByRole("status").filter({ hasText: "Search failed." })).toBeVisible();
   await page.getByRole("button", { name: "Enter location manually" }).click();
-  await page.getByRole("textbox", { name: "City", exact: true }).fill("A Coruña");
-  await page.getByRole("textbox", { name: "Province", exact: true }).fill("A Coruña");
-  await page.getByRole("textbox", { name: "Country", exact: true }).fill("España");
+  await page.getByRole("textbox", { name: "City (Required)", exact: true }).fill("A Coruña");
+  await page.getByRole("textbox", { name: "Province (Required)", exact: true }).fill("A Coruña");
+  await page.getByRole("textbox", { name: "Country (Required)", exact: true }).fill("España");
   await page.getByRole("heading", { name: "Your answers" }).click();
   await expect
     .poll(() => savedAnswers)
     .toEqual({ origin: { city: "A Coruña", province: "A Coruña", country: "España" } });
-  await expect(page.getByRole("textbox", { name: "City", exact: true })).not.toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
+  await expect(
+    page.getByRole("textbox", { name: "City (Required)", exact: true }),
+  ).not.toHaveAttribute("aria-invalid", "true");
   const readsAfterSave = responseReads;
   await expect.poll(() => responseReads).toBeGreaterThan(readsAfterSave);
-  await expect(page.getByRole("textbox", { name: "City", exact: true })).toHaveValue("A Coruña");
+  await expect(page.getByRole("textbox", { name: "City (Required)", exact: true })).toHaveValue(
+    "A Coruña",
+  );
 });

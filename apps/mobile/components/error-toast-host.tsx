@@ -10,6 +10,8 @@ import {
 } from "@/lib/error-toast";
 import { space } from "@/theme";
 
+const HEADER_BUTTONS = 44;
+
 export function ErrorToastHost({ top }: { top?: number }) {
   const insets = useSafeAreaInsets();
   const [id] = useState(() => Symbol("error-toast-host"));
@@ -21,5 +23,11 @@ export function ErrorToastHost({ top }: { top?: number }) {
     () => isActiveErrorHost(id),
   );
   if (!error || !active) return null;
-  return <ErrorToast error={error} onDismiss={dismissError} top={top ?? insets.top + space.sm} />;
+  return (
+    <ErrorToast
+      error={error}
+      onDismiss={dismissError}
+      top={top ?? insets.top + HEADER_BUTTONS + space.xl}
+    />
+  );
 }

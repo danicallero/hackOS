@@ -130,6 +130,7 @@ export function isConfirmationExpiredError(error: unknown): boolean {
 
 export type ActionError = {
   message: string;
+  cause: unknown;
   action: "save" | "submit" | "confirm" | "decline" | "withdraw";
 };
 

@@ -54,9 +54,7 @@ export function RsvpTab({ scope, companyId }: { scope: SheetScope; companyId?: n
   );
 
   if (!data)
-    return (
-      <PendingList error={error} fallback="couldNotLoadRsvps" onRetry={() => void refetch()} />
-    );
+    return <PendingList error={error} fallback="couldNotLoadRsvps" onRetry={() => refetch()} />;
   return all || scope.companies.length > 1 ? (
     <FilteredMatrix companies={data} companyId={companyId} />
   ) : (

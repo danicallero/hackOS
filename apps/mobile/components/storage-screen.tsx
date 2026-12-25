@@ -5,6 +5,7 @@ import { WashPage } from "@/components/wash-page";
 import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { showFailure } from "@/lib/show-failure";
 import {
   clearAllCaches,
   formatBytes,
@@ -18,7 +19,6 @@ export default function StorageScreen() {
   const { me, loading, error, refetch } = useMeContext();
   const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
-  const [storageError, setStorageError] = useState<Error | null>(null);
 
   const operator = isOperator(me?.capabilities ?? []);
 
@@ -43,12 +43,11 @@ export default function StorageScreen() {
   async function clearCache() {
     if (clearingCache) return;
     setClearingCache(true);
-    setStorageError(null);
     try {
       await clearAllCaches(operator);
       await loadStorageUsage();
     } catch (cause) {
-      setStorageError(cause instanceof Error ? cause : new Error(t("storageClearError")));
+      showFailure(cause, t("storageClearError"), () => void clearCache());
     } finally {
       setClearingCache(false);
     }
@@ -74,13 +73,6 @@ export default function StorageScreen() {
       {usageLoading && !storageUsage ? <RequestFeedback loading /> : null}
       {usageError ? (
         <RequestFeedback error={usageError} onRetry={() => void loadStorageUsage()} />
-      ) : null}
-      {storageError ? (
-        <RequestFeedback
-          error={storageError}
-          message={t("storageClearError")}
-          onRetry={confirmClearCache}
-        />
       ) : null}
 
       <Section title={t("storageDataTitle")} footer={t("storageFooter")}>

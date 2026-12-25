@@ -17,7 +17,7 @@ import { HelpersDirectory } from "../help-desk/helpers/helpers-directory";
 import { invitationScope } from "./invitation-scope";
 import { InvitationsScreen } from "./invitations-tab";
 import { AllPeopleView } from "./views/all-people";
-import { CertificatesGear } from "./views/certificates-gear";
+import { CertificatesMenu } from "./views/certificates-menu";
 import { AttendanceCertificatesTab } from "./views/certificates-tab";
 import { HoursTab } from "./views/hours-tab";
 import { OverviewTab } from "./views/overview-tab";
@@ -32,7 +32,7 @@ export default function PeoplePage() {
   const requested = useSearchParams().get("view");
   const views = allowedViews(PEOPLE_VIEWS, canAny);
   const current = resolveView(views, requested === "accreditation" ? "all" : requested);
-  if (!current) return <AccessDenied ask={t("workspacePeople")} />;
+  if (!current) return <AccessDenied ask={t("usersAccessDeniedDesc")} />;
   const nav = <ObjectViewsNav views={PEOPLE_VIEWS} current={current.id} label={t("peopleViews")} />;
   return <PeopleView key={current.id} view={current.id} nav={nav} />;
 }
@@ -60,7 +60,7 @@ function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode })
       return <HoursView nav={nav} />;
     case "certificates":
       return (
-        <ViewFrame nav={nav} actions={<CertificatesGear />}>
+        <ViewFrame nav={nav} actions={<CertificatesMenu />}>
           <AttendanceCertificatesTab />
         </ViewFrame>
       );
@@ -83,7 +83,7 @@ function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode })
 
 function PeopleHeader({ nav, actions }: { nav: React.ReactNode; actions?: React.ReactNode }) {
   const { t } = useLocale();
-  return <PageHeader title={t("workspacePeople")} nav={nav} secondaryActions={actions} />;
+  return <PageHeader title={t("users")} nav={nav} secondaryActions={actions} />;
 }
 
 function ViewFrame({
@@ -97,7 +97,7 @@ function ViewFrame({
 }) {
   return (
     <PageLayout width="workspace">
-      <div className="flex flex-col gap-(--page-section-gap)">
+      <div className="flex flex-col gap-(--space-within-section)">
         <PeopleHeader nav={nav} actions={actions} />
         {children}
       </div>
