@@ -1,6 +1,6 @@
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import { AppState, Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionTile, ActionTiles } from "@/components/action-tile";
 import { ActivityBackdrop } from "@/components/activity-hero";
@@ -28,7 +28,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
 import { haptic } from "@/lib/haptics";
 import type { MyHelperProfile } from "@/lib/help-desk";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { useMeContext } from "@/lib/me-context";
 import {
@@ -36,11 +36,11 @@ import {
   draftFromProfile,
   fetchNetworkingProfile,
   HEADLINE_MAX,
+  invalidSocialIds,
   LOCATION_MAX,
   type NetworkingDraft,
   type NetworkingProfile,
   OWN_CV_PATH,
-  sameDraft,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
@@ -56,6 +56,8 @@ import { zIndex } from "@/theme/tokens";
 
 const AVATAR_SIZE = 112;
 const SHARE_PANEL_ROOM = 116;
+/** How long after the last change the profile saves itself. */
+const AUTOSAVE_AFTER_MS = 800;
 
 const NOTICE = [
   {
@@ -68,12 +70,10 @@ const NOTICE = [
   { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "networkingNoticeOffBody" },
 ] as const;
 
-/** #934, #935 */
+/** #934, #935. Edits save themselves; the only decision is the switch that shares the profile. */
 export default function NetworkingProfileScreen() {
   // The preview is read in the reader's own appearance.
   const [previewing, setPreviewing] = useState(false);
-  // From onboarding the person came to share, so sharing starts switched on; the save still asks.
-  const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === "onboarding";
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const side = useSideInsets();
@@ -83,14 +83,16 @@ export default function NetworkingProfileScreen() {
   const { me } = useMeContext();
   const [helperProfile, setHelperProfile] = useState<MyHelperProfile<DirectoryEntry> | null>(null);
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
-  const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
-  // Only the first load switches sharing on: a later re-read must not undo the person's choice.
-  const suggestSharing = useRef(fromOnboarding);
+  // What the next save sends: it can run after the screen has closed.
+  const latest = useRef<NetworkingDraft | null>(null);
+  const [unsaved, setUnsaved] = useState(false);
+  const unsavedRef = useRef(false);
+  const autosave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [invalidLinks, setInvalidLinks] = useState<string[]>([]);
+  const sharing = useRef(false);
+  const sharingTask = useRef<Promise<void>>(Promise.resolve());
   const [explaining, setExplaining] = useState(false);
-  const dirtyRef = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
@@ -102,8 +104,9 @@ export default function NetworkingProfileScreen() {
     name: "profile-visibility",
     userId: me?.id,
     ready: draft !== null,
-    interrupted: !focused || explaining || previewing || saving || cvBusy !== null || linkingGithub,
+    interrupted: !focused || explaining || previewing || cvBusy !== null || linkingGithub,
   });
+  const profileRef = useRef<NetworkingProfile | null>(null);
   // One key per pending change set, so a retried save replays instead of re-applying.
   const idempotencyKey = useRef<string | null>(null);
   // The card omits projects while they are hidden; keep the last ones seen so
@@ -113,7 +116,20 @@ export default function NetworkingProfileScreen() {
     challenges: [],
   });
 
-  const apply = useCallback((next: NetworkingProfile) => {
+  const patchDraft = useCallback((patch: Partial<NetworkingDraft>) => {
+    if (!latest.current) return;
+    idempotencyKey.current = null;
+    latest.current = { ...latest.current, ...patch };
+    setDraft(latest.current);
+  }, []);
+
+  const markUnsaved = useCallback((value: boolean) => {
+    unsavedRef.current = value;
+    setUnsaved(value);
+  }, []);
+
+  /** The card as the server has it now. The draft stays: more may have been typed meanwhile. */
+  const showStored = useCallback((next: NetworkingProfile) => {
     if (next.preview.projects.length > 0) {
       knownProjects.current = {
         projects: next.preview.projects,
@@ -122,22 +138,23 @@ export default function NetworkingProfileScreen() {
     } else if (next.showProject) {
       knownProjects.current = { projects: [], challenges: [] };
     }
-    const fresh = draftFromProfile(next);
+    profileRef.current = next;
     setProfile(next);
-    setStored(fresh);
-    setDraft(suggestSharing.current ? { ...fresh, directoryVisible: true } : fresh);
-    suggestSharing.current = false;
   }, []);
 
   const load = useCallback(async () => {
     setLoadError(null);
     try {
       const next = await fetchNetworkingProfile();
-      apply(next);
+      showStored(next);
+      // Typed while the read was on its way.
+      if (unsavedRef.current) return;
+      latest.current = draftFromProfile(next);
+      setDraft(latest.current);
     } catch (cause) {
       setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
     }
-  }, [apply]);
+  }, [showStored]);
 
   useEffect(() => {
     void load();
@@ -165,36 +182,118 @@ export default function NetworkingProfileScreen() {
       settled.current = true;
       return;
     }
-    // Coming back must not overwrite what is still unsaved.
-    if (!dirtyRef.current) void load();
+    // Coming back must not overwrite what is still unsaved, a half-typed link included.
+    if (unsavedRef.current || invalidSocialIds(latest.current?.socials ?? []).length > 0) return;
+    void load();
   }, [load]);
   useFocusEffect(reload);
 
-  function update(patch: Partial<NetworkingDraft>) {
-    idempotencyKey.current = null;
-    setDraft((current) => current && { ...current, ...patch });
+  /** Publishing as a mentor shares this profile too (H61), and the next save must not undo that. */
+  const helperChanged = useCallback(
+    (next: MyHelperProfile<DirectoryEntry>) => {
+      setHelperProfile(next);
+      if (!next.published || !profileRef.current || profileRef.current.directoryVisible) return;
+      fetchNetworkingProfile().then(
+        (current) => {
+          showStored(current);
+          patchDraft({ directoryVisible: current.directoryVisible });
+        },
+        () => undefined,
+      );
+    },
+    [patchDraft, showStored],
+  );
+
+  // A save sends the photo's and the CV's switches, which an upload in progress is about to change.
+  const uploading = cvBusy !== null || photoBusy;
+
+  function saveSoon() {
+    if (autosave.current) clearTimeout(autosave.current);
+    autosave.current = setTimeout(() => void saveNow.current(), AUTOSAVE_AFTER_MS);
   }
 
-  async function save(change: NetworkingDraft | null = draft) {
-    if (!change || saving) return;
-    setSaving(true);
+  function update(patch: Partial<NetworkingDraft>) {
+    patchDraft(patch);
+    markUnsaved(true);
+    if (patch.socials) setInvalidLinks([]);
+    saveSoon();
+  }
+
+  async function save() {
+    if (autosave.current) clearTimeout(autosave.current);
+    autosave.current = null;
+    if (!unsavedRef.current || uploading) return;
+    await sharingTask.current;
+    const change = latest.current;
+    if (!change || !unsavedRef.current) return;
+    markUnsaved(false);
+    setInvalidLinks(invalidSocialIds(change.socials));
     idempotencyKey.current ??= createIdempotencyKey();
+    const key = idempotencyKey.current;
     try {
-      const next = await saveNetworkingProfile(change, idempotencyKey.current);
-      idempotencyKey.current = null;
-      apply(next);
-      void haptic("success");
-      setSaved(true);
+      showStored(await saveNetworkingProfile(change, key));
     } catch (cause) {
+      markUnsaved(true);
       showFailure(cause, apiErrorText(cause, t, t("networkingSaveError")), () => {
-        void save(change);
+        void saveNow.current();
+      });
+    }
+  }
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void saveNow.current();
+    });
+    return () => {
+      subscription.remove();
+      void saveNow.current();
+    };
+  }, []);
+  useEffect(() => {
+    if (!uploading) void saveNow.current();
+  }, [uploading]);
+
+  /** The switch shows what the server holds: a failed change goes back to where it was. */
+  async function applySharing(directoryVisible: boolean) {
+    sharing.current = true;
+    patchDraft({ directoryVisible });
+    try {
+      if (!latest.current) return;
+      showStored(await saveNetworkingProfile(latest.current));
+      void haptic("success");
+    } catch (cause) {
+      patchDraft({ directoryVisible: !directoryVisible });
+      showFailure(cause, apiErrorText(cause, t, t("networkingSaveError")), () => {
+        share(directoryVisible);
       });
     } finally {
-      setSaving(false);
+      sharing.current = false;
     }
   }
 
-  /** The CV file saves on its own; only its sharing waits for Save. */
+  function share(directoryVisible: boolean) {
+    sharingTask.current = applySharing(directoryVisible);
+  }
+
+  /** Starting to share is consent, so it first says what it publishes. Stopping never asks. */
+  function changeSharing(directoryVisible: boolean) {
+    // Not disabled while one is on its way: dimming and back reads as a flicker.
+    if (sharing.current) return;
+    if (!directoryVisible) return share(false);
+    alert(t("networkingShare"), t("networkingAudience"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("networkingShareAction"), onPress: () => share(true) },
+    ]);
+  }
+
+  // Stable: the card restarts its slide when this changes, and the save renders the screen again.
+  const leave = useCallback(() => {
+    void saveNow.current();
+    router.back();
+  }, [router]);
+
+  /** The CV file saves on its own; only its sharing goes with the profile. */
   async function changeCv(action: "upload" | "remove") {
     if (cvBusy) return;
     setCvBusy(action);
@@ -207,11 +306,8 @@ export default function NetworkingProfileScreen() {
       } else {
         next = await deleteCv();
       }
-      setProfile(next);
-      // Only the CV's sharing follows the file; pending text edits stay.
-      const shareCv = next.cv ? next.shareCv : null;
-      setStored((current) => current && { ...current, shareCv });
-      setDraft((current) => current && { ...current, shareCv });
+      showStored(next);
+      patchDraft({ shareCv: next.cv ? next.shareCv : null });
       void haptic("success");
     } catch (cause) {
       showFailure(cause, apiErrorText(cause, t, t(cvErrorKey(cause, action))));
@@ -222,9 +318,7 @@ export default function NetworkingProfileScreen() {
 
   /** The upload already stored the switch; pending text edits stay. */
   function photoShown() {
-    idempotencyKey.current = null;
-    setStored((current) => current && { ...current, showPhoto: true });
-    setDraft((current) => current && { ...current, showPhoto: true });
+    patchDraft({ showPhoto: true });
   }
 
   function confirmRemoveCv() {
@@ -234,10 +328,8 @@ export default function NetworkingProfileScreen() {
     ]);
   }
 
-  const dirty = Boolean(draft && stored && !sameDraft(draft, stored));
-  const startsSharing = Boolean(draft?.directoryVisible && stored && !stored.directoryVisible);
-  dirtyRef.current = dirty;
-  useHelpDraftGuard(dirty, saving);
+  const held = uploading && unsaved;
+  useHelpDraftGuard(false, held);
   const fullName = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
 
   function openCv() {
@@ -386,7 +478,7 @@ export default function NetworkingProfileScreen() {
                       }
                     : undefined
                 }
-                disabled={saving}
+                invalid={invalidLinks}
                 onChange={(socials) => update({ socials })}
               />
             </View>
@@ -411,25 +503,10 @@ export default function NetworkingProfileScreen() {
     );
   }
 
-  /** Starting to share is consent, so that save first shows what it publishes. */
-  function confirm() {
-    if (!startsSharing) return void save();
-    alert(t("networkingShare"), t("networkingAudience"), [
-      { text: t("cancel"), style: "cancel" },
-      { text: t("networkingShareAction"), onPress: () => void save() },
-    ]);
-  }
-
-  function shareStatus(): MessageKey {
-    if (startsSharing) return "networkingShareOnConfirm";
-    if (draft?.directoryVisible) return "networkingShared";
-    return stored?.directoryVisible ? "networkingStopOnConfirm" : "networkingNotShared";
-  }
-
   const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
-      <RisingFormCard closed={saved} dirty={dirty} onClosed={() => router.back()}>
+      <RisingFormCard dirty={held} onClosed={leave}>
         <FormCard
           ambient={
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -437,17 +514,16 @@ export default function NetworkingProfileScreen() {
             </View>
           }
           headerBackdrop={<ActivityBackdrop dark type="workshop" vivid />}
-          closeDisabled={saving}
+          closeDisabled={held}
           contentKind="detail"
           contentRoom={SHARE_PANEL_ROOM}
-          onClose={() => router.back()}
-          onSave={confirm}
+          onClose={leave}
           overlay={
             <>
-              {profile && draft && stored && process.env.EXPO_OS !== "android" ? (
+              {profile && draft && process.env.EXPO_OS !== "android" ? (
                 <TopEdgeBlur dark edge="bottom" height={shareBand} />
               ) : null}
-              {profile && draft && stored ? (
+              {profile && draft ? (
                 <View
                   pointerEvents="box-none"
                   style={{
@@ -508,7 +584,7 @@ export default function NetworkingProfileScreen() {
                         accessibilityLiveRegion="polite"
                         style={{ ...type.footnote, color: colors.onBackdropSecondary }}
                       >
-                        {t(shareStatus())}
+                        {t(profile.directoryVisible ? "networkingShared" : "networkingNotShared")}
                       </Text>
                       <PressableFeedback
                         accessibilityRole="button"
@@ -533,8 +609,8 @@ export default function NetworkingProfileScreen() {
                     <AppSwitch
                       accessibilityLabel={t("networkingShare")}
                       value={Boolean(draft.directoryVisible)}
-                      disabled={saving}
-                      onValueChange={(directoryVisible) => update({ directoryVisible })}
+                      disabled={uploading}
+                      onValueChange={changeSharing}
                     />
                   </GlassView>
                 </View>
@@ -607,7 +683,7 @@ export default function NetworkingProfileScreen() {
               >
                 {/* The scanner's screen is an ordinary page, not this wash. */}
                 <InkContext.Provider value={PAGE_INK}>
-                  {previewing && profile && draft && stored ? (
+                  {previewing && profile && draft ? (
                     <View style={{ backgroundColor: colors.background, flex: 1 }}>
                       <PersonProfileScreen
                         preview={{
@@ -640,18 +716,15 @@ export default function NetworkingProfileScreen() {
               <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
             </>
           }
-          saveDisabled={saving || !dirty || cvBusy !== null || photoBusy}
-          saveLabel={t(startsSharing ? "networkingShareAction" : "save")}
-          saving={saving}
           scrollTestID="networking-profile-scroll"
           title={t("networkingTitle")}
         >
           <DriftingSymbol name="person.2" top={chromeTop} />
-          {profile && draft && stored ? (
+          {profile && draft ? (
             <>
               <View style={{ gap: 24 }}>{renderCard(profile, draft)}</View>
               {/* H61 */}
-              <HelperProfileSection onProfileChange={setHelperProfile} />
+              <HelperProfileSection onProfileChange={helperChanged} />
             </>
           ) : loadError ? null : (
             <RequestFeedback loading />

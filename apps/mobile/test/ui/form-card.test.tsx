@@ -90,9 +90,24 @@ describe("FormCard (H55, #935)", () => {
     expect(clean).toHaveBeenCalledTimes(1);
 
     const dirty = jest.fn();
-    screen.unmount();
+    await screen.unmount();
     await renderMobile(<Card dirty onClosed={dirty} />);
     await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
     expect(dirty).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no checkmark when the form saves itself, and the X only closes", async () => {
+    const closed = jest.fn();
+    await renderMobile(
+      <RisingFormCard onClosed={closed}>
+        <FormCard ambient={null} onClose={closed} title="Profile">
+          <View />
+        </FormCard>
+      </RisingFormCard>,
+    );
+    expect(screen.queryByRole("button", { name: "save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "cancel" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "close" }));
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });
