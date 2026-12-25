@@ -1,6 +1,6 @@
 import "./schedule-list-mocks";
 import { screen } from "@testing-library/react-native";
-import { Dimensions, StyleSheet } from "react-native";
+import { Dimensions, Settings, StyleSheet } from "react-native";
 
 jest.mock("@/components/glass-view", () => ({
   ...jest.requireActual("@/components/glass-view"),
@@ -93,5 +93,21 @@ describe("Schedule rows at each text size (H48, H55, #1914)", () => {
 
     expect(name.props.numberOfLines).toBe(2);
     expect(sharesItsLine(name)).toBe(true);
+  });
+
+  it.each([1, 1.353])("reserves room for 12:30 AM at %s text size (#2002)", async (fontScale) => {
+    const clock = jest
+      .spyOn(Settings, "get")
+      .mockImplementation((key: string) => key === "AppleICUForce12HourTime" || undefined);
+    setTextSize(fontScale);
+    await renderMobile(<ScheduleScreen />);
+    await screen.findByText(NAME);
+    const time = formatEventTime(STARTS_AT, "en", { hour: "2-digit", minute: "2-digit" });
+    const [label] = screen.getAllByText(time, { includeHiddenElements: true });
+    let column = label.parent;
+    while (column && StyleSheet.flatten(column.props.style)?.width === undefined)
+      column = column.parent;
+    expect(StyleSheet.flatten(column?.props.style).width).toBeGreaterThan(63.5 * fontScale);
+    clock.mockRestore();
   });
 });

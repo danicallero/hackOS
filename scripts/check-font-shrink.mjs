@@ -15,7 +15,6 @@ const allowed = {
   "components/router-tabs.tsx": CHROME,
   "components/liquid-dock-row.tsx": CHROME,
   "components/activity-actions.tsx": CHROME,
-  "components/reminders-view.tsx": "time column sized from the widest time by useTimeColumnWidth",
 };
 
 function* walk(dir) {

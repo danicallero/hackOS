@@ -1,7 +1,7 @@
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { useInk } from "@/components/form-ink";
 import { AppSwitch, EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -10,7 +10,6 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { WashPage } from "@/components/wash-page";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
-import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -19,6 +18,7 @@ import {
   type ScheduleItem,
   scheduleTypeLabel,
 } from "@/lib/schedule";
+import { timeColumnWidth } from "@/lib/time-column";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { matchesQuery, useHeaderSearch } from "@/lib/use-header-search";
 import { usePressOnce } from "@/lib/use-press-once";
@@ -28,22 +28,15 @@ import {
   useScheduleNotifications,
 } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { type } from "@/theme";
+import { isAccessibilityTextSize, type } from "@/theme";
 
-/** Wide enough for the longest time ("10:00 PM") so it never wraps. */
-function useTimeColumnWidth() {
-  const { language } = useLocale();
-  return useMemo(() => {
-    const sample = formatDeviceClock(new Date(2000, 0, 1, 22, 0), language, {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    return /[^\d\s:.,]/.test(sample) ? 76 : 50;
-  }, [language]);
-}
+const MIN_TIME_WIDTH = 50;
 
-function rowSeparatorInset(timeColumnWidth: number) {
-  return 16 + timeColumnWidth + 12;
+function useReminderRowLayout() {
+  const { fontScale } = useWindowDimensions();
+  const stacked = isAccessibilityTextSize(fontScale);
+  const timeWidth = timeColumnWidth(type.subhead.fontSize, fontScale, MIN_TIME_WIDTH);
+  return { stacked, timeWidth, separatorInset: stacked ? 16 : 16 + timeWidth + 12 };
 }
 
 /** H59: shares the Schedule tab's cache, so toggles propagate to both. */
@@ -89,7 +82,7 @@ export function ScheduleReminderSections({
 }) {
   const { t } = useLocale();
   const router = useRouter();
-  const timeColumnWidth = useTimeColumnWidth();
+  const { separatorInset } = useReminderRowLayout();
   const { items, kinds, notifications, loading, error, staleSince, reload } = reminders;
 
   const ready = notifications.ready && items.length > 0;
@@ -129,12 +122,11 @@ export function ScheduleReminderSections({
           <Section>
             {matches.map((item, index) => (
               <View key={item.id}>
-                {index > 0 ? <Separator inset={rowSeparatorInset(timeColumnWidth)} /> : null}
+                {index > 0 ? <Separator inset={separatorInset} /> : null}
                 <ReminderRow
                   item={item}
                   showDay
                   subscribed={notifications.isEntrySubscribed(item)}
-                  timeColumnWidth={timeColumnWidth}
                   busy={notifications.savingKey === itemCategory(item.id)}
                   onToggle={() => void notifications.toggleEntry(item)}
                 />
@@ -177,7 +169,7 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
   const { t, language } = useLocale();
   const { items, notifications, loading, error, staleSince, reload } = useScheduleReminders();
   const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
-  const timeColumnWidth = useTimeColumnWidth();
+  const { separatorInset } = useReminderRowLayout();
   const visible = items.filter(
     (item) => item.type === kind && matchesQuery(query, item.title, item.location),
   );
@@ -227,11 +219,10 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
           <Section key={day.key} title={day.title}>
             {day.items.map((item, index) => (
               <View key={item.id}>
-                {index > 0 ? <Separator inset={rowSeparatorInset(timeColumnWidth)} /> : null}
+                {index > 0 ? <Separator inset={separatorInset} /> : null}
                 <ReminderRow
                   item={item}
                   subscribed={notifications.isEntrySubscribed(item)}
-                  timeColumnWidth={timeColumnWidth}
                   busy={notifications.savingKey === itemCategory(item.id)}
                   onToggle={() => void notifications.toggleEntry(item)}
                 />
@@ -249,18 +240,17 @@ function ReminderRow({
   subscribed,
   busy,
   showDay = false,
-  timeColumnWidth,
   onToggle,
 }: {
   item: ScheduleItem;
   subscribed: boolean;
   busy: boolean;
   showDay?: boolean;
-  timeColumnWidth: number;
   onToggle: () => void;
 }) {
   const { t, language } = useLocale();
   const ink = useInk();
+  const { stacked, timeWidth } = useReminderRowLayout();
   const router = useRouter();
   const beginNavigation = usePressOnce();
   const startsAt = new Date(item.startsAt);
@@ -291,12 +281,15 @@ function ReminderRow({
             params: { id: String(item.id), title: item.title },
           });
         }}
-        style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 12 }}
+        style={{
+          alignItems: stacked ? "flex-start" : "center",
+          flex: 1,
+          flexDirection: stacked ? "column" : "row",
+          gap: stacked ? 2 : 12,
+        }}
       >
-        <View style={{ width: timeColumnWidth }}>
+        <View style={{ width: stacked ? undefined : timeWidth }}>
           <Text
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
             numberOfLines={1}
             style={{
               color: subscribed ? ink.label : ink.secondaryLabel,
@@ -320,13 +313,16 @@ function ReminderRow({
             </Text>
           ) : null}
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={2} style={{ color: ink.label, fontSize: type.callout.fontSize }}>
+        <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
+          <Text
+            numberOfLines={stacked ? undefined : 2}
+            style={{ color: ink.label, fontSize: type.callout.fontSize }}
+          >
             {item.title}
           </Text>
           {meta ? (
             <Text
-              numberOfLines={1}
+              numberOfLines={stacked ? undefined : 1}
               style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
             >
               {meta}
