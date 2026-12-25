@@ -34,6 +34,7 @@ export const ART_GROUPS: readonly ArtGroup[] = [
   { id: "lost", title: "dsArtLostTitle", use: "dsArtLost", kinds: ["lost"] },
   { id: "no-permission", title: "dsArtStopTitle", use: "dsArtStop", kinds: ["locked"] },
   { id: "not-loaded", title: "dsArtWarningTitle", use: "dsArtWarning", kinds: ["unplugged"] },
+  { id: "whole-app", title: "dsArtWholeTitle", use: "dsArtWhole", kinds: ["key"] },
   { id: "no-results", title: "dsArtSearchTitle", use: "dsArtSearch", kinds: ["search"] },
   {
     id: "nothing-yet",

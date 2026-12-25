@@ -13,10 +13,12 @@ describe("MaintenanceScreen (#539)", () => {
     await renderMobile(<MaintenanceScreen phase="restoring" />);
     expect(screen.getByText("maintenanceTitle")).toBeTruthy();
     expect(screen.getByText("maintenanceBody")).toBeTruthy();
+    expect(screen.getByTestId("empty-art-build", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("asks for an administrator after a failed restore", async () => {
     await renderMobile(<MaintenanceScreen phase="failed" />);
     expect(screen.getByText("maintenanceFailedBody")).toBeTruthy();
+    expect(screen.getByTestId("empty-art-build", { includeHiddenElements: true })).toBeTruthy();
   });
 });
