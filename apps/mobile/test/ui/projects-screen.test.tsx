@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { ActionSheetIOS, Alert, Dimensions, View } from "react-native";
+import { ActionSheetIOS, Alert, Dimensions, Platform, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
 const mockPush = jest.fn();
@@ -346,6 +346,28 @@ it("creates a project from the creator: Create stays disabled until the name is 
     expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Rover" }) }),
   );
   expect(onCreated).toHaveBeenCalledWith(12);
+});
+
+it.each([
+  ["ios", mockReplace, mockPush],
+  ["android", mockPush, mockReplace],
+] as const)("opens the new project and keeps the tabs under it: %s (H19, #1948)", async (os, used, unused) => {
+  const platform = jest.replaceProperty(Platform, "OS", os);
+  mockPush.mockReset();
+  mockApi.mockImplementation((path: string, init?: { method?: string }) => {
+    if (path === "/api/me/projects")
+      return Promise.resolve(
+        init?.method === "POST" ? { id: 12 } : { projects: [], canCreate: true },
+      );
+    return Promise.resolve({});
+  });
+  await renderMobile(<MyProjectsScreen />);
+  await fireEvent.press((await screen.findAllByText("createProject"))[0]);
+  await fireEvent.changeText(screen.getByLabelText("projectName"), "Rover");
+  await fireEvent.press(screen.getByLabelText("save"));
+  expect(used).toHaveBeenCalledWith("/projects/12");
+  expect(unused).not.toHaveBeenCalled();
+  platform.restore();
 });
 
 it("keeps the creator open and shows the reason when creation fails (H19)", async () => {
