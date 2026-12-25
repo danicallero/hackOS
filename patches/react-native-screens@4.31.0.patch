@@ -522,22 +522,84 @@ index ea332b0..e8cb500 100644
  
      _lastScheduledFrame = frame;
    }
+diff --git a/ios/RNSSearchBar.h b/ios/RNSSearchBar.h
+index 32efddb..b014b60 100644
+--- a/ios/RNSSearchBar.h
++++ b/ios/RNSSearchBar.h
+@@ -14,9 +14,9 @@
+ 
+ @interface RNSSearchBar :
+ #if defined(__cplusplus)
+-    RCTViewComponentView <UISearchBarDelegate, RCTRNSSearchBarViewProtocol>
++    RCTViewComponentView <UISearchBarDelegate, UISearchControllerDelegate, RCTRNSSearchBarViewProtocol>
+ #else
+-    UIView <UISearchBarDelegate>
++    UIView <UISearchBarDelegate, UISearchControllerDelegate>
+ #endif
+ 
+ @property (nonatomic) BOOL hideWhenScrolling;
 diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
-index 2345734..6c255b0 100644
+index 2345734..f6a3476 100644
 --- a/ios/RNSSearchBar.mm
 +++ b/ios/RNSSearchBar.mm
-@@ -265,6 +265,11 @@ namespace react = facebook::react;
+@@ -16,6 +16,7 @@ namespace react = facebook::react;
  
- - (void)searchBarTextDidEndEditing:(UISearchBar *)searchBar
- {
-+  // H55: the iOS 26 close button dismisses the controller and empties the field without
-+  // `searchBarCancelButtonClicked:` or `textDidChange:`, which left lists filtered.
-+  if (searchBar.text.length == 0) {
-+    [self emitOnChangeTextEventWithText:@""];
-+  }
-   [self emitOnBlurEvent];
+ @implementation RNSSearchBar {
+   UISearchController *_controller;
++  BOOL _focusWhenPresented;
+   UIColor *_textColor;
+ 
+   // We use those booleans to log a warning if user attempts to restore
+@@ -46,6 +47,7 @@ namespace react = facebook::react;
+ #endif
+ 
+   _controller.searchBar.delegate = self;
++  _controller.delegate = self;
+ 
+   _isObscureBackgroundSet = NO;
+   _isHideNavigationBarSet = NO;
+@@ -269,6 +271,24 @@ namespace react = facebook::react;
    [self hideCancelButton];
  }
+ 
++- (void)didPresentSearchController:(UISearchController *)searchController
++{
++  if (_focusWhenPresented) {
++    _focusWhenPresented = NO;
++    [searchController.searchBar becomeFirstResponder];
++  }
++}
++
++// H55, #1908: the iOS 26 close button dismisses the controller and empties the field without
++// `searchBarCancelButtonClicked:` or `textDidChange:`, and without the end of editing when the
++// keyboard was already gone, which left lists filtered.
++- (void)didDismissSearchController:(UISearchController *)searchController
++{
++  if (searchController.searchBar.text.length == 0) {
++    [self emitOnChangeTextEventWithText:@""];
++  }
++}
++
+ - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
+ {
+   [self emitOnChangeTextEventWithText:_controller.searchBar.text];
+@@ -298,7 +318,16 @@ namespace react = facebook::react;
+ 
+ - (void)focus
+ {
++#if !TARGET_OS_TV
++  // hackOS #1908: a search collapsed into its button refuses to become first responder. Its
++  // controller opens it, and takes the keyboard once it is presented.
++  if (![_controller.searchBar becomeFirstResponder]) {
++    _focusWhenPresented = YES;
++    _controller.active = YES;
++  }
++#else
+   [_controller.searchBar becomeFirstResponder];
++#endif
+ }
+ 
+ - (void)clearText
 diff --git a/ios/safe-area/RNSSafeAreaViewComponentView.mm b/ios/safe-area/RNSSafeAreaViewComponentView.mm
 index 2431d28..74d861c 100644
 --- a/ios/safe-area/RNSSafeAreaViewComponentView.mm

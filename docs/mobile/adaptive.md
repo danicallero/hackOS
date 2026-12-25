@@ -176,8 +176,19 @@ finder pane beside the scanner keeps it.
 
  The iOS 26 close button dismisses the search controller and
 empties the field without a cancel or text-change event, so lists stayed filtered.
-`patches/react-native-screens@4.31.0.patch` reports the empty text when editing ends;
-keep it when upgrading until upstream does.
+`patches/react-native-screens@4.31.0.patch` reports the empty text when the controller is
+dismissed, also when the keyboard was already gone (#1908); keep it when upgrading until
+upstream does.
+
+### A search that changes header
+
+Schedule's search is in the route header on a narrow window and in the list pane's own on a wide one,
+so unfolding the Duo mid-search replaces the field, and a new one starts empty over a list that is
+still filtered (#1908). `headerSearchOptions` takes `getInitialText` for a screen that does this:
+`patches/expo-router@57.0.21.patch` opens the new field with that text, once its stack is on screen.
+A search collapsed into its button refuses the keyboard, so `focus` in the `react-native-screens`
+patch opens it through its controller.
+Screens that keep one header, such as Gallery, do not need it.
 
 ### System behavior kept
 

@@ -248,6 +248,9 @@ export default function ScheduleScreen() {
   const { kinds: selectedKinds, scannableOnly } = listPrefs;
   const canScan = canScanActivities(me?.capabilities ?? []);
   const [searchQuery, setSearchQuery] = useState("");
+  const latestSearchQuery = useRef(searchQuery);
+  latestSearchQuery.current = searchQuery;
+  const getSearchQuery = useCallback(() => latestSearchQuery.current, []);
   const [legacySearchOpen, setLegacySearchOpen] = useState(false);
   const unreadCount = useUnreadNotificationCount();
   const bellIcon = unreadCount > 0 ? "bell.badge" : "bell";
@@ -308,9 +311,9 @@ export default function ScheduleScreen() {
       // H47: activating integrated UIKit search crashes the iPad app on macOS.
       headerSearchBarOptions: inlineMacSearch
         ? undefined
-        : headerSearchOptions(t("scheduleSearchPlaceholder"), setSearchQuery),
+        : headerSearchOptions(t("scheduleSearchPlaceholder"), setSearchQuery, getSearchQuery),
     });
-  }, [navigation, t, glassAvailable, twoPane, inlineMacSearch, nativePane]);
+  }, [navigation, t, glassAvailable, twoPane, inlineMacSearch, nativePane, getSearchQuery]);
 
   useFocusEffect(
     useCallback(() => {
@@ -627,9 +630,13 @@ export default function ScheduleScreen() {
             })),
           }),
         ]),
-      headerSearchBarOptions: headerSearchOptions(t("scheduleSearchPlaceholder"), setSearchQuery),
+      headerSearchBarOptions: headerSearchOptions(
+        t("scheduleSearchPlaceholder"),
+        setSearchQuery,
+        getSearchQuery,
+      ),
     }),
-    [scheduleFilter, t],
+    [scheduleFilter, t, getSearchQuery],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: Android's colours resolve when read, so what holds one is rebuilt with the scheme.
   const paneBarItems = useMemo<PaneBarItem[]>(

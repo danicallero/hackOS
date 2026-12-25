@@ -153,6 +153,28 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     expect(options.unstable_headerRightItems().map((item) => item.type)).toEqual(["menu"]);
   });
 
+  it("hands the open search to the other header when the window changes (#1908)", async () => {
+    type Search = {
+      onChangeText: (event: { nativeEvent: { text: string } }) => void;
+      getInitialText: () => string;
+    };
+    setWindow(390, 844);
+    await renderMobile(<ScheduleScreen />);
+    const route = mockSetOptions.mock.lastCall?.[0].headerSearchBarOptions as Search;
+    expect(route.getInitialText()).toBe("");
+    await act(async () => route.onChangeText({ nativeEvent: { text: "comida" } }));
+
+    await act(async () => setWindow(1180, 820));
+    const pane = mockPanes.findLast((entry) => "headerSearchBarOptions" in entry.rootOptions)
+      ?.rootOptions.headerSearchBarOptions as Search;
+    expect(pane.getInitialText()).toBe("comida");
+    await act(async () => pane.onChangeText({ nativeEvent: { text: "sábado" } }));
+
+    await act(async () => setWindow(390, 844));
+    const back = mockSetOptions.mock.lastCall?.[0].headerSearchBarOptions as Search;
+    expect(back.getInitialText()).toBe("sábado");
+  });
+
   it("keeps the alerts and add items in the detail pane bar", async () => {
     await renderMobile(<ScheduleScreen />);
 
