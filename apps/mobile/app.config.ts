@@ -84,6 +84,7 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
       "./plugins/withAndroidGradleMemory.js",
       "./plugins/withAndroidResConfigs.js",
       "./plugins/withAndroidAppleTheme.js",
+      "./plugins/withAndroidTextWidth.js",
       "./plugins/withAndroidNfcTagClaim.js",
       "./plugins/withWidgetBundleVersion.js",
       "./plugins/withIosSocialGlyphs.js",
