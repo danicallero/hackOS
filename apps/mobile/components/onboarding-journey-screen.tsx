@@ -28,7 +28,7 @@ import { categoryTitle } from "@/components/notification-settings-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
-import { SideBleed } from "@/components/side-bleed";
+import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -459,6 +459,7 @@ function Lead({ text }: { text: MessageKey }) {
 function StepPage({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   const page = useContext(PageContext);
   const readable = useParticipantLayout("form", true);
+  const bleed = useScrollBleed();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const onLayout = useEndAboveKeyboard(scroll);
@@ -469,6 +470,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
       {/* Absolute children ignore the keyboard padding, so the dock hangs from a view that shrinks. */}
       <View style={{ flex: 1 }}>
         <ScrollView
+          testID="onboarding-step"
           ref={scroll}
           onLayout={onLayout}
           scrollEnabled={!page.dragging}
@@ -476,9 +478,10 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
           contentInsetAdjustmentBehavior="never"
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
+          style={bleed.scroll}
           contentContainerStyle={{
             gap: space.xxl,
-            ...readable.content,
+            ...bleed.column(readable.content),
             paddingBottom: dockClearance(dockHeight),
             paddingTop: insets.top + space.lg,
           }}
@@ -490,6 +493,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
             style={{ gap: space.xxl }}
           >
             <Text
+              testID="onboarding-title"
               accessibilityRole="header"
               selectable
               dynamicTypeRamp="largeTitle"

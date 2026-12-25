@@ -25,10 +25,11 @@ export function useTwoPane({ nativeBars = true }: { nativeBars?: boolean } = {})
   const { width, height } = useWindowDimensions();
   const crease = useBookCrease();
   const layout = listDetailLayout(width, height, Platform.OS, crease);
+  const native = layout.enabled && NATIVE_PANE_STACK && nativeBars;
   return {
     enabled: layout.enabled,
-    native: layout.enabled && NATIVE_PANE_STACK && nativeBars,
-    listWidth: resolveListPaneWidth(width, layout, crease),
+    native,
+    listWidth: resolveListPaneWidth(width, layout, crease, native),
     gutter: layout.gutter,
   };
 }

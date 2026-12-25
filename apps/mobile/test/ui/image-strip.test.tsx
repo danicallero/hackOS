@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react-native";
 import { StyleSheet, View } from "react-native";
 import { ImageStrip } from "@/components/image-strip";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 let mockWidth = 390;
@@ -30,8 +31,22 @@ it.each([
   await renderMobile(<Page />);
   const column = StyleSheet.flatten(screen.getByTestId("column").props.style);
   const strip = screen.getByTestId("strip").props;
-  const bleed = -StyleSheet.flatten(strip.style).marginHorizontal;
+  const bleed = -StyleSheet.flatten(strip.style).marginLeft;
   const rows = (width - Math.min(width, column.maxWidth)) / 2 + column.paddingHorizontal;
   expect(bleed).toBe(rows);
-  expect(StyleSheet.flatten(strip.contentContainerStyle).paddingHorizontal).toBe(bleed);
+  expect(-StyleSheet.flatten(strip.style).marginRight).toBe(rows);
+  expect(StyleSheet.flatten(strip.contentContainerStyle)).toMatchObject({
+    paddingLeft: rows,
+    paddingRight: rows,
+  });
+});
+
+it.each([
+  ["folded", 466],
+  ["unfolded", 951],
+])("runs under the Duo's side column: %s (H16, H55, #1916)", async (_, width) => {
+  mockWidth = width;
+  const page = { left: 0, right: 84 };
+  await renderMobile(<Page />, { insets: page });
+  expect(paintedSpan("strip", width, page)).toEqual({ left: 0, right: width });
 });

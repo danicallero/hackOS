@@ -6,8 +6,17 @@
  * only refines the list width it returns.
  */
 
+import { PANE_BAR_INSET } from "@/theme/screen-title";
+
 /** A list pane is a share of the window, kept between a floor that fits a card and a ceiling. */
 export const LIST_PANE = { min: 340, share: 0.38, max: 460 } as const;
+
+/**
+ * #1922: UIKit never makes an open search field narrower than 280 pt, and beside it stand the close
+ * button (48), the gap between them (12) and the bar's margins (16 each). In a narrower bar the
+ * field runs off the leading edge.
+ */
+export const NATIVE_SEARCH_PANE_MIN = 280 + 12 + 48 + 16 * 2 + PANE_BAR_INSET * 2;
 
 /** The narrowest a detail pane beside the list may become before the list gives way. */
 export const DETAIL_PANE_MIN_WIDTH = 320;
@@ -19,8 +28,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-export function listPaneWidth(windowWidth: number, creaseGutter = 0): number {
-  const wanted = clamp(Math.round(windowWidth * LIST_PANE.share), LIST_PANE.min, LIST_PANE.max);
+export function listPaneWidth(
+  windowWidth: number,
+  creaseGutter = 0,
+  min: number = LIST_PANE.min,
+): number {
+  const wanted = clamp(Math.round(windowWidth * LIST_PANE.share), min, LIST_PANE.max);
   const room = windowWidth - creaseGutter - DETAIL_PANE_MIN_WIDTH;
   return Math.round(Math.max(LIST_PANE_FLOOR, Math.min(wanted, room)));
 }
@@ -33,11 +46,13 @@ export function resolveListPaneWidth(
   windowWidth: number,
   layout: { listWidth: number; gutter: number },
   crease: { x: number } | null,
+  /** The pane has a native bar of its own, with a search in it. */
+  nativeBar = false,
 ): number {
   if (crease !== null && layout.gutter > 0 && layout.listWidth === Math.round(crease.x)) {
     return layout.listWidth;
   }
-  return listPaneWidth(windowWidth);
+  return listPaneWidth(windowWidth, 0, nativeBar ? NATIVE_SEARCH_PANE_MIN : LIST_PANE.min);
 }
 
 export function columnCount(

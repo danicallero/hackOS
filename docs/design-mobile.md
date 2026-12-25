@@ -342,6 +342,11 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme
   (`plugins/withAndroidAppleTheme.js`, needs a native rebuild).
+- **Android draws a text at the width it was measured** (H55, #1948). From
+  Android 15 the system breaks lines by the ink of the letters and React Native
+  measures by their advance, so a short text could lose its last word.
+  `plugins/withAndroidTextWidth.js` makes both use the advance. Never give a
+  text extra room to work around a missing word.
 - Mobile authentication (H4) shares the activity editor's language: the dark
   wash (white content in both appearances: a few shades lighter and bluer in
   light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large
