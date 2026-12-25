@@ -29,6 +29,7 @@ import {
 } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { isAccessibilityTextSize, type } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 
 const MIN_TIME_WIDTH = 50;
 
@@ -313,7 +314,7 @@ function ReminderRow({
             </Text>
           ) : null}
         </View>
-        <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
+        <View style={{ ...rowShare(!stacked), gap: 2 }}>
           <Text
             numberOfLines={stacked ? undefined : 2}
             style={{ color: ink.label, fontSize: type.callout.fontSize }}
