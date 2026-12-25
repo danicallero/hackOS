@@ -105,6 +105,7 @@ import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { badgeFitsBesideTitle } from "@/theme/pane-width";
+import { rowShare } from "@/theme/row-share";
 import {
   SCREEN_TITLE,
   SCREEN_TITLE_CENTER,
@@ -617,7 +618,7 @@ export default function ScheduleScreen() {
             accessibilityLabel: scheduleFilter.accessibilityLabel,
             active: scheduleFilter.active,
             onSelect: scheduleFilter.onSelect,
-            rows: scheduleFilter.items.map((row) => ({
+            items: scheduleFilter.items.map((row) => ({
               id: row.id,
               label: row.label,
               selected: row.selected,
@@ -1353,7 +1354,7 @@ function ScheduleRow({
           {actions}
         </View>
       ) : null}
-      <View style={{ flex: accessibilityText ? undefined : 1, flexShrink: 1, gap: space.xxs }}>
+      <View style={{ ...rowShare(!accessibilityText), flexShrink: 1, gap: space.xxs }}>
         {accessibilityText ? (
           <View style={{ columnGap: space.xs, flexDirection: "row", flexWrap: "wrap" }}>
             <Text
@@ -1388,7 +1389,7 @@ function ScheduleRow({
               type.headline,
               {
                 color: past ? colors.secondaryLabel : colors.label,
-                flex: badgeInline ? 1 : undefined,
+                ...rowShare(badgeInline),
                 flexShrink: 1,
               },
             ]}

@@ -67,12 +67,13 @@ jest.mock("@/components/help-desk/primitives", () => ({
     children,
     action,
     menu,
-    filterMenu,
+    filter,
   }: {
-    filterMenu?: {
+    filter?: {
       active: boolean;
       disabled?: boolean;
-      items: { id: string; selected?: boolean; onPress: () => void }[];
+      items: { id: string; selected?: boolean }[];
+      onSelect: (id: string) => void;
     };
     children: React.ReactNode;
     action?: { label: string; onPress: () => void; disabled?: boolean };
@@ -89,11 +90,15 @@ jest.mock("@/components/help-desk/primitives", () => ({
           <MockText>{item.title}</MockText>
         </MockPressable>
       ))}
-      {filterMenu ? (
+      {filter ? (
         <MockView accessibilityLabel="filter">
-          <MockText>{`filter:${"disabled" in filterMenu ? "disabled" : "enabled"}:${filterMenu.active}`}</MockText>
-          {filterMenu.items.map((item) => (
-            <MockPressable key={item.id} accessibilityLabel={item.id} onPress={item.onPress}>
+          <MockText>{`filter:${"disabled" in filter ? "disabled" : "enabled"}:${filter.active}`}</MockText>
+          {filter.items.map((item) => (
+            <MockPressable
+              key={item.id}
+              accessibilityLabel={item.id}
+              onPress={() => filter.onSelect(item.id)}
+            >
               <MockText>{item.selected ? `selected:${item.id}` : item.id}</MockText>
             </MockPressable>
           ))}

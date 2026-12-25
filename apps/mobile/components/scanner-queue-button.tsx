@@ -1,8 +1,7 @@
 import { useRouter } from "expo-router";
-import { Stack } from "expo-router/stack";
-import type { ReactElement } from "react";
 import { Text, View } from "react-native";
 import { GlassView } from "@/components/glass-view";
+import { HeaderActions, type HeaderFilter } from "@/components/header-actions";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -18,12 +17,13 @@ export function ScannerQueueButton({
   queue,
   localError,
   nativeToolbar = false,
-  toolbarAccessory,
+  filter,
 }: {
   queue: PendingScan[];
   localError: Error | null;
   nativeToolbar?: boolean;
-  toolbarAccessory?: ReactElement;
+  /** Shares the native bar with the button. */
+  filter?: HeaderFilter["filter"];
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -34,17 +34,13 @@ export function ScannerQueueButton({
 
   if (nativeToolbar) {
     return (
-      <Stack.Toolbar placement="right">
-        {toolbarAccessory ? (
-          <Stack.Toolbar.View hidesSharedBackground>{toolbarAccessory}</Stack.Toolbar.View>
-        ) : null}
-        {toolbarAccessory ? <Stack.Toolbar.Spacer width={8} /> : null}
-        <Stack.Toolbar.Button accessibilityLabel={label} icon={QUEUE_STATUS_SYMBOL} onPress={open}>
-          {badge ? (
-            <Stack.Toolbar.Badge style={badge.style}>{badge.value}</Stack.Toolbar.Badge>
-          ) : null}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+      <HeaderActions
+        right={[
+          filter && { filter },
+          filter && "gap",
+          { icon: QUEUE_STATUS_SYMBOL, label, badge: badge ?? undefined, onPress: open },
+        ]}
+      />
     );
   }
   return (

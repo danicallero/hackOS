@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FilterMenu } from "@/components/filter-menu";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -88,37 +87,35 @@ export function HelpersScreen() {
   const inside = active ? undefined : result.data?.inside;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  const filter = (
-    <FilterMenu
-      accessibilityLabel={t("scheduleFilter")}
-      active={active}
-      items={[
-        ...roleOptions.map((role) => ({
-          id: `role:${role}`,
-          label: role,
-          selected: roles.includes(role),
-          section: t("helpFilterRole"),
-        })),
-        ...topicOptions.map((topic) => ({
-          id: `topic:${topic.id}`,
-          label: topic.name,
-          selected: topicIds.includes(topic.id),
-          section: t("helpFilterCategory"),
-        })),
-        ...(active ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false }] : []),
-      ]}
-      onSelect={(id) => {
-        if (id === "clear") {
-          setRoles([]);
-          setTopicIds([]);
-        } else if (id.startsWith("role:")) {
-          setRoles((list) => toggle(list, id.slice(5)));
-        } else if (id.startsWith("topic:")) {
-          setTopicIds((list) => toggle(list, Number(id.slice(6))));
-        }
-      }}
-    />
-  );
+  const filter = {
+    accessibilityLabel: t("scheduleFilter"),
+    active,
+    items: [
+      ...roleOptions.map((role) => ({
+        id: `role:${role}`,
+        label: role,
+        selected: roles.includes(role),
+        section: t("helpFilterRole"),
+      })),
+      ...topicOptions.map((topic) => ({
+        id: `topic:${topic.id}`,
+        label: topic.name,
+        selected: topicIds.includes(topic.id),
+        section: t("helpFilterCategory"),
+      })),
+      ...(active ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false }] : []),
+    ],
+    onSelect: (id: string) => {
+      if (id === "clear") {
+        setRoles([]);
+        setTopicIds([]);
+      } else if (id.startsWith("role:")) {
+        setRoles((list) => toggle(list, id.slice(5)));
+      } else if (id.startsWith("topic:")) {
+        setTopicIds((list) => toggle(list, Number(id.slice(6))));
+      }
+    },
+  };
   return (
     <HelpPage
       title={t("helpHelpers")}

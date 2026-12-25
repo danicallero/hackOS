@@ -21,6 +21,7 @@ import type { ProjectFile, QueuePlace, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 
 /** Heights grow with Dynamic Type. */
 export function NavRow({
@@ -89,7 +90,7 @@ export function NavRow({
             style={[
               type.body,
               { color: destructive ? ink.destructive : ink.label },
-              stacked ? null : value ? { flexShrink: 0 } : { flex: 1 },
+              value && !stacked ? { flexShrink: 0 } : rowShare(!stacked),
             ]}
           >
             {title}
@@ -100,7 +101,7 @@ export function NavRow({
               style={[
                 type.subhead,
                 { color: ink.secondaryLabel },
-                stacked ? null : { flex: 1, textAlign: "right" },
+                stacked ? null : { ...rowShare(true), textAlign: "right" },
               ]}
             >
               {value}

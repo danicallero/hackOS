@@ -9,6 +9,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
 import { colors, isAccessibilityTextSize, MIN_TARGET, radius, space, type } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 const GLYPH = 40;
@@ -288,7 +289,7 @@ function AnswerPills({
             disabled={disabled}
             focusRadius={radius.full}
             onPress={() => onChange(index)}
-            style={{ flex: stacked ? undefined : 1, paddingVertical: PILL_REACH }}
+            style={{ ...rowShare(!stacked), paddingVertical: PILL_REACH }}
           >
             <View
               style={{

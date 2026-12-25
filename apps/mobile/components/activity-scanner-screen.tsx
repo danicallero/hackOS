@@ -493,11 +493,9 @@ export function ActivityScannerScreen() {
         // Same title treatment as the Scan tab. Back shares this group: a second
         // left toolbar would replace it.
         <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            accessibilityLabel={t("back")}
-            icon="chevron.left"
-            onPress={goBack}
-          />
+          <Stack.Toolbar.Button accessibilityLabel={t("back")} icon="chevron.left" onPress={goBack}>
+            <Stack.Toolbar.Label>{t("back")}</Stack.Toolbar.Label>
+          </Stack.Toolbar.Button>
           <Stack.Toolbar.View hidesSharedBackground>
             <Text
               accessibilityRole="header"

@@ -1,24 +1,18 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock("expo-router/stack", () => {
-  const { Pressable, Text, View } = require("react-native");
-  return {
-    Stack: {
-      Toolbar: Object.assign(View, {
-        Badge: Text,
-        Button: Pressable,
-        Spacer: () => null,
-        View,
-      }),
-    },
-  };
-});
+jest.mock("expo-router", () => ({
+  useNavigation: () => ({ setOptions: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "black" }) }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/components/glass-view", () => ({ GlassView: require("react-native").View }));
+jest.mock("@/components/glass-view", () => ({
+  GlassView: require("react-native").View,
+  isRealLiquidGlassAvailable: () => true,
+}));
 
 import { ScannerQueueButton } from "@/components/scanner-queue-button";
 import type { PendingScan } from "@/lib/scanner-types";
@@ -86,4 +80,24 @@ describe.each([
     expect(screen.getByLabelText("scannerStateAttention")).toBeTruthy();
     expect(screen.getByText("!")).toBeTruthy();
   });
+});
+
+it("shares the native bar with a filter iOS can fold (#1997)", async () => {
+  const onSelect = jest.fn();
+  await renderMobile(
+    <ScannerQueueButton
+      filter={{
+        accessibilityLabel: "Filter",
+        active: false,
+        items: [{ id: "role:Staff", label: "Staff", selected: false }],
+        onSelect,
+      }}
+      localError={null}
+      nativeToolbar
+      queue={[]}
+    />,
+  );
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Staff" }));
+  expect(onSelect).toHaveBeenCalledWith("role:Staff");
+  expect(screen.getByRole("button", { name: "scannerStateReady" })).toBeTruthy();
 });

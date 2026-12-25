@@ -216,26 +216,13 @@ export function PeopleDirectoryScreen({
     ],
     [eventAccessOnly, groupByRole, roleFilters, selectedRoles, sort, t],
   );
-  const filterMenu = useMemo(
-    () => (
-      <FilterMenu
-        accessibilityLabel={t("scannerFilterGroups")}
-        active={selectedRoles.length > 0 || eventAccessOnly || sort !== "name:asc" || groupByRole}
-        items={filterItems}
-        onSelect={selectFilter}
-      />
-    ),
-    [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
-  );
-
-  const filterBarItem = useMemo(
-    () =>
-      filterMenuBarItem({
-        accessibilityLabel: t("scannerFilterGroups"),
-        active: selectedRoles.length > 0 || eventAccessOnly || sort !== "name:asc" || groupByRole,
-        onSelect: selectFilter,
-        rows: filterItems,
-      }),
+  const filter = useMemo(
+    () => ({
+      accessibilityLabel: t("scannerFilterGroups"),
+      active: selectedRoles.length > 0 || eventAccessOnly || sort !== "name:asc" || groupByRole,
+      items: filterItems,
+      onSelect: selectFilter,
+    }),
     [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
@@ -287,13 +274,13 @@ export function PeopleDirectoryScreen({
       headerBackTitle: backLabel,
       headerLargeTitle: true,
       // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
-      unstable_headerRightItems: () => withBarGaps([filterBarItem]),
+      unstable_headerRightItems: () => withBarGaps([filterMenuBarItem(filter)]),
       headerSearchBarOptions: headerSearchOptions(t("scannerPeopleSearchPlaceholder"), setQuery),
       headerShadowVisible: false,
       headerTransparent: true,
       title: t("scannerPeople"),
     });
-  }, [backLabel, filterBarItem, nativeHeader, navigation, t]);
+  }, [backLabel, filter, nativeHeader, navigation, t]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -404,7 +391,7 @@ export function PeopleDirectoryScreen({
 
   const header = panelHeader ? (
     <LegacyScreenHeader
-      actions={filterMenu}
+      actions={<FilterMenu {...filter} />}
       cancelLabel={t("cancel")}
       leading={<LegacyBackButton onPress={() => onClose?.()} />}
       onCloseSearch={() => {
@@ -426,7 +413,7 @@ export function PeopleDirectoryScreen({
     <ListScreenHeader
       title={t("scannerPeople")}
       subtitle={groupSubtitle}
-      actions={[{ id: "filter", control: filterMenu }]}
+      actions={[{ filter }]}
       back={
         pathname.includes("/others/")
           ? "/(tabs)/others/account"
