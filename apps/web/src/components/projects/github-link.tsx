@@ -8,6 +8,7 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -61,7 +62,7 @@ export function GithubLink({
     try {
       await action();
       if (success) toast.success(success, { compactTitle: "GitHub" });
-      status.reload();
+      void status.reload();
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotLoadProject")));
     } finally {
@@ -99,6 +100,7 @@ export function GithubLink({
               aria-hidden="true"
               className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
             />
+            <NewTabNote />
           </a>
           {!locked && (
             <Button
@@ -108,7 +110,7 @@ export function GithubLink({
                 run(async () => {
                   await api.delete(base);
                   // The App stays installed: re-read what it can access instead of reusing a stale list.
-                  repos.reload();
+                  void repos.reload();
                 }, t("githubRepoUnlinked"))
               }
             >

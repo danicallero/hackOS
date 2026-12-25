@@ -1,11 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
 import type { TextStyle } from "react-native";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { EventStatistics } from "@/components/event-statistics";
 import { BACKDROP_INK } from "@/components/form-ink";
-import { InfoRow, Section, Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -21,14 +20,13 @@ import { colors } from "@/theme/colors";
 /** H22-H27 */
 export default function StatisticsScreen() {
   const router = useRouter();
-  const { t } = useLocale();
+  const { language, t } = useLocale();
   const { me, loading, error, refetch } = useMeContext();
   const [myStats, setMyStats] = useState<MyScanStats | null>(null);
   const [statsError, setStatsError] = useState<Error | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [eventStats, setEventStats] = useState<EventStats | null>(null);
   const [eventError, setEventError] = useState<Error | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const canViewStats = canViewStaffStatistics(me?.capabilities ?? []);
   const canViewEvent = canViewEventStatistics(me?.capabilities ?? []);
@@ -76,11 +74,10 @@ export default function StatisticsScreen() {
   useRetryOnReconnect(statsError !== null, loadStats);
   useRetryOnReconnect(eventError !== null, loadEventStats);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await Promise.all([refetch(), loadStats(), loadEventStats()]);
-    setRefreshing(false);
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([refetch(), loadStats(), loadEventStats()]),
+    colors.onBackdropSecondary,
+  );
 
   const page = (children: ReactNode) => (
     <WashPage
@@ -88,15 +85,7 @@ export default function StatisticsScreen() {
       symbol="chart.bar.xaxis"
       title={t("accountStatistics")}
       lead={t("statisticsOverviewDescription")}
-      refreshControl={
-        me && canViewStats ? (
-          <AppRefreshControl
-            refreshing={refreshing}
-            tintColor={String(colors.onBackdropSecondary)}
-            onRefresh={() => void onRefresh()}
-          />
-        ) : undefined
-      }
+      refreshControl={me && canViewStats ? refreshControl : undefined}
     >
       {children}
     </WashPage>
@@ -104,12 +93,7 @@ export default function StatisticsScreen() {
   if (loading && !me) return page(<RequestFeedback loading />);
   if (!me) return page(<RequestFeedback error={error} onRetry={() => void refetch()} />);
   if (!canViewStats) {
-    return page(
-      <RequestFeedback
-        error={new Error(t("statisticsStaffOnly"))}
-        message={t("statisticsStaffOnly")}
-      />,
-    );
+    return page(<EmptyState icon="lock.fill" art="locked" title={t("statisticsStaffOnly")} />);
   }
 
   const totalScans = myStats
@@ -147,7 +131,7 @@ export default function StatisticsScreen() {
             <Separator />
             <InfoRow
               label={t("statisticsLastScan")}
-              value={formatLastScan(myStats?.lastScanAt ?? null, t)}
+              value={formatLastScan(myStats?.lastScanAt ?? null, { language, t })}
             />
           </Section>
 
@@ -174,19 +158,15 @@ export default function StatisticsScreen() {
       ) : null}
 
       <Section title={t("statisticsHistoryTitle")}>
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityLabel={t("statisticsOpenHistory")}
-          accessibilityRole="button"
+        <InfoRow
+          label={t("statisticsOpenHistory")}
           onPress={() =>
             router.push({
               pathname: SCAN_LOG_ROUTES.account,
               params: { from: "statistics" },
             })
           }
-        >
-          <InfoRow label={t("statisticsOpenHistory")} value="" accessoryIcon="chevron.right" />
-        </PressableFeedback>
+        />
       </Section>
 
       {eventError && !eventStats ? (
@@ -207,11 +187,14 @@ function displayCount(value: number | null | undefined): string {
   return typeof value === "number" ? String(value) : "";
 }
 
-function formatLastScan(iso: string | null, t: ReturnType<typeof useLocale>["t"]): string {
+function formatLastScan(
+  iso: string | null,
+  { language, t }: Pick<ReturnType<typeof useLocale>, "language" | "t">,
+): string {
   if (!iso) return t("statisticsNoScans");
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return t("statisticsNoScans");
-  return formatDeviceClock(date, undefined, {
+  return formatDeviceClock(date, language, {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",

@@ -2,12 +2,14 @@ import { announcementLacksDestination } from "@hackos/shared/announcement-form";
 import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
+import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator, StatusPill } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleSwipeRow } from "@/components/schedule-swipe-row";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import {
   type AdminAnnouncement,
@@ -78,7 +80,6 @@ export function ManageAnnouncementsView({
   const readable = useParticipantLayout("list");
   const { t, language } = useLocale();
   const { me } = useMeContext();
-  const [refreshing, setRefreshing] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
   const [editError, setEditError] = useState<Error | null>(null);
   const [editAttempt, setEditAttempt] = useState(0);
@@ -118,11 +119,7 @@ export function ManageAnnouncementsView({
     };
   }, [formOpen, editAttempt]);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
+  const refreshControl = usePullRefresh(load);
 
   async function submitForm(values: AnnouncementInput) {
     if (formOpen === "create") {
@@ -168,9 +165,7 @@ export function ManageAnnouncementsView({
           paddingBottom: 32,
           paddingTop: 16 + androidTopInset,
         }}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
+        refreshControl={refreshControl}
       >
         {tabSwitcher}
         <StaleDataBanner updatedAt={staleSince} />
@@ -181,8 +176,12 @@ export function ManageAnnouncementsView({
         {!loading && !error && items.length === 0 ? (
           <EmptyState
             icon="megaphone.fill"
+            art="megaphone"
             title={t("announcementEmptyTitle")}
-            description={t("announcementEmpty")}
+            action={{
+              label: t("announcementAdd"),
+              onPress: () => onFormOpenChange("create"),
+            }}
           />
         ) : null}
 
@@ -209,27 +208,29 @@ export function ManageAnnouncementsView({
                         paddingVertical: 14,
                       }}
                     >
-                      <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+                      <TitleLine
+                        trailing={
+                          status !== "expired" && announcementLacksDestination(item) ? (
+                            <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
+                          ) : (
+                            <StatusPill tone={statusTone(status)}>
+                              {statusLabel(status, t)}
+                            </StatusPill>
+                          )
+                        }
+                      >
                         <Text
                           selectable
                           numberOfLines={accessibilityText ? undefined : 1}
                           style={{
                             color: colors.label,
-                            flex: 1,
                             fontSize: type.callout.fontSize,
                             fontWeight: "600",
                           }}
                         >
                           {item.title}
                         </Text>
-                        {status !== "expired" && announcementLacksDestination(item) ? (
-                          <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
-                        ) : (
-                          <StatusPill tone={statusTone(status)}>
-                            {statusLabel(status, t)}
-                          </StatusPill>
-                        )}
-                      </View>
+                      </TitleLine>
                       <Text
                         selectable
                         numberOfLines={2}
@@ -258,6 +259,7 @@ export function ManageAnnouncementsView({
           onRetry={() => void list.loadMore()}
         />
       </ScrollView>
+      <LargeTitleMargin column={readable.content} />
 
       {formOpen === "create" ? (
         <AnnouncementFormModal

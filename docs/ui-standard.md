@@ -44,8 +44,10 @@ Common to all:
   hairline.
 - Tables, lists, inboxes and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum. `check:patterns`
-  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
-  without a `width`.
+  rejects a `DataTable`, `ListToolbar`, `SplitView` or a page of `RowList`s under a
+  `PageLayout` without a `width` or with `reading`. A person's own short lists
+  (My companies, My applications) are no exception; a `RowList` that is a section
+  of a record keeps the record's width.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 36 → 16 → toolbar 36 →
@@ -291,7 +293,8 @@ entry, so the phone's back button returns to the list.
   tone. Callers do not choose. Everywhere else it is icon and text.
 - In a table the status has its own left-aligned column, one per cell. In rows
   drawn by hand, `PageRow` `status` or `RowStatus` gives it that column;
-  in a table's phone rows it joins the facts under the name.
+  in a table's phone rows, and in a `PageRow` with `actions` on a phone, it joins
+  the facts under the name.
 - The neutral tone has no icon and muted text, unless its domain gives one. A state
   somebody chose is neutral, not a warning: a paused room is `RoomStatus`, everywhere. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two

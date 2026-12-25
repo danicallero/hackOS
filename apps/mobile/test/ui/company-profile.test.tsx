@@ -13,6 +13,7 @@ const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ id: "5" }),
   useNavigation: () => ({ setOptions: jest.fn() }),
+  useRoute: () => ({ key: "detail" }),
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, push: mockPush }),
 }));

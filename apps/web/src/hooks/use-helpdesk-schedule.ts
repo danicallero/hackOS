@@ -22,7 +22,7 @@ export function useHelpdeskSchedule(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") reload();
+      if (document.visibilityState === "visible") void reload();
     }, POLL_MS);
     const change = next
       ? window.setTimeout(

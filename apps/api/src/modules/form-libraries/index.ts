@@ -5,6 +5,7 @@ import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
 import { mergeSourceIds } from "../../lib/catalog-merge.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
@@ -165,5 +166,21 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
           return { ok: true };
         }),
     );
+    registerDuplicateRoutes(app, {
+      path,
+      params: pathParams,
+      capability,
+      library: "form_library_values",
+      table: "form_library_values",
+      auditEntityType: "form_library",
+      scope: async (db, req) => {
+        const library = await ownedLibrary(db, project, pathParams.parse(req.params), req.userId);
+        return {
+          where: "library_id = $1 AND is_test_account = $2",
+          params: [library.id, library.fixture],
+          auditEntityId: library.id,
+        };
+      },
+    });
   }
 }

@@ -53,6 +53,7 @@ export function EntityCombobox<T>({
       open={open}
       onOpenChange={setOpen}
       label={selected ? getLabel(selected) : null}
+      current={value || noneLabel || null}
       placeholder={placeholder ?? noneLabel ?? t("typeToFilterEllipsis")}
       searchPlaceholder={searchPlaceholder ?? t("typeToFilterEllipsis")}
       empty={emptyText ?? t("noMatchingResultsPeriod")}
@@ -68,7 +69,6 @@ export function EntityCombobox<T>({
       <CommandGroup>
         {noneLabel && (
           <ComboboxItem
-            selected={value === ""}
             value={noneLabel}
             onSelect={() => {
               onChange("");
@@ -83,8 +83,8 @@ export function EntityCombobox<T>({
           return (
             <ComboboxItem
               key={optionId}
-              selected={optionId === value}
-              value={`${optionId} ${getLabel(option)}`}
+              value={optionId}
+              keywords={[getLabel(option)]}
               onSelect={() => {
                 onChange(optionId);
                 setOpen(false);

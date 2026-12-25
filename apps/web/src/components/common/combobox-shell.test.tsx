@@ -1,4 +1,5 @@
 import { getByRole, queryByRole } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -28,22 +29,27 @@ afterEach(() => {
   host.remove();
 });
 
-function Harness(props: Partial<ComboboxShellProps> & { onPick?: () => void }) {
+function Harness(
+  props: Partial<ComboboxShellProps> & { onPick?: (value: string) => void; options?: string[] },
+) {
   const [open, setOpen] = useState(false);
-  const { onPick, ...rest } = props;
+  const { onPick, options = ["Alpha"], ...rest } = props;
   return (
     <ComboboxShell
       open={open}
       onOpenChange={setOpen}
       label={null}
+      current={null}
       placeholder="Pick one"
       searchPlaceholder="Search"
       {...rest}
     >
       <CommandGroup>
-        <ComboboxItem selected value="a" onSelect={() => onPick?.()}>
-          Alpha
-        </ComboboxItem>
+        {options.map((option) => (
+          <ComboboxItem key={option} value={option} onSelect={() => onPick?.(option)}>
+            {option}
+          </ComboboxItem>
+        ))}
       </CommandGroup>
     </ComboboxShell>
   );
@@ -97,4 +103,64 @@ it("shows loading, then an alert with retry in place of the empty row", async ()
   expect(queryByRole(document.body, "status")).toBeNull();
   await act(async () => getByRole(alert, "button").click());
   expect(onRetry).toHaveBeenCalledOnce();
+});
+
+const options = ["Alpha", "Beta", "Gamma", "Get"];
+const highlighted = () =>
+  document.body.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+const search = () => document.body.querySelector<HTMLInputElement>("[cmdk-input]");
+const press = (keys: string) => act(async () => userEvent.keyboard(keys));
+
+async function openWithKeyboard(props: Parameters<typeof Harness>[0]) {
+  await render({ clientFilter: true, ...props });
+  trigger().focus();
+  await press("{ArrowDown}");
+}
+
+// H72, H55
+it("opens on the current option, announces it and keeps it on Enter", async () => {
+  const onPick = vi.fn();
+  await openWithKeyboard({ options, current: "Gamma", onPick });
+  expect(highlighted()?.textContent).toBe("Gamma");
+  expect(highlighted()?.querySelector("svg")).not.toBeNull();
+  expect(search()?.getAttribute("aria-activedescendant")).toBe(highlighted()?.id);
+  await press("{Enter}");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("Gamma");
+});
+
+it("moves on from the current option with the arrows", async () => {
+  await openWithKeyboard({ options, current: "Beta" });
+  await press("{ArrowDown}");
+  expect(highlighted()?.textContent).toBe("Gamma");
+  expect(search()?.getAttribute("aria-activedescendant")).toBe(highlighted()?.id);
+});
+
+it("highlights the first match while searching", async () => {
+  await openWithKeyboard({ options, current: "Get" });
+  await press("a");
+  expect(highlighted()?.textContent).toBe("Alpha");
+  expect(search()?.getAttribute("aria-activedescendant")).toBe(highlighted()?.id);
+});
+
+it("opens on the first option when nothing is chosen", async () => {
+  await openWithKeyboard({ options });
+  expect(highlighted()?.textContent).toBe("Alpha");
+});
+
+it("waits for the current option of a list that is still loading", async () => {
+  const onPick = vi.fn();
+  await openWithKeyboard({ options: [], current: "Gamma", onPick });
+  await render({ clientFilter: true, options: ["Alpha"], current: "Gamma", onPick });
+  expect(highlighted()).toBeNull();
+  await press("{Enter}");
+  expect(onPick).not.toHaveBeenCalled();
+  await render({ clientFilter: true, options, current: "Gamma", onPick });
+  expect(highlighted()?.textContent).toBe("Gamma");
+  expect(search()?.getAttribute("aria-activedescendant")).toBe(highlighted()?.id);
+});
+
+it("clears the last search when it opens again", async () => {
+  const onQueryChange = vi.fn();
+  await openWithKeyboard({ options, query: "al", onQueryChange });
+  expect(onQueryChange).toHaveBeenCalledWith("");
 });

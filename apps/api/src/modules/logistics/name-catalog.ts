@@ -5,6 +5,7 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import { registerDuplicateRoutes } from "../../lib/catalog-duplicates.js";
 import { assertMergeTarget, mergeBody, resolveMerge } from "../../lib/catalog-merge.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
@@ -23,7 +24,7 @@ export interface NameCatalog {
   fieldKind: string;
   noun: string;
   auditEntityType: string;
-  plural: string;
+  plural: "universities" | "degrees";
   proposalRateLimitName: string;
 }
 
@@ -335,6 +336,14 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
     },
     async (req) => mergeEntries(catalog, req.userId as number, req.body.sourceIds, req.params.id),
   );
+
+  registerDuplicateRoutes(app, {
+    path: `/api/${plural}`,
+    capability: CAPABILITIES.INTOLERANCES_MANAGE,
+    library: plural,
+    table: catalog.table,
+    auditEntityType: catalog.auditEntityType,
+  });
 
   r.patch(
     `/api/${plural}/:id`,

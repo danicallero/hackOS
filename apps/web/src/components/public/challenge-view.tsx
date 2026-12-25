@@ -6,6 +6,7 @@ import { CompanyMark } from "@/components/common/company-mark";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { KeyFacts } from "@/components/common/record-layout";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { useLocale } from "@/lib/i18n";
 import type { PublicChallenge } from "./public-types";
 
@@ -117,9 +118,10 @@ export function PrizeList({
 }) {
   return (
     <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border"}>
-      {prizes.map((prize) => (
+      {prizes.map((prize, index) => (
         <li
-          key={prize.name}
+          // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
+          key={index}
           className={compact ? "min-w-0" : "flex min-h-10 items-center py-2 text-sm"}
         >
           {prize.link ? (
@@ -131,6 +133,7 @@ export function PrizeList({
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <NewTabNote />
             </a>
           ) : (
             <span className="wrap-anywhere">{prize.name}</span>

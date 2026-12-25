@@ -45,7 +45,7 @@ export default function HelperPage() {
       const gone = isNotFoundError(resource.error);
       return (
         <PageState
-          art={gone ? "lost" : "warning"}
+          art={gone ? "lost" : "unplugged"}
           title={gone ? t("personNotFound") : t("helpDeskLoadError")}
           description={gone ? undefined : apiErrorText(resource.error, t, t("helpDeskLoadError"))}
           back={{ href: backHref, label: backLabel }}

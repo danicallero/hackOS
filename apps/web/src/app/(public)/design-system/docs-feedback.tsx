@@ -166,7 +166,7 @@ function ContainedStaleData({ blank }: { blank?: boolean }) {
   return (
     <WindowFrame className="min-h-64 pb-28">
       {blank ? (
-        <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+        <EmptyState inline art="contacts" title={t("designSystemSampleEmpty")} />
       ) : (
         <>
           <TeamRows />
@@ -418,7 +418,7 @@ function LoadFailureVariants() {
 function FailedList({ hidden }: { hidden?: boolean }) {
   const { t } = useLocale();
   return hidden ? (
-    <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+    <EmptyState inline art="contacts" title={t("designSystemSampleEmpty")} />
   ) : (
     <LoadFailure title={t("couldNotLoadPeople")} error={UNAVAILABLE} />
   );
@@ -527,6 +527,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
       values: SAVE_STATES,
     },
     prop("showIcon", "boolean", "dsPropSaveStatusIcon", "true"),
+    prop("labelClassName", "string", "dsPropSaveStatusLabelClass"),
     prop("className", "string", "dsPropClassName"),
   ],
   guidelines: [

@@ -29,7 +29,7 @@ export function GithubRow() {
     try {
       await action();
       if (success) toast.success(success, { compactTitle: "GitHub" });
-      status.reload();
+      void status.reload();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("githubLinkFailed")), { compactTitle: "GitHub" });
     } finally {

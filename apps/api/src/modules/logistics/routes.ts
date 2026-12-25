@@ -276,7 +276,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
       // One query serves every caller with the same audience set.
-      const audienceKey = caller.isStaff ? "staff" : [...caller.audiences].sort().join(",");
+      const audienceKey = caller.isStaff
+        ? "staff"
+        : [...caller.audiences].sort((a, b) => a.localeCompare(b)).join(",");
       return {
         items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
           listScheduleForAudiences(caller),

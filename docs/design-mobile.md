@@ -22,15 +22,19 @@ look-alikes (R44). Grep before adding one, and delete the parallel copy.
 | Job | Use |
 | --- | --- |
 | Text | `AppText` (`app-text`) |
-| Settings groups and rows | `Section`, `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| Settings groups and rows | `Section`, `GroupTitle` (the same title for a block with no card), `ToggleRow`, `InfoRow`, `MenuRow`, `Separator`, `RowIcon` (`native-ui`) |
+| A name with a pill, time, value or text button beside it | `TitleLine` (`title-line`) |
+| The page of a company, challenge, project or activity | `DetailPage`, `DetailHeading`, `DetailBar`, `DetailSkeleton` (`detail-page`) |
 | Content page sections and rows | `SectionTitle`, `PageSection`, `RowList`, `PageRow` (`page-section`); `ProfileRows`, `ChallengeRow` |
-| Actions | `ActionButton` (`native-ui`), `PressableFeedback`, `SwipeActionRow` |
-| Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed` |
-| Sheets and forms | `SheetModal` (`app-sheet`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage` |
+| A list beside what it opens | `TwoPane`, `useTwoPane` (`two-pane`) |
+| Actions | `ActionButton` (`native-ui`) for every text button, `AuthLink` for a quiet link under it, `PressableFeedback`, `SwipeActionRow` |
+| Round icon buttons | `GlassIconButton` (`glass-icon-button`), `FloatingGlassButton` for a corner, `LegacyBackButton` for Back, `GlassCircle` for a menu's trigger, `IconButton` inside a surface that is already there |
+| Glass, symbols, edges | `GlassView`, `SymbolView`, `TopEdgeBlur`, `ScrollEdge`, `SideBleed`, `useScrollBleed` |
+| Sheets and forms | `ModalSheet` (`sheet-scaffold`), `TitledGlassSheet`, `NativeFormSheet`, `FormCard` / `RisingFormCard`, `FormModalShell`, `WashPage`, `NfcReadCard` (Android's stand-in for the system NFC sheet) |
 | Menus, filters, segments | `MenuView` (`app-menu`), `FilterMenu`, `SegmentedControl` |
 | Pickers | `EntityPicker`, `SearchablePickerSheet`, `DateTimeField` |
-| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `AppRefreshControl`, `alert()` (`lib/alert.ts`) |
-| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `NoResultsState`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
+| Platform controls | `AppSwitch` (`native-ui`), `AppActivityIndicator`, `usePullRefresh` (`app-refresh-control`), `alert()` (`lib/alert.ts`) |
+| Loading, empty, failed | `SkeletonGroup` / `SkeletonSection` / `RevealView` (`skeleton`), `RequestFeedback`, `EmptyState` (`native-ui`), `EmptyArt`, `NoResultsState`, `ScreenState`, `PanePlaceholder`, `ListFooter`, `OfflineNotice` / `ErrorNotice` / `InfoNotice` (`status-notice`) |
 | Failed action | `showError` / `showFailure` (`ErrorToast`) |
 | People and companies | `PersonAvatar`, `UserAvatar`, `Logo` (`company-logo`), `RolePill` |
 | Charts | `ColumnChart`, `ShareBar` (`stat-charts`) |
@@ -66,12 +70,33 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Color.** `theme/colors.ts` is the only place that knows the palette: UIKit
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
-  readable supporting text; reserve `tertiaryLabel` for placeholders, disabled
-  content and non-text decoration. Semantic labels adapt to Increase Contrast.
-  Text or icons on a tinted `…Surface` use the matching `on…Surface` token; the
-  base tone is for a tinted mark on the ordinary page background. Android tokens
-  resolve at read time, so never capture a `colors.*` value at module scope or in
-  a module-scope `StyleSheet.create`.
+  readable supporting text, `placeholder` for the text of an empty field or answer, and
+  `tertiaryLabel` only for marks and disabled content. Semantic labels adapt to Increase Contrast.
+  iOS keeps Apple's own greys (#1948); on Android, where they are ours, `secondaryLabel` and
+  `placeholder` hold 4.5:1 and `tertiaryLabel` 3:1.
+- **Greys on a wash (#2005).** A page with a wash takes `washSecondaryLabel`, `washTertiaryLabel`
+  and `washPlaceholder`, or the same from `useInk()`: `DetailPage`, `WashInk` and `HelpInk` set
+  them (`washInk()`). On Android they are see-through, so they darken with the colour under them.
+  `test/ui/page-wash-contrast.test.ts` paints every category wash, light and dark, and holds them
+  at 4.5:1 (marks 3:1); `test/grey-text.test.ts` fails on a page grey over a wash and on text in
+  the lightest grey.
+- **State and tint.**
+  Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
+  plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
+  that belongs to that text shares its color. The base tone (`success`, `accent`) is only for marks
+  and fills: as text it stops at 2 to 4:1 (`test/state-colour-text.test.ts`). On a wash, state
+  text takes the label color beside a colored mark, or `useInk().action` and `.destructive`, and so
+  do the marks and controls of a component that reads `useInk()`: the blue and the red sink there.
+  A logo's plate stays white in dark: what stands in for the logo takes `onLogoPlate`, never a label
+  color (`test/ui/logo-stand-in.test.tsx`).
+  `test/ui/fixed-colors-contrast.test.ts` holds each pair at 4.5:1 by scheme and platform: a new
+  `…Surface` goes in its list. Android tokens
+  resolve when read, so a `colors.*` value is never read as a file loads: not in a constant, not in
+  a module-scope `StyleSheet.create`, not by spreading an ink there. `useInk()` renders again when
+  the scheme changes. A `useMemo` that reads one has the scheme among its dependencies, and a
+  `memo` component calls `useColorScheme` itself (`test/system-changes.test.ts`). The tint of a sheet comes from `sheetTint` or `activityTint`, which are
+  see-through only over Liquid Glass; ask `isRealLiquidGlassAvailable()`, never the iOS version
+  (`test/system-changes.test.ts`).
 - **Content pages (activity, person, company) are flat (H55).** No cards,
   colored tiles, placeholder icons, date blocks or timelines on them:
   - A faint wash of the page's color (category, photo or logo) behind the content.
@@ -97,10 +122,25 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   (activity create, help request, public profile, mentor profile) are `FormCard`
   (`components/form-card.tsx`): a card that rises over the page that opened it, its wash running
   under the foldable side column, grabber and centered title on the soft edge, X and checkmark as
-  glass buttons at `useCardChromeTop`, rows padded clear of the column. Its own route wraps it in
+  glass buttons at `useCardChromeTop` (no checkmark on a form that saves itself, like the public
+  profile: the X only closes), rows padded clear of the column. Its own route wraps it in
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+  Once `RisingCard` (`components/rising-card.tsx`) starts to leave, no touch brings it back: a second
+  drag used to cancel the close and leave a card whose X did nothing (#1948).
+- **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it with the buttons of every header (`DrawnHeaderActions`): close on
+  the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
+  edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
+  rests at half height (`tint` for the colour of its form); `SheetModal` is only for the shells (`test/sheet-header.test.ts`).
+  `closes="cancel"` when closing drops what was typed. `done` when each choice applies as it is
+  made: a check on the right is then the only way out. A sheet is neutral over a colour page unless
+  that page sets `sheetTint`.
+- **What a swipe does, a screen reader can do (H55).** A row that swipes is `SwipeActionRow`
+  (`components/swipe-action-row.tsx`), or `ScheduleSwipeRow` on the timetable and announcements
+  (`test/swipe-rows.test.ts`). Both offer each action as an accessibility action of the row. When
+  the row holds its own button, pass `interactive` and spread `useSwipeRowActions()` on it. Give an
+  action a `caption` when its symbol alone does not say what it does.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out
@@ -113,8 +153,18 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `fixedScrollHeaderOptions`) and draws no band of its own.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
   matches the page, and never give a content page an opaque header bar.
+  Actions fixed at the bottom of a wash page go in `FloatingDock` (`components/floating-dock.tsx`): the content
+  scrolls behind them under the same soft edge and pads its end by `dockClearance(height)`. The band lays the
+  page's own wash over a light blur, so a bare label such as Skip stays readable and nothing shows at rest;
+  a stronger blur turns into a dark slab. Never put the actions after the scroll view, which cuts the content
+  in a straight line above them. The onboarding, `PagedTutorial` and Delete account use it.
+  `WashPage` takes it as `dock` and lifts both above the keyboard. **A page's Save floats there while there are unsaved changes, never loose at the
+  end of the scroll**: pass `null` when there is nothing to save, which keeps its room so the page never moves
+  when it comes or goes.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
   `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
+  Beside a side column the native bar is in the column and draws no edge over the page, so every
+  scrolled title gets that painted band (#1915, `docs/mobile/ui.md` § Detail bar titles).
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
@@ -123,30 +173,80 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
   `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
   `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
-  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. Any other line is
+  `StyleSheet.hairlineWidth`, never `0.5`, which is not a whole pixel on a 3x screen. A row
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **One text button (H55).** `ActionButton` is a capsule 50 pt high, or 44 with `size="compact"` in a
+  row or a bar. The variant says how much it matters: one `filled` per page for the main action,
+  `quiet` (a translucent fill) for what sits beside it, `plain` (text only) inside a card or under
+  the main one. In a list where every item asks for an answer, each item has its own `filled`.
+  `glass` is only for a button that floats over content. `destructive` turns the label red. While
+  `busy` it keeps its full color and spins; only a disabled button fades. `pnpm check:mobile-buttons`
+  fails on a filled button drawn by hand; its exceptions are swipe actions.
+- **One round icon button (H55).** `GlassIconButton` is a 44 pt glass circle with a 19 pt semibold
+  symbol, on every screen and on Android; only the controls over the camera are larger. On iOS 26
+  it is Liquid Glass at rest and pressed: the system moves and lights it, and nothing of ours fades,
+  scales or covers it (R040). In a native bar prefer `Stack.Toolbar.Button`. The confirm of a sheet
+  is `prominent`: glass tinted with the accent, and clear with a white check on a wash, never a solid
+  disc. `flat` replaces the glass inside a page's content, where there is nothing for it to float
+  over. Without real glass (Android, older iOS) the `circle` feedback shrinks and lights the whole
+  circle, and 4 pt around its edge count too. Biome rejects a `GlassView` import outside
+  the short list in `biome.json`.
+- **One set of rows (H55).** `InfoRow` shows a label and its value; with `onPress` it is the control
+  itself, named by both, with a chevron, or with `external` a link that leaves the app, or with
+  `expanded` a row that opens what is under it. `MenuRow` picks one value from a menu. `CheckRow`
+  (`check-row`) marks a choice with a trailing check: `role="radio"` or `"checkbox"` for a form's
+  question, a plain button in a list. `test/one-of-each.test.ts` fails when an `InfoRow` is wrapped in
+  a control by hand, or when two components share a name without being one component's platforms.
+- **One search (H55, R025).** On a page the search is the native header's, from
+  `headerSearchOptions` (or `useHeaderSearch`): a round button that opens the field, as in Schedule.
+  A sheet uses `sheetSearchOptions`: a field always in view that keeps the title, Close and confirm.
+  Where there is no native one, `SearchField`: a 44 pt capsule with a magnifier and a clear button,
+  `onCard` inside a card, `onSubmit` for a search that runs only when asked. Never both on a screen.
+  `test/one-of-each.test.ts` fails on either one written by hand.
+- **One tile and one heading (H55).** `ActionTile` is one of a few equal actions under a page's
+  title, inside `ActionTiles`: 68 pt, its icon over its label on one line. At accessibility
+  sizes the tiles go one under another, icon beside a label that wraps, so no word is cut. Only one of a row is `primary`; `dimmed` fades a tile that still opens. The heading over a
+  group is the `title` of `Section`, or `GroupTitle` when a control sits beside it or no card
+  follows, never a text of its own. `ExpandableText` clamps a long text
+  and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
+  two components share a name.
+- **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
+  and any dark `ActivityHero`, darken each hue only until white, the secondary text
+  and the pale red of a destructive action have 4.5:1 on the page and on a card, also with the large
+  faint symbol (`colors.onBackdropSymbol`) behind that card. The limit is one
+  luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
+  category needs no tuning; `test/ui/wash-contrast.test.ts` covers every category and the sign-in wash.
+- **What stands in for content follows the page.** Notices, `RequestFeedback`, skeletons and
+  `AppActivityIndicator` take their colors from `useInk()`: on a wash a loading card is a faint
+  card, never a white block. Their ground is `ink.fill` (`test/ui/feedback-ink.test.tsx`; a new
+  shared one goes in its list).
 - **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
-  plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
-  light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
+  plain or quiet action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one
+  as a light pill with `onBackdropInverse` text, or `destructiveFill` when destructive: the page's
+  blue and red sink into the wash.
 - **A pinned action floats.** An action held at the bottom of a wash page has no backing panel:
   a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
   and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
-  list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
-  cards, `none` when the control draws its own) replaces ad-hoc
+  list cells, in the ink of the wash under it, `opacity` for text/icon buttons, `scale` for filled buttons and
+  cards, `circle` for round icon buttons without real glass, `none` when the control draws its own) replaces ad-hoc
   `({ pressed }) => opacity` styles. Same springs on both platforms, Reduce Motion
-  swaps the spring for a short fade, disabled is `pressed.disabledOpacity`.
+  swaps the spring for a short fade and nothing shrinks, disabled is `pressed.disabledOpacity`.
   Pointer and keyboard (iPad trackpad, Mac, Android mouse): hover washes `row`
   with `colors.hover` and dims `opacity`/`scale` (`pointer.*` tokens); keyboard
-  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control,
-  cleared on press). Touch and disabled never get either; custom controls use
-  `usePointerState()` and `focusRingStyle()`.
+  focus draws a 2 pt `colors.accent` ring (`focusRadius` matches the control and
+  rounds the `row` highlight too; the ring is cleared on press). Touch and disabled never get either; custom controls use
+  `usePointerState()` and `focusRingStyle()`. Biome rejects `Pressable` and the `Touchable*`
+  components (H55); a tap on something that is not a control, like a sheet's scrim, is
+  `TapSurface`. A value that cannot be changed is plain text, not a disabled control.
   Navigation stays the custom `RouterTabs` shell with the overflow menu; this
   system does not change it.
 - **Drift ratchet.** `pnpm check:mobile-tokens` fails when a file gains raw hex
-  colors, `fontSize` or `borderRadius` literals beyond
+  or `rgba(` colors, `fontSize` or `borderRadius` literals, an `elevation`, or a `zIndex`
+  that is not a step of the ladder, beyond
   `scripts/mobile-token-baseline.json`. Migrating a file lowers its count; run
   `node scripts/check-mobile-tokens.mjs --update` to record it. Migrate a screen
   when you touch it. The font-size budget is zero (#1165); the guard checks
@@ -155,10 +255,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Design for width, not for a device.** Layouts answer to the window the app has
   now (compact < 600 dp, medium < 840 dp, expanded from 840 dp), never to a
   manufacturer, model or fold posture. Bound reading content (720 dp on smaller
-  windows, 960 dp on expanded ones), not the entire tablet navigator. In large
-  landscape windows (at least 1100 × 800 dp), `AdaptiveFrame` gives navigation
-  the full display width and panes apply their own reading limits. Sheets keep
-  their content cap. Every screen paints `colors.background` (stacks get it from
+  windows, 960 dp on expanded ones), never the navigator: `AdaptiveFrame` gives it
+  the full window, panes apply their own reading limits and backdrops reach the
+  display's edges ([how](./mobile/adaptive.md#full-bleed-backdrops-and-sheets)).
+  Sheets keep their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
   navigation canvas. Top-level titles share one bar row beside a side column
   (`useBarTitleOptions`). A capped form column in an expanded window starts at
@@ -199,6 +299,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   device" and never look done.
 - **Native controls where the platform mandates them**: Apple Wallet uses the
   system `PKAddPassButton` (never custom artwork, per Apple's guidelines);
+  Google Wallet uses Google's official artwork in hackOS's language (#2003);
   destructive actions (delete message, sign out) use native confirmation
   alerts; lists use native section/grouped styling.
 - **Navigation actions follow native chrome.** On iOS with native glass, route
@@ -207,6 +308,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Let the native scroll inset clear that toolbar once; do not add a second
   floating-button row. Floating controls remain for camera/modal surfaces and
   the platform fallback, aligned within their own safe-area coordinate space.
+- A large title and the rows under it start on one line at every window size
+  ([`ui.md`](./mobile/ui.md#header-buttons)).
 - Touch and layout: primary targets ≥ 44 pt; safe-area insets respected for
   fixed actions and scanner feedback; critical scan actions never depend on
   small overflow menus.
@@ -215,11 +318,20 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   are iOS-only: on Android they leave a floating header over unshifted content.
   Gate those options on `process.env.EXPO_OS === "ios"` and let Android keep its
   opaque compact app bar, or pad the scroll content by the full header height
-  yourself. Header-less Android tab screens draw edge-to-edge under a
+  yourself. `glassSheetOptions` already does it for every sheet. Header-less Android tab screens draw edge-to-edge under a
   transparent status bar, so they need `AndroidStatusBarScrim` (`native-ui`) to
   keep scrolled rows from sliding behind the clock. Person and company profiles
   are the exception: their tinted hero runs to the top edge and content scrolls
-  under the status bar with no band, as on iOS.
+  under the status bar with no band, as on iOS. A page under the opaque bar takes
+  the bar's color: a wash that starts below it reads as a band.
+- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+  Android `Modal` copies the page's, so in light mode the clock was black on the
+  activity creator. `ImmersiveHeader` asks for every form card; a new black or
+  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
+  root layout keeps both bars on the appearance for every other route.
+- **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
+  what it created replaces the route on iOS and pushes on Android, where
+  `router.replace` would take the tabs away and Back would leave the app.
 - **One Android header look.** Every Android bar leads with the 44pt glass
   back circle and a bold 22pt title on the page color, with no Material arrow
   or elevation: `nativeStackScreenOptions` gives native bars this through
@@ -227,7 +339,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `nativeStackScreenOptions.headerLeft`, never `headerLeft: undefined`, and
   keeps `headerBackVisible` iOS-only), and the drawn headers use
   `LegacyBackButton` / `AndroidDetailHeader`. Bar icon actions sit in the same
-  glass circle (`LegacyGlassIconButton`), never bare.
+  glass circle (`GlassIconButton`), never bare.
+  A page that draws its own title takes `transparentDetailHeaderOptions`, whose
+  bar shows none.
 - **Sheets, menus, alerts, switches, spinners and pickers are drawn Apple-style
   on Android, one shared implementation each** (H55, H59). Use `SheetModal`
   (`app-sheet.tsx`: scrim, 22 pt top corners, grabber, top edge below the status
@@ -235,11 +349,20 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   sheet content never adds the status-bar inset. Use `MenuView` from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
   `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
-  (including three-button ones), `AppSwitch`, `AppActivityIndicator`,
-  `AppRefreshControl`, `DateTimeField` (wheel sheet on Android) and never
+  (with as many buttons as it needs) and `chooseAction` for a list of actions, never the system's
+  `Alert` or `ActionSheetIOS` (`test/system-alerts.test.ts`), `AppSwitch`, `AppActivityIndicator`,
+  `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never
   `ToastAndroid`, `elevation`, `android_ripple` or `@expo/ui/jetpack-compose`.
   Text-cursor and selection colors come from the Android theme
   (`plugins/withAndroidAppleTheme.js`, needs a native rebuild).
+- **Android draws a text at the width it was measured** (H55, #1948). From
+  Android 15 the system breaks lines by the ink of the letters and React Native
+  measures by their advance, so a short text could lose its last word.
+  `plugins/withAndroidTextWidth.js` makes both use the advance. Never give a
+  text extra room to work around a missing word. What stands beside a text on its
+  line takes whole pixels (`PixelRatio.roundToNearestPixel`, as `StatusNotice` does):
+  beside half a pixel, a text that just fits was measured on two lines and drawn on
+  one, above the middle of its box (#2004).
 - Mobile authentication (H4) shares the activity editor's language: the dark
   wash (white content in both appearances: a few shades lighter and bluer in
   light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large
@@ -273,6 +396,36 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   pending onboarding is what the window opens onto. Reduce Motion crossfades.
 - **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
   wash's middle colour (`expo-splash-screen` in `app.json`).
+- **Empty screens are drawn by Emilia.** `EmptyState` takes `art` when a whole screen or a whole list has
+  nothing in it, and `ScreenState` draws her lost by default (`art="locked"` for no access). Never inside a
+  card, a sheet or a picker: those keep the system symbol. The drawings are one ink on the page colour
+  (`theme/art-fill.ts`, with a set of its own for pages with a wash), in `packages/shared/src/mascot-art.ts`:
+  one set (`EMILIA_ART`) for the app and the web, so a situation is drawn the same in both; `/design-system`
+  (Illustrations) says which kind each one takes. A new one goes there and reuses her body, wing and eyes: only
+  what she holds or wears changes. Screens reach them through `lib/brand-artwork.ts`; with `BRAND_ARTWORK` set to `null`
+  every screen falls back to its symbol.
+- **Which empty state.** Never by hand (`test/empty-states.test.ts`):
+  - `EmptyState`: there was never anything. The title names what is missing, without a full stop. A
+    description only when it says how it gets filled, and `action` when the person can fill it:
+    a label and what it does, always drawn as the same filled capsule.
+  - `NoResultsState`: a search or a filter hides everything. Pass `onClear` when a filter is on; `inline`
+    in a card, a sheet or a picker.
+  - `ScreenState`: the page itself is missing or closed to this person. It always has a way out.
+  - `PanePlaceholder`: the second pane before anything is chosen.
+- **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
+  project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
+  "check your email" and every screen that holds the whole app: `key` while the session is checked, `unplugged`
+  when it cannot be recovered or the app breaks (`components/app-error-screen.tsx`), `build` during
+  maintenance, `goodbye` while an account is being deleted; and in the second pane of a tablet before anything is chosen. The onboarding
+  goes without her.
+- **Her drawings move** (`components/mascot-part.tsx`). A part marked with a class in `mascot-art.ts` plays its
+  motion from `packages/shared/src/mascot-motion.ts` when the drawing appears and then rests as drawn; the key
+  keeps turning while the session is checked, and her open eyes blink every few seconds. With Reduce Motion nothing
+  moves. The web plays the same motions as keyframes in `globals.css`, and `mascot-motion.test.ts` there fails when
+  the two differ. `EMILIA_BOX` is what the app cuts a drawing to: `e2e/browser/empty-art-bounds.spec.ts` checks that
+  every drawing stays inside it, also while it moves.
+- **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
+  never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
   with an inked thought cloud full of question marks (still under Reduce Motion),
   and one button.
@@ -286,7 +439,9 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   round back button where there is somewhere to go back to and "Continue", which
   fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
-  removes the food options. It only scrolls when the step does not fit.
+  removes the food options. It only scrolls when the step does not fit. A step that explains itself has
+  at most three points of one short sentence each and no paragraph under them: the full notice
+  belongs where the person confirms.
 - **An Account page that edits an onboarding answer wears its step** (`WashPage`): the same
   category wash, faint drifting symbol and white large title on the page, with Back alone in a
   clear bar. RSVPs and Notifications (with its subpages) do; a choice among a type's channels is
@@ -322,7 +477,28 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   text and actions (the accent blue does not read on it) and the drifting
   symbol. The system appearance is never overridden: a washed screen paints
   itself through `InkContext` (`BACKDROP_INK`), and native controls that take
-  a scheme (keyboard, switch track) read `ink.scheme`.
+  a scheme (keyboard, date picker, switch track) read `ink.scheme`, as do the
+  date chips and the switch that Android draws. A neutral sheet opened from a
+  wash goes back to `PAGE_INK`. Every text
+  field is `InkTextInput` (`components/ink-text-input.tsx`), which takes the
+  keyboard, placeholder and cursor from the ink; a plain `TextInput` fails
+  `test/keyboard-fields.test.ts`. On a wash its multiline cursor is one step off
+  white, because iOS drops the color of a reused field when both are equal. On iOS it always states
+  a line height, or a reused field keeps the last one's and its text sits low (#1977). With `autoFocus`
+  it also asks Android for the keyboard until it is up: a `Modal` gives the
+  cursor to its field before its window can take input, and that first request
+  is lost.
+- **A form scrolls in `KeyboardScrollView`** (`components/keyboard-scroll-view.tsx`).
+  iOS insets the content by itself; on Android the scroll view shrinks by what the
+  keyboard covers, so the focused field stays in sight. A page that also
+  lifts a docked button or a toolbar (`WashPage`, the onboarding, the activity's
+  description) uses `KeyboardRoomView` (`components/keyboard-room-view.tsx`),
+  which moves in step with the keyboard. On iOS never use
+  `KeyboardAvoidingView`: it relies on `LayoutAnimation`, which does not run in
+  this app, so the page jumps before the keyboard arrives. A surface that makes room
+  by itself provides `KeyboardRoomContext`, so the form inside it does not make
+  room a second time and jump. `fadingEdgeLength` keeps the focused field off
+  the keyboard's edge.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
@@ -348,9 +524,37 @@ and choices release single-line limits when `isAccessibilityTextSize(fontScale)`
 secondary metadata may remain one line. Only fixed chrome (the tab bar, React
 Native titles inside native navigation-bar items, overlays on the live camera)
 uses the shared cap in `theme/dynamic-type.ts`, and capped single-line labels
-shrink to fit rather than truncate. Side-by-side label/value rows (`InfoRow`)
+shrink to fit rather than truncate. React Native measures a capped and an
+uncapped text with the same words and style only once, so our patch of its `Text`
+tells them apart (#1929); set the cap on the outer `Text`, never on a nested one.
+A label drawn by one of our Swift modules wraps and follows the text size by
+itself (`test/native-labels.test.ts`). Side-by-side label/value rows (`InfoRow`)
 stack the value under its label at accessibility sizes, and at any size when the
 value does not fit beside it.
+
+A name never shares its line with something that keeps its own width at those
+sizes: `TitleLine` puts the pill, time, value or button under the name, which
+otherwise broke inside its words (#1914). A Schedule card also moves its icon,
+bell and times above the name and takes the place of its time column. Two short
+texts side by side use `flexWrap`.
+
+Every title (`type.title3` and larger) sets `dynamicTypeRamp`, so iOS grows it
+as its own titles: 1.8 times for a large title at AX5. Without it React Native
+applies the body's 3.6 times, and one word no longer fits a phone. A title that is
+written is a `TitleInput` (`title-input`), which holds the ramp.
+
+**A fade written for Reduce Motion sets `ReduceMotion.Never`.** Reanimated skips
+every animation while the setting is on, so without it the fade that replaces a
+movement is a hard cut and a flash never shows. `test/reduced-motion-fades.test.ts`
+fails on a `reduceMotion ? … : …` that forgets it. Never set it on a movement.
+
+`pnpm check:text-rows` fails on a hand-written row that squeezes its text and on
+a title without its ramp.
+
+A screen without a scroll view of its own lays out its content in `FixedLayout`
+(`components/fixed-layout.tsx`), which scrolls at accessibility sizes: that text
+fits no window, and an action below the edge could not be reached (#1906). In a
+dialog only the text scrolls and the buttons stay in view.
 
 ## Editors that rise over a screen (H48, H59)
 
@@ -370,7 +574,8 @@ value does not fit beside it.
 - **Failed actions** (save, send, delete, join) use `showError` /
   `showFailure` (`lib/error-toast.ts`), drawn by `ErrorToastHost`. The pill is
   Liquid Glass tinted `destructiveGlassTint` (opaque red where glass is
-  unavailable), drops in under the header buttons and never over them, is
+  unavailable), drops in from above the screen to under the header buttons and never over them, always at full opacity
+  (a fade around Liquid Glass erases the pill and leaves loose text), is
   announced, and can be tapped or swiped up away (a native pan, so a scroll view
   under it never takes the gesture). It leaves after 5 s, or 8 s when it offers
   Retry, which only transient failures do. Load failures stay inline.
@@ -412,8 +617,9 @@ form can be reviewed without opening anything.
   scroll or pull to refresh keep their own gesture instead.
 - **A code to be scanned gets a stage**: dark in both appearances (`colors.stage*`)
   with a white card (`radius.pass`), a large code with rounded modules around the
-  app mark, and the holder's name. The close control is top-left, the holder's
-  role top-right, the Ticket/Badge segmented control above the card and the
+  app mark, and the holder's name, which wraps and never shrinks. The holder's role
+  and the close control are top-right (top-left beside a left side column), the
+  Ticket/Badge segmented control above the card and the
   platform's wallet button below. Add no action that the screen is not for.
 - **Nothing moves between passes.** Lines and areas one pass lacks keep their
   height. The card does not scroll or bounce unless large text needs it, and the
@@ -424,9 +630,11 @@ form can be reviewed without opening anything.
   rendering). Keep glass controls outside the fading layer and bring them in by
   scale.
 - Reduce Motion fades the screen in and out and shows the code whole.
-- A decision the holder owes (an accepted spot) uses the ordinary wallet page,
-  not the stage.
-- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+- **The stage carries its ink.** `RevealOverlay` with `dark` gives its content
+  `BACKDROP_INK`, so an offline or failure notice reads on it in both appearances.
+- An accepted spot that waits for an answer by email or web does not take the pass
+  off the stage (H15).
+- Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
 
 ## Live Activities on iOS (#966)
 
@@ -446,7 +654,9 @@ HIG](https://developer.apple.com/design/human-interface-guidelines/live-activiti
   corners. Leading and trailing sit beside the TrueDepth camera: their
   content must shrink to the region the system gives it (never `fixedSize`),
   or it grows into the sensor housing; a ratio too wide for it shows only the
-  count. Preserve the relative placement of changing values
+  count. A room or a name never goes there, because shrinking still cuts it: it
+  takes the full width of the bottom region, on a second line if needed (#1885),
+  with the 4 pt bottom inset. Preserve the relative placement of changing values
   across compact, expanded and Lock Screen presentations.
 - System typography: 17 pt semibold Lock Screen titles, 15 pt semibold
   expanded titles, 28 pt primary metrics, 17 pt secondary values, 12 pt medium

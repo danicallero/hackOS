@@ -72,57 +72,62 @@ test.describe("on a tablet", () => {
     await expect(large).toHaveCount(0);
   });
 
-  test("in a list the photo grows and the rest of the row opens the person (H22)", async ({
-    page,
-  }) => {
-    await page.route("**/api/**", async (route) => {
-      const { pathname } = new URL(route.request().url());
-      if (pathname === "/api/me/public-profile") return route.fallback();
-      let body: unknown = { items: [], total: 0 };
-      if (pathname === "/api/me") body = { ...shellUser, capabilities: [CAPABILITIES.ADMIN_ALL] };
-      if (pathname === "/api/users")
-        body = {
-          users: [
-            {
-              id: 11,
-              name: "Ada",
-              surname: "Lovelace",
-              email: "ada@example.com",
-              emailVerified: true,
-              visibleRoleName: "Participant",
-              applicationStatus: null,
-              badgeId: null,
-              language: "en",
-              shirtSize: "M",
-              foodIntolerances: [],
-              foodIntoleranceNotes: null,
-              confirmedSpot: false,
-              isTestAccount: false,
-              image: "/api/users/11/photo?v=1",
-              createdAt: "2026-10-01T12:00:00.000Z",
-            },
-          ],
-          total: 1,
-        };
-      await route.fulfill({ json: body });
+  // A table row on a wide window, a phone row on a narrow one.
+  for (const width of [1280, 390])
+    test(`in a list the photo grows and the rest of the row opens the person at ${width}px (H22)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.route("**/api/**", async (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === "/api/me/public-profile") return route.fallback();
+        let body: unknown = { items: [], total: 0 };
+        if (pathname === "/api/me") body = { ...shellUser, capabilities: [CAPABILITIES.ADMIN_ALL] };
+        if (pathname === "/api/users")
+          body = {
+            users: [
+              {
+                id: 11,
+                name: "Ada",
+                surname: "Lovelace",
+                email: "ada@example.com",
+                emailVerified: true,
+                visibleRoleName: "Participant",
+                applicationStatus: null,
+                badgeId: null,
+                language: "en",
+                shirtSize: "M",
+                foodIntolerances: [],
+                foodIntoleranceNotes: null,
+                confirmedSpot: false,
+                isTestAccount: false,
+                image: "/api/users/11/photo?v=1",
+                createdAt: "2026-10-01T12:00:00.000Z",
+              },
+            ],
+            total: 1,
+          };
+        await route.fulfill({ json: body });
+      });
+      await photos(page);
+      await page.addInitScript(() =>
+        localStorage.setItem("hackos.cookie-notice.dismissed", "true"),
+      );
+      await page.goto("/users");
+      const row = page.getByRole("link", { name: /^Ada Lovelace/ });
+      const large = page.getByRole("img", { name: "Ada Lovelace", exact: true });
+      await expect(row.locator('[data-slot="avatar-image"]')).toBeVisible();
+      await expect(row.getByRole("button")).toHaveCount(0);
+      await row.locator('[data-slot="avatar"]').tap();
+      await expect(large).toBeVisible();
+      await expect(page).toHaveURL(/\/users$/);
+      await large.tap();
+      await expect(large).toHaveCount(0);
+      await expect(page).toHaveURL(/\/users$/);
+      await page.keyboard.press("Tab");
+      await row.focus();
+      await expect(large).toBeVisible();
+      await row.getByText("Ada Lovelace").tap();
+      await expect(page).toHaveURL(/\/users\/11/, { timeout: 20_000 });
     });
-    await photos(page);
-    await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
-    await page.goto("/users");
-    const row = page.getByRole("link", { name: /^Ada Lovelace/ });
-    const large = page.getByRole("img", { name: "Ada Lovelace", exact: true });
-    await expect(row.locator('[data-slot="avatar-image"]')).toBeVisible();
-    await expect(row.getByRole("button")).toHaveCount(0);
-    await row.locator('[data-slot="avatar"]').tap();
-    await expect(large).toBeVisible();
-    await expect(page).toHaveURL(/\/users$/);
-    await large.tap();
-    await expect(large).toHaveCount(0);
-    await expect(page).toHaveURL(/\/users$/);
-    await page.keyboard.press("Tab");
-    await row.focus();
-    await expect(large).toBeVisible();
-    await row.getByText("Ada Lovelace").tap();
-    await expect(page).toHaveURL(/\/users\/11/, { timeout: 20_000 });
-  });
 });

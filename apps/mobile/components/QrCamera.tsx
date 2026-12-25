@@ -2,7 +2,7 @@ import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { useIsFocused } from "expo-router";
 import { type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -15,7 +15,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { GlassView } from "@/components/glass-view";
+import { FixedLayout } from "@/components/fixed-layout";
+import { CAMERA_CONTROL_SIZE, GlassIconButton } from "@/components/glass-icon-button";
+import { ActionButton } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { QrCameraClosing, QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -34,7 +36,7 @@ import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { type OperatorLayout, scanFrameSize } from "@/theme/layout-screens";
-import { radius, type, zIndex } from "@/theme/tokens";
+import { type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
   onValue,
@@ -48,6 +50,9 @@ export function QrCamera({
   hideNfc = false,
   onOpenPeople,
   surfaceHeader,
+  surfaceError,
+  onDismissSurfaceError,
+  surfaceTopInset,
 }: {
   onValue: (value: string) => void;
   onClose?: () => void;
@@ -60,6 +65,9 @@ export function QrCamera({
   hideNfc?: boolean;
   onOpenPeople?: () => void;
   surfaceHeader?: (layout: OperatorLayout) => ReactNode;
+  surfaceError?: string | null;
+  onDismissSurfaceError?: () => void;
+  surfaceTopInset?: number;
 }) {
   const shouldAutoStartNfc = autoStartNfc || (nfcFirst && Platform.OS === "android");
   const nfcSupportStatus = useNfcSupportStatus();
@@ -104,6 +112,9 @@ export function QrCamera({
       {nfcFirst ? (
         <NfcScannerSurface
           header={surfaceHeader}
+          error={surfaceError}
+          onDismissError={onDismissSurfaceError}
+          topInset={surfaceTopInset}
           onOpenPeople={onOpenPeople}
           onValue={onValue}
           onNfc={openNfc}
@@ -319,94 +330,92 @@ function CameraPreview({
   function nfcPermissionButton() {
     if (!onNfc) return null;
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !scanningEnabled }}
+      <ActionButton
+        variant="quiet"
+        label={t("scannerNfcScan")}
         disabled={!scanningEnabled}
         onPress={onNfc}
-        style={styles.primaryButton}
-      >
-        <Text style={styles.primaryButtonText}>{t("scannerNfcScan")}</Text>
-      </Pressable>
+        style={PERMISSION_ACTION}
+      />
     );
   }
 
-  if (!permission || nfcSessionPending) return <View style={styles.black} />;
+  if (!permission || nfcSessionPending)
+    return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
   if (permission.status === "undetermined") {
     if (!scanningEnabled || (requestCameraOnFocus && !permissionError))
-      return <View style={styles.black} />;
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
     return (
-      <View
-        style={[
-          styles.permission,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-        ]}
-      >
-        {permissionError ? (
-          <RequestFeedback error={permissionError} onRetry={requestCamera} />
-        ) : null}
-        <Pressable accessibilityRole="button" onPress={requestCamera} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonText}>{t("scannerCamera")}</Text>
-        </Pressable>
-        {nfcPermissionButton()}
-        {onClose ? (
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>{t("close")}</Text>
-          </Pressable>
-        ) : null}
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
+        <FixedLayout
+          contentStyle={[
+            styles.permission,
+            { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+          ]}
+        >
+          {permissionError ? (
+            <RequestFeedback error={permissionError} onRetry={requestCamera} />
+          ) : null}
+          <ActionButton
+            variant="filled"
+            label={t("scannerCamera")}
+            onPress={requestCamera}
+            style={PERMISSION_ACTION}
+          />
+          {nfcPermissionButton()}
+          {onClose ? <ActionButton label={t("close")} onPress={onClose} /> : null}
+        </FixedLayout>
       </View>
     );
   }
   if (!permission.granted) {
-    if (!scanningEnabled) return <View style={styles.black} />;
+    if (!scanningEnabled)
+      return <View style={[styles.black, { backgroundColor: colors.cameraGround }]} />;
+    const canAskAgain = permission.canAskAgain && Platform.OS !== "ios";
     return (
-      <View
-        style={[
-          styles.permission,
-          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-        ]}
-      >
-        <SymbolView
-          accessible={false}
-          name="camera.fill"
-          tintColor={colors.secondaryLabel}
-          size={42}
-        />
-        <Text selectable style={styles.permissionTitle}>
-          {t("scannerCameraAccess")}
-        </Text>
-        <Text selectable style={styles.permissionBody}>
-          {t("scannerCameraPermissionBody")}
-        </Text>
-        {nfcPermissionButton()}
-        {permissionError ? (
-          <RequestFeedback error={permissionError} onRetry={requestCamera} />
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            void Linking.openSettings().catch((cause) =>
-              setPermissionError(cause instanceof Error ? cause : new Error(String(cause))),
-            )
-          }
-          style={styles.secondaryButton}
+      <View style={[styles.permissionScreen, { backgroundColor: colors.background }]}>
+        <FixedLayout
+          contentStyle={[
+            styles.permission,
+            { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+          ]}
         >
-          <Text style={styles.secondaryButtonText}>{t("mobileSurfaceOpenSettings")}</Text>
-        </Pressable>
-        {permission.canAskAgain && Platform.OS !== "ios" ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={requestCamera}
-            style={styles.primaryButton}
-          >
-            <Text style={styles.primaryButtonText}>{t("scannerRetryCamera")}</Text>
-          </Pressable>
-        ) : null}
-        {onClose ? (
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>{t("close")}</Text>
-          </Pressable>
-        ) : null}
+          <SymbolView
+            accessible={false}
+            name="camera.fill"
+            tintColor={colors.secondaryLabel}
+            size={42}
+          />
+          <Text selectable style={[styles.permissionTitle, { color: colors.label }]}>
+            {t("scannerCameraAccess")}
+          </Text>
+          <Text selectable style={[styles.permissionBody, { color: colors.secondaryLabel }]}>
+            {t("scannerCameraPermissionBody")}
+          </Text>
+          {permissionError ? (
+            <RequestFeedback error={permissionError} onRetry={requestCamera} />
+          ) : null}
+          {canAskAgain ? (
+            <ActionButton
+              variant="filled"
+              label={t("scannerRetryCamera")}
+              onPress={requestCamera}
+              style={PERMISSION_ACTION}
+            />
+          ) : null}
+          <ActionButton
+            variant={canAskAgain ? "plain" : "filled"}
+            label={t("mobileSurfaceOpenSettings")}
+            onPress={() =>
+              void Linking.openSettings().catch((cause) =>
+                setPermissionError(cause instanceof Error ? cause : new Error(String(cause))),
+              )
+            }
+            style={PERMISSION_ACTION}
+          />
+          {nfcPermissionButton()}
+          {onClose ? <ActionButton label={t("close")} onPress={onClose} /> : null}
+        </FixedLayout>
       </View>
     );
   }
@@ -422,7 +431,7 @@ function CameraPreview({
             : { height: next.height, width: next.width },
         );
       }}
-      style={styles.black}
+      style={[styles.black, { backgroundColor: colors.cameraGround }]}
     >
       {isFocused || closing ? (
         <CameraView
@@ -458,81 +467,53 @@ function CameraPreview({
         </Text>
       )}
       {onNfc ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="wave.3.right"
           colorScheme="dark"
+          size={CAMERA_CONTROL_SIZE}
+          accessibilityLabel={t("scannerNfcScan")}
+          disabled={!scanningEnabled}
+          onPress={onNfc}
           style={[styles.cameraControl, { bottom: tabBarBottomInset + 76 }]}
-        >
-          <Pressable
-            accessibilityLabel={t("scannerNfcScan")}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !scanningEnabled }}
-            disabled={!scanningEnabled}
-            onPress={onNfc}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView name="wave.3.right" tintColor="white" size={23} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       {cameraControls.showTorch ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon={torchEnabled ? "flashlight.on.fill" : "flashlight.off.fill"}
           colorScheme="dark"
+          size={CAMERA_CONTROL_SIZE}
+          accessibilityLabel={
+            torchEnabled ? t("scannerTurnOffFlashlight") : t("scannerTurnOnFlashlight")
+          }
+          accessibilityState={{ selected: torchEnabled }}
+          onPress={() => {
+            setTorchEnabled((current) => !current);
+          }}
           style={[styles.cameraControl, { bottom: tabBarBottomInset + 4 }]}
-        >
-          <Pressable
-            accessibilityLabel={
-              torchEnabled ? t("scannerTurnOffFlashlight") : t("scannerTurnOnFlashlight")
-            }
-            accessibilityRole="button"
-            accessibilityState={{ selected: torchEnabled }}
-            onPress={() => {
-              void haptic("selection");
-              setTorchEnabled((current) => !current);
-            }}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView
-              name={torchEnabled ? "flashlight.on.fill" : "flashlight.off.fill"}
-              tintColor="white"
-              size={23}
-              weight="semibold"
-            />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
-      <GlassView
-        glassEffectStyle="regular"
-        isInteractive
+      <GlassIconButton
+        icon="keyboard"
         colorScheme="dark"
+        size={CAMERA_CONTROL_SIZE}
+        testID={UI_TEST_IDS.scanner.manualEntry}
+        accessibilityLabel={t("scannerEnterManually")}
+        onPress={() => {
+          scanCandidate.current = null;
+          setManualEntryVisible(true);
+        }}
         style={[
           styles.cameraControl,
           cameraControls.manualEntrySide === "left" && styles.cameraControlLeft,
           { bottom: tabBarBottomInset + 4 },
         ]}
-      >
-        <Pressable
-          testID={UI_TEST_IDS.scanner.manualEntry}
-          accessibilityLabel={t("scannerEnterManually")}
-          accessibilityRole="button"
-          onPress={() => {
-            void haptic("light");
-            scanCandidate.current = null;
-            setManualEntryVisible(true);
-          }}
-          style={styles.cameraControlPressable}
-        >
-          <SymbolView name="keyboard" tintColor="white" size={23} weight="semibold" />
-        </Pressable>
-      </GlassView>
+      />
       {onClose ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
+        <GlassIconButton
+          icon="chevron.left"
           colorScheme="dark"
+          accessibilityLabel={t("back")}
+          onPress={onClose}
           style={[
             styles.backControl,
             { top: insets.top + 12 },
@@ -542,16 +523,7 @@ function CameraPreview({
               [sideRegion.edge]: Math.max(8, (sideRegion.size - 44) / 2),
             },
           ]}
-        >
-          <Pressable
-            accessibilityLabel={t("back")}
-            accessibilityRole="button"
-            onPress={onClose}
-            style={styles.cameraControlPressable}
-          >
-            <SymbolView name="chevron.left" tintColor="white" size={19} weight="semibold" />
-          </Pressable>
-        </GlassView>
+        />
       ) : null}
       <ScannerCodeEntry
         visible={manualEntryVisible}
@@ -564,8 +536,9 @@ function CameraPreview({
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const FRAME_RADIUS = 28;
+const PERMISSION_ACTION = { minWidth: 200 } as const;
 const styles = StyleSheet.create({
-  black: { backgroundColor: colors.cameraGround, flex: 1 },
+  black: { flex: 1 },
   hint: {
     color: "white",
     fontSize: type.callout.fontSize,
@@ -576,57 +549,31 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   cameraControl: {
-    borderRadius: radius.full,
-    height: 60,
     position: "absolute",
     right: 22,
     zIndex: zIndex.overlay,
-    width: 60,
   },
   cameraControlLeft: { left: 22, right: undefined },
   backControl: {
-    borderRadius: radius.full,
-    height: 44,
     left: 16,
     position: "absolute",
     zIndex: zIndex.overlay,
-    width: 44,
   },
-  cameraControlPressable: {
-    alignItems: "center",
-    borderRadius: radius.full,
-    flex: 1,
-    justifyContent: "center",
-  },
+  permissionScreen: { flex: 1 },
   permission: {
     alignItems: "center",
-    backgroundColor: colors.background,
-    flex: 1,
     gap: 14,
     justifyContent: "center",
     paddingHorizontal: 32,
   },
-  permissionTitle: { color: colors.label, fontSize: type.title2.fontSize, fontWeight: "700" },
+  permissionTitle: {
+    fontSize: type.title2.fontSize,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   permissionBody: {
-    color: colors.secondaryLabel,
     fontSize: type.callout.fontSize,
     lineHeight: 22,
     textAlign: "center",
   },
-  primaryButton: {
-    backgroundColor: colors.accent,
-    borderCurve: "continuous",
-    borderRadius: radius.full,
-    marginTop: 8,
-    minWidth: 200,
-    padding: 14,
-  },
-  primaryButtonText: {
-    color: colors.accentText,
-    fontSize: type.callout.fontSize,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  secondaryButton: { padding: 12 },
-  secondaryButtonText: { color: colors.accent, fontSize: type.callout.fontSize, fontWeight: "600" },
 });

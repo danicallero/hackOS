@@ -50,6 +50,7 @@
     "./queue-ladder": "./src/queue-ladder.ts",
     "./held-list": "./src/held-list.ts",
     "./mascot-art": "./src/mascot-art.ts",
+    "./mascot-motion": "./src/mascot-motion.ts",
     "./art-rotation": "./src/art-rotation.ts",
     "./places": "./src/places.ts",
     "./phone": "./src/phone.ts",

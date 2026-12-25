@@ -688,7 +688,7 @@ Queue (participant):
 | Minimal | ETA minutes (or room initial when called) |
 | Expanded | challenge title, position, ETA; **room only once called** |
 | Lock Screen | same as expanded, plus "+N more queues" when relevant |
-| Called state | compact: `Room B` · expanded: "Go to Room B — location" (alerting update) |
+| Called state | compact: `Room B` · expanded: "Go to", location, then the room at full width, never cut (#1885) (alerting update) |
 | Watch / CarPlay | challenge · `#4`, `~12 min` / room when called |
 
 Meal / activity (staff):

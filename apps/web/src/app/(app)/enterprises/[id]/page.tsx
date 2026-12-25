@@ -105,7 +105,7 @@ export default function EnterpriseDetailPage({
   if (!validId || shownError || !enterprise) {
     return (
       <PageState
-        art={notFound ? "lost" : "warning"}
+        art={notFound ? "lost" : "unplugged"}
         title={notFound ? t("enterpriseNotFoundTitle") : t("couldNotLoadEnterprise")}
         description={errorMsg || t("enterpriseNotLoadedDesc")}
         back={
