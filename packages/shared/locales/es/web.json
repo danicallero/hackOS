@@ -5857,6 +5857,7 @@
   "dsTypeHierarchyDont": "No des el mismo estilo a dos niveles.",
   "dsTypeFiguresDo": "Usa tabular-nums en cifras alineadas o que cambian.",
   "dsTypeFiguresDont": "No dejes que los dígitos de distinto ancho descuadren una columna.",
+  "signUpPromotionalMail": "Quiero recibir correos con novedades y otras actividades de la organización",
   "signUpNameTitle": "¿Cómo te llamas?",
   "dsPropPageHeaderTitleControl": "Control junto al título que cambia lo que nombra, como la sala.",
   "dsUseTypeRowTitle": "El nombre de una fila y las etiquetas de campo",

@@ -174,20 +174,22 @@ delayed receipt check below).
 ### Promotional email needs consent (H51, #1420)
 
 `promotional` (`PROMOTIONAL_CATEGORY`) is email from the organizers about news and
-other activities. It is **off until the person turns it on**: the privacy policy
-says permission for optional communications is requested separately and that
-accepting the terms is not blanket consent, and no form or sign-up step asks
-for it. A missing row therefore means no. It has no other channel, `notify()`
+other activities. It is **off until the person turns it on**, at sign-up or in their
+settings: the privacy policy says permission for optional communications is
+requested separately and that accepting the terms is not blanket consent. The
+box of the sign-up form starts empty and is not required, and leaving it empty
+records nothing. A missing row therefore means no. It has no other channel, `notify()`
 sends nothing else for it, and it never touches operational email, whose content
 stays the same and carries no unsubscribe control.
 
 The choice is a `notification_preferences` row like any other, plus the evidence a
 check constraint requires for this category: `decided_at`, `decided_via`
-(`settings`, `email_link`, `one_click`) and `consented_at`, the last time the
-person gave consent in their settings. Each change is audited as
+(`settings`, `sign_up`, `email_link`, `one_click`) and `consented_at`, the last
+time the person gave consent. Each change is audited as
 `promotional_mail.allowed` or `promotional_mail.stopped` on the person's account
 ([audit trail](./audit-trail.md)); repeating a choice records nothing. The
-first-run prompt refuses the category, so consent is only given in the settings.
+first-run prompt refuses the category. Signing up again with an address that
+already has an account changes nothing.
 Like other preferences, it belongs to the account and not to an edition.
 
 - **Who can get it now:** `promotionalMailRecipients(db, userIds)` in
@@ -204,7 +206,7 @@ Like other preferences, it belongs to the account and not to an edition.
   `/api/unsubscribe/:token`; a `GET` only redirects to the page. Mail apps honor
   the headers only when the DKIM signature covers them.
 - **Undo:** for an hour, the link restores consent that a link withdrew. It never
-  grants consent the person had not given in their settings, because an email can
+  grants consent the person had not given, because an email can
   be forwarded.
 
 The answers never tell whether an account exists. Limits:

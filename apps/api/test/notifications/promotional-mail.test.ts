@@ -397,3 +397,67 @@ describe("undoing an unsubscribe", () => {
     expect(await canGetMail(userId)).toBe(false);
   });
 });
+
+describe("consent at sign-up (H1, H51)", () => {
+  const email = "ada@example.com";
+
+  async function signUp(promotionalMail?: unknown) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      payload: {
+        email,
+        password: "correct-horse-9",
+        name: "Ada",
+        surname: "Example",
+        promotionalMail,
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const { rows } = await pool.query<{ id: number }>(`SELECT id FROM users WHERE email = $1`, [
+      email,
+    ]);
+    expect(rows).toHaveLength(1);
+    return (rows[0] as { id: number }).id;
+  }
+
+  it("records it with its origin, and nothing leaves until the address is verified", async () => {
+    const userId = await signUp(true);
+    const choice = await storedChoice(userId);
+    expect(choice).toMatchObject({ enabled: true, decided_via: "sign_up" });
+    expect(choice.consented_at).toEqual(choice.decided_at);
+    expect(await canGetMail(userId)).toBe(false);
+    await pool.query(`UPDATE users SET email_verified = true WHERE id = $1`, [userId]);
+    expect(await canGetMail(userId)).toBe(true);
+    expect(await history(userId)).toEqual([
+      expect.objectContaining({
+        actor_id: userId,
+        action: "promotional_mail.allowed",
+        after: { promotionalMail: true, method: "sign_up" },
+      }),
+    ]);
+  });
+
+  it.each([undefined, false, "true", 1])("takes %j as no answer", async (answer) => {
+    expect(await storedChoice(await signUp(answer))).toBeUndefined();
+  });
+
+  it("does not change the choice of an account that already has the address", async () => {
+    const userId = await signUp(false);
+    await signUp(true);
+    expect(await storedChoice(userId)).toBeUndefined();
+    await choose(userId, false);
+    const refused = await storedChoice(userId);
+    await signUp(true);
+    expect(await storedChoice(userId)).toEqual(refused);
+  });
+
+  it("lets the undo of a link restore it", async () => {
+    const userId = await signUp(true);
+    const token = signUnsubscribeToken(userId);
+    await fromLink("", token);
+    expect((await storedChoice(userId)).enabled).toBe(false);
+    await fromLink("/undo", token);
+    expect((await storedChoice(userId)).enabled).toBe(true);
+  });
+});

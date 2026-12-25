@@ -5857,6 +5857,7 @@
   "dsTypeHierarchyDont": "Don't give two levels the same style.",
   "dsTypeFiguresDo": "Use tabular-nums for figures that line up or change.",
   "dsTypeFiguresDont": "Don't let digits of different width misalign a column.",
+  "signUpPromotionalMail": "I want to get emails with news and other activities from the organizers",
   "signUpNameTitle": "What's your name?",
   "dsPropPageHeaderTitleControl": "A control beside the title that changes what it names, such as the room.",
   "dsUseTypeRowTitle": "The name of a row, and field labels",

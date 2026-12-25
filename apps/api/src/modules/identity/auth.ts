@@ -6,6 +6,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { constantTimeEqual, makeSignature } from "better-auth/crypto";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { allowPromotionalMailAtSignUp } from "../notifications/promotional-consent.js";
 import { enqueueAuthEmail } from "./outbox.js";
 import { valkeyRateLimitStorage } from "./rate-limit-storage.js";
 
@@ -136,6 +137,16 @@ export const auth = betterAuth({
   database: pool,
   trustedOrigins,
   databaseHooks: {
+    user: {
+      create: {
+        // H51: a repeated address creates nobody, so it cannot change the choice of its owner.
+        after: async (user, context) => {
+          if (context?.body?.promotionalMail === true) {
+            await allowPromotionalMailAtSignUp(Number(user.id));
+          }
+        },
+      },
+    },
     session: {
       create: {
         before: async (session) => {
