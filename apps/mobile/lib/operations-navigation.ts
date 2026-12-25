@@ -58,7 +58,7 @@ export function operationsSectionFromPathname(pathname: string): OperationsSecti
   }
   // Every other page in the Others stack (Wallet, notification settings,
   // reminders, announcements, Storage, Statistics, Company tags, Legal,
-  // Delete account, scan log, sync queue, person details...) is pushed from
+  // Delete account, scan log, person details...) is pushed from
   // Account, so the user is still inside it.
   if (isWithin(normalized, OTHERS_ROOT)) return "account";
   // The same destinations as direct tab routes (`/queue`): when the bar folds them into Others

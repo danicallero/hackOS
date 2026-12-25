@@ -3,13 +3,15 @@ import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { notificationDispatchTotal } from "../../runtime/metrics.js";
-import { dispatchChannel, type OutboxRow } from "./channels/index.js";
+import { type Delivery, type OutboxRow, prepareDelivery } from "./channels/index.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 
 /**
- * Outbox dispatcher (H52, plan/07 §5.4). FOR UPDATE SKIP LOCKED inside one transaction lets several
- * workers drain without sending the same row. Delivery is at-least-once: the providers offer no
- * deduplication, so a process dying between send and commit repeats that row.
+ * Outbox dispatcher (H52, plan/07 §5.4). A short transaction claims one row and leases it by moving
+ * `next_attempt_at` past the send; the provider is contacted with no transaction open, so a slow
+ * relay cannot reach the idle-in-transaction limit (#1817). Delivery is at-least-once: the providers
+ * offer no deduplication, so a process dying between send and commit repeats that row once its lease
+ * ends.
  *
  * Failures back off exponentially and are parked as `failed` (never deleted) after MAX_ATTEMPTS or on
  * a PermanentDispatchError; SupersededDispatchError parks as `superseded` (H51).
@@ -19,6 +21,8 @@ const QUEUE_NAME = "notifications-outbox";
 const MAX_ATTEMPTS = 8;
 const BASE_DELAY_MS = 30_000;
 const MAX_DELAY_MS = 30 * 60_000;
+/** Longer than an SMTP send whose every step nears its own timeout (channels/email-adapters/smtp.ts). */
+const SEND_LEASE_MS = 5 * 60_000;
 
 function backoffDelayMs(attempts: number): number {
   const delay = BASE_DELAY_MS * 2 ** Math.max(0, attempts - 1);
@@ -35,73 +39,62 @@ interface DrainResult {
 
 type RowOutcome = "sent" | "failed" | "parked" | "superseded";
 
-type ClaimedRow = { row: OutboxRow; accountState: string };
+type LeasedRow = OutboxRow & { leased_until: string };
+
+const ACTIVE_USER = "u.account_state = 'active' AND u.anonymized_at IS NULL";
 
 // Account removal locks the user before deleting its outbox rows, so claiming a row first would
 // deadlock against it. The candidate read is unlocked; the row is claimed under the user lock.
-async function claimNextRow(client: PoolClient): Promise<ClaimedRow | null> {
-  const { rows: candidates } = await client.query(
-    `SELECT id, user_id
-       FROM notification_outbox
-       WHERE status = 'queued' AND next_attempt_at <= now()
-       ORDER BY id
-       LIMIT 100`,
+// Rows of an account being removed stay unclaimed: its removal deletes them (H54).
+async function claimNextRow(client: PoolClient): Promise<LeasedRow | null> {
+  const { rows: candidates } = await client.query<{ id: number; user_id: number }>(
+    `SELECT o.id, o.user_id
+       FROM notification_outbox o
+       JOIN users u ON u.id = o.user_id
+      WHERE o.status = 'queued' AND o.next_attempt_at <= now() AND ${ACTIVE_USER}
+      ORDER BY o.id
+      LIMIT 100`,
   );
-  for (const candidate of candidates as Array<{ id: number; user_id: number }>) {
-    // H54: lock the user before the outbox row. Removal takes the same
-    // user-first order, while SKIP LOCKED lets concurrent drains move on
-    // to a different person instead of selecting the same candidate and
-    // stopping after the first worker commits it.
-    // A share lock still excludes removal while letting notifyMany enqueue
-    // for this person during a slow send.
-    const lockedUser = await client.query<{ id: number; account_state: string }>(
-      `SELECT id, account_state FROM users WHERE id = $1 FOR SHARE SKIP LOCKED`,
+  for (const candidate of candidates) {
+    // SKIP LOCKED lets concurrent drains move on to a different person instead of selecting the
+    // same candidate. A share lock still excludes removal while letting notifyMany enqueue.
+    const lockedUser = await client.query(
+      `SELECT 1 FROM users u WHERE u.id = $1 AND ${ACTIVE_USER} FOR SHARE SKIP LOCKED`,
       [candidate.user_id],
     );
     if (!lockedUser.rows[0]) continue;
 
-    const { rows } = await client.query(
-      `SELECT id, user_id, category, channel, payload, attempts, created_at
-         FROM notification_outbox
-        WHERE id = $1 AND status = 'queued' AND next_attempt_at <= now()
-        FOR UPDATE SKIP LOCKED`,
-      [candidate.id],
+    const { rows } = await client.query<LeasedRow>(
+      `UPDATE notification_outbox
+          SET next_attempt_at = now() + make_interval(secs => $2)
+        WHERE id = (
+          SELECT id FROM notification_outbox
+           WHERE id = $1 AND status = 'queued' AND next_attempt_at <= now()
+           FOR UPDATE SKIP LOCKED
+        )
+        RETURNING id, user_id, category, channel, payload, attempts, created_at,
+                  next_attempt_at::text AS leased_until`,
+      [candidate.id, SEND_LEASE_MS / 1000],
     );
-    const row = rows[0] as OutboxRow | undefined;
-    if (row) return { row, accountState: lockedUser.rows[0].account_state };
+    if (rows[0]) return rows[0];
   }
   return null;
 }
 
-async function supersedeClosedAccount(client: PoolClient, row: OutboxRow): Promise<RowOutcome> {
-  await client.query(
-    `UPDATE notification_outbox
-        SET status = 'superseded', attempts = attempts + 1,
-            last_error = 'Account closed before notification delivery'
-      WHERE id = $1`,
-    [row.id],
-  );
-  notificationDispatchTotal.inc({ channel: row.channel, outcome: "superseded" });
-  return "superseded";
-}
+/** A failure reported after the lease ended must not undo what a later attempt recorded. */
+const LEASE_HELD = "status = 'queued' AND next_attempt_at = $4::timestamptz";
 
 async function recordDispatchFailure(
   client: PoolClient,
-  row: OutboxRow,
+  row: LeasedRow,
   err: unknown,
 ): Promise<RowOutcome> {
-  // A SQL error inside the send aborts the transaction; undo to the
-  // savepoint so the attempt is still recorded. Other failures keep the
-  // adapter's writes.
-  await client
-    .query("RELEASE SAVEPOINT send")
-    .catch(() => client.query("ROLLBACK TO SAVEPOINT send"));
   if (err instanceof SupersededDispatchError) {
     await client.query(
       `UPDATE notification_outbox
        SET status = 'superseded', attempts = $2, last_error = $3
-       WHERE id = $1`,
-      [row.id, row.attempts + 1, err.message],
+       WHERE id = $1 AND ${LEASE_HELD}`,
+      [row.id, row.attempts + 1, err.message, row.leased_until],
     );
     notificationDispatchTotal.inc({ channel: row.channel, outcome: "superseded" });
     return "superseded";
@@ -113,8 +106,8 @@ async function recordDispatchFailure(
     await client.query(
       `UPDATE notification_outbox
        SET status = 'failed', attempts = $2, last_error = $3
-       WHERE id = $1`,
-      [row.id, attempts, message],
+       WHERE id = $1 AND ${LEASE_HELD}`,
+      [row.id, attempts, message, row.leased_until],
     );
     notificationDispatchTotal.inc({
       channel: row.channel,
@@ -125,12 +118,37 @@ async function recordDispatchFailure(
   const delayMs = backoffDelayMs(attempts);
   await client.query(
     `UPDATE notification_outbox
-     SET attempts = $2, last_error = $3, next_attempt_at = now() + make_interval(secs => $4)
-     WHERE id = $1`,
-    [row.id, attempts, message, delayMs / 1000],
+     SET attempts = $2, last_error = $3, next_attempt_at = now() + make_interval(secs => $5)
+     WHERE id = $1 AND ${LEASE_HELD}`,
+    [row.id, attempts, message, row.leased_until, delayMs / 1000],
   );
   notificationDispatchTotal.inc({ channel: row.channel, outcome: "retry" });
   return "failed";
+}
+
+type Claim = { row: LeasedRow; deliver: Delivery };
+
+async function claimAndPrepare(client: PoolClient): Promise<Claim | RowOutcome | null> {
+  const row = await claimNextRow(client);
+  if (!row) return null;
+  await client.query("SAVEPOINT prepare");
+  try {
+    return { row, deliver: await prepareDelivery(client, row) };
+  } catch (err) {
+    await client.query("ROLLBACK TO SAVEPOINT prepare");
+    return recordDispatchFailure(client, row, err);
+  }
+}
+
+/** Same user-first lock order as the claim. A closed account has nothing left to record (H54). */
+async function settle(row: LeasedRow, record: (client: PoolClient) => Promise<void>) {
+  await withTransaction(async (client) => {
+    const active = await client.query(
+      `SELECT 1 FROM users u WHERE u.id = $1 AND ${ACTIVE_USER} FOR SHARE`,
+      [row.user_id],
+    );
+    if (active.rows[0]) await record(client);
+  });
 }
 
 /**
@@ -138,25 +156,27 @@ async function recordDispatchFailure(
  * (docs/big-event-readiness.md).
  */
 async function claimAndDispatchOne(): Promise<RowOutcome | null> {
-  return withTransaction(async (client) => {
-    const claimed = await claimNextRow(client);
-    if (!claimed) return null;
-    const { row, accountState } = claimed;
-    if (accountState !== "active") return supersedeClosedAccount(client, row);
-
-    await client.query("SAVEPOINT send");
-    try {
-      await dispatchChannel(client, row);
-      await client.query(
-        `UPDATE notification_outbox SET status = 'sent', sent_at = now() WHERE id = $1`,
-        [row.id],
-      );
-      notificationDispatchTotal.inc({ channel: row.channel, outcome: "sent" });
-      return "sent";
-    } catch (err) {
-      return recordDispatchFailure(client, row, err);
-    }
+  const claim = await withTransaction(claimAndPrepare);
+  if (claim === null || typeof claim === "string") return claim;
+  const { row, deliver } = claim;
+  try {
+    await deliver();
+  } catch (err) {
+    let outcome: RowOutcome = "failed";
+    await settle(row, async (client) => {
+      outcome = await recordDispatchFailure(client, row, err);
+    });
+    return outcome;
+  }
+  await settle(row, async (client) => {
+    await client.query(
+      `UPDATE notification_outbox SET status = 'sent', sent_at = now()
+        WHERE id = $1 AND status = 'queued'`,
+      [row.id],
+    );
   });
+  notificationDispatchTotal.inc({ channel: row.channel, outcome: "sent" });
+  return "sent";
 }
 
 /** Exported so tests do not wait on BullMQ repeat timing. */

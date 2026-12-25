@@ -1,34 +1,39 @@
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { useLocale } from "@/lib/i18n";
+import { RetryButton, type RetryProps } from "@/components/common/retry-button";
+import { Alert } from "@/components/ui/alert";
+import { canRetry } from "@/lib/api-error-text";
 
-export function ContextualError({
+export function ContextualError<E = unknown>({
+  title,
   message,
+  error,
   onRetry,
-  retrying = false,
+  retrying,
+  onDismiss,
   className,
-}: {
+  "data-testid": testId,
+}: RetryProps<E> & {
+  /** Already localized. Names what failed when the message alone does not. */
+  title?: string;
   /** Already localized. */
-  message: string;
-  /** Omit for non-retriable failures. */
-  onRetry?: () => void;
-  retrying?: boolean;
+  message: React.ReactNode;
+  onDismiss?: () => void;
   className?: string;
+  "data-testid"?: string;
 }) {
-  const { t } = useLocale();
-
   return (
-    <Alert variant="destructive" className={className}>
-      <WarningCircleIcon aria-hidden="true" />
-      <AlertDescription className="min-w-0 gap-3">
-        <p className="text-pretty">{message}</p>
-        {onRetry && (
-          <Button type="button" variant="outline" onClick={onRetry} loading={retrying}>
-            {t("retry")}
-          </Button>
-        )}
-      </AlertDescription>
+    <Alert
+      variant="destructive"
+      title={title}
+      data-testid={testId}
+      className={className}
+      onDismiss={onDismiss}
+      action={
+        onRetry && canRetry(error) ? (
+          <RetryButton inMessage onRetry={onRetry} retrying={retrying} />
+        ) : undefined
+      }
+    >
+      {message}
     </Alert>
   );
 }

@@ -10,7 +10,7 @@ import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
 import { projectCoverUrl } from "@/lib/project-assets";
@@ -35,7 +35,8 @@ export default function DemoProjectPage() {
       <PageState
         title={t("couldNotLoadProject")}
         description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
-        onRetry={canRetry(form.error) ? form.reload : undefined}
+        error={form.error}
+        onRetry={form.reload}
       />
     );
   if (!form.data) return <SkeletonRecord />;

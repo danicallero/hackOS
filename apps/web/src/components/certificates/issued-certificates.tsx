@@ -72,7 +72,7 @@ export function IssuedCertificates({
     setPending(true);
     try {
       await action();
-      issued.reload();
+      void issued.reload();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUseCertificate")), t("toastCertificate"));
     } finally {
@@ -89,7 +89,7 @@ export function IssuedCertificates({
   );
   const downloadAction = (c: Certificate): RowAction => ({
     id: "download",
-    label: t("certificateDownload"),
+    label: t("certificateDownloadOf", { name: c.recipientName }),
     icon: <DownloadSimpleIcon aria-hidden="true" />,
     onSelect: () => void run(() => certificatesApi.download(c.id)),
     disabled: pending,
@@ -103,7 +103,7 @@ export function IssuedCertificates({
     },
     {
       id: "revoke",
-      label: t("certificateRevoke"),
+      label: t("certificateRevokeTitle"),
       icon: <ProhibitIcon aria-hidden="true" />,
       onSelect: () => {
         setRevoking(c);
@@ -123,7 +123,7 @@ export function IssuedCertificates({
     {
       id: "recipient",
       header: t("certificateRecipientName"),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (c) => c.recipientName,
       sortable: true,
     },
@@ -133,7 +133,7 @@ export function IssuedCertificates({
       cell: (c) => (
         <div>
           <p>{c.typeName}</p>
-          {c.activityName && <p className="text-muted-foreground text-xs">{c.activityName}</p>}
+          {c.activityName && <p className="type-meta">{c.activityName}</p>}
         </div>
       ),
     },
@@ -197,6 +197,7 @@ export function IssuedCertificates({
         />
       )}
       <DataTable
+        label={t("certificateIssuedRegister")}
         grid="issued-certificate"
         columns={columns}
         data={held.items}

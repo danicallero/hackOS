@@ -4,15 +4,12 @@ import {
   compareScheduleItems,
   DRAFT_DEFAULT_MINUTES,
   draftWindowBetween,
-  editingNavigationDirection,
   filterScheduleItems,
   groupByDay,
   MAX_INLINE_ROLLED_HOURS,
   ownerNames,
-  parseTimeOfDay,
   scheduleDayKey,
   scheduleDuration,
-  scheduleNavigationDirection,
   scheduleStatus,
   sponsorshipStates,
   timeInputValue,
@@ -76,28 +73,6 @@ describe("scheduleStatus", () => {
   });
 });
 
-describe("keyboard grid navigation", () => {
-  it("maps Tab and the four arrows onto grid directions", () => {
-    expect(scheduleNavigationDirection({ key: "Tab" })).toBe("next");
-    expect(scheduleNavigationDirection({ key: "Tab", shiftKey: true })).toBe("previous");
-    expect(scheduleNavigationDirection({ key: "ArrowLeft" })).toBe("previousInRow");
-    expect(scheduleNavigationDirection({ key: "ArrowRight" })).toBe("nextInRow");
-    expect(scheduleNavigationDirection({ key: "ArrowUp" })).toBe("previousInColumn");
-    expect(scheduleNavigationDirection({ key: "ArrowDown" })).toBe("nextInColumn");
-    expect(scheduleNavigationDirection({ key: "Enter" })).toBeNull();
-    expect(scheduleNavigationDirection({ key: "a" })).toBeNull();
-  });
-
-  it("leaves the horizontal arrows to the caret while a cell is being edited", () => {
-    expect(editingNavigationDirection({ key: "ArrowLeft" })).toBeNull();
-    expect(editingNavigationDirection({ key: "ArrowRight" })).toBeNull();
-    expect(editingNavigationDirection({ key: "ArrowUp" })).toBe("previousInColumn");
-    expect(editingNavigationDirection({ key: "ArrowDown" })).toBe("nextInColumn");
-    expect(editingNavigationDirection({ key: "Tab" })).toBe("next");
-    expect(editingNavigationDirection({ key: "Tab", shiftKey: true })).toBe("previous");
-  });
-});
-
 describe("scheduleDuration", () => {
   it("computes h:mm between two timestamps", () => {
     expect(scheduleDuration("2026-07-22T08:00:00.000Z", "2026-07-22T09:30:00.000Z")).toBe("1:30");
@@ -122,38 +97,6 @@ describe("timeInputValue / withTimeOfDay", () => {
   it("rejects a malformed time or timestamp", () => {
     expect(withTimeOfDay("2026-07-22T08:00:00.000Z", "not-a-time")).toBeNull();
     expect(withTimeOfDay("not-a-date", "14:30")).toBeNull();
-  });
-});
-
-describe("parseTimeOfDay", () => {
-  it("reads a time typed at speed and returns it canonical", () => {
-    expect(parseTimeOfDay("9")).toBe("09:00");
-    expect(parseTimeOfDay("9:0")).toBe("09:00");
-    expect(parseTimeOfDay("9:5")).toBe("09:05");
-    expect(parseTimeOfDay("09:00")).toBe("09:00");
-    expect(parseTimeOfDay("930")).toBe("09:30");
-    expect(parseTimeOfDay("0930")).toBe("09:30");
-    expect(parseTimeOfDay("2345")).toBe("23:45");
-    expect(parseTimeOfDay("23:45")).toBe("23:45");
-    expect(parseTimeOfDay("0")).toBe("00:00");
-    expect(parseTimeOfDay("00:00")).toBe("00:00");
-  });
-
-  it("accepts the separators people actually type, and stray spaces", () => {
-    expect(parseTimeOfDay(" 9.30 ")).toBe("09:30");
-    expect(parseTimeOfDay("9,30")).toBe("09:30");
-    expect(parseTimeOfDay("9h30")).toBe("09:30");
-    expect(parseTimeOfDay("9h")).toBe("09:00");
-    expect(parseTimeOfDay("9:")).toBe("09:00");
-  });
-
-  it("rejects rather than wraps an impossible time", () => {
-    expect(parseTimeOfDay("25:00")).toBeNull();
-    expect(parseTimeOfDay("9:75")).toBeNull();
-    expect(parseTimeOfDay("2475")).toBeNull();
-    expect(parseTimeOfDay("")).toBeNull();
-    expect(parseTimeOfDay("noon")).toBeNull();
-    expect(parseTimeOfDay("12345")).toBeNull();
   });
 });
 

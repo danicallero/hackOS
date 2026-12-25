@@ -30,7 +30,10 @@ function. Never write a regex literal in a layout: serialization drops its backs
 against the camera): slots are sized to their text and centered, and the queue
 shows a short room code ("Aula 3.0" -> "A3.0", "Room B" -> "RB"). The called
 Lock Screen banner shows the room without its location, and the count-up sits
-left-aligned under "Called". Pieces every kind repeats live in `widgets/live-activity-kit.tsx`
+left-aligned under "Called". A called room is never cut (#1885): the region beside the camera
+is about 110 pt wide and cuts a name as short as "Salón de actos", so names never go there;
+the room takes the full width of the bottom region, and past 24 characters it uses 20 pt and
+two lines, in the island and on the Lock Screen. Pieces every kind repeats live in `widgets/live-activity-kit.tsx`
 (#1134): island slot caps and `islandSide`, `secondary`/`colorMods`, the
 accent palette (`islandAccent`, `neutral`, `bannerAccent`), the counter and
 ratio views, the caption, the **Scan** circle, the layout modifiers
@@ -57,9 +60,9 @@ Apple's HIG:
 | --- | --- | --- |
 | Compact leading / trailing | `#4` / `~12m` (hourglass while the ETA is unknown); called: door / room (or the count-up when the room is unknown); in room: `person.2` / room | category symbol / countdown to the start; live: `42/180` (scanned / accredited, the denominator smaller and secondary; the bare count without one or past 7 characters) |
 | Minimal | ring of the climb to the front with the position inside; called/in room: the phase symbol | live: ring of the scanned share of accredited people (the count without a denominator); upcoming: category symbol (20 pt) |
-| Expanded | position / ETA (or "Estimating…"); called: door / "Go to" room; bottom: challenge · +N more queues, location · called count-up, stage track | upcoming: symbol / starts-in countdown, name, `hh:mm–hh:mm · location`; live: circular **Scan** / Scanned `42/180`, name + live state, ends-in, then scanned-share bar (elapsed time without a denominator) |
-| Lock Screen | challenge … +N more queues; position leading (17 pt), ETA trailing (28 pt, accent); called: count-up leading, "Go to" over location + room (green) on one baseline trailing; stage track with labels | symbol + name and optional live state; context/ends-in leading, 28 pt countdown/Scanned `42/180` trailing; live puts circular **Scan** beside ends-in, with a full-width bar below |
-| Watch Smart Stack / CarPlay (`bannerSmall`) | challenge · hero `#4`, line `~12 min`; called: "Go to" room + location; in room: room | name · countdown, or `42/180` + "Scanned"; no buttons |
+| Expanded | position / ETA (or "Estimating…"); called: door + called count-up / "Go to" + location; bottom: the room at full width (28 pt, trailing), challenge · +N more queues, stage track | upcoming: symbol / starts-in countdown, name, `hh:mm–hh:mm · location`; live: circular **Scan** / Scanned `42/180`, name + live state, ends-in, then scanned-share bar (elapsed time without a denominator) |
+| Lock Screen | challenge … +N more queues; position leading (17 pt), ETA trailing (28 pt, accent); called: count-up leading, "Go to" over the room (green) trailing; stage track with labels | symbol + name and optional live state; context/ends-in leading, 28 pt countdown/Scanned `42/180` trailing; live puts circular **Scan** beside ends-in, with a full-width bar below |
+| Watch Smart Stack / CarPlay (`bannerSmall`) | challenge · hero `#4`, line `~12 min`; called: "Go to" room + location; in room: room. Past 14 characters the hero takes two lines and the location gives way | name · countdown, or `42/180` + "Scanned"; no buttons |
 
 Lock Screen banners keep the system's black card (design decision: it makes the activity stand out). The attendee and
 deadline compact slots use the patched `compactCountdown="short"`: from one

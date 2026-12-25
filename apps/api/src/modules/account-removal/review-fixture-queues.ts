@@ -246,7 +246,7 @@ async function deleteSponsorsAndEnterprises(
     [enterpriseIds],
   );
   if (enterpriseRefs.length > 0) {
-    throw integrity("Review fixture enterprise has unexpected references.");
+    throw integrity("Review fixture company has unexpected references.");
   }
   await client.query(`DELETE FROM enterprises WHERE id = ANY($1::int[])`, [enterpriseIds]);
 }

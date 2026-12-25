@@ -1,3 +1,4 @@
+import { socialUrlOf } from "@hackos/shared/social-links";
 import { z } from "zod";
 
 const CONTROL_CHARACTERS = /\p{Cc}/u;
@@ -32,24 +33,12 @@ const socialUrl = z
   .min(1)
   .max(200)
   .transform((value, ctx) => {
-    let url: URL;
-    try {
-      url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`);
-    } catch {
+    const url = socialUrlOf(value);
+    if (url === null) {
       ctx.addIssue({ code: "custom", message: "Must be a valid https link" });
       return z.NEVER;
     }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      !url.hostname.includes(".") ||
-      url.href.length > 300
-    ) {
-      ctx.addIssue({ code: "custom", message: "Must be a valid https link" });
-      return z.NEVER;
-    }
-    return url.href;
+    return url;
   });
 
 export const socialLink = z.object({ kind: z.enum(SOCIAL_KINDS), url: socialUrl });

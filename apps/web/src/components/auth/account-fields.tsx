@@ -3,12 +3,7 @@
 import type { ReactNode } from "react";
 import type { Control, FieldValues } from "react-hook-form";
 import { z } from "zod";
-import {
-  AuthEmailField,
-  AuthLanguageSelect,
-  AuthNameFields,
-  AuthPasswordField,
-} from "@/components/auth/auth-fields";
+import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
 import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -34,31 +29,20 @@ export function passwordsMatch(
   ];
 }
 
-/** Place inside a `Form` whose values extend `accountShape`. */
-export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) {
-  // The form's field names are fixed by `accountShape`; the control is generic only to accept any superset.
-  const fields = props.control as unknown as Control<AccountFormValues>;
-  return (
-    <>
-      <AuthNameFields control={fields} nameKey="name" surnameKey="surname" />
-      <CredentialFields {...props} />
-      <AuthLanguageSelect />
-    </>
-  );
-}
-
 interface CredentialProps<T extends FieldValues> {
   control: Control<T>;
   emailLocked?: boolean;
   emailHint?: ReactNode;
 }
 
+/** Place inside a `Form` whose values extend `accountShape`. */
 export function CredentialFields<T extends FieldValues>({
   control,
   emailLocked,
   emailHint,
 }: CredentialProps<T>) {
   const { t } = useLocale();
+  // The field names are fixed by `accountShape`; the control is generic only to accept any superset.
   const fields = control as unknown as Control<AccountFormValues>;
   return (
     <>
@@ -73,7 +57,7 @@ export function CredentialFields<T extends FieldValues>({
         control={fields}
         name="password"
         label={t("password")}
-        hint={t("atLeastEight")}
+        labelAction={<span className="type-meta">{t("atLeastEight")}</span>}
       />
       <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
     </>

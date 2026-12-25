@@ -11,8 +11,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-
-export { dialogIconButtonClass } from "@/components/ui/dialog";
+import type { DismissGuard } from "@/components/ui/overlay-guard";
+import { titleWhenCut } from "@/lib/title-when-cut";
 
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,6 @@ const SIZES = {
 export function Modal({
   open,
   onOpenChange,
-  onCloseAutoFocus,
   onKeyDown,
   trigger,
   title,
@@ -38,12 +37,13 @@ export function Modal({
   headerNavigation,
   floatingContent,
   floatingFocus = true,
+  pending = false,
+  dirty,
   className,
   children,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   onKeyDown?: React.ComponentProps<typeof DialogContent>["onKeyDown"];
   trigger?: React.ReactNode;
   title: string;
@@ -60,13 +60,20 @@ export function Modal({
   floatingFocus?: boolean;
   className?: string;
   children?: React.ReactNode;
-}) {
+} & DismissGuard) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} modal={!(floatingContent && floatingFocus)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !pending) onOpenChange?.(next);
+      }}
+      modal={!(floatingContent && floatingFocus)}
+    >
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
-        onCloseAutoFocus={onCloseAutoFocus}
         onKeyDown={onKeyDown}
+        pending={pending}
+        dirty={dirty}
         className={cn(SIZES[size], className)}
         floatingContent={floatingContent}
         floatingFocus={floatingFocus}
@@ -91,7 +98,7 @@ export function Modal({
                   "heading-label min-w-0 break-words",
                   headerNavigation && "max-sm:truncate max-sm:[text-box:normal]",
                 )}
-                title={title}
+                {...titleWhenCut(title)}
               >
                 {title}
               </span>
@@ -114,7 +121,7 @@ export function Modal({
           )}
         </DialogHeader>
         {/* The vertical bleed keeps a field's focus ring inside the scroll clip. */}
-        <div className="-mx-6 -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-1">
+        <div className="relative -mx-(--inset-overlay) -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-(--inset-overlay) py-1">
           <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}

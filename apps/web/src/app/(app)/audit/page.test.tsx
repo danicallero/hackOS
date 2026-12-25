@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/lib/api-error-text", () => ({
   apiErrorText: (_err: unknown, _t: unknown, fallback: string) => fallback,
+  canRetry: () => true,
 }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key, language: "en" }),

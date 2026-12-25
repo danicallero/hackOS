@@ -2,11 +2,10 @@
 
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CountChip } from "@/components/common/count-chip";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { MessagesTab } from "./inbox-tabs";
@@ -21,7 +20,7 @@ export default function InboxPage() {
       <div className="flex items-center justify-between gap-3">
         <Button
           type="button"
-          variant={unreadOnly ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={unreadOnly}
           onClick={() =>
             window.history.replaceState(null, "", unreadOnly ? "/inbox" : "/inbox?view=unread")
@@ -31,11 +30,14 @@ export default function InboxPage() {
           {t("inboxUnreadOnly")}
           {unread > 0 && <CountChip>{unread}</CountChip>}
         </Button>
-        <IconButton asChild label={t("notificationSettings")} variant="ghost" className="-me-2.5">
-          <Link href="/inbox/preferences">
-            <GearSixIcon aria-hidden="true" />
-          </Link>
-        </IconButton>
+        <LinkIconButton
+          label={t("notificationSettings")}
+          variant="ghost"
+          flush="end"
+          href="/inbox/preferences"
+        >
+          <GearSixIcon aria-hidden="true" />
+        </LinkIconButton>
       </div>
       <MessagesTab unreadOnly={unreadOnly} />
     </div>

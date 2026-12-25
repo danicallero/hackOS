@@ -9,6 +9,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate, fromDatetimeLocal } from "@/lib/datetime";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { useLocale } from "@/lib/i18n";
 import { invalidateAllServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
@@ -51,7 +53,7 @@ export function EditionsTab() {
   /** Lifecycle changes alter what every screen shows. */
   async function afterChange() {
     invalidateAllServerState();
-    reload();
+    void reload();
     await refresh();
   }
 
@@ -75,7 +77,11 @@ export function EditionsTab() {
 
   if (error && !data) {
     return (
-      <FieldError className="pb-0">{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>
+      <LoadFailure
+        title={t("couldNotLoadEventSettings")}
+        error={error}
+        onRetry={async () => reload()}
+      />
     );
   }
 
@@ -83,7 +89,7 @@ export function EditionsTab() {
 
   return (
     <div className="space-y-2">
-      <ul className="divide-y divide-border/60 border-y border-border/60">
+      <ul className="divide-y divide-border border-y border-border sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-4">
         {items.map((edition) => {
           const dates = [edition.startsAt, edition.endsAt]
             .filter((value): value is string => !!value)
@@ -91,10 +97,13 @@ export function EditionsTab() {
             .join(" – ");
           const pending = pendingKey === edition.eventKey;
           return (
-            <li key={edition.eventKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <li
+              key={edition.eventKey}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:col-span-full sm:grid sm:grid-cols-subgrid"
+            >
               <div className="min-w-0 flex-1">
                 <p className="truncate type-label">{edition.name}</p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="truncate type-meta">
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
               </div>
@@ -135,7 +144,7 @@ export function EditionsTab() {
           );
         })}
       </ul>
-      <Button type="button" variant="ghost" className="-ml-3" onClick={() => setCreating(true)}>
+      <Button type="button" variant="outline" onClick={() => setCreating(true)}>
         <PlusIcon aria-hidden="true" />
         {t("editionCreate")}
       </Button>
@@ -183,8 +192,10 @@ function CreateEditionModal({
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(false);
 
+  const nameMissing = invalid && !name.trim();
+  const keyInvalid = invalid && !EDITION_KEY_PATTERN.test(eventKey);
+
   function change(next: boolean) {
-    if (pending) return;
     if (!next) {
       setEventKey("");
       setName("");
@@ -199,6 +210,7 @@ function CreateEditionModal({
     event.preventDefault();
     if (!EDITION_KEY_PATTERN.test(eventKey) || !name.trim()) {
       setInvalid(true);
+      focusFirstInvalid(document.getElementById(formId));
       return;
     }
     setPending(true);
@@ -221,6 +233,7 @@ function CreateEditionModal({
   return (
     <Modal
       open={open}
+      pending={pending}
       onOpenChange={change}
       title={t("editionCreate")}
       size="sm"
@@ -237,22 +250,34 @@ function CreateEditionModal({
     >
       <form id={formId} onSubmit={submit} className="space-y-4 py-1" noValidate>
         <div className="space-y-(--space-related)">
-          <Label htmlFor={`${formId}-name`}>{t("editionName")}</Label>
+          <Label htmlFor={`${formId}-name`} required>
+            {t("editionName")}
+          </Label>
           <Input
             id={`${formId}-name`}
+            aria-required
             value={name}
-            aria-invalid={invalid && !name.trim()}
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? `${formId}-name-error` : undefined}
             onChange={(event) => setName(event.target.value)}
           />
+          {nameMissing && <FieldError id={`${formId}-name-error`}>{t("fieldRequired")}</FieldError>}
         </div>
         <div className="space-y-(--space-related)">
-          <Label htmlFor={`${formId}-key`}>{t("editionKey")}</Label>
+          <Label htmlFor={`${formId}-key`} required>
+            {t("editionKey")}
+          </Label>
           <Input
             id={`${formId}-key`}
+            aria-required
             value={eventKey}
-            aria-invalid={invalid && !EDITION_KEY_PATTERN.test(eventKey)}
+            aria-invalid={keyInvalid}
+            aria-describedby={keyInvalid ? `${formId}-key-error` : undefined}
             onChange={(event) => setEventKey(event.target.value.toLowerCase())}
           />
+          {keyInvalid && (
+            <FieldError id={`${formId}-key-error`}>{t("editionKeyInvalid")}</FieldError>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-(--space-related)">

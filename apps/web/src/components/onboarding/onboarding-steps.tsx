@@ -5,8 +5,7 @@ import type {
   OnboardingStep,
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import Link from "next/link";
@@ -20,8 +19,8 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { Confetti } from "@/components/common/confetti";
+import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
@@ -40,6 +39,9 @@ import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
+import { NewTabNote } from "@/components/ui/new-tab-note";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -183,6 +185,7 @@ export function MentorStep(props: StepProps) {
   const published = props.status === "completed";
   const [phase, setPhase] = useState<"ask" | "what" | "when">(published ? "what" : "ask");
   const [answer, setAnswer] = useState<"mentor" | "decline" | null>(null);
+  const [unanswered, setUnanswered] = useState(false);
   const canDecline = props.allowed.includes("decline");
   // Only the last button is the opt-in: leaving through a marker keeps the edits unpublished.
   const [publishing, setPublishing] = useState(false);
@@ -209,7 +212,7 @@ export function MentorStep(props: StepProps) {
     else props.decide("complete");
   }
   return (
-    <div ref={root} className="space-y-(--page-section-gap)">
+    <div ref={root} className="space-y-(--space-within-section)">
       {phase === "ask" && (
         <section aria-labelledby="onboarding-mentor-question" className="space-y-3">
           <h2
@@ -221,24 +224,32 @@ export function MentorStep(props: StepProps) {
             {t("onboardingMentorQuestion")}
           </h2>
           {canDecline ? (
-            <ChoiceGroup labelledBy="onboarding-mentor-question" className="space-y-3">
-              <ChoiceCard
+            <RadioGroup
+              label={t("onboardingMentorQuestion")}
+              required
+              error={unanswered ? t("onboardingMentorChoose") : undefined}
+              variant="card"
+              size="lg"
+              value={answer}
+              onValueChange={(value) => {
+                setAnswer(value);
+                setUnanswered(false);
+              }}
+              disabled={props.pending}
+            >
+              <RadioOption
+                value="mentor"
                 icon={HandHeartIcon}
-                title={t("onboardingMentorYes")}
-                body={t("onboardingMentorYesBody")}
-                checked={answer === "mentor"}
-                disabled={props.pending}
-                onSelect={() => setAnswer("mentor")}
+                label={t("onboardingMentorYes")}
+                description={t("onboardingMentorYesBody")}
               />
-              <ChoiceCard
+              <RadioOption
+                value="decline"
                 icon={ProhibitIcon}
-                title={t("onboardingNotTechnical")}
-                body={t("onboardingNotTechnicalBody")}
-                checked={answer === "decline"}
-                disabled={props.pending}
-                onSelect={() => setAnswer("decline")}
+                label={t("onboardingNotTechnical")}
+                description={t("onboardingNotTechnicalBody")}
               />
-            </ChoiceGroup>
+            </RadioGroup>
           ) : (
             <p className="text-muted-foreground max-w-prose text-pretty">
               {t("onboardingMentorYesBody")}
@@ -250,9 +261,11 @@ export function MentorStep(props: StepProps) {
               canDecline
                 ? {
                     label: t("onboardingContinue"),
-                    disabled: !answer,
-                    onClick: () =>
-                      answer === "decline" ? props.decide("decline") : setPhase("what"),
+                    onClick: () => {
+                      if (!answer) return setUnanswered(true);
+                      if (answer === "decline") props.decide("decline");
+                      else setPhase("what");
+                    },
                   }
                 : // A choice with one option is that option's action, not a card to pick first.
                   { label: t("onboardingMentorYes"), onClick: () => setPhase("what") }
@@ -312,27 +325,22 @@ export function NotificationsStep(props: StepProps) {
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [email, setEmail] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the read.
+  const load = useCallback(async () => {
+    try {
+      const loaded = await notificationsApi.getPreferences();
+      setPrefs(loaded);
+      setEmail(initialEmailChoices(loaded));
+      setLoadError(null);
+    } catch (cause) {
+      setLoadError(cause);
+    }
+  }, []);
   useEffect(() => {
-    let active = true;
-    notificationsApi
-      .getPreferences()
-      .then((loaded) => {
-        if (!active) return;
-        setPrefs(loaded);
-        setEmail(initialEmailChoices(loaded));
-        setError(null);
-      })
-      .catch(
-        (cause) => active && setError(apiErrorText(cause, t, t("couldNotLoadPreferencesToast"))),
-      );
-    return () => {
-      active = false;
-    };
-  }, [attempt, t]);
+    void load();
+  }, [load]);
 
   // The defaults are a complete answer, so Continue works before the choices load.
   async function save() {
@@ -362,13 +370,11 @@ export function NotificationsStep(props: StepProps) {
           />
         </JourneyCard>
       ) : error ? (
-        <LoadFailure
-          title={t("couldNotLoadPreferencesToast")}
-          error={error}
-          onRetry={() => setAttempt((n) => n + 1)}
-        />
+        <ContextualError message={error} />
+      ) : loadError ? (
+        <LoadFailure title={t("couldNotLoadPreferencesToast")} error={loadError} onRetry={load} />
       ) : (
-        <Spinner className="size-5" />
+        <Spinner className="size-5" label={t("loading")} />
       )}
       <div className="text-muted-foreground space-y-2 text-sm text-pretty">
         <p>{t("onboardingNotificationsAppNote")}</p>
@@ -395,7 +401,8 @@ export function ShareCard({
   const { me } = useSessionContext();
   const event = useShareEvent();
   const roleLabel = useShareRoleLabel();
-  if (!me || !event) return <Spinner className="size-5" />;
+  const { t } = useLocale();
+  if (!me || !event) return <Spinner className="size-5" label={t("loading")} />;
   return (
     <div className="space-y-4">
       <SocialSharing
@@ -466,14 +473,13 @@ export function StoreLinks({ className }: { className?: string }) {
         >
           {/* biome-ignore lint/performance/noImgElement: official store badge, must not be re-processed by next/image */}
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
+          <NewTabNote />
         </a>
       ))}
-      <Button asChild variant="link">
-        <a href={APP_STORE_LINKS.apk}>
-          <GithubLogoIcon aria-hidden="true" />
-          {t("onboardingDownloadApk")}
-        </a>
-      </Button>
+      <LinkButton variant="link" href={APP_STORE_LINKS.apk}>
+        <DownloadSimpleIcon aria-hidden="true" />
+        {t("onboardingDownloadApk")}
+      </LinkButton>
     </div>
   );
 }
@@ -507,7 +513,7 @@ export function CompletionStep({
   const company = companyHome(me, state.companies);
   const open = stillOpen(state);
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       {open.length === 0 && <Confetti />}
       <div
         className={cn(
@@ -542,7 +548,6 @@ export function CompletionStep({
               <li key={step.step}>
                 <Button type="button" variant="outline" onClick={() => onOpenStep(step.step)}>
                   {t(STEP_TITLES[step.step])}
-                  <ArrowRightIcon aria-hidden="true" />
                 </Button>
               </li>
             ))}

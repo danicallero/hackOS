@@ -16,10 +16,10 @@ import {
   AnswerCell,
   askedActivities,
   CompactTotals,
+  MemberCell,
   type MemberItem,
   memberName,
   ownFirst,
-  PersonCell,
   STICKY,
 } from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
@@ -248,7 +248,7 @@ export function AttendancePanel({ view }: { view: AttendanceView }) {
               everyone={!filtered}
             />
           ) : shownCount === 0 ? (
-            <EmptyState art="people" title={t("dietaryNone")} />
+            <EmptyState art="contacts" title={t("dietaryNone")} />
           ) : (
             <DietsTable key={pageKey} people={shownRestricted} />
           )}
@@ -276,16 +276,16 @@ function AskedSheet({
       )
     : asked;
   if (activities.length === 0)
-    return <EmptyState art="calendar" title={t("rsvpNoAskedActivities")} />;
+    return <EmptyState art="schedule" title={t("rsvpNoAskedActivities")} />;
   const columns: Column<AskedPerson>[] = [
     {
       id: "person",
       header: t("columnPerson"),
       footer: t("sponsorRsvpTotal"),
       headerClassName: cn(STICKY, "min-w-36 bg-muted py-2 pl-4 align-bottom md:w-64 md:min-w-56"),
-      className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 font-medium"),
+      className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 type-row-title"),
       cell: (person) => (
-        <PersonCell
+        <MemberCell
           member={person}
           description={[optionNames(roleOptions(person, t)), groupNames(person.enterprises)]
             .filter(Boolean)
@@ -312,10 +312,11 @@ function AskedSheet({
   ];
   return (
     <DataTable
+      label={t("attendanceTab")}
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}
-      empty={{ title: t("noPeopleYet"), art: "people" }}
+      empty={{ title: t("noPeopleYet"), art: "contacts" }}
       getRowId={(person) => String(person.userId)}
       pageSize={PEOPLE_PER_PAGE}
     />

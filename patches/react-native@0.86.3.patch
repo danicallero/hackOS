@@ -1,5 +1,5 @@
 diff --git a/Libraries/Text/Text.js b/Libraries/Text/Text.js
-index 8e7b29c..d7818b4 100644
+index 8e7b29c..6f0ff78 100644
 --- a/Libraries/Text/Text.js
 +++ b/Libraries/Text/Text.js
 @@ -20,6 +20,7 @@ import usePressability from '../Pressability/usePressability';
@@ -61,7 +61,25 @@ index 8e7b29c..d7818b4 100644
    const hasTextAncestor = useContext(TextAncestorContext);
    if (hasTextAncestor) {
      processedProps.disabled = disabled;
-@@ -309,6 +345,8 @@ const TextImpl: component(
+@@ -291,6 +327,17 @@ const TextImpl: component(
+   processedProps.ellipsizeMode = ellipsizeMode ?? 'tail';
+   processedProps.children = children;
+ 
++  // The native measurement cache ignores `maxFontSizeMultiplier`, so a capped
++  // and an uncapped paragraph with the same text and style shared one height
++  // and the larger one was clipped. The cache does compare `minimumFontScale`,
++  // which Fabric reads for nothing else.
++  if (
++    processedProps.maxFontSizeMultiplier >= 1 &&
++    processedProps.minimumFontScale == null
++  ) {
++    processedProps.minimumFontScale = 1 / processedProps.maxFontSizeMultiplier;
++  }
++
+   if (isPressable) {
+     nativeText = (
+       <PressableText
+@@ -309,6 +356,8 @@ const TextImpl: component(
        );
    }
  
@@ -70,19 +88,3 @@ index 8e7b29c..d7818b4 100644
    if (children == null) {
      return nativeText;
    }
-diff --git a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-index 9ab1db4e2..91c7f035f 100644
---- a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-+++ b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-@@ -105,0 +106 @@ RCTSendScrollEventForNativeAnimations_DEPRECATED(UIScrollView *scrollView, NSInt
-+  BOOL _shouldRestoreContentInsetAfterRecycle;
-@@ -399 +400 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
--  if (oldScrollViewProps.contentInset != newScrollViewProps.contentInset) {
-+  if (_shouldRestoreContentInsetAfterRecycle || oldScrollViewProps.contentInset != newScrollViewProps.contentInset) {
-@@ -404 +405 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
--  if (oldScrollViewProps.contentOffset != newScrollViewProps.contentOffset) {
-+  if (_shouldRestoreContentInsetAfterRecycle || oldScrollViewProps.contentOffset != newScrollViewProps.contentOffset) {
-@@ -406,0 +408 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
-+  _shouldRestoreContentInsetAfterRecycle = NO;
-@@ -691,0 +694 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
-+  _shouldRestoreContentInsetAfterRecycle = YES;

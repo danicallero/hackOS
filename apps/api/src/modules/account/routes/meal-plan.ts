@@ -99,7 +99,8 @@ export function registerMealPlanRoutes(app: FastifyInstance): void {
         params: userParams,
         summary: "Get a user's meal plan",
         description:
-          "Staff view of a user's meal plan, same shape as GET /api/me/meal-plan. " +
+          "Staff view of a user's meal plan, same shape as GET /api/me/meal-plan. Every RSVP offered to the " +
+          "user, meals or not, is in GET /api/users/:id/rsvps. " +
           "403 `meal_plan_not_eligible` when the user is a participant or has no attendance kind.",
         response: { 200: mealPlanResponseSchema },
       },

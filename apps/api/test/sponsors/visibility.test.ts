@@ -61,6 +61,19 @@ async function setup() {
   return { app, rep, otherRep, admin, mine, theirs, get, put, merchItems };
 }
 
+/** Only a talk with a slot is shared (H69). */
+async function giveSlots() {
+  await pool.query(
+    `WITH hours AS (
+       INSERT INTO schedule (title, type, starts_at, ends_at, visibility, sponsor_slot, notes)
+       SELECT 'Slot', 'talk', now(), now() + interval '1 hour', 'hidden', true, id::text
+         FROM sponsor_activities
+       RETURNING id, notes)
+     UPDATE sponsor_activities a SET schedule_id = hours.id
+       FROM hours WHERE a.id = hours.notes::int`,
+  );
+}
+
 describe("sponsor cross-company visibility (H71)", () => {
   it("is closed by default and opens each page independently, read-only", async () => {
     const { app, rep, mine, theirs, get, put, merchItems } = await setup();
@@ -172,6 +185,7 @@ describe("sponsor cross-company visibility (H71)", () => {
        VALUES ($1, 'Their talk', 'About it', 'en', '{Grace Guest}', $2)`,
       [theirs.id, [speaker]],
     );
+    await giveSlots();
     expect((await get("/api/sponsor-activities", rep)).statusCode).toBe(403);
     expect((await get("/api/sponsor-activities", admin)).statusCode).toBe(200);
 
@@ -201,6 +215,7 @@ describe("sponsor cross-company visibility (H71)", () => {
        VALUES ($1, 'Their talk', 'en'), ($2, 'My talk', 'en')`,
       [theirs.id, mine.id],
     );
+    await giveSlots();
     await put("schedule", { shared: true });
     const titles = async (url: string) =>
       (await get(url, rep)).json().activities.map((a: { title: string }) => a.title);

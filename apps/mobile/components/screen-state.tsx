@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
-import { ActionButton, EmptyState } from "@/components/native-ui";
+import { EmptyState } from "@/components/native-ui";
+import type { SymbolViewProps } from "@/components/symbol";
+import type { EmptyArtKind } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -10,15 +11,14 @@ import { useLocale } from "@/lib/i18n";
  */
 export function ScreenState({
   icon,
+  art = "lost",
   title,
   description,
-  onRetry,
 }: {
   icon: SymbolViewProps["name"];
+  art?: EmptyArtKind;
   title: string;
   description?: string;
-  /** Only when trying again can change the outcome. */
-  onRetry?: () => void;
 }) {
   const { t } = useLocale();
   // Inside a ScrollView `flex` has nothing to fill, so the height comes from the window.
@@ -29,20 +29,14 @@ export function ScreenState({
     <View style={{ flexGrow: 1, justifyContent: "center", minHeight: height * 0.7 }}>
       <EmptyState
         icon={icon}
+        art={art}
+        fill={false}
         title={title}
         description={description}
-        action={
-          <View style={{ alignItems: "center", gap: 8, paddingTop: 12 }}>
-            {onRetry ? (
-              <ActionButton label={t("retry")} onPress={onRetry} variant="filled" />
-            ) : null}
-            <ActionButton
-              label={canGoBack ? t("back") : t("goHome")}
-              onPress={() => (canGoBack ? router.back() : router.replace("/"))}
-              variant={onRetry ? "outlined" : "filled"}
-            />
-          </View>
-        }
+        action={{
+          label: canGoBack ? t("back") : t("goHome"),
+          onPress: () => (canGoBack ? router.back() : router.replace("/")),
+        }}
       />
     </View>
   );

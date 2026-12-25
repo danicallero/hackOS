@@ -1,5 +1,5 @@
 import { type ReactNode, useRef } from "react";
-import { type ColorValue, Text, View, type ViewStyle } from "react-native";
+import { type ColorValue, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import type { NativeGesture } from "react-native-gesture-handler";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
@@ -12,6 +12,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SwipeRowContent } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
@@ -36,7 +37,7 @@ const FULL_SWIPE = 72;
 let openRow: SwipeableMethods | null = null;
 
 /**
- * Admin-only swipe actions on a Horario row (H59 3c), behaving like Mail: the whole row slides,
+ * Admin-only swipe actions on a schedule row (H59 3c), behaving like Mail: the whole row slides,
  * each action grows in as space opens, and dragging further stretches the primary one (edit)
  * until releasing runs it.
  */
@@ -49,6 +50,7 @@ export function ScheduleSwipeRow({
   onEdit,
   onDelete,
   scrollGesture,
+  interactive = false,
   children,
 }: {
   enabled: boolean;
@@ -60,6 +62,8 @@ export function ScheduleSwipeRow({
   onDelete: () => void;
   /** The vertical SectionList gesture may run alongside the row's horizontal pan. */
   scrollGesture?: NativeGesture;
+  /** As in `SwipeActionRow`: the content takes the focus and the actions. */
+  interactive?: boolean;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
@@ -69,6 +73,17 @@ export function ScheduleSwipeRow({
     if (next) void haptic("selection");
     armed.current = next;
   };
+  const actions = [
+    ...(onEdit && editLabel
+      ? [{ icon: "pencil" as const, label: editLabel, color: colors.accent, onPress: onEdit }]
+      : []),
+    {
+      icon: "trash.fill" as const,
+      label: deleteLabel,
+      color: colors.destructive,
+      onPress: onDelete,
+    },
+  ];
   return (
     <Swipeable
       ref={swipeable}
@@ -101,7 +116,9 @@ export function ScheduleSwipeRow({
         />
       )}
     >
-      {children}
+      <SwipeRowContent accessible={!interactive} actions={actions}>
+        {children}
+      </SwipeRowContent>
     </Swipeable>
   );
 }
@@ -126,7 +143,9 @@ function RevealActions({
   onDelete: () => void;
 }) {
   const hasEdit = Boolean(onEdit && editLabel);
-  const width = (hasEdit ? 2 : 1) * SLOT + space.sm;
+  const { fontScale } = useWindowDimensions();
+  const slot = SLOT * Math.min(CHROME_MAX_FONT_SIZE_MULTIPLIER, Math.max(1, fontScale));
+  const width = (hasEdit ? 2 : 1) * slot + space.sm;
   const full = useSharedValue(0);
   useAnimatedReaction(
     () => -translation.value > width + FULL_SWIPE,
@@ -144,10 +163,11 @@ function RevealActions({
 
   return (
     <View style={{ width }}>
-      <RevealAction
+      <RevealCircle
         translation={translation}
         full={hasEdit ? full : undefined}
         rest={width}
+        slot={slot}
         position={hasEdit ? 1 : 0}
         icon="trash.fill"
         label={deleteLabel}
@@ -156,9 +176,10 @@ function RevealActions({
         onPress={onDelete}
       />
       {onEdit && editLabel ? (
-        <RevealAction
+        <RevealCircle
           translation={translation}
           rest={width}
+          slot={slot}
           position={0}
           stretch={stretchStyle}
           icon="pencil"
@@ -172,10 +193,11 @@ function RevealActions({
   );
 }
 
-function RevealAction({
+function RevealCircle({
   translation,
   full,
   rest,
+  slot,
   position,
   stretch,
   icon,
@@ -188,6 +210,8 @@ function RevealAction({
   /** Set on a secondary action: it makes way for the stretching primary, then fades under it. */
   full?: SharedValue<number>;
   rest: number;
+  /** The column of one action, as wide as its caption needs. */
+  slot: number;
   position: number;
   stretch?: AnimatedStyle<ViewStyle>;
   icon: "pencil" | "trash.fill";
@@ -199,7 +223,7 @@ function RevealAction({
   const appear = useAnimatedStyle(() => {
     const shown = Math.min(
       1,
-      Math.max(0, (-translation.value - position * SLOT - space.lg) / CIRCLE),
+      Math.max(0, (-translation.value - position * slot - space.lg) / CIRCLE),
     );
     return {
       opacity: shown * (1 - (full?.value ?? 0)),
@@ -217,7 +241,7 @@ function RevealAction({
           bottom: space.sm,
           justifyContent: "center",
           position: "absolute",
-          right: space.lg + position * SLOT,
+          right: space.lg + position * slot,
           top: 0,
         },
         appear,
@@ -251,7 +275,8 @@ function RevealAction({
               color: colors.secondaryLabel,
               marginTop: space.xxs,
               textAlign: "center",
-              width: CIRCLE,
+              marginHorizontal: (CIRCLE - slot) / 2,
+              width: slot,
             },
           ]}
         >

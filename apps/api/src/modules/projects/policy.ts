@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { getEventTimezone } from "../../lib/event-info.js";
@@ -187,5 +188,8 @@ async function inRepositoryScope(db: Queryable, userId: number, projectId: numbe
 }
 
 export async function assertProjectWindow(db: Queryable): Promise<void> {
-  if (!(await projectPhase(db)).editing) throw new ForbiddenError("Project editing is closed");
+  if (!(await projectPhase(db)).editing)
+    throw new ForbiddenError("Project editing is closed", {
+      code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+    });
 }

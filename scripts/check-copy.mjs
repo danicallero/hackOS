@@ -9,7 +9,7 @@ import ts from "typescript";
  */
 
 const LANGS = ["en", "es", "gl"];
-const NAMESPACES = ["common", "web", "mobile", "email"];
+const NAMESPACES = ["common", "web", "mobile", "email", "ios-permissions"];
 const LOCALES_DIR = "packages/shared/locales";
 
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
@@ -17,6 +17,26 @@ const CAP_KEY_RE = /\b[a-z][a-z_]{2,}:[a-z][a-z_]{2,}\b/;
 
 // UI text never joins parts with a middot: not in locale strings, not in source.
 const MIDDOT = "\u00b7";
+// The code says "enterprise"; people read "company". Identifiers and paths are not matched.
+const ENTERPRISE_RE = /(?<![\w./:{-])enterprises?(?![\w/}]|[.:-]\w)/i;
+const SQL_RE = /\b(?:SELECT|FROM|JOIN|INSERT|UPDATE|DELETE|WHERE|WITH|AND|ON)\b/;
+/** The API reference describes fields such as `enterpriseId` to developers. */
+function isApiReference(file, node) {
+  let parent = node.parent;
+  while (
+    ts.isBinaryExpression(parent) ||
+    ts.isConditionalExpression(parent) ||
+    ts.isTemplateExpression(parent) ||
+    ts.isTemplateSpan(parent)
+  )
+    parent = parent.parent;
+  return (
+    file === "apps/api/src/lib/openapi.ts" ||
+    (file.startsWith("apps/api/") &&
+      ((ts.isPropertyAssignment(parent) && /^(?:description|summary)$/.test(parent.name.text)) ||
+        (ts.isCallExpression(parent) && parent.expression.name?.text === "describe")))
+  );
+}
 const COPY_ROOTS = ["apps/web/src", "apps/mobile", "apps/api/src", "packages/shared/src"];
 // docs/ui-standard.md §3: empty values are blank. The design-system reference tables and the
 // fixed metric slots of native Live Activities and widgets are not values in a screen.
@@ -117,6 +137,11 @@ for (const ns of NAMESPACES) {
     for (const [locale, text] of Object.entries(values)) {
       if (text.includes(MIDDOT)) {
         failures.push(`${ns}/${key}.${locale} joins text with a middot: ${JSON.stringify(text)}`);
+      }
+      if (ENTERPRISE_RE.test(text)) {
+        failures.push(
+          `${ns}/${key}.${locale} says "enterprise"; write company: ${JSON.stringify(text)}`,
+        );
       }
       if (STORY_ID_RE.test(text)) {
         failures.push(`${ns}/${key}.${locale} leaks a story identifier: ${JSON.stringify(text)}`);
@@ -344,6 +369,14 @@ for (const dir of COPY_ROOTS) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
         if (node.text.includes(MIDDOT) || node.text.includes("&middot;")) {
           failures.push(`${file}:${line}: joins text with a middot; use commas or layout`);
+        }
+        if (
+          ENTERPRISE_RE.test(node.text) &&
+          (/\S\s+\S/.test(node.text) || ts.isJsxText(node)) &&
+          !SQL_RE.test(node.text) &&
+          !isApiReference(file, node)
+        ) {
+          failures.push(`${file}:${line}: visible text says "enterprise"; write company`);
         }
         if (!DASH_EXEMPT.some((path) => file.startsWith(path)) && isDashPlaceholder(node)) {
           failures.push(`${file}:${line}: empty values are blank, never a dash`);

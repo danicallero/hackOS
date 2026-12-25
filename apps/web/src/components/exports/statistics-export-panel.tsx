@@ -3,10 +3,13 @@
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatisticsScopeFilterMenu } from "@/components/statistics/statistics-scope-filter-menu";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { LinkButton } from "@/components/ui/link-button";
+import { Surface } from "@/components/ui/surface";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
@@ -34,6 +37,7 @@ export function StatisticsExportPanel({
     Record<string, StatisticsParticipantStatus[]>
   >({});
   const [loading, setLoading] = useState(true);
+  const [scopeMissing, setScopeMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -96,26 +100,19 @@ export function StatisticsExportPanel({
       title={t("statisticsExportTitle")}
       footer={
         selectedScopes.length > 0 ? (
-          <Button asChild disabled={loading}>
-            <a href={href}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </a>
-          </Button>
+          <LinkButton disabled={loading} href={href}>
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </LinkButton>
         ) : (
-          <Button disabled>
+          <Button disabled={loading} onClick={() => setScopeMissing(true)}>
             <DownloadSimpleIcon aria-hidden="true" />
             {t("export")}
           </Button>
         )
       }
     >
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>{t("statisticsExportLoadFailed")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ContextualError title={t("statisticsExportLoadFailed")} message={error} />}
       <section className="space-y-3" aria-labelledby="statistics-export-scope-heading">
         <div className="flex items-center justify-between gap-3">
           <h3 id="statistics-export-scope-heading" className="type-label">
@@ -123,7 +120,7 @@ export function StatisticsExportPanel({
           </h3>
         </div>
         {scopes.length > 0 && (
-          <div className="max-h-52 overflow-y-auto rounded-control border border-border bg-muted/20 p-3">
+          <Surface padding="compact" className="relative max-h-52 overflow-y-auto">
             <StatisticsScopeFilterMenu
               scopes={scopes}
               selectedScopeKeys={selectedScopes}
@@ -138,11 +135,14 @@ export function StatisticsExportPanel({
               className="w-full items-start"
               chipsClassName="flex flex-wrap gap-2"
             />
-          </div>
+          </Surface>
         )}
-        <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
+        <p className="type-meta" role="status" aria-live="polite">
           {t("statisticsScopesSelected", { count: selectedScopes.length })}
         </p>
+        {scopeMissing && selectedScopes.length === 0 && (
+          <FieldError>{t("statisticsScopeRequired")}</FieldError>
+        )}
       </section>
     </SidePanelEditor>
   );

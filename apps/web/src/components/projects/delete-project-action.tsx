@@ -51,10 +51,9 @@ export function DeleteProjectAction({
     }
   }
   return (
-    <div className="flex flex-col items-start border-t border-border/60 pt-4">
+    <div className="flex flex-col items-start gap-2 border-t border-border pt-4">
       <Button
-        variant="ghost"
-        className="-ms-[calc(1.25rem+1px)] text-destructive hover:text-destructive"
+        variant="outline"
         disabled={disabled}
         onClick={() => {
           setError(null);

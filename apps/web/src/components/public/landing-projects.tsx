@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { RowList } from "@/components/common/page-section";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -45,12 +44,10 @@ export function LandingProjects({ items, total }: FeaturedProjects) {
               title={project.name}
               detail={
                 project.winners?.length
-                  ? metaLine(
-                      project.winners.flatMap((winner) => [
-                        winner.challengeTitle,
-                        t("rankLabel", { rank: winner.rank }),
-                      ]),
-                    )
+                  ? metaLine([
+                      t("projectWinner"),
+                      ...project.winners.map((winner) => winner.challengeTitle),
+                    ])
                   : projectSummary(project.description, project.name)
               }
             />
@@ -58,9 +55,9 @@ export function LandingProjects({ items, total }: FeaturedProjects) {
         })}
       </RowList>
       {total > items.length && (
-        <Button variant="link" asChild>
-          <Link href="/gallery">{t("listSeeAll")}</Link>
-        </Button>
+        <LinkButton variant="link" href="/gallery">
+          {t("listSeeAll")}
+        </LinkButton>
       )}
     </>
   );

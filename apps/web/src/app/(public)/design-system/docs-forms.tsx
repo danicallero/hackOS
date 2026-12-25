@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
-import { LocalizedField, type LocalizedValue } from "@/components/common/localized-field";
-import { SegmentedControl } from "@/components/common/segmented-control";
-import { StatusBadge } from "@/components/common/status-badge";
-import { UnderlineNav } from "@/components/common/underline-nav";
+import { isSimpleEmail } from "@hackos/shared/forms";
+import { useEffect, useId, useState } from "react";
+import { CharacterCount, overLimit } from "@/components/common/character-count";
+import { Row, RowGroup } from "@/components/common/form-rows";
+import { SaveStatus } from "@/components/common/save-status";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,52 +19,76 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
-import { INPUT_SIZES, union } from "./doc-props";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import type { SaveState } from "@/lib/save-state";
+import { Field, FieldStates } from "./doc-field";
+import {
+  booleanProp,
+  type ComponentDoc,
+  MatrixRow,
+  type PlaygroundValues,
+  Preview,
+  type PropRow,
+  prop,
+  requiredProp,
+} from "./doc-kit";
+import { INPUT_SIZES } from "./doc-props";
 
-type FieldState = "default" | "invalid" | "disabled";
-const FIELD_STATES: readonly FieldState[] = ["default", "invalid", "disabled"];
-
-const stateProps = (state: FieldState) => ({
-  "aria-invalid": state === "invalid" || undefined,
-  disabled: state === "disabled",
-});
-
-function Field({ label, children }: { label: string; children: (id: string) => React.ReactNode }) {
-  const id = useId();
+function InputDemo() {
+  const { t } = useLocale();
+  const [email, setEmail] = useState("ada@");
+  const valid = isSimpleEmail(email);
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children(id)}
+    <div className="w-full space-y-4">
+      <Field label={t("name")}>{(field) => <Input {...field} defaultValue="Ada Lovelace" />}</Field>
+      <Field label={t("email")} error={valid ? undefined : t("invalidEmail")}>
+        {(field) => (
+          <Input
+            {...field}
+            type="email"
+            placeholder={t("emailPlaceholder")}
+            value={email}
+            aria-invalid={!valid}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        )}
+      </Field>
     </div>
   );
 }
 
-function InputStates() {
+function InputPlayground({ values }: { values: PlaygroundValues }) {
   const { t } = useLocale();
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("name")}, ${state}`}>
-          {(id) => <Input id={id} defaultValue="Ada Lovelace" {...stateProps(state)} />}
-        </Field>
-      ))}
-    </div>
+    <Field label={t("email")}>
+      {({ id }) => (
+        <Input
+          id={id}
+          type="email"
+          size={values.size as (typeof INPUT_SIZES)[number]}
+          placeholder={String(values.placeholder)}
+          aria-invalid={values["aria-invalid"] === true}
+          readOnly={values.readOnly === true}
+          disabled={values.disabled === true}
+        />
+      )}
+    </Field>
   );
 }
 
 function InputSizes() {
+  const { t } = useLocale();
   return (
-    <>
+    <Preview className="block space-y-6">
       {INPUT_SIZES.map((size) => (
         <MatrixRow key={size} label={size}>
-          <Input size={size} aria-label={size} defaultValue="Ada Lovelace" className="max-w-xs" />
+          <Field label={t("name")}>
+            {(field) => <Input {...field} size={size} defaultValue="Ada Lovelace" />}
+          </Field>
         </MatrixRow>
       ))}
-    </>
+    </Preview>
   );
 }
 
@@ -73,10 +98,48 @@ function FieldGuideline({ labelled }: { labelled: boolean }) {
   return (
     <div className="w-full space-y-2">
       {labelled && <Label htmlFor={id}>{t("email")}</Label>}
-      <Input id={id} type="email" placeholder={t("emailPlaceholder")} aria-label={t("email")} />
+      <Input
+        id={id}
+        type="email"
+        placeholder={labelled ? t("emailPlaceholder") : t("email")}
+        aria-label={labelled ? undefined : t("email")}
+      />
     </div>
   );
 }
+
+function TitleGuideline({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-4">
+      <Input
+        size="lg"
+        aria-label={t("titleLabel")}
+        aria-required
+        placeholder={`${t("titleLabel")} *`}
+      />
+      {bare ? (
+        <Input aria-label={t("locationLabel")} placeholder={t("locationLabel")} />
+      ) : (
+        <Field label={t("locationLabel")}>{(field) => <Input {...field} />}</Field>
+      )}
+    </div>
+  );
+}
+
+const TEXT_STATES = ["default", "aria-invalid", "readOnly", "disabled"] as const;
+
+const TEXT_STATE_PROPS: readonly PropRow[] = [
+  booleanProp("aria-invalid", "dsPropInvalid"),
+  { ...booleanProp("aria-required", "dsPropAriaRequired"), fixed: true },
+  booleanProp("readOnly", "dsPropReadOnly"),
+  booleanProp("disabled", "dsPropDisabled"),
+];
+
+const VALUE_PROPS: readonly PropRow[] = [
+  prop("value / defaultValue", "string", "dsPropTextValue"),
+  prop("onChange", "(event: ChangeEvent) => void", "dsPropTextOnChange"),
+];
 
 export const INPUT_DOC: ComponentDoc = {
   purpose: "dsDocInputPurpose",
@@ -85,293 +148,653 @@ export const INPUT_DOC: ComponentDoc = {
     { label: "default", text: "dsVariantInputDefault" },
     { label: "lg", text: "dsVariantInputLg" },
   ],
-  related: ["textarea", "select", "localized-field", "password-input"],
+  related: [
+    "textarea",
+    "select",
+    "multilingual-input",
+    "password-input",
+    "label",
+    "field-error",
+    "datetime-input",
+    "phone-input",
+    "search-field",
+    "form-rows",
+    "form",
+  ],
   accessibility: "dsDocInputA11y",
+  playground: (values) => <InputPlayground values={values} />,
   preview: (
     <Preview>
-      <InputStates />
+      <InputDemo />
     </Preview>
   ),
   variants: <InputSizes />,
-  states: <InputStates />,
+  states: (
+    <FieldStates label="email" error="invalidEmail" states={TEXT_STATES}>
+      {(field, state) => (
+        <Input
+          {...field}
+          type="email"
+          defaultValue={state === "aria-invalid" ? "ada@" : "ada@example.com"}
+        />
+      )}
+    </FieldStates>
+  ),
   props: [
     {
       name: "size",
-      type: union(INPUT_SIZES),
+      type: '"default" | "lg"',
+      values: INPUT_SIZES,
       default: '"default"',
       description: "dsPropInputSize",
     },
-    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    ...VALUE_PROPS,
+    {
+      name: "placeholder",
+      type: "string",
+      sample: "emailPlaceholder",
+      description: "dsPropPlaceholder",
+    },
+    ...TEXT_STATE_PROPS,
+    prop("…input attributes", "ComponentProps<input>", "dsPropInputRest"),
   ],
   guidelines: [
     {
       do: { text: "dsDocInputDo1", demo: <FieldGuideline labelled /> },
       dont: { text: "dsDocInputDont1", demo: <FieldGuideline labelled={false} /> },
     },
+    {
+      rule: "dsRuleInputTitle",
+      why: "dsRuleInputTitleWhy",
+      do: { text: "dsRuleInputTitleDo", demo: <TitleGuideline /> },
+      dont: { text: "dsRuleInputTitleDont", demo: <TitleGuideline bare /> },
+    },
   ],
 };
+
+function TextareaDemo() {
+  const { t } = useLocale();
+  return (
+    <Field label={t("notesLabel")}>
+      {(field) => <Textarea {...field} defaultValue={t("designSystemSampleNote")} />}
+    </Field>
+  );
+}
+
+function TextareaGuideline({ long }: { long: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Field label={t(long ? "notesLabel" : "name")}>
+      {(field) => (
+        <Textarea {...field} defaultValue={long ? t("designSystemSampleNote") : "Ada Lovelace"} />
+      )}
+    </Field>
+  );
+}
 
 function TextareaStates() {
   const { t } = useLocale();
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("notesLabel")}, ${state}`}>
-          {(id) => <Textarea id={id} {...stateProps(state)} />}
-        </Field>
-      ))}
+    <FieldStates label="notesLabel" states={TEXT_STATES}>
+      {(field, state) => (
+        <Textarea
+          {...field}
+          defaultValue={state === "aria-invalid" ? "" : t("designSystemSampleNote")}
+        />
+      )}
+    </FieldStates>
+  );
+}
+
+function ReaderGuideline({ inside = false }: { inside?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  const reader = t("shownToApplicants");
+  return (
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{t("designSystemSampleDescription")}</Label>
+      {!inside && (
+        <p id={`${id}-reader`} className="type-meta">
+          {reader}
+        </p>
+      )}
+      <Textarea
+        id={id}
+        placeholder={inside ? reader : undefined}
+        aria-describedby={inside ? undefined : `${id}-reader`}
+      />
     </div>
   );
 }
 
-function LocalizedDemo() {
+const SAMPLE_LIMIT = 60;
+
+function LimitedText(props: { cut?: boolean }) {
+  const { language } = useLocale();
+  return <LimitedTextField key={language} {...props} />;
+}
+
+function LimitedTextField({ cut = false }: { cut?: boolean }) {
   const { t } = useLocale();
-  const [value, setValue] = useState<LocalizedValue>({
-    es: "Bienvenida",
-    gl: "",
-    en: "Welcome",
+  const id = useId();
+  const [value, setValue] = useState(() => {
+    const note = t("designSystemSampleNote").padEnd(SAMPLE_LIMIT + 8, ".");
+    return cut ? note.slice(0, SAMPLE_LIMIT) : note;
   });
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Field label={t("name")}>
-        {(id) => <LocalizedField id={id} label={t("name")} value={value} onChange={setValue} />}
+    <div className="w-full space-y-2">
+      <Label htmlFor={id}>{t("notesLabel")}</Label>
+      <Textarea
+        id={id}
+        value={value}
+        onChange={(event) =>
+          setValue(cut ? event.target.value.slice(0, SAMPLE_LIMIT) : event.target.value)
+        }
+        aria-invalid={overLimit(value, SAMPLE_LIMIT)}
+        aria-describedby={cut ? undefined : `${id}-count`}
+      />
+      {!cut && <CharacterCount id={`${id}-count`} value={value} max={SAMPLE_LIMIT} />}
+    </div>
+  );
+}
+
+export const TEXTAREA_DOC: ComponentDoc = {
+  purpose: "dsDocTextareaPurpose",
+  usage: "dsDocTextareaUsage",
+  related: ["input", "markdown-field", "multilingual-input", "label", "field-error"],
+  accessibility: "dsDocInputA11y",
+  preview: (
+    <Preview>
+      <TextareaDemo />
+    </Preview>
+  ),
+  states: <TextareaStates />,
+  props: [
+    ...VALUE_PROPS,
+    prop("rows", "number", "dsPropTextareaRows"),
+    prop("placeholder", "string", "dsPropPlaceholder"),
+    ...TEXT_STATE_PROPS,
+    requiredProp("CharacterCount id", "string", "dsPropCharacterCountId"),
+    requiredProp("CharacterCount value", "string", "dsPropCharacterCountValue"),
+    requiredProp("CharacterCount max", "number", "dsPropCharacterCountMax"),
+    prop("…textarea attributes", "ComponentProps<textarea>", "dsPropInputRest"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocTextareaDo1", demo: <TextareaGuideline long /> },
+      dont: { text: "dsDocTextareaDont1", demo: <TextareaGuideline long={false} /> },
+    },
+    {
+      rule: "dsRuleTextareaReader",
+      why: "dsRuleTextareaReaderWhy",
+      do: { text: "dsRuleTextareaReaderDo", demo: <ReaderGuideline /> },
+      dont: { text: "dsRuleTextareaReaderDont", demo: <ReaderGuideline inside /> },
+    },
+    {
+      rule: "dsRuleTextareaCount",
+      why: "dsRuleTextareaCountWhy",
+      do: { text: "dsRuleTextareaCountDo", demo: <LimitedText /> },
+      dont: { text: "dsRuleTextareaCountDont", demo: <LimitedText cut /> },
+    },
+  ],
+};
+
+const ROLES = [
+  ["participant", "participant"],
+  ["mentor", "helpDeskRoleMentor"],
+  ["judge", "judgeFallback"],
+  ["sponsor", "roleSponsor"],
+  ["organizer", "designSystemSampleOrganizer"],
+  ["volunteer", "designSystemSampleVolunteer"],
+] as const satisfies readonly (readonly [string, MessageKey])[];
+
+function RoleItems() {
+  const { t } = useLocale();
+  return ROLES.map(([value, label]) => (
+    <SelectItem key={value} value={value}>
+      {t(label)}
+    </SelectItem>
+  ));
+}
+
+function SelectDemo() {
+  const { t } = useLocale();
+  const [role, setRole] = useState("mentor");
+  const [second, setSecond] = useState("");
+  return (
+    <div className="w-full space-y-4">
+      <Field label={t("colRole")}>
+        {({ id }) => (
+          <Select value={role} onValueChange={setRole}>
+            <SelectTrigger id={id} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <RoleItems />
+            </SelectContent>
+          </Select>
+        )}
       </Field>
-      <Field label={t("notesLabel")}>
-        {(id) => (
-          <LocalizedField
-            id={id}
-            label={t("notesLabel")}
-            value={value}
-            onChange={setValue}
-            multiline
-          />
+      <Field label={t("designSystemSampleSecondRole")}>
+        {({ id }) => (
+          <Select value={second} onValueChange={setSecond}>
+            <SelectTrigger id={id} className="w-full">
+              <SelectValue placeholder={t("selectPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              <RoleItems />
+            </SelectContent>
+          </Select>
         )}
       </Field>
     </div>
   );
 }
 
-export const LOCALIZED_FIELD_DOC: ComponentDoc = {
-  purpose: "dsDocLocalizedPurpose",
-  usage: "dsDocLocalizedUsage",
-  related: ["input", "textarea", "writing-language-menu"],
-  accessibility: "dsDocLocalizedA11y",
-  preview: (
-    <Preview>
-      <LocalizedDemo />
-    </Preview>
-  ),
-  props: [
-    requiredProp("label", "string", "dsPropLocalizedFieldLabel"),
-    requiredProp(
-      "value / onChange",
-      "Record<es | gl | en, string>",
-      "dsPropLocalizedFieldValueOnchange",
-    ),
-    {
-      name: "multiline",
-      type: "boolean",
-      default: "false",
-      description: "dsPropLocalizedFieldMultiline",
-    },
-    {
-      name: "initialLanguage",
-      type: "es | gl | en",
-      default: "es",
-      description: "dsPropLocalizedFieldInitiallanguage",
-    },
-    {
-      name: "invalid / disabled",
-      type: "boolean",
-      description: "dsPropLocalizedFieldInvalidDisabled",
-    },
-  ],
-  guidelines: [textGuideline("dsDocLocalizedDo1", "dsDocLocalizedDont1")],
-};
-
-export const TEXTAREA_DOC: ComponentDoc = {
-  purpose: "dsDocTextareaPurpose",
-  usage: "dsDocTextareaUsage",
-  related: ["input", "markdown-field", "localized-field"],
-  accessibility: "dsDocInputA11y",
-  preview: (
-    <Preview>
-      <TextareaStates />
-    </Preview>
-  ),
-  states: <TextareaStates />,
-  props: [
-    { name: "rows", type: "number", description: "dsPropTextareaRows" },
-    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
-  ],
-};
-
-function SelectStates() {
+function SelectPlayground({ values }: { values: PlaygroundValues }) {
   const { t } = useLocale();
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("colRole")}, ${state}`}>
-          {(id) => (
-            <Select defaultValue="participant" disabled={state === "disabled"}>
-              <SelectTrigger
-                id={id}
-                className="w-full"
-                aria-invalid={state === "invalid" || undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="participant">Participant</SelectItem>
-                <SelectItem value="mentor">Mentor</SelectItem>
-                <SelectItem value="judge">Judge</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-        </Field>
-      ))}
-    </div>
+    <Field label={t("colRole")}>
+      {({ id }) => (
+        <Select disabled={values.disabled === true}>
+          <SelectTrigger
+            id={id}
+            size={values["SelectTrigger size"] as "default" | "lg" | "content"}
+            aria-invalid={values["SelectTrigger aria-invalid"] === true}
+            className="w-full"
+          >
+            <SelectValue placeholder={String(values["SelectValue placeholder"])} />
+          </SelectTrigger>
+          <SelectContent>
+            <RoleItems />
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
   );
 }
 
 function SelectVariants() {
+  const { t } = useLocale();
   return (
-    <div className="w-full space-y-3">
+    <Preview className="block space-y-6">
       {(["default", "lg", "content"] as const).map((size) => (
         <MatrixRow key={size} label={size}>
-          <Select defaultValue="long">
-            <SelectTrigger aria-label={size} size={size} className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="long">
-                {"A value long enough to need more than one line"}
-              </SelectItem>
-              <SelectItem value="short">{"Short"}</SelectItem>
-            </SelectContent>
-          </Select>
+          <Field label={t("designSystemSampleChoice")} className="max-w-56">
+            {({ id }) => (
+              <Select defaultValue="later">
+                <SelectTrigger id={id} size={size} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="now">{t("designSystemSampleChoiceNowBody")}</SelectItem>
+                  <SelectItem value="later">{t("designSystemSampleChoiceLaterBody")}</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
         </MatrixRow>
       ))}
+      <MatrixRow label="bare">
+        <SelectInRow bare />
+      </MatrixRow>
       <MatrixRow label="SelectGroup, SelectLabel">
-        <Select defaultValue="mentor">
-          <SelectTrigger aria-label="Grouped" className="w-48">
+        <Field label={t("colRole")} className="max-w-56">
+          {({ id }) => (
+            <Select defaultValue="mentor">
+              <SelectTrigger id={id} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel>{t("designSystemSampleTeam")}</SelectLabel>
+                  <SelectItem value="organizer">{t("designSystemSampleOrganizer")}</SelectItem>
+                  <SelectItem value="volunteer">{t("designSystemSampleVolunteer")}</SelectItem>
+                </SelectGroup>
+                <SelectGroup>
+                  <SelectLabel>{t("designSystemSampleGuests")}</SelectLabel>
+                  <SelectItem value="mentor">{t("helpDeskRoleMentor")}</SelectItem>
+                  <SelectItem value="judge">{t("judgeFallback")}</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+      </MatrixRow>
+    </Preview>
+  );
+}
+
+function SelectGuideline({ long }: { long: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Field label={t(long ? "colRole" : "designSystemSampleChoice")}>
+      {({ id }) => (
+        <Select defaultValue={long ? "mentor" : "now"}>
+          <SelectTrigger id={id} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectGroup>
-              <SelectLabel>{"Staff"}</SelectLabel>
-              <SelectItem value="mentor">{"Mentor"}</SelectItem>
-              <SelectItem value="judge">{"Judge"}</SelectItem>
-            </SelectGroup>
-            <SelectGroup>
-              <SelectLabel>{"Guests"}</SelectLabel>
-              <SelectItem value="sponsor">{"Sponsor"}</SelectItem>
-            </SelectGroup>
+            {long ? (
+              <RoleItems />
+            ) : (
+              <>
+                <SelectItem value="now">{t("designSystemSampleChoiceNowBody")}</SelectItem>
+                <SelectItem value="later">{t("designSystemSampleChoiceLaterBody")}</SelectItem>
+              </>
+            )}
           </SelectContent>
         </Select>
-      </MatrixRow>
+      )}
+    </Field>
+  );
+}
+
+function SelectInRow({ bare = false }: { bare?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div className="w-full">
+      <RowGroup>
+        <Row className="justify-between">
+          <Label htmlFor={id} className="font-normal">
+            {t("colRole")}
+          </Label>
+          <Select bare={bare} defaultValue="mentor">
+            <SelectTrigger id={id}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <RoleItems />
+            </SelectContent>
+          </Select>
+        </Row>
+      </RowGroup>
     </div>
+  );
+}
+
+function SelectStates() {
+  const { t } = useLocale();
+  return (
+    <FieldStates label="colRole" error="designSystemSamplePickError">
+      {({ disabled, ...field }, state) => (
+        <Select defaultValue={state === "aria-invalid" ? undefined : "mentor"} disabled={disabled}>
+          <SelectTrigger {...field} className="w-full">
+            <SelectValue placeholder={t("selectPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            <RoleItems />
+          </SelectContent>
+        </Select>
+      )}
+    </FieldStates>
   );
 }
 
 export const SELECT_DOC: ComponentDoc = {
   purpose: "dsDocSelectPurpose",
   usage: "dsDocSelectUsage",
-  related: ["segmented-control", "multi-select", "checkbox"],
+  related: [
+    "segmented-control",
+    "multi-select",
+    "checkbox",
+    "radio-group",
+    "entity-combobox",
+    "input",
+  ],
   accessibility: "dsDocSelectA11y",
+  playground: (values) => <SelectPlayground values={values} />,
   preview: (
     <Preview>
-      <SelectStates />
+      <SelectDemo />
     </Preview>
   ),
-  variants: (
-    <Preview className="block">
-      <SelectVariants />
-    </Preview>
-  ),
+  variants: <SelectVariants />,
   states: <SelectStates />,
   props: [
-    { name: "value / defaultValue", type: "string", description: "dsPropSelectValueDefaultvalue" },
-    {
-      name: "onValueChange",
-      type: "(value: string) => void",
-      description: "dsPropSelectOnvaluechange",
-    },
+    prop("value / defaultValue", "string", "dsPropSelectValueDefaultvalue"),
+    prop("onValueChange", "(value: string) => void", "dsPropSelectOnvaluechange"),
+    booleanProp("disabled", "dsPropDisabled"),
     {
       name: "SelectTrigger size",
       type: '"default" | "lg" | "content"',
+      values: ["default", "lg", "content"],
       default: '"default"',
       description: "dsPropSelectSelecttriggerSize",
     },
+    booleanProp("SelectTrigger aria-invalid", "dsPropInvalid"),
+    { ...booleanProp("SelectTrigger aria-required", "dsPropAriaRequired"), fixed: true },
+    {
+      name: "SelectValue placeholder",
+      type: "string",
+      sample: "selectPlaceholder",
+      description: "dsPropSelectPlaceholder",
+    },
+    requiredProp("SelectItem value", "string", "dsPropSelectItemValue"),
+    { ...booleanProp("SelectItem disabled", "dsPropSelectItemDisabled"), fixed: true },
+    { ...booleanProp("bare", "dsPropSelectBare"), fixed: true },
+    { ...booleanProp("SelectContent attached", "dsPropSelectAttached"), fixed: true },
+    prop("SelectGroup / SelectLabel", "component", "dsPropSelectGroup"),
   ],
-  guidelines: [textGuideline("dsDocSelectDo1", "dsDocSelectDont1")],
+  guidelines: [
+    {
+      do: { text: "dsDocSelectDo1", demo: <SelectGuideline long /> },
+      dont: { text: "dsDocSelectDont1", demo: <SelectGuideline long={false} /> },
+    },
+    {
+      do: { text: "dsDocSelectDo2", demo: <SelectInRow bare /> },
+      dont: { text: "dsDocSelectDont2", demo: <SelectInRow /> },
+    },
+  ],
 };
+
+function CheckboxLine({
+  label,
+  ...props
+}: React.ComponentProps<typeof Checkbox> & { label: string }) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox id={id} {...props} />
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+    </div>
+  );
+}
+
+const RECIPIENTS = ROLES.slice(0, 3);
+
+function CheckboxDemo() {
+  const { t } = useLocale();
+  const [chosen, setChosen] = useState<readonly string[]>(["mentor"]);
+  const all = chosen.length === RECIPIENTS.length;
+  return (
+    <fieldset className="space-y-3">
+      <legend className="type-row-title">{t("designSystemSampleRecipients")}</legend>
+      <CheckboxLine
+        label={t("selectAll")}
+        checked={all || (chosen.length > 0 && "indeterminate")}
+        onCheckedChange={() => setChosen(all ? [] : RECIPIENTS.map(([value]) => value))}
+      />
+      <div className="space-y-3 pl-6">
+        {RECIPIENTS.map(([value, label]) => (
+          <CheckboxLine
+            key={value}
+            label={t(label)}
+            checked={chosen.includes(value)}
+            onCheckedChange={(checked) =>
+              setChosen((current) =>
+                checked ? [...current, value] : current.filter((item) => item !== value),
+              )
+            }
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function CheckboxPlayground({ values }: { values: PlaygroundValues }) {
+  const { t } = useLocale();
+  const start = String(values.defaultChecked);
+  return (
+    <CheckboxLine
+      key={start}
+      label={t("designSystemSampleCheckbox")}
+      defaultChecked={start === "indeterminate" ? start : start === "true"}
+      aria-invalid={values["aria-invalid"] === true}
+      disabled={values.disabled === true}
+    />
+  );
+}
 
 function CheckboxStates() {
   const { t } = useLocale();
-  const id = useId();
+  const states = {
+    unchecked: {},
+    checked: { defaultChecked: true },
+    indeterminate: { defaultChecked: "indeterminate" },
+    "aria-invalid": { "aria-invalid": true },
+    disabled: { disabled: true },
+    "disabled, checked": { disabled: true, defaultChecked: true },
+  } as const;
   return (
-    <div className="flex flex-wrap items-center gap-6">
-      {FIELD_STATES.map((state) => (
-        <div key={state} className="flex items-center gap-2">
-          <Checkbox id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
-          <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleCheckbox")}, {state}
-          </Label>
-        </div>
+    <Preview className="block space-y-4">
+      {Object.entries(states).map(([state, props]) => (
+        <MatrixRow key={state} label={state}>
+          <CheckboxLine label={t("designSystemSampleCheckbox")} {...props} />
+        </MatrixRow>
       ))}
-      <div className="flex items-center gap-2">
-        <Checkbox id={`${id}-indeterminate`} checked="indeterminate" />
-        <Label htmlFor={`${id}-indeterminate`} className="font-normal">
-          {t("designSystemSampleCheckbox")}, indeterminate
-        </Label>
-      </div>
-    </div>
+    </Preview>
+  );
+}
+
+function CheckboxGuideline({ label }: { label: MessageKey }) {
+  const { t } = useLocale();
+  return <CheckboxLine label={t(label)} defaultChecked />;
+}
+
+function AnswerGuideline({ ticked }: { ticked: boolean }) {
+  const { t } = useLocale();
+  if (ticked) return <CheckboxLine label={t("designSystemSampleMeal")} checked disabled />;
+  return (
+    <dl className="flex flex-wrap gap-x-4 text-sm">
+      <dt>{t("designSystemSampleMeal")}</dt>
+      <dd className="text-muted-foreground">{t("rsvpWillAttend")}</dd>
+    </dl>
   );
 }
 
 export const CHECKBOX_DOC: ComponentDoc = {
   purpose: "dsDocCheckboxPurpose",
   usage: "dsDocCheckboxUsage",
-  related: ["switch", "select"],
+  related: ["switch", "select", "multi-select", "radio-group", "label", "form-rows"],
   accessibility: "dsDocCheckboxA11y",
+  playground: (values) => <CheckboxPlayground values={values} />,
   preview: (
     <Preview>
-      <CheckboxStates />
+      <CheckboxDemo />
     </Preview>
   ),
   states: <CheckboxStates />,
   props: [
+    prop("checked", 'boolean | "indeterminate"', "dsPropCheckboxCheckedDefaultchecked"),
     {
-      name: "checked / defaultChecked",
+      name: "defaultChecked",
       type: 'boolean | "indeterminate"',
-      description: "dsPropCheckboxCheckedDefaultchecked",
+      values: ["false", "true", "indeterminate"],
+      default: "false",
+      description: "dsPropCheckboxDefaultChecked",
+    },
+    prop(
+      "onCheckedChange",
+      '(checked: boolean | "indeterminate") => void',
+      "dsPropCheckboxOncheckedchange",
+    ),
+    booleanProp("aria-invalid", "dsPropInvalid"),
+    booleanProp("disabled", "dsPropDisabled"),
+  ],
+  guidelines: [
+    {
+      do: {
+        text: "dsDocCheckboxDo1",
+        demo: <CheckboxGuideline label="designSystemSampleCheckbox" />,
+      },
+      dont: {
+        text: "dsDocCheckboxDont1",
+        demo: <CheckboxGuideline label="designSystemSampleCheckboxNegative" />,
+      },
     },
     {
-      name: "onCheckedChange",
-      type: "(checked) => void",
-      description: "dsPropCheckboxOncheckedchange",
+      do: { text: "dsDocCheckboxDo2", demo: <AnswerGuideline ticked={false} /> },
+      dont: { text: "dsDocCheckboxDont2", demo: <AnswerGuideline ticked /> },
     },
-    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
 };
 
-function SwitchStates() {
-  const { t } = useLocale();
+function SwitchLine({ label, ...props }: React.ComponentProps<typeof Switch> & { label: string }) {
   const id = useId();
   return (
-    <div className="flex flex-wrap items-center gap-6">
-      {FIELD_STATES.map((state) => (
-        <div key={state} className="flex items-center gap-2">
-          <Switch id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
-          <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleSwitch")}, {state}
-          </Label>
-        </div>
+    <div className="flex items-center gap-2">
+      <Switch id={id} {...props} />
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+    </div>
+  );
+}
+
+function SwitchDemo() {
+  const { t } = useLocale();
+  const [on, setOn] = useState(true);
+  const [state, setState] = useState<SaveState>("saved");
+  useEffect(() => {
+    if (state !== "saving") return;
+    const timer = setTimeout(() => setState("saved"), 600);
+    return () => clearTimeout(timer);
+  }, [state]);
+  return (
+    <div className="flex min-h-control flex-wrap items-center gap-4">
+      <SwitchLine
+        label={t("designSystemSampleSwitch")}
+        checked={on}
+        onCheckedChange={(checked) => {
+          setOn(checked);
+          setState("saving");
+        }}
+      />
+      <SaveStatus state={state} />
+    </div>
+  );
+}
+
+function SwitchStates() {
+  const { t } = useLocale();
+  const states = {
+    off: {},
+    on: { defaultChecked: true },
+    disabled: { disabled: true },
+    "disabled, on": { disabled: true, defaultChecked: true },
+  } as const;
+  return (
+    <Preview className="block space-y-4">
+      {Object.entries(states).map(([state, props]) => (
+        <MatrixRow key={state} label={state}>
+          <SwitchLine label={t("designSystemSampleSwitch")} {...props} />
+        </MatrixRow>
       ))}
+    </Preview>
+  );
+}
+
+function SwitchBesideSave() {
+  const { t } = useLocale();
+  return (
+    <div className="space-y-3">
+      <SwitchLine label={t("designSystemSampleSwitch")} defaultChecked />
+      <Button>{t("createRole")}</Button>
     </div>
   );
 }
@@ -379,148 +802,29 @@ function SwitchStates() {
 export const SWITCH_DOC: ComponentDoc = {
   purpose: "dsDocSwitchPurpose",
   usage: "dsDocSwitchUsage",
-  related: ["checkbox"],
+  related: [
+    "checkbox",
+    "save-status",
+    "form-rows",
+    "contextual-save-bar",
+    "permission-state-control",
+  ],
   accessibility: "dsDocSwitchA11y",
   preview: (
     <Preview>
-      <SwitchStates />
+      <SwitchDemo />
     </Preview>
   ),
   states: <SwitchStates />,
   props: [
-    {
-      name: "checked / defaultChecked",
-      type: "boolean",
-      description: "dsPropSwitchCheckedDefaultchecked",
-    },
-    {
-      name: "onCheckedChange",
-      type: "(checked: boolean) => void",
-      description: "dsPropSwitchOncheckedchange",
-    },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    prop("checked / defaultChecked", "boolean", "dsPropSwitchCheckedDefaultchecked", "false"),
+    prop("onCheckedChange", "(checked: boolean) => void", "dsPropSwitchOncheckedchange"),
+    booleanProp("disabled", "dsPropDisabled"),
   ],
-  guidelines: [textGuideline("dsDocSwitchDo1", "dsDocSwitchDont1")],
-};
-
-function UnderlineNavDemo() {
-  const { t } = useLocale();
-  const [view, setView] = useState("one");
-  return (
-    <Tabs value={view} onValueChange={setView}>
-      <UnderlineNav
-        label={t("designSystemTitle")}
-        value={view}
-        onValueChange={setView}
-        items={[
-          { value: "one", label: t("designSystemViewIndex"), count: 12 },
-          { value: "two", label: t("designSystemViewRecord") },
-          { value: "three", label: t("designSystemViewInbox") },
-        ]}
-      />
-      {["one", "two", "three"].map((value) => (
-        <TabsContent key={value} value={value} className="pt-3 text-sm">
-          {value}
-        </TabsContent>
-      ))}
-    </Tabs>
-  );
-}
-
-function UnderlineNavLinks() {
-  const items = ["Overview", "Applications", "Schedule", "Logistics", "Sponsors", "Settings"].map(
-    (label, index) => ({
-      label,
-      href: `#${label.toLowerCase()}`,
-      current: index === 0,
-      count: index === 1 ? 24 : undefined,
-      badge: index === 3 ? <StatusBadge tone="warning">{"2"}</StatusBadge> : undefined,
-    }),
-  );
-  return (
-    <div className="w-full space-y-3">
-      <MatrixRow label="href, count, badge">
-        <div className="w-full min-w-0">
-          <UnderlineNav label="Event" items={items} />
-        </div>
-      </MatrixRow>
-      <MatrixRow label="overflow">
-        <div className="w-72 max-w-full">
-          <UnderlineNav label="Event, folded" items={items} />
-        </div>
-      </MatrixRow>
-    </div>
-  );
-}
-
-export const UNDERLINE_NAV_DOC: ComponentDoc = {
-  purpose: "dsDocUnderlineNavPurpose",
-  usage: "dsDocUnderlineNavUsage",
-  related: ["segmented-control", "count-chip"],
-  accessibility: "dsDocUnderlineNavA11y",
-  preview: (
-    <Preview className="block">
-      <UnderlineNavDemo />
-    </Preview>
-  ),
-  variants: (
-    <Preview className="block">
-      <UnderlineNavLinks />
-    </Preview>
-  ),
-  props: [
-    requiredProp("label", "string (required)", "dsPropUnderlineNavLabel"),
-    requiredProp("items", "UnderlineNavLink[] | UnderlineNavTab[]", "dsPropUnderlineNavItems"),
+  guidelines: [
     {
-      name: "value / onValueChange",
-      type: "in-page tabs only",
-      description: "dsPropUnderlineNavValueOnvaluechange",
+      do: { text: "dsDocSwitchDo1", demo: <SwitchDemo /> },
+      dont: { text: "dsDocSwitchDont1", demo: <SwitchBesideSave /> },
     },
-    {
-      name: "item.count / item.badge",
-      type: "number / ReactNode",
-      description: "dsPropUnderlineNavItemCount",
-    },
-    {
-      name: "item.href / item.current",
-      type: "string / boolean",
-      description: "dsPropUnderlineNavItemHref",
-    },
-    { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
-  guidelines: [textGuideline("dsDocUnderlineNavDo1", "dsDocUnderlineNavDont1")],
-};
-
-function SegmentedDemo() {
-  const { t } = useLocale();
-  const [value, setValue] = useState("list");
-  return (
-    <SegmentedControl
-      label={t("scheduleView")}
-      value={value}
-      onValueChange={setValue}
-      items={[
-        { value: "list", label: t("scheduleList") },
-        { value: "calendar", label: t("scheduleCalendar") },
-      ]}
-    />
-  );
-}
-
-export const SEGMENTED_DOC: ComponentDoc = {
-  purpose: "dsDocSegmentedControlPurpose",
-  usage: "dsDocSegmentedControlUsage",
-  related: ["underline-nav", "select"],
-  accessibility: "dsDocSegmentedControlA11y",
-  preview: (
-    <Preview className="block">
-      <SegmentedDemo />
-    </Preview>
-  ),
-  props: [
-    requiredProp("label", "string (required)", "dsPropSegmentedLabel"),
-    requiredProp("value / onValueChange", "string (required)", "dsPropSegmentedValueOnvaluechange"),
-    requiredProp("items", "{ value, label, icon? }[] (2–4)", "dsPropSegmentedItems"),
-  ],
-  guidelines: [textGuideline("dsDocSegmentedControlDo1", "dsDocSegmentedControlDont1")],
 };

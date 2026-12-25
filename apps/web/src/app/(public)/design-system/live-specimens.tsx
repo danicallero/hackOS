@@ -2,26 +2,36 @@
 
 import { useState } from "react";
 import { ChartCard } from "@/app/(app)/logistics/stats/chart-card";
-import type { StatsChartType } from "@/app/(app)/logistics/stats/stats-chart";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageRow, RowList } from "@/components/common/page-section";
+import type { StatsChartType } from "@/components/common/stats-chart";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
-import { Tabs } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import {
   designSystemHref,
   SAMPLE_BY_ROLE,
   SAMPLE_DOOR,
   SAMPLE_QUEUE,
+  SAMPLE_ROLE_LABELS,
   SAMPLE_SIGNUPS,
   type SampleQueueEntry,
 } from "./samples";
 
 type Phase = "before" | "during" | "after";
+
+const PHASES = [
+  { id: "before", label: "phaseBefore", accredited: null, projects: 0, roles: [312, 24, 18, 9] },
+  { id: "during", label: "phaseDuring", accredited: 287, projects: 41, roles: [246, 21, 11, 9] },
+  { id: "after", label: "phaseAfter", accredited: 298, projects: 64, roles: [251, 22, 16, 9] },
+] as const;
+
+const list = designSystemHref("index");
+const confirmedList = designSystemHref("index", "&subset=confirmed");
 
 export function DashboardSpecimen() {
   const { t } = useLocale();
@@ -39,50 +49,56 @@ export function DashboardSpecimen() {
             label={t("eventPhaseLabel")}
             value={phase}
             onValueChange={setPhase}
-            items={[
-              { value: "before", label: t("phaseBefore") },
-              { value: "during", label: t("phaseDuring") },
-              { value: "after", label: t("phaseAfter") },
-            ]}
+            items={PHASES.map((item) => ({ value: item.id, label: t(item.label) }))}
           />
         }
       />
-      <div className="space-y-(--page-section-gap)">
-        <KpiStrip
-          label={t("phaseBefore")}
-          items={[
-            {
-              id: "submitted",
-              label: t("designSystemSampleSubmitted"),
-              value: 534,
-              href: designSystemHref("index"),
-            },
-            {
-              id: "confirmed",
-              label: t("confirmed"),
-              value: 312,
-              meter: 312 / 500,
-              href: designSystemHref("index"),
-            },
-            { id: "accredited", label: t("accredited"), value: null },
-            { id: "projects", label: t("projects"), value: 64 },
-          ]}
-        />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard
-            title={t("designSystemSampleSignups")}
-            rows={SAMPLE_SIGNUPS}
-            chartType={signupsType}
-            onChartTypeChange={setSignupsType}
+      {PHASES.map((item) => (
+        <TabsContent key={item.id} value={item.id} className="space-y-(--space-within-section)">
+          <KpiStrip
+            label={t(item.label)}
+            items={[
+              {
+                id: "submitted",
+                label: t("designSystemSampleSubmitted"),
+                value: 534,
+                href: list,
+              },
+              {
+                id: "confirmed",
+                label: t("confirmed"),
+                value: 312,
+                meter: 312 / 500,
+                href: confirmedList,
+              },
+              {
+                id: "accredited",
+                label: t("accredited"),
+                value: item.accredited,
+                href: confirmedList,
+              },
+              { id: "projects", label: t("projects"), value: item.projects, href: list },
+            ]}
           />
-          <ChartCard
-            title={t("designSystemSampleByRole")}
-            rows={SAMPLE_BY_ROLE}
-            chartType={rolesType}
-            onChartTypeChange={setRolesType}
-          />
-        </div>
-      </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ChartCard
+              title={t("designSystemSampleSignups")}
+              rows={SAMPLE_SIGNUPS}
+              chartType={signupsType}
+              onChartTypeChange={setSignupsType}
+            />
+            <ChartCard
+              title={t("designSystemSampleByRole")}
+              rows={SAMPLE_BY_ROLE.map((row, index) => ({
+                label: t(SAMPLE_ROLE_LABELS[row.label]),
+                n: item.roles[index],
+              }))}
+              chartType={rolesType}
+              onChartTypeChange={setRolesType}
+            />
+          </div>
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }
@@ -102,11 +118,11 @@ export function ConsoleSpecimen() {
     setEvaluated((count) => count + 1);
   };
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader headingLevel={2} reserveNavigation={false} title={t("judging")} />
       <div>
         <LiveBar
-          scope={<span className="text-sm font-medium">{t("designSystemSampleRoom")}</span>}
+          scope={<span className="type-row-title">{t("designSystemSampleRoom")}</span>}
           connected={!paused}
           action={
             <Button variant={paused ? "default" : "outline"} onClick={() => setPaused(!paused)}>
@@ -125,10 +141,10 @@ export function ConsoleSpecimen() {
             </div>
           </dl>
         </LiveBar>
-        <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-10">
+        <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-x-(--column-gap)">
           <LaneSection title={t("designSystemSampleAtDoor")} count={door.length}>
             {door.length === 0 && (
-              <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />
+              <EmptyState art="queueGoToDoor" title={t("designSystemSampleDoorEmpty")} />
             )}
             <RowList>
               {door.map((entry) => (
@@ -148,7 +164,7 @@ export function ConsoleSpecimen() {
           </LaneSection>
           <LaneSection title={t("judgingQueue")} count={queue.length}>
             {queue.length === 0 && (
-              <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
+              <EmptyState art="contacts" title={t("designSystemSampleQueueEmpty")} />
             )}
             <RowList>
               {queue.map((entry) => (
