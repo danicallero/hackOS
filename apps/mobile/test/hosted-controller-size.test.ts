@@ -20,4 +20,12 @@ describe("view controllers our iOS modules host (H55)", () => {
       /guard !bounds\.isEmpty else \{ return \}\s+controller\.view\.frame = bounds/,
     );
   });
+
+  it.each(hosts)("$file attaches its controller at layout, not on entering the window", ({
+    source,
+  }) => {
+    const entering = source.split("override func didMoveToWindow() {")[1]?.split("\n  }")[0];
+    expect(entering).toContain("setNeedsLayout()");
+    expect(entering).not.toContain("attachController");
+  });
 });
