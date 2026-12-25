@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
   type ColorValue,
@@ -92,6 +93,7 @@ export function PhotoCarousel({
     >
       {/* The full-screen photo viewer intentionally stays black behind every image. */}
       <View testID="photo-carousel" style={{ backgroundColor: "#000", flex: 1 }}>
+        <StatusBar style="light" />
         <FlatList
           data={photos}
           horizontal

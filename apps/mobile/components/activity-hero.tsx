@@ -6,9 +6,11 @@ import {
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
+import { colors } from "@/theme";
 
 type Mesh = readonly [string, string, string];
 
@@ -47,6 +49,36 @@ function mix(rgb: string, base: number, amount: number) {
   return `rgb(${channels.join(", ")})`;
 }
 
+/**
+ * The brightest a wash under white text may be (WCAG relative luminance): the secondary text of a
+ * card on it still has 4.5:1, also where the large faint symbol is behind that card. Yellow and green get there far sooner than blue, so the limit is on
+ * the result and not on the strength.
+ */
+const WHITE_TEXT_LUMINANCE = 0.062;
+
+function luminance(channels: number[]) {
+  const [r, g, b] = channels.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function holdWhiteText(rgb: string) {
+  const channels = rgb.split(",").map(Number);
+  let strength = 1;
+  while (luminance(channels.map((channel) => channel * strength)) > WHITE_TEXT_LUMINANCE) {
+    strength -= 0.01;
+  }
+  return channels.map((channel) => Math.floor(channel * strength)).join(", ");
+}
+
+/** A blend is never brighter than its brightest colour, so these hold white text in any mix. */
+function whiteTextMesh(type: string | null): Mesh {
+  const [a, b, c] = meshFor(type);
+  return [holdWhiteText(a), holdWhiteText(b), holdWhiteText(c)];
+}
+
 export function backdropStops(type: string | null, dark: boolean, rich = false, vivid = false) {
   const [a, , c] = meshFor(type);
   const base = dark ? 0 : 255;
@@ -57,7 +89,13 @@ export function backdropStops(type: string | null, dark: boolean, rich = false, 
         ? [0.52, 0.44, 0.36]
         : [0.34, 0.24, 0.14]
       : [0.3, 0.26, 0.18];
-  return [mix(a, base, strengths[0]), mix(c, base, strengths[1]), mix(c, base, strengths[2])];
+  const stops = [
+    mix(a, base, strengths[0]),
+    mix(c, base, strengths[1]),
+    mix(c, base, strengths[2]),
+  ];
+  if (!dark || !(rich || vivid)) return stops;
+  return stops.map((stop) => `rgb(${holdWhiteText(stop.slice(4, -1))})`);
 }
 
 /** H45. */
@@ -88,9 +126,17 @@ export function ActivityBackdrop({
   );
 }
 
-export function activityTint(type: string | null, opacity: number) {
+/**
+ * What a sheet lays under white text. Only Liquid Glass shows the page through it: on the plain
+ * sheet of Android and iOS before 26 a translucent tint would let a light page through (H55).
+ */
+export function sheetTint(rgb: string) {
+  return `rgba(${holdWhiteText(rgb)}, ${isRealLiquidGlassAvailable() ? 0.6 : 1})`;
+}
+
+export function activityTint(type: string | null) {
   const [a] = meshFor(type);
-  return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
+  return sheetTint(mix(a, 0, 0.3).slice(4, -1));
 }
 
 export function activityColors(type: string | null): [string, string] {
@@ -102,17 +148,24 @@ export function activityColors(type: string | null): [string, string] {
 const TOP = -300;
 const HEIGHT = 640;
 
+export function heroMesh(type: string | null, whiteText: boolean): Mesh {
+  return whiteText ? whiteTextMesh(type) : meshFor(type);
+}
+
 /** H45. */
 export function ActivityHero({
   type,
   dark,
+  rich = false,
   showSymbol = true,
 }: {
   type: string | null;
   dark: boolean;
+  /** Over a `rich` or `vivid` dark backdrop, whose text is white. */
+  rich?: boolean;
   showSymbol?: boolean;
 }) {
-  const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const [a, b, c] = heroMesh(type, dark && rich);
   const drift = useDrift();
   const sway = useAnimatedStyle(() => ({
     transform: [
@@ -161,7 +214,7 @@ export function ActivityHero({
               accessible={false}
               name={activityKindSymbol(type)}
               size={300}
-              tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
+              tintColor={dark ? colors.onBackdropSymbol : "rgba(255,255,255,0.45)"}
             />
           </Animated.View>
         ) : null}

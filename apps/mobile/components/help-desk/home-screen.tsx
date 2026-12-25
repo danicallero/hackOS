@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { ListFooter } from "@/components/list-footer";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { InfoNotice } from "@/components/status-notice";
@@ -19,7 +20,7 @@ import { useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { space } from "@/theme";
-import { HelpPage, type HelpPageMenu, HelpText } from "./primitives";
+import { HelpPage, type HelpPageMenu } from "./primitives";
 import { HelpRequestList } from "./requests-screen";
 import { HELP_STATUS } from "./rows";
 
@@ -143,7 +144,7 @@ export function HelpDeskScreen() {
           {
             id: "coverage",
             title: t("helpCoverage"),
-            icon: "chart.bar",
+            icon: "chart.bar" as const,
             onPress: () => router.push("/(tabs)/help-desk/coverage"),
           },
         ]
@@ -153,7 +154,7 @@ export function HelpDeskScreen() {
           {
             id: "profile",
             title: t("helpMyProfile"),
-            icon: "person.crop.circle",
+            icon: "person.crop.circle" as const,
             onPress: () => router.push("/helper-profile"),
           },
         ]
@@ -289,7 +290,7 @@ export function HelpDeskScreen() {
       }
     >
       {!allowed ? (
-        <HelpText>{t("helpNoAccess")}</HelpText>
+        <EmptyState icon="lock.fill" art="locked" title={t("noAccessTitle")} />
       ) : (
         <View style={{ gap: space.lg }}>
           {views.length > 1 ? (
@@ -316,6 +317,7 @@ export function HelpDeskScreen() {
                 totals={helpingView && !exhaust ? totals : undefined}
                 hasMore={helpingView && (open.hasMore || claims.hasMore)}
                 onClearFilters={() => update({ statuses: [], challengeIds: [] })}
+                onRequest={hours.closed ? undefined : newRequest}
               />
             ) : null}
             {helpingView ? (

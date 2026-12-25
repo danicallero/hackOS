@@ -574,7 +574,7 @@ export default function MyApplicationDetailPage() {
       ) : (
         <PageSection prominent title={answersTitle}>
           {form || response?.template ? (
-            <EmptyState art="document" inline title={t("formHasNoQuestions")} />
+            <EmptyState art="list" inline title={t("formHasNoQuestions")} />
           ) : (
             <ReadOnlyAnswers responses={response?.responses ?? {}} />
           )}

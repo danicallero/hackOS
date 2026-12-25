@@ -16,24 +16,23 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
+import { CheckRow } from "@/components/check-row";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
-import { Separator } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { InkTextInput } from "@/components/ink-text-input";
+import { ActionButton, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
-  ChoiceRow,
   ChoiceRows,
   DescriptionEditor,
   EditorScreen,
-  GlassSection,
   LanguageMenu,
   ListScreen,
   MenuOptionRow,
@@ -49,6 +48,7 @@ import {
   useCompanies,
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
+import { TitleInput } from "@/components/title-input";
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import { alert } from "@/lib/alert";
 import { showError as toastFailure } from "@/lib/error-toast";
@@ -73,7 +73,7 @@ import {
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
 import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
-import { colors, radius, space, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 
 type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
@@ -89,6 +89,7 @@ type ContentField = keyof typeof CONTENT_FIELD_LABELS;
 const CONTENT_FIELDS = Object.keys(CONTENT_FIELD_LABELS) as ContentField[];
 
 const ICON_COLUMN = 20;
+const TITLE_LINE = 64;
 const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
@@ -222,7 +223,7 @@ function DateRow({
 
 const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
-function FieldRow({
+function IconField({
   icon,
   label,
   stacked = false,
@@ -595,7 +596,7 @@ export function ScheduleFormModal({
         <>
           <ActivityBackdrop dark rich type={type} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-            <ActivityHero dark type={type} />
+            <ActivityHero dark rich type={type} />
           </View>
         </>
       )}
@@ -605,7 +606,7 @@ export function ScheduleFormModal({
   );
 
   // Android's modal has no glass behind it, so its wash is solid.
-  const sheetTint = activityTint(values.type, process.env.EXPO_OS === "ios" ? 0.6 : 1);
+  const sheetTint = activityTint(values.type);
 
   const peopleLabel = t(
     companies.available ? "scheduleSpeakersCompanies" : "scheduleSpeakersLabel",
@@ -668,18 +669,17 @@ export function ScheduleFormModal({
           onClose={() => setSheet(null)}
         >
           <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
-          <GlassSection>
-            <FieldRow
+          <Section>
+            <IconField
               icon="person.crop.circle.badge.questionmark"
               label={t("scheduleContactNoteLabel")}
             >
-              <TextInput
+              <InkTextInput
                 accessibilityLabel={t("scheduleContactNoteLabel")}
                 onChangeText={(contactNote) =>
                   setValues((current) => ({ ...current, contactNote: contactNote || null }))
                 }
                 placeholder={t("scheduleContactNoteLabel")}
-                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
                 style={{
                   color: BACKDROP_INK.label,
                   flex: 1,
@@ -688,17 +688,16 @@ export function ScheduleFormModal({
                 }}
                 value={values.contactNote ?? ""}
               />
-            </FieldRow>
+            </IconField>
             <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
-              <TextInput
+            <IconField icon="note.text" label={t("scheduleNotesLabel")} top>
+              <InkTextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
                 onChangeText={(notes) =>
                   setValues((current) => ({ ...current, notes: notes || null }))
                 }
                 placeholder={t("scheduleNotesLabel")}
-                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
                 style={{
                   color: BACKDROP_INK.label,
                   flex: 1,
@@ -710,19 +709,18 @@ export function ScheduleFormModal({
                 }}
                 value={values.notes ?? ""}
               />
-            </FieldRow>
-          </GlassSection>
+            </IconField>
+          </Section>
         </ListScreen>
       ) : null}
 
       {sheet === "audience" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.2"
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
         >
-          <GlassSection>
+          <Section>
             <RoleChoices
               roles={roles}
               selectedIds={audienceIds}
@@ -733,20 +731,20 @@ export function ScheduleFormModal({
                 }))
               }
             />
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
 
       {sheet === "publishing" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="globe"
           title={t("schedulePublishingLabel")}
           onClose={() => setSheet(null)}
         >
           <ChoiceGroup>
             {[
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="draft"
                 label={t("scheduleDraftBadge")}
                 selected={publishingState === "draft"}
@@ -755,7 +753,8 @@ export function ScheduleFormModal({
                   setValues((current) => ({ ...current, visibility: "hidden" }));
                 }}
               />,
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="scheduled"
                 label={t("scheduleVisibilityScheduled")}
                 selected={publishingState === "scheduled"}
@@ -780,7 +779,8 @@ export function ScheduleFormModal({
                   value={values.publishAt ? new Date(values.publishAt) : new Date()}
                 />
               ) : null,
-              <ChoiceRow
+              <CheckRow
+                role="radio"
                 key="shown"
                 label={t("scheduleVisibilityShown")}
                 selected={publishingState === "shown"}
@@ -788,7 +788,7 @@ export function ScheduleFormModal({
               />,
             ]}
           </ChoiceGroup>
-          <GlassSection>
+          <Section>
             <SwitchRow
               icon="bell.badge"
               label={t("scheduleLiveActivityLabel")}
@@ -797,18 +797,17 @@ export function ScheduleFormModal({
               }
               value={values.liveActivityAudience === true}
             />
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
 
       {sheet === "attendance" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="person.crop.circle.badge.checkmark"
           title={t("scheduleAttendanceLabel")}
           onClose={() => setSheet(null)}
         >
-          <GlassSection>
+          <Section>
             <SwitchRow
               disabled={isMealActivityKind(values.type)}
               icon="wave.3.right"
@@ -816,8 +815,8 @@ export function ScheduleFormModal({
               onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
               value={isMealActivityKind(values.type) || values.requiresScan}
             />
-          </GlassSection>
-          <GlassSection>
+          </Section>
+          <Section>
             <SwitchRow
               icon="person.crop.circle.badge.checkmark"
               label={t("scheduleRsvpAsk")}
@@ -835,7 +834,7 @@ export function ScheduleFormModal({
                 onChange={setRsvpRoleIds}
               />
             ) : null}
-          </GlassSection>
+          </Section>
         </OptionSheet>
       ) : null}
     </>
@@ -860,31 +859,29 @@ export function ScheduleFormModal({
         {failedRead?.error ? (
           <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
         ) : null}
-        <GlassSection>
-          <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
-            <TextInput
+        <Section>
+          <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.lg }}>
+            <TitleInput
               accessibilityLabel={t("scheduleTitleLabel")}
               multiline
               onChangeText={setTitle}
               scrollEnabled={false}
               placeholder={t("scheduleTitleLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,
-                fontSize: type.title.fontSize,
-                fontWeight: "700",
-                lineHeight: type.title.lineHeight,
-                minHeight: 64,
+                minHeight: TITLE_LINE,
                 padding: space.lg,
               }}
               value={titleValue}
             />
-            {languageMenu}
+            <View testID="title-language" style={{ height: TITLE_LINE, justifyContent: "center" }}>
+              {languageMenu}
+            </View>
           </View>
-        </GlassSection>
+        </Section>
 
-        <GlassSection>
+        <Section>
           <DateRow
             label={t("scheduleStartsAtLabel")}
             marker="start"
@@ -906,16 +903,15 @@ export function ScheduleFormModal({
             timeOnly={eventDayKey(values.startsAt) === eventDayKey(values.endsAt)}
             value={new Date(values.endsAt)}
           />
-        </GlassSection>
+        </Section>
 
-        <GlassSection>
-          <FieldRow icon="location" label={t("scheduleLocationLabel")}>
-            <TextInput
+        <Section>
+          <IconField icon="location" label={t("scheduleLocationLabel")}>
+            <InkTextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}
               onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
                 color: BACKDROP_INK.label,
                 flex: 1,
@@ -924,7 +920,7 @@ export function ScheduleFormModal({
               }}
               value={locationValue}
             />
-          </FieldRow>
+          </IconField>
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="note.text"
@@ -933,9 +929,9 @@ export function ScheduleFormModal({
             onPress={() => setDescriptionOpen(true)}
             value={plainPreview(descriptionValue)}
           />
-        </GlassSection>
+        </Section>
 
-        <GlassSection title={t("scheduleOptionsHeading")}>
+        <Section title={t("scheduleOptionsHeading")}>
           <MenuOptionRow
             actions={ACTIVITY_KINDS.map((kind) => ({
               id: kind,
@@ -1004,27 +1000,16 @@ export function ScheduleFormModal({
               plainPreview(values.notes ?? "")
             }
           />
-        </GlassSection>
+        </Section>
 
         {scheduleId && onDeleted ? (
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityState={{ disabled: pending }}
+          <ActionButton
+            destructive
+            label={t("scheduleDelete")}
             disabled={pending}
-            feedback="opacity"
             onPress={() => confirmDelete(scheduleId)}
-            style={{
-              alignItems: "center",
-              alignSelf: "center",
-              justifyContent: "center",
-              minHeight: 44,
-              paddingHorizontal: space.xl,
-            }}
-          >
-            <Text style={{ ...type.body, color: colors.onBackdropDestructive }}>
-              {t("scheduleDelete")}
-            </Text>
-          </PressableFeedback>
+            style={{ alignSelf: "center" }}
+          />
         ) : null}
       </FormModalShell>
       {sheets}
@@ -1048,10 +1033,10 @@ function RoleChoices({
   return (
     <ChoiceRows follows={follows}>
       {roles.map((role) => (
-        <ChoiceRow
+        <CheckRow
           key={role.id}
           label={role.name}
-          multiple
+          role="checkbox"
           selected={selectedIds.includes(role.id)}
           onPress={() =>
             onChange(

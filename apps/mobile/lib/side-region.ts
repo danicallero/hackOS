@@ -90,3 +90,11 @@ export function SideRegionProvider({
 export function useSideRegion(): SideRegion {
   return useContext(SideRegionContext);
 }
+
+/**
+ * H55: beside a side column iOS stands the native bar's items in the column and draws no scroll
+ * edge over the page, so a title the page draws at its top needs a band of its own.
+ */
+export function useBarInSideColumn(): boolean {
+  return useSideRegion().edge !== null && process.env.EXPO_OS === "ios";
+}

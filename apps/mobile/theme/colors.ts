@@ -31,13 +31,29 @@ interface ColorSpec {
   android: () => ColorValue;
 }
 
+function pair(light: string, dark: string): ColorSpec {
+  return { ios: () => iosDynamic(light, dark), android: () => schemeHex(light, dark) };
+}
+
+/**
+ * State colours for text: the system hues stop at 2.0 to 4.0:1 on white and on their own tint.
+ * `test/ui/fixed-colors-contrast.test.ts` holds every pair at 4.5:1.
+ */
+const STATE_TEXT = {
+  interactive: pair("#0057b8", "#78b7ff"),
+  success: pair("#1e6e32", "#30d158"),
+  warning: pair("#a14a00", "#ff9f0a"),
+  destructive: pair("#c20012", "#ff6961"),
+  purple: pair("#7d2fa6", "#cf8bf7"),
+};
+
 /**
  * Android entries are resolved per access against the current scheme (memoized per scheme):
  * unlike UIKit's dynamic colors they cannot re-resolve themselves, and reading them at module
  * load froze the launch palette.
  *
- * `on…Surface` tokens are the foreground for the matching `…Surface` background; the base
- * tone is for a mark on the plain page.
+ * `on…Surface` tokens are the foreground for the matching `…Surface` background and `…Text` the
+ * same colour on the plain page. The base tone (`success`, `accent`…) is for marks and fills only.
  */
 const SPECS = {
   label: {
@@ -66,6 +82,7 @@ const SPECS = {
     ios: () => Color.ios.tertiarySystemGroupedBackground,
     android: () => schemeHex("#f2f2f7", "#2c2c2e"),
   },
+  onElevatedSurface: pair("#5f5f64", "#aeaeb2"),
   separator: {
     ios: () => Color.ios.separator,
     android: () => schemeHex("#c6c6c8", "#38383a"),
@@ -77,9 +94,19 @@ const SPECS = {
   },
   /** White ink and a faint card for a form on a dark painted backdrop, in either appearance. */
   onBackdrop: { ios: () => "#ffffff", android: () => "#ffffff" },
+  /** One step off `onBackdrop`, so it never equals it: `InkTextInput` says why. */
+  onBackdropMultilineCursor: { ios: () => "#fffffe", android: () => "#fffffe" },
   onBackdropSecondary: {
-    ios: () => "rgba(255, 255, 255, 0.76)",
-    android: () => "rgba(255, 255, 255, 0.76)",
+    ios: () => "rgba(255, 255, 255, 0.84)",
+    android: () => "rgba(255, 255, 255, 0.84)",
+  },
+  /**
+   * The large faint symbol of a dark wash. A card in front of it is lighter by as much, so with
+   * `onBackdropSecondary` it decides that card's contrast (`test/ui/wash-contrast.test.ts`).
+   */
+  onBackdropSymbol: {
+    ios: () => "rgba(255, 255, 255, 0.07)",
+    android: () => "rgba(255, 255, 255, 0.07)",
   },
   onBackdropTertiary: {
     ios: () => "rgba(255, 255, 255, 0.5)",
@@ -97,13 +124,18 @@ const SPECS = {
   /** Text on a solid white button over the backdrop. */
   onBackdropInverse: { ios: () => "#111111", android: () => "#111111" },
   onBackdropCard: {
-    ios: () => "rgba(255, 255, 255, 0.13)",
-    android: () => "rgba(255, 255, 255, 0.13)",
+    ios: () => "rgba(255, 255, 255, 0.11)",
+    android: () => "rgba(255, 255, 255, 0.11)",
   },
   /** A field sunk into the backdrop: dark enough for white characters on any wash, red included. */
   onBackdropWell: {
     ios: () => "rgba(0, 0, 0, 0.26)",
     android: () => "rgba(0, 0, 0, 0.26)",
+  },
+  /** Fill of a quiet button: translucent, so it shows on the page, on a card and on a light wash. */
+  quietAction: {
+    ios: () => Color.ios.tertiarySystemFill,
+    android: () => schemeHex("rgba(118, 118, 128, 0.12)", "rgba(118, 118, 128, 0.24)"),
   },
   /** Pointer hover wash for `row` controls (iPad/Mac pointer, Android mouse). */
   hover: {
@@ -126,48 +158,24 @@ const SPECS = {
     ios: () => iosDynamic("#ffffff", "#001a33"),
     android: () => schemeHex("#ffffff", "#001a33"),
   },
-  interactiveText: {
-    ios: () => iosDynamic("#0057b8", "#78b7ff"),
-    android: () => schemeHex("#0057b8", "#78b7ff"),
-  },
+  interactiveText: STATE_TEXT.interactive,
   accentSurface: {
     ios: () => iosDynamic("#e8f2ff", "#102a43"),
     android: () => schemeHex("#e8f2ff", "#102a43"),
   },
-  onAccentSurface: {
-    ios: () => Color.ios.systemBlue,
-    android: () => schemeHex("#0057b8", "#78b7ff"),
-  },
+  onAccentSurface: STATE_TEXT.interactive,
   success: {
     ios: () => Color.ios.systemGreen,
     android: () => schemeHex("#248a3d", "#30d158"),
   },
-  /** Green marks on a dark colour wash, where the light-scheme success green sinks. */
-  successOnBackdrop: {
-    ios: () => Color.ios.systemGreen,
-    android: () => "#30d158",
-  },
-  /** State text on the plain page: the system hues are too light for 4.5:1 on a white background. */
-  successText: {
-    ios: () => iosDynamic("#1e6e32", "#30d158"),
-    android: () => schemeHex("#1e6e32", "#30d158"),
-  },
-  warningText: {
-    ios: () => iosDynamic("#a14a00", "#ff9f0a"),
-    android: () => schemeHex("#a14a00", "#ff9f0a"),
-  },
-  destructiveText: {
-    ios: () => iosDynamic("#c20012", "#ff6961"),
-    android: () => schemeHex("#c20012", "#ff6961"),
-  },
+  successText: STATE_TEXT.success,
+  warningText: STATE_TEXT.warning,
+  destructiveText: STATE_TEXT.destructive,
   successSurface: {
     ios: () => iosDynamic("#e8f7ed", "#10351c"),
     android: () => schemeHex("#e8f7ed", "#10351c"),
   },
-  onSuccessSurface: {
-    ios: () => Color.ios.systemGreen,
-    android: () => schemeHex("#248a3d", "#30d158"),
-  },
+  onSuccessSurface: STATE_TEXT.success,
   warning: {
     ios: () => Color.ios.systemOrange,
     android: () => schemeHex("#c25d00", "#ff9f0a"),
@@ -176,16 +184,13 @@ const SPECS = {
     ios: () => iosDynamic("#fff3e0", "#3b260c"),
     android: () => schemeHex("#fff3e0", "#3b260c"),
   },
-  onWarningSurface: {
-    ios: () => Color.ios.systemOrange,
-    android: () => schemeHex("#c25d00", "#ff9f0a"),
-  },
+  onWarningSurface: STATE_TEXT.warning,
   destructive: {
     ios: () => Color.ios.systemRed,
     android: () => schemeHex("#d70015", "#ff453a"),
   },
   /** Destructive text that stays readable on a painted backdrop. */
-  onBackdropDestructive: { ios: () => "#ffb3ae", android: () => "#ffb3ae" },
+  onBackdropDestructive: { ios: () => "#ffd9d6", android: () => "#ffd9d6" },
   /** A solid red that carries white text, over any backdrop. */
   destructiveFill: { ios: () => "#d70015", android: () => "#d70015" },
   /** The error toast's glass tint: red enough for white text, clear enough to stay glass. */
@@ -197,9 +202,10 @@ const SPECS = {
     ios: () => iosDynamic("#fff0f0", "#3a1114"),
     android: () => schemeHex("#fff0f0", "#3a1114"),
   },
-  onDestructiveSurface: {
-    ios: () => Color.ios.systemRed,
-    android: () => schemeHex("#d70015", "#ff453a"),
+  onDestructiveSurface: STATE_TEXT.destructive,
+  gold: {
+    ios: () => iosDynamic("#d99a00", "#ffd60a"),
+    android: () => schemeHex("#d99a00", "#ffd60a"),
   },
   goldSurface: {
     ios: () => iosDynamic("#fff8d6", "#332a05"),
@@ -217,10 +223,7 @@ const SPECS = {
     ios: () => iosDynamic("#f5ebff", "#2b1a3d"),
     android: () => schemeHex("#f5ebff", "#2b1a3d"),
   },
-  onPurpleSurface: {
-    ios: () => Color.ios.systemPurple,
-    android: () => schemeHex("#af52de", "#bf5af2"),
-  },
+  onPurpleSurface: STATE_TEXT.purple,
   /** Settings-style icon tile behind a white glyph (profile link networks, #934). */
   iconTile: {
     ios: () => Color.ios.systemGray,
@@ -228,6 +231,11 @@ const SPECS = {
   },
   onIconTile: {
     // Fixed white: the tile is gray in both appearances.
+    ios: () => "#ffffff",
+    android: () => schemeHex("#ffffff", "#ffffff"),
+  },
+  /** Text on the dark foot of a photo: white in both appearances. */
+  onPhoto: {
     ios: () => "#ffffff",
     android: () => schemeHex("#ffffff", "#ffffff"),
   },
@@ -253,6 +261,7 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   onStage: string;
   passInk: string;
   passMutedInk: string;
+  onLogoPlate: string;
   /** The camera cutout's black that a profile photo is drawn into, and the photo viewer's ground (H55). */
   cutout: string;
   /** The ground behind a live camera preview, black in both appearances. */
@@ -292,6 +301,8 @@ function buildPalette(): Palette {
     stageMid: "#222224",
     stageSelection: "rgba(255,255,255,0.18)",
     onStage: "#ffffff",
+    /** What stands in for a logo on its plate, white in both appearances. */
+    onLogoPlate: "#6c6c70",
     passInk: "#000000",
     passMutedInk: "#6c6c70",
     cutout: "#000000",

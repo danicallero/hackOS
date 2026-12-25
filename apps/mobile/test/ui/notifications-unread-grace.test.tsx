@@ -53,7 +53,7 @@ describe("unread only keeps what is being read (H50, #489)", () => {
     const inbox = await renderMobile(<NotificationsScreen />);
     const toggle = () =>
       act(async () => {
-        headerButton("headerRight", "Unread only").props.onPress();
+        headerButton("headerRight", "Unread only").onPress();
       });
     await toggle();
     const row = await inbox.findByRole("button", { name: /Kickoff moved/ });
@@ -91,21 +91,19 @@ describe("swipe actions at rest (R043)", () => {
 describe("notifications sheet header (H51)", () => {
   it("puts the envelope filter beside the gear and sends the gear to Account → Notifications", async () => {
     await renderMobile(<NotificationsScreen />);
-    expect(headerButtons("headerLeft").map((button) => button.props.accessibilityLabel)).toEqual([
-      "Close",
-    ]);
-    expect(headerButtons("headerRight").map((button) => button.props.accessibilityLabel)).toEqual([
+    expect(headerButtons("headerLeft").map((button) => button.label)).toEqual(["Close"]);
+    expect(headerButtons("headerRight").map((button) => button.label)).toEqual([
       "Unread only",
       "Preferences",
     ]);
-    expect(headerButton("headerRight", "Unread only").props.icon).toBe("envelope.badge");
+    expect(headerButton("headerRight", "Unread only").icon).toBe("envelope.badge");
 
-    headerButton("headerLeft", "Close").props.onPress();
+    headerButton("headerLeft", "Close").onPress();
     expect(mockRouter.dismiss).toHaveBeenCalledTimes(1);
     expect(mockRouter.navigate).not.toHaveBeenCalled();
 
     mockRouter.dismiss.mockClear();
-    headerButton("headerRight", "Preferences").props.onPress();
+    headerButton("headerRight", "Preferences").onPress();
 
     // The sheet closes first so the Schedule stack does not keep it on top.
     expect(mockRouter.dismiss).toHaveBeenCalledTimes(1);

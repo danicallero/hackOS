@@ -1,33 +1,29 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ScrollView,
-  Text,
-  TextInput,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AdaptiveFrame } from "@/components/adaptive-frame";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Text, useColorScheme, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal } from "@/components/app-sheet";
+import { CheckRow } from "@/components/check-row";
 import { DateTimeField } from "@/components/date-time-field";
+import { InkTextInput } from "@/components/ink-text-input";
 import {
   ActionButton,
-  FloatingGlassButton,
+  EmptyState,
   InfoRow,
   Section,
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
 import { SegmentedControl } from "@/components/segmented-control";
+import { ModalSheet } from "@/components/sheet-scaffold";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TitleLine } from "@/components/title-line";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
@@ -45,10 +41,9 @@ import type {
 } from "@/lib/presence-types";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
-import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -60,7 +55,13 @@ interface SignalDraft {
   notes: string;
 }
 
+/** Lets the page that draws the timeline read it again on a pull. */
+export interface PresenceManagementHandle {
+  reload: () => Promise<void>;
+}
+
 export function PresenceManagement({
+  ref,
   userId,
   badgeId,
   refreshKey,
@@ -70,6 +71,7 @@ export function PresenceManagement({
   focusSignal,
   onFocusedSignalLayout,
 }: {
+  ref?: Ref<PresenceManagementHandle>;
   userId: number;
   badgeId?: string | null;
   refreshKey?: string;
@@ -108,6 +110,7 @@ export function PresenceManagement({
       setLoading(false);
     }
   }, [onDoorState, userId]);
+  useImperativeHandle(ref, () => ({ reload: load }), [load]);
 
   useEffect(() => {
     void refreshKey;
@@ -219,7 +222,11 @@ export function PresenceManagement({
             icon="checkmark.seal.fill"
             label={t("presenceGuaranteedHours")}
             value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
-            valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
+            valueStyle={{
+              color: colors.successText,
+              fontVariant: ["tabular-nums"],
+              fontWeight: "700",
+            }}
           />
         </Section>
       ) : null}
@@ -269,41 +276,11 @@ export function PresenceManagement({
           ) : rows.length === 0 ? (
             <>
               <Separator />
-              <View
-                style={{ alignItems: "center", gap: 6, paddingHorizontal: 32, paddingVertical: 24 }}
-              >
-                <SymbolView
-                  name="clock.badge.questionmark"
-                  tintColor={colors.secondaryLabel}
-                  size={26}
-                  accessible={false}
-                />
-                <Text
-                  selectable
-                  accessibilityRole="header"
-                  style={{
-                    ...type.callout,
-                    color: colors.label,
-
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {t("presenceNoWindows")}
-                </Text>
-                <Text
-                  selectable
-                  style={{
-                    ...type.compact,
-                    color: colors.secondaryLabel,
-
-                    lineHeight: 19,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("presenceNoWindowsDescription")}
-                </Text>
-              </View>
+              <EmptyState
+                icon="clock.badge.questionmark"
+                title={t("presenceNoWindows")}
+                description={t("presenceNoWindowsDescription")}
+              />
             </>
           ) : null}
         </Section>
@@ -313,7 +290,9 @@ export function PresenceManagement({
             <View
               style={{
                 alignItems: "baseline",
+                columnGap: space.sm,
                 flexDirection: "row",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
                 paddingHorizontal: 4,
               }}
@@ -475,56 +454,6 @@ function iconForSignal(signal: PresenceSignal): {
     : { icon: "arrow.left.to.line", background: colors.warning };
 }
 
-function SignalCardActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
-  const { t } = useLocale();
-  return (
-    <View style={{ flexDirection: "row", height: "100%" }}>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("edit")}
-        onPress={() => {
-          void haptic("light");
-          onEdit();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accent,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="pencil" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("edit")}
-        </Text>
-      </PressableFeedback>
-      <PressableFeedback
-        feedback="scale"
-        accessibilityRole="button"
-        accessibilityLabel={t("delete")}
-        onPress={() => {
-          void haptic("warning");
-          onDelete();
-        }}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          height: "100%",
-          justifyContent: "center",
-          width: 74,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor="white" size={18} accessible={false} />
-        <Text style={{ ...type.caption, color: "white", fontWeight: "700", marginTop: 4 }}>
-          {t("delete")}
-        </Text>
-      </PressableFeedback>
-    </View>
-  );
-}
-
 function SignalCard({
   signal,
   window,
@@ -556,9 +485,15 @@ function SignalCard({
           ? t("presenceSignalEntry")
           : t("presenceSignalExit");
   const { icon, background } = iconForSignal(signal);
-  const recordedBy = signal.recordedBy
+  const recorder = signal.recordedBy
     ? [signal.recordedBy.name, signal.recordedBy.surname].filter(Boolean).join(" ")
     : null;
+  const recordedBy = recorder
+    ? t("presenceRecordedBy", { name: recorder })
+    : signal.recordedBy == null
+      ? t("presenceRecordedBySystem")
+      : null;
+  const time = fmtTime(new Date(signal.occurredAt), language);
 
   // Secured windows get no status pill.
   const status = !window
@@ -580,6 +515,18 @@ function SignalCard({
         : durationMinutes(window.start, new Date().toISOString());
   const meterFraction = totalMinutes > 0 ? Math.min(1, elapsedMinutes / totalMinutes) : 0;
   const showHint = window?.status === "provisional" && elapsedMinutes === 0;
+  const meter = t("presenceMeterLabel", {
+    elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
+    total: formatMinutes(totalMinutes, t),
+  });
+  const spoken = [
+    title,
+    time,
+    focused ? t("presenceOpenedFromHistory") : null,
+    recordedBy,
+    window ? (status?.label ?? meter) : null,
+    showHint ? t("presenceSecureTimeHint") : null,
+  ].filter(Boolean);
 
   const content = (
     <View style={{ backgroundColor: colors.surface, gap: 8, padding: 16 }}>
@@ -597,7 +544,22 @@ function SignalCard({
         >
           <SymbolView name={icon} tintColor="white" size={15} accessible={false} />
         </View>
-        <View style={{ flex: 1 }}>
+        <TitleLine
+          align="flex-start"
+          gap={12}
+          style={{ flex: 1 }}
+          trailing={
+            <Text
+              style={{
+                ...type.subhead,
+                color: colors.secondaryLabel,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {time}
+            </Text>
+          }
+        >
           <Text
             selectable
             numberOfLines={accessibilityText ? undefined : 1}
@@ -607,7 +569,12 @@ function SignalCard({
           </Text>
           {focused ? (
             <Text
-              style={{ ...type.caption, color: colors.accent, fontWeight: "600", marginTop: 1 }}
+              style={{
+                ...type.caption,
+                color: colors.interactiveText,
+                fontWeight: "600",
+                marginTop: 1,
+              }}
             >
               {t("presenceOpenedFromHistory")}
             </Text>
@@ -618,33 +585,15 @@ function SignalCard({
               numberOfLines={1}
               style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
             >
-              {t("presenceRecordedBy", { name: recordedBy })}
-            </Text>
-          ) : signal.recordedBy == null ? (
-            <Text
-              selectable
-              numberOfLines={1}
-              style={{ ...type.caption, color: colors.secondaryLabel, marginTop: 1 }}
-            >
-              {t("presenceRecordedBySystem")}
+              {recordedBy}
             </Text>
           ) : null}
-        </View>
-        <Text
-          style={{
-            ...type.subhead,
-            color: colors.secondaryLabel,
-
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {fmtTime(new Date(signal.occurredAt), language)}
-        </Text>
+        </TitleLine>
       </View>
 
       <View style={{ gap: 8, marginLeft: 42 }}>
         {window ? (
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <View
               style={{
                 backgroundColor: colors.elevatedSurface,
@@ -677,10 +626,7 @@ function SignalCard({
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {t("presenceMeterLabel", {
-                  elapsed: elapsedMinutes === 0 ? "0" : formatMinutes(elapsedMinutes, t),
-                  total: formatMinutes(totalMinutes, t),
-                })}
+                {meter}
               </Text>
             )}
           </View>
@@ -688,8 +634,13 @@ function SignalCard({
 
         {showHint ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-            <SymbolView name="clock" tintColor={colors.accent} size={13} accessible={false} />
-            <Text style={{ ...type.caption, color: colors.accent, flex: 1 }}>
+            <SymbolView
+              name="clock"
+              tintColor={colors.interactiveText}
+              size={13}
+              accessible={false}
+            />
+            <Text style={{ ...type.caption, color: colors.interactiveText, flex: 1 }}>
               {t("presenceSecureTimeHint")}
             </Text>
           </View>
@@ -718,14 +669,28 @@ function SignalCard({
       }}
     >
       {editable ? (
-        <Swipeable
-          {...swipeGestureProps()}
-          renderRightActions={() => <SignalCardActions onEdit={onEdit} onDelete={onDelete} />}
-          rightThreshold={40}
-          overshootRight={false}
+        <SwipeActionRow
+          accessibilityLabel={spoken.join(", ")}
+          trailing={[
+            {
+              icon: "pencil",
+              label: t("edit"),
+              caption: t("edit"),
+              color: colors.accent,
+              closeOnPress: true,
+              onPress: onEdit,
+            },
+            {
+              icon: "trash.fill",
+              label: t("delete"),
+              caption: t("delete"),
+              color: colors.destructive,
+              onPress: onDelete,
+            },
+          ]}
         >
           {content}
-        </Swipeable>
+        </SwipeActionRow>
       ) : (
         content
       )}
@@ -779,16 +744,15 @@ function ActivityPicker({
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  const activityLabel = ({ name, category }: (typeof activities)[number]) =>
+    [name, scheduleTypeMeta(category, t)].filter(Boolean).join(", ");
   const selected = activities.find((activity) => activity.id === selectedId);
   const needle = query.trim().toLocaleLowerCase();
   const filtered = needle
-    ? activities.filter((activity) =>
-        `${activity.name} ${activity.category}`.toLocaleLowerCase().includes(needle),
-      )
+    ? activities.filter((activity) => activityLabel(activity).toLocaleLowerCase().includes(needle))
     : activities;
 
   return (
@@ -814,103 +778,39 @@ function ActivityPicker({
           numberOfLines={accessibilityText ? undefined : 1}
           style={{ ...type.callout, color: colors.label, flex: 1 }}
         >
-          {selected ? `${selected.name}, ${selected.category}` : t("presenceChooseActivity")}
+          {selected ? activityLabel(selected) : t("presenceChooseActivity")}
         </Text>
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
 
-      <SheetModal animationType="slide" onRequestClose={() => setOpen(false)} visible={open}>
-        <AdaptiveFrame>
-          <ScrollView
-            alwaysBounceVertical
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              gap: 22,
-              padding: 16,
-              paddingBottom: Math.max(32, insets.bottom + 16),
-              paddingTop: 16,
-            }}
-          >
-            <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-              <Text
-                style={{
-                  ...type.title3,
-                  color: colors.label,
+      <ModalSheet title={t("presenceActivity")} onClose={() => setOpen(false)} visible={open}>
+        <SearchField
+          onChange={setQuery}
+          placeholder={t("scannerActivitiesSearchPlaceholder")}
+          value={query}
+        />
 
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                {t("presenceActivity")}
-              </Text>
-            </View>
-
-            <Section>
-              <TextInput
-                accessibilityLabel={t("scannerActivitiesSearchPlaceholder")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-                onChangeText={setQuery}
-                placeholder={t("scannerActivitiesSearchPlaceholder")}
-                placeholderTextColor={colors.tertiaryLabel}
-                style={{ ...type.callout, color: colors.label, padding: 16 }}
-                value={query}
-              />
-            </Section>
-
-            {filtered.length === 0 ? (
-              <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
-                {t("scannerNoResults")}
-              </Text>
-            ) : (
-              <Section>
-                {filtered.map((activity, index) => (
-                  <View key={activity.id}>
-                    {index > 0 ? <Separator /> : null}
-                    <PressableFeedback
-                      feedback="opacity"
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: activity.id === selectedId }}
-                      onPress={() => {
-                        void haptic("light");
-                        onSelect(activity.id);
-                        setOpen(false);
-                      }}
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        padding: 16,
-                      }}
-                    >
-                      <Text
-                        numberOfLines={accessibilityText ? undefined : 1}
-                        style={{ ...type.callout, color: colors.label, flex: 1 }}
-                      >
-                        {`${activity.name}, ${activity.category}`}
-                      </Text>
-                      {activity.id === selectedId ? (
-                        <SymbolView name="checkmark" tintColor={colors.accent} size={15} />
-                      ) : null}
-                    </PressableFeedback>
-                  </View>
-                ))}
-              </Section>
-            )}
-          </ScrollView>
-
-          <FloatingGlassButton
-            top={16}
-            side="left"
-            icon="xmark"
-            accessibilityLabel={t("close")}
-            onPress={() => setOpen(false)}
-          />
-        </AdaptiveFrame>
-      </SheetModal>
+        {filtered.length === 0 ? (
+          <NoResultsState inline />
+        ) : (
+          <Section>
+            {filtered.map((activity, index) => (
+              <View key={activity.id}>
+                {index > 0 ? <Separator /> : null}
+                <CheckRow
+                  label={activityLabel(activity)}
+                  selected={activity.id === selectedId}
+                  onPress={() => {
+                    void haptic("light");
+                    onSelect(activity.id);
+                    setOpen(false);
+                  }}
+                />
+              </View>
+            ))}
+          </Section>
+        )}
+      </ModalSheet>
     </>
   );
 }
@@ -936,7 +836,6 @@ function SignalEditor({
 }) {
   useColorScheme();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -982,134 +881,83 @@ function SignalEditor({
   };
 
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose}>
-      <AdaptiveFrame>
-        <ScrollView
-          alwaysBounceVertical
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: 22,
-            padding: 16,
-            paddingBottom: Math.max(32, insets.bottom + 16),
-            paddingTop: 16,
-          }}
-        >
-          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-            <Text
-              selectable
-              style={{
-                ...type.title3,
-                color: colors.label,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
-            </Text>
-          </View>
+    <ModalSheet
+      title={draft.signal ? t("presenceEditSignal") : t("presenceAddSignal")}
+      closes="cancel"
+      onClose={onClose}
+      action={{
+        icon: "checkmark",
+        label: t("save"),
+        prominent: true,
+        busy: saving,
+        onPress: () => void save(),
+      }}
+    >
+      {isLockedToActivity ? null : (
+        <SegmentedControl
+          label={t("personMovement")}
+          values={kinds.map((kind) => kindLabels[kind])}
+          selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
+          onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
+        />
+      )}
 
-          {isLockedToActivity ? null : (
-            <View>
-              <Text
-                selectable
-                accessibilityRole="header"
-                style={{
-                  ...type.footnote,
-                  color: colors.secondaryLabel,
-
-                  fontWeight: "600",
-                  paddingHorizontal: 16,
-                }}
-              >
-                {t("personMovement")}
-              </Text>
-              <SegmentedControl
-                label={t("personMovement")}
-                values={kinds.map((kind) => kindLabels[kind])}
-                selectedIndex={Math.max(0, kinds.indexOf(draft.kind))}
-                onChange={(index) => onChange({ ...draft, kind: kinds[index] ?? kinds[0] ?? "in" })}
-              />
-            </View>
-          )}
-
-          {draft.kind === "activity" ? (
-            <Section title={t("presenceActivity")}>
-              {activities.length > 0 ? (
-                <ActivityPicker
-                  activities={activities}
-                  selectedId={draft.activityId}
-                  onSelect={(activityId) => onChange({ ...draft, activityId })}
-                />
-              ) : (
-                <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
-                  {t("presenceNoActivities")}
-                </Text>
-              )}
-            </Section>
-          ) : null}
-
-          <Section title={t("presenceDateAndTime")}>
-            <View style={{ gap: 12, padding: 16 }}>
-              <DateTimeField
-                dateAccessibilityLabel={t("presenceDateField")}
-                timeAccessibilityLabel={t("presenceTimeField")}
-                maximumDate={new Date()}
-                value={draft.occurredAt}
-                onChange={(date) => onChange({ ...draft, occurredAt: date })}
-              />
-            </View>
-          </Section>
-
-          <Section title={t("presenceNotes")}>
-            <TextInput
-              accessibilityLabel={t("presenceNotes")}
-              multiline
-              onChangeText={(notes) => onChange({ ...draft, notes })}
-              placeholder={t("presenceNotesPlaceholder")}
-              placeholderTextColor={colors.tertiaryLabel}
-              style={{
-                ...type.callout,
-                color: colors.label,
-
-                lineHeight: 22,
-                minHeight: 110,
-                padding: 16,
-                textAlignVertical: "top",
-              }}
-              value={draft.notes}
+      {draft.kind === "activity" ? (
+        <Section title={t("presenceActivity")}>
+          {activities.length > 0 ? (
+            <ActivityPicker
+              activities={activities}
+              selectedId={draft.activityId}
+              onSelect={(activityId) => onChange({ ...draft, activityId })}
             />
-          </Section>
-
-          {error ? (
-            <Text
-              selectable
-              style={{ ...type.compact, color: colors.destructive, textAlign: "center" }}
-            >
-              {error}
+          ) : (
+            <Text selectable style={{ color: colors.secondaryLabel, padding: 16 }}>
+              {t("presenceNoActivities")}
             </Text>
-          ) : null}
-        </ScrollView>
+          )}
+        </Section>
+      ) : null}
 
-        <FloatingGlassButton
-          top={16}
-          side="left"
-          icon="xmark"
-          accessibilityLabel={t("cancel")}
-          onPress={onClose}
+      <Section title={t("presenceDateAndTime")}>
+        <View style={{ gap: 12, padding: 16 }}>
+          <DateTimeField
+            dateAccessibilityLabel={t("presenceDateField")}
+            timeAccessibilityLabel={t("presenceTimeField")}
+            maximumDate={new Date()}
+            value={draft.occurredAt}
+            onChange={(date) => onChange({ ...draft, occurredAt: date })}
+          />
+        </View>
+      </Section>
+
+      <Section title={t("presenceNotes")}>
+        <InkTextInput
+          accessibilityLabel={t("presenceNotes")}
+          multiline
+          onChangeText={(notes) => onChange({ ...draft, notes })}
+          placeholder={t("presenceNotesPlaceholder")}
+          style={{
+            ...type.callout,
+            color: colors.label,
+
+            lineHeight: 22,
+            minHeight: 110,
+            padding: 16,
+            textAlignVertical: "top",
+          }}
+          value={draft.notes}
         />
-        <FloatingGlassButton
-          top={16}
-          side="right"
-          icon="checkmark"
-          tintColor={colors.accent}
-          accessibilityLabel={t("save")}
-          accessibilityState={{ busy: saving }}
-          disabled={saving}
-          onPress={() => void save()}
-        />
-      </AdaptiveFrame>
-    </SheetModal>
+      </Section>
+
+      {error ? (
+        <Text
+          selectable
+          style={{ ...type.compact, color: colors.destructiveText, textAlign: "center" }}
+        >
+          {error}
+        </Text>
+      ) : null}
+    </ModalSheet>
   );
 }
 

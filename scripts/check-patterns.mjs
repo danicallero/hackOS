@@ -30,7 +30,6 @@ const retryExempt = new Set([
   "apps/web/src/components/layout/full-page-error.tsx",
   // H25: a queued scan can be accepted later without changing it.
   "apps/mobile/components/sync-queue-screen.tsx",
-  "apps/mobile/components/scanner-transaction-status.tsx",
   // They draw the Retry that `showFailure` and `RequestFeedback` already decided.
   "apps/mobile/components/error-toast.tsx",
   "apps/mobile/components/status-notice.tsx",
@@ -38,6 +37,14 @@ const retryExempt = new Set([
   "apps/web/src/components/common/retry-button.tsx",
   // The "don't" of the empty state: a failed read dressed as one.
   "apps/web/src/app/(public)/design-system/docs-data.tsx",
+]);
+// H55, #1935: `DetailPage` is the only page of one thing, so the large title, the bar title that
+// takes over from it and their spacing cannot drift. The others are not detail pages of that kind.
+const barTitleModule = "@/components/floating-title";
+const barTitleOwners = new Set([
+  "apps/mobile/components/detail-page.tsx",
+  "apps/mobile/components/help-desk/primitives.tsx",
+  "apps/mobile/components/help-desk/request-screen.tsx",
 ]);
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
@@ -1366,6 +1373,17 @@ function colours(dir) {
 }
 for (const root of roots) walk(root);
 for (const root of retryRoots) walkRetry(root);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || barTitleOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (
+        line.includes(`"${barTitleModule}"`) ||
+        /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)
+      )
+        violations.push(`${file}:${index + 1}: own bar title (use DetailPage)`);
+  }
 colours("apps/web/src");
 colours("packages/shared/src");
 routes(appRoot, []);
@@ -1373,6 +1391,55 @@ routes(appRoot, []);
 for (const name of readdirSync(docSite))
   if (name.endsWith("-specimens.tsx") || name.endsWith("-specimen.tsx"))
     saysOnce([`${docSite}${name}`]);
+// H55, #1935: `TwoPane` is the only list beside a detail, so its split, divider and placeholder
+// cannot drift. The activity route asks for the split only to hand itself over to the Schedule.
+const splitOwners = new Set([
+  "apps/mobile/components/two-pane.tsx",
+  "apps/mobile/components/schedule-detail-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || splitOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/\blistDetailLayout\b/.test(line))
+        violations.push(`${file}:${index + 1}: own list and detail split (use TwoPane)`);
+  }
+// H55, #1935: `HeaderActions` writes a header's buttons once, for the glass bar and for the drawn one.
+// The scanners share their bar with the sync queue's state and its badge.
+const toolbarOwners = new Set([
+  "apps/mobile/components/header-actions.tsx",
+  "apps/mobile/components/activity-scanner-screen.tsx",
+  "apps/mobile/components/general-scanner-screen.tsx",
+  "apps/mobile/components/scanner-queue-button.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || toolbarOwners.has(file)) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
+      if (/<Stack\.Toolbar\b/.test(line))
+        violations.push(`${file}:${index + 1}: own header buttons (use HeaderActions)`);
+  }
+// H55, #1935: `usePullRefresh` is the only pull to refresh, and a failure never prints the raw
+// message of an exception. `sync-queue-screen.tsx` still has its own copy.
+const refreshOwners = new Set([
+  "apps/mobile/components/app-refresh-control.tsx",
+  "apps/mobile/components/sync-queue-screen.tsx",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!file.endsWith(".tsx")) continue;
+    for (const [index, line] of readFileSync(file, "utf8").split("\n").entries()) {
+      if (/<(?:App)?RefreshControl\b/.test(line) && !refreshOwners.has(file))
+        violations.push(`${file}:${index + 1}: own refresh control (use usePullRefresh)`);
+      if (/\bmessage=\{[^}]*\.message\b/.test(line))
+        violations.push(
+          `${file}:${index + 1}: raw error message (use showFailure or apiErrorText)`,
+        );
+    }
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

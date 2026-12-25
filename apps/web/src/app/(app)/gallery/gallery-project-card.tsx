@@ -1,10 +1,9 @@
 "use client";
 
 import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { AvatarStack } from "@/components/common/avatar-stack";
-import { StatusBadge } from "@/components/common/status-badge";
+import { WinnerBadge } from "@/components/common/winner-badge";
 import { surfaceVariants } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -31,9 +30,7 @@ export function GalleryProjectCard({
   const cover = projectCoverUrl(project.files);
   const won = Boolean(project.winners?.length);
   const [context, ...others] = project.winners?.length
-    ? project.winners.map(
-        (winner) => `${t("rankLabel", { rank: winner.rank })}, ${winner.challengeTitle}`,
-      )
+    ? project.winners.map((winner) => winner.challengeTitle)
     : project.challenges.map((challenge) => textForDisplay(challenge.title, language));
   const team = project.members
     .filter((member) => member.status === "active")
@@ -65,13 +62,7 @@ export function GalleryProjectCard({
       </p>
       <p className="flex min-h-[1lh] items-center gap-(--space-related) text-sm text-muted-foreground">
         {won ? (
-          <StatusBadge
-            tone="success"
-            icon={<TrophyIcon aria-hidden="true" weight="fill" />}
-            className="min-w-0"
-          >
-            <span className="line-clamp-1 wrap-anywhere">{context}</span>
-          </StatusBadge>
+          <WinnerBadge challenge={context} singleLine />
         ) : (
           <span className="min-w-0 truncate">{context}</span>
         )}

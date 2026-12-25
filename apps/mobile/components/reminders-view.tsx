@@ -3,14 +3,8 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import {
-  AppSwitch,
-  EmptyState,
-  Section,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-  ToggleRow,
-} from "@/components/native-ui";
+import { AppSwitch, EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -106,7 +100,7 @@ export function ScheduleReminderSections({
       return <RequestFeedback error={notifications.error} onRetry={notifications.retry} />;
     if (error && !loading) return <RequestFeedback error={error} onRetry={() => void reload()} />;
     if (loading || !notifications.ready) return <RequestFeedback loading />;
-    return <EmptyState icon="calendar" title={t("scheduleEmpty")} />;
+    return <EmptyState icon="calendar" art="schedule" title={t("scheduleEmptyTitle")} />;
   }
 
   const matches = searching
@@ -125,16 +119,12 @@ export function ScheduleReminderSections({
       <StaleDataBanner updatedAt={staleSince} />
       {error ? <RequestFeedback error={error} onRetry={() => void reload()} /> : null}
       {notifications.error ? (
-        <RequestFeedback
-          error={notifications.error}
-          message={t("scheduleReminderError")}
-          onRetry={notifications.retry}
-        />
+        <RequestFeedback error={notifications.error} onRetry={notifications.retry} />
       ) : null}
 
       {searching ? (
         matches.length === 0 ? (
-          <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
+          <NoResultsState />
         ) : (
           <Section>
             {matches.map((item, index) => (
@@ -217,11 +207,7 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
         <RequestFeedback error={error} onRetry={() => void reload()} />
       ) : null}
       {notifications.error ? (
-        <RequestFeedback
-          error={notifications.error}
-          message={t("scheduleReminderError")}
-          onRetry={notifications.retry}
-        />
+        <RequestFeedback error={notifications.error} onRetry={notifications.retry} />
       ) : null}
       {!notifications.ready && notifications.error ? null : !notifications.ready ||
         (items.length === 0 && (loading || error)) ? (
@@ -231,7 +217,11 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
           onRetry={() => void reload()}
         />
       ) : days.length === 0 ? (
-        <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
+        query.trim() ? (
+          <NoResultsState />
+        ) : (
+          <EmptyState icon="calendar" art="schedule" title={t("remindersNoActivities")} />
+        )
       ) : (
         days.map((day) => (
           <Section key={day.key} title={day.title}>
@@ -352,7 +342,6 @@ function ReminderRow({
         }
         disabled={busy}
         onValueChange={onToggle}
-        style={SWITCH_IN_ROW_STYLE}
         value={subscribed}
       />
     </View>

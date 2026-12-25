@@ -374,7 +374,7 @@ hidden destinations stay routable:
   directly. Wallet
   is not a tab: every account opens it from the wallet button in Account's
   top-left corner, as an overlay whose close button is that same button (H28);
-  `others/wallet` stays routable for deep links. Notifications are not a tab either: the Schedule header bell (with an unread
+  it has no route. Notifications are not a tab either: the Schedule header bell (with an unread
   badge) presents the inbox as a sheet, and every notification setting lives in
   Account → Notifications (H51, H59); the sheet's gear dismisses it and
   navigates to `/(tabs)/others/account?highlight=notifications`, so the tab bar
@@ -448,7 +448,7 @@ Section classification covers the whole Others stack: `queue`, `diary` and
 `operations` own their route (plus `others/team/*`, opened from queue
 operations), and every other `others/*` page (Wallet, RSVPs, notification settings,
 reminders, announcements, Storage, Statistics, Company tags, Legal, Delete
-account, scan log, sync queue, people and person details) is an Account
+account, scan log, people and person details) is an Account
 subpage. The Others circle therefore stays on Account — and navigating
 programmatically to `/(tabs)/others/account` selects it — for as long as the
 user is anywhere inside Account.
@@ -519,6 +519,9 @@ is a circular Liquid Glass button; a back title widens it into a capsule.
 The previous route keeps its localized title so pointer hover can reveal where
 Back returns; do not override `headerBackTitle` with an empty string. A route's
 own compact title can stay hidden without erasing that return label.
+A route that sets no title would show its file name, "scan/person/presence/[id]", so the shared
+options start with an empty one (`test/stack-titles.test.ts`); name every pushed page
+with its `title` option or `useBackMenuTitle`.
 The long-press back menu is off (`headerBackButtonMenuEnabled: false`): it
 lists previous screens by title, and a detail pushed over the tab navigator
 would offer the route group's name, "(tabs)". So that name never surfaces,

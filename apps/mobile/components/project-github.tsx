@@ -6,9 +6,11 @@ import { NavRow, OpenSection } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-reason";
 import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
 import { colors } from "@/theme";
 
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
@@ -64,12 +66,11 @@ export function ProjectGithubLink({
   async function unlink() {
     if (busy) return;
     setBusy(true);
-    setError(null);
     try {
       await projectMutation(base, "DELETE");
       await load();
     } catch (cause) {
-      setError(cause as Error);
+      showFailure(cause, apiErrorText(cause, t, t("changesNotSaved")), () => void unlink());
     } finally {
       setBusy(false);
     }

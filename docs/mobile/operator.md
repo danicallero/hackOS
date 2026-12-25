@@ -58,51 +58,11 @@ Activity scanning opens from a scannable Schedule item; its RFID indicator and s
 person details are root-stack screens, so Back reveals the previous screen
 and its existing tab bar.
 
-`components/activities-screen.tsx` (`app/(tabs)/activities/index.tsx`) — the
-legacy deep-linkable list of scannable activities, read straight from the local
-`scanner_activities` cache. On iOS 26+ its native header follows Schedule: a
-compact left-aligned title, a native `Stack.Toolbar.Menu` kind filter, and
-Apple's integrated Liquid Glass search button. On iOS <26 and Android,
-`LegacyScreenHeader` in `components/native-ui.tsx` supplies the same opaque
-fallback, including the inline magnifying-glass search transition and native
-`MenuView` filter. Both controls narrow the list together, and the pure
-filtering/marker helpers sit in `lib/activity-list.ts`
-(`lib/activity-list.test.ts`). Each row shows its start time and its real
-kind pill (`scheduleTypeLabel`, so a talk no longer reads "Activity"), and
-the selected row has a tinted background. The activity closest to the current
-time is labeled "Now"/"Next" — "Now" only while it started within the last two hours, since
-the scanner snapshot carries no end time. The spinner is driven by a local `refreshing` flag
-set only by pull-to-refresh, and reloads keep the previous array identity
-when `sameActivities` says the data is unchanged.
-
-### List and scanner panes
-
-Where `listDetailLayout` is enabled (same helper, book
-crease and `resolveListPaneWidth` as Schedule), the list stays on the left with
-its own title band and the selected activity's scanner opens on the right
-instead of pushing `activities/[id]`: `ActivityScannerScreen` with `embedded`,
-`activityId` and `topInset` draws its title, queue status pill and the scan
-result overlay inside the pane, below the band (`twoPaneBandHeight`). Nothing is
-selected at first, so the pane is empty and no camera or NFC session starts
-unasked. The selection lives in `ActivitiesScreen` above the layout branch (it
-survives rotation and a compact detour) and the scanner is keyed by activity.
-`[id].tsx` in a two-pane window hands its id back to the list
-(`dismissTo` with `selected`/`selectedNonce`), so deep links select the row.
-Compact windows keep pushing the route. Pure helpers: `lib/activity-pane.ts`;
-geometry hook and constants: `theme/layout-activity-pane.ts`. Scan, queue and
-idempotency paths are unchanged.
-
-On iOS each pane is its own native stack (`components/pane-native-stack.ios.tsx`,
-an independent navigation tree) and the route sets `headerShown: false`, so no
-transparent bar sits over the panes. The list pane's bar carries the shared
-screen title, the kind filter as a native menu item and the integrated search.
-The list pads its content below the header so its first row clears the transparent bar on iPad.
-The scanner pane's root bar carries the activity name and the queue status as a
-native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
-`ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
-`PeopleDirectoryScreen` (`nativeHeader`, `requireBadge`) over it with an icon-only
-back item; a pick is scanned as if read. Android keeps the
-in-page bands and `PeopleFinderPane`.
+There is no list of activities apart from the Schedule. `activities/[id]` (`ActivityScannerScreen`) is a
+root-stack screen like the people and person routes beside it, behind the `canScanActivities` guard of
+`app/_layout.tsx`. It fills the window at every size, iPad and foldables included. Back returns to the
+schedule item it was opened from, or to Schedule from a cold link (a Live Activity's Scan button).
+"View people" pushes `activities/people`; the badge picked there is scanned as if read.
 
 ## People lists and person routes
 

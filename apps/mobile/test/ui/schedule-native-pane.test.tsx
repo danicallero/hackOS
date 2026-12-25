@@ -293,9 +293,17 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
         });
       })
       .mockImplementation(() => {});
+    // UIKit ignores for good a date pinned while its list is transparent (#1989).
+    const dateSeesTheList = () => {
+      const renderHeader = mockListProps.renderSectionHeader as (info: {
+        section: { title: string };
+      }) => { props: { listShown: boolean } };
+      return renderHeader({ section: { title: "Today" } }).props.listShown;
+    };
     try {
       await renderMobile(<ScheduleScreen />);
       expect(mockListProps.style).toEqual({ opacity: 0 });
+      expect(dateSeesTheList()).toBe(false);
       await act(async () => {
         jest.advanceTimersByTime(60);
       });
@@ -306,6 +314,7 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
       });
       expect(scroll).toHaveBeenCalledTimes(2);
       expect(mockListProps.style).toEqual({ opacity: 1 });
+      expect(dateSeesTheList()).toBe(true);
     } finally {
       scroll.mockRestore();
       jest.useRealTimers();

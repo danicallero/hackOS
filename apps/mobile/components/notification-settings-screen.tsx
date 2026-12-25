@@ -1,21 +1,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
-import { AppRefreshControl } from "@/components/app-refresh-control";
+import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  InfoRow,
-  LegacyGlassIconButton,
-  MenuRow,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { HeaderActions } from "@/components/header-actions";
+import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -80,27 +71,6 @@ function categoryChannels(category: NotificationCategory, channels: Notification
   if (category === "queue.staff") return channels.filter((channel) => channel === "push");
   if (category === "queue") return channels.filter((channel) => channel === "email");
   return channels;
-}
-
-function NavigationRow({
-  label,
-  value = "",
-  onPress,
-}: {
-  label: string;
-  value?: string;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-    >
-      <InfoRow accessoryIcon="chevron.right" label={label} value={value} />
-    </PressableFeedback>
-  );
 }
 
 /** H51 */
@@ -206,7 +176,6 @@ export function NotificationSettingsScreen() {
     }, [kindsActive, reloadKinds]),
   );
   const kindsOn = liveActivityKinds.kinds.filter((item) => item.enabled).length;
-  const [refreshing, setRefreshing] = useState(false);
   const capabilities = me?.capabilities ?? [];
   // Grouped by what they are about, so a long list reads in two short ones (H51).
   const groups: Array<{ title: string; categories: NotificationCategory[] }> = [
@@ -233,14 +202,10 @@ export function NotificationSettingsScreen() {
     return active > 0 ? t("alertsActiveCount", { count: String(active) }) : undefined;
   }
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([preferences.load(), reminders.reload(), liveActivityKinds.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([preferences.load(), reminders.reload(), liveActivityKinds.load()]),
+    colors.onBackdropSecondary,
+  );
 
   // H51: drawn as the onboarding's notifications step, on its deadline wash.
   return (
@@ -248,13 +213,7 @@ export function NotificationSettingsScreen() {
       wash="deadline"
       symbol="bell"
       title={t("alertsNotifications")}
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          tintColor={String(colors.onBackdropSecondary)}
-          onRefresh={() => void onRefresh()}
-        />
-      }
+      refreshControl={refreshControl}
     >
       {liveActivities.error ? (
         <RequestFeedback error={liveActivities.error} onRetry={liveActivities.retry} />
@@ -262,9 +221,6 @@ export function NotificationSettingsScreen() {
       <StaleDataBanner updatedAt={preferences.staleSince} />
       {preferences.prefs && preferences.error ? (
         <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
-      ) : null}
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
       ) : null}
       {!preferences.prefs ? (
         <RequestFeedback
@@ -282,7 +238,7 @@ export function NotificationSettingsScreen() {
                     {index > 0 ? <Separator /> : null}
                     {category === "schedule" ? (
                       // Its channels and its activities are on its own page (H59).
-                      <NavigationRow
+                      <InfoRow
                         label={categoryTitle(category, t)}
                         value={reminderSummary()}
                         onPress={() =>
@@ -336,7 +292,7 @@ export function NotificationSettingsScreen() {
 
           {canManageAnnouncements ? (
             <Section title={t("alertsSend")}>
-              <NavigationRow
+              <InfoRow
                 label={t("notificationsAnnouncements")}
                 onPress={() => router.push("/others/announcements")}
               />
@@ -354,29 +310,18 @@ export function NotificationCategoryScreen() {
   const preferences = useNotificationPreferences();
   const reminders = useScheduleReminders();
   const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
-  const [refreshing, setRefreshing] = useState(false);
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await Promise.all([reminders.reload(), preferences.load()]);
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const refreshControl = usePullRefresh(
+    () => Promise.all([reminders.reload(), preferences.load()]),
+    colors.onBackdropSecondary,
+  );
 
   return (
     <WashPage
       wash="deadline"
       symbol="calendar.badge.clock"
       title={t("notificationsActivityReminders")}
-      refreshControl={
-        <AppRefreshControl
-          refreshing={refreshing}
-          tintColor={String(colors.onBackdropSecondary)}
-          onRefresh={() => void onRefresh()}
-        />
-      }
+      refreshControl={refreshControl}
     >
       {preferences.prefs && !query ? (
         <Section>
@@ -395,34 +340,15 @@ export function NotificationCategoryScreen() {
 /** H50 */
 export function AnnouncementsManageScreen() {
   const { t } = useLocale();
-  const navigation = useNavigation();
   const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
-  const glassAvailable = isRealLiquidGlassAvailable();
-
-  useLayoutEffect(() => {
-    if (glassAvailable) return;
-    navigation.setOptions({
-      headerRight: () => (
-        <LegacyGlassIconButton
-          icon="plus"
-          accessibilityLabel={t("announcementAdd")}
-          onPress={() => setFormOpen("create")}
-        />
-      ),
-    });
-  }, [glassAvailable, navigation, t]);
 
   return (
     <>
-      {glassAvailable ? (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon="plus"
-            accessibilityLabel={t("announcementAdd")}
-            onPress={() => setFormOpen("create")}
-          />
-        </Stack.Toolbar>
-      ) : null}
+      <HeaderActions
+        right={[
+          { icon: "plus", label: t("announcementAdd"), onPress: () => setFormOpen("create") },
+        ]}
+      />
       <ManageAnnouncementsView
         tabSwitcher={null}
         androidTopInset={0}

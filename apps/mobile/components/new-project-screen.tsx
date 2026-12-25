@@ -1,15 +1,16 @@
 import { useCallback, useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
-import { GlassSection } from "@/components/schedule-form-parts";
+import { Section } from "@/components/native-ui";
+import { TitleInput } from "@/components/title-input";
 import { apiErrorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
-import { space, type } from "@/theme";
+import { space } from "@/theme";
 
 const NAME_MAX = 80;
 const AMBIENT_KIND = "talk";
@@ -53,7 +54,7 @@ export function NewProjectModal({
     <>
       <ActivityBackdrop dark rich type={AMBIENT_KIND} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-        <ActivityHero dark type={AMBIENT_KIND} showSymbol={false} />
+        <ActivityHero dark rich type={AMBIENT_KIND} showSymbol={false} />
       </View>
     </>
   );
@@ -69,30 +70,26 @@ export function NewProjectModal({
       onClose={onClose}
       onSave={() => void create()}
       pending={!valid}
-      sheetTint={activityTint(AMBIENT_KIND, process.env.EXPO_OS === "ios" ? 0.6 : 1)}
+      sheetTint={activityTint(AMBIENT_KIND)}
       title={t("projectNewTitle")}
     >
-      <GlassSection>
-        <TextInput
+      <Section>
+        <TitleInput
           accessibilityLabel={t("projectName")}
           editable={!pending}
           maxLength={NAME_MAX}
           onChangeText={setName}
           onSubmitEditing={() => void create()}
           placeholder={t("projectName")}
-          placeholderTextColor={BACKDROP_INK.tertiaryLabel}
           returnKeyType="done"
           style={{
             color: BACKDROP_INK.label,
-            fontSize: type.title.fontSize,
-            fontWeight: "700",
-            lineHeight: type.title.lineHeight,
             minHeight: 64,
             padding: space.lg,
           }}
           value={name}
         />
-      </GlassSection>
+      </Section>
     </FormModalShell>
   );
 }

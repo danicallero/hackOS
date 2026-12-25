@@ -2,12 +2,14 @@ import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { Image } from "expo-image";
 import { Fragment, type ReactNode, useState } from "react";
-import { Linking, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Linking, Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { CheckRow } from "@/components/check-row";
 import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
 import { ImageStrip } from "@/components/image-strip";
+import { InkTextInput } from "@/components/ink-text-input";
 import { Separator, ToggleRow } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
@@ -114,7 +116,16 @@ export function DynamicForm({
               />
             ))}
             {uploading === item.key ? (
-              <View style={[tileStyle, { alignItems: "center", justifyContent: "center" }]}>
+              <View
+                style={[
+                  tileStyle,
+                  {
+                    backgroundColor: colors.elevatedSurface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  },
+                ]}
+              >
                 <AppActivityIndicator
                   accessibilityLabel={t("projectUploading")}
                   color={colors.secondaryLabel}
@@ -128,6 +139,7 @@ export function DynamicForm({
                 onPress={() => onUpload?.(item)}
                 style={[
                   tileStyle,
+                  { backgroundColor: colors.elevatedSurface },
                   {
                     alignItems: "center",
                     gap: 6,
@@ -136,8 +148,13 @@ export function DynamicForm({
                   },
                 ]}
               >
-                <SymbolView name="plus" tintColor={colors.accent} size={24} accessible={false} />
-                <Text style={{ color: colors.accent, fontSize: type.subhead.fontSize }}>
+                <SymbolView
+                  name="plus"
+                  tintColor={colors.interactiveText}
+                  size={24}
+                  accessible={false}
+                />
+                <Text style={{ color: colors.interactiveText, fontSize: type.subhead.fontSize }}>
                   {t("projectAddPhotos")}
                 </Text>
               </PressableFeedback>
@@ -183,11 +200,11 @@ export function DynamicForm({
             >
               <SymbolView
                 name="plus.circle.fill"
-                tintColor={colors.accent}
+                tintColor={colors.interactiveText}
                 size={22}
                 accessible={false}
               />
-              <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>
+              <Text style={{ color: colors.interactiveText, fontSize: type.body.fontSize }}>
                 {t("projectUpload")}
               </Text>
             </PressableFeedback>
@@ -253,7 +270,7 @@ export function DynamicForm({
     return (
       <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
         <View style={{ alignItems: "flex-start", flexDirection: "row", gap: 12 }}>
-          <TextInput
+          <InkTextInput
             accessibilityLabel={label}
             editable={!disabled}
             value={value == null ? "" : String(value)}
@@ -277,7 +294,6 @@ export function DynamicForm({
                   ? "https://"
                   : t("formAnswerPlaceholder")
             }
-            placeholderTextColor={colors.tertiaryLabel}
             onChangeText={(next) =>
               onChange?.(item.key, numeric ? (next === "" ? null : Number(next)) : next)
             }
@@ -291,7 +307,7 @@ export function DynamicForm({
             }}
           />
           {openable ? (
-            <Pressable
+            <PressableFeedback
               accessibilityRole="link"
               accessibilityLabel={openable}
               hitSlop={10}
@@ -303,7 +319,7 @@ export function DynamicForm({
                 size={22}
                 accessible={false}
               />
-            </Pressable>
+            </PressableFeedback>
           ) : null}
         </View>
       </FieldRow>
@@ -322,10 +338,10 @@ export function DynamicForm({
           return (
             <View key={option.value}>
               {index > 0 ? <Separator trailingInset={16} /> : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={localizedFormText(option.label, language)}
-                accessibilityState={{ selected, disabled }}
+              <CheckRow
+                role={item.kind === "select" ? "radio" : "checkbox"}
+                label={localizedFormText(option.label, language)}
+                selected={selected}
                 disabled={disabled}
                 onPress={() => {
                   const list = Array.isArray(value) ? value : [];
@@ -340,28 +356,7 @@ export function DynamicForm({
                         : [...list, option.value],
                   );
                 }}
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: 12,
-                  minHeight: 50,
-                  opacity: disabled ? 0.5 : 1,
-                  paddingHorizontal: 16,
-                }}
-              >
-                <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                  {localizedFormText(option.label, language)}
-                </Text>
-                {selected ? (
-                  <SymbolView
-                    name="checkmark"
-                    tintColor={colors.accent}
-                    size={17}
-                    weight="semibold"
-                    accessible={false}
-                  />
-                ) : null}
-              </Pressable>
+              />
             </View>
           );
         })}
@@ -449,7 +444,6 @@ function displayAnswer(field: TemplateField, value: unknown, language: "en" | "e
 const PHOTO_WIDTH = 160;
 const PHOTO_HEIGHT = 120;
 const tileStyle = {
-  backgroundColor: colors.elevatedSurface,
   borderCurve: "continuous",
   borderRadius: radius.container,
   height: PHOTO_HEIGHT,
@@ -564,7 +558,7 @@ function Attachment({
         {opening ? <AppActivityIndicator color={colors.secondaryLabel} /> : null}
       </PressableFeedback>
       {onRemove ? (
-        <Pressable
+        <PressableFeedback
           accessibilityRole="button"
           accessibilityLabel={removeLabel}
           hitSlop={10}
@@ -576,7 +570,7 @@ function Attachment({
             size={22}
             accessible={false}
           />
-        </Pressable>
+        </PressableFeedback>
       ) : null}
     </View>
   );
@@ -606,7 +600,7 @@ function PhotoTile({
         <Thumbnail file={file} width={PHOTO_WIDTH} height={PHOTO_HEIGHT} label={file.fileName} />
       </PressableFeedback>
       {onRemove ? (
-        <Pressable
+        <PressableFeedback
           accessibilityRole="button"
           accessibilityLabel={`${removeLabel}, ${file.fileName}`}
           hitSlop={8}
@@ -619,7 +613,7 @@ function PhotoTile({
             size={24}
             accessible={false}
           />
-        </Pressable>
+        </PressableFeedback>
       ) : null}
     </View>
   );

@@ -10,40 +10,78 @@ public class ScrollEdgeContainerModule: Module {
       Prop("horizontalInset") { (view: ScrollEdgeContainerView, value: Double) in
         view.horizontalInset = CGFloat(value)
       }
+      Prop("listShown") { (view: ScrollEdgeContainerView, value: Bool) in view.listShown = value }
     }
-  }
-}
-
-/** Reports the bar moving over the pinned date, which no scroll event announces. */
-private final class PinnedDateContainer: UIView {
-  var onSafeAreaChange: (() -> Void)?
-
-  override func safeAreaInsetsDidChange() {
-    super.safeAreaInsetsDidChange()
-    onSafeAreaChange?()
   }
 }
 
 final class ScrollEdgeContainerView: ExpoView {
   private let titleLabel = UILabel()
-  var title: String = "" { didSet { titleLabel.text = title } }
+  var title: String = "" {
+    didSet {
+      titleLabel.text = title
+      setNeedsLayout()
+    }
+  }
   var horizontalInset: CGFloat = 0 { didSet { setNeedsLayout() } }
+  /// UIKit ignores for good an edge interaction added inside a transparent view, and the list is
+  /// transparent until its first jump (#1989).
+  var listShown = false { didSet { updatePinnedProtection() } }
   private var edgeInteraction: UIInteraction?
-  private var pinnedContainer: PinnedDateContainer?
+  private var pinnedContainer: UIView?
+
+  /// UIKit fades content hardly at all behind a lone label, but fully behind a button that has a
+  /// title: this blank one, never seen or touched, makes the soft edge cover the date (#1989).
+  private let edgeShape: UIButton = {
+    let button = UIButton(type: .system)
+    button.setTitle("\u{00a0}", for: .normal)
+    button.isAccessibilityElement = false
+    return button
+  }()
+
+  /// The edge is strong only above its lower end, so it ends this far below the date.
+  private func edgeReach(below height: CGFloat) -> CGFloat { max(48, height * 0.8) }
+  private var wrappedHeight: CGFloat?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     // UIKit recognizes UILabel as an edge-protected element; RN's paragraph view is not one.
-    let sectionFont = UIFont.preferredFont(forTextStyle: .footnote)
+    titleLabel.textColor = .secondaryLabel
+    titleLabel.numberOfLines = 0
+    updateFont()
+    titleLabel.accessibilityTraits.insert(.header)
+    addSubview(titleLabel)
+  }
+
+  // `adjustsFontForContentSizeCategory` does nothing for a font built from a descriptor (#1930).
+  private func updateFont() {
+    let sectionFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
     let descriptor = sectionFont.fontDescriptor.addingAttributes([
       .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]
     ])
     titleLabel.font = UIFont(descriptor: descriptor, size: sectionFont.pointSize + 1)
-    titleLabel.textColor = .secondaryLabel
-    titleLabel.adjustsFontForContentSizeCategory = true
-    titleLabel.accessibilityTraits.insert(.header)
-    addSubview(titleLabel)
+    setNeedsLayout()
   }
+
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if traitCollection.preferredContentSizeCategory != previousTraitCollection?.preferredContentSizeCategory {
+      updateFont()
+    }
+  }
+
+  /// React Native lays out this view without seeing the label, so a date that wraps past the
+  /// section's minimum height has to ask for its own (#1930).
+  private func reserveTitleHeight() {
+    let width = bounds.width - 2 * horizontalInset
+    guard width > 0, !title.isEmpty else { return }
+    let fitting = titleLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+    let height = fitting.height.rounded(.up)
+    guard height != wrappedHeight, wrappedHeight != nil || height > bounds.height else { return }
+    wrappedHeight = height
+    setStyleSize(nil, height: NSNumber(value: Double(height)))
+  }
+
   private weak var contentScrollView: UIScrollView?
   private var offsetObservation: NSKeyValueObservation?
   private var sizeObservation: NSKeyValueObservation?
@@ -65,6 +103,7 @@ final class ScrollEdgeContainerView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    reserveTitleHeight()
     if pinnedContainer == nil {
       titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
     }
@@ -114,7 +153,8 @@ final class ScrollEdgeContainerView: ExpoView {
     var y: CGFloat = 0
     var view: UIView? = self
     while let current = view, current !== scrollView {
-      y += current.frame.origin.y
+      // Not `frame`, which includes the transform: a late one left yesterday's date pinned after a text size change.
+      y += current.center.y - current.bounds.height * current.layer.anchorPoint.y
       view = current.superview
     }
     return view === scrollView ? y : nil
@@ -127,15 +167,15 @@ final class ScrollEdgeContainerView: ExpoView {
   }
 
   private func updatePinnedProtection() {
-    guard #available(iOS 26.0, *), let scrollView = contentScrollView,
+    guard #available(iOS 26.0, *), listShown, let scrollView = contentScrollView,
       let naturalY = contentY(in: scrollView), !title.isEmpty
     else {
       titleLabel.isHidden = false
       return clearPinnedContainer()
     }
     let offsetY = scrollView.contentOffset.y
-    // H47: the list's inset is a bar height measured in JS, which can lag behind the bar on screen.
-    let pinnedY = max(scrollView.adjustedContentInset.top, scrollView.safeAreaInsets.top)
+    // H45: not the safe area, which counts the bar twice while a page is popped (#1904).
+    let pinnedY = scrollView.adjustedContentInset.top
     let height = bounds.height
     let nextY = Self.live.allObjects
       .filter { $0 !== self && $0.contentScrollView === scrollView }
@@ -153,15 +193,16 @@ final class ScrollEdgeContainerView: ExpoView {
     // H47: a date the next one has replaced would otherwise scroll on under the screen's title.
     titleLabel.isHidden = reachedBar && !pinned
     guard pinned, let parent = scrollView.superview else { return clearPinnedContainer() }
-    let container: PinnedDateContainer
+    let container: UIView
     if let existing = pinnedContainer {
       container = existing
     } else {
-      container = PinnedDateContainer()
+      container = UIView()
       container.isUserInteractionEnabled = false
       container.clipsToBounds = true
       parent.addSubview(container)
       titleLabel.removeFromSuperview()
+      container.addSubview(edgeShape)
       container.addSubview(titleLabel)
       pinnedContainer = container
       let interaction = UIScrollEdgeElementContainerInteraction()
@@ -170,12 +211,14 @@ final class ScrollEdgeContainerView: ExpoView {
       container.addInteraction(interaction)
       edgeInteraction = interaction
       scrollView.topEdgeEffect.style = .soft
-      container.onSafeAreaChange = { [weak self] in self?.updatePinnedProtection() }
     }
     let hidden = max(0, pinnedY - shownY)
     let viewport = scrollView.convert(scrollView.bounds, to: parent)
+    // The date coming up next has to stay sharp, so the edge gives way to it.
+    let reach = min(edgeReach(below: height), max(0, pushedY - pinnedY))
     container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,
-                             width: viewport.width, height: max(0, height - hidden))
+                             width: viewport.width, height: max(0, height - hidden) + reach)
+    edgeShape.frame = container.bounds
     titleLabel.frame = CGRect(x: horizontalInset, y: -hidden,
                               width: viewport.width - 2 * horizontalInset, height: height)
   }

@@ -5,14 +5,16 @@ import {
   type TranslationDrafts,
 } from "@hackos/shared/translation";
 import { useCallback, useState } from "react";
-import { type ColorValue, StyleSheet, Text, TextInput, type TextStyle, View } from "react-native";
+import { type ColorValue, StyleSheet, Text, type TextStyle, View } from "react-native";
 import { useInk } from "@/components/form-ink";
-import { Section } from "@/components/native-ui";
+import { InkTextInput } from "@/components/ink-text-input";
+import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { OptionSheet } from "@/components/schedule-form-parts";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
+import { apiErrorText } from "@/lib/api-error-reason";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { showFailure } from "@/lib/show-failure";
 import {
   type ReviewedText,
   type ReviewText,
@@ -45,8 +47,6 @@ interface TargetText {
 const isPending = ({ draft, current, isOutdated }: TargetText) =>
   draft.trim() !== "" && (draft.trim() !== current.trim() || isOutdated);
 
-const asError = (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause)));
-
 const isLong = (text: string) => text.length > 220 || text.split("\n").length > 5;
 
 function ReferenceText({ children, style }: { children: string; style: TextStyle }) {
@@ -61,7 +61,7 @@ function ReferenceText({ children, style }: { children: string; style: TextStyle
       {expanded ? null : (
         <TextAction
           label={t("scheduleShowMore")}
-          color={ink.scheme ? ink.label : colors.accent}
+          color={ink.action}
           onPress={() => setExpanded(true)}
         />
       )}
@@ -126,90 +126,96 @@ function TargetRow({
   const ink = useInk();
   const name = `${item.label}, ${t(LANGUAGE_LABELS[item.target])}`;
   const isReplaced = item.current.trim() !== "" && item.current.trim() !== item.draft.trim();
-  const actionColor = ink.scheme ? ink.label : colors.accent;
   return (
-    <View
-      style={{
-        borderTopColor: ink.separator,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        gap: space.sm,
-        paddingBottom: space.xs,
-        paddingHorizontal: space.lg,
-        paddingTop: space.lg,
-      }}
-    >
-      <View style={{ flexDirection: "row", gap: space.sm, justifyContent: "space-between" }}>
-        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-          {t(LANGUAGE_LABELS[item.target])}
-        </Text>
-        {item.isApproved && !isPending(item) ? (
-          <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
-        ) : null}
-      </View>
-      <TextInput
-        accessibilityLabel={name}
-        editable={!disabled}
-        keyboardAppearance={ink.scheme}
-        multiline
-        onChangeText={onWrite}
-        scrollEnabled={false}
+    <>
+      <Separator inset={0} />
+      <View
         style={{
-          ...type.body,
-          backgroundColor: ink.scheme ? ink.glass : colors.background,
-          borderColor: ink.separator,
-          borderCurve: "continuous",
-          borderRadius: radius.control,
-          borderWidth: StyleSheet.hairlineWidth,
-          color: ink.label,
-          paddingHorizontal: space.md,
-          paddingVertical: space.md,
+          gap: space.sm,
+          paddingBottom: space.xs,
+          paddingHorizontal: space.lg,
+          paddingTop: space.lg,
         }}
-        value={item.draft}
-      />
-      {isReplaced ? (
-        <View>
+      >
+        <View
+          style={{
+            columnGap: space.sm,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+          }}
+        >
           <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-            {t("translationReplaces")}
+            {t(LANGUAGE_LABELS[item.target])}
           </Text>
-          <ReferenceText
-            style={{
-              ...type.footnote,
-              color: ink.secondaryLabel,
-              textDecorationLine: "line-through",
-            }}
-          >
-            {item.current}
-          </ReferenceText>
+          {item.isApproved && !isPending(item) ? (
+            <Text style={{ ...type.footnote, color: ink.label }}>{t("translationApproved")}</Text>
+          ) : null}
         </View>
-      ) : null}
-      <View style={{ columnGap: space.xl, flexDirection: "row", flexWrap: "wrap" }}>
-        {isPending(item) ? (
-          <TextAction
-            label={t("approveTranslation")}
-            accessibilityLabel={`${t("approveTranslation")}, ${name}`}
-            color={actionColor}
-            disabled={disabled}
-            onPress={onApprove}
-          />
-        ) : null}
-        <TextAction
-          label={t("translateAgain")}
-          accessibilityLabel={`${t("translateAgain")}, ${name}`}
-          color={actionColor}
-          disabled={disabled}
-          onPress={onRetranslate}
+        <InkTextInput
+          accessibilityLabel={name}
+          editable={!disabled}
+          multiline
+          onChangeText={onWrite}
+          scrollEnabled={false}
+          style={{
+            ...type.body,
+            backgroundColor: ink.scheme ? ink.glass : colors.background,
+            borderColor: ink.separator,
+            borderCurve: "continuous",
+            borderRadius: radius.control,
+            borderWidth: StyleSheet.hairlineWidth,
+            color: ink.label,
+            paddingHorizontal: space.md,
+            paddingVertical: space.md,
+          }}
+          value={item.draft}
         />
         {isReplaced ? (
-          <TextAction
-            label={t("translationKeepCurrent")}
-            accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
-            color={actionColor}
-            disabled={disabled}
-            onPress={() => onWrite(item.current)}
-          />
+          <View>
+            <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+              {t("translationReplaces")}
+            </Text>
+            <ReferenceText
+              style={{
+                ...type.footnote,
+                color: ink.secondaryLabel,
+                textDecorationLine: "line-through",
+              }}
+            >
+              {item.current}
+            </ReferenceText>
+          </View>
         ) : null}
+        <View style={{ columnGap: space.xl, flexDirection: "row", flexWrap: "wrap" }}>
+          {isPending(item) ? (
+            <TextAction
+              label={t("approveTranslation")}
+              accessibilityLabel={`${t("approveTranslation")}, ${name}`}
+              color={ink.action}
+              disabled={disabled}
+              onPress={onApprove}
+            />
+          ) : null}
+          <TextAction
+            label={t("translateAgain")}
+            accessibilityLabel={`${t("translateAgain")}, ${name}`}
+            color={ink.action}
+            disabled={disabled}
+            onPress={onRetranslate}
+          />
+          {isReplaced ? (
+            <TextAction
+              label={t("translationKeepCurrent")}
+              accessibilityLabel={`${t("translationKeepCurrent")}, ${name}`}
+              color={ink.action}
+              disabled={disabled}
+              onPress={() => onWrite(item.current)}
+            />
+          ) : null}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 
@@ -235,7 +241,6 @@ export function TranslationReviewSheet({
   );
   const [targets, setTargets] = useState<TargetText[] | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
 
   const read = useCallback(() => drafts.load(requested, suggestTranslations), [drafts, requested]);
   const suggestions = useRead(read, (results) =>
@@ -261,7 +266,6 @@ export function TranslationReviewSheet({
 
   async function approve(items: TargetText[]) {
     setSaving(true);
-    setError(null);
     try {
       await recordReviewed(
         items.map(({ source, sourceText, target, draft }) => ({
@@ -282,7 +286,7 @@ export function TranslationReviewSheet({
       );
       if (items.length === ready.length) onClose();
     } catch (cause) {
-      setError(asError(cause));
+      showFailure(cause, t("couldNotApproveTranslation"), () => void approve(items));
     } finally {
       setSaving(false);
     }
@@ -292,7 +296,6 @@ export function TranslationReviewSheet({
     const text = requested.find(({ key }) => key === item.key);
     if (!text) return;
     setSaving(true);
-    setError(null);
     try {
       const [result] = await suggestTranslations([
         { ...text, source: item.source, retranslate: [item.target] },
@@ -300,7 +303,9 @@ export function TranslationReviewSheet({
       const suggestion = result?.suggestions[item.target];
       if (suggestion) write(item, suggestion);
     } catch (cause) {
-      setError(asError(cause));
+      showFailure(cause, apiErrorText(cause, t, t("couldNotTranslate")), () => {
+        void retranslate(item);
+      });
     } finally {
       setSaving(false);
     }
@@ -330,7 +335,6 @@ export function TranslationReviewSheet({
       ) : targets === null ? (
         <RequestFeedback loading />
       ) : null}
-      {error ? <RequestFeedback error={error} message={t("couldNotApproveTranslation")} /> : null}
       {requested.map((text) => {
         const items = targets?.filter((item) => item.key === text.key) ?? [];
         const [first] = items;
@@ -353,22 +357,14 @@ export function TranslationReviewSheet({
     </>
   );
 
-  if (tint) {
-    return (
-      <OptionSheet
-        tint={tint}
-        icon="sparkles"
-        fullHeight
-        title={t("translationsTitle")}
-        onClose={onClose}
-        confirm={confirm}
-      >
-        {content}
-      </OptionSheet>
-    );
-  }
   return (
-    <TitledGlassSheet fullHeight title={t("translationsTitle")} onClose={onClose} confirm={confirm}>
+    <TitledGlassSheet
+      tint={tint}
+      fullHeight
+      title={t("translationsTitle")}
+      onClose={onClose}
+      confirm={confirm}
+    >
       {content}
     </TitledGlassSheet>
   );

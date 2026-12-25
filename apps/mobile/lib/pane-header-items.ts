@@ -1,5 +1,5 @@
-import type { SFSymbol } from "expo-symbols";
 import type { ColorValue } from "react-native";
+import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
 
 /**
@@ -9,7 +9,6 @@ import { colors } from "@/theme/colors";
  * presentation helpers, so the status symbol and the filter rows cannot diverge between layouts.
  * The Activities pane uses these builders too.
  */
-type SymbolName = SFSymbol;
 interface Icon {
   type: "sfSymbol";
   name: SymbolName;
@@ -72,12 +71,14 @@ export interface QueueBadge {
   style: { backgroundColor: ColorValue; color: ColorValue };
 }
 
+type QueueHealth = { needsAttention: boolean; saved: number };
+
 /**
- * The sync button's badge: `!` while a scan was rejected, else the number of
- * scans saved on this device and not yet confirmed, else none.
+ * The sync button's badge: `!` while a scan was rejected or this device cannot save them, else the
+ * number of scans saved on this device and not yet confirmed, else none.
  */
-export function queueStatusBadge(health: { attention: number; saved: number }): QueueBadge | null {
-  if (health.attention > 0) {
+export function queueStatusBadge(health: QueueHealth): QueueBadge | null {
+  if (health.needsAttention) {
     return { value: "!", style: { backgroundColor: colors.destructive, color: colors.onBadge } };
   }
   if (health.saved > 0) {
@@ -102,7 +103,7 @@ export function queueStatusBarItem({
   onPress,
   showLabel = false,
 }: {
-  health: { attention: number; saved: number };
+  health: QueueHealth;
   label: string;
   onPress: () => void;
   showLabel?: boolean;

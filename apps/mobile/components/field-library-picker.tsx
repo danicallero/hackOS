@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { SheetModal } from "@/components/app-sheet";
-import { EmptyState, FloatingGlassButton, Separator } from "@/components/native-ui";
+import { Text, View } from "react-native";
+import { CheckRow } from "@/components/check-row";
+import { ActionButton, Separator } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SearchField } from "@/components/search-field";
+import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
-import { RowButton } from "./project-ui";
 import { SymbolView } from "./symbol";
 
 /** H11/H16. */
@@ -82,33 +85,26 @@ export function FieldLibraryPicker({
     }
   }
   const heading = title ?? t("fieldLibrarySearch");
+  const shown = value.length ? value.join(", ") : t("fieldLibrarySearch");
+  const valueColor = value.length ? colors.label : colors.tertiaryLabel;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={heading}
-        disabled={disabled}
-        onPress={() => setOpen(true)}
-        hitSlop={{ top: 8, bottom: 8 }}
-        style={({ pressed }) => ({
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 12,
-          minHeight: 28,
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <Text
-          numberOfLines={2}
-          style={{
-            color: value.length ? colors.label : colors.tertiaryLabel,
-            flex: 1,
-            fontSize: type.body.fontSize,
-          }}
+      {disabled ? (
+        <Text style={{ color: valueColor, fontSize: type.body.fontSize }}>{shown}</Text>
+      ) : (
+        <PressableFeedback
+          accessibilityRole="button"
+          accessibilityLabel={heading}
+          onPress={() => setOpen(true)}
+          hitSlop={{ top: 8, bottom: 8 }}
+          style={{ alignItems: "center", flexDirection: "row", gap: 12, minHeight: 28 }}
         >
-          {value.length ? value.join(", ") : t("fieldLibrarySearch")}
-        </Text>
-        {disabled ? null : (
+          <Text
+            numberOfLines={2}
+            style={{ color: valueColor, flex: 1, fontSize: type.body.fontSize }}
+          >
+            {shown}
+          </Text>
           <SymbolView
             name="chevron.right"
             tintColor={colors.tertiaryLabel}
@@ -116,129 +112,69 @@ export function FieldLibraryPicker({
             weight="semibold"
             accessible={false}
           />
-        )}
-      </Pressable>
-      <SheetModal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ backgroundColor: colors.background, flex: 1 }}>
-          <ScrollView
-            alwaysBounceVertical
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              gap: 16,
-              padding: 16,
-              paddingBottom: 32,
-              paddingTop: 76,
+        </PressableFeedback>
+      )}
+      <ModalSheet visible={open} title={heading} done onClose={() => setOpen(false)}>
+        <SearchField
+          disabled={disabled || busy}
+          onChange={setQuery}
+          placeholder={t("fieldLibrarySearch")}
+          value={query}
+        />
+        {loading ? <RequestFeedback loading compact /> : null}
+        {!loading && !error && names.length === 0 ? <NoResultsState inline /> : null}
+        {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
+        {names.length > 0 ? (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderCurve: "continuous",
+              borderRadius: radius.container,
+              overflow: "hidden",
             }}
           >
-            <Text
-              accessibilityRole="header"
-              style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
-            >
-              {heading}
-            </Text>
-            <TextInput
-              accessibilityLabel={t("fieldLibrarySearch")}
-              placeholder={t("fieldLibrarySearch")}
-              placeholderTextColor={colors.tertiaryLabel}
-              value={query}
-              onChangeText={setQuery}
-              editable={!disabled && !busy}
-              autoCapitalize="none"
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: radius.container,
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-                paddingHorizontal: 16,
-              }}
-            />
-            {loading ? <RequestFeedback loading compact /> : null}
-            {!loading && !error && names.length === 0 ? (
-              <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
-            ) : null}
-            {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
-            {names.length > 0 ? (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderCurve: "continuous",
-                  borderRadius: radius.container,
-                  overflow: "hidden",
-                }}
-              >
-                {names.map((name, index) => (
-                  <View key={name}>
-                    {index > 0 ? <Separator /> : null}
-                    <Pressable
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={name}
-                      accessibilityState={{
-                        checked: value.includes(name),
-                        disabled: disabled || busy,
-                      }}
-                      disabled={disabled || busy}
-                      onPress={() =>
-                        onChange(
-                          value.includes(name)
-                            ? value.filter((entry) => entry !== name)
-                            : [...value, name],
-                        )
-                      }
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 50,
-                        paddingHorizontal: 16,
-                      }}
-                    >
-                      <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>
-                        {name}
-                      </Text>
-                      {value.includes(name) && (
-                        <SymbolView
-                          name="checkmark"
-                          tintColor={colors.accent}
-                          size={18}
-                          accessible={false}
-                        />
-                      )}
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            {query.trim() &&
-              !items.some(
-                (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
-              ) && (
-                <RowButton
-                  label={t("fieldLibraryAdd", { name: query.trim() })}
+            {names.map((name, index) => (
+              <View key={name}>
+                {index > 0 ? <Separator /> : null}
+                <CheckRow
+                  role="checkbox"
+                  label={name}
+                  selected={value.includes(name)}
                   disabled={disabled || busy}
-                  onPress={() => void propose()}
+                  onPress={() =>
+                    onChange(
+                      value.includes(name)
+                        ? value.filter((entry) => entry !== name)
+                        : [...value, name],
+                    )
+                  }
                 />
-              )}
-            {loadError && isTransientError(loadError) && (
-              <RowButton
-                label={t("fieldLibraryRetry")}
-                onPress={() => {
-                  setLoadError(null);
-                  setRetry((value) => value + 1);
-                }}
-              />
-            )}
-          </ScrollView>
-          <FloatingGlassButton
-            top={16}
-            side="right"
-            icon="checkmark"
-            accessibilityLabel={t("close")}
-            onPress={() => setOpen(false)}
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {query.trim() &&
+          !items.some(
+            (item) => item.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
+          ) && (
+            <ActionButton
+              style={{ alignSelf: "flex-start" }}
+              label={t("fieldLibraryAdd", { name: query.trim() })}
+              disabled={disabled || busy}
+              onPress={() => void propose()}
+            />
+          )}
+        {loadError && isTransientError(loadError) && (
+          <ActionButton
+            style={{ alignSelf: "flex-start" }}
+            label={t("fieldLibraryRetry")}
+            onPress={() => {
+              setLoadError(null);
+              setRetry((value) => value + 1);
+            }}
           />
-        </View>
-      </SheetModal>
+        )}
+      </ModalSheet>
     </>
   );
 }
