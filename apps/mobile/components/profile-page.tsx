@@ -1239,7 +1239,7 @@ function ProfileTitles({
               {...statusEvents}
               style={[
                 {
-                  color: colors.secondaryLabel,
+                  color: colors.washSecondaryLabel,
                   fontSize: PROFILE_STATUS_SIZE,
                   lineHeight: PROFILE_STATUS_LINE,
                   textAlign: "center",
@@ -1282,7 +1282,7 @@ function ProfileTitles({
             maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
             numberOfLines={1}
             style={{
-              color: colors.secondaryLabel,
+              color: colors.washSecondaryLabel,
               fontSize: PROFILE_DOCKED_STATUS_SIZE,
               lineHeight: 16,
               textAlign: "left",

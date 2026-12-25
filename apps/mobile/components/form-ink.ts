@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { type ColorValue, useColorScheme } from "react-native";
 import { colors } from "@/theme";
 
@@ -6,6 +6,7 @@ export interface Ink {
   label: ColorValue;
   secondaryLabel: ColorValue;
   tertiaryLabel: ColorValue;
+  placeholder: ColorValue;
   /** Text that can be pressed, and text for what went wrong or cannot be undone. */
   action: ColorValue;
   destructive: ColorValue;
@@ -34,6 +35,9 @@ export const PAGE_INK: Ink = {
   },
   get tertiaryLabel() {
     return colors.tertiaryLabel;
+  },
+  get placeholder() {
+    return colors.placeholder;
   },
   get action() {
     return colors.interactiveText;
@@ -68,6 +72,9 @@ export const BACKDROP_INK: Ink = {
   get tertiaryLabel() {
     return colors.onBackdropTertiary;
   },
+  get placeholder() {
+    return colors.onBackdropSecondary;
+  },
   get action() {
     return colors.onBackdrop;
   },
@@ -100,6 +107,24 @@ export const InkContext = createContext<Ink>(PAGE_INK);
 export function useInk() {
   useColorScheme();
   return useContext(InkContext);
+}
+
+/** The page's ink over a light or dark category wash, where the page's greys sink. (#2005) */
+export function washInk(): Ink {
+  return {
+    ...PAGE_INK,
+    secondaryLabel: colors.washSecondaryLabel,
+    tertiaryLabel: colors.washTertiaryLabel,
+    placeholder: colors.washPlaceholder,
+  };
+}
+
+/** For a page that draws a wash: an ink set by its caller already knows that wash. */
+export function useWashInk(): Ink {
+  const scheme = useColorScheme();
+  const page = useContext(InkContext);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the colours resolve per scheme, so the ink is rebuilt when it changes.
+  return useMemo(() => (page === PAGE_INK ? washInk() : page), [page, scheme]);
 }
 
 /**

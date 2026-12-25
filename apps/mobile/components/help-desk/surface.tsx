@@ -8,7 +8,7 @@ import {
   washSurface,
 } from "@/components/activity-hero";
 import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
+import { BACKDROP_INK, InkContext, washInk } from "@/components/form-ink";
 import { SideBleed } from "@/components/side-bleed";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme";
@@ -116,7 +116,7 @@ export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
 export function HelpInk({ children, tinted }: { children: ReactNode; tinted: boolean }) {
   const scheme = useColorScheme();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the semantic colours resolve per scheme, so the ink is rebuilt when it changes.
-  const ink = useMemo(() => ({ ...PAGE_INK, card: washSurface ?? colors.surface }), [scheme]);
+  const ink = useMemo(() => ({ ...washInk(), card: washSurface ?? colors.surface }), [scheme]);
   if (!tinted) return children;
   return <InkContext.Provider value={ink}>{children}</InkContext.Provider>;
 }

@@ -70,8 +70,17 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
 - **Color.** `theme/colors.ts` is the only place that knows the palette: UIKit
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). Use `secondaryLabel` for
-  readable supporting text; reserve `tertiaryLabel` for placeholders, disabled
-  content and non-text decoration. Semantic labels adapt to Increase Contrast.
+  readable supporting text, `placeholder` for the text of an empty field or answer, and
+  `tertiaryLabel` only for marks and disabled content. Semantic labels adapt to Increase Contrast.
+  iOS keeps Apple's own greys (#1948); on Android, where they are ours, `secondaryLabel` and
+  `placeholder` hold 4.5:1 and `tertiaryLabel` 3:1.
+- **Greys on a wash (#2005).** A page with a wash takes `washSecondaryLabel`, `washTertiaryLabel`
+  and `washPlaceholder`, or the same from `useInk()`: `DetailPage`, `WashInk` and `HelpInk` set
+  them (`washInk()`). On Android they are see-through, so they darken with the colour under them.
+  `test/ui/page-wash-contrast.test.ts` paints every category wash, light and dark, and holds them
+  at 4.5:1 (marks 3:1); `test/grey-text.test.ts` fails on a page grey over a wash and on text in
+  the lightest grey.
+- **State and tint.**
   Text or icons on a tinted `…Surface` use the matching `on…Surface` token. State text on the
   plain page is `successText`, `warningText`, `destructiveText` or `interactiveText`, and a symbol
   that belongs to that text shares its color. The base tone (`success`, `accent`) is only for marks
@@ -205,7 +214,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   and shows More, with `markdown` for what a person wrote. `test/one-of-each.test.ts` fails when
   two components share a name.
 - **A wash under white text has a limit of brightness.** `ActivityBackdrop` with `rich` or `vivid`,
-  and an `ActivityHero` over it with `rich`, darken each hue only until white, the secondary text
+  and any dark `ActivityHero`, darken each hue only until white, the secondary text
   and the pale red of a destructive action have 4.5:1 on the page and on a card, also with the large
   faint symbol (`colors.onBackdropSymbol`) behind that card. The limit is one
   luminance for all of them (`WHITE_TEXT_LUMINANCE` in `components/activity-hero.tsx`), so a new
@@ -290,6 +299,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   device" and never look done.
 - **Native controls where the platform mandates them**: Apple Wallet uses the
   system `PKAddPassButton` (never custom artwork, per Apple's guidelines);
+  Google Wallet uses Google's official artwork in hackOS's language (#2003);
   destructive actions (delete message, sign out) use native confirmation
   alerts; lists use native section/grouped styling.
 - **Navigation actions follow native chrome.** On iOS with native glass, route
@@ -349,7 +359,10 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   Android 15 the system breaks lines by the ink of the letters and React Native
   measures by their advance, so a short text could lose its last word.
   `plugins/withAndroidTextWidth.js` makes both use the advance. Never give a
-  text extra room to work around a missing word.
+  text extra room to work around a missing word. What stands beside a text on its
+  line takes whole pixels (`PixelRatio.roundToNearestPixel`, as `StatusNotice` does):
+  beside half a pixel, a text that just fits was measured on two lines and drawn on
+  one, above the middle of its box (#2004).
 - Mobile authentication (H4) shares the activity editor's language: the dark
   wash (white content in both appearances: a few shades lighter and bluer in
   light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large

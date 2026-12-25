@@ -1,6 +1,7 @@
 import { type Href, Link } from "expo-router";
 import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
@@ -21,7 +22,7 @@ export function ProminentSectionsProvider({ children }: { children: ReactNode })
 /** See `docs/design-mobile.md`. */
 export function SectionTitle({
   children,
-  color = colors.secondaryLabel,
+  color,
   trailing,
 }: {
   children: string;
@@ -29,6 +30,7 @@ export function SectionTitle({
   trailing?: ReactNode;
 }) {
   const prominent = useContext(ProminentSections);
+  const ink = useInk();
   if (prominent)
     return (
       <View style={{ gap: space.md }}>
@@ -45,7 +47,10 @@ export function SectionTitle({
       </View>
     );
   return (
-    <Text accessibilityRole="header" style={[noTextShadow, type.headline, { color }]}>
+    <Text
+      accessibilityRole="header"
+      style={[noTextShadow, type.headline, { color: color ?? ink.secondaryLabel }]}
+    >
       {children}
     </Text>
   );
@@ -105,6 +110,7 @@ export function PageRow({
   onPress?: () => void;
 }) {
   const beginNavigation = usePressOnce();
+  const ink = useInk();
   const layout = {
     alignItems: "center",
     flexDirection: "row",
@@ -132,7 +138,7 @@ export function PageRow({
         {subtitle ? (
           <Text
             numberOfLines={compact ? 1 : 2}
-            style={[noTextShadow, type.footnote, { color: subtitleColor ?? colors.secondaryLabel }]}
+            style={[noTextShadow, type.footnote, { color: subtitleColor ?? ink.secondaryLabel }]}
           >
             {subtitle}
           </Text>
@@ -167,7 +173,7 @@ export function PageRow({
         accessible={false}
         name="chevron.right"
         size={compact ? 12 : 14}
-        tintColor={colors.tertiaryLabel}
+        tintColor={ink.tertiaryLabel}
       />
     </PressableFeedback>
   );

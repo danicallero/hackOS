@@ -1,9 +1,8 @@
 import type * as ColorsModule from "@/theme/colors";
+import { androidPalette, type Palette, type Scheme } from "./android-palette";
 import { ratio, rgb } from "./contrast";
 
-type Palette = typeof ColorsModule.colors;
 type Token = keyof Palette;
-type Scheme = "light" | "dark";
 
 const {
   colors: ios,
@@ -29,19 +28,6 @@ function iosHex(token: Token, scheme: Scheme): string {
   const hex = dynamic?.[scheme] ?? UIKIT[semantic?.[0] ?? ""]?.[scheme];
   if (!hex) throw new Error(`${token} has no published value here: ${JSON.stringify(value)}`);
   return hex;
-}
-
-function androidPalette(scheme: Scheme): Palette {
-  let palette: Palette | undefined;
-  jest.isolateModules(() => {
-    const native = require("react-native");
-    jest.replaceProperty(native.Platform, "OS", "android");
-    jest.spyOn(native.Appearance, "getColorScheme").mockReturnValue(scheme);
-    // Each Android token resolves when it is read, so copy them while the scheme holds.
-    palette = { ...require("@/theme/colors").colors };
-  });
-  jest.restoreAllMocks();
-  return palette as Palette;
 }
 
 const PAGE: Token[] = ["background", "surface", "elevatedSurface"];
@@ -78,6 +64,18 @@ describe("fixed colours hold 4.5:1 (H55)", () => {
         expect(ratio(rgb(hex(text)), rgb(hex(ground)))).toBeGreaterThanOrEqual(4.5);
       });
     }
+  }
+
+  // iOS keeps Apple's own greys (#1948).
+  for (const scheme of ["light", "dark"] as const) {
+    const android = androidPalette(scheme);
+    const contrast = (token: Token, ground: Token) =>
+      ratio(rgb(String(android[token])), rgb(String(android[ground])));
+    it.each(PAGE)(`the greys of Android on %s, ${scheme} (#2005)`, (ground) => {
+      expect(contrast("secondaryLabel", ground)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("placeholder", ground)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("tertiaryLabel", ground)).toBeGreaterThanOrEqual(3);
+    });
   }
 
   it("covers every tinted surface", () => {

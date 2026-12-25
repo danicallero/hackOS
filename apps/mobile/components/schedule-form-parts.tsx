@@ -86,7 +86,7 @@ export function OptionRow({
         <Text
           numberOfLines={stacked ? undefined : 1}
           style={{
-            color: muted ? ink.tertiaryLabel : ink.label,
+            color: muted ? ink.placeholder : ink.label,
             flexGrow: stacked ? undefined : 1,
             fontSize: type.body.fontSize,
           }}
@@ -664,7 +664,7 @@ export function DescriptionEditor({
                 key={position}
                 style={[
                   RUN_STYLES[run.kind],
-                  run.kind === "marker" ? { color: ink.tertiaryLabel } : null,
+                  run.kind === "marker" ? { color: ink.placeholder } : null,
                   run.kind === "link" ? { color: ink.action } : null,
                   // iOS takes a line's height from its first character: the heading's "#".
                   run.kind === "marker"

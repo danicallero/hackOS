@@ -29,7 +29,7 @@ export function InkTextInput({ ref, ...props }: TextInputProps & { ref?: Ref<Tex
   return (
     <TextInput
       keyboardAppearance={ink.scheme}
-      placeholderTextColor={ink.tertiaryLabel}
+      placeholderTextColor={ink.placeholder}
       selectionColor={ink.scheme ? washCursor : colors.accent}
       {...props}
       ref={input}
