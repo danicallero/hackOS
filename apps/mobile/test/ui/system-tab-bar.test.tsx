@@ -64,6 +64,13 @@ describe("system tab bar", () => {
     expect(onTabPress).toHaveBeenCalledWith(expect.objectContaining({ name: "scanner" }), false);
   });
 
+  it("leaves the page beside the bar its touches (#1974)", async () => {
+    await renderMobile(<RouterTabs tabs={tabs} testID="bar" theme={routerTabsTheme} />);
+
+    for (const layer of ["bar-horizontal", "bar-direct-group"])
+      expect(screen.getByTestId(layer).props.pointerEvents).toBe("box-none");
+  });
+
   it("puts the overflow 8 pt beside the glass, as tall as it is", async () => {
     await renderMobile(
       <RouterTabs overflow={<View />} tabs={tabs} testID="bar" theme={routerTabsTheme} />,
