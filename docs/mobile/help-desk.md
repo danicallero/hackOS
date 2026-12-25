@@ -128,7 +128,7 @@ line; today's line carries a hairline at the current time. Editing happens in th
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
 for eligible helpers, as a **Help desk** section under the card (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
-access). The checkmark saves the card; the help desk settings are always live. The role
+access). The card and the help desk settings both save themselves. The role
 renders as an accent pill.
 
 Then: an "Available to

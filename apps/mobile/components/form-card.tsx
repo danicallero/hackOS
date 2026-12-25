@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useCallback, useContext, useEffect, useState } from "react";
+import { type ReactNode, type Ref, useCallback, useContext, useState } from "react";
 import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetGrabberDrawnContext } from "@/components/app-sheet";
@@ -118,9 +118,9 @@ export function FormCard({
   onClose,
   onSave,
   overlay,
-  saveDisabled,
+  saveDisabled = false,
   saveLabel,
-  saving,
+  saving = false,
   scrollRef,
   scrollTestID,
   title,
@@ -135,11 +135,12 @@ export function FormCard({
   ink?: Ink;
   notice?: (top: number) => ReactNode;
   onClose: () => void;
-  onSave: () => void;
+  /** Without it the form saves itself: there is no checkmark, and the X only closes. */
+  onSave?: () => void;
   overlay?: ReactNode;
-  saveDisabled: boolean;
+  saveDisabled?: boolean;
   saveLabel?: string;
-  saving: boolean;
+  saving?: boolean;
   scrollRef?: Ref<ScrollView>;
   scrollTestID?: string;
   title: string;
@@ -181,23 +182,25 @@ export function FormCard({
           <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
           <InkContext.Provider value={ink}>
             <FloatingGlassButton
-              accessibilityLabel={t("cancel")}
+              accessibilityLabel={t(onSave ? "cancel" : "close")}
               disabled={closeDisabled}
               icon="xmark"
               onPress={dismiss ?? onClose}
               side="left"
               top={chromeTop}
             />
-            <FloatingGlassButton
-              accessibilityLabel={saveLabel ?? t("save")}
-              accessibilityState={{ busy: saving }}
-              disabled={saveDisabled}
-              icon="checkmark"
-              prominent
-              onPress={onSave}
-              side="right"
-              top={chromeTop}
-            />
+            {onSave ? (
+              <FloatingGlassButton
+                accessibilityLabel={saveLabel ?? t("save")}
+                accessibilityState={{ busy: saving }}
+                disabled={saveDisabled}
+                icon="checkmark"
+                prominent
+                onPress={onSave}
+                side="right"
+                top={chromeTop}
+              />
+            ) : null}
           </InkContext.Provider>
           {notice?.(noticeTop)}
           <ErrorToastHost top={noticeTop} />
@@ -214,19 +217,14 @@ export function FormCard({
  */
 export function RisingFormCard({
   children,
-  closed = false,
-  dirty,
+  dirty = false,
   onClosed,
 }: {
   children: ReactNode;
-  closed?: boolean;
-  dirty: boolean;
+  dirty?: boolean;
   onClosed: () => void;
 }) {
   const [closing, setClosing] = useState(false);
-  useEffect(() => {
-    if (closed) setClosing(true);
-  }, [closed]);
   const dismiss = useCallback(() => (dirty ? onClosed() : setClosing(true)), [dirty, onClosed]);
   return (
     <RisingCard closing={closing} onClosed={onClosed} onDismiss={dismiss}>

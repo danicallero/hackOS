@@ -899,15 +899,19 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
   const decide = useDecide("networking", onDone);
   const [choice, setChoice] = useState<"share" | "decline" | null>(null);
   const opened = useRef(false);
-  // Back from the editor: a shared profile is the opt-in.
+  // Back from the editor: a shared profile is the opt-in, and one left unshared is not taking
+  // part, so Continue goes on instead of opening the editor again.
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      return afterReturn(() =>
-        fetchNetworkingProfile().then((profile) => {
+      return afterReturn(() => {
+        // Read once per visit: what is chosen here afterwards is the person's.
+        opened.current = false;
+        return fetchNetworkingProfile().then((profile) => {
           if (profile.directoryVisible) void decide.answer("complete");
-        }),
-      );
+          else setChoice("decline");
+        });
+      });
     }, [decide.answer]),
   );
   return (
@@ -947,7 +951,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
             onPress: () => {
               if (choice === "share") {
                 opened.current = true;
-                router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
+                router.push(NETWORKING_PROFILE_PATH);
                 return;
               }
               void decide.answer("decline", async () =>
