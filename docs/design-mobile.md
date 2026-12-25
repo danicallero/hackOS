@@ -118,6 +118,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+  Once `RisingCard` (`components/rising-card.tsx`) starts to leave, no touch brings it back: a second
+  drag used to cancel the close and leave a card whose X did nothing (#1948).
 - **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it with the buttons of every header (`DrawnHeaderActions`): close on
   the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
   edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
