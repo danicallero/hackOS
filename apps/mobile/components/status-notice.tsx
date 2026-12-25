@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { PixelRatio, StyleSheet, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppText as Text } from "@/components/app-text";
 import { useInk } from "@/components/form-ink";
@@ -17,7 +17,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
 import { formatLastUpdate } from "@/lib/format-date";
 import { useLocale } from "@/lib/i18n";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 
 const FAILED_VISIBLE_MS = 3000;
 // An instant failure must still look like an attempt.
@@ -96,6 +96,11 @@ function StatusNotice({
   const ink = useInk();
   const color = error ? ink.label : ink.secondaryLabel;
   const textStyle = [type.footnote, { color }];
+  // Beside a fraction of a pixel, Android measures the text narrower than it draws it, and one that
+  // just fits on a line kept the height of two (#2004).
+  const inset = PixelRatio.roundToNearestPixel(14);
+  const iconSize = PixelRatio.roundToNearestPixel(14);
+  const gap = PixelRatio.roundToNearestPixel(space.sm);
   return (
     <View
       accessibilityLiveRegion={error ? "assertive" : "polite"}
@@ -107,16 +112,16 @@ function StatusNotice({
         borderCurve: "continuous",
         borderRadius: radius.sheet,
         flexDirection: "row",
-        gap: 8,
+        gap,
         marginBottom: 4,
         minHeight: 36,
-        paddingHorizontal: 14,
+        paddingHorizontal: inset,
         paddingVertical: 8,
       }}
     >
       <SymbolView
         name={icon}
-        size={14}
+        size={iconSize}
         tintColor={error ? ink.destructive : color}
         accessible={false}
       />
