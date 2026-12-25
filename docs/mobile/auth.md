@@ -30,10 +30,20 @@ Password AutoFill fills them without a JS event, so a controlled value would
 let a re-render (a focus change, a tap outside) write the empty JS state over
 the filled field. Submit ends editing first, which makes iOS report each
 field's real text, then reads it. No focus is forced back after the provider
-sheet closes. Session
-revalidation never unmounts the auth navigator while nobody is signed in (a
-failed request with no session is not a session to recover), and the email
-draft survives a remount; the password never leaves the field.
+sheet closes. The email draft outlives the screen, so it is still there after
+the password-reset step; the password never leaves the field.
+
+**A session check never replaces a signed-out form.** The root layout swaps the
+whole navigator for the session screen when there is no profile and `useMe`
+reports `loading` or `error`, which empties every native field under it. So
+`useMe` reports them only while it is unknown whether someone is signed in. It
+is known after a sign-out, a 401, or a check without a session cookie; from then
+on the foreground check stays silent, even if it is slow or fails. A 401 leaves
+its cookie in SecureStore, and that cookie no longer counts as a session. When a
+check of a possible session fails it is still unknown, so the next check shows
+the session screen, not a sign-in form it might take away.
+`test/ui/signed-out-forms-stay-mounted.test.tsx` covers it for every `(auth)`
+screen.
 
 iOS additionally associates the domain through
 `webcredentials`. The mobile root uses one authoritative, repeatable-read
