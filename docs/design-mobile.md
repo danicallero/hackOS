@@ -487,7 +487,11 @@ and choices release single-line limits when `isAccessibilityTextSize(fontScale)`
 secondary metadata may remain one line. Only fixed chrome (the tab bar, React
 Native titles inside native navigation-bar items, overlays on the live camera)
 uses the shared cap in `theme/dynamic-type.ts`, and capped single-line labels
-shrink to fit rather than truncate. Side-by-side label/value rows (`InfoRow`)
+shrink to fit rather than truncate. React Native measures a capped and an
+uncapped text with the same words and style only once, so our patch of its `Text`
+tells them apart (#1929); set the cap on the outer `Text`, never on a nested one.
+A label drawn by one of our Swift modules wraps and follows the text size by
+itself (`test/native-labels.test.ts`). Side-by-side label/value rows (`InfoRow`)
 stack the value under its label at accessibility sizes, and at any size when the
 value does not fit beside it.
 
