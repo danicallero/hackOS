@@ -5,16 +5,6 @@ import { Alert } from "react-native";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-jest.mock("react-native", () => {
-  const RN = jest.requireActual("react-native");
-  return new Proxy(RN, {
-    get: (target, prop, receiver) =>
-      prop === "useWindowDimensions"
-        ? () => ({ fontScale: 1.4, height: 844, scale: 1, width: 390 })
-        : Reflect.get(target, prop, receiver),
-  });
-});
-
 jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/components/auth-ui", () => {
   const ReactLib = require("react");
@@ -38,14 +28,22 @@ jest.mock("@/components/auth-ui", () => {
         { accessibilityLabel: label, accessibilityRole: role, disabled, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
-    AuthHeader: ({ title, description }: { title: string; description: string }) =>
+    AuthHeader: ({
+      art,
+      title,
+      description,
+    }: {
+      art?: string;
+      title: string;
+      description: string;
+    }) =>
       ReactLib.createElement(
         Native.View,
-        null,
+        { testID: `art-${art}` },
         ReactLib.createElement(Native.Text, null, title),
         ReactLib.createElement(Native.Text, null, description),
       ),
-    AuthScreen: ({ children, scrollable }: { children: ReactNode; scrollable?: boolean }) =>
+    AuthScreen: ({ children, scrollable = true }: { children: ReactNode; scrollable?: boolean }) =>
       ReactLib.createElement(
         Native.View,
         { testID: scrollable ? "pending-removal-scrollable" : "pending-removal-fixed" },
@@ -144,6 +142,7 @@ describe("pending account-removal screen", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     expect(screen.getByText("Recovery window")).toBeTruthy();
     expect(screen.getByTestId("pending-removal-scrollable")).toBeTruthy();
+    expect(screen.getByTestId("art-goodbye")).toBeTruthy();
   });
 
   it("cancels the pending request and refreshes the authoritative profile", async () => {

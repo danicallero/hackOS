@@ -1,15 +1,17 @@
 import { createArtRotation } from "@hackos/shared/art-rotation";
-import { type ReactNode, useEffect, useState } from "react";
+import { EMILIA_BOX } from "@hackos/shared/mascot-art";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { SvgXml } from "react-native-svg";
+import { useReducedMotion } from "react-native-reanimated";
+import { parse, SvgAst, type XmlAST } from "react-native-svg";
 import { useInk } from "@/components/form-ink";
+import { MascotPart, partMotion } from "@/components/mascot-part";
 import { useColorScheme } from "@/components/useColorScheme";
 import { BRAND_ARTWORK, type EmptyArtKind } from "@/lib/brand-artwork";
 import { artFill } from "@/theme/art-fill";
 
-const WIDTH = 172;
-/** The set is drawn on 120x90 and its hats, awnings and sparks overhang it. */
-const BOX = { x: -6, y: -20, width: 134, height: 112 };
+/** Points per unit of the drawings' canvas. */
+const SCALE = 1.28;
 
 const rotation = createArtRotation(
   () => null,
@@ -36,6 +38,12 @@ export function EmptyArt({
   );
 }
 
+function moving(node: XmlAST): XmlAST {
+  if (partMotion(node.props.class)) node.Tag = MascotPart as XmlAST["Tag"];
+  for (const child of node.children) if (typeof child === "object") moving(child as XmlAST);
+  return node;
+}
+
 /** Kinds with several drawings take turns. */
 function Drawing({
   kind,
@@ -53,6 +61,15 @@ function Drawing({
   const markup = drawings[variant % drawings.length]
     .replaceAll("var(--background)", fill.paper)
     .replaceAll("var(--muted)", fill.shade);
+  const still = useReducedMotion();
+  const ast = useMemo(
+    () =>
+      parse(
+        `<svg viewBox="${EMILIA_BOX.x} ${EMILIA_BOX.y} ${EMILIA_BOX.width} ${EMILIA_BOX.height}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${markup}</svg>`,
+        still ? undefined : moving,
+      ),
+    [markup, still],
+  );
   return (
     <View
       accessible={false}
@@ -60,11 +77,13 @@ function Drawing({
       importantForAccessibility="no-hide-descendants"
       testID={`empty-art-${kind}`}
     >
-      <SvgXml
-        color={fill.ink}
-        height={(WIDTH * BOX.height) / BOX.width}
-        width={WIDTH}
-        xml={`<svg viewBox="${BOX.x} ${BOX.y} ${BOX.width} ${BOX.height}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${markup}</svg>`}
+      <SvgAst
+        ast={ast}
+        override={{
+          color: fill.ink,
+          height: EMILIA_BOX.height * SCALE,
+          width: EMILIA_BOX.width * SCALE,
+        }}
       />
     </View>
   );

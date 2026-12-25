@@ -856,7 +856,8 @@ The `EmptyState` and `PageState` contract is in
 - `OutcomePanel` (`components/common/outcome-panel.tsx`) tells applicants how their place turned
   out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15), `queue`
   for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they gave up, `inbox` for a
-  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party
+  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The screens that
+  replace the whole app follow the mobile ones: `build` for maintenance, `goodbye` for an account being deleted. The party
   blower unrolls twice and rests; with reduced motion it is still.
 - `Celebration` (`components/common/celebration.tsx`) covers the screen for under four seconds
   right after a milestone, then fades out: `ship` for an application (H12) or a project (H20) just submitted, `party` (the default) for a place just confirmed (H15), before the onboarding opens. A click or key skips it,

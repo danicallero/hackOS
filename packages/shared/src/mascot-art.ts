@@ -11,7 +11,7 @@ const BODY = `<path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C
 <path d="M46 50C49 42 51 33 49 23C41 20 39 9 47 4C55-1 68 3 69 13C70 19 65 22 62 24C59 33 60 42 67 47C78 50 87 57 96 68C90 70 85 69 81 68C75 76 62 78 52 74C40 69 39 59 46 50z"/>`;
 const LEFT_EYE = `<ellipse cx="47" cy="9.5" rx="2.6" ry="4.2" transform="rotate(32 47 9.5)"/>`;
 const RIGHT_EYE = `<ellipse cx="63.5" cy="15" rx="2.6" ry="4.2" transform="rotate(22 63.5 15)"/>`;
-const OPEN_EYES = `<g fill="currentColor" stroke="none">${LEFT_EYE}${RIGHT_EYE}</g>`;
+const OPEN_EYES = `<g class="open-eyes" fill="currentColor" stroke="none">${LEFT_EYE}${RIGHT_EYE}</g>`;
 const BEAK = `<g transform="rotate(14 54.5 16)"><path d="M50.5 13.5q4-2.5 8 0q-2 4.500-4 6.500q-2-2-4-6.500z" fill="currentColor" stroke-width="1.4"/></g>`;
 const FEET = `<path d="M56 75l-2 10m0 0l-8 2m8-2l6 2M69 75l3 9m0 0l-6 3m6-3l8 1"/>`;
 const WING = `<path d="M59 55c11-2 23 3 32 13-12 2-26-1-32-13z"/>
@@ -99,7 +99,7 @@ ${FEET}
 /** The paper slides out of the mouthpiece through the inner canvas, which clips it (`.blower-*`). */
 const BLOWER = `<g transform="translate(52 23) rotate(7)"><svg x="-90" y="-30" width="81" height="60" viewBox="-90 -30 81 60" overflow="hidden"><g transform="translate(-50 0)"><g class="blower-paper"><g transform="translate(3 3)"><path d="M0-5H60V5H0z" fill="var(--muted)" stroke="none"/></g><path d="M0-5H60V5H0z" fill="var(--muted)"/><path d="M13-5h5V5h-5zM23-5h5V5h-5zM33-5h5V5h-5zM43-5h5V5h-5zM53-5h5V5h-5z" fill="currentColor" stroke="none"/><g transform="translate(0 -5)"><g class="blower-coil" transform="scale(.8)"><g transform="translate(3 3)"><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)" stroke="none"/></g><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--muted)"/><g transform="translate(0 10)"><g class="blower-spiral"><path d="M10 0A7.500 7.500 0 0 0-5 0A5 5 0 0 0 5 0A2.500 2.500 0 0 0 0 0" stroke-width="2.200"/></g></g></g></g></g></g></svg>
 <path d="M2-2L-9-3.500V3.500L2 2z" fill="var(--muted)" stroke-width="2.400"/>
-<path class="blower-sound" d="M-63-6l-5-3M-64 3h-6M-63 12l-5 3" stroke-width="2.400"/></g>`;
+<g class="blower-sound"><path d="M-63-6l-5-3M-64 3h-6M-63 12l-5 3" stroke-width="2.400"/></g></g>`;
 const PARTY = `<g transform="translate(19 9) scale(.92)">${BODY}
 ${WING}
 ${FEET}
@@ -197,23 +197,23 @@ const QUEUE_GET_READY = `<g transform="translate(-6 23) scale(.74)" stroke-width
 ${HAPPY_EYES}${BEAK}
 ${FEET}
 <g transform="rotate(-24 59 58)"><g class="turn-wave">${HELD_WING}</g></g>
-<path class="turn-blink" d="M32 9l-6-3M31 18l-7 1"/></g>
-<g class="turn-hop"><g transform="translate(7 87) scale(1.06)" stroke-width="2.600">${opaque(SCALLOP)}</g></g>
-<g class="turn-hop turn-hop-second"><g transform="translate(84 87) scale(1.02)">${opaque(SHRIMP)}</g></g>
-<g class="turn-hop turn-hop-third"><g transform="translate(113 87) scale(.88)">${opaque(CRAB)}</g></g>`;
+<g class="turn-blink"><path d="M32 9l-6-3M31 18l-7 1"/></g></g>
+<g transform="translate(7 87) scale(1.06)" stroke-width="2.600"><g class="turn-hop">${opaque(SCALLOP)}</g></g>
+<g transform="translate(84 87) scale(1.02)"><g class="turn-hop turn-hop-second">${opaque(SHRIMP)}</g></g>
+<g transform="translate(113 87) scale(.88)"><g class="turn-hop turn-hop-third">${opaque(CRAB)}</g></g>`;
 const QUEUE_DOOR = `${solid("M86 84V0q0-4 4-4H116q4 0 4 4V84z")}<path d="M93 5H113V34H93zM93 44H113V75H93z" stroke-width="2.200"/><path d="M91.500 39.500v.5" stroke-width="5.500"/><path d="M78 85H128"/>
 <g transform="translate(106 0) scale(-1 1)">${BODY}
 <g class="turn-lids" fill="currentColor" stroke="none"><ellipse cx="49.500" cy="9.500" rx="2.300" ry="3.400" transform="rotate(14 49.500 9.500)"/><ellipse cx="61.500" cy="12.500" rx="2.300" ry="3.400" transform="rotate(14 61.500 12.500)"/></g>${BEAK}
 ${FEET}
 <g transform="translate(1 5) rotate(-61 59 58)"><g class="turn-hush">${HELD_WING}</g></g></g>
-<path class="turn-blink" d="M30 6l-6-3M29 15l-7 1"/>`;
+<g class="turn-blink"><path d="M30 6l-6-3M29 15l-7 1"/></g>`;
 const QUEUE_ENTER = `<g transform="translate(-5 0)"><path d="M84 85V0q0-4 4-4H108q4 0 4 4V85z" fill="var(--muted)"/><g class="turn-door">${solid("M112-4L131-12V95L112 85z")}<path d="M117 42v.5" stroke-width="5.500"/></g><path d="M76 85H112"/>
 <g transform="translate(143 0) scale(-1 1)"><g class="turn-walk">${BODY_MASK}${BODY}
 ${HAPPY_EYES}${BEAK}
 ${WING}
 ${FEET}</g></g>
-<path class="turn-blink" d="M22 40H8M26 52H14M20 64H4" stroke-width="2.400"/></g>`;
-const QUEUE_PRESENTING = `<g transform="translate(-14 2)">${solid("M84-12H134q3 0 3 3V31q0 3-3 3H84q-3 0-3-3V-9q0-3 3-3z")}<path d="M109 34V50M109 50L97 85M109 50L121 85M109-12V-17"/><g stroke-width="4.500"><path class="turn-bar" d="M112 26V15"/><path class="turn-bar" d="M120 26V6"/><path class="turn-bar" d="M128 26V-3"/></g><path d="M89-3H103M89 5H99" stroke-width="2.400"/>
+<g class="turn-blink"><path d="M22 40H8M26 52H14M20 64H4" stroke-width="2.400"/></g></g>`;
+const QUEUE_PRESENTING = `<g transform="translate(-14 2)">${solid("M84-12H134q3 0 3 3V31q0 3-3 3H84q-3 0-3-3V-9q0-3 3-3z")}<path d="M109 34V50M109 50L97 85M109 50L121 85M109-12V-17"/><g stroke-width="4.500"><g class="turn-bar"><path d="M112 26V15"/></g><g class="turn-bar turn-bar-second"><path d="M120 26V6"/></g><g class="turn-bar turn-bar-third"><path d="M128 26V-3"/></g></g><path d="M89-3H103M89 5H99" stroke-width="2.400"/>
 ${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
@@ -223,7 +223,7 @@ ${OPEN_EYES}
 <g class="turn-shades"><g transform="rotate(14 55 11)"><path d="M40.500 8H69.500" stroke-width="2.400"/><path d="M42.500 8H53C53 16.500 43.500 16.500 42.500 8zM57 8H67.500C66.500 16.500 57 16.500 57 8z" fill="currentColor" stroke-width="1.600"/></g></g><g transform="translate(-.5 4)">${BEAK}</g>
 ${FEET}
 <g class="turn-cheers"><path d="M98 18L104 2L111 0" stroke-width="2.400"/>${solid("M82 16H108L104 42q0 3-3 3H89q-3 0-3-3z")}<path d="M84 25H107" stroke-width="2.200"/>
-${HELD_WING}</g><path class="turn-blink" d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g>`;
+${HELD_WING}</g><g class="turn-blink"><path d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g></g>`;
 
 const SPARK = `<path d="M32 9l-6-3M31 18l-7 1"/>`;
 
@@ -247,7 +247,7 @@ ${WING}
 <path d="M49.500 27C49 34 49 38 51 42C56 38 60 33 61 26" stroke-width="2.200"/>${solid("M44 42h14q2 0 2 2v13q0 2-2 2H44q-2 0-2-2V44q0-2 2-2z")}<path d="M46.500 54.500h9" stroke-width="2.200"/><circle cx="51" cy="48.500" r="2.400" fill="currentColor" stroke="none"/>
 ${FEET}
 ${SPARK}</g>
-<g class="turn-hop"><g transform="translate(96 86) scale(1.150)" stroke-width="2.440">${CRAB}</g></g>
+<g transform="translate(96 86) scale(1.150)" stroke-width="2.440"><g class="turn-hop">${CRAB}</g></g>
 <path d="M80 32c-3-6-11-3-8 3 1.500 3 5 5 8 8 3-3 6.500-5 8-8 3-6-5-9-8-3z" fill="var(--muted)" stroke-width="2.200"/>`;
 
 /** Hard hat and hammer, for a project not started yet. */
@@ -255,8 +255,8 @@ const BUILD = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
 ${FEET}
 <g transform="translate(1.500 -4.500) rotate(14 57 6)">${solid("M41 5C41-12.500 73-12.500 73 5z")}<path d="M52-7.500v5.500M62-7.500v5.500" stroke-width="2.200"/>${solid("M37 2.500h40q2.500 0 2.500 2.500t-2.500 2.500H37q-2.500 0-2.500-2.500t2.500-2.500z")}</g>
-<g transform="rotate(12 94 34)">${solid("M91 16h6v36h-6z")}${solid("M82 4h19c6 0 9 3 11 8-4-1-7 0-9 4H82q-2 0-2-2V6q0-2 2-2z")}</g>
-${HELD_WING}<path d="M30 14l-6-2M31 23l-7 1"/>`;
+<g class="turn-hammer"><g transform="rotate(12 94 34)">${solid("M91 16h6v24h-6z")}${solid("M82 4h19c6 0 9 3 11 8-4-1-7 0-9 4H82q-2 0-2-2V6q0-2 2-2z")}</g>
+${HELD_WING}</g><path d="M30 14l-6-2M31 23l-7 1"/>`;
 
 const LOCKED = `${BODY}
 <g class="eyes">${OPEN_EYES}</g>${BEAK}
@@ -315,11 +315,22 @@ ${FEET}
 <g transform="rotate(-14 97 22)">${solid("M88 14h18v11q0 9-9 9t-9-9z")}<path d="M93 14V4M101 14V4" stroke-width="3.200"/></g>
 ${HELD_WING}${SPARK}`;
 
+/** A key, while the app checks who is coming in. */
+const KEY = `${BODY}
+<g class="eyes">${OPEN_EYES}</g>${BEAK}
+${FEET}
+<g class="turn-key"><g transform="rotate(16 95 40)">${solid("M91.500-8h7v38h-7z")}${solid("M98.500-6h12v6h-5v4h5v6h-12z")}${solid("M82 38a13 13 0 1 0 26 0a13 13 0 1 0-26 0zM90 38a5 5 0 1 1 10 0a5 5 0 1 1-10 0z")}</g></g>
+${HELD_WING}${SPARK}`;
+
+/** What the app cuts a drawing to: hats, trains and friends overhang the 120x90 canvas. */
+export const EMILIA_BOX = { x: -16, y: -20, width: 154, height: 118 } as const;
+
 /** One set for the web and the app: a situation is drawn the same in both. */
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
   unplugged: [UNPLUGGED],
   locked: [LOCKED],
+  key: [KEY],
   search: [SEARCH, SEARCH_BINO],
   inbox: [INBOX],
   list: [LIST],
