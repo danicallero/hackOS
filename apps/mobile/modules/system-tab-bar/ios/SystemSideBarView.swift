@@ -27,6 +27,8 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     controller.delegate = self
     controller.onLayout = { [weak self] in self?.placeAnchor() }
     controller.view.backgroundColor = .clear
+    // See `resizeController`.
+    controller.view.autoresizingMask = []
     images.onLoad = { [weak self] in self?.apply() }
     anchor.showsMenuAsPrimaryAction = true
     anchor.isAccessibilityElement = false
@@ -52,8 +54,7 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
       detachController()
     }
     parent.addChild(controller)
-    controller.view.frame = bounds
-    controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    resizeController()
     insertSubview(controller.view, at: 0)
     controller.didMove(toParent: parent)
   }
@@ -84,9 +85,17 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     super.layoutSubviews()
     attachController()
     if controller.parent != nil {
-      controller.view.frame = bounds
+      resizeController()
     }
     placeAnchor()
+  }
+
+  /// A tab bar controller whose size goes to zero and back in one pass drops its side column until
+  /// the next resize. React Native gives a hidden subtree an empty frame, so the controller is
+  /// sized only here, at layout, and never by autoresizing (H55, #1923).
+  private func resizeController() {
+    guard !bounds.isEmpty else { return }
+    controller.view.frame = bounds
   }
 
   /// A menu opens from where its button stood before the touch, so the anchor cannot
