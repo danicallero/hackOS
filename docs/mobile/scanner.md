@@ -107,6 +107,11 @@ written to the encrypted offline queue, preserving the same persisted scan id
 as `Idempotency-Key` for replay in creation order. The latest server
 snapshot/revocation set is rendered even when its best-effort SQLite cache
 write fails; SQLite is the fallback for offline directory/activity reads.
+A sync waits 1.5 seconds for that write and then returns with the write as
+`pendingSave`. A slow write is not a failed one: the "can't save scans" warning
+follows only its outcome, so it appears if the write fails late and goes away by
+itself when it finishes (#2004). One write runs per operator, and only the newest
+snapshot that arrived meanwhile is written after it.
 The small plaintext scannable-activity index is committed before the
 event-sized encrypted people portion, so force-quitting during a newly received
 snapshot cannot leave an otherwise intact offline roster without its activity
