@@ -113,10 +113,13 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   (activity create, help request, public profile, mentor profile) are `FormCard`
   (`components/form-card.tsx`): a card that rises over the page that opened it, its wash running
   under the foldable side column, grabber and centered title on the soft edge, X and checkmark as
-  glass buttons at `useCardChromeTop`, rows padded clear of the column. Its own route wraps it in
+  glass buttons at `useCardChromeTop` (no checkmark on a form that saves itself, like the public
+  profile: the X only closes), rows padded clear of the column. Its own route wraps it in
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+  Once `RisingCard` (`components/rising-card.tsx`) starts to leave, no touch brings it back: a second
+  drag used to cancel the close and leave a card whose X did nothing (#1948).
 - **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it with the buttons of every header (`DrawnHeaderActions`): close on
   the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
   edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
@@ -309,7 +312,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   transparent status bar, so they need `AndroidStatusBarScrim` (`native-ui`) to
   keep scrolled rows from sliding behind the clock. Person and company profiles
   are the exception: their tinted hero runs to the top edge and content scrolls
-  under the status bar with no band, as on iOS.
+  under the status bar with no band, as on iOS. A page under the opaque bar takes
+  the bar's color: a wash that starts below it reads as a band.
+- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+  Android `Modal` copies the page's, so in light mode the clock was black on the
+  activity creator. `ImmersiveHeader` asks for every form card; a new black or
+  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
+  root layout keeps both bars on the appearance for every other route.
+- **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
+  what it created replaces the route on iOS and pushes on Android, where
+  `router.replace` would take the tabs away and Back would leave the app.
 - **One Android header look.** Every Android bar leads with the 44pt glass
   back circle and a bold 22pt title on the page color, with no Material arrow
   or elevation: `nativeStackScreenOptions` gives native bars this through

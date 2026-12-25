@@ -1,8 +1,6 @@
 import { type MenuAction, MenuView } from "@expo/ui/community/menu";
-import { NavigationBar } from "expo-navigation-bar";
 import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { Image, Platform, useColorScheme, View } from "react-native";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { GlassView } from "@/components/glass-view";
@@ -351,61 +349,57 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
   };
 
   return (
-    <>
-      <StatusBar style="auto" />
-      {Platform.OS === "android" ? <NavigationBar style="auto" /> : null}
-      <RouterTabs
-        colorScheme={fallbackColorScheme}
-        onTabPress={(tab, wasSelected) => {
-          void haptic("selection");
-          // H55: Account owns pushed settings; pressing its tab returns to the profile.
-          if (tab.name === TAB_DEFINITIONS.account.triggerName) {
-            router.navigate(OVERFLOW_TAB_ROUTE.account);
-          } else if (tab.name === TAB_DEFINITIONS["help-desk"].triggerName) {
-            // H61-H67: both entering and reselecting open the root; do not
-            // resume the last coverage/profile page from another tab.
-            if (wasSelected) reselectHelpDesk(router, true);
-            else router.replace(TAB_DEFINITIONS["help-desk"].href);
-          } else if (wasSelected) {
-            emitTabReselect(tab.name);
-          }
-        }}
-        onTabSelect={(index) => {
-          void haptic("selection");
-          if (visibleTabKeys[index] === "account") router.navigate(OVERFLOW_TAB_ROUTE.account);
-          if (visibleTabKeys[index] === "help-desk")
-            router.replace(TAB_DEFINITIONS["help-desk"].href);
-        }}
-        overflow={
-          overflowIds.length > 0 ? (
-            <OpaqueOverflowMenu
-              activeIconColor={tabSelectedColor}
-              colorScheme={fallbackColorScheme}
-              iconColor={tabIconColor}
-              overflowIds={overflowIds}
-              account={account}
-            />
-          ) : null
+    <RouterTabs
+      colorScheme={fallbackColorScheme}
+      onTabPress={(tab, wasSelected) => {
+        void haptic("selection");
+        // H55: Account owns pushed settings; pressing its tab returns to the profile.
+        if (tab.name === TAB_DEFINITIONS.account.triggerName) {
+          router.navigate(OVERFLOW_TAB_ROUTE.account);
+        } else if (tab.name === TAB_DEFINITIONS["help-desk"].triggerName) {
+          // H61-H67: both entering and reselecting open the root; do not
+          // resume the last coverage/profile page from another tab.
+          if (wasSelected) reselectHelpDesk(router, true);
+          else router.replace(TAB_DEFINITIONS["help-desk"].href);
+        } else if (wasSelected) {
+          emitTabReselect(tab.name);
         }
-        systemOverflow={systemOverflow}
-        hidden={pathname.replace(/\/\([^/]+\)/g, "") === "/others/people"}
-        maxDirectTabs={directTabLimit}
-        maxTabsWithoutOverflow={maxTabsWithoutOverflow}
-        fallbackTheme={fallbackTheme}
-        routes={REGISTERED_TAB_ROUTES}
-        surfaceComponent={OpaqueRouterTabsSurface}
-        tabs={tabs}
-        testID="opaque-router-tabs"
-        theme={{
-          label: colors.label,
-          selectedLabel: colors.interactiveText,
-          selectedSurface: colors.accentSurface,
-          shadow: colors.controlShadow,
-          surface: colors.surface,
-          transparent: colors.transparent,
-        }}
-      />
-    </>
+      }}
+      onTabSelect={(index) => {
+        void haptic("selection");
+        if (visibleTabKeys[index] === "account") router.navigate(OVERFLOW_TAB_ROUTE.account);
+        if (visibleTabKeys[index] === "help-desk")
+          router.replace(TAB_DEFINITIONS["help-desk"].href);
+      }}
+      overflow={
+        overflowIds.length > 0 ? (
+          <OpaqueOverflowMenu
+            activeIconColor={tabSelectedColor}
+            colorScheme={fallbackColorScheme}
+            iconColor={tabIconColor}
+            overflowIds={overflowIds}
+            account={account}
+          />
+        ) : null
+      }
+      systemOverflow={systemOverflow}
+      hidden={pathname.replace(/\/\([^/]+\)/g, "") === "/others/people"}
+      maxDirectTabs={directTabLimit}
+      maxTabsWithoutOverflow={maxTabsWithoutOverflow}
+      fallbackTheme={fallbackTheme}
+      routes={REGISTERED_TAB_ROUTES}
+      surfaceComponent={OpaqueRouterTabsSurface}
+      tabs={tabs}
+      testID="opaque-router-tabs"
+      theme={{
+        label: colors.label,
+        selectedLabel: colors.interactiveText,
+        selectedSurface: colors.accentSurface,
+        shadow: colors.controlShadow,
+        surface: colors.surface,
+        transparent: colors.transparent,
+      }}
+    />
   );
 }
 
