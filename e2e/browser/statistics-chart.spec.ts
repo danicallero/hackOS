@@ -1,5 +1,7 @@
 import { expect, test } from "./fixtures";
+import { stubRealtimeStream } from "./realtime-stub";
 import { shirtSizeResults, stubStatistics } from "./statistics-stub";
+import { setTheme } from "./theme";
 
 // H27
 test("statistics legends show counts and follow the active theme", async ({ page }, testInfo) => {
@@ -66,10 +68,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await clickLegendUntil(true);
   await page.screenshot({ path: testInfo.outputPath("statistics-keyboard-data.png") });
   for (const theme of ["light", "dark", "light"] as const) {
-    await page.evaluate(
-      (value) => document.documentElement.classList.toggle("dark", value === "dark"),
-      theme,
-    );
+    await setTheme(page, theme);
     await expect(legend).toHaveAttribute(
       "fill",
       theme === "dark" ? "rgb(250,250,250)" : "rgb(3,8,70)",
@@ -146,9 +145,64 @@ test("application time series show accumulated totals and daily increments", asy
   ).toBeVisible();
   await expect(chart.locator("small", { hasText: "+45" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("cumulative-desktop.png") });
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await setTheme(page, "dark");
   await page.screenshot({ path: testInfo.outputPath("cumulative-dark.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);
   await page.screenshot({ path: testInfo.outputPath("cumulative-mobile.png") });
+});
+
+// H27, #1883
+test("projects by challenge never stacks the labels of challenges without projects", async ({
+  page,
+}, testInfo) => {
+  let counts = [0, 0, 0, 0, 0, 0];
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  await stubRealtimeStream(page);
+  await stubStatistics(page, {
+    panelKeys: [],
+    results: {},
+    respond: (path) =>
+      path === "/api/logistics/stats"
+        ? {
+            accreditedCount: 0,
+            currentlyPresent: 0,
+            accreditedByRole: [],
+            attendanceByRole: [],
+            hourly: { accreditations: [], meals: [], activities: [] },
+            projects: {
+              total: Math.max(...counts),
+              challenges: counts.map((projects, index) => ({
+                challengeId: index + 1,
+                title: `Challenge ${index + 1}`,
+                titleI18n: null,
+                projects,
+              })),
+            },
+            meals: [],
+            activities: [],
+          }
+        : undefined,
+  });
+  await page.goto("/logistics/stats?tab=during");
+  const projects = page.locator("#projects");
+  await expect(projects.getByText("No data yet", { exact: true })).toBeVisible();
+  await expect(projects.getByRole("img", { name: "0 projects" })).toHaveCount(0);
+  await projects.screenshot({ path: testInfo.outputPath("projects-none.png") });
+
+  counts = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  await page.reload();
+  const labels = projects.getByRole("img", { name: "1 project", exact: true }).locator("svg text");
+  await expect(labels.filter({ hasText: /^Challenge/ })).toHaveCount(counts.length);
+  await page.evaluate(() => document.fonts.ready);
+  const boxes = await labels.filter({ hasText: /^Challenge/ }).evaluateAll((nodes) =>
+    nodes
+      .map((node) => node.getBoundingClientRect())
+      .map(({ top, bottom }) => ({ top, bottom }))
+      .sort((left, right) => left.top - right.top),
+  );
+  for (const [index, box] of boxes.slice(1).entries()) {
+    expect(box.top).toBeGreaterThanOrEqual(boxes[index].bottom);
+  }
+  await projects.screenshot({ path: testInfo.outputPath("projects-one.png") });
 });

@@ -29,3 +29,15 @@ export function errorText(err: unknown, t: Translate, fallback: string): string 
 export function canRetry(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }
+
+/** A localized string cannot say whether retrying helps, so it is not a failure to retry (R038). */
+type NotText<E> = unknown extends E
+  ? unknown
+  : [Extract<E, string>] extends [never]
+    ? unknown
+    : never;
+
+/** A Retry comes with the caught error, and the component hides it when it cannot help (R038). */
+export type RetryProps<E> =
+  | { onRetry?: undefined; error?: unknown }
+  | { onRetry: (() => void) | undefined; error: E & NotText<E> };

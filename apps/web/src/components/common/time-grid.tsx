@@ -3,24 +3,26 @@
 // T7, H55; also the calendar of H47, H70, sponsor talks (H68) and help desk hours (H62).
 
 import { useEffect, useRef } from "react";
-import { Dot } from "@/components/common/status-dot";
+import { Dot } from "@/components/common/dot";
+import { surfaceVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const DAY_MINUTES = 24 * 60;
 export const GAP_SIZE = 28;
+const LABEL_HEIGHT = 16;
 
-export interface TimeWindow {
+interface TimeWindow {
   from: number;
   to: number;
 }
 
-export interface TimeSpan {
+interface TimeSpan {
   start: number;
   end: number;
 }
 
-export interface TimeGap extends TimeWindow {
+interface TimeGap extends TimeWindow {
   offset: number;
 }
 
@@ -118,7 +120,7 @@ export function timeAxis(
   };
 }
 
-export interface TimeGridResource {
+interface TimeGridResource {
   key: string;
   label: React.ReactNode;
 }
@@ -132,7 +134,6 @@ interface Shared {
     resource: TimeGridResource,
     index: number,
   ) => React.ComponentPropsWithRef<"div"> & Record<`data-${string}`, string | undefined>;
-  className?: string;
 }
 
 /** T7 */
@@ -148,7 +149,7 @@ export function TimeGrid({
   scrollKey,
   above,
   fill = false,
-  className,
+  whole = false,
   gridClassName,
 }: Shared & {
   renderHeader?: (resource: TimeGridResource, index: number) => React.ReactNode;
@@ -159,6 +160,8 @@ export function TimeGrid({
   above?: React.ReactNode;
   /** The bottom edge is reached even when the hours alone would not need the room. */
   fill?: boolean;
+  /** Every hour shows and the page scrolls: with content above, the window's leftover is too small. */
+  whole?: boolean;
   gridClassName?: string;
 }) {
   const { t } = useLocale();
@@ -172,6 +175,11 @@ export function TimeGrid({
     Array.from({ length: (window.to - window.from) / 30 }, (_, i) => window.from + i * 30),
   );
 
+  const nowLabel = now?.label && resources.some(({ key }) => key === now.resource) ? now : null;
+  // The label of the current time is the more precise of the two where they would overlap.
+  const underNow = (center: number) =>
+    nowLabel !== null && Math.abs(axis.offset(nowLabel.minute) - center) < LABEL_HEIGHT;
+
   // An axis is rebuilt on every render; reading it through a ref keeps a refetch from moving a
   // viewport the person has scrolled.
   const latest = useRef({ axis, scrollTo });
@@ -184,7 +192,7 @@ export function TimeGrid({
 
   useEffect(() => {
     const element = scroller.current;
-    if (!element || !mounted) return;
+    if (!element || !mounted || whole) return;
     const resize = () => {
       const room = window.innerHeight - element.getBoundingClientRect().top - 16;
       // A hidden grid (the phone's day agenda) has no hours to stretch, so it keeps its content height.
@@ -199,13 +207,17 @@ export function TimeGrid({
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [mounted, scroller, fill]);
+  }, [mounted, scroller, fill, whole]);
 
   return (
     <div
       ref={scroller}
       data-time-grid=""
-      className={cn("min-h-80 overflow-auto rounded-surface border bg-shell", className)}
+      className={cn(
+        surfaceVariants({ padding: "none" }),
+        "relative overflow-auto bg-background",
+        !whole && "min-h-80",
+      )}
     >
       {above}
       <div
@@ -221,11 +233,11 @@ export function TimeGrid({
           } as React.CSSProperties
         }
       >
-        <div className="sticky top-0 left-0 z-pinned border-r border-b bg-shell" />
+        <div className="sticky top-0 left-0 z-pinned border-r border-b bg-background" />
         {resources.map((resource, index) => (
           <div
             key={`header-${resource.key}`}
-            className="sticky top-0 z-sticky border-r border-b bg-shell"
+            className="sticky top-0 z-sticky border-r border-b bg-background"
           >
             {renderHeader ? (
               renderHeader(resource, index)
@@ -236,11 +248,17 @@ export function TimeGrid({
             )}
           </div>
         ))}
-        <div className="sticky left-0 z-raised border-r bg-shell" style={{ height: axis.size }}>
+        <div
+          className="sticky left-0 z-raised border-r bg-background"
+          style={{ height: axis.size }}
+        >
           {hours.map((minute) => (
             <span
               key={minute}
-              className="absolute right-2 text-xs text-muted-foreground tabular-nums"
+              className={cn(
+                "absolute right-2 type-meta tabular-nums",
+                underNow(axis.offset(minute) + 4 + LABEL_HEIGHT / 2) && "invisible",
+              )}
               style={{ top: axis.offset(minute) + 4 }}
             >
               {clockLabel(minute)}
@@ -249,21 +267,24 @@ export function TimeGrid({
           {axis.gaps.map((gap) => (
             <span
               key={`gap-${gap.from}`}
-              className="absolute inset-x-0 flex items-center justify-end pr-2 text-xs text-muted-foreground tabular-nums"
+              className={cn(
+                "absolute inset-x-0 flex items-center justify-end pr-2 type-meta tabular-nums",
+                underNow(gap.offset + GAP_SIZE / 2) && "invisible",
+              )}
               style={{ top: gap.offset, height: GAP_SIZE }}
             >
               …
             </span>
           ))}
-          {now?.label && resources.some((resource) => resource.key === now.resource) && (
+          {nowLabel && (
             <time
               role="img"
-              dateTime={now.iso}
-              aria-label={`${t("currentTime")}: ${now.label}`}
-              className="pointer-events-none absolute right-1 z-pinned -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-destructive-foreground tabular-nums"
-              style={{ top: axis.offset(now.minute) }}
+              dateTime={nowLabel.iso}
+              aria-label={`${t("currentTime")}: ${nowLabel.label}`}
+              className="pointer-events-none absolute right-1 z-pinned -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-primary-foreground tabular-nums"
+              style={{ top: axis.offset(nowLabel.minute) }}
             >
-              {now.label}
+              {nowLabel.label}
             </time>
           )}
         </div>
@@ -290,7 +311,7 @@ export function TimeGrid({
                 <div
                   key={`gap-${gap.from}`}
                   data-time-grid-gap=""
-                  className="pointer-events-none absolute inset-x-0 flex items-center justify-center border-y border-dashed bg-muted/50 text-xs text-muted-foreground tabular-nums"
+                  className="pointer-events-none absolute inset-x-0 flex items-center justify-center border-y border-dashed bg-muted/50 type-meta tabular-nums"
                   style={{ top: gap.offset, height: GAP_SIZE }}
                 >
                   {index === 0 &&
@@ -331,8 +352,7 @@ export function TimeGridRows({
   renderResource,
   resourceProps,
   className,
-  trackClassName,
-}: Shared & { trackClassName?: string }) {
+}: Shared & { className?: string }) {
   const ticks = axis.windows.flatMap((window) =>
     Array.from({ length: Math.floor((window.to - window.from) / 360) + 1 }, (_, i) =>
       Math.min(window.to, Math.ceil(window.from / 360) * 360 + i * 360),
@@ -340,16 +360,13 @@ export function TimeGridRows({
   );
   const unique = [...new Set(ticks)];
   return (
-    <div
-      data-time-grid=""
-      className={cn("divide-y divide-border/60 border-y border-border/60", className)}
-    >
+    <div data-time-grid="" className={cn("divide-y border-y", className)}>
       {resources.map((resource, index) => {
         const props = resourceProps?.(resource, index);
         return (
           <section
             key={resource.key}
-            className="grid min-w-0 items-center gap-x-(--page-section-gap) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+            className="grid min-w-0 items-center gap-x-(--space-within-section) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
           >
             <div className="flex items-center justify-between gap-2">{resource.label}</div>
             <div className="min-w-0 space-y-1">
@@ -357,7 +374,6 @@ export function TimeGridRows({
                 {...props}
                 className={cn(
                   "bg-muted relative h-10 w-full min-w-0 overflow-hidden rounded-control",
-                  trackClassName,
                   props?.className,
                 )}
               >
@@ -390,7 +406,7 @@ export function TimeGridRows({
                 {renderResource(resource, index)}
               </div>
               {index === resources.length - 1 && (
-                <div className="text-muted-foreground relative h-4 text-xs tabular-nums">
+                <div className="relative h-4 type-meta tabular-nums">
                   {unique.map((minute) => {
                     const left = (axis.offset(minute) / axis.size) * 100;
                     return (
@@ -428,7 +444,7 @@ export const timeBlockClass = (height: number) =>
   );
 
 export const timeBlockTitleClass = (height: number) =>
-  cn("block min-w-0 truncate font-semibold", height < 60 ? "text-xs leading-4" : "text-sm");
+  cn("block min-w-0 truncate font-semibold", height < 60 ? "text-xs" : "text-sm");
 
 export function DayHeading({ label, isToday }: { label: string; isToday: boolean }) {
   const { t } = useLocale();

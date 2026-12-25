@@ -23,6 +23,7 @@ export function MaintenanceScreen({ phase }: { phase: string }) {
     <AuthScreen>
       <AuthHeader
         icon="clock"
+        art="build"
         title={t("maintenanceTitle")}
         description={t(maintenanceBodyKey(phase))}
       />

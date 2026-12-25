@@ -5,6 +5,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
+import { CheckboxRow } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -43,15 +43,22 @@ export function SendDecisionsModal({
   const [includeRejected, setIncludeRejected] = useState(false);
   const [includeWaitlisted, setIncludeWaitlisted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const noneChosen = !(includeAccepted || includeRejected || includeWaitlisted);
   const [chosenWave, setChosenWave] = useState<number | null>(null);
   const wave = chosenWave !== null && waves.includes(chosenWave) ? chosenWave : defaultWave;
 
   function changeOpen(next: boolean) {
-    if (!next) setChosenWave(null);
+    if (!next) {
+      setChosenWave(null);
+      setAttempted(false);
+    }
     onOpenChange(next);
   }
 
   async function send() {
+    setAttempted(true);
+    if (noneChosen) return;
     setBusy(true);
     try {
       // H14
@@ -90,6 +97,7 @@ export function SendDecisionsModal({
   return (
     <Modal
       open={open}
+      pending={busy}
       onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
       title={numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
@@ -98,7 +106,7 @@ export function SendDecisionsModal({
       }
       footer={
         <>
-          <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>
           {waves.length > 1 && (
@@ -124,12 +132,8 @@ export function SendDecisionsModal({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button
-            disabled={busy || !(includeAccepted || includeRejected || includeWaitlisted)}
-            onClick={send}
-            loading={busy}
-          >
-            {t("sendNow")}
+          <Button onClick={send} loading={busy}>
+            {numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
           </Button>
         </>
       }
@@ -140,17 +144,15 @@ export function SendDecisionsModal({
           ["send-rejected", "sendRejectedLabel", includeRejected, setIncludeRejected],
           ["send-waitlisted", "sendWaitlistedLabel", includeWaitlisted, setIncludeWaitlisted],
         ].map(([key, label, checked, setChecked]) => (
-          <div key={key as string} className="flex items-center justify-between gap-4">
-            <Label htmlFor={key as string} className="text-sm">
-              {t(label as MessageKey)}
-            </Label>
-            <Switch
-              id={key as string}
-              checked={checked as boolean}
-              onCheckedChange={setChecked as (value: boolean) => void}
-            />
-          </div>
+          <CheckboxRow
+            key={key as string}
+            id={key as string}
+            label={t(label as MessageKey)}
+            checked={checked as boolean}
+            onCheckedChange={setChecked as (value: boolean) => void}
+          />
         ))}
+        {attempted && noneChosen && <FieldError>{t("sendDecisionsNoneChosen")}</FieldError>}
       </div>
     </Modal>
   );

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { render } from "@testing-library/react-native";
 
@@ -34,7 +36,6 @@ jest.mock("@/components/opaque-router-tabs", () => ({
 }));
 
 import { unstable_settings as tabSettings } from "@/app/(tabs)/_layout";
-import ActivitiesLayout from "@/app/(tabs)/activities/_layout";
 import HelpDeskLayout from "@/app/(tabs)/help-desk/_layout";
 import OperationsLayout from "@/app/(tabs)/operations/_layout";
 import ScannerLayout from "@/app/(tabs)/scan/_layout";
@@ -77,7 +78,6 @@ describe("hidden tab route access", () => {
   });
 
   it.each([
-    ["activities", ActivitiesLayout, CAPABILITIES.ACTIVITY_SCAN],
     ["operations", OperationsLayout, CAPABILITIES.QUEUE_OPERATE],
     ["help desk", HelpDeskLayout, CAPABILITIES.HELPDESK_REQUEST],
   ])("redirects a participant away from %s and allows its capability", async (_name, Layout, capability) => {
@@ -92,5 +92,23 @@ describe("hidden tab route access", () => {
   // A tab-level back returns to the first route; it must be the one tab everyone has.
   it("makes Schedule the tab router's first route", () => {
     expect(tabSettings.initialRouteName).toBe("schedule");
+  });
+});
+
+// H8/H26: the root stack holds these screens, so its guard is the only check on a direct link.
+describe("root scanner route access", () => {
+  const app = join(__dirname, "../../app");
+  const layout = readFileSync(join(app, "_layout.tsx"), "utf8");
+
+  it.each([
+    ["activities", "canScanActivities(capabilities)"],
+    ["scan", "isOperator(capabilities)"],
+  ])("keeps every %s screen behind its capability", (folder, guard) => {
+    const block = layout.split(`guard={${guard}}`)[1]?.split("</Stack.Protected>")[0];
+    const routes = readdirSync(join(app, folder), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => `${folder}/${file.replace(/\.tsx$/, "")}`);
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) expect(block).toContain(`name="${route}"`);
   });
 });

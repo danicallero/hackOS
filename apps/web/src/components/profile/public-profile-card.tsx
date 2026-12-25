@@ -10,9 +10,10 @@ import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
+import { overLimit } from "@/components/common/character-count";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
@@ -21,6 +22,7 @@ import { JourneyPoints, usePartHeading } from "@/components/journey/journey-stag
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
+  BIO_MAX,
   blankLink,
   type GithubAccountStatus,
   OWN_CV_PATH,
@@ -28,18 +30,20 @@ import {
   ProfileVisibilityFields,
   type PublicProfile,
   type Settings,
-  ShareToggleCard,
-  SwitchRow,
   savedLinks,
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { Hint } from "@/components/ui/hint";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { focusFirstInvalid } from "@/lib/focus-invalid";
 import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { attendsAsParticipant } from "@/lib/onboarding";
@@ -252,6 +256,10 @@ export function PublicProfileCard({
       directoryVisible || helperPublished
         ? { ...settings, directoryVisible: Boolean(directoryVisible) }
         : { ...stored, directoryVisible: false };
+    if (overLimit(body.bio, BIO_MAX)) {
+      focusFirstInvalid(document.getElementById(formId));
+      return;
+    }
     setSavingChoice(directoryVisible ? "create" : "hidden");
     setSaveError(null);
     if (
@@ -289,10 +297,6 @@ export function PublicProfileCard({
       else toast.success(t("publicProfileSaved"), { compactTitle: t("toastSavePublicProfile") });
     } catch (err) {
       setSaveError(apiErrorText(err, t, t("couldNotSavePublicProfile")));
-      showErrorToast(
-        err instanceof ApiError ? err : new Error(t("couldNotSavePublicProfile")),
-        t("toastSavePublicProfile"),
-      );
     } finally {
       setSavingChoice(null);
     }
@@ -301,6 +305,10 @@ export function PublicProfileCard({
   /** Consent stays the explicit Create. */
   async function saveDraft(): Promise<boolean> {
     if (!settings || !stored) return true;
+    if (overLimit(settings.bio, BIO_MAX)) {
+      focusFirstInvalid(document.getElementById(formId));
+      return false;
+    }
     try {
       const next = await api.put<PublicProfile>(
         "/api/me/public-profile",
@@ -345,18 +353,17 @@ export function PublicProfileCard({
     }
   }
 
-  const _hasCv = profile.cv !== null;
   return (
-    <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
+    <form noValidate id={formId} className="@container min-w-0" onSubmit={onSubmit}>
       <div className="space-y-(--space-within-section)">
-        {saveError && <ContextualError message={saveError} />}
+        {saveError && onboarding && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
           {!(onboarding && phase === "why") && (
             <div className="flex min-w-0 items-center gap-4">
               <ProfilePhoto publicProfile={{ onShown: photoShown, onBusyChange: setPhotoBusy }} />
               <div className="min-w-0">
-                <p className="truncate font-medium">
+                <p className="truncate type-row-title">
                   {[me.name, me.surname].filter(Boolean).join(" ")}
                 </p>
                 <p className="text-muted-foreground truncate text-sm">{me.email}</p>
@@ -365,7 +372,7 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              <div className="space-y-(--page-section-gap)">
+              <div className="space-y-(--space-within-section)">
                 <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
@@ -375,24 +382,27 @@ export function PublicProfileCard({
                   >
                     {t("networkingOnboardingQuestion")}
                   </h2>
-                  <ChoiceGroup labelledBy="networking-question" className="space-y-3">
-                    <ChoiceCard
+                  <RadioGroup
+                    label={t("networkingOnboardingQuestion")}
+                    variant="card"
+                    size="lg"
+                    value={answer}
+                    onValueChange={setAnswer}
+                    disabled={pending}
+                  >
+                    <RadioOption
+                      value="create"
                       icon={IdentificationBadgeIcon}
-                      title={t("networkingOnboardingSetUp")}
-                      body={t("networkingOnboardingSetUpBody")}
-                      checked={answer === "create"}
-                      disabled={pending}
-                      onSelect={() => setAnswer("create")}
+                      label={t("networkingOnboardingSetUp")}
+                      description={t("networkingOnboardingSetUpBody")}
                     />
-                    <ChoiceCard
+                    <RadioOption
+                      value="hidden"
                       icon={EyeSlashIcon}
-                      title={t("networkingOnboardingHidden")}
-                      body={t("networkingOnboardingHiddenBody")}
-                      checked={answer === "hidden"}
-                      disabled={pending}
-                      onSelect={() => setAnswer("hidden")}
+                      label={t("networkingOnboardingHidden")}
+                      description={t("networkingOnboardingHiddenBody")}
                     />
-                  </ChoiceGroup>
+                  </RadioGroup>
                   <JourneyDock
                     primary={{
                       label: t("onboardingContinue"),
@@ -428,9 +438,11 @@ export function PublicProfileCard({
               </div>
             )
           ) : (
-            <ShareToggleCard
+            <SwitchRow
+              plain
+              labelClassName="font-semibold"
               checked={settings.directoryVisible}
-              onChange={(directoryVisible) => update({ directoryVisible })}
+              onCheckedChange={(directoryVisible) => update({ directoryVisible })}
               label={t("publicProfileVisible")}
               hint={t("publicProfileAudience")}
             />
@@ -448,7 +460,7 @@ export function PublicProfileCard({
               className={cn(
                 "min-w-0 space-y-(--space-within-section) transition-opacity",
                 !onboarding &&
-                  "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-(--page-section-gap) @4xl:space-y-0",
+                  "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-(--column-gap) @4xl:space-y-0",
                 !fieldsOpen && "opacity-55",
               )}
             >
@@ -526,6 +538,7 @@ export function PublicProfileCard({
           dirty={dirty}
           pending={pending}
           disabled={photoBusy}
+          error={saveError}
           onDiscard={() => {
             idempotencyKey.current = null;
             setSaveError(null);
@@ -667,7 +680,7 @@ function CvField({
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}
@@ -692,15 +705,19 @@ function CvField({
           </Button>
         )}
       </div>
-      <p
-        id={hintId}
-        role={error ? "alert" : undefined}
-        className={error ? "text-destructive text-sm" : "text-muted-foreground text-xs"}
-      >
-        {error ?? t(locked ? "cvFromApplication" : "cvFileHint")}
-      </p>
+      {error ? (
+        <FieldError id={hintId}>{error}</FieldError>
+      ) : (
+        <Hint id={hintId}>{t(locked ? "cvFromApplication" : "cvFileHint")}</Hint>
+      )}
       {cv && (
-        <SwitchRow checked={shareCv} onChange={onShareChange} label={t("publicProfileShareCv")} />
+        <SwitchRow
+          plain
+          label={t("publicProfileShareCv")}
+          labelClassName="font-medium"
+          checked={shareCv}
+          onCheckedChange={onShareChange}
+        />
       )}
     </fieldset>
   );

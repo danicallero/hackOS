@@ -22,7 +22,7 @@ import {
   type PublicApplicationForm,
   type PublicChallenge,
 } from "@/components/public/public-types";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -64,7 +64,7 @@ export default function PublicChallengePage() {
   const applicationsFailed = applicationsError != null;
   const back = {
     href: authenticated ? "/event" : "/",
-    label: t(authenticated ? "eventInformation" : "home"),
+    label: t("home"),
   };
 
   if (challenge === null && !challengeError)
@@ -113,9 +113,9 @@ export default function PublicChallengePage() {
           href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
           primaryAction={
             !authenticated && (applicationsFailed || hasOpenApplications) ? (
-              <Button asChild>
-                <Link href={withReturnPath("/signup", "/my-applications")}>{t("applyNow")}</Link>
-              </Button>
+              <LinkButton href={withReturnPath("/signup", "/my-applications")}>
+                {t("applyNow")}
+              </LinkButton>
             ) : undefined
           }
         />
@@ -125,19 +125,18 @@ export default function PublicChallengePage() {
           <PropertyList title={t("challenge")}>
             {winners.length > 0 && (
               <Property label={t("winnersTabLabel")}>
-                <ol className="min-w-0 flex-1 space-y-1">
+                <ul className="min-w-0 flex-1 space-y-1">
                   {winners.map((winner) => (
-                    <li key={winner.rank} className="flex min-w-0 items-baseline gap-2">
-                      <span className="text-muted-foreground tabular-nums">{winner.rank}.</span>
+                    <li key={winner.repoId}>
                       <Link
                         href={`/gallery/${winner.repoId}`}
-                        className="min-w-0 wrap-anywhere hover:underline"
+                        className="wrap-anywhere hover:underline"
                       >
                         {winner.repoName}
                       </Link>
                     </li>
                   ))}
-                </ol>
+                </ul>
               </Property>
             )}
             {prizes.length > 0 && (
@@ -152,12 +151,14 @@ export default function PublicChallengePage() {
       {winnersError != null && winners.length === 0 && (
         <ContextualError
           message={apiErrorText(winnersError, t, t("couldNotLoadWinners"))}
+          error={winnersError}
           onRetry={refetchWinners}
         />
       )}
       {applicationsError != null && (
         <ContextualError
           message={apiErrorText(applicationsError, t, t("couldNotLoadApplicationForms"))}
+          error={applicationsError}
           onRetry={reloadApplications}
         />
       )}

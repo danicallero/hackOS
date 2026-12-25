@@ -11,15 +11,33 @@ export function snapshotFingerprint(snapshot: ScannerSnapshot): string {
   return JSON.stringify(content);
 }
 
-const last = new Map<number, { json: string; snapshot: ScannerSnapshot }>();
-
-export function unchangedSnapshot(ownerUserId: number, json: string): ScannerSnapshot | null {
-  const memo = last.get(ownerUserId);
-  return memo?.json === json ? memo.snapshot : null;
+export interface SnapshotMemo {
+  readonly json: string;
+  readonly snapshot: ScannerSnapshot;
+  saved: boolean;
 }
 
-export function rememberSnapshot(ownerUserId: number, json: string, snapshot: ScannerSnapshot) {
-  last.set(ownerUserId, { json, snapshot });
+const last = new Map<number, SnapshotMemo>();
+
+/** Only a snapshot known to be on the device: a save under way may still fail. */
+export function unchangedSnapshot(ownerUserId: number, json: string): ScannerSnapshot | null {
+  const memo = last.get(ownerUserId);
+  return memo?.saved && memo.json === json ? memo.snapshot : null;
+}
+
+export function expectSnapshot(
+  ownerUserId: number,
+  json: string,
+  snapshot: ScannerSnapshot,
+): SnapshotMemo {
+  const memo = { json, snapshot, saved: false };
+  last.set(ownerUserId, memo);
+  return memo;
+}
+
+/** False once a newer snapshot took its place or the roster was wiped. */
+export function isExpectedSnapshot(ownerUserId: number, memo: SnapshotMemo): boolean {
+  return last.get(ownerUserId) === memo;
 }
 
 /** The roster cache was wiped or replaced elsewhere: the next response must be written again. */

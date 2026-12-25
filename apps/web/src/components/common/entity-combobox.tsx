@@ -18,9 +18,12 @@ export function EntityCombobox<T>({
   placeholder,
   searchPlaceholder,
   emptyText,
+  noneLabel,
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+  "aria-required": ariaRequired,
 }: {
   options: T[];
   /** "" when unset. */
@@ -33,9 +36,13 @@ export function EntityCombobox<T>({
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  /** Names the empty answer of an optional field and lists it first, so a choice can be undone. */
+  noneLabel?: string;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -46,7 +53,8 @@ export function EntityCombobox<T>({
       open={open}
       onOpenChange={setOpen}
       label={selected ? getLabel(selected) : null}
-      placeholder={placeholder ?? t("typeToFilterEllipsis")}
+      current={value || noneLabel || null}
+      placeholder={placeholder ?? noneLabel ?? t("typeToFilterEllipsis")}
       searchPlaceholder={searchPlaceholder ?? t("typeToFilterEllipsis")}
       empty={emptyText ?? t("noMatchingResultsPeriod")}
       clientFilter
@@ -55,15 +63,28 @@ export function EntityCombobox<T>({
       id={id}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
+      aria-required={ariaRequired}
     >
       <CommandGroup>
+        {noneLabel && (
+          <ComboboxItem
+            value={noneLabel}
+            onSelect={() => {
+              onChange("");
+              setOpen(false);
+            }}
+          >
+            {noneLabel}
+          </ComboboxItem>
+        )}
         {options.map((option) => {
           const optionId = String(getId(option));
           return (
             <ComboboxItem
               key={optionId}
-              selected={optionId === value}
-              value={`${optionId} ${getLabel(option)}`}
+              value={optionId}
+              keywords={[getLabel(option)]}
               onSelect={() => {
                 onChange(optionId);
                 setOpen(false);

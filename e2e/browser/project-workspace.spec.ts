@@ -134,13 +134,10 @@ for (const editable of [true, false]) {
       return;
     }
     // #1484
-    const edge = async (locator: ReturnType<typeof page.locator>) =>
-      locator.evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        return Math.round(range.getBoundingClientRect().left);
-      });
-    expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
+    const remove = await page
+      .getByRole("button", { name: "Delete project", exact: true })
+      .boundingBox();
+    expect(Math.round(remove?.x ?? -2)).toBe(
       Math.round((await page.locator("#main-content header").first().boundingBox())?.x ?? -1),
     );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();
@@ -161,7 +158,9 @@ for (const editable of [true, false]) {
     await page.getByRole("link", { name: "Back to Manage projects", exact: true }).click();
     await page.getByRole("button", { name: "Create project", exact: true }).click();
     const panel = page.getByRole("dialog");
-    await panel.getByRole("textbox", { name: "Name", exact: true }).fill("Created for Alex");
+    await panel
+      .getByRole("textbox", { name: "Name (Required)", exact: true })
+      .fill("Created for Alex");
     await panel.getByRole("combobox", { name: "Team" }).click();
     await page.keyboard.press("Escape");
     await expect(
@@ -175,7 +174,7 @@ for (const editable of [true, false]) {
       .getByRole("textbox", { name: "What did you build?" })
       .fill("Created on behalf of the selected team.");
     await page.evaluate(() => document.fonts.ready);
-    await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+    await expect(panel.getByRole("textbox", { name: "Name (Required)", exact: true })).toHaveValue(
       "Created for Alex",
     );
     await page.screenshot({

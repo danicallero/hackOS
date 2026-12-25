@@ -1,6 +1,7 @@
 import client from "@prometheus-io/client";
 import pg from "pg";
 import { config } from "../config.js";
+import { captureError } from "../runtime/logging.js";
 import { dbGateMetrics, register } from "../runtime/metrics.js";
 import { RequestAdmission } from "../runtime/request-admission.js";
 import { editionSessionSettings, getRequestContext } from "../runtime/request-context.js";
@@ -13,6 +14,9 @@ export const pool = new pg.Pool({
   statement_timeout: config.DB_STATEMENT_TIMEOUT_MS,
   idle_in_transaction_session_timeout: config.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
 });
+
+// Without this listener, Postgres ending an idle connection exits the process (#1817).
+pool.on("error", (err) => captureError("database", err, { connection: "idle" }));
 
 export type Queryable = pg.Pool | pg.PoolClient;
 
@@ -47,6 +51,28 @@ const checkoutGate = new RequestAdmission({
 type ConnectCallback = (err: Error | undefined, client?: pg.PoolClient, done?: () => void) => void;
 const rawConnect = pool.connect.bind(pool) as () => Promise<pg.PoolClient>;
 
+const connectionLosses = new WeakMap<pg.PoolClient, Error>();
+
+/**
+ * pg-pool listens for `error` only on idle clients, so without this listener Postgres ending a
+ * checked-out connection exits the process (#1817). Returns the function that stops listening.
+ */
+function watchCheckedOutClient(client: pg.PoolClient): () => void {
+  const onError = (err: Error) => {
+    if (connectionLosses.has(client)) return;
+    connectionLosses.set(client, err);
+    captureError("database", err, { connection: "checked_out" });
+  };
+  client.on("error", onError);
+  return () => client.off("error", onError);
+}
+
+/** pg rejects every query after a loss with a generic message that hides why it was lost. */
+function connectionLossBehind(err: unknown, client: pg.PoolClient): unknown {
+  const isGeneric = err instanceof Error && err.message.endsWith("is not queryable");
+  return isGeneric ? (connectionLosses.get(client) ?? err) : err;
+}
+
 async function gatedConnect(): Promise<pg.PoolClient> {
   const context = getRequestContext();
   const lane = context?.dbCheckouts ? "P0" : (context?.lane ?? "P1");
@@ -58,6 +84,7 @@ async function gatedConnect(): Promise<pg.PoolClient> {
     lease.release();
     throw err;
   }
+  const stopWatching = watchCheckedOutClient(client);
   if (context) context.dbCheckouts = (context.dbCheckouts ?? 0) + 1;
   // pg-pool assigns a fresh `release` on every checkout, so wrapping this
   // checkout's function frees the gate slot exactly when the client returns.
@@ -69,7 +96,12 @@ async function gatedConnect(): Promise<pg.PoolClient> {
       lease.release();
       if (context?.dbCheckouts) context.dbCheckouts--;
     }
-    return release.apply(client, args);
+    // pg-pool adds its idle listener inside `release`, so ours goes only after it.
+    try {
+      release.apply(client, args);
+    } finally {
+      stopWatching();
+    }
   }) as typeof release;
   return client;
 }
@@ -173,6 +205,7 @@ export async function withTransaction<T>(
   const endWait = dbPoolWaitSeconds.startTimer();
   const client = await pool.connect();
   endWait();
+  let discardReason: Error | undefined;
   try {
     // `snapshotRead`: one repeatable-read, read-only snapshot for the whole
     // callback. The isolation level must be set by BEGIN: a later SET
@@ -193,9 +226,13 @@ export async function withTransaction<T>(
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackErr) {
+      discardReason = rollbackErr as Error;
+    }
+    throw connectionLossBehind(err, client);
   } finally {
-    client.release();
+    client.release(discardReason);
   }
 }

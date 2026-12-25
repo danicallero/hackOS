@@ -1,21 +1,14 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 import Link from "next/link";
 import { useState } from "react";
+import { MoreMenu } from "@/components/common/more-menu";
 import { UserRosterExportPanel } from "@/components/exports/user-roster-export-panel";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserListItem } from "@/lib/types";
@@ -30,40 +23,33 @@ export function UsersActions({ users }: { users: UserListItem[] }) {
   if (!canExport && !canInvite && !canReview) return null;
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton label={t("moreActions")} variant="outline">
-            <DotsThreeIcon aria-hidden="true" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {canInvite && (
+      <MoreMenu>
+        {canInvite && (
+          <DropdownMenuItem asChild>
+            <Link href="/users?view=invites">
+              <EnvelopeSimpleIcon aria-hidden="true" />
+              {t("invitationManagement")}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {canExport && (
+          <DropdownMenuItem onSelect={() => setExportOpen(true)}>
+            <DownloadSimpleIcon aria-hidden="true" />
+            {t("export")}
+          </DropdownMenuItem>
+        )}
+        {canReview && (
+          <>
+            {(canInvite || canExport) && <DropdownMenuSeparator />}
             <DropdownMenuItem asChild>
-              <Link href="/users?view=invites">
-                <EnvelopeSimpleIcon aria-hidden="true" />
-                {t("invitationManagement")}
+              <Link href="/users/review-accounts">
+                <ShieldCheckIcon aria-hidden="true" />
+                {t("reviewFixturesButton")}
               </Link>
             </DropdownMenuItem>
-          )}
-          {canExport && (
-            <DropdownMenuItem onSelect={() => setExportOpen(true)}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {t("export")}
-            </DropdownMenuItem>
-          )}
-          {canReview && (
-            <>
-              {(canInvite || canExport) && <DropdownMenuSeparator />}
-              <DropdownMenuItem asChild>
-                <Link href="/users/review-accounts">
-                  <ShieldCheckIcon aria-hidden="true" />
-                  {t("reviewFixturesButton")}
-                </Link>
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </>
+        )}
+      </MoreMenu>
       {canExport && (
         <UserRosterExportPanel users={users} open={exportOpen} onOpenChange={setExportOpen} />
       )}

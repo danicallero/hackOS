@@ -7,7 +7,7 @@ export function ProjectAsideBlock({
 }) {
   return (
     <section className="min-w-0 space-y-2">
-      <h2 className="type-meta font-medium text-muted-foreground">{title}</h2>
+      <h2 className="type-subheading">{title}</h2>
       {children}
     </section>
   );

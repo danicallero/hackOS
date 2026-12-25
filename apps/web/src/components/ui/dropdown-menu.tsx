@@ -14,7 +14,7 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 import { OptionBox, optionRow, optionRowFocus } from "@/components/ui/option-row"
-import { floatingLayer } from "@/components/ui/surface"
+import { floatingLayer, WINDOW_MARGIN } from "@/components/ui/surface"
 
 function DropdownMenu({
   modal,
@@ -74,6 +74,7 @@ const DropdownMenuTrigger = React.forwardRef<
 function DropdownMenuContent({
   className,
   sideOffset = 4,
+  collisionPadding = WINDOW_MARGIN,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const { container } = useOverlayPortalContext() ?? {}
@@ -83,6 +84,7 @@ function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
           "max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) min-w-32 overflow-x-hidden overflow-y-auto p-1",
@@ -212,7 +214,11 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn(
+        // Groups come and go with permissions and state; a line only ever stands between two.
+        "-mx-1 my-1 h-px bg-border first:hidden last:hidden [[data-slot=dropdown-menu-separator]+&]:hidden",
+        className
+      )}
       {...props}
     />
   )
@@ -243,7 +249,7 @@ function DropdownMenuSubTrigger({
       className={cn(
         optionRow,
         optionRowFocus,
-        "data-inset:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "data-inset:pl-8 data-[state=open]:bg-accent data-[state=open]:text-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}
@@ -259,6 +265,7 @@ function DropdownMenuSubTrigger({
 
 function DropdownMenuSubContent({
   className,
+  collisionPadding = WINDOW_MARGIN,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   const { container } = useOverlayPortalContext() ?? {}
@@ -267,6 +274,7 @@ function DropdownMenuSubContent({
     <DropdownMenuPortal container={container ?? undefined}>
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
+        collisionPadding={collisionPadding}
         className={cn(
           floatingLayer,
           "min-w-32 overflow-hidden p-1",

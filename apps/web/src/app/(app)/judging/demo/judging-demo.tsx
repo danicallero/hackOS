@@ -2,7 +2,6 @@
 
 // H29-H39, docs/judging-demo.md
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -10,10 +9,11 @@ import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
@@ -64,7 +64,8 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
       <PageState
         title={t("couldNotLoadProject")}
         description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
-        onRetry={canRetry(form.error) ? form.reload : undefined}
+        error={form.error}
+        onRetry={form.reload}
       />
     );
   if (!form.data)
@@ -80,10 +81,9 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={
-          <Button variant="outline" asChild>
-            {/* A full load: the page reads its form once. */}
-            <a href="/judging/demo">{t("judgingDemoOpen")}</a>
-          </Button>
+          <LinkButton variant="outline" href="/judging/demo" reload>
+            {t("judgingDemoTitle")}
+          </LinkButton>
         }
       />
     );
@@ -206,19 +206,20 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       >
         {t("judgingDemoReset")}
       </Button>
-      <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} variant="ghost" size="xs" asChild>
-        <Link
-          href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
-          onClick={(event) => {
-            // The builder is still open in the tab this one came from.
-            if (!fromBuilder || !window.opener) return;
-            event.preventDefault();
-            window.close();
-          }}
-        >
-          {t("judgingDemoExit")}
-        </Link>
-      </Button>
+      <LinkButton
+        {...judgingAnchor(JUDGING_ANCHORS.demoExit)}
+        variant="ghost"
+        size="xs"
+        href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
+        onClick={(event) => {
+          // The builder is still open in the tab this one came from.
+          if (!fromBuilder || !window.opener) return;
+          event.preventDefault();
+          window.close();
+        }}
+      >
+        {t("judgingDemoExit")}
+      </LinkButton>
     </div>
   );
 }

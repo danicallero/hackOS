@@ -72,7 +72,7 @@ export default function ProjectsLayout() {
           headerShadowVisible: false,
           // Same surface as the challenges sheet.
           contentStyle: { backgroundColor: colors.background },
-          headerTransparent: true,
+          headerTransparent: Platform.OS === "ios",
           ...sheetPresentation,
           title: t("githubChooseRepo"),
         }}

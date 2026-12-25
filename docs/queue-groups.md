@@ -29,9 +29,12 @@ read sends the plain text plus its translations and each surface shows its own
 language with `resolveRoom`; "you're up" notifications name the room in each
 recipient's language. The rules are in
 [translations.md § Places](./translations.md#places). The numeric room id is only the stable internal identifier; rooms do not
-carry a separate public slug. The enterprise column is a searchable dropdown:
-selecting an enterprise immediately saves the pool assignment, and selecting
-"No enterprise assigned" removes it without opening the room editor.
+carry a separate public slug. The room editor holds the
+name, the location and the company, and one save sends them together:
+`POST /api/queue/rooms` and `PATCH /api/queue/rooms/:roomId` take an optional
+`enterpriseId` (`null` for none, left out to keep it) and write the room and its
+company in one transaction, so neither is saved without the other. The editor
+warns when changing the company stops the room serving its queue.
 
 The room editor offers confirmed deletion. `DELETE /api/queue/rooms/:roomId`
 is queue-admin-only, audited in the deletion transaction, and accepts an
@@ -179,9 +182,33 @@ challenge (`queue/ordering.ts`): a shared queue is one ordering key space, so
 min/max across every challenge in the group. Callers still pass a
 `challengeId` — that is what a queue entry carries — and the group is resolved
 from it. For a 1:1 group the bounds select exactly the rows the per-challenge
-bounds did, so ordering is unchanged.
+bounds did, so ordering is unchanged. A team queued for several challenges of
+the group moves with all its waiting entries.
 
-Participant and pre-call ETA use the same live throughput boundary,
+That column is only the ordering key. The **position people see** is
+`queuePositionsSql` (`queue/positions.ts`), read by every endpoint, export and
+Live Activity: 1 is the next team to enter. Teams already `called` come first,
+in call order, then the waiting ones; a team `in_room` or `presenting` is inside
+and has no number. Calling the next team therefore changes no number, and each
+team that enters moves everyone up one. The count covers the whole group, so with
+several rooms a team alone at one door can be number 2. `move-to` takes this same
+number, and cannot place a team ahead of the called ones
+(`firstWaitingPosition`). A team sent back from the room goes last at the
+door. Pausing the room returns its door to the top of the queue, in the same order.
+
+The next call takes the waiting team with the lowest number and passes over only
+those that cannot be called now (H30: a member busy elsewhere, or an ineligible
+project). A no-show costs the team its place, because it is sent to the end, and
+`call_count` records it for a manual disqualification (H34); it does not affect the
+call order. A team that staff move up afterwards, or that a pause returns to the
+top, is therefore called at the number it shows.
+
+`queue_entries.priority` is **deprecated**. Nothing writes it, so it is always 0, and
+the call order ignores it. It remains only in the table, in the raw entry rows the API
+returns and in the queue CSV. Do not use it in new code; to call a team earlier, move it.
+
+The estimate is the time until the **call**, so it counts only the teams still to
+be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
 `queue_group_pace()`: the group's learned cycle divided by the number of
 serving rooms whose queue state is not paused. A paused room contributes no
 capacity; when no serving room is active, one slot takes the full cycle (see
@@ -220,7 +247,8 @@ rows itself: the projects table shows the per-project aggregate
 
 Two separate route pairs now cover what one used to:
 
-- **`POST`/`DELETE /api/queue/rooms/:roomId/enterprise`** — pools a room into
+- **`POST`/`DELETE /api/queue/rooms/:roomId/enterprise`** (or `enterpriseId`
+  when creating or editing the room, with the same rules) — pools a room into
   an enterprise (`room_enterprises`), or takes it out. Global-admin only
   (`queue:admin`); a sponsor rep manages their queue's challenges and judges
   but never which physical rooms belong to their company. Assigning also

@@ -62,6 +62,7 @@ export function ScheduleNowSection({
     return (
       <ContextualError
         message={apiErrorText(schedule.error, t, t("couldNotLoadSchedule"))}
+        error={schedule.error}
         onRetry={() => schedule.refetch()}
       />
     );
@@ -74,7 +75,7 @@ export function ScheduleNowSection({
       ? eventDateFormat(language, "weekdayDayMonthLong").format(new Date(next[0].startsAt))
       : null;
   return (
-    <div className="grid items-start gap-(--page-section-gap) lg:grid-cols-2">
+    <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
       {live.length > 0 && (
         <PageSection prominent title={t("scheduleNow")}>
           <ScheduleRows items={live} live />

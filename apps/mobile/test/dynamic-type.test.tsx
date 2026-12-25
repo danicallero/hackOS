@@ -6,8 +6,8 @@ jest.mock("@/components/scanner-action-button", () =>
 import { act, render, screen } from "@testing-library/react-native";
 import type { ComponentType } from "react";
 import { Dimensions, StyleSheet, type TextProps } from "react-native";
+import { ActionTile } from "@/components/action-tile";
 import { InfoRow } from "@/components/native-ui";
-import { QuickAction } from "@/components/profile-parts";
 import { ScannerActionButton } from "@/components/scanner-action-button";
 import { WheelPicker } from "@/components/wheel-picker";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -57,6 +57,35 @@ describe("Text font-scale remount (Dynamic Type)", () => {
   });
 });
 
+/**
+ * TextMeasureCache.h compares two paragraphs without `maxFontSizeMultiplier`: at AX5 the scanner's
+ * uncapped "0" got the height of the capped one and lost its lower half (#1929).
+ */
+describe("Text measured with and without a size cap (H25, #1929)", () => {
+  const scaleOf = async (props: TextProps) => {
+    const view = await render(<Text {...props}>0</Text>);
+    const { minimumFontScale } = screen.getByText("0").props;
+    await view.unmount();
+    return minimumFontScale;
+  };
+
+  it("differs in an attribute the native cache compares", async () => {
+    const uncapped = await scaleOf({});
+    const chrome = await scaleOf({ maxFontSizeMultiplier: CHROME_MAX_FONT_SIZE_MULTIPLIER });
+    const nearby = await scaleOf({ maxFontSizeMultiplier: 1.3 });
+
+    expect(uncapped).toBeUndefined();
+    expect(chrome).toBeGreaterThan(0);
+    // floatEquality treats differences under 0.005 as equal.
+    expect(Math.abs(chrome - nearby)).toBeGreaterThan(0.005);
+  });
+
+  it("keeps a scale the caller asked for, and ignores a cap React Native ignores", async () => {
+    expect(await scaleOf({ maxFontSizeMultiplier: 1.353, minimumFontScale: 0.7 })).toBe(0.7);
+    expect(await scaleOf({ maxFontSizeMultiplier: 0 })).toBeUndefined();
+  });
+});
+
 describe("accessibility text sizes", () => {
   it("starts above the largest standard size, where chrome stops growing", () => {
     // React Native's multipliers for iOS Large, xxxLarge and AX1 (Accessibility Medium).
@@ -88,15 +117,7 @@ describe("accessibility text sizes", () => {
 describe("primary action labels (#1166)", () => {
   it("reflows mounted labels at AX5 and restores their standard-size limit", async () => {
     await setWindow({ fontScale: 1 });
-    await render(
-      <QuickAction
-        icon="person"
-        title="Invite a teammate"
-        label="Invite a teammate"
-        busy={false}
-        onPress={() => {}}
-      />,
-    );
+    await render(<ActionTile icon="person" label="Invite a teammate" onPress={() => {}} />);
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBe(1);
     await setWindow({ fontScale: 3.571 });
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBeUndefined();
@@ -105,13 +126,15 @@ describe("primary action labels (#1166)", () => {
     expect(screen.getByText("Invite a teammate").props.numberOfLines).toBe(1);
   });
 
-  it("lets compact scanner actions grow instead of shrinking accessibility text", async () => {
-    await setWindow({ fontScale: 3.571 });
+  it("lets compact scanner actions wrap instead of shrinking their text at any size (#1907)", async () => {
     await render(<ScannerActionButton label="Search people" size="compact" onPress={() => {}} />);
-    const label = screen.getByText("Search people");
-    expect(label.props.numberOfLines).toBeUndefined();
-    expect(label.props.adjustsFontSizeToFit).toBe(false);
-    expect(label.props.maxFontSizeMultiplier).toBeUndefined();
+    for (const fontScale of [1, 1.353, 3.571]) {
+      await setWindow({ fontScale });
+      const label = screen.getByText("Search people");
+      expect(label.props.numberOfLines).toBeUndefined();
+      expect(label.props.adjustsFontSizeToFit).toBeUndefined();
+      expect(label.props.maxFontSizeMultiplier).toBeUndefined();
+    }
   });
 });
 

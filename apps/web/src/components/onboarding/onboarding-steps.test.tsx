@@ -92,7 +92,12 @@ const titleOf = (button: Element) => {
   return (title ? document.getElementById(title) : button)?.textContent;
 };
 const button = (label: string) =>
-  [...container.querySelectorAll("button")].find((item) => titleOf(item) === label);
+  [
+    ...container.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+      "button, input[type=radio]",
+    ),
+  ].find((item) => titleOf(item) === label);
+const chosen = (label: string) => (button(label) as HTMLInputElement).checked;
 const click = (label: string) =>
   act(async () => {
     const found = button(label);
@@ -128,18 +133,32 @@ afterEach(() => {
 describe("DietaryStep (#933, H7)", () => {
   it("never takes an untouched question for an answer", async () => {
     await act(async () => root.render(<DietaryStep {...props()} />));
-    expect(button("onboardingContinue")?.disabled).toBe(true);
+    expect(button("onboardingContinue")?.disabled).toBe(false);
     await click("onboardingContinue");
     expect(mocks.patch).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
+    const group = container.querySelector('[role="radiogroup"]');
+    expect(group?.getAttribute("aria-invalid")).toBe("true");
+    expect(group?.textContent).toContain("onboardingDietaryChoose");
+    await act(async () => new Promise(requestAnimationFrame));
+    expect(group?.contains(document.activeElement)).toBe(true);
 
     await click("onboardingDietaryNone");
-    expect(button("onboardingContinue")?.disabled).toBe(false);
+    expect(group?.getAttribute("aria-invalid")).toBeNull();
     await click("onboardingContinue");
     expect(mocks.patch).toHaveBeenCalledWith(
       "/api/me",
       expect.objectContaining({ foodIntolerances: [], foodIntoleranceNotes: null }),
     );
     expect(decide).toHaveBeenCalledWith("complete");
+  });
+
+  it("asks which restrictions there are before it moves on", async () => {
+    await act(async () => root.render(<DietaryStep {...props()} />));
+    await click("onboardingDietarySome");
+    await click("onboardingContinue");
+    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("dietaryRestrictionsMissing");
   });
 
   it("reads back what the invite form recorded, to confirm or change", async () => {
@@ -151,8 +170,8 @@ describe("DietaryStep (#933, H7)", () => {
     await act(async () => root.render(<DietaryStep {...props({ allowed: [] })} />));
     expect(container.textContent).toContain("Gluten");
     expect(container.textContent).toContain("No nuts");
-    await click("change");
-    expect(button("onboardingDietarySome")?.getAttribute("aria-checked")).toBe("true");
+    await click("onboardingDietaryChange");
+    expect(chosen("onboardingDietarySome")).toBe(true);
     await click("cancel");
     await click("onboardingContinue");
     expect(mocks.patch).not.toHaveBeenCalled();
@@ -162,7 +181,7 @@ describe("DietaryStep (#933, H7)", () => {
   it("offers no change once locked, and says who can fix it", async () => {
     Object.assign(mocks.me, { dietaryLocked: true });
     await act(async () => root.render(<DietaryStep {...props({ allowed: [] })} />));
-    expect(button("change")).toBeUndefined();
+    expect(button("onboardingDietaryChange")).toBeUndefined();
     expect(container.textContent).toContain("onboardingDietaryLocked");
     await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("complete");
@@ -184,9 +203,11 @@ describe("MentorStep (H61, H62)", () => {
   it("shows each option with its consequence, and only the ones the server allows", async () => {
     await act(async () => root.render(<Host {...props()} />));
     expect(container.textContent).toContain("onboardingNotTechnicalBody");
-    expect(button("onboardingContinue")?.disabled).toBe(true);
+    await click("onboardingContinue");
+    expect(container.textContent).toContain("onboardingMentorChoose");
+    expect(decide).not.toHaveBeenCalled();
     await click("onboardingNotTechnical");
-    expect(button("onboardingNotTechnical")?.getAttribute("aria-checked")).toBe("true");
+    expect(chosen("onboardingNotTechnical")).toBe(true);
     expect(decide).not.toHaveBeenCalled();
     await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("decline");
@@ -195,7 +216,7 @@ describe("MentorStep (H61, H62)", () => {
   it("turns a question with one allowed answer into that answer's action", async () => {
     await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
     expect(button("onboardingNotTechnical")).toBeUndefined();
-    expect(container.querySelector('[role="radio"]')).toBeNull();
+    expect(container.querySelector("input[type=radio]")).toBeNull();
     const yes = button("onboardingMentorYes");
     expect(yes?.disabled).toBe(false);
     await click("onboardingMentorYes");

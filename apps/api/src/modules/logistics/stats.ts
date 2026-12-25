@@ -1,7 +1,7 @@
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
+import { scannableActivitySql, scannableCategoriesParam } from "../../lib/scannable.js";
 import { occupancyEstimate } from "./presence.js";
-import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 export interface ActivityAggregate {
   activityId: number;
@@ -59,18 +59,50 @@ async function aggregateActivities(
   );
 }
 
+/** H25, H26: meal categories come from the shared registry. */
+function scannableWhere(category?: "meal" | "activity"): string {
+  if (category === "meal") return "a.category = ANY($1::text[])";
+  if (category === "activity")
+    return "a.requires_scan = true AND NOT (a.category = ANY($1::text[]))";
+  return scannableActivitySql();
+}
+
 /** H25, H26 */
 export async function scannableActivities(
   category?: "meal" | "activity",
 ): Promise<ActivityAggregate[]> {
-  // H25, H26: meal categories come from the shared registry.
-  const where =
-    category === "meal"
-      ? "a.category = ANY($1::text[])"
-      : category === "activity"
-        ? "a.requires_scan = true AND NOT (a.category = ANY($1::text[]))"
-        : scannableActivitySql();
-  return aggregateActivities(where, [scannableCategoriesParam()]);
+  return aggregateActivities(scannableWhere(category), [scannableCategoriesParam()]);
+}
+
+export interface ScannableSummary {
+  people: number;
+  /** People with at least one scan outside meals. */
+  activityPeople: number;
+  accredited: number;
+  accreditedPeople: number;
+}
+
+/** H25-H27: one person counts once, however many activities they went to. */
+export async function scannableSummary(category?: "meal" | "activity"): Promise<ScannableSummary> {
+  const { rows } = await pool.query<ScannableSummary>(
+    `WITH attended AS (
+       SELECT al.user_id, bool_or(NOT (a.category = ANY($1::text[]))) AS beyond_meals
+         FROM activity_logs al
+         JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
+        WHERE ${scannableWhere(category)}
+        GROUP BY al.user_id
+     )
+     SELECT count(at.user_id)::int AS people,
+            (count(*) FILTER (WHERE at.beyond_meals))::int AS "activityPeople",
+            (count(*) FILTER (WHERE u.badge_event_key = current_edition()))::int AS accredited,
+            (count(at.user_id) FILTER (WHERE u.badge_event_key = current_edition()))::int
+              AS "accreditedPeople"
+       FROM users u
+       LEFT JOIN attended at ON at.user_id = u.id
+      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`,
+    [scannableCategoriesParam()],
+  );
+  return rows[0] as ScannableSummary;
 }
 
 /** H8 */

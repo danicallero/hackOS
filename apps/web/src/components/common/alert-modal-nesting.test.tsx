@@ -29,7 +29,7 @@ function AlertWithPopover() {
         <PopoverTrigger asChild>
           <button type="button">Open details</button>
         </PopoverTrigger>
-        <PopoverContent>
+        <PopoverContent aria-label="Details">
           <button type="button">Popover action</button>
         </PopoverContent>
       </Popover>

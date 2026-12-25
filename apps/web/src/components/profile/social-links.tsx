@@ -7,6 +7,7 @@ import { InstagramLogoIcon } from "@phosphor-icons/react/dist/csr/InstagramLogo"
 import { LinkedinLogoIcon } from "@phosphor-icons/react/dist/csr/LinkedinLogo";
 import { LinkSimpleIcon } from "@phosphor-icons/react/dist/csr/LinkSimple";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { SOCIAL_LABEL, type SocialKind, type SocialLink, socialLinkText } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
               <Icon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
               <span className="sr-only">{t(SOCIAL_LABEL[link.kind])}: </span>
               <span className="min-w-0 truncate">{socialLinkText(link.url)}</span>
+              <NewTabNote />
             </a>
           </li>
         );
