@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { PROMOTIONAL_CATEGORY } from "@hackos/shared/notification-channels";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useLayoutEffect, useState } from "react";
@@ -303,6 +304,15 @@ export function NotificationSettingsScreen() {
               </Section>
             ) : null,
           )}
+
+          <Section title={t("promotionalMail")}>
+            <ToggleRow
+              label={t("promotionalMailLabel")}
+              detail={t("promotionalMailHint")}
+              value={preferences.enabledFor(PROMOTIONAL_CATEGORY, "email")}
+              onChange={(value) => void preferences.toggle(PROMOTIONAL_CATEGORY, "email", value)}
+            />
+          </Section>
 
           {liveActivityKinds.error ? (
             <RequestFeedback

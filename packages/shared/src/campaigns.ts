@@ -1,3 +1,7 @@
+import type {
+  CampaignAudience,
+  CampaignAudienceLeftOutReason,
+} from "@hackos/shared/campaign-audience";
 import type { CampaignFormatId, CampaignRenderOutput } from "@hackos/shared/campaign-render";
 import type { CampaignInputProblem } from "@hackos/shared/campaign-templates";
 import type { EmailContentFormat, EmailContentWarning } from "@hackos/shared/email-content";
@@ -259,7 +263,11 @@ export interface CampaignDeliveryProblem {
     /** The body cannot be read as its format; the preview says why. */
     | "body_invalid"
     /** The body shows an image that is not a file of this delivery. */
-    | "image_not_attached";
+    | "image_not_attached"
+    /** An email has to say who it is for. */
+    | "audience_missing"
+    /** Its audience names a form or role that is gone. */
+    | "audience_unavailable";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
@@ -301,11 +309,73 @@ export interface CampaignEmailPreview {
   images: { assetId: number; url: string }[];
 }
 
+export const CAMPAIGN_EMAIL_TEST_MAX_RECIPIENTS = 5;
+/** Of one language, together: mail services refuse heavier messages. */
+export const CAMPAIGN_EMAIL_TEST_IMAGES_MAX_MB = 10;
+
+export interface CampaignEmailTest {
+  /** The one that was checked. A later save is what goes out if it comes before the message. */
+  revision: number;
+  /** Queued, one per person and language. Not delivered yet. */
+  messages: number;
+}
+
+/** `finished` means nobody is waiting, not that everyone received it. */
+export const CAMPAIGN_SEND_STATUSES = ["sending", "stopped", "finished"] as const;
+
+export type CampaignSendStatus = (typeof CAMPAIGN_SEND_STATUSES)[number];
+
+/** Somebody asked for it, or what the email needs to go out was gone. */
+export const CAMPAIGN_SEND_STOP_REASONS = [
+  "requested",
+  "campaign_archived",
+  "edition_closed",
+  /** A file of the email shows something that is not public any more (H18, H60). */
+  "not_public",
+] as const;
+
+export type CampaignSendStopReason = (typeof CAMPAIGN_SEND_STOP_REASONS)[number];
+
+/** `stopped` is for whoever was still waiting when the send was stopped. */
+export type CampaignSendLeftOutReason = CampaignAudienceLeftOutReason | "stopped";
+
+/** H52, #1420: where a send is. The people it started with are the sum of the four counts. */
+export interface CampaignSend {
+  /** The approved one that goes out. */
+  revision: number;
+  status: CampaignSendStatus;
+  stopReason: CampaignSendStopReason | null;
+  /** Null once the account is removed (H54), or when nobody started it by hand. */
+  startedBy: CampaignAuthor | null;
+  startedAt: string;
+  stoppedAt: string | null;
+  waiting: number;
+  /** The mail service took the message. Nothing here says that it reached the inbox. */
+  accepted: number;
+  /** The mail service never answered, so it may have it. It is not sent again. */
+  unconfirmed: number;
+  failed: number;
+  /** The whole audience: people left out from the start and people left out on the way. */
+  leftOut: Partial<Record<CampaignSendLeftOutReason, number>>;
+}
+
+/** Who would receive the email if it was sent now. */
+export interface CampaignRecipientPage {
+  items: { name: string | null; surname: string | null; language: Language }[];
+  /** Exact: what starting the send has to confirm. */
+  total: number;
+  leftOut: Record<CampaignAudienceLeftOutReason, number>;
+}
+
 export interface CampaignDeliveryDetail extends CampaignDelivery {
   /** In the order they go out. */
   items: CampaignDeliveryItem[];
   /** Only in an email: its content by language. */
   email?: CampaignEmail;
+  /** Only in an email: who it is for, or null while nobody chose. */
+  audience?: CampaignAudience | null;
+  /** Null until its send starts. From then on the delivery does not change any more. */
+  send: Pick<CampaignSend, "status" | "startedAt"> | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
 }

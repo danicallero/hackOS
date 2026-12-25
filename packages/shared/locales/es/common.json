@@ -209,6 +209,12 @@
   "apiError_campaign_delivery_not_approved": "Esta entrega no está aprobada.",
   "apiError_campaign_delivery_not_ready": "Esta entrega todavía no puede salir. Revisa su contenido.",
   "apiError_campaign_delivery_not_email": "Esta entrega no es un correo.",
+  "apiError_campaign_email_test_recipient_refused": "Solo puedes enviar pruebas a personas con acceso a campañas y el correo verificado.",
+  "apiError_campaign_email_test_too_heavy": "Las imágenes de este correo pesan demasiado para una prueba. El máximo es {{maxMb}} MB por idioma.",
+  "apiError_campaign_audience_group_unavailable": "La audiencia usa un formulario o un rol que ya no está disponible. Elige otro.",
+  "apiError_campaign_delivery_sent": "Esta entrega ya se ha enviado, así que no se puede cambiar.",
+  "apiError_campaign_send_recipients_changed": "El número de destinatarios ha cambiado. Revísalo y confirma otra vez.",
+  "apiError_campaign_send_not_found": "Esta entrega todavía no se ha enviado.",
   "helpDeskOwnChallengesOnly": "Solo peticiones de los retos de {company}",
   "helpDeskOwnChallengesOnlyHint": "Incluye los que la empresa añada más adelante. No te avisaremos de otras dudas.",
   "apiError_translation_unavailable": "La traducción automática no está configurada en este servidor.",
@@ -225,6 +231,10 @@
   "translationReplaces": "Sustituye a",
   "translationOriginal": "{language}, original",
   "couldNotApproveTranslation": "No se ha podido aprobar la traducción.",
+  "apiError_unsubscribe_link_invalid": "Este enlace de baja no es válido. Puedes desactivar el correo promocional en tus ajustes de notificaciones.",
+  "promotionalMail": "Correo promocional",
+  "promotionalMailLabel": "Novedades y otras actividades de la organización",
+  "promotionalMailHint": "No cambia los correos sobre tu cuenta, tu solicitud o el evento.",
   "apiError_library_value_not_found": "Uno de estos valores ya no existe.",
   "apiError_library_merge_target_selected": "Elige un valor que conservar y al menos otro para fusionar con él."
 }

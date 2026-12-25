@@ -69,6 +69,15 @@ export async function sendNoticeEmail(
   });
 }
 
+/** For mail made outside the template catalog; `html` and `text` already have the footer. */
+export async function sendRenderedEmail(
+  message: Omit<MailMessage, "from">,
+  template: string | undefined,
+  mail: MailConfig = mailConfigFromEnv(),
+): Promise<void> {
+  await sendViaSmtp(mail, { ...message, from: senderFor(mail, template) });
+}
+
 /** H52: the language always comes from users.language, never payload.vars. */
 export async function prepareEmail(
   db: Queryable,

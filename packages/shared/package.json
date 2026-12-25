@@ -12,6 +12,7 @@
     "./translation": "./src/translation.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
+    "./campaign-audience": "./src/campaign-audience.ts",
     "./campaigns": "./src/campaigns.ts",
     "./campaign-render": "./src/campaign-render.ts",
     "./campaign-templates": "./src/campaign-templates.ts",

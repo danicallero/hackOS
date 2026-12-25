@@ -6,7 +6,10 @@ import {
   smtpTransportOptions,
 } from "../../src/modules/notifications/channels/email-adapters/smtp.js";
 import type { MailConfig } from "../../src/modules/notifications/channels/email-types.js";
-import { PermanentDispatchError } from "../../src/modules/notifications/errors.js";
+import {
+  PermanentDispatchError,
+  UnconfirmedDispatchError,
+} from "../../src/modules/notifications/errors.js";
 
 const baseMail: MailConfig = {
   provider: "smtp",
@@ -57,13 +60,21 @@ describe("SMTP transport security", () => {
   });
 });
 
-/** Answers every RCPT TO with `reply`. */
-async function sendThroughRelay(reply: string): Promise<unknown> {
+type LostAt = "EHLO" | "the end of the message";
+
+/** Answers every RCPT TO with `reply`, and closes the connection at `lostAt`. */
+async function sendThroughRelay(reply: string, lostAt?: LostAt): Promise<unknown> {
   const server = createServer((socket) => {
+    let isBody = false;
     socket.write("220 stub\r\n");
     socket.on("data", (data) => {
       for (const line of data.toString().split("\r\n").filter(Boolean)) {
-        if (line.startsWith("RCPT")) socket.write(`${reply}\r\n`);
+        if ((lostAt && line.startsWith(lostAt)) || line === ".") socket.destroy();
+        else if (isBody) continue;
+        else if (line === "DATA") {
+          isBody = true;
+          socket.write("354 go on\r\n");
+        } else if (line.startsWith("RCPT")) socket.write(`${reply}\r\n`);
         else if (line.startsWith("QUIT")) socket.end("221 bye\r\n");
         else socket.write("250 ok\r\n");
       }
@@ -102,5 +113,14 @@ describe("SMTP recipient rejection (H52)", () => {
     const err = await sendThroughRelay("450 try later");
     expect(err).toBeInstanceOf(Error);
     expect(err).not.toBeInstanceOf(PermanentDispatchError);
+    expect(err).not.toBeInstanceOf(UnconfirmedDispatchError);
+  });
+
+  it("knows whether the relay may have the message when the connection is lost (#1420)", async () => {
+    const lost = await sendThroughRelay("250 ok", "the end of the message");
+    expect(lost).toBeInstanceOf(UnconfirmedDispatchError);
+    const early = await sendThroughRelay("250 ok", "EHLO");
+    expect(early).toBeInstanceOf(Error);
+    expect(early).not.toBeInstanceOf(UnconfirmedDispatchError);
   });
 });

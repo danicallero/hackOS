@@ -38,7 +38,8 @@ queue no matter how many times scheduling runs (idempotent scheduling).
 
 | Queue (`jobId`) | File | Tick | What it drains |
 | --- | --- | --- | --- |
-| `notifications-outbox` | `notifications/dispatcher.ts` | **5 s** | `notification_outbox` rows that are `queued AND next_attempt_at <= now()` → renders + sends via the channel adapter |
+| `notifications-outbox` | `notifications/dispatcher.ts` | **5 s** | `notification_outbox` rows that are `queued AND next_attempt_at <= now()`, except promotional ones → renders + sends via the channel adapter |
+| `notifications-promotional` | `notifications/dispatcher.ts` | **5 s** | The `promotional` rows of the same table, which the queue above never reads, at `CAMPAIGN_EMAIL_PER_MINUTE` for all the workers together; see [campaign sends](./campaigns.md#sending-an-email) |
 | `push-receipts` | `notifications/channels/push-receipts.ts` | on demand, 15 min after a push send | Expo receipts of the accepted tickets → drops `DeviceNotRegistered` tokens; retried while the lookup fails or receipts are pending (three attempts) |
 | `announcements-publisher` | `notifications/announcements-publisher.ts` | **15 s** | announcements whose `publish_at` has passed → reveals their configured screen placement and, when selected, fans out inbox/email/push through each recipient's preferences exactly once |
 | `applications-expirer` | `applications/expirer.ts` | **60 s** | accepted responses whose confirmation window elapsed → `expired` (`expireDueConfirmations`, re-exported by `applications/service.ts` from `applications/expirations.ts`; skipped while the current edition is closed), then H15 confirmation reminders at half the window, 48 h and 24 h before the deadline (`sendDueConfirmationReminders` in `applications/confirmation-reminders.ts`, same edition guard; see [notifications](notifications.md#lifecycle-reminders-h1-h12-h52)), then scoped wallet tokens dead for over a day (`purgeExpiredWalletAccessTokens`, issue #369), then expired `idempotency_keys` rows in 1000-row batches (`purgeExpiredIdempotencyKeys`, issue #994; window in [idempotency-matrix](idempotency-matrix.md#retention)); both purges run regardless of edition status |
@@ -106,7 +107,8 @@ each job to exactly one of them, so both versions briefly share the queues.
 The old worker then receives SIGTERM: it stops taking jobs and waits for its
 active ones (`stopQueues()`), bounded by Compose's `stop_grace_period: 60s`.
 A processor that takes BullMQ's abort signal is told to stop at once: a campaign
-render, which can take minutes, goes back to its queue without spending a try.
+render, which can take minutes, goes back to its queue without spending a try, and
+the campaign email lane ends after the message it is sending.
 A job cut off past that is marked stalled when its lock expires and runs
 again, so processors keep their effects idempotent (transactions with
 `SELECT … FOR UPDATE`, outbox claims). Repeatable jobs keep their fixed
@@ -150,6 +152,9 @@ the dead-letter queue.
   `next_attempt_at` is five minutes ahead, so no other drain claims it. If the
   worker dies mid-send, the row is sent again when the lease ends. A failure
   reported after the lease ended is ignored.
+- Campaign email is the exception to sending again: its sender writes down that the
+  message is leaving before it contacts the relay, and an attempt that finds that
+  mark gives up ([at most once](./campaigns.md#each-message)).
 - Rows of an account being removed are not claimed; the removal deletes them (H54).
 - A Postgres connection lost mid-job fails that job and is discarded from the
   pool; the process stays up (`src/db/pool.ts`).

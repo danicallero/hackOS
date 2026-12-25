@@ -81,6 +81,8 @@ export const AUDIT_ACTIONS = {
   normalized: "auditEventMerged",
   primary_email_changed: "auditEventPrimaryEmailChanged",
   profile_update: "auditEventProfileUpdate",
+  "promotional_mail.allowed": "auditEventPromotionalMailAllowed",
+  "promotional_mail.stopped": "auditEventPromotionalMailStopped",
   propose: "auditEventPropose",
   "public_profile.moderated": "auditEventPublicProfileModerated",
   "public_profile.updated": "auditEventPublicProfileUpdated",

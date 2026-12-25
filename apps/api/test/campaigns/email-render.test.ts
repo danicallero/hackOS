@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { withTransaction } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { emailWorld, mail } from "./email-fixtures.js";
+import { emailWorld, MENTORS, mail } from "./email-fixtures.js";
 import { png } from "./files.js";
 import { reason } from "./fixtures.js";
 import { publishWinners, winnerWorld } from "./winner-fixtures.js";
@@ -223,7 +223,7 @@ describe("the images of an email (H18, H60, #1420)", () => {
     const made = await rendered(headers, id, winners);
     const { id: deliveryId } = await create(headers, id, [made], "email");
     const path = `/${id}/deliveries/${deliveryId}`;
-    await save(headers, path, { es: mail({ body: `![Ganador](asset:${made})` }) });
+    await save(headers, path, { es: mail({ body: `![Ganador](asset:${made})` }) }, 1, MENTORS);
     const { approverHeaders } = await createApprover();
     expect((await approve(approverHeaders, path, 2)).statusCode).toBe(200);
     const { images } = (await preview(headers, path)).json() as CampaignEmailPreview;
@@ -248,7 +248,7 @@ describe("the images of an email (H18, H60, #1420)", () => {
     const oldFile = await uploaded(old, oldId);
     const { id: deliveryId } = await create(old, oldId, [oldFile.id], "email");
     const path = `/${oldId}/deliveries/${deliveryId}`;
-    await save(old, path, { es: mail() });
+    await save(old, path, { es: mail() }, 1, MENTORS);
     expect((await approve(old, path, 2)).statusCode).toBe(200);
     const { images } = (await preview(old, path)).json() as CampaignEmailPreview;
     await closeOld();

@@ -496,6 +496,13 @@ Table campaign_deliveries {
   }
 }
 
+Table campaign_delivery_audiences {
+  audience jsonb [not null]
+  delivery_id integer [pk, not null]
+  event_key text [not null, default: `current_edition()`]
+  kind text [not null, default: `'email'::text`]
+}
+
 Table campaign_delivery_emails {
   body text [not null]
   delivery_id integer [not null]
@@ -578,6 +585,32 @@ Table campaign_renders {
   started_at "timestamp with time zone"
   status text [not null, default: `'queued'::text`]
   version_id integer [not null]
+}
+
+Table campaign_send_recipients {
+  event_key text [not null, default: `current_edition()`]
+  id bigint [pk, increment, not null]
+  reason text
+  send_id integer [not null]
+  status text [not null, default: `'waiting'::text`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+  user_id integer
+
+  indexes {
+  (send_id, user_id) [unique]
+  }
+}
+
+Table campaign_sends {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  delivery_id integer [unique, not null]
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  left_out jsonb [not null]
+  revision integer [not null]
+  stop_reason text
+  stopped_at "timestamp with time zone"
 }
 
 Table campaigns {
@@ -1301,6 +1334,9 @@ Table notification_outbox {
 Table notification_preferences {
   category text [not null]
   channel notification_channel [not null]
+  consented_at "timestamp with time zone" [note: 'H51: when the person last gave consent in their settings; kept after a withdrawal, and an undo restores it.']
+  decided_at "timestamp with time zone" [note: 'H51: last change of a promotional choice; absent for other categories.']
+  decided_via text [note: 'H51: where that change was made: account settings, the link in an email, or the mail app\'s one-click unsubscribe.']
   enabled boolean [not null, default: `true`]
   user_id integer [not null]
 
@@ -2188,6 +2224,9 @@ Ref: campaign_deliveries.approved_by > users.id
 Ref: campaign_deliveries.campaign_id > campaigns.id
 Ref: campaign_deliveries.created_by > users.id
 Ref: campaign_deliveries.event_key > editions.event_key
+Ref: campaign_delivery_audiences.delivery_id > campaign_deliveries.id
+Ref: campaign_delivery_audiences.event_key > editions.event_key
+Ref: campaign_delivery_audiences.kind > campaign_deliveries.kind
 Ref: campaign_delivery_emails.delivery_id > campaign_deliveries.id
 Ref: campaign_delivery_emails.event_key > editions.event_key
 Ref: campaign_delivery_emails.kind > campaign_deliveries.kind
@@ -2209,6 +2248,12 @@ Ref: campaign_renders.campaign_id > campaigns.id
 Ref: campaign_renders.created_by > users.id
 Ref: campaign_renders.event_key > editions.event_key
 Ref: campaign_renders.version_id > campaign_piece_versions.id
+Ref: campaign_send_recipients.event_key > editions.event_key
+Ref: campaign_send_recipients.send_id > campaign_sends.id
+Ref: campaign_send_recipients.user_id > users.id
+Ref: campaign_sends.created_by > users.id
+Ref: campaign_sends.delivery_id > campaign_deliveries.id
+Ref: campaign_sends.event_key > editions.event_key
 Ref: campaigns.created_by > users.id
 Ref: campaigns.event_key > editions.event_key
 Ref: certificate_approvals.approved_by > users.id

@@ -76,3 +76,14 @@ export async function whileCampaignIsLocked<T>(
     holder.release(true);
   }
 }
+
+/** What a person does in their settings (H51). */
+export const agree = (userIds: number[], enabled = true) =>
+  pool.query(
+    `INSERT INTO notification_preferences
+       (user_id, category, channel, enabled, decided_at, decided_via, consented_at)
+     SELECT id, 'promotional', 'email', $2, now(), 'settings', now()
+       FROM unnest($1::int[]) AS person(id)
+     ON CONFLICT (user_id, category, channel) DO UPDATE SET enabled = $2`,
+    [userIds, enabled],
+  );

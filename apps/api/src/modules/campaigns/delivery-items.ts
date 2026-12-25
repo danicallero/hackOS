@@ -1,5 +1,6 @@
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import type {
+  CampaignDeliveryDetail,
   CampaignDeliveryItem,
   CampaignDeliveryProblem,
   CampaignStatus,
@@ -10,6 +11,7 @@ import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
+import { audienceProblem } from "./audience.js";
 import { worksInEmail } from "./email-images.js";
 import { type EmailSource, emailProblems } from "./email-render.js";
 import { isStillPublic } from "./renders.js";
@@ -99,7 +101,9 @@ async function problemsOfItem(
   return reasons;
 }
 
-interface DeliveryContent extends EmailSource {
+interface DeliveryContent
+  extends EmailSource,
+    Pick<CampaignDeliveryDetail, "campaignId" | "audience"> {
   items: readonly CampaignDeliveryItem[];
 }
 
@@ -108,9 +112,11 @@ export async function deliveryProblems(
   db: Queryable,
   content: DeliveryContent,
 ): Promise<CampaignDeliveryProblem[]> {
-  const { items, email } = content;
+  const { items, email, campaignId, audience = null } = content;
   if (Object.keys(email ?? items).length === 0) return [{ assetId: null, reason: "empty" }];
   const problems = emailProblems(content);
+  const unready = email && (await audienceProblem(db, campaignId, audience));
+  if (unready) problems.push({ assetId: null, reason: unready });
   for (const item of items) {
     const reasons = await problemsOfItem(db, item);
     if (email && !worksInEmail(item.asset)) reasons.push("unsupported_in_email");

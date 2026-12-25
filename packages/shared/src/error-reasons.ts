@@ -154,6 +154,8 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 404: the unsubscribe link was not issued by hackOS (H51). */
+  UNSUBSCRIBE_LINK_INVALID: "unsubscribe_link_invalid",
   /** 409: the restored version has the same content as the record (H74). */
   VERSION_MATCHES_CURRENT: "version_matches_current",
   /** 403: a company cannot change the public content of a visible challenge (H44). */
@@ -215,12 +217,24 @@ export const ERROR_REASONS = {
   CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
   /** 409: `details.problems` says what stops it from going out (#1420). */
   CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: `details.refused` has the positions of the addresses a test cannot go to (H54, #1420). */
+  CAMPAIGN_EMAIL_TEST_RECIPIENT_REFUSED: "campaign_email_test_recipient_refused",
+  /** 409: the images of a test are over `details.maxMb` together (#1420). */
+  CAMPAIGN_EMAIL_TEST_TOO_HEAVY: "campaign_email_test_too_heavy",
   /** 400: the email source has no text, image or button left to send (H52). */
   EMAIL_CONTENT_EMPTY: "email_content_empty",
   /** 400: the email source, or the email it makes, is over a size limit (H52). */
   EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
   /** 400: the email source is nested too deeply or has too many elements (H52). */
   EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
+  /** 400: an audience names a form or role that cannot be used, listed in `details` (#1420). */
+  CAMPAIGN_AUDIENCE_GROUP_UNAVAILABLE: "campaign_audience_group_unavailable",
+  /** 409: its send already started, so it cannot change or be sent again (H52, #1420). */
+  CAMPAIGN_DELIVERY_SENT: "campaign_delivery_sent",
+  /** 409: the send would reach `details.recipients` people, not the confirmed ones (#1420). */
+  CAMPAIGN_SEND_RECIPIENTS_CHANGED: "campaign_send_recipients_changed",
+  /** 404: this delivery was never sent (#1420). */
+  CAMPAIGN_SEND_NOT_FOUND: "campaign_send_not_found",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
