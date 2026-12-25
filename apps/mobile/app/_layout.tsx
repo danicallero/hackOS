@@ -653,7 +653,10 @@ function RootLayoutNav({
           <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
           <Stack.Screen name="others/delete-account" options={washPageOptions} />
           <Stack.Screen name="others/person/[id]" options={profileOptions} />
-          <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
+          <Stack.Screen
+            name="others/person/presence/[id]"
+            options={transparentDetailHeaderOptions}
+          />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
@@ -671,12 +674,18 @@ function RootLayoutNav({
             />
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
             <Stack.Screen name="activities/person/[id]" options={profileOptions} />
-            <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />
+            <Stack.Screen
+              name="activities/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
             <Stack.Screen name="scan/person/[id]" options={profileOptions} />
-            <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
+            <Stack.Screen
+              name="scan/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
             <Stack.Screen
               name="scan/sync-queue"
               options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}

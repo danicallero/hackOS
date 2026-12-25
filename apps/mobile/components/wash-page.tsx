@@ -21,7 +21,7 @@ import { KeyboardRoomView } from "@/components/keyboard-room-view";
 import { ACTION_HEIGHT } from "@/components/native-ui";
 import { useBackMenuTitle } from "@/components/navigation";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
-import { SideBleed } from "@/components/side-bleed";
+import { SideBleed, useScrollBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { nativeBarHeight } from "@/lib/native-bar-height";
@@ -65,6 +65,7 @@ export function WashPage({
   // The page stays mounted under the one opened from it, which has a clock of its own color.
   const focused = useIsFocused();
   const readable = useParticipantLayout("form", true);
+  const bleed = useScrollBleed();
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
   const dockInset = Math.max(space.lg, useRouterTabBarBottomInset());
@@ -108,8 +109,9 @@ export function WashPage({
                 scrollEventThrottle={16}
                 refreshControl={refreshControl}
                 scrollEnabled={scrollEnabled}
+                style={bleed.scroll}
                 contentContainerStyle={{
-                  ...readable.content,
+                  ...bleed.column(readable.content),
                   gap: space.xxl,
                   paddingTop: band + space.sm,
                   paddingBottom:
