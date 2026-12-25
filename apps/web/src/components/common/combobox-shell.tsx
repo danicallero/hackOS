@@ -3,7 +3,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { createContext, useContext, useId } from "react";
+import { createContext, useContext, useId, useMemo } from "react";
 import { AlertAction } from "@/components/ui/alert";
 import {
   Command,
@@ -40,19 +40,23 @@ interface ComboboxTriggerProps {
   "aria-required"?: React.AriaAttributes["aria-required"];
 }
 
-const OverlayContext = createContext(false);
+const ShellContext = createContext<{ inOverlay: boolean; current: string | null }>({
+  inOverlay: false,
+  current: null,
+});
 
 export function ComboboxItem({
-  selected,
+  value,
   children,
   className,
   onPointerDown,
   ...props
-}: React.ComponentProps<typeof CommandItem> & { selected: boolean }) {
-  const inOverlay = useContext(OverlayContext);
+}: React.ComponentProps<typeof CommandItem> & { value: string }) {
+  const { inOverlay, current } = useContext(ShellContext);
   return (
     <CommandItem
       {...props}
+      value={value}
       className={cn("pr-8", className)}
       // Inside a modal, a pointer selection must not move focus out of the combobox: Safari reads
       // that as an outside interaction and dismisses the list before cmdk emits the selection.
@@ -62,7 +66,7 @@ export function ComboboxItem({
       }}
     >
       {children}
-      {selected && <CheckIcon aria-hidden="true" className="absolute right-2 size-4" />}
+      {value === current && <CheckIcon aria-hidden="true" className="absolute right-2 size-4" />}
     </CommandItem>
   );
 }
@@ -73,6 +77,8 @@ export interface ComboboxShellProps {
   /** Also fires when the trigger loses focus while closed. */
   onBlur?: () => void;
   label: React.ReactNode | null;
+  /** `value` of the chosen `ComboboxItem`: it gets the check and the list opens on it. */
+  current: string | null;
   placeholder: string;
   adornment?: React.ReactNode;
   query?: string;
@@ -111,6 +117,7 @@ export function ComboboxShell({
   onOpenChange,
   onBlur,
   label,
+  current,
   placeholder,
   adornment,
   query,
@@ -139,6 +146,14 @@ export function ComboboxShell({
   const { t } = useLocale();
   const { ref: anchorRef, portalProps } = useDialogPortal();
   const listboxId = useId();
+  const inOverlay = Boolean(portalProps.container);
+  const shell = useMemo(() => ({ inOverlay, current }), [inOverlay, current]);
+
+  // A search left from last time would hide the current option.
+  function changeOpen(next: boolean) {
+    if (next && !open && query) onQueryChange?.("");
+    onOpenChange(next);
+  }
 
   const triggerProps: ComboboxTriggerProps = {
     ref: anchorRef,
@@ -148,7 +163,7 @@ export function ComboboxShell({
     onKeyDown: (event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        onOpenChange(true);
+        changeOpen(true);
       }
     },
     onBlur: () => {
@@ -170,7 +185,7 @@ export function ComboboxShell({
     <PopoverPrimitive.Root
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);
+        changeOpen(next);
         if (!next) onBlur?.();
       }}
     >
@@ -208,8 +223,9 @@ export function ComboboxShell({
             attached && [attachedList, "[--attached-head:var(--radix-popover-trigger-height)]"],
           )}
         >
-          <OverlayContext.Provider value={Boolean(portalProps.container)}>
+          <ShellContext.Provider value={shell}>
             <Command
+              current={current}
               shouldFilter={clientFilter}
               className={cn(
                 "min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0",
@@ -246,7 +262,7 @@ export function ComboboxShell({
                 {children}
               </CommandList>
             </Command>
-          </OverlayContext.Provider>
+          </ShellContext.Provider>
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

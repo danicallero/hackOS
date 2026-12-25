@@ -6,10 +6,9 @@ import { Accordion as AccordionPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-function Accordion({
-  ...props
-}: React.ComponentProps<typeof AccordionPrimitive.Root>) {
-  return <AccordionPrimitive.Root data-slot="accordion" {...props} />
+/** H72: opening a block never closes another, which would move the button just pressed. */
+function Accordion(props: Omit<AccordionPrimitive.AccordionMultipleProps, "type">) {
+  return <AccordionPrimitive.Root data-slot="accordion" {...props} type="multiple" />
 }
 
 function AccordionItem({

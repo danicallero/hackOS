@@ -42,13 +42,19 @@ export function useRsvps(userId: number | null) {
       : [];
   });
   async function save() {
-    const next = await apiFetch<Response>("/api/me/rsvps", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ answers }),
-    });
-    resource.setData(next);
-    setDraft({});
+    try {
+      const next = await apiFetch<Response>("/api/me/rsvps", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
+      resource.setData(next);
+      setDraft({});
+    } catch (cause) {
+      // One activity that closed meanwhile rejects every answer: read which are still open.
+      void load();
+      throw cause;
+    }
   }
   return { ...resource, items, draft, setDraft, changed: answers.length > 0, save };
 }

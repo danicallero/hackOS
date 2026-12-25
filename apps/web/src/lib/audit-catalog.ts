@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = {
   deletion_completed: "auditEventDeletionCompleted",
   disqualify: "auditEventDisqualify",
   draft_deleted: "auditEventDraftDeleted",
+  duplicates_dismissed: "auditEventDuplicatesDismissed",
   edit_time_log: "auditEventEditTimeLog",
   edited: "auditEventEdited",
   enqueue: "auditEventEnqueue",

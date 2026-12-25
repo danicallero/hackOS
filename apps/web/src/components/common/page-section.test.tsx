@@ -39,6 +39,18 @@ it("keeps a row's actions outside its link", () => {
   act(() => root.unmount());
 });
 
+it("reserves the arrow's place in a row with a status that opens nothing (#1867)", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const rowEnd = (href: string | null) => {
+    act(() => root.render(<PageRow href={href} title="Record" status="Closed" />));
+    return host.querySelector(".group")?.lastElementChild;
+  };
+  expect(rowEnd("/record")?.classList.contains("size-4")).toBe(true);
+  expect(rowEnd(null)?.classList.contains("size-4")).toBe(true);
+  act(() => root.unmount());
+});
+
 it("shows the number of a section beside its title, and nothing for none", () => {
   const host = document.createElement("div");
   const root = createRoot(host);

@@ -291,7 +291,9 @@ export async function submitNativeProject(userId: number, id: number) {
     const project = await nativeEditable(db, userId, id, { allowSubmitted: true });
     const reopened = project.submitted_at && project.submission_status === "draft";
     if (!reopened && !(await projectPhase(db)).submitting)
-      throw new ForbiddenError("Project submissions are closed");
+      throw new ForbiddenError("Project submissions are closed", {
+        code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+      });
     const form = await nativeForm(db);
     validateResponses(form.template, project.responses);
     await validateLibraryAnswers(db, form.template, project.responses, userId);
@@ -322,7 +324,9 @@ export async function withdrawNativeSubmission(userId: number, id: number) {
     if (project.submission_status !== "submitted")
       throw new ConflictError("Project is not submitted");
     if (!(await projectPhase(db)).submitting)
-      throw new ForbiddenError("Project submissions are closed");
+      throw new ForbiddenError("Project submissions are closed", {
+        code: ERROR_REASONS.PROJECT_WINDOW_CLOSED,
+      });
     // Clearing submitted_at keeps the deadline binding (no approved reopening).
     await db.query(
       `UPDATE repos SET submission_status='draft',submitted_at=NULL,locked_at=NULL,lock_reason=NULL WHERE id=$1`,

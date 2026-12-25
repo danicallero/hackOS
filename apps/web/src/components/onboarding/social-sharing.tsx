@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { saveBlob } from "@/lib/download";
@@ -1092,6 +1093,7 @@ export function SocialSharing({
           >
             <LinkedinLogoIcon aria-hidden />
             {copy.linkedin}
+            <NewTabNote />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -1103,6 +1105,7 @@ export function SocialSharing({
           >
             <XLogoIcon aria-hidden />
             {copy.x}
+            <NewTabNote />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void copyCaption()}>

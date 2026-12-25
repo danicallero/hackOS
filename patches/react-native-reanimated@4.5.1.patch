@@ -1,0 +1,71 @@
+diff --git a/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.cpp b/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.cpp
+index 2db064c..a9b2dc6 100644
+--- a/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.cpp
++++ b/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.cpp
+@@ -46,7 +46,7 @@ jsi::Value AnimatedPropsRegistry::getUpdatesOlderThanTimestamp(
+     const double timestamp,
+     const double cleanupTimestamp) {
+   react_native_assert(UpdatesRegistryManager::isLockedByCurrentThread());
+-  removeUpdatesOlderThanTimestamp(cleanupTimestamp);
++  removeSyncedUpdatesOlderThanTimestamp(cleanupTimestamp);
+ 
+   std::vector<std::pair<Tag, std::reference_wrapper<const folly::dynamic>>> updates;
+ 
+@@ -54,6 +54,7 @@ jsi::Value AnimatedPropsRegistry::getUpdatesOlderThanTimestamp(
+     auto it = timestampMap_.find(viewTag);
+     if (it != timestampMap_.end() && it->second < timestamp) {
+       updates.emplace_back(viewTag, std::cref(pair.second));
++      syncedTimestampMap_[viewTag] = it->second;
+     }
+   }
+ 
+@@ -69,11 +70,17 @@ jsi::Value AnimatedPropsRegistry::getUpdatesOlderThanTimestamp(
+   return jsi::Value(rt, array);
+ }
+ 
+-void AnimatedPropsRegistry::removeUpdatesOlderThanTimestamp(const double timestamp) {
++// React polls every 500 ms. When JS is busy for longer than the time between "settled" and
++// "cleanup", an update reaches the cleanup age without ever being returned: dropping it then
++// makes the next React commit restore the style from before the animation.
++void AnimatedPropsRegistry::removeSyncedUpdatesOlderThanTimestamp(const double timestamp) {
+   for (auto it = timestampMap_.begin(); it != timestampMap_.end();) {
+     const auto viewTag = it->first;
+     const auto viewTimestamp = it->second;
+-    if (viewTimestamp < timestamp) {
++    const auto syncedIt = syncedTimestampMap_.find(viewTag);
++    const bool isSynced = syncedIt != syncedTimestampMap_.end() && syncedIt->second == viewTimestamp;
++    if (isSynced && viewTimestamp < timestamp) {
++      syncedTimestampMap_.erase(syncedIt);
+       it = timestampMap_.erase(it);
+       updatesRegistry_.erase(viewTag);
+     } else {
+@@ -85,6 +92,7 @@ void AnimatedPropsRegistry::removeUpdatesOlderThanTimestamp(const double timesta
+ void AnimatedPropsRegistry::removeTag(const Tag tag) {
+   updatesRegistry_.erase(tag);
+   timestampMap_.erase(tag);
++  syncedTimestampMap_.erase(tag);
+ }
+ 
+ } // namespace reanimated
+diff --git a/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.h b/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.h
+index 2197eec..6b2fdc7 100644
+--- a/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.h
++++ b/Common/cpp/reanimated/Fabric/updates/AnimatedPropsRegistry.h
+@@ -15,13 +15,15 @@ class AnimatedPropsRegistry : public UpdatesRegistry {
+  public:
+   void update(jsi::Runtime &rt, const jsi::Value &operations, double timestamp);
+ 
+-  /// Also removes updates older than `cleanupTimestamp` from the registry.
++  /// Also removes updates older than `cleanupTimestamp` that an earlier call already returned.
+   jsi::Value getUpdatesOlderThanTimestamp(jsi::Runtime &rt, double timestamp, double cleanupTimestamp);
+ 
+  private:
+   std::unordered_map<Tag, double> timestampMap_;
++  /// Timestamp of the update last returned to React for each view.
++  std::unordered_map<Tag, double> syncedTimestampMap_;
+ 
+-  void removeUpdatesOlderThanTimestamp(double timestamp);
++  void removeSyncedUpdatesOlderThanTimestamp(double timestamp);
+   void removeTag(Tag tag) override;
+ };
+ 

@@ -125,7 +125,7 @@ export default function QueueOperationsPage() {
         t("queuesGenerated", { inserted: result.inserted, challenges: result.challenges.length }),
         { compactTitle: t("generateQueues") },
       );
-      roomViews.refetch();
+      void roomViews.refetch();
     } catch (err) {
       showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
     } finally {
@@ -176,7 +176,7 @@ export default function QueueOperationsPage() {
       canAdmin={canAdmin}
       onClose={() => setSearchOpen(false)}
       onChanged={() => {
-        roomViews.refetch();
+        void roomViews.refetch();
       }}
     />
   );
@@ -249,7 +249,7 @@ export default function QueueOperationsPage() {
               </>
             }
             onChanged={() => {
-              roomViews.refetch();
+              void roomViews.refetch();
             }}
           />
         ))}

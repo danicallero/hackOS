@@ -39,10 +39,8 @@ export function PageInstructions({
   if (!content) return deadline ? <p className="type-label py-1">{deadline}</p> : null;
   return (
     <Accordion
-      type="single"
-      collapsible
-      value={open ? "instructions" : ""}
-      onValueChange={(value) => setOpen(value !== "")}
+      value={open ? ["instructions"] : []}
+      onValueChange={(value) => setOpen(value.length > 0)}
     >
       <AccordionItem value="instructions" className="border-b-0 last:border-b-0">
         <AccordionTrigger className="flex-none justify-start gap-2 py-1">

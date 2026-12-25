@@ -130,8 +130,13 @@ async function roomMayCall(
 }
 
 /**
- * H34 ladder: priority, then fewer failed calls (never eliminated), then position. SKIP
- * LOCKED skips a candidate mid-transition elsewhere.
+ * H29, H38: in the order of the shown position (positions.ts), so a team is never passed by a
+ * higher number unless it cannot be called (H30). A no-show already lost its place when it was
+ * sent to the end (H34).
+ *
+ * plan/07 §2: waits for the queue's waiting rows, in id order like `lockEntry`, instead of skipping
+ * locked ones: a transition elsewhere holds all of them, and skipping would report an empty queue.
+ * The candidates are read afterwards so they include what that transition committed.
  *
  * H46 "call once": a repo already called, in a room or judged for another challenge of the
  * group is not a candidate.
@@ -141,6 +146,13 @@ async function selectCallCandidates(
   challengeIds: number[],
   fixtureMarker: boolean,
 ): Promise<QueueEntryRow[]> {
+  await client.query(
+    `SELECT id FROM queue_entries
+      WHERE challenge_id = ANY($1) AND status = 'waiting'
+      ORDER BY id
+      FOR UPDATE`,
+    [challengeIds],
+  );
   const { rows } = await client.query(
     `SELECT qe.* FROM queue_entries qe
       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
@@ -158,22 +170,20 @@ async function selectCallCandidates(
              AND sib.id <> qe.id
              AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
         )
-      ORDER BY qe.priority DESC, qe.call_count ASC, qe.position ASC NULLS LAST, qe.id ASC
-      LIMIT 50
-      FOR UPDATE SKIP LOCKED`,
+      ORDER BY qe.position ASC NULLS LAST, qe.id ASC
+      LIMIT 50`,
     [challengeIds, fixtureMarker],
   );
   return rows as QueueEntryRow[];
 }
 
-/** null passes over the candidate, which keeps its position. */
-async function callCandidate(
+/** H30, H38: null when the team cannot be called or stopped waiting. */
+async function claimCandidate(
   client: PoolClient,
   candidate: QueueEntryRow,
   roomId: number,
   fixtureMarker: boolean,
 ): Promise<QueueEntryRow | null> {
-  // H30, H38
   if (await isRepoIneligibleForJudging(client, candidate.repo_id)) return null;
   if (
     await findBusyMemberEntry(client, candidate.repo_id, {
@@ -181,27 +191,39 @@ async function callCandidate(
       fixtureMarker,
     })
   )
-    return null; // H30
-
-  // H30, GH-525: one_active_entry_per_repo is the structural guarantee behind the guard. A
-  // failed statement aborts the whole transaction in Postgres, so the savepoint lets the
-  // next candidate be tried.
-  await client.query(`SAVEPOINT call_next_candidate`);
+    return null;
   try {
-    const res = await client.query(
+    const res = await client.query<QueueEntryRow>(
       `UPDATE queue_entries
          SET status = 'called', assigned_room_id = $1, called_at = now(), precalled_at = NULL
-       WHERE id = $2
+       WHERE id = $2 AND status = 'waiting'
        RETURNING *`,
       [roomId, candidate.id],
     );
-    await client.query(`RELEASE SAVEPOINT call_next_candidate`);
-    return res.rows[0];
+    return res.rows[0] ?? null;
   } catch (err) {
-    if (!isUniqueViolation(err)) throw err;
-    await client.query(`ROLLBACK TO SAVEPOINT call_next_candidate`);
-    return null;
+    // H30, GH-525: one_active_entry_per_repo is the structural guarantee behind the guard.
+    if (isUniqueViolation(err)) return null;
+    throw err;
   }
+}
+
+/**
+ * null passes over the candidate, which keeps its position. Rolling back to the savepoint also
+ * releases its H30 advisory locks: two queues that share teams in a different order would
+ * deadlock if each kept the locks of the teams it passed over.
+ */
+async function callCandidate(
+  client: PoolClient,
+  candidate: QueueEntryRow,
+  roomId: number,
+  fixtureMarker: boolean,
+): Promise<QueueEntryRow | null> {
+  await client.query(`SAVEPOINT call_next_candidate`);
+  const called = await claimCandidate(client, candidate, roomId, fixtureMarker);
+  if (!called) await client.query(`ROLLBACK TO SAVEPOINT call_next_candidate`);
+  await client.query(`RELEASE SAVEPOINT call_next_candidate`);
+  return called;
 }
 
 /**

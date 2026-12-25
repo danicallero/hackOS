@@ -180,7 +180,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       setReordering(true);
       try {
         await api.post("/api/enterprises/reorder", { ids, priority });
-        load();
+        void load();
       } catch (err) {
         toast.error(apiErrorText(err, t, t("couldNotReorder")), t("toastCompanyOrder"));
       } finally {
@@ -224,7 +224,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             undo: reversible ? () => void restore() : undefined,
           },
         );
-        load();
+        void load();
         return true;
       } catch (err) {
         toast.error(
@@ -388,7 +388,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               onSelectionChange={setSelectedIds}
               empty={{
                 title: t("noEnterprisesYetTitle"),
-                art: "shop",
+                art: "stand",
                 description: t("createFirstSponsorEnterprise"),
               }}
             />
@@ -401,7 +401,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         onOpenChange={setCreateOpen}
         onCreated={async (created) => {
           setCreateOpen(false);
-          load();
+          void load();
           router.push(`/enterprises/${created.id}`);
         }}
       />

@@ -302,7 +302,7 @@ export function ScheduleTimeline({
       <div className="space-y-3">
         {renderToolbar?.(null)}
         <EmptyState
-          art={emptyTitle ? "search" : "calendar"}
+          art={emptyTitle ? "search" : "schedule"}
           title={emptyTitle ?? t("schedulePending")}
         />
       </div>
@@ -403,7 +403,7 @@ export function ScheduleTimeline({
                     ))
                 ) : (
                   <EmptyState
-                    art={emptyTitle ? "search" : "calendar"}
+                    art={emptyTitle ? "search" : "schedule"}
                     title={emptyTitle ?? t("schedulePending")}
                     className="py-10"
                   />

@@ -533,7 +533,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     try {
       await api.put(`/api/challenges/${challengeId}/winners/${rank}`, { repoId });
       toast.success(t("winnerSaved"), { compactTitle: t("toastAddWinner") });
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveWinner")), t("toastAddWinner"));
     } finally {
@@ -547,7 +547,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     try {
       await api.delete(`/api/challenges/${challengeId}/winners/${rank}`);
       toast.success(t("winnerRemoved"), { compactTitle: t("toastRemoveWinner") });
-      load();
+      void load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveWinner")), t("toastRemoveWinner"));
     } finally {
