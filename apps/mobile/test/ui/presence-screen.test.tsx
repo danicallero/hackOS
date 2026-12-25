@@ -5,12 +5,19 @@ import { pullToRefresh } from "./pull";
 import { renderMobile } from "./render";
 
 const mockReload = jest.fn();
-const mockNavigation = { setOptions: jest.fn() };
+const mockNavigation = { getState: () => undefined, setOptions: jest.fn() };
 const mockFindPerson = jest.fn();
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ id: "21" }),
   useNavigation: () => mockNavigation,
+  useRouter: () => ({}),
+  useRoute: () => ({ key: "presence" }),
+  useScrollToTop: jest.fn(),
 }));
+jest.mock(
+  "@/components/header-actions",
+  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
+);
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/scanner-db", () => ({ findPersonById: async () => mockFindPerson() }));
@@ -35,6 +42,8 @@ it.each([
   mockNavigation.setOptions.mockClear();
   mockFindPerson.mockReturnValue(person);
   await renderMobile(<PresenceScreen />);
-  expect(mockNavigation.setOptions).toHaveBeenCalledWith({ title: "personPresenceTitle" });
+  expect(mockNavigation.setOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "personPresenceTitle" }),
+  );
   if (person) expect(await screen.findByRole("header", { name: "Carmen Freire" })).toBeVisible();
 });

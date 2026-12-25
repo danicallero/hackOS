@@ -23,9 +23,6 @@ function schemeHex(light: string, dark: string) {
 /** H55: navigation requires string colors; these match the semantic page canvas. */
 export const navigationCanvas = { light: "#f2f2f7", dark: "#000000" } as const;
 
-/** A native bar item's title: resolved per scheme because UIKit flips a dynamic label with what scrolls behind it. */
-export const fixedTitle = { light: "#000000", dark: "#ffffff" } as const;
-
 interface ColorSpec {
   ios: () => ColorValue;
   android: () => ColorValue;

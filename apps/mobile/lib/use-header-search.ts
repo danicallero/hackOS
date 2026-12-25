@@ -17,11 +17,12 @@ function textHandlers(setText?: (text: string) => void): Partial<SearchBar> {
 /**
  * The search of a page's native header, as Schedule's: a round button that opens the field, and the
  * control owns its expansion and focus (R025). A layout that draws the bar before its screen loads
- * has no `setText`.
+ * has no `setText`. `setOpen` tells a page that draws over the bar when the field covers it.
  */
 export function headerSearchOptions(
   placeholder: string,
   setText?: (text: string) => void,
+  setOpen?: (open: boolean) => void,
 ): SearchBar {
   return {
     placeholder,
@@ -30,6 +31,7 @@ export function headerSearchOptions(
     allowToolbarIntegration: false,
     placement: "integratedButton",
     ...textHandlers(setText),
+    ...(setOpen && { onBlur: () => setOpen(false), onFocus: () => setOpen(true) }),
   };
 }
 

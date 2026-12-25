@@ -1,15 +1,7 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AppState,
-  ScrollView,
-  Text,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AppState, type ScrollView, Text, View } from "react-native";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { usePullRefresh } from "@/components/app-refresh-control";
 import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
 import {
@@ -24,7 +16,6 @@ import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { ListScreenHeader } from "@/components/list-screen-header";
 import { EmptyState, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NoResultsState } from "@/components/no-results-state";
@@ -33,6 +24,7 @@ import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SegmentedControl } from "@/components/segmented-control";
+import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import {
@@ -53,26 +45,13 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scannerFetch } from "@/lib/scanner-request";
 import { showFailure } from "@/lib/show-failure";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, type } from "@/theme";
-import { fixedTitle } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { useParticipantLayout } from "@/theme/layout-participant";
-
-/**
- * iOS folds bar items it has no room for into a "…" menu, the wallet included. The four actions
- * take about 270pt, so the longest title ("Contacts") only fits at title size from a 402pt phone
- * up, and only grows with the text setting from a 440pt one.
- */
-const FULL_TITLE_MIN_WIDTH = 400;
-const GROWING_TITLE_MIN_WIDTH = 440;
 
 type ScanInput = "nfc" | "qr" | "manual";
 type DiarySection = "people" | "companies";
@@ -91,22 +70,12 @@ const JSON_HEADERS = () => ({
  * profile hidden later disappears here.
  */
 export function DiaryScreen() {
-  const colorScheme = useColorScheme();
   const { t } = useLocale();
-  const readable = useParticipantLayout("list");
   const router = useRouter();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const wallet = useAccountWallet(t("tabWallet"));
   const scrollRef = useRef<ScrollView>(null);
-  // iOS rests at a negative offset under `contentInsetAdjustmentBehavior=
-  // "automatic"`, so `y: 0` would leave the first rows under the status bar.
-  // Only scroll when the list has moved from its true top.
-  const trueTop = useTrueTopScroll(scrollRef);
-  const scrollToTop = () => {
-    if (trueTop.state.current.offset <= trueTop.state.current.top + 1) return;
-    trueTop.scrollToTop();
-  };
+  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0 });
 
   // Deep links may open a segment directly: `/diary?view=companies`.
   const { view } = useLocalSearchParams<{ view?: string }>();
@@ -232,7 +201,10 @@ export function DiaryScreen() {
     setEntries((current) => upsertDiaryEntry(current ?? [], entry));
   }, []);
 
-  const refreshControl = usePullRefresh(() => Promise.all([load(), loadCollection()]));
+  const refresh = useCallback(
+    () => Promise.all([load(), loadCollection()]),
+    [load, loadCollection],
+  );
 
   // #935 company-tag links (`app/s/[code].tsx`) open the diary with
   // `?collect=<code>`: collect it once, with the same celebration as a scan.
@@ -420,7 +392,6 @@ export function DiaryScreen() {
 
   const inputOpen = input !== null;
   const focused = useIsFocused();
-  const { width: windowWidth } = useWindowDimensions();
   const engaged =
     inputOpen ||
     scanning ||
@@ -532,26 +503,8 @@ export function DiaryScreen() {
     />
   );
 
-  const list = (
-    <ScrollView
-      ref={scrollRef}
-      {...trueTop.scrollProps}
-      testID="diary-scroll"
-      accessibilityElementsHidden={inputOpen}
-      importantForAccessibility={inputOpen ? "no-hide-descendants" : "auto"}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{
-        gap: 16,
-        paddingVertical: 16,
-        ...readable.content,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-        paddingTop: 8,
-      }}
-      refreshControl={refreshControl}
-    >
+  const rows = (
+    <>
       {pendingCount > 0 ? (
         <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
           {t("diaryPendingScans", { count: String(pendingCount) })}
@@ -623,7 +576,7 @@ export function DiaryScreen() {
           )}
         </>
       )}
-    </ScrollView>
+    </>
   );
   const celebrationSelf = {
     userId: me?.id,
@@ -684,28 +637,16 @@ export function DiaryScreen() {
   );
 
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <ListScreenHeader
+    <>
+      <TitledPage
         title={t("tabDiary")}
-        titleElement={
-          <Text
-            accessibilityRole="header"
-            maxFontSizeMultiplier={
-              windowWidth < GROWING_TITLE_MIN_WIDTH ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
-            }
-            dynamicTypeRamp="title2"
-            style={{
-              // A fixed color, not the dynamic label: iOS 26 flips a bar
-              // item's light/dark appearance with what scrolls behind it,
-              // which turned the title white over the blue scan pill.
-              color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
-              fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
-              fontWeight: "700",
-            }}
-          >
-            {t("tabDiary")}
-          </Text>
-        }
+        testID="diary-scroll"
+        scrollRef={scrollRef}
+        scrollProps={{
+          accessibilityElementsHidden: inputOpen,
+          importantForAccessibility: inputOpen ? "no-hide-descendants" : "auto",
+        }}
+        onRefresh={refresh}
         actions={[
           {
             icon: "questionmark.circle",
@@ -734,10 +675,11 @@ export function DiaryScreen() {
           query,
           onChange: setQuery,
         }}
-      />
-      {list}
+      >
+        {rows}
+      </TitledPage>
       {overlays}
-    </View>
+    </>
   );
 }
 

@@ -22,21 +22,13 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-  type SharedValue,
-  useAnimatedStyle,
-  useReducedMotion,
-} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { EmptyArt } from "@/components/empty-art";
 import { type Ink, switchOffTrack, useInk } from "@/components/form-ink";
 import { GlassIconButton } from "@/components/glass-icon-button";
-import { GlassView, type GlassViewProps } from "@/components/glass-view";
+import { GlassView } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SearchField } from "@/components/search-field";
@@ -57,7 +49,6 @@ import {
   space,
   type,
 } from "@/theme";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { zIndex } from "@/theme/tokens";
 
 /** The name over a group. `trailing` is the control that acts on that group. */
@@ -723,175 +714,36 @@ export function ActionButton({
 /** Between Back, or what stands in its place, and the title of a bar we draw or of Android's own. */
 export const BACK_TITLE_GAP = space.md;
 
-/**
- * Fallback for iOS 18, where a transparent native header still owns its area even when its
- * toolbar items don't render reliably.
- */
-export function LegacyScreenHeader({
-  topInset,
-  title,
-  searchOpen,
-  searchQuery,
-  onSearchQueryChange,
-  onOpenSearch,
-  onCloseSearch,
-  searchLabel,
-  searchPlaceholder,
+/** The search field of a bar we draw, in the place of its buttons. */
+export function HeaderSearchRow({
   cancelLabel,
-  leading,
-  actions,
-  searchEnabled = true,
-  showSearchButton = true,
-  inlineTitle = false,
-  titleFade,
+  onChange,
+  onClose,
+  placeholder,
+  value,
 }: {
-  topInset: number;
-  title: string;
-  searchOpen: boolean;
-  searchQuery: string;
-  onSearchQueryChange: (text: string) => void;
-  onOpenSearch: () => void;
-  onCloseSearch: () => void;
-  searchLabel: string;
-  searchPlaceholder: string;
   cancelLabel: string;
-  leading?: ReactNode;
-  actions: ReactNode;
-  searchEnabled?: boolean;
-  showSearchButton?: boolean;
-  inlineTitle?: boolean;
-  /** 0..1, driven by the list's scroll. */
-  titleFade?: SharedValue<number>;
+  onChange: (text: string) => void;
+  onClose: () => void;
+  placeholder: string;
+  value: string;
 }) {
-  const reducedMotion = useReducedMotion();
-  const headerTransition = reducedMotion ? undefined : LinearTransition.duration(180);
-  const titleFadeStyle = useAnimatedStyle(() => ({ opacity: titleFade ? titleFade.get() : 1 }));
-  const hairlineStyle = useAnimatedStyle(() => ({ opacity: titleFade ? titleFade.get() : 0 }));
-
   return (
-    <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: topInset, zIndex: zIndex.control }}>
-      <Animated.View
-        key={searchOpen && searchEnabled ? "search" : "actions"}
-        entering={reducedMotion ? undefined : FadeIn.duration(180)}
-        exiting={reducedMotion ? undefined : FadeOut.duration(120)}
-        layout={headerTransition}
-      >
-        {searchOpen && searchEnabled ? (
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 8,
-              paddingBottom: 4,
-              paddingTop: 8,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <SearchField
-                autoFocus
-                onChange={onSearchQueryChange}
-                placeholder={searchPlaceholder}
-                value={searchQuery}
-              />
-            </View>
-            <PressableFeedback
-              accessibilityLabel={cancelLabel}
-              accessibilityRole="button"
-              onPress={onCloseSearch}
-            >
-              <Text
-                style={{
-                  color: colors.interactiveText,
-                  fontSize: type.callout.fontSize,
-                  fontWeight: "600",
-                }}
-              >
-                {cancelLabel}
-              </Text>
-            </PressableFeedback>
-          </View>
-        ) : (
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              // Actions that do not fit beside a page title at large text go below it.
-              flexWrap: inlineTitle ? "nowrap" : "wrap",
-              justifyContent: "space-between",
-              paddingBottom: 4,
-              paddingTop: 8,
-            }}
-          >
-            <View
-              style={{
-                alignItems: "center",
-                flexBasis: inlineTitle ? 0 : "auto",
-                flexGrow: 1,
-                flexShrink: 1,
-                flexDirection: "row",
-                gap: BACK_TITLE_GAP,
-              }}
-            >
-              {leading}
-              {inlineTitle ? null : (
-                <Text
-                  dynamicTypeRamp="title1"
-                  style={{ color: colors.label, fontSize: type.title.fontSize, fontWeight: "700" }}
-                >
-                  {title}
-                </Text>
-              )}
-            </View>
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              {actions}
-              {searchEnabled && showSearchButton ? (
-                <GlassIconButton
-                  icon="magnifyingglass"
-                  accessibilityLabel={searchLabel}
-                  onPress={onOpenSearch}
-                />
-              ) : null}
-            </View>
-            {inlineTitle ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    alignItems: "center",
-                    bottom: 0,
-                    justifyContent: "center",
-                    left: 0,
-                    position: "absolute",
-                    right: 0,
-                    top: 0,
-                  },
-                  titleFadeStyle,
-                ]}
-              >
-                <Text
-                  accessibilityRole="header"
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                  adjustsFontSizeToFit
-                  minimumFontScale={CHROME_MIN_FONT_SCALE}
-                  style={{ ...type.headline, color: colors.label, maxWidth: "50%" }}
-                >
-                  {title}
-                </Text>
-              </Animated.View>
-            ) : null}
-          </View>
-        )}
-      </Animated.View>
-      {titleFade ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            { backgroundColor: colors.separator, height: StyleSheet.hairlineWidth },
-            hairlineStyle,
-          ]}
-        />
-      ) : null}
+    <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        <SearchField autoFocus onChange={onChange} placeholder={placeholder} value={value} />
+      </View>
+      <PressableFeedback accessibilityRole="button" onPress={onClose}>
+        <Text
+          style={{
+            color: colors.interactiveText,
+            fontSize: type.callout.fontSize,
+            fontWeight: "600",
+          }}
+        >
+          {cancelLabel}
+        </Text>
+      </PressableFeedback>
     </View>
   );
 }
@@ -1053,30 +905,6 @@ export function AndroidStatusBarScrim({ color = colors.background }: { color?: C
         right: 0,
         top: 0,
       }}
-    />
-  );
-}
-
-export function AdaptiveBackButton({
-  top,
-  colorScheme = "auto",
-  tintColor,
-  onPress,
-}: {
-  top: number;
-  colorScheme?: GlassViewProps["colorScheme"];
-  tintColor?: SymbolViewProps["tintColor"];
-  onPress: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <FloatingGlassButton
-      top={top}
-      icon="chevron.left"
-      colorScheme={colorScheme}
-      tintColor={tintColor}
-      accessibilityLabel={t("back")}
-      onPress={onPress}
     />
   );
 }

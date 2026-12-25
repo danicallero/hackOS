@@ -36,7 +36,10 @@ jest.mock("@/lib/use-schedule-notifications", () => ({
   useScheduleNotifications: () => ({ ready: false, error: null, load: mockNotificationLoad }),
 }));
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
-jest.mock("@/theme/fold-region", () => ({ useBookCrease: () => null }));
+jest.mock("@/theme/fold-region", () => ({
+  ...jest.requireActual("@/theme/fold-region"),
+  useBookCrease: () => null,
+}));
 jest.mock("@/lib/vertical-bar-edge", () => ({
   ...jest.requireActual("@/lib/vertical-bar-edge"),
   useVerticalBarEdge: () => mockBarEdge,
@@ -101,6 +104,7 @@ jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 })
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 function setWindow(width: number, height: number) {
@@ -136,45 +140,55 @@ afterEach(() => {
 });
 
 describe("schedule list pane as a native stack (H4, H55)", () => {
-  it("hides the route header and gives the list pane the title, filter and native search", async () => {
+  // The mocked navigation is one for the route and for the pane, so the route's options are the
+  // ones that hide its header.
+  const routeOptions = () =>
+    mockSetOptions.mock.calls.map(([options]) => options).filter((o) => o.headerShown === false);
+  const listOptions = () =>
+    mockSetOptions.mock.calls.map(([options]) => options).findLast((o) => o.headerSearchBarOptions);
+  const detailItems = () => {
+    const detail = mockPanes.findLast((pane) => "unstable_headerRightItems" in pane.rootOptions);
+    return (
+      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
+    ).unstable_headerRightItems();
+  };
+
+  it("hides the route header and gives the list pane its name, filter and native search", async () => {
     await renderMobile(<ScheduleScreen />);
 
-    expect(mockSetOptions).toHaveBeenLastCalledWith({
+    expect(routeOptions().at(-1)).toEqual({
       headerSearchBarOptions: undefined,
       headerShown: false,
     });
-    const list = mockPanes.find((pane) => "headerSearchBarOptions" in pane.rootOptions);
-    expect(list?.enabled).toBe(true);
-    const options = list?.rootOptions as {
-      headerSearchBarOptions: { placement: string };
-      unstable_headerRightItems: () => { type: string }[];
+    expect(mockPanes.some((pane) => pane.enabled)).toBe(true);
+    expect(listOptions().title).toBe("Schedule");
+    expect(listOptions().headerSearchBarOptions.placement).toBe("integratedButton");
+    expect(
+      listOptions()
+        .unstable_headerRightItems()
+        .map((item: { type: string }) => item.type),
+    ).toEqual(["menu"]);
+  });
+
+  it("starts the title on the line of the dates and the cards", async () => {
+    await renderMobile(<ScheduleScreen />);
+    const title = paintedSpan("page-title", 420).left;
+    const header = mockListProps.renderSectionHeader as (info: { section: { title: string } }) => {
+      props: { horizontalInset: number };
     };
-    expect(options.headerSearchBarOptions.placement).toBe("integratedButton");
-    expect(options.unstable_headerRightItems().map((item) => item.type)).toEqual(["menu"]);
+    expect(header({ section: { title: "Today" } }).props.horizontalInset).toBe(title);
   });
 
   it("keeps the alerts and add items in the detail pane bar", async () => {
     await renderMobile(<ScheduleScreen />);
-
-    const detail = mockPanes.find((pane) => !("headerSearchBarOptions" in pane.rootOptions));
-    const items = (
-      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
-    ).unstable_headerRightItems();
-    expect(items.length).toBeGreaterThan(0);
+    expect(detailItems().length).toBeGreaterThan(0);
   });
 
   it("keeps the route header hidden and the detail bar items with a system column", async () => {
     mockBarEdge = "right";
     await renderMobile(<ScheduleScreen />);
-
-    expect(mockSetOptions).toHaveBeenLastCalledWith(
-      expect.objectContaining({ headerShown: false }),
-    );
-    const detail = mockPanes.find((pane) => !("headerSearchBarOptions" in pane.rootOptions));
-    const items = (
-      detail?.rootOptions as { unstable_headerRightItems: () => unknown[] }
-    ).unstable_headerRightItems();
-    expect(items.length).toBeGreaterThan(0);
+    expect(routeOptions().length).toBeGreaterThan(0);
+    expect(detailItems().length).toBeGreaterThan(0);
   });
 
   it("waits for the native pane bar measurement before mounting the list", async () => {

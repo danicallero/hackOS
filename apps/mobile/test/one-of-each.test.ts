@@ -149,3 +149,37 @@ it("the heading over a group is only written once (H55)", () => {
     "components/native-ui.tsx": 1,
   });
 });
+
+/** A heading as large as the title of a page. */
+function pageTitlesByHand(tree: ts.SourceFile) {
+  let total = 0;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      /Text$/.test(node.tagName.getText()) &&
+      /accessibilityRole="header"/.test(node.getText()) &&
+      /\btype\.(largeTitle|title)\b|\bSCREEN_TITLE\b|dynamicTypeRamp="(largeTitle|title1)"/.test(
+        node.getText(),
+      )
+    ) {
+      total += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return total;
+}
+
+it("the title of a page is PageTitle (H55)", () => {
+  expect(countIn(["app", "components"], pageTitlesByHand)).toEqual({
+    // No page of the app is open yet.
+    "components/auth-ui.tsx": 1,
+    "components/onboarding-journey-screen.tsx": 1,
+    // A person's name, centred under or over their photo.
+    "components/person-hero-page.tsx": 1,
+    "components/profile-card.tsx": 1,
+    "components/profile-page.tsx": 1,
+    // On the row of the close button, over a page that opens out of a button.
+    "components/reveal-overlay.tsx": 1,
+  });
+});

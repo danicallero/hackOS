@@ -20,24 +20,20 @@ export function PersonRouteScreen() {
   return Screen ? <Screen /> : <PersonProfileShell userId={Number(id)} />;
 }
 
-function withDetailHeader(Screen: ComponentType): ComponentType {
-  return function DetailHeaderRoute() {
+/** H22, H55: shared by every stack, so headers cannot drift. */
+export function makePersonRoute(): ComponentType {
+  return function PersonRoute() {
     return (
       <>
         <Stack.Screen options={transparentDetailHeaderOptions} />
-        <Screen />
+        <PersonRouteScreen />
       </>
     );
   };
 }
 
-/** H22, H55: shared by every stack, so headers cannot drift. */
-export function makePersonRoute(): ComponentType {
-  return withDetailHeader(PersonRouteScreen);
-}
-
 export function makePresenceRoute(): ComponentType {
-  return withDetailHeader(PresenceScreen);
+  return PresenceScreen;
 }
 
 export function makePeopleDirectoryRoute(): ComponentType {

@@ -1,11 +1,9 @@
 import { Redirect } from "expo-router";
 import { Stack } from "expo-router/stack";
-import { Platform } from "react-native";
-import { useTabStackScreenOptions } from "@/components/navigation";
+import { titledPageOptions, useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { canOperateQueues } from "@/lib/tabs";
-import { headerSearchOptions } from "@/lib/use-header-search";
 
 export default function OperationsLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
@@ -15,16 +13,7 @@ export default function OperationsLayout() {
   if (!canOperateQueues(me?.capabilities ?? [])) return <Redirect href="/(tabs)/schedule" />;
   return (
     <Stack screenOptions={stackScreenOptions}>
-      <Stack.Screen
-        name="index"
-        options={{
-          headerLargeTitle: Platform.OS === "ios",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
-          title: t("tabQueueOperations"),
-          headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder")),
-        }}
-      />
+      <Stack.Screen name="index" options={titledPageOptions(t("tabQueueOperations"))} />
     </Stack>
   );
 }

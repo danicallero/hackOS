@@ -7,6 +7,7 @@ import { useWindowDimensions } from "react-native";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
 import { columnCount, FORM_MAX_WIDTH, tileWidth } from "@/theme/pane-width";
+import { PANE_BAR_INSET } from "@/theme/screen-title";
 import { windowSizeClass } from "@/theme/window-size";
 
 export type ContentKind = "form" | "detail" | "list" | "grid";
@@ -72,4 +73,41 @@ export function useParticipantLayout(
 ): ParticipantLayout {
   const { width, fontScale } = useWindowDimensions();
   return participantLayout(width, fontScale, kind, centered);
+}
+
+export interface ReadingColumn {
+  content: ReadableContentStyle;
+  /** From the page's leading edge to its title and rows, and from their end to its trailing edge. */
+  lead: number;
+}
+
+/**
+ * A list pane, whose width is its own and not the window's. `native`: inside its own native stack,
+ * which already stands in from the window's edge.
+ */
+export type ListPane = "drawn" | "native";
+
+/**
+ * H55: the one column a page's title and rows share, so both start on one line. It stops at the
+ * reading width, since a row stretched across a tablet parts its title from its metadata, and stands
+ * in the middle of the window. A list pane fills its width from its leading edge.
+ */
+export function readingColumn(
+  windowWidth: number,
+  { pane, grid = false }: { pane?: ListPane /** Cards that add columns. */; grid?: boolean } = {},
+): ReadingColumn {
+  const { alignSelf, maxWidth, width } = participantLayout(
+    windowWidth,
+    1,
+    grid ? "grid" : "list",
+  ).content;
+  const paddingHorizontal = screenGutter(windowWidth) - (pane === "native" ? PANE_BAR_INSET : 0);
+  return {
+    content: { alignSelf, maxWidth, paddingHorizontal, width },
+    lead: paddingHorizontal + (pane ? 0 : Math.max(0, (windowWidth - maxWidth) / 2)),
+  };
+}
+
+export function useReadingColumn(options?: Parameters<typeof readingColumn>[1]): ReadingColumn {
+  return readingColumn(useWindowDimensions().width, options);
 }

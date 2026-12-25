@@ -7,8 +7,6 @@
 import { type } from "./tokens";
 
 export const SCREEN_TITLE = type.title;
-/** Invisible native navigation title measurement; never use for visible text. */
-export const NATIVE_HEADER_MEASUREMENT_FONT_SIZE = 1;
 export const SCREEN_TITLE_CENTER = 47.5;
 
 /** Height of each column's own top band in a two-pane layout (Schedule, Activities). */
@@ -35,10 +33,3 @@ export function twoPaneBandHeight(fontScale: number, lines = 1): number {
  * clear of the divider and the window edge, matching on both sides.
  */
 export const PANE_BAR_INSET = 8;
-
-/**
- * How far a pane bar's title drops below the bar's own center: it sat a little high against the
- * circles. Only the title moves, so the stack, its blur and the page wash still reach the window's
- * top edge. Applied by `screenTitleElement`.
- */
-export const PANE_BAR_TOP = 5;

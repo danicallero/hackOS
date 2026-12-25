@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { FixedLayout } from "@/components/fixed-layout";
+import { PageBarTitle, PageTitle, usePageTitle, usePageTop } from "@/components/page-title";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   ScannerActionButton,
@@ -19,10 +20,10 @@ import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SymbolView } from "@/components/symbol";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { colors } from "@/theme/colors";
+import type { ReadingColumn } from "@/theme/layout-participant";
 import {
   type OperatorLayout,
   READER_SYMBOL_SIZE,
@@ -33,10 +34,18 @@ import {
 import { space, type } from "@/theme/tokens";
 import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
+const TITLE_GAP = space.sm;
+
 // H22–H26: both operational readers share capture geometry and input alternatives.
 export function NfcScannerSurface({
   onValue,
   topInset = 0,
+  title,
+  titleKind,
+  titleTestID,
+  column,
+  back = false,
+  barEnd = 0,
   onNfc,
   onCamera,
   onOpenPeople,
@@ -51,6 +60,16 @@ export function NfcScannerSurface({
   onValue: (value: string) => void;
   /** Height of the bar over the surface; its content starts below and scrolls under it. */
   topInset?: number;
+  /** H55: the page's title, its first line. */
+  title: string;
+  titleKind?: "page" | "name";
+  titleTestID?: string;
+  /** What the title and the content stand in. */
+  column: ReadingColumn;
+  /** The bar has a back circle at its leading edge. */
+  back?: boolean;
+  /** What the bar's own buttons take from the small title. */
+  barEnd?: number;
   onNfc?: () => void;
   onCamera: () => void;
   onOpenPeople?: () => void;
@@ -75,20 +94,24 @@ export function NfcScannerSurface({
   const [surfaceHeight, setSurfaceHeight] = useState<number | null>(null);
   const [readerHeight, setReaderHeight] = useState<number | null>(null);
   const baseLayout = useOperatorLayout(columnWidth);
+  const page = usePageTitle({ besideBarItems: true });
+  const pageTop = usePageTop();
+  const top = Math.max(topInset, pageTop);
+  // A name can take more than one line.
+  const [titleHeight, setTitleHeight] = useState<number | null>(null);
+  const titleRoom = titleHeight ?? type.largeTitle.lineHeight * Math.max(1, fontScale) + TITLE_GAP;
+  const { content } = column;
   // The surface fits the height it was given (a short pane included) by going dense, and the reader
   // area, which takes what the header and actions leave, shrinks last. Accessibility text scrolls.
   const fit = surfaceFit(
     baseLayout,
-    surfaceHeight === null ? null : surfaceHeight - topInset,
+    surfaceHeight === null ? null : surfaceHeight - top - titleRoom - bottomInset,
     fontScale,
   );
   const layout = { ...baseLayout, stats: fit.stats, actions: fit.actions };
   const reader = fit.scrolls
     ? { symbolSize: READER_SYMBOL_SIZE.regular, showCaption: true }
     : readerFit(readerHeight, fontScale);
-  // A pane's bar is opaque and above the surface, so the page color fades the content out below it.
-  const opaqueBar = topInset === 0;
-  const nativeEdge = fit.scrolls && !opaqueBar && hasNativeScrollEdge();
   const nfcLabel = nfcActive ? t("scannerNfcStop") : (nfcStartLabel ?? t("scannerNfcScan"));
   useEffect(() => {
     if (!focused || !scanningEnabled) setManualEntryVisible(false);
@@ -135,30 +158,33 @@ export function NfcScannerSurface({
       );
   return (
     <>
-      <ScrollEdge enabled={nativeEdge}>
+      <ScrollEdge enabled={fit.scrolls && hasNativeScrollEdge()}>
         <FixedLayout
           onLayout={setHeight(setSurfaceHeight)}
+          onScroll={(event) => page.onOffset(event.nativeEvent.contentOffset.y)}
           scrollRef={scroll}
           testID="scanner-surface"
           contentStyle={{
-            alignItems: "center",
             paddingBottom: bottomInset + 4,
-            paddingHorizontal: layout.gutter,
-            paddingTop: topInset,
+            paddingTop: top,
           }}
         >
           <View
             onLayout={({ nativeEvent }) =>
-              setColumnWidth((current) =>
-                current === nativeEvent.layout.width ? current : nativeEvent.layout.width,
-              )
+              setColumnWidth(nativeEvent.layout.width - content.paddingHorizontal * 2)
             }
             style={{
+              ...content,
               ...(fit.scrolls ? { flexGrow: 1 } : { flex: 1, minHeight: 0 }),
-              maxWidth: layout.columnMaxWidth,
-              width: "100%",
             }}
           >
+            <View
+              onLayout={setHeight(setTitleHeight)}
+              style={{ paddingBottom: TITLE_GAP }}
+              testID={titleTestID}
+            >
+              <PageTitle page={page} title={title} kind={titleKind} />
+            </View>
             {header?.(layout)}
             {error ? (
               <View
@@ -235,9 +261,16 @@ export function NfcScannerSurface({
           </View>
         </FixedLayout>
       </ScrollEdge>
-      {fit.scrolls && !nativeEdge ? (
-        <TopEdgeBlur height={opaqueBar ? space.xxl : topInset} painted={opaqueBar} />
-      ) : null}
+      <PageBarTitle
+        page={page}
+        title={title}
+        backdrop={null}
+        besideBarItems
+        column={column}
+        back={back}
+        end={barEnd}
+        padded
+      />
       <ScannerCodeEntry
         visible={manualEntryVisible}
         onClose={() => setManualEntryVisible(false)}

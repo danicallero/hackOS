@@ -4,6 +4,7 @@ import { createElement, useLayoutEffect, useMemo } from "react";
 import { Platform, useColorScheme, type ViewStyle } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { fixedScrollHeaderOptions, hiddenBarTitle } from "@/lib/screen-header-options";
 import { useSideRegion } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
@@ -159,12 +160,18 @@ export const transparentDetailHeaderOptions = {
   headerStyle: { backgroundColor: "transparent" },
   // The bar draws no title, but the screen keeps one (`useBackMenuTitle`, or the route's own):
   // the back button's long-press menu lists earlier screens by it, and an empty one left those
-  // rows blank. A custom title view would not hide it: iOS falls back to the title text.
-  headerTitleStyle: { color: "transparent" },
-  // Android reads a transparent title color as none and draws the title over the page's own.
-  ...(Platform.OS === "android" ? { headerTitle: "" } : null),
+  // rows blank.
+  headerTitle: Platform.OS === "android" ? "" : hiddenBarTitle,
   headerTransparent: true,
 } as const;
+
+/**
+ * H55: the route of a `TitledPage`, so its bar is already right before the page mounts. Without real
+ * glass the page draws the bar itself.
+ */
+export function titledPageOptions(title: string) {
+  return { ...fixedScrollHeaderOptions(title), headerShown: isRealLiquidGlassAvailable() };
+}
 
 export function useBackMenuTitle(title: string | null | undefined) {
   const navigation = useNavigation();

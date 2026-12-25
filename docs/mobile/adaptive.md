@@ -48,7 +48,10 @@ is rebuilt (the lookup fails soft).
 modal route). A sheet's content is capped at 720 dp on compact and medium windows and at
 960 dp on expanded ones. The root navigator always gets the whole window, in portrait too:
 navigation and backdrops belong at the display edge, and each screen caps its own reading
-column (`useParticipantLayout`, `useOperatorListColumn`). Schedule uses a proportional list beside
+column (`useParticipantLayout`; `useReadingColumn` for the tabs and the staff lists). Every list stops
+at the reading width, 720 dp and 960 dp on expanded windows, staff lists included: only a grid, which
+adds columns, fills the window. Where a list has a detail, the spare room is for the two side by side.
+Schedule uses a proportional list beside
 a detail column capped at 760 dp and aligned to the divider. The Scanner
 profile uses the same alignment and its photo hero spans the full pane.
 Company profiles, Help requests, the project editor and My queue center their
@@ -85,15 +88,15 @@ on the display. Standalone person routes
 keep the hidden native title as the back-chevron label.
 The meal/activity scan result shows the same photo. On iOS the pane is its own
 native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
-its root bar carries the title, role filter and sync status, `People` is pushed with the native
-large title, back item, integrated search and filter, and the route's header is hidden
+its root bar carries the role filter and sync status over the title the page draws, `People` is pushed with the native
+back item, integrated search and filter over the same page the tab has, and the route's header is hidden
 (`headerShown: false`) because a native bar over the pane swallows touches on RN chrome drawn
 under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
-`lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
+`lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
 The scanner surface (`NfcScannerSurface`) doesn't scroll at the standard text sizes: it measures its
-own height and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
+own height, takes off the bar, the title and the tab bar, and `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and
 a row of icon-over-label actions, then shrink and hide the reader symbol, instead. At accessibility
 text sizes every part keeps its natural height and the surface scrolls under the bar (`topInset`),
 so the actions can always be reached (#1906). `useNativeBarClearance` gives `topInset`: beside a side
@@ -187,19 +190,16 @@ Insets come from `react-native-safe-area-context`, per edge.
 
  The navigation theme paints the same page background behind
 floating bars and sidebars, avoiding a visible seam with the navigation library's
-default canvas on iPad and Duo. Help desk, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
-(`lib/screen-header-options.ts`) with a fixed `SCREEN_TITLE` leading title and native soft
-scroll-edge blur: clear at rest, blurred under scrolling content, without a permanent material
-background. Their list stays first in the native descendant chain. The hidden native navigation title uses a measurement-only font size so it does not
-compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
-and My projects use automatic list insets, with their scroll view before toolbar
-portals in a full-height page container. The
-two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
-and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
+default canvas on iPad and Duo. Every page draws its title in the page
+([page titles](./ui.md#page-titles)) under `fixedScrollHeaderOptions`
+(`lib/screen-header-options.ts`): a transparent bar with the native soft
+scroll-edge blur, clear at rest and blurred under scrolling content, without a permanent material
+background. The scroll view stays first in the native descendant chain. The
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`) and hides the route header (H4, H55): the list pane's bar holds the filter menu
+and the native integrated search over the title and the cards; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
-position depends on a header height. Android and iPad on Mac keep per-column title bands, with
-`components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
+position depends on a header height. Android and iPad on Mac draw the bar of each column.
 
 ### Fold and island (iOS 27.1)
 

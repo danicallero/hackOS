@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ActionTile, type ActionTileProps, ActionTiles } from "@/components/action-tile";
@@ -10,6 +10,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderActions, type HeaderButton } from "@/components/header-actions";
 import { AndroidHeaderButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
+import { PageTitle } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -33,9 +34,8 @@ import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { HelpPage } from "./primitives";
+import { HelpRequestPage, useRequestPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
-import { HelpScrollContext } from "./surface";
 
 type Action = "claim" | "release" | "resolve" | "cancel";
 
@@ -198,27 +198,23 @@ export function HelpRequestScreen() {
   const requesterPhoto =
     request?.requesterProfile?.photoUrl ?? (requesterId ? `/api/users/${requesterId}/photo` : null);
   return (
-    <HelpPage
+    <HelpRequestPage
       title={t("helpRequestTitle")}
-      inlineTitle
-      tinted
-      hero={{
-        tone:
-          request?.status === "resolved"
-            ? "resolved"
-            : request?.status === "cancelled"
-              ? "cancelled"
-              : "live",
-      }}
-      floatingTitle={{
-        title: t("helpRequestTitle"),
-        subtitle: status ? t(status.label) : undefined,
-        // Room for the bar's action pill, so the title ends before it.
-        end: glass
+      tone={
+        request?.status === "resolved"
+          ? "resolved"
+          : request?.status === "cancelled"
+            ? "cancelled"
+            : "live"
+      }
+      subtitle={status ? t(status.label) : undefined}
+      // Room for the bar's action pill, so the title ends before it.
+      barEnd={
+        glass
           ? toolbarInset({ icons: pillTiles.length, labelWidth: prominent ? labelWidth : 0 })
-          : undefined,
-        besideBarItems: glass && prominent,
-      }}
+          : undefined
+      }
+      besideBarItems={glass && prominent}
       refresh={() => result.load()}
       trailing={
         !glass && prominent ? (
@@ -265,8 +261,7 @@ export function HelpRequestScreen() {
       ) : null}
       {request && status ? (
         <>
-          <HelpHeadFade>
-            <HelpTitleText>{t("helpRequestTitle")}</HelpTitleText>
+          <RequestHead title={t("helpRequestTitle")}>
             <View accessible accessibilityLabel={t(status.label)} style={{ gap: space.hair }}>
               <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
                 <SymbolView
@@ -280,7 +275,7 @@ export function HelpRequestScreen() {
                 </Text>
               </View>
             </View>
-          </HelpHeadFade>
+          </RequestHead>
 
           {!status.closed && tiles.length ? (
             <ActionTiles>
@@ -413,7 +408,7 @@ export function HelpRequestScreen() {
           ) : null}
         </>
       ) : null}
-    </HelpPage>
+    </HelpRequestPage>
   );
 }
 
@@ -490,23 +485,14 @@ function FactRow({
   );
 }
 
-function HelpHeadFade({ children }: { children: ReactNode }) {
-  const { progress } = useContext(HelpScrollContext);
-  const fade = useLargeTitleFade(progress);
-  return <Animated.View style={[{ gap: space.sm }, fade]}>{children}</Animated.View>;
-}
-
-function HelpTitleText({ children }: { children: ReactNode }) {
-  const { nameRef } = useContext(HelpScrollContext);
+function RequestHead({ title, children }: { title: string; children: ReactNode }) {
+  const page = useRequestPage();
+  const fade = useLargeTitleFade(page.progress);
   return (
-    <Text
-      accessibilityRole="header"
-      ref={nameRef}
-      dynamicTypeRamp="title1"
-      style={{ ...type.title, color: colors.label }}
-    >
-      {children}
-    </Text>
+    <View style={{ gap: space.sm }}>
+      <PageTitle page={page} title={title} kind="name" />
+      <Animated.View style={fade}>{children}</Animated.View>
+    </View>
   );
 }
 
@@ -589,7 +575,7 @@ function RequestToolbar({
   onResolve: () => void;
 }) {
   const { t } = useLocale();
-  const { titleShown } = useContext(HelpScrollContext);
+  const { shown: titleShown } = useRequestPage();
   const pill = titleShown ? tiles.filter((tile) => !tile.primary || !(canClaim || canResolve)) : [];
   if (!pill.length && !canClaim && !canResolve) return null;
   return (

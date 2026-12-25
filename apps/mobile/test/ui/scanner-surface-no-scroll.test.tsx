@@ -31,8 +31,10 @@ jest.mock("@/components/scanner-action-button", () => {
   };
 });
 
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
-import { renderMobile } from "./render";
+import { readingColumn } from "@/theme/layout-participant";
+import { renderMobile, testMetrics } from "./render";
 
 async function resize(height: number) {
   await act(async () => {
@@ -58,6 +60,8 @@ describe("scanner surface (H22-H26)", () => {
   it("does not scroll at standard text sizes and keeps every action when the pane is short", async () => {
     await renderMobile(
       <NfcScannerSurface
+        title="Scanner"
+        column={readingColumn(440)}
         onCamera={() => {}}
         onOpenPeople={() => {}}
         onValue={() => {}}
@@ -84,12 +88,14 @@ describe("scanner surface (H22-H26)", () => {
     await setFontScale(fontScale);
     await renderMobile(
       <NfcScannerSurface
+        title="Scanner"
+        column={readingColumn(440)}
         onCamera={() => {}}
         onNfc={() => {}}
         onOpenPeople={() => {}}
         onValue={() => {}}
         scanningEnabled
-        topInset={100}
+        topInset={150}
       />,
     );
     await resize(330);
@@ -98,7 +104,7 @@ describe("scanner surface (H22-H26)", () => {
     expect(surface.type).toBe("RCTScrollView");
     expect(StyleSheet.flatten(surface.props.contentContainerStyle)).toMatchObject({
       flexGrow: 1,
-      paddingTop: 100,
+      paddingTop: 150,
     });
     for (const label of ACTIONS) {
       expect(within(surface).getByText(`${label}:large`)).toBeTruthy();
@@ -112,6 +118,8 @@ describe("scanner surface (H22-H26)", () => {
     const onDismissError = jest.fn();
     const surface = (error: string | null) => (
       <NfcScannerSurface
+        title="Scanner"
+        column={readingColumn(440)}
         error={error}
         onCamera={() => {}}
         onDismissError={onDismissError}
@@ -124,7 +132,9 @@ describe("scanner surface (H22-H26)", () => {
     jest
       .spyOn(ScrollView.prototype as unknown as ScrollView, "scrollTo")
       .mockImplementation(scrollTo);
-    await view.rerender(surface("Unknown badge"));
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={testMetrics}>{surface("Unknown badge")}</SafeAreaProvider>,
+    );
     await act(async () => {
       fireEvent(screen.getByTestId("scanner-error"), "layout", {
         nativeEvent: { layout: { x: 0, y: 640, width: 440, height: 90 } },
@@ -135,17 +145,5 @@ describe("scanner surface (H22-H26)", () => {
 
     await fireEvent.press(screen.getByText("scannerEnterManually:large"));
     expect(onDismissError).toHaveBeenCalledTimes(1);
-  });
-
-  it("fades scrolled content below a pane's opaque bar (H55, #1906)", async () => {
-    const surface = (
-      <NfcScannerSurface onCamera={() => {}} onValue={() => {}} scanningEnabled topInset={0} />
-    );
-    const view = await renderMobile(surface);
-    expect(screen.queryByTestId("painted-edge")).toBeNull();
-
-    await setFontScale(3.571);
-    await view.rerender(surface);
-    expect(screen.getByTestId("painted-edge")).toBeTruthy();
   });
 });

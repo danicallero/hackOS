@@ -48,10 +48,11 @@ describe("the page of a company, challenge, project and activity (H16, H44, H45,
     expect(screen.queryByText("Draft", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("leaves the bar to the host beside a list", async () => {
+  it("starts under the host's bar beside a list, and still names itself in it", async () => {
     await renderMobile(page({ pane: true }));
+    expect(screen.queryByTestId("bar-title", { includeHiddenElements: true })).toBeNull();
     await scrollTo(200);
-    expect(screen.queryByText("Draft", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId("bar-title", { includeHiddenElements: true })).toBeTruthy();
     const content = StyleSheet.flatten(screen.getByTestId("page").props.contentContainerStyle);
     expect(content.paddingTop).toBe(8);
   });

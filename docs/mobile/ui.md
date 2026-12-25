@@ -52,7 +52,7 @@ form/list/grid columns) and `theme/pane-width.ts` (list pane share, column
 counts, badge-beside-title rule). Pure functions, so every layout decision is
 unit-tested; screens never branch on a device model.
 Single-column lists and details stay in the readable column (960 dp expanded) and only
-a grid spans an expanded window. A form starts under a leading native title; pages with a
+a grid spans an expanded window. A form starts at the leading edge; pages with a
 centered title or none (sheets, onboarding) pass `centered` so the column centers.
 
 ## Load failures, empty and filtered states
@@ -120,13 +120,32 @@ iOS 26 draws a sheet that floats (any detent below 1) about 4 % smaller than its
 
 Android's sheet bar is opaque. `glassSheetOptions` paints it in the color of the `contentStyle` it is given, so pass the color the content really has.
 
+## Page titles
+
+`PageTitle` (`components/page-title.tsx`, H55) is the title of a page. The app draws it as the first line of what scrolls, inside the same column as the rows, so both start on one line at every window size. The bar over it holds only buttons. Every page of the app uses it.
+
+- `usePageTitle()` holds the scroll of the page and the handover: pass each scroll offset to `onOffset`. When the title has gone under the bar, `PageBarTitle` shows the small one there. A screen reader finds one of the two, never both.
+- `usePageTop()` is where the first line stands: 56 pt under the safe area, the same on every tab, and lower beside a side column where the native bar needs it.
+- `kind="page"` (the default) is `type.largeTitle`, 34 pt, for a place in the app named with a word of ours. `kind="name"` is `type.title`, 28 pt, for what someone called a company, a project or an activity: it is longer and stands under a logo or a kicker. There is no third size and none for the Mac.
+- `TitledPage` (`components/titled-page.tsx`) is the whole of such a page: it owns the scroll view, the column, the title, the bar and its buttons, Back, the search, pull to refresh and the small title. A screen hands over its rows, and its `loading`, failed and empty states are rows too, so the title never moves between them. `back` names the owner of a pushed page: iOS 26 keeps its own back item and gets ours only for a page opened on its own, and Android and iOS 18 get the drawn circle (`LegacyBackButton`). A page whose title is a person's name or arrives late passes `backTitle`, the name Back gives it. Its route takes `titledPageOptions(title)` (`components/navigation.ts`).
+- A virtualized list passes `children` as a function and spreads what it receives (`title`, `contentStyle`, `scroll`). A list that pins headers of its own, as Schedule, also passes `pinned`: the content inset it takes, or `"band"` where the platform has none and the list starts under a solid bar.
+- On the iPad app on a Mac UIKit's integrated search crashes (H47), so `TitledPage` opens a field under the bar there.
+- A screen whose layout does not scroll, as the scanners, uses `PageTitle` and `PageBarTitle` themselves.
+- `useReadingColumn()` (`theme/layout-participant.ts`) is the column of every page, centered in the window and at most the reading width. A list pane passes `pane` and stands at the pane's leading edge. What every page shares is that its title and its rows start on one line, not the same line on every tab.
+- The native navigation item keeps the `title`, which names Back and its menu, but UIKit would draw it as a second heading for a screen reader. `fixedScrollHeaderOptions` puts `hiddenBarTitle`, an empty view, in its place.
+- An iPad window smaller than its display has the system's window controls at the bar's leading edge, so the small title starts after them (`useWindowControlsRoom`).
+
+Three titles are not a `PageTitle`: a person's name, centered with their photo (`PersonHeroPage`, `ProfilePage`), and the one on the close button's row of a page that opens out of a button (`RevealOverlay`).
+
+`test/ui/page-title.test.tsx` fails when a title and its rows start on different lines, or when a page has two headings for a screen reader. `test/one-of-each.test.ts` fails when a screen writes a title of its own, and `scripts/check-patterns.mjs` when it asks for a native large title.
+
 ## Detail bar titles
 
-A company, a challenge, a project and an activity are one page: `DetailPage` (`components/detail-page.tsx`, H16, H44, H45, H48, H55). It owns the wash, the scroll view, the 56 pt between the safe area and the first line, the 24 pt between blocks, pull to refresh, and the title that hands over to the bar. Inside it `DetailHeading` draws the large name (28 pt, `type.title`) with an optional logo and round actions over it, a kicker, an editable `field` in the name's place, and a line under it. `DetailBar` is the route's bar: transparent, with Back, mounted while the page loads and fails. `DetailSkeleton` is its loading shape. A page shown beside a list passes `pane` and leaves the bar to its host. A new detail page uses them and never `floating-title` directly: `scripts/check-patterns.mjs` rejects that import anywhere but in `DetailPage` and the help desk pages. A page with fields (the project editor) passes `form`, so it scrolls with `KeyboardScrollView`.
+A company, a challenge, a project and an activity are one page: `DetailPage` (`components/detail-page.tsx`, H16, H44, H45, H48, H55). It owns the wash, the scroll view, the 56 pt between the safe area and the first line, the 24 pt between blocks, pull to refresh, and the title that hands over to the bar. Inside it `DetailHeading` draws the large name (`PageTitle` with `kind="name"`) with an optional logo and round actions over it, a kicker, an editable `field` in the name's place, and a line under it. `DetailBar` is the route's bar: transparent, with Back, mounted while the page loads and fails. `DetailSkeleton` is its loading shape. A page shown beside a list passes `pane` and leaves the buttons of the bar to its host. A new detail page uses them and never `floating-title` directly: `scripts/check-patterns.mjs` rejects that import anywhere but in `PageTitle` and `TitledPage`. A page with fields (the project editor) passes `form`, so it scrolls with `KeyboardScrollView`.
 
 Those screens share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later; it measures the name on screen, so never time it from the scroll offset and a tuned lead), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
 
-Between Back and a title there are 12 pt (`BACK_TITLE_GAP` in `native-ui.tsx`), in Android's own bar (`AndroidStackBack`) and in the one the app draws (`LegacyScreenHeader`).
+Between Back and a title there are 12 pt (`BACK_TITLE_GAP` in `native-ui.tsx`), in Android's own bar (`AndroidStackBack`).
 
 The native bar is 44 pt tall on iOS and 56 on Android. Anything we draw beside its Back (a bar title, the role pill of a person, the top of a wash page) takes its height from `nativeBarHeight()` (`lib/native-bar-height.ts`), never from a number: at 44 it sits 6 pt above Back on Android (#1977). A page that draws its own round Back passes `floatingBack` and keeps 44 on both.
 
@@ -157,17 +176,13 @@ A target's place on screen is only true when it is read: a neighbour that arrive
 
 `HeaderActions` (`components/header-actions.tsx`) writes the buttons of a native header once, as data: `left` and `right` lists of buttons, menus, a screen's own `control` and `"gap"`. Where the system draws Liquid Glass they are native toolbar items; elsewhere each is a glass circle in the bar. A button may be `prominent`, `selected`, `disabled`, carry a `badge`, stand in its own circle (`separate`) and give its `anchor` to a hint or a card that opens from it. A side left out keeps the navigator's own back button. The X that closes a sheet is always on the left.
 
-`ListScreenHeader` (`components/list-screen-header.tsx`) is the header of a list screen (Contacts, My projects, Gallery, Stands, the People finder): title, actions and search. On glass it is the system's bar, with a fixed leading title on a tab's root and a large title on a pushed page (`back`). Android and iOS 18 draw `LegacyScreenHeader`, so every list looks the same there. `subtitle` goes under the title once a large one has collapsed: the People finder shows the role group there, from `useFirstRowBelowBar`, because a list counts the rows under the transparent bar as visible. While there is a subtitle the bar has the firm scroll edge: with the soft one the names show through it. Schedule and the People finder inside a pane draw the same parts themselves.
-
-A large title starts on the line of the page's rows. UIKit draws it at the bar's own margin (20 pt on an iPad) and no screen option moves it, so a page with one renders `LargeTitleMargin` (`components/large-title-margin.tsx`) with the `column` style of its rows. `ListScreenHeader` does it for the lists and asks for `column` together with `back`. `modules/large-title-margin` lays that style out and gives its edges to the bar as margins; the buttons stay where they were. `test/ui/large-title-margin.test.tsx` lists the pages. **Native dependency:** in a development client or store build without the module the title stays at the system's margin.
-
 `pnpm lint` rejects `<Stack.Toolbar` anywhere else, except in the scanners, whose bar carries the state of the sync queue.
 
 ## Android parity with iOS chrome
 
 Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `HeaderActions` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-Android draws its own headers instead of the native bar on Gallery, My Projects and the People finder (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Lists use `ListScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People). The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view".
+Android draws its own bars (H8, H18, H22-H26). The company, challenge, project and activity pages draw the same floating back button, title and top band (`DetailBar`, `DetailPage`). Every other page draws its bar in `TitledPage`: the circular `LegacyBackButton`, the filter and the magnifier. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. `ScrollEdge` keeps the bar title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and Android renders no marker: there it threw "[RNScreens] Failed to insert view".
 
 `SheetModal` (`components/app-sheet.tsx`) draws the card below the
 status bar even when opened from another sheet, moves above the keyboard and closes when its

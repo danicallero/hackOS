@@ -2,7 +2,7 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, Text, useWindowDimensions, View } from "react-native";
+import { BackHandler, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -45,16 +45,20 @@ import {
 } from "@/lib/scanner-group-filter";
 import { scannerQueueHealth } from "@/lib/scanner-state";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
-import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
-import { zIndex } from "@/theme/tokens";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useReadingColumn } from "@/theme/layout-participant";
+import type { StatBlockLayout } from "@/theme/layout-screens";
+import { twoPaneBandHeight } from "@/theme/screen-title";
+import { MIN_TARGET, space, zIndex } from "@/theme/tokens";
+
+const DRAWN_BAR_HEIGHT = 48;
+/** The filter and the queue's state: UIKit reports no width for the items of its bar. */
+const NATIVE_ITEMS_ROOM = (MIN_TARGET + space.lg) * 2;
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -70,15 +74,14 @@ export function GeneralScannerScreen() {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const { gutter } = useOperatorLayout(null);
-  const [barHeight, setBarHeight] = useState(48);
+  const [drawnBar, setDrawnBar] = useState<{ height: number; width: number } | null>(null);
   // The reader sits at the same place in the tree at every width, so a fold or rotation never
   // remounts it.
   const { fontScale } = useWindowDimensions();
   const panes = useTwoPane();
   const { enabled: twoPane, native: nativePane, listWidth } = panes;
   const detailBand = twoPaneBandHeight(fontScale);
-  const belowBar = useNativeBarClearance(insets.top + barHeight + 8);
+  const column = useReadingColumn({ pane: panes.pane });
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
   const params = useLocalSearchParams<{
@@ -97,8 +100,6 @@ export function GeneralScannerScreen() {
   // above the layout branch, so a fold or rotation neither remounts the camera nor closes it.
   const [peopleOpen, setPeopleOpen] = useState(false);
   const back = backAction(twoPane, peopleOpen, selection);
-  // The finder covers the whole pane, the title line included, so the pane's title steps aside.
-  const finderCovering = twoPane && peopleOpen;
   useFocusEffect(
     useCallback(() => {
       if (back === "system") return undefined;
@@ -284,52 +285,44 @@ export function GeneralScannerScreen() {
       toolbarAccessory={glassAvailable ? roleFilter.menu : undefined}
     />
   );
-  const title = (
-    <Text
-      accessibilityRole="header"
-      // Beside the fixed-size native toolbar items the title is capped; in the in-page row it
-      // wraps and pushes the content down.
-      maxFontSizeMultiplier={glassAvailable ? CHROME_MAX_FONT_SIZE_MULTIPLIER : undefined}
-      style={{ color: colors.label, flexShrink: 1, ...SCREEN_TITLE }}
-    >
-      {t("tabScan")}
-    </Text>
-  );
-
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <Stack.Screen options={{ headerShown: glassAvailable && !nativePane, headerTitle: "" }} />
+      <Stack.Screen
+        options={{
+          ...fixedScrollHeaderOptions(t("tabScan")),
+          headerShown: glassAvailable && !nativePane,
+        }}
+      />
       {nativePane ? null : glassAvailable ? (
-        <>
-          <Stack.Toolbar placement="left">
-            {finderCovering ? null : (
-              <Stack.Toolbar.View hidesSharedBackground>
-                {screenTitleElement(t("tabScan"), { inPane: false })}
-              </Stack.Toolbar.View>
-            )}
-          </Stack.Toolbar>
-          {queueStatus}
-        </>
+        queueStatus
       ) : (
         <View
           pointerEvents="box-none"
-          onLayout={(e) => setBarHeight(Math.max(48, e.nativeEvent.layout.height))}
           style={{
+            left: 0,
             position: "absolute",
             top: insets.top,
-            left: gutter,
-            ...(twoPane ? { width: listWidth - 2 * gutter } : { right: gutter }),
-            minHeight: 48,
-            alignItems: "center",
-            flexDirection: "row",
-            justifyContent: "space-between",
+            ...(twoPane ? { width: listWidth } : { right: 0 }),
             zIndex: zIndex.scannerControl,
           }}
         >
-          {finderCovering ? <View /> : title}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            {roleFilter.menu}
-            {queueStatus}
+          <View
+            pointerEvents="box-none"
+            style={{ paddingHorizontal: column.content.paddingHorizontal }}
+          >
+            <View
+              onLayout={({ nativeEvent }) => setDrawnBar(nativeEvent.layout)}
+              style={{
+                alignItems: "center",
+                alignSelf: "flex-end",
+                flexDirection: "row",
+                gap: space.sm,
+                minHeight: DRAWN_BAR_HEIGHT,
+              }}
+            >
+              {roleFilter.menu}
+              {queueStatus}
+            </View>
           </View>
         </View>
       )}
@@ -357,7 +350,6 @@ export function GeneralScannerScreen() {
         }
       >
         <PanePeopleStack
-          backLabel={t("tabScan")}
           enabled={twoPane}
           onClose={() => setPeopleOpen(false)}
           onSelect={selectFromFinder}
@@ -377,21 +369,25 @@ export function GeneralScannerScreen() {
         >
           <View style={{ flex: 1 }}>
             <QrCamera
-              surfaceTopInset={nativePane ? 0 : belowBar}
-              surfaceHeader={(layout) => (
-                <>
-                  {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
-                  <ScannerGroupStatistics stats={stats} layout={layout.stats} />
-                </>
-              )}
-              surfaceError={error}
-              onDismissSurfaceError={() => setError(null)}
+              surface={{
+                title: t("tabScan"),
+                column,
+                topInset: drawnBar ? insets.top + drawnBar.height + space.sm : 0,
+                barEnd: (drawnBar?.width ?? NATIVE_ITEMS_ROOM) + space.sm,
+                header: (layout) => (
+                  <>
+                    {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
+                    <ScannerGroupStatistics stats={stats} layout={layout.stats} />
+                  </>
+                ),
+                error,
+                onDismissError: () => setError(null),
+              }}
               onOpenPeople={() =>
                 peopleDestination(twoPane) === "overlay"
                   ? setPeopleOpen(true)
                   : router.push("/scan/people")
               }
-              nfcFirst
               hint={null}
               onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
               onValue={(value) => void resolve(value)}

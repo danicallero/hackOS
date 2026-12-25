@@ -1,31 +1,10 @@
 import { type Href, useNavigation, useRouter } from "expo-router";
-import {
-  createContext,
-  type ReactNode,
-  type RefObject,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
-import {
-  type ColorValue,
-  type LayoutChangeEvent,
-  type StyleProp,
-  type Text,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { createContext, type ReactNode, useContext, useLayoutEffect } from "react";
+import { type ColorValue, type LayoutChangeEvent, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { FloatingBackButton } from "@/components/floating-back-button";
-import {
-  ScrollBarTitle,
-  useBarCentreY,
-  useLargeTitleFade,
-  useNameReveal,
-} from "@/components/floating-title";
 import { InkContext, useWashInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -35,22 +14,25 @@ import {
   transparentDetailHeaderOptions,
   useBackMenuTitle,
 } from "@/components/navigation";
+import {
+  PAGE_TOP_GAP,
+  PageBarTitle,
+  PageTitle,
+  type PageTitleState,
+  usePageTitle,
+} from "@/components/page-title";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/components/skeleton";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, space, type } from "@/theme";
+import { space } from "@/theme";
+import type { ReadingColumn } from "@/theme/layout-participant";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/** From the top safe area to the first line, clear of the bar's 44 pt row. */
-const TOP_GAP = 56;
 export const DETAIL_ART = 96;
 
-const HeadingContext = createContext<{
-  nameRef: RefObject<(Text & View) | null>;
-  nameFade: ReturnType<typeof useLargeTitleFade> | null;
-} | null>(null);
+const HeadingContext = createContext<PageTitleState | null>(null);
 
 /**
  * The page draws its own back circle where no transparent native bar can: Android, and iOS
@@ -83,9 +65,13 @@ export function DetailBar({ fallback, title }: { fallback: Href; title?: string 
   );
 }
 
-/** What a host that shows the page beside a list decides for it. The host owns the bar. */
+/** What a host that shows the page beside a list decides for it. The host owns the bar's buttons. */
 export interface DetailPane {
   top: number;
+  /** What the title and the content stand in, when it is not the reading column. */
+  column?: ReadingColumn;
+  /** The pane's own native bar already softens what passes under it. */
+  nativeBar?: boolean;
   /** Trailing room that keeps the content clear of the side column. */
   paddingRight: number;
   /** How far the scroll view itself runs under that column. */
@@ -107,7 +93,6 @@ export function DetailPage({
   barAccessory,
   padded = false,
   pane,
-  columnStyle,
   onRefresh,
   onScrollOffset,
   form = false,
@@ -128,7 +113,6 @@ export function DetailPage({
   /** The route already pads this page clear of the side column. */
   padded?: boolean;
   pane?: DetailPane;
-  columnStyle?: StyleProp<ViewStyle>;
   onRefresh?: () => Promise<unknown>;
   onScrollOffset?: (offset: number) => void;
   /** The page has fields: the keyboard never covers the one being written. */
@@ -139,22 +123,11 @@ export function DetailPage({
   const side = useSideInsets();
   const bottom = useRouterTabBarBottomInset();
   const readable = useParticipantLayout("detail");
-  const floatingBack = useFloatingBack();
+  const column = pane?.column ?? { content: readable.content, lead: readable.gutter };
+  const floatingBack = useFloatingBack() && !pane;
   const nativeEdge = !pane && !floatingBack && hasNativeScrollEdge();
   const refreshControl = usePullRefresh(() => onRefresh?.());
-  const [scrolled, setScrolled] = useState(false);
-  const {
-    progress,
-    scrollY,
-    ref: nameRef,
-    update,
-    shown,
-  } = useNameReveal(useBarCentreY({ floatingBack }));
-  const nameFade = useLargeTitleFade(progress);
-  const heading = useMemo(
-    () => ({ nameRef, nameFade: pane ? null : nameFade }),
-    [nameRef, nameFade, pane],
-  );
+  const page = usePageTitle({ floatingBack });
   const ink = useWashInk();
   const Scroll = form ? KeyboardScrollView : Animated.ScrollView;
   const wash = backdrop ? (
@@ -165,15 +138,13 @@ export function DetailPage({
   return (
     <>
       {wash}
-      <ScrollEdge enabled={nativeEdge} active={scrolled}>
+      <ScrollEdge enabled={nativeEdge} active={page.scrolled}>
         <Scroll
           testID={testID}
           onScroll={(event) => {
             const offset = event.nativeEvent.contentOffset.y;
             onScrollOffset?.(offset);
-            if (pane) return;
-            setScrolled(offset > 8);
-            update(offset);
+            page.onOffset(offset);
           }}
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="never"
@@ -183,7 +154,7 @@ export function DetailPage({
             paddingBottom: Math.max(40, bottom + space.xxl),
             paddingLeft: pane ? 0 : side.left,
             paddingRight: pane ? pane.paddingRight : side.right,
-            paddingTop: pane ? pane.top : insets.top + TOP_GAP,
+            paddingTop: pane ? pane.top : insets.top + PAGE_TOP_GAP,
           }}
           // H55: a scroll view clips the hero it draws, so on a padded route it takes the column back.
           style={{
@@ -193,31 +164,33 @@ export function DetailPage({
           }}
         >
           {hero}
-          <HeadingContext.Provider value={heading}>
+          <HeadingContext.Provider value={page}>
             <View
               testID={testID ? `${testID}-content` : undefined}
-              style={[{ flexGrow: 1, gap: space.xxl }, columnStyle ?? readable.content]}
+              style={[{ flexGrow: 1, gap: space.xxl }, column.content]}
             >
               <InkContext.Provider value={ink}>{children}</InkContext.Provider>
             </View>
           </HeadingContext.Provider>
         </Scroll>
       </ScrollEdge>
-      {scrolled && title ? (
-        <ScrollBarTitle
+      {title ? (
+        <PageBarTitle
+          page={page}
           nativeEdge={nativeEdge}
           floatingBack={floatingBack}
-          progress={progress}
           title={title}
           subtitle={subtitle}
-          end={barEnd}
+          // A pane has no back circle to stand clear of.
+          column={pane ? column : undefined}
+          solid={pane?.nativeBar}
+          end={barEnd + (pane ? pane.paddingRight - pane.bleedRight : 0)}
           padded={padded}
-          scrollY={scrollY}
           backdrop={backdrop}
           hero={barHero}
         />
       ) : null}
-      {scrolled ? barAccessory?.(shown) : null}
+      {page.scrolled ? barAccessory?.(page.shown) : null}
     </>
   );
 }
@@ -229,7 +202,7 @@ export function DetailHeading({
   kicker,
   title,
   field,
-  color = colors.label,
+  color,
   onLayout,
   children,
 }: {
@@ -243,9 +216,8 @@ export function DetailHeading({
   onLayout?: (event: LayoutChangeEvent) => void;
   children?: ReactNode;
 }) {
-  const heading = useContext(HeadingContext);
-  if (!heading) throw new Error("DetailHeading must be inside DetailPage");
-  const { nameRef, nameFade } = heading;
+  const page = useContext(HeadingContext);
+  if (!page) throw new Error("DetailHeading must be inside DetailPage");
   return (
     <View onLayout={onLayout} style={{ gap: space.md }}>
       {art || actions ? (
@@ -262,21 +234,7 @@ export function DetailHeading({
       ) : null}
       <View style={{ gap: space.xs }}>
         {kicker}
-        {field ? (
-          <Animated.View ref={nameRef} style={nameFade}>
-            {field}
-          </Animated.View>
-        ) : title ? (
-          <Animated.Text
-            accessibilityRole="header"
-            selectable
-            ref={nameRef}
-            dynamicTypeRamp="title1"
-            style={[type.title, { color }, nameFade]}
-          >
-            {title}
-          </Animated.Text>
-        ) : null}
+        <PageTitle page={page} title={title} field={field} kind="name" color={color} />
         {children}
       </View>
     </View>

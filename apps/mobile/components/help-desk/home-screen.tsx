@@ -256,14 +256,14 @@ export function HelpDeskScreen() {
     <HelpPage
       title={t("helpDesk")}
       showBack={false}
-      fixedTitle
       menu={allowed ? { label: t("helpMore"), items: menuItems } : undefined}
-      filterMenu={
+      filter={
         allowed
           ? {
-              label: t("scheduleFilter"),
+              accessibilityLabel: t("scheduleFilter"),
               active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map((entry) => ({ ...entry, title: entry.label })),
+              items: entries,
+              onSelect: (id) => entries.find((entry) => entry.id === id)?.onPress(),
             }
           : undefined
       }

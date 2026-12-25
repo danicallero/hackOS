@@ -6,7 +6,7 @@ let mockNfcSupported = true;
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => mockNfcSupported }));
 
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo, Alert, Dimensions } from "react-native";
 import { DiaryScreen } from "@/components/diary-screen";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry, DiaryScanResult } from "@/lib/diary";
@@ -16,6 +16,8 @@ import {
   setNotificationPermissionGate,
   setNotificationQuestionSettled,
 } from "@/lib/notification-permission-gate";
+import { readingColumn } from "@/theme/layout-participant";
+import { paintedSpan } from "./painted-span";
 import { renderMobile } from "./render";
 
 type MenuProps = {
@@ -167,7 +169,6 @@ jest.mock("react-native-reanimated", () => ({
 }));
 jest.mock("@/theme/colors", () => ({
   colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
-  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/router-tabs-inset", () => ({
@@ -828,5 +829,24 @@ describe("Empty contacts (#935)", () => {
     expect(await screen.findByText("diaryEmptyDescription")).toBeTruthy();
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
     expect(await screen.findByText("diaryCompaniesEmptyDescription")).toBeTruthy();
+  });
+});
+
+describe("Page title (H55)", () => {
+  const before = Dimensions.get("window");
+  const resize = (window: typeof before) =>
+    act(async () => Dimensions.set({ window, screen: window }));
+  afterEach(() => resize(before));
+
+  it.each([
+    [390, 844],
+    [820, 1180],
+    [1180, 820],
+  ])("stands on the line of the content under it at %i by %i", async (width, height) => {
+    await resize({ ...before, width, height });
+    await renderMobile(<DiaryScreen />);
+    const line = paintedSpan("page-title", width).left;
+    expect(line).toBe(readingColumn(width).lead);
+    expect(paintedSpan("diary-scan", width).left).toBe(line);
   });
 });

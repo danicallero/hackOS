@@ -15,6 +15,9 @@ jest.mock("@/lib/use-nfc-supported", () => ({
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { Dimensions, Linking, Platform } from "react-native";
 import { QrCamera } from "@/components/QrCamera";
+import { readingColumn } from "@/theme/layout-participant";
+
+const SURFACE = { title: "Scanner", column: readingColumn(390) };
 
 let mockCameraProps: { onBarcodeScanned?: unknown };
 let mockReaderProps: {
@@ -87,7 +90,7 @@ beforeEach(() => {
 
 it("starts Android NFC automatically and toggles it only from the symbol", async () => {
   Platform.OS = "android";
-  const view = await render(<QrCamera nfcFirst onValue={jest.fn()} />);
+  const view = await render(<QrCamera surface={SURFACE} onValue={jest.fn()} />);
   expect(mockReaderProps.visible).toBe(true);
   expect(mockReaderProps.showAndroidOverlay).toBe(false);
   expect(view.getAllByRole("button", { name: "scannerNfcStop" })).toHaveLength(1);
@@ -103,7 +106,7 @@ it("starts Android NFC automatically and toggles it only from the symbol", async
 
 it("keeps the granted camera unmounted until explicitly opened and unmounts on close", async () => {
   const onClose = jest.fn();
-  const view = await render(<QrCamera nfcFirst onValue={jest.fn()} onClose={onClose} />);
+  const view = await render(<QrCamera surface={SURFACE} onValue={jest.fn()} onClose={onClose} />);
   expect(mockUseCameraPermissions).not.toHaveBeenCalled();
   expect(mockCameraMounted).not.toHaveBeenCalled();
   expect(view.getAllByRole("button", { name: "scannerNfcScan" })[0]!).toBeTruthy();
@@ -118,7 +121,7 @@ it("keeps the granted camera unmounted until explicitly opened and unmounts on c
 it("requests camera permission only after opening the NFC-first camera fallback", async () => {
   mockPermission = { status: "undetermined", granted: false, canAskAgain: true };
   const view = await render(
-    <QrCamera nfcFirst onValue={jest.fn()} autoStartNfc requestCameraOnFocus={false} />,
+    <QrCamera surface={SURFACE} onValue={jest.fn()} autoStartNfc requestCameraOnFocus={false} />,
   );
   expect(mockReaderProps.visible).toBe(true);
   await act(() => mockReaderProps.onClose());
@@ -130,19 +133,21 @@ it("requests camera permission only after opening the NFC-first camera fallback"
 
 it("preserves NFC-first session keys without mounting a camera", async () => {
   const onValue = jest.fn();
-  const view = await render(<QrCamera nfcFirst autoStartNfc onValue={onValue} />);
+  const view = await render(<QrCamera surface={SURFACE} autoStartNfc onValue={onValue} />);
   expect(mockReaderProps.visible).toBe(true);
   await act(() => mockReaderProps.onClose());
-  await view.rerender(<QrCamera nfcFirst autoStartNfc onValue={onValue} />);
+  await view.rerender(<QrCamera surface={SURFACE} autoStartNfc onValue={onValue} />);
   expect(mockReaderProps.visible).toBe(false);
-  await view.rerender(<QrCamera nfcFirst autoStartNfc nfcSessionKey={1} onValue={onValue} />);
+  await view.rerender(
+    <QrCamera surface={SURFACE} autoStartNfc nfcSessionKey={1} onValue={onValue} />,
+  );
   expect(mockReaderProps.visible).toBe(true);
   expect(mockUseCameraPermissions).not.toHaveBeenCalled();
 });
 
 it("keeps unsupported NFC-first hardware camera-free and exposes fallbacks", async () => {
   mockNfcSupported = false;
-  const view = await render(<QrCamera nfcFirst autoStartNfc onValue={jest.fn()} />);
+  const view = await render(<QrCamera surface={SURFACE} autoStartNfc onValue={jest.fn()} />);
   expect(view.queryByRole("button", { name: "scannerNfcScan" })).toBeNull();
   expect(view.getByRole("button", { name: "scannerCamera" })).toBeTruthy();
   expect(view.getByRole("button", { name: "scannerEnterManually" })).toBeTruthy();
@@ -151,7 +156,7 @@ it("keeps unsupported NFC-first hardware camera-free and exposes fallbacks", asy
 
 it("accepts manual entry from the NFC surface without mounting a camera", async () => {
   const onValue = jest.fn();
-  const view = await render(<QrCamera nfcFirst onValue={onValue} />);
+  const view = await render(<QrCamera surface={SURFACE} onValue={onValue} />);
   await fireEvent.press(view.getByRole("button", { name: "scannerEnterManually" }));
   await fireEvent.changeText(view.getByLabelText("scannerManualEntryTitle"), "BADGE-123");
   await fireEvent.press(view.getByRole("button", { name: "scannerRegister" }));
@@ -160,7 +165,9 @@ it("accepts manual entry from the NFC surface without mounting a camera", async 
 });
 
 it("disables NFC-first capture actions while a result needs attention", async () => {
-  const view = await render(<QrCamera nfcFirst scanningEnabled={false} onValue={jest.fn()} />);
+  const view = await render(
+    <QrCamera surface={SURFACE} scanningEnabled={false} onValue={jest.fn()} />,
+  );
   for (const name of ["scannerNfcScan", "scannerCamera", "scannerEnterManually"]) {
     for (const control of view.getAllByRole("button", { name })) expect(control).toBeDisabled();
   }

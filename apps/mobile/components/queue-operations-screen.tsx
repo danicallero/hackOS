@@ -1,11 +1,8 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { useFocusEffect, useNavigation, usePathname, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { ActionButton, EmptyState, StatusPill } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -14,9 +11,9 @@ import { ScreenState } from "@/components/screen-state";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
-import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -27,14 +24,12 @@ import {
   type QueueSearchResult,
   type RoomView,
 } from "@/lib/queue-search";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { showFailure } from "@/lib/show-failure";
-import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
+import { canOperateQueues } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { headerSearchOptions } from "@/lib/use-header-search";
 import { useHeldList } from "@/lib/use-held-list";
-import { radius, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -48,10 +43,6 @@ export function QueueOperationsScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const router = useRouter();
-  const pathname = usePathname();
-  const usesOthersStack = isPadIdiom() && pathname.includes("/others/operations");
-  const headerNavigation = useNavigation(usesOthersStack ? "/(tabs)/others" : undefined);
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const { width } = useWindowDimensions();
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [notifyingEntryId, setNotifyingEntryId] = useState<number | null>(null);
@@ -61,7 +52,6 @@ export function QueueOperationsScreen() {
   const [justCalledEntryIds, setJustCalledEntryIds] = useState<Set<number>>(new Set());
   const canOperate = canOperateQueues(me?.capabilities ?? []);
   const columns = width >= 1_100 ? 3 : width >= 680 ? 2 : 1;
-  const usesListTitle = isPadIdiom();
 
   const fetchRooms = useCallback(() => apiFetch<RoomView[]>("/api/queue/rooms/views"), []);
   const { data, loading, error, staleSince, load } = useCachedApi(
@@ -84,41 +74,46 @@ export function QueueOperationsScreen() {
     );
   }, []);
 
-  const barTitle = useBarTitleOptions(t("tabQueueOperations"));
-  useLayoutEffect(() => {
-    headerNavigation.setOptions({
-      ...(usesListTitle ? { title: "", headerLargeTitle: false } : barTitle),
-      headerRight: () => (
-        <FilterMenu
-          embedded={isRealLiquidGlassAvailable()}
-          accessibilityLabel={t("scheduleFilter")}
-          active={roomFilters.length > 0}
-          items={[
+  const frame = {
+    title: t("tabQueueOperations"),
+    grid: true,
+    onRefresh: load,
+    actions: [
+      {
+        filter: {
+          accessibilityLabel: t("scheduleFilter"),
+          active: roomFilters.length > 0,
+          items: [
             {
               id: "all",
               label: t("queueOpsFilterAll"),
-              icon: "square.grid.2x2",
+              icon: "square.grid.2x2" as const,
               selected: roomFilters.length === 0,
             },
             {
               id: "live",
               label: t("queueOpsFilterLive"),
-              icon: "play.circle",
+              icon: "play.circle" as const,
               selected: roomFilters.includes("live"),
             },
             {
               id: "paused",
               label: t("queueOpsFilterPaused"),
-              icon: "pause.circle",
+              icon: "pause.circle" as const,
               selected: roomFilters.includes("paused"),
             },
-          ]}
-          onSelect={selectRoomFilter}
-        />
-      ),
-      headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder"), setQuery),
-    });
-  }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);
+          ],
+          onSelect: selectRoomFilter,
+        },
+      },
+    ],
+    search: {
+      label: t("scheduleSearch"),
+      placeholder: t("queueOpsSearchPlaceholder"),
+      query,
+      onChange: setQuery,
+    },
+  };
 
   // H31: pausing or resuming a room keeps its card until the filter changes.
   const { items: visibleRooms } = useHeldList(
@@ -208,8 +203,6 @@ export function QueueOperationsScreen() {
     }, [canOperate, load, me?.id]),
   );
 
-  const refreshControl = usePullRefresh(load);
-
   const openTeam = useCallback(
     (entryId: number, roomId: number) => {
       router.push({
@@ -257,40 +250,14 @@ export function QueueOperationsScreen() {
 
   if (!canOperate) {
     return (
-      <ScreenState
-        icon="lock.fill"
-        art="locked"
-        title={t("noAccessTitle")}
-        description={t("queueOpsAccessDescription")}
-      />
-    );
-  }
-
-  if (searchActive) {
-    return (
-      <FlatList
-        data={searchResults}
-        keyExtractor={(item) => String(item.entry.id)}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          flexGrow: 1,
-          gap: 12,
-          padding: 16,
-          paddingBottom: tabBarBottomInset + 16,
-          paddingTop: 16,
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: 12 }}>
-            {usesListTitle ? <QueueOperationsListTitle /> : null}
-            {/* Zero is left to the empty state below — it already says "No results". */}
-            {searchResults.length ? <SearchResultCount count={searchResults.length} /> : null}
-          </View>
-        }
-        ListEmptyComponent={
-          <NoResultsState onClear={roomFilters.length > 0 ? () => setRoomFilters([]) : undefined} />
-        }
-        renderItem={renderTeamQueueCard}
-      />
+      <TitledPage title={frame.title}>
+        <ScreenState
+          icon="lock.fill"
+          art="locked"
+          title={t("noAccessTitle")}
+          description={t("queueOpsAccessDescription")}
+        />
+      </TitledPage>
     );
   }
 
@@ -306,59 +273,70 @@ export function QueueOperationsScreen() {
     />
   );
 
+  // One page for the rooms and the search, so its bar keeps the open search field.
   return (
-    <FlatList
-      key={columns}
-      data={visibleRooms}
-      keyExtractor={(item) => String(item.room.id)}
-      numColumns={columns}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        flexGrow: 1,
-        gap: 12,
-        padding: 16,
-        paddingBottom: tabBarBottomInset + 16,
-        paddingTop: 16,
-      }}
-      columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
-      refreshControl={refreshControl}
-      ListHeaderComponent={
-        <View style={{ gap: 12 }}>
-          {usesListTitle ? <QueueOperationsListTitle /> : null}
-          <StaleDataBanner updatedAt={staleSince} />
-          {error && data ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        </View>
-      }
-      ListEmptyComponent={
-        loading ? (
-          <RequestFeedback loading />
-        ) : error ? (
-          <RequestFeedback error={error} onRetry={() => void load()} />
-        ) : rooms.length > 0 ? (
-          <NoResultsState onClear={() => setRoomFilters([])} />
+    <TitledPage {...frame}>
+      {({ contentStyle, scroll, title }) =>
+        searchActive ? (
+          <FlatList
+            key="search"
+            {...scroll}
+            data={searchResults}
+            keyExtractor={(item) => String(item.entry.id)}
+            contentContainerStyle={{ ...contentStyle, gap: space.md }}
+            ListHeaderComponent={
+              <View style={{ gap: space.md }}>
+                {title}
+                {/* Zero is left to the empty state below, which already says "No results". */}
+                {searchResults.length ? <SearchResultCount count={searchResults.length} /> : null}
+              </View>
+            }
+            ListEmptyComponent={
+              <NoResultsState
+                onClear={roomFilters.length > 0 ? () => setRoomFilters([]) : undefined}
+              />
+            }
+            renderItem={renderTeamQueueCard}
+          />
         ) : (
-          <EmptyState
-            icon="door.left.hand.closed"
-            art="queue"
-            title={t("queueOpsEmptyTitle")}
-            description={t("queueOpsEmptyDescription")}
+          <FlatList
+            key={columns}
+            {...scroll}
+            data={visibleRooms}
+            keyExtractor={(item) => String(item.room.id)}
+            numColumns={columns}
+            contentContainerStyle={{ ...contentStyle, gap: space.md }}
+            columnWrapperStyle={columns > 1 ? { gap: space.md } : undefined}
+            ListHeaderComponent={
+              <View style={{ gap: space.md }}>
+                {title}
+                <StaleDataBanner updatedAt={staleSince} />
+                {error && data ? (
+                  <RequestFeedback error={error} onRetry={() => void load()} />
+                ) : null}
+              </View>
+            }
+            ListEmptyComponent={
+              loading ? (
+                <RequestFeedback loading />
+              ) : error ? (
+                <RequestFeedback error={error} onRetry={() => void load()} />
+              ) : rooms.length > 0 ? (
+                <NoResultsState onClear={() => setRoomFilters([])} />
+              ) : (
+                <EmptyState
+                  icon="door.left.hand.closed"
+                  art="queue"
+                  title={t("queueOpsEmptyTitle")}
+                  description={t("queueOpsEmptyDescription")}
+                />
+              )
+            }
+            renderItem={renderRoomCard}
           />
         )
       }
-      renderItem={renderRoomCard}
-    />
-  );
-}
-
-function QueueOperationsListTitle() {
-  const { t } = useLocale();
-  return (
-    <Text
-      dynamicTypeRamp="largeTitle"
-      style={{ ...type.largeTitle, color: colors.label, fontWeight: "700", paddingVertical: 8 }}
-    >
-      {t("tabQueueOperations")}
-    </Text>
+    </TitledPage>
   );
 }
 

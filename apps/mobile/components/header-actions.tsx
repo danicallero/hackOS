@@ -12,7 +12,6 @@ import {
   type PaneBarMenuAction,
   type PaneBarSubmenu,
 } from "@/lib/pane-header-items";
-import { screenTitleElement } from "@/lib/screen-header-options";
 import { space } from "@/theme";
 
 export type HeaderIcon = Extract<SymbolViewProps["name"], string>;
@@ -257,9 +256,4 @@ export function HeaderActions({ left, right }: { left?: HeaderAction[]; right?: 
       ) : null}
     </>
   );
-}
-
-/** H55: the title of a top-level screen, leading on the bar without a capsule behind it. */
-export function headerTitle(title: string): HeaderControl {
-  return { id: "title", control: screenTitleElement(title, { inPane: false, numberOfLines: 1 }) };
 }

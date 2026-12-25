@@ -119,6 +119,9 @@ jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
     Button: () => null,
     Badge: () => null,
+    Label: () => null,
+    Menu: () => null,
+    MenuAction: () => null,
     Spacer: () => null,
     View: () => null,
   });
@@ -997,7 +1000,7 @@ it("gives the winners the display up to its edge beside the Duo's side column (H
   await act(async () => restore());
 });
 
-it("gives the gallery the common large title with a soft scroll edge, not a hard cut (H18)", async () => {
+it("gives the gallery the page title every tab has, with a soft scroll edge, not a hard cut (H18)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
@@ -1009,7 +1012,8 @@ it("gives the gallery the common large title with a soft scroll edge, not a hard
   mockGlass = true;
   await renderMobile(<ProjectGalleryScreen />);
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
-  expect(options.headerLargeTitle).toBe(true);
+  expect(options.headerLargeTitle).toBe(false);
+  expect(screen.getByTestId("page-title")).toBeTruthy();
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
 });
 

@@ -37,6 +37,7 @@ jest.mock("@/lib/server-events", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused,
+  useNavigation: () => ({ setOptions: jest.fn() }),
   useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
 }));
 jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
@@ -46,7 +47,7 @@ jest.mock("@/components/glass-view", () => ({
 }));
 jest.mock("@/components/native-ui", () => ({
   ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
-  AdaptiveBackButton: ({ onPress }: { onPress: () => void }) =>
+  LegacyBackButton: ({ onPress }: { onPress: () => void }) =>
     require("react").createElement(require("react-native").Pressable, {
       accessibilityLabel: "back",
       accessibilityRole: "button",

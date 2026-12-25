@@ -7,8 +7,13 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
   usePathname: () => "/operations",
   useRouter: () => ({ push: jest.fn() }),
+  useScrollToTop: () => {},
 }));
 
+jest.mock(
+  "@/components/header-actions",
+  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
+);
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
   apiFetch: jest.fn(),
@@ -56,6 +61,7 @@ jest.mock("@/theme/colors", () => ({
 import { QueueOperationsScreen } from "@/components/queue-operations-screen";
 import { apiFetch } from "@/lib/api";
 import type { RoomView } from "@/lib/queue-search";
+import { headerFilter, selectFilter } from "./header-actions-mock";
 import { renderMobile } from "./render";
 
 const mockApiFetch = apiFetch as jest.Mock;
@@ -112,8 +118,7 @@ describe("queue operations search (H29-H31)", () => {
       hideWhenScrolling: true,
       placement: "integratedButton",
     });
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight).toEqual(expect.any(Function));
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.embedded).toBe(true);
+    expect(headerFilter().active).toBe(false);
 
     await search("daniel ca");
 
@@ -135,22 +140,19 @@ describe("queue operations search (H29-H31)", () => {
     });
     await renderMobile(<QueueOperationsScreen />);
     await waitFor(() => expect(screen.getByText("Aula 3.1")).toBeTruthy());
-    const select = async (id: string) => {
-      await act(async () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onSelect(id));
-    };
-    await select("live");
+    await selectFilter("live");
     expect(screen.queryByText("Aula 3.1")).toBeNull();
-    await select("paused");
+    await selectFilter("paused");
     expect(screen.getByText("Aula 3.1")).toBeTruthy();
     expect(screen.getByText("Aula 3.0")).toBeTruthy();
-    await select("live");
+    await selectFilter("live");
     expect(screen.queryByText("Aula 3.0")).toBeNull();
     await search("daniel");
     expect(screen.getByText("Aula 3.1")).toBeTruthy();
     expect(screen.queryByText("Aula 3.0")).toBeNull();
-    await select("all");
+    await selectFilter("all");
     expect(screen.getByText("Aula 3.0")).toBeTruthy();
-    expect(mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.active).toBe(false);
+    expect(headerFilter().active).toBe(false);
   });
 
   it("falls back to the empty state, with no duplicate count line, when nothing matches", async () => {
