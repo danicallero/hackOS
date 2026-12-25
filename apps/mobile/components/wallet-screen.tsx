@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Linking, Platform, useColorScheme, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
+import { GoogleWalletButton } from "@/components/google-wallet-button";
 import { ActionButton } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -213,21 +214,10 @@ export default function WalletScreen({
     const downloadFile = () => {
       if (!actionBusy) void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`);
     };
-    const walletButton = (
-      <RNWalletView
-        buttonStyle={ButtonStyle.BLACK}
-        buttonType={ButtonType.PRIMARY}
-        onPress={add}
-        style={[
-          { opacity: actionBusy ? 0.5 : 1 },
-          Platform.OS === "ios" ? { height: 48, width: "100%" } : null,
-        ]}
-      />
-    );
     action =
       Platform.OS === "android" ? (
         <View style={{ alignItems: "center", gap: 8 }}>
-          {walletButton}
+          <GoogleWalletButton disabled={actionBusy} onPress={add} />
           <ActionButton
             disabled={actionBusy}
             label={t("walletDownloadPkpass")}
@@ -236,7 +226,12 @@ export default function WalletScreen({
           />
         </View>
       ) : (
-        walletButton
+        <RNWalletView
+          buttonStyle={ButtonStyle.BLACK}
+          buttonType={ButtonType.PRIMARY}
+          onPress={add}
+          style={{ height: 48, opacity: actionBusy ? 0.5 : 1, width: "100%" }}
+        />
       );
   } else if (value && showAppleWalletFileHandoff) {
     action = (
