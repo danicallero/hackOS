@@ -311,7 +311,7 @@ index 1f5bdf5..c82a933 100644
  
      for (NSUInteger i = changeRootIndex; i < controllers.count; i++) {
 diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
-index fdbd403..5a77e0d 100644
+index fdbd403..f4bf847 100644
 --- a/ios/RNSScreenStackHeaderConfig.mm
 +++ b/ios/RNSScreenStackHeaderConfig.mm
 @@ -21,6 +21,7 @@
@@ -402,7 +402,25 @@ index fdbd403..5a77e0d 100644
  
    // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items
    // (setting nav bar visibility should be done after `navitem.*BarButtonItems`).
-@@ -968,6 +1008,7 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -942,6 +982,17 @@ RNS_IGNORE_SUPER_CALL_END
+     // back button title should be not visible next to back button,
+     // but it should still appear in back menu
+     prevItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
++
++    // UIKit gives the back button it draws in a vertical bar (iPhone Duo) no accessibility label.
++    UIBarButtonItem *backBarButtonItem = nil;
++    if (resolvedBackTitle.length > 0) {
++      backBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:resolvedBackTitle
++                                                           style:UIBarButtonItemStylePlain
++                                                          target:nil
++                                                          action:nil];
++      backBarButtonItem.accessibilityLabel = resolvedBackTitle;
++    }
++    prevItem.backBarButtonItem = backBarButtonItem;
+   }
+ #endif
+ }
+@@ -968,6 +1019,7 @@ RNS_IGNORE_SUPER_CALL_END
  
  - (NSArray<UIBarButtonItem *> *)barButtonItemsFromConfigs:(NSArray<NSDictionary<NSString *, id> *> *)dicts
                                           withCurrentItems:(NSArray<UIBarButtonItem *> *)currentItems
@@ -410,7 +428,7 @@ index fdbd403..5a77e0d 100644
  {
    if (dicts.count == 0) {
      return currentItems;
-@@ -977,26 +1018,41 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -977,26 +1029,41 @@ RNS_IGNORE_SUPER_CALL_END
    for (NSUInteger i = 0; i < dicts.count; i++) {
      NSDictionary *dict = dicts[i];
      if (dict[@"buttonId"] || dict[@"menu"]) {

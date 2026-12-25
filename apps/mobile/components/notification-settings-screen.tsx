@@ -124,6 +124,7 @@ function CategoryRow({
       accessibilityLabel={`${title}, ${summary}`}
       menu={(trigger) => (
         <ChannelMenu
+          label={`${title}, ${summary}`}
           items={channels.map((channel) => ({
             id: channel,
             label: channelLabel(channel, t),

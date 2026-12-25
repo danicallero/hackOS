@@ -19,10 +19,7 @@ jest.mock("expo-router", () => ({
   }),
   useScrollToTop: () => {},
 }));
-jest.mock(
-  "@/components/header-actions",
-  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
-);
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/lib/api", () => ({ apiFetch: (...a: unknown[]) => mockFetch(...a) }));
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { capabilities: ["helpdesk:request"] } }),

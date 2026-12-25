@@ -177,10 +177,7 @@ export function PeopleDirectoryScreen({
     [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
   // Its own bar item: iOS 26 would otherwise merge it with the search into one capsule.
-  const paneItems = useMemo(
-    () => [filterMenuBarItem({ ...filter, rows: filterItems })],
-    [filter, filterItems],
-  );
+  const paneItems = useMemo(() => [filterMenuBarItem(filter)], [filter]);
 
   const load = useCallback(async () => {
     setLoading(true);

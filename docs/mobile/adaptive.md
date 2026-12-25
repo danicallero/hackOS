@@ -152,7 +152,10 @@ keeps horizontal bars on the inner display in portrait. On a foldable iPhone wit
 Liquid Glass, `modules/system-tab-bar`'s `SystemSideBar` hosts a `UITabBarController`
 over the whole window, so UIKit places the column around the camera: the direct tabs
 are `UITab`s, and the overflow is a separate prominent tab (iOS 27) whose `UIMenu`
-opens from it. It takes touches only on its tabs. The overflow's menu button must
+opens from it. It takes touches only on its tabs. The controller is attached and
+sized only at layout, never on entering the window, by autoresizing or to an empty size. A page
+covered while the phone unfolds comes back with its old size and grows in the same pass, and UIKit
+drops the column of a controller narrower than the window until the next resize (#1923). The overflow's menu button must
 already stand over that tab before the touch: a button moved there on press opens its
 menu in the window's top corner. It is used only while the system reports a vertical
 bar edge. Android, older systems and binaries without the module use the JS
@@ -205,9 +208,9 @@ position depends on a header height. Android and iPad on Mac draw the bar of eac
 
  `modules/fold-region` reads `UIView.reservedRegions(kind:)`
 for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
-edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
-pose changes and polls natively every 400 ms because moving the hinge changes neither window size
-nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module polls
+natively every 400 ms, because moving the hinge changes neither window size nor traits, and emits
+only a pose that changed. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
 so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's

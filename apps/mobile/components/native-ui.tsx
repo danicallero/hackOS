@@ -35,7 +35,7 @@ import { SearchField } from "@/components/search-field";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { EmptyArtKind } from "@/lib/brand-artwork";
-import type { HapticIntent } from "@/lib/haptics";
+import { type HapticIntent, withSystemHaptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -49,6 +49,7 @@ import {
   space,
   type,
 } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
 
 /** The name over a group. `trailing` is the control that acts on that group. */
@@ -204,18 +205,22 @@ export function Separator({
 const CENTERED: ViewStyle = { alignSelf: "center" };
 
 /** Android draws UIKit's switch (`IosSwitch`) instead of Material's. Use this, not RN's Switch. */
-export function AppSwitch({ style, ...rest }: SwitchProps) {
+export function AppSwitch({ style, onValueChange, ...rest }: SwitchProps) {
   const ink = useInk();
-  const props = { ...rest, style: [CENTERED, style] };
+  const styled = { ...rest, style: [CENTERED, style] };
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
   if (Platform.OS !== "android") {
+    const props = {
+      ...styled,
+      onValueChange: (value: boolean) => withSystemHaptic(() => void onValueChange?.(value)),
+    };
     return ink.scheme === "dark" ? (
       <Switch ios_backgroundColor={switchOffTrack(ink)} {...props} />
     ) : (
       <Switch {...props} />
     );
   }
-  return <IosSwitch {...props} />;
+  return <IosSwitch {...styled} onValueChange={onValueChange} />;
 }
 
 const ROW_STYLE: ViewStyle = {
@@ -347,7 +352,7 @@ export function MenuRow({
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
           accessibilityRole="button"
           onPress={onPress}
-          style={{ alignSelf: "stretch", flex: stacked ? undefined : 1, flexDirection: "row" }}
+          style={{ alignSelf: "stretch", flexDirection: "row", ...rowShare(!stacked) }}
         >
           {text}
           <Disclosure />

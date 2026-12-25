@@ -54,9 +54,10 @@ jest.mock("@/lib/alert", () => ({
   alert: (...args: Parameters<typeof mockAlert>) => mockAlert(...args),
 }));
 
-jest.mock("@expo/ui/community/menu", () => {
-  return { MenuView: ({ children }: { children: unknown }) => children };
-});
+jest.mock("@/components/app-menu", () => ({
+  ...jest.requireActual("@/components/app-menu"),
+  MenuView: ({ children }: { children: unknown }) => children,
+}));
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
   useNavigation: () => ({ setOptions: jest.fn() }),
@@ -151,7 +152,7 @@ jest.mock("@/lib/env", () => ({
   API_URL: "https://api.example.test",
   EVENT_WEBSITE_URL: "https://event.example",
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => {
   const translate = (key: string, values?: Record<string, string>) =>
     ({

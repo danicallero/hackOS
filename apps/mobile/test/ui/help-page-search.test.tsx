@@ -11,11 +11,7 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({}),
   useScrollToTop: () => {},
 }));
-jest.mock(
-  "@/components/header-actions",
-  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
-);
-jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));

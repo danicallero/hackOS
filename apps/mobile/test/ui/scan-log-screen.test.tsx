@@ -12,10 +12,7 @@ jest.mock("expo-router", () => ({
   useRoute: () => ({ key: "log" }),
   useScrollToTop: jest.fn(),
 }));
-jest.mock(
-  "@/components/header-actions",
-  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
-);
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");

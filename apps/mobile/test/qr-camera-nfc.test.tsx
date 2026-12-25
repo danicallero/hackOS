@@ -69,7 +69,7 @@ jest.mock("@/modules/camera-capabilities", () => ({
 jest.mock("@/theme/colors", () => ({
   colors: { background: "black", label: "white", accent: "blue", accentText: "white" },
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./ui/haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/components/nfc-reader", () => ({
   NfcReader: (props: typeof mockReaderProps) => {

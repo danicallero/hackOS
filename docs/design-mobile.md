@@ -349,7 +349,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   bar; `pageSheet` on iOS) instead of `Modal presentationStyle="pageSheet"`, so
   sheet content never adds the status-bar inset. Use `MenuView` from
   `app-menu.tsx` (UIKit menu on iOS, `MenuPopover` on Android) instead of
-  `@expo/ui/community/menu`, `alert()` from `lib/alert.ts` for every dialog
+  `@expo/ui/community/menu`: its `accessibilityLabel` is the button's name on iOS,
+  where the trigger's own label is never read. Use `alert()` from `lib/alert.ts` for every dialog
   (with as many buttons as it needs) and `chooseAction` for a list of actions, never the system's
   `Alert` or `ActionSheetIOS` (`test/system-alerts.test.ts`), `AppSwitch`, `AppActivityIndicator`,
   `usePullRefresh`, `DateTimeField` (wheel sheet on Android) and never

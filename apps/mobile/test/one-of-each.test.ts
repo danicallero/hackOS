@@ -96,6 +96,20 @@ it("a search inside a page is SearchField (H55)", () => {
   });
 });
 
+/** The library's own menu leaves its button without a name on iOS (#1974). */
+function libraryMenus(tree: ts.SourceFile) {
+  return tree.statements.filter(
+    (node) =>
+      ts.isImportDeclaration(node) &&
+      node.moduleSpecifier.getText().includes("@expo/ui/community/menu") &&
+      !node.importClause?.isTypeOnly,
+  ).length;
+}
+
+it("every menu is app-menu's (H55)", () => {
+  expect(countIn(["app", "components"], libraryMenus)).toEqual({});
+});
+
 const RULE_SIZE = /^(height|width|border(Top|Bottom|Left|Right|Start|End)?Width)$/;
 
 /** Half a point is 1.5 pixels at 3x: between two rows it came out as two pixels, one or none. */

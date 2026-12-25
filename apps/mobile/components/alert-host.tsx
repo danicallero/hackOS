@@ -13,6 +13,7 @@ import { InkTextInput } from "@/components/ink-text-input";
 import { PressableFeedback, TapSurface } from "@/components/pressable-feedback";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
+import { rowShare } from "@/theme/row-share";
 
 const WIDTH = 270;
 /** Longer labels wrap at half the card's width, so UIKit stacks those buttons. */
@@ -172,7 +173,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
               {buttons.map((button, index) => (
                 <Fragment key={button.text}>
                   {index > 0 ? <Divider vertical={horizontal} /> : null}
-                  <View style={horizontal ? { flex: 1 } : undefined}>
+                  <View style={rowShare(horizontal)}>
                     <AlertButtonView button={button} onPress={() => answer(button)} />
                   </View>
                 </Fragment>

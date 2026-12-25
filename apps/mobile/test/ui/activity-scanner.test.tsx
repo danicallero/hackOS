@@ -74,7 +74,7 @@ jest.mock("@/lib/live-activities/sync", () => ({ bumpActivityScanned: jest.fn() 
 jest.mock("@/lib/live-activities/store", () => ({
   liveActivityDeviceId: jest.fn().mockResolvedValue("device-a"),
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",

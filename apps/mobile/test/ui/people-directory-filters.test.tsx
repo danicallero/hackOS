@@ -3,10 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 const mockSetOptions = jest.fn();
 const mockListPeople = jest.fn();
 const mockPush = jest.fn();
-jest.mock(
-  "@/components/header-actions",
-  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
-);
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 let mockActivityId: string | undefined;
 
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
@@ -51,7 +48,6 @@ jest.mock("@/theme/colors", () => ({
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { headerFilter, selectFilter } from "./header-actions-mock";
 import { renderMobile } from "./render";
 
 const BAR_HEIGHT = 100;
@@ -91,6 +87,10 @@ const PEOPLE = [
   person(3, "Linus", null, null),
 ];
 
+async function select(name: string) {
+  await fireEvent.press(screen.getByRole("menuitem", { name }));
+}
+
 describe("people directory role filters", () => {
   beforeEach(() => {
     mockActivityId = undefined;
@@ -101,17 +101,17 @@ describe("people directory role filters", () => {
   it("combines roles, toggles individual choices and restores unassigned people with All", async () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
-    await selectFilter("role:participant");
+    await select("participant");
     expect(screen.queryByText("Grace")).toBeNull();
     expect(screen.queryByText("Linus")).toBeNull();
-    await selectFilter("role:mentor");
+    await select("mentor");
     expect(screen.getByText("Grace")).toBeTruthy();
     expect(screen.getByText("Ada")).toBeTruthy();
-    await selectFilter("role:participant");
+    await select("participant");
     expect(screen.queryByText("Ada")).toBeNull();
-    await selectFilter("all");
+    await select("roleAll");
     expect(screen.getByText("Linus")).toBeTruthy();
-    expect(headerFilter().active).toBe(false);
+    expect(screen.getByRole("menuitem", { name: "roleAll" }).props.isOn).toBe(true);
   });
 
   it("accepts only one person tap before navigation", async () => {
@@ -141,7 +141,7 @@ describe("people directory role filters", () => {
     expect(screen.getByTestId("page-title")).toHaveTextContent("scannerPeople");
     expect(options()).toMatchObject({ headerLargeTitle: false, title: "scannerPeople" });
 
-    await selectFilter("group:role");
+    await select("peopleGroupRole");
     const titleHeight = 150;
     const rowHeight = 50;
     const rows = [/^mentor/, "Grace", /^participant/, "Ada"];
@@ -179,8 +179,8 @@ describe("people directory role filters", () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
     expect(screen.queryByText("Linus")).toBeNull();
-    await selectFilter("role:participant");
-    await selectFilter("role:mentor");
+    await select("participant");
+    await select("mentor");
     await act(async () =>
       mockSetOptions.mock.calls.at(-1)?.[0].headerSearchBarOptions.onChangeText({
         nativeEvent: { text: "grace@example.com" },

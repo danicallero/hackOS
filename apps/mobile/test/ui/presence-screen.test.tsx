@@ -14,10 +14,7 @@ jest.mock("expo-router", () => ({
   useRoute: () => ({ key: "presence" }),
   useScrollToTop: jest.fn(),
 }));
-jest.mock(
-  "@/components/header-actions",
-  () => jest.requireActual("./header-actions-mock").mockHeaderActions,
-);
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/scanner-db", () => ({ findPersonById: async () => mockFindPerson() }));
