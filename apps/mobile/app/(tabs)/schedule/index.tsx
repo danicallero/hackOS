@@ -30,7 +30,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
 import { GlassIconButton } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { DrawnHeaderActions, HeaderActions, headerTitle } from "@/components/header-actions";
@@ -406,6 +405,8 @@ export default function ScheduleScreen() {
     });
   }, [filteredItems, language, listPrefs, now, todayKey, eventZone, t]);
 
+  const listShown = loading || sections.length === 0 || initialPositioned;
+
   // Also runs on tab (re)selection. Unanimated on mount so the list simply opens on the active
   // card; animated on a tab press so the user can follow where it travels.
   const scrollToActive = useCallback(
@@ -689,7 +690,7 @@ export default function ScheduleScreen() {
                   tint: unreadCount > 0 ? colors.accent : undefined,
                   onPress: openAlerts,
                 },
-                { id: "filter", control: <FilterMenu {...scheduleFilter} /> },
+                { filter: scheduleFilter },
               ]}
             />
           }
@@ -827,12 +828,8 @@ export default function ScheduleScreen() {
                     // A filtered list starts over: kept, its sticky date stays where the old content put it.
                     key={`${selectedKinds.join()}:${scannableOnly}:${listPrefs.sort}`}
                     ref={listRef}
-                    style={{
-                      opacity: loading || sections.length === 0 || initialPositioned ? 1 : 0,
-                    }}
-                    pointerEvents={
-                      loading || sections.length === 0 || initialPositioned ? "auto" : "none"
-                    }
+                    style={{ opacity: listShown ? 1 : 0 }}
+                    pointerEvents={listShown ? "auto" : "none"}
                     sections={sections}
                     keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
                     contentInsetAdjustmentBehavior={listInsetAdjustment}
@@ -929,6 +926,7 @@ export default function ScheduleScreen() {
                       ) : (
                         <ScrollEdgeContainer
                           title={section.title}
+                          listShown={listShown}
                           horizontalInset={listRowPadding}
                           style={{ ...headerStyle, backgroundColor: background }}
                         >
@@ -1054,12 +1052,7 @@ export default function ScheduleScreen() {
                       onPress: () => setEditSignal((count) => count + 1),
                     },
                   (canManage || (twoPane && selectedId !== null)) && "gap",
-                  // H59: the filter shares the search item's surface, and its menu stays open.
-                  {
-                    id: "filter",
-                    control: <FilterMenu {...scheduleFilter} embedded />,
-                    sharesSurface: true,
-                  },
+                  { filter: scheduleFilter },
                   inlineMacSearch && {
                     icon: legacySearchOpen ? "xmark" : "magnifyingglass",
                     label: t(legacySearchOpen ? "cancel" : "scheduleSearch"),

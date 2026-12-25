@@ -260,10 +260,10 @@ a full-height page container, use automatic content inset adjustment for lists,
 and allow the content to pass underneath the native bar. Transparent sheets
 need the measured header height added to content padding explicitly.
 
-For multiselect filters use Schedule's actual `FilterMenu` (persistent SwiftUI
-toggles), including a Clear filters item when active. Keep it in its own native
-toolbar view with the shared background hidden and a fixed spacer before the
-other actions. Do not squeeze it beside a segmented control or replace it
+For multiselect filters use Schedule's filter: `{ filter }` in `HeaderActions`,
+including a Clear filters item when active. In a native bar it is a native menu,
+never `FilterMenu` in a toolbar view, which iOS 27 drops when the bar runs out of
+room (#1989). Do not squeeze it beside a segmented control or replace it
 with a menu that closes or resets focus after each selection.
 
 Do not substitute a permanent or scroll-toggled system material for the soft

@@ -87,12 +87,18 @@ Announcement management, the helpers directory and the helper inbox load 50 rows
 
 ## Filters
 
-Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; as a `control` of `HeaderActions` it keeps that surface unless `sharesSurface`, while Queue Operations uses `embedded` on glass to let its native header item own the background.
+Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; as a `control` of `HeaderActions` it keeps that surface, while Queue Operations uses `embedded` on glass to let its native header item own the background.
+
+Schedule's filter is `{ filter }` in `HeaderActions`. On glass that is a native menu that stays open between choices, elsewhere `FilterMenu`. Prefer it over a `FilterMenu` in a native bar: iOS 27 folds what does not fit into its own "More" menu, and a view of ours is not listed there, so on a narrow iPhone the filter was gone (#1989). Every item of a native bar also needs its `Stack.Toolbar.Label`, the name that menu shows. `test/bar-items-fold.test.ts` checks both for Schedule and `HeaderActions`. People, projects, help desk, queue operations and the scanner still put `FilterMenu` in their bars (#1997).
+
+`react-native-screens` builds new bar items on every change, and UIKit closes an open menu when its item leaves the bar. `patches/react-native-screens@4.31.0.patch` keeps the item when only its menu or tint changed, and refreshes the open menu (also the open submenu, also inside "More") with `updateVisibleMenu`. This only applies to a menu with rows that keep it presented.
+
+That iOS also keeps the search button as wide as at the largest text size used while the app is open, which left the + in "More" back at the default size. `patches/expo-router@57.0.21.patch` rebuilds the header's search when the text size changes and nobody is searching.
 
 Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
 44-point circular trigger (`MIN_TARGET`, as every round header button; 48 when `embedded` in a bar item, or UIKit leaves it out) keeps the same horizontal-lines symbol, tinted blue
-when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
+when active. Outside a glass bar iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
 uses an anchored scrollable panel that stays open between choices. Schedule kind
 and audience groups retain their AND semantics and permission gates. Within each
 role, kind or status group, selected values match by OR; All clears the group.

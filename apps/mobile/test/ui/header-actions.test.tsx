@@ -8,34 +8,7 @@ type MockProps = Record<string, unknown> & { children?: unknown };
 let mockGlass = false;
 const mockSetOptions = jest.fn();
 jest.mock("expo-router", () => ({ useNavigation: () => ({ setOptions: mockSetOptions }) }));
-jest.mock("expo-router/stack", () => {
-  const { Pressable, Text: MockText, View: MockView } = jest.requireActual("react-native");
-  const Toolbar = Object.assign(
-    ({ children, placement }: MockProps) => (
-      <MockView testID={`toolbar-${placement}`}>{children}</MockView>
-    ),
-    {
-      Badge: ({ children }: MockProps) => <MockText>{children}</MockText>,
-      Button: ({ children, icon: _icon, ...props }: MockProps) => (
-        <Pressable accessibilityRole="button" {...props}>
-          {children}
-        </Pressable>
-      ),
-      Label: ({ children }: MockProps) => <MockText>{children}</MockText>,
-      Menu: ({ children, accessibilityLabel }: MockProps) => (
-        <MockView accessibilityLabel={accessibilityLabel}>{children}</MockView>
-      ),
-      MenuAction: ({ children, onPress }: MockProps) => (
-        <Pressable accessibilityRole="menuitem" onPress={onPress}>
-          <MockText>{children}</MockText>
-        </Pressable>
-      ),
-      Spacer: () => null,
-      View: ({ children }: MockProps) => children,
-    },
-  );
-  return { __esModule: true, default: { Toolbar } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children, style }: MockProps) => {
     const { View: MockView } = jest.requireActual("react-native");
@@ -55,7 +28,6 @@ jest.mock("@expo/ui/swift-ui/modifiers", () => ({ menuActionDismissBehavior: () 
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
 
-import { FilterMenu } from "@/components/filter-menu";
 import { HeaderActions } from "@/components/header-actions";
 
 beforeEach(() => {
@@ -110,20 +82,44 @@ describe.each([
   });
 });
 
+it("gives a glass bar a filter iOS can fold, and keeps it open between choices (#1989)", async () => {
+  mockGlass = true;
+  const onSelect = jest.fn();
+  await renderBar(
+    <HeaderActions
+      right={[
+        {
+          filter: {
+            accessibilityLabel: "Filter",
+            active: true,
+            items: [
+              { id: "all", label: "All", selected: false },
+              { id: "meals", label: "Meals", section: "Kind", selected: true },
+            ],
+            onSelect,
+          },
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByLabelText("Filter")).toContainElement(screen.getByText("Filter"));
+  const meals = screen.getByRole("menuitem", { name: "Meals" });
+  expect(meals.props).toMatchObject({ isOn: true, unstable_keepPresented: true });
+  await fireEvent.press(meals);
+  expect(onSelect).toHaveBeenCalledWith("meals");
+});
+
 it("draws the filter and the buttons beside it at one size (H59, #1935)", async () => {
   await renderBar(
     <HeaderActions
       right={[
         {
-          id: "filter",
-          control: (
-            <FilterMenu
-              accessibilityLabel="Filter"
-              active={false}
-              items={[]}
-              onSelect={jest.fn()}
-            />
-          ),
+          filter: {
+            accessibilityLabel: "Filter",
+            active: false,
+            items: [],
+            onSelect: jest.fn(),
+          },
         },
         { icon: "plus", label: "Add", onPress: jest.fn() },
       ]}

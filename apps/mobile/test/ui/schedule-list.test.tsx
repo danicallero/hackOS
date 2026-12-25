@@ -27,29 +27,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({}),
   useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
 }));
-jest.mock("expo-router/stack", () => {
-  const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
-    Spacer: () => null,
-    Button: ({
-      accessibilityLabel,
-      onPress,
-    }: {
-      accessibilityLabel: string;
-      onPress: () => void;
-    }) => {
-      const { Pressable } = jest.requireActual("react-native");
-      return (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          onPress={onPress}
-        />
-      );
-    },
-    View: ({ children }: { children?: unknown }) => children ?? null,
-  });
-  return { __esModule: true, default: { Screen: () => null, Toolbar } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({

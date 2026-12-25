@@ -1,53 +1,231 @@
-diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
-index 2345734..6c255b0 100644
---- a/ios/RNSSearchBar.mm
-+++ b/ios/RNSSearchBar.mm
-@@ -265,6 +265,11 @@ namespace react = facebook::react;
- 
- - (void)searchBarTextDidEndEditing:(UISearchBar *)searchBar
- {
-+  // H55: the iOS 26 close button dismisses the controller and empties the field without
-+  // `searchBarCancelButtonClicked:` or `textDidChange:`, which left lists filtered.
-+  if (searchBar.text.length == 0) {
-+    [self emitOnChangeTextEventWithText:@""];
-+  }
-   [self emitOnBlurEvent];
-   [self hideCancelButton];
- }
-diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
---- a/ios/RNSScreenStackHeaderConfig.mm
-+++ b/ios/RNSScreenStackHeaderConfig.mm
-@@ -660,6 +660,30 @@
- 
-   if (shouldHide) {
-     navitem.title = config.title;
+diff --git a/ios/RNSBarButtonItem.h b/ios/RNSBarButtonItem.h
+index a26d125..84af6d2 100644
+--- a/ios/RNSBarButtonItem.h
++++ b/ios/RNSBarButtonItem.h
+@@ -15,6 +15,16 @@ typedef void (^RNSBarButtonMenuItemAction)(NSString *menuId);
+                         action:(RNSBarButtonItemAction)action
+                     menuAction:(RNSBarButtonMenuItemAction)menuAction
+                    imageLoader:(RCTImageLoader *)imageLoader;
 +
-+    // Hiding the bar as part of a transition lays the leaving screen's back item out again at the screen's edge,
-+    // seen on a slow swipe back to a screen without a bar (iOS 26+). With a transition running the bar fades along with
-+    // it and hides once it ends; a cancelled swipe leaves it as it was.
-+    id<UIViewControllerTransitionCoordinator> coordinator = navctr.transitionCoordinator;
-+    if (animated && coordinator != nil && !wasHidden) {
-+      static char hideRegisteredKey;
-+      if (objc_getAssociatedObject(coordinator, &hideRegisteredKey) == nil) {
-+        objc_setAssociatedObject(coordinator, &hideRegisteredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-+        UINavigationBar *bar = navctr.navigationBar;
-+        __weak UINavigationController *weakNavctr = navctr;
-+        [coordinator
-+            animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-+              bar.alpha = 0;
-+            }
-+            completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-+              if (!context.isCancelled) {
-+                [weakNavctr setNavigationBarHidden:YES animated:NO];
-+              }
-+              bar.alpha = 1;
-+            }];
-+      }
-+      return;
-+    }
++/// UIKit closes an open menu when its item leaves the bar. When the new config changes only the menu or the tint, this
++/// updates the item in place and returns YES, so a menu that keeps itself presented stays open.
++/// Call `refreshVisibleMenuInView:` once the item is back in the bar.
++- (BOOL)updateWithConfig:(NSDictionary<NSString *, id> *)dict
++                  action:(RNSBarButtonItemAction)action
++              menuAction:(RNSBarButtonMenuItemAction)menuAction
++             imageLoader:(RCTImageLoader *)imageLoader;
++
++- (void)refreshVisibleMenuInView:(UIView *)view;
+ #endif // defined(__cplusplus)
  
-     // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
-     [navctr setNavigationBarHidden:YES animated:animated];
+ @end
+diff --git a/ios/RNSBarButtonItem.mm b/ios/RNSBarButtonItem.mm
+index 47d7927..ef8b006 100644
+--- a/ios/RNSBarButtonItem.mm
++++ b/ios/RNSBarButtonItem.mm
+@@ -9,6 +9,10 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+ @implementation RNSBarButtonItem {
+   NSString *_buttonId;
+   RNSBarButtonItemAction _itemAction;
++  NSDictionary<NSString *, id> *_config;
++  RNSBarButtonMenuItemAction _menuAction;
++  RCTImageLoader *_imageLoader;
++  NSString *_menuIdentifier;
+ }
+ 
+ - (instancetype)initWithConfig:(NSDictionary<NSString *, id> *)dict
+@@ -21,6 +25,11 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+     return self;
+   }
+ 
++  _config = dict;
++  _menuAction = menuAction;
++  _imageLoader = imageLoader;
++  _menuIdentifier = NSUUID.UUID.UUIDString;
++
+   [[self class] resolveImageFromConfig:dict
+                            imageLoader:imageLoader
+                        completionBlock:^(UIImage *img) {
+@@ -143,7 +152,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+   if (@available(tvOS 17.0, *)) {
+     NSDictionary *menu = dict[@"menu"];
+     if (menu) {
+-      self.menu = [[self class] initUIMenuWithDict:menu menuAction:menuAction imageLoader:imageLoader];
++      self.menu = [self menuForCurrentConfig];
+     }
+   }
+ #endif
+@@ -158,6 +167,115 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+   return self;
+ }
+ 
++static BOOL RNSMenuKeepsPresented(NSDictionary *menu)
++{
++  for (NSDictionary *item in menu[@"items"]) {
++    if ([item[@"keepsMenuPresented"] boolValue] || RNSMenuKeepsPresented(item)) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
++static NSDictionary *RNSConfigFixedForItem(NSDictionary *config)
++{
++  NSMutableDictionary *fixed = [config mutableCopy];
++  [fixed removeObjectsForKeys:@[ @"menu", @"tintColor" ]];
++  return fixed;
++}
++
++static NSString *RNSElementIdentifier(UIMenuElement *element)
++{
++  if ([element isKindOfClass:[UIMenu class]]) {
++    return ((UIMenu *)element).identifier;
++  }
++  return [element isKindOfClass:[UIAction class]] ? ((UIAction *)element).identifier : nil;
++}
++
++// UIKit gives an item's menu another identifier inside the bar's overflow menu, but keeps those of its rows.
++static UIMenu *RNSFindMenu(UIMenu *menu, UIMenu *visibleMenu)
++{
++  NSString *firstRow = RNSElementIdentifier(menu.children.firstObject);
++  if ([menu.identifier isEqualToString:visibleMenu.identifier] ||
++      (firstRow != nil && [firstRow isEqualToString:RNSElementIdentifier(visibleMenu.children.firstObject)])) {
++    return menu;
++  }
++  for (UIMenuElement *child in menu.children) {
++    UIMenu *found = [child isKindOfClass:[UIMenu class]] ? RNSFindMenu((UIMenu *)child, visibleMenu) : nil;
++    if (found != nil) {
++      return found;
++    }
++  }
++  return nil;
++}
++
++- (UIMenu *)builtMenu
++{
++  return [[self class] initUIMenuWithDict:_config[@"menu"]
++                               identifier:_menuIdentifier
++                               menuAction:_menuAction
++                              imageLoader:_imageLoader];
++}
++
++// Assigning `menu` folds the open submenu, so a menu that keeps itself presented is assigned once and reads its rows
++// from the current config each time it opens.
++- (UIMenu *)menuForCurrentConfig
++{
++  UIMenu *menu = [self builtMenu];
++#if !TARGET_OS_TV
++  if (RNSMenuKeepsPresented(_config[@"menu"])) {
++    __weak RNSBarButtonItem *weakSelf = self;
++    UIDeferredMenuElement *rows = [UIDeferredMenuElement
++        elementWithUncachedProvider:^(void (^_Nonnull completion)(NSArray<UIMenuElement *> *_Nonnull)) {
++          completion([weakSelf builtMenu].children ?: @[]);
++        }];
++    return [menu menuByReplacingChildren:@[ rows ]];
++  }
++#endif
++  return menu;
++}
++
++- (BOOL)updateWithConfig:(NSDictionary<NSString *, id> *)dict
++                  action:(RNSBarButtonItemAction)action
++              menuAction:(RNSBarButtonMenuItemAction)menuAction
++             imageLoader:(RCTImageLoader *)imageLoader
++{
++#if !TARGET_OS_TV
++  if (!RNSMenuKeepsPresented(dict[@"menu"]) || !RNSMenuKeepsPresented(_config[@"menu"]) ||
++      ![RNSConfigFixedForItem(dict) isEqual:RNSConfigFixedForItem(_config)]) {
++    return NO;
++  }
++  _config = dict;
++  _itemAction = action;
++  _menuAction = menuAction;
++  _imageLoader = imageLoader;
++  self.tintColor = dict[@"tintColor"] ? [RCTConvert UIColor:dict[@"tintColor"]] : nil;
++  return YES;
++#else
++  return NO;
++#endif
++}
++
++- (void)refreshVisibleMenuInView:(UIView *)view
++{
++#if !TARGET_OS_TV
++  if (!RNSMenuKeepsPresented(_config[@"menu"])) {
++    return;
++  }
++  for (id<UIInteraction> interaction in view.interactions) {
++    if ([interaction isKindOfClass:[UIContextMenuInteraction class]]) {
++      [(UIContextMenuInteraction *)interaction updateVisibleMenuWithBlock:^UIMenu *(UIMenu *visibleMenu) {
++        UIMenu *current = RNSFindMenu([self builtMenu], visibleMenu);
++        return current != nil ? [visibleMenu menuByReplacingChildren:current.children] : visibleMenu;
++      }];
++    }
++  }
++  for (UIView *subview in view.subviews) {
++    [self refreshVisibleMenuInView:subview];
++  }
++#endif
++}
++
+ + (void)resolveImageFromConfig:(NSDictionary *)dict
+                    imageLoader:(RCTImageLoader *)imageLoader
+                completionBlock:(void (^)(UIImage *_Nullable))completionBlock
+@@ -190,6 +308,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+ }
+ 
+ + (UIMenu *)initUIMenuWithDict:(NSDictionary<NSString *, id> *)dict
++                    identifier:(NSString *)identifier
+                     menuAction:(RNSBarButtonMenuItemAction)menuAction
+                    imageLoader:(RCTImageLoader *)imageLoader
+ {
+@@ -198,11 +317,18 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+   if (items.count > 0) {
+     for (NSDictionary *item in items) {
+       NSString *menuId = item[@"menuId"];
++      NSString *rowIdentifier = [identifier stringByAppendingFormat:@"-%lu", (unsigned long)elements.count];
+       if (menuId) {
+-        UIAction *actionItem = [self createActionItemFromConfig:item menuAction:menuAction imageLoader:imageLoader];
++        UIAction *actionItem = [self createActionItemFromConfig:item
++                                                     identifier:rowIdentifier
++                                                     menuAction:menuAction
++                                                    imageLoader:imageLoader];
+         [elements addObject:actionItem];
+       } else {
+-        UIMenu *childMenu = [self initUIMenuWithDict:item menuAction:menuAction imageLoader:imageLoader];
++        UIMenu *childMenu = [self initUIMenuWithDict:item
++                                          identifier:rowIdentifier
++                                          menuAction:menuAction
++                                         imageLoader:imageLoader];
+         if (childMenu) {
+           [elements addObject:childMenu];
+         }
+@@ -218,7 +344,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+ 
+   UIMenu *menu = [UIMenu menuWithTitle:dict[@"title"]
+                                  image:image
+-                            identifier:nil
++                            identifier:identifier
+                                options:RNSMakeUIMenuOptionsFromConfig(dict)
+                               children:elements];
+ 
+@@ -231,6 +357,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+ }
+ 
+ + (UIAction *)createActionItemFromConfig:(NSDictionary *)dict
++                              identifier:(NSString *)identifier
+                               menuAction:(RNSBarButtonMenuItemAction)menuAction
+                              imageLoader:(RCTImageLoader *)imageLoader
+ {
+@@ -238,7 +365,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+ 
+   UIAction *actionElement = [UIAction actionWithTitle:dict[@"title"]
+                                                 image:nil
+-                                           identifier:nil
++                                           identifier:identifier
+                                               handler:^(__kindof UIAction *_Nonnull a) {
+                                                 menuAction(menuId);
+                                               }];
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
 index 1f5bdf5..c82a933 100644
 --- a/ios/RNSScreenStack.mm
@@ -84,3 +262,153 @@ index 1f5bdf5..c82a933 100644
      UIViewController *previous = changeRootController;
  
      for (NSUInteger i = changeRootIndex; i < controllers.count; i++) {
+diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
+index fdbd403..d8b5104 100644
+--- a/ios/RNSScreenStackHeaderConfig.mm
++++ b/ios/RNSScreenStackHeaderConfig.mm
+@@ -661,6 +661,30 @@ RNS_IGNORE_SUPER_CALL_END
+   if (shouldHide) {
+     navitem.title = config.title;
+ 
++    // Hiding the bar as part of a transition lays the leaving screen's back item out again at the screen's edge,
++    // seen on a slow swipe back to a screen without a bar (iOS 26+). With a transition running the bar fades along with
++    // it and hides once it ends; a cancelled swipe leaves it as it was.
++    id<UIViewControllerTransitionCoordinator> coordinator = navctr.transitionCoordinator;
++    if (animated && coordinator != nil && !wasHidden) {
++      static char hideRegisteredKey;
++      if (objc_getAssociatedObject(coordinator, &hideRegisteredKey) == nil) {
++        objc_setAssociatedObject(coordinator, &hideRegisteredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++        UINavigationBar *bar = navctr.navigationBar;
++        __weak UINavigationController *weakNavctr = navctr;
++        [coordinator
++            animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
++              bar.alpha = 0;
++            }
++            completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
++              if (!context.isCancelled) {
++                [weakNavctr setNavigationBarHidden:YES animated:NO];
++              }
++              bar.alpha = 1;
++            }];
++      }
++      return;
++    }
++
+     // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
+     [navctr setNavigationBarHidden:YES animated:animated];
+     return;
+@@ -737,6 +761,8 @@ RNS_IGNORE_SUPER_CALL_END
+   navitem.leftItemsSupplementBackButton = config.backButtonInCustomView;
+ #endif
+   navitem.titleView = nil;
++  NSArray<UIBarButtonItem *> *previousLeftItems = navitem.leftBarButtonItems;
++  NSArray<UIBarButtonItem *> *previousRightItems = navitem.rightBarButtonItems;
+   navitem.leftBarButtonItems = nil;
+   navitem.rightBarButtonItems = nil;
+ 
+@@ -827,9 +853,17 @@ RNS_IGNORE_SUPER_CALL_END
+   // See: https://github.com/software-mansion/react-native-screens/issues/1570 (comments)
+   navitem.title = config.title;
+   navitem.leftBarButtonItems = [config barButtonItemsFromConfigs:config.headerLeftBarButtonItems
+-                                                withCurrentItems:navitem.leftBarButtonItems];
++                                                withCurrentItems:navitem.leftBarButtonItems
++                                                   previousItems:previousLeftItems];
+   navitem.rightBarButtonItems = [config barButtonItemsFromConfigs:config.headerRightBarButtonItems
+-                                                 withCurrentItems:navitem.rightBarButtonItems];
++                                                 withCurrentItems:navitem.rightBarButtonItems
++                                                    previousItems:previousRightItems];
++  for (UIBarButtonItem *item in [previousLeftItems ?: @[] arrayByAddingObjectsFromArray:previousRightItems ?: @[]]) {
++    if ([item isKindOfClass:[RNSBarButtonItem class]] &&
++        ([navitem.leftBarButtonItems containsObject:item] || [navitem.rightBarButtonItems containsObject:item])) {
++      [(RNSBarButtonItem *)item refreshVisibleMenuInView:navctr.navigationBar];
++    }
++  }
+ 
+   // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items
+   // (setting nav bar visibility should be done after `navitem.*BarButtonItems`).
+@@ -968,6 +1002,7 @@ RNS_IGNORE_SUPER_CALL_END
+ 
+ - (NSArray<UIBarButtonItem *> *)barButtonItemsFromConfigs:(NSArray<NSDictionary<NSString *, id> *> *)dicts
+                                          withCurrentItems:(NSArray<UIBarButtonItem *> *)currentItems
++                                            previousItems:(NSArray<UIBarButtonItem *> *)previousItems
+ {
+   if (dicts.count == 0) {
+     return currentItems;
+@@ -977,26 +1012,41 @@ RNS_IGNORE_SUPER_CALL_END
+   for (NSUInteger i = 0; i < dicts.count; i++) {
+     NSDictionary *dict = dicts[i];
+     if (dict[@"buttonId"] || dict[@"menu"]) {
+-      RNSBarButtonItem *item = [[RNSBarButtonItem alloc] initWithConfig:dict
+-          action:^(NSString *buttonId) {
+-            auto eventEmitter = std::static_pointer_cast<const facebook::react::RNSScreenStackHeaderConfigEventEmitter>(
+-                self->_eventEmitter);
+-            if (eventEmitter && buttonId) {
+-              eventEmitter->onPressHeaderBarButtonItem(
+-                  facebook::react::RNSScreenStackHeaderConfigEventEmitter::OnPressHeaderBarButtonItem{
+-                      .buttonId = std::string([buttonId UTF8String])});
+-            }
+-          }
+-          menuAction:^(NSString *menuId) {
+-            auto eventEmitter = std::static_pointer_cast<const facebook::react::RNSScreenStackHeaderConfigEventEmitter>(
+-                self->_eventEmitter);
+-            if (eventEmitter && menuId) {
+-              eventEmitter->onPressHeaderBarButtonMenuItem(
+-                  facebook::react::RNSScreenStackHeaderConfigEventEmitter::OnPressHeaderBarButtonMenuItem{
+-                      .menuId = std::string([menuId UTF8String])});
+-            }
+-          }
+-          imageLoader:_imageLoader];
++      RNSBarButtonItemAction action = ^(NSString *buttonId) {
++        auto eventEmitter = std::static_pointer_cast<const facebook::react::RNSScreenStackHeaderConfigEventEmitter>(
++            self->_eventEmitter);
++        if (eventEmitter && buttonId) {
++          eventEmitter->onPressHeaderBarButtonItem(
++              facebook::react::RNSScreenStackHeaderConfigEventEmitter::OnPressHeaderBarButtonItem{
++                  .buttonId = std::string([buttonId UTF8String])});
++        }
++      };
++      RNSBarButtonMenuItemAction menuAction = ^(NSString *menuId) {
++        auto eventEmitter = std::static_pointer_cast<const facebook::react::RNSScreenStackHeaderConfigEventEmitter>(
++            self->_eventEmitter);
++        if (eventEmitter && menuId) {
++          eventEmitter->onPressHeaderBarButtonMenuItem(
++              facebook::react::RNSScreenStackHeaderConfigEventEmitter::OnPressHeaderBarButtonMenuItem{
++                  .menuId = std::string([menuId UTF8String])});
++        }
++      };
++      RNSBarButtonItem *item = nil;
++      for (UIBarButtonItem *previous in previousItems) {
++        if ([previous isKindOfClass:[RNSBarButtonItem class]] && ![items containsObject:previous] &&
++            [(RNSBarButtonItem *)previous updateWithConfig:dict
++                                                    action:action
++                                                menuAction:menuAction
++                                               imageLoader:_imageLoader]) {
++          item = (RNSBarButtonItem *)previous;
++          break;
++        }
++      }
++      if (item == nil) {
++        item = [[RNSBarButtonItem alloc] initWithConfig:dict
++                                                 action:action
++                                             menuAction:menuAction
++                                            imageLoader:_imageLoader];
++      }
+       NSNumber *index = dict[@"index"];
+       if (index.integerValue < items.count) {
+         [items insertObject:item atIndex:index.integerValue];
+diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
+index 2345734..6c255b0 100644
+--- a/ios/RNSSearchBar.mm
++++ b/ios/RNSSearchBar.mm
+@@ -265,6 +265,11 @@ namespace react = facebook::react;
+ 
+ - (void)searchBarTextDidEndEditing:(UISearchBar *)searchBar
+ {
++  // H55: the iOS 26 close button dismisses the controller and empties the field without
++  // `searchBarCancelButtonClicked:` or `textDidChange:`, which left lists filtered.
++  if (searchBar.text.length == 0) {
++    [self emitOnChangeTextEventWithText:@""];
++  }
+   [self emitOnBlurEvent];
+   [self hideCancelButton];
+ }

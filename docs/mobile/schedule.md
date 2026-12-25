@@ -57,7 +57,7 @@ separate glass search button that swaps the row for an inline text field
 with a Cancel button. People Finder reuses the same component
 so the fallback search transition and 44-point hit targets stay identical.
 
-The filter is the shared `FilterMenu` (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
+The filter is the shared one (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`, `docs/mobile/ui.md` § Filters): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 
 ## Pinned dates (H45)
 
@@ -86,7 +86,12 @@ the effect down the entire page. KVO follows native scroll offsets; the pinned s
 date come from layout positions, not from React Native's sticky transform,
 which lands frames late and left dates over cards or under the bar. The pin line is the list's own inset, never
 the safe area: while a page is popped UIKit counts the bar twice there (170 pt instead of 116) and doesn't announce
-the way back, which left the date over the first card (#1904). A wrong height is fixed where the bar reports it. A date
+the way back, which left the date over the first card (#1904). UIKit ignores for good
+an interaction added inside a transparent view, and the list is transparent until its initial jump, so no date is pinned
+before `listShown`; pinned earlier, the soft edge ended at the bar and the card showed through the date (#1989). Once added,
+UIKit follows the container's size and place by itself. A label alone gets a very weak edge there, so the container also
+holds a blank `UIButton`, which UIKit protects fully, reaching below the date (less as the next date comes up). Judge the
+edge by a capture with a card's text behind the date: the height of UIKit's effect view does not tell how strong it is. A wrong height is fixed where the bar reports it. A date
 the next one has replaced is hidden instead of scrolling on under the bar (#1886). No second
 frosted material is painted. Android and older builds retain the ordinary
 section header. Rebuild the native client after changing this module.
