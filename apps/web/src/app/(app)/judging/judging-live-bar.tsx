@@ -4,7 +4,6 @@
 
 import type { Language } from "@hackos/shared/locale";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import Link from "next/link";
@@ -12,19 +11,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
+import { Meter } from "@/components/common/meter";
+import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
+import { RoomStatus } from "@/components/queue/room-status";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   Select,
   SelectContent,
@@ -38,6 +37,7 @@ import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { type JudgingDemoForm, judgingDemoHref } from "@/lib/judging-demo-form";
 import { type ChallengeProgress, exportUrls, type Room, type RoomPace } from "@/lib/queue";
+import { titleWhenCut } from "@/lib/title-when-cut";
 import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
@@ -69,7 +69,7 @@ export function JudgingRoomSelect({
         <SelectTrigger
           id="queue-room"
           aria-label={t("roomLabel")}
-          title={activeLabel}
+          {...titleWhenCut(activeLabel)}
           className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
         >
           <SelectValue placeholder={t("selectRoomPlaceholder")} />
@@ -126,89 +126,69 @@ export function JudgingHeaderActions({
   const { demo } = useJudgingSource();
   const [confirmPause, setConfirmPause] = useState(false);
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
-  const demoLink = (
-    <Link
-      href="/judging/demo"
-      onNavigate={(event) => {
-        const href = judgingForm && judgingDemoHref(judgingForm);
-        if (!href) return;
-        event.preventDefault();
-        router.push(href);
-      }}
-    >
-      {t("judgingDemoMode")}
-    </Link>
-  );
+  const demoLink = {
+    href: "/judging/demo",
+    onNavigate: (event: { preventDefault: () => void }) => {
+      const href = judgingForm && judgingDemoHref(judgingForm);
+      if (!href) return;
+      event.preventDefault();
+      router.push(href);
+    },
+    children: t("judgingDemoMode"),
+  };
+  // The tour points at View project in this menu.
   const menu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          // The tour points at View project in this menu.
-          {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-          variant="outline"
-          label={t("moreActions")}
-        >
-          <DotsThreeIcon aria-hidden="true" weight="bold" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        {!demo && (
-          <DropdownMenuItem asChild className="md:hidden">
-            {demoLink}
+    <MoreMenu {...judgingAnchor(JUDGING_ANCHORS.viewProject)} menuClassName="w-60">
+      {!demo && (
+        <DropdownMenuItem asChild className="md:hidden">
+          <Link {...demoLink} />
+        </DropdownMenuItem>
+      )}
+      {canExport && challengeId && (
+        <>
+          <DropdownMenuLabel className="text-muted-foreground">
+            {t("judgingMenuExport")}
+          </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
           </DropdownMenuItem>
-        )}
-        {canExport && challengeId && (
-          <>
-            <DropdownMenuLabel className="text-muted-foreground">
-              {t("judgingMenuExport")}
-            </DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                {t("judgingExportEvaluations")}
-              </a>
-            </DropdownMenuItem>
-          </>
-        )}
-        {canJudge && (
-          <>
-            {canExport && challengeId && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-muted-foreground">
-              {t("judgingMenuView")}
-            </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
+              {t("judgingExportEvaluations")}
+            </a>
+          </DropdownMenuItem>
+        </>
+      )}
+      {canJudge && (
+        <>
+          {canExport && challengeId && <DropdownMenuSeparator />}
+          <DropdownMenuLabel className="text-muted-foreground">
+            {t("judgingMenuView")}
+          </DropdownMenuLabel>
+          <DropdownMenuCheckboxItem
+            checked={focusMode}
+            onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+          >
+            {t("judgingExpanded")}
+          </DropdownMenuCheckboxItem>
+          {!demo && (
             <DropdownMenuCheckboxItem
-              checked={focusMode}
-              onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+              className="max-lg:hidden"
+              checked={windowOnLinks}
+              onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
             >
-              {t("judgingExpanded")}
+              {t("judgingLinksInWindow")}
             </DropdownMenuCheckboxItem>
-            {!demo && (
-              <DropdownMenuCheckboxItem
-                className="max-lg:hidden"
-                checked={windowOnLinks}
-                onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
-              >
-                {t("judgingLinksInWindow")}
-              </DropdownMenuCheckboxItem>
-            )}
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          )}
+        </>
+      )}
+    </MoreMenu>
   );
   if (only === "menu") return menu;
   return (
     <>
-      {hasRoom && isPaused && (only !== "room" || !canPause) && (
-        <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
-      )}
-      {!demo && !only && (
-        <Button asChild variant="outline">
-          {demoLink}
-        </Button>
-      )}
+      {hasRoom && isPaused && (only !== "room" || !canPause) && <RoomStatus status="paused" />}
+      {!demo && !only && <LinkButton variant="outline" {...demoLink} />}
       {!demo && hasRoom && !isPaused && (
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
@@ -217,7 +197,7 @@ export function JudgingHeaderActions({
           loading={busy === "pause"}
           onClick={() => setConfirmPause(true)}
         >
-          {t("pause")}
+          {t("pauseRoom")}
         </Button>
       )}
       {!only && menu}
@@ -227,7 +207,8 @@ export function JudgingHeaderActions({
         title={t("pauseRoomTitle")}
         description={t("pauseRoomDescription")}
         cancelLabel={t("cancel")}
-        confirmLabel={t("pause")}
+        confirmLabel={t("pauseRoom")}
+        warning
         autoClose
         onConfirm={onPause}
       />
@@ -239,7 +220,7 @@ export function JudgingHeaderActions({
           onClick={onResume}
         >
           <PlayIcon aria-hidden="true" className="size-4" />
-          {t("resume")}
+          {t("resumeRoom")}
         </Button>
       )}
     </>
@@ -296,7 +277,7 @@ export function JudgingLiveBar({
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--space-within-section) gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -327,12 +308,7 @@ export function JudgingLiveBar({
               {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
             </span>
             {challengeId && (
-              <TrackTiming
-                iconOnly
-                challengeId={challengeId}
-                onSaved={onTimingSaved}
-                source={api.timing}
-              />
+              <TrackTiming challengeId={challengeId} onSaved={onTimingSaved} source={api.timing} />
             )}
           </span>
         )}
@@ -347,14 +323,7 @@ export function JudgingLiveBar({
         </span>
       </div>
       {/* Always mounted so late figures do not grow the bar (H72). */}
-      <span aria-hidden="true" className="bg-border block h-1 w-full overflow-hidden rounded-full">
-        {progress && total > 0 && (
-          <span
-            className="bg-primary block h-full rounded-full"
-            style={{ width: `${Math.min(100, (progress.evaluated / total) * 100)}%` }}
-          />
-        )}
-      </span>
+      <Meter share={progress && total > 0 ? progress.evaluated / total : 0} />
     </LiveBar>
   );
 }

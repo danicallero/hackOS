@@ -112,7 +112,7 @@ async function assertEnterpriseExists(
 ): Promise<void> {
   if (enterpriseId == null) return;
   const { rows } = await client.query(`SELECT 1 FROM enterprises WHERE id = $1`, [enterpriseId]);
-  if (!rows[0]) throw new NotFoundError("Enterprise not found", { enterpriseId });
+  if (!rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
 async function assertValidSourceRole(
@@ -149,7 +149,7 @@ function resolveTrigger(
     });
   }
   if (sourceRoleId !== null && enterpriseId !== null) {
-    throw new BadRequestError("Enterprise scope requires a trigger event", { enterpriseId });
+    throw new BadRequestError("Company scope requires a trigger event", { enterpriseId });
   }
   if (triggerEvent !== null) assertKnownTriggerEvent(triggerEvent);
   return { triggerEvent, sourceRoleId };

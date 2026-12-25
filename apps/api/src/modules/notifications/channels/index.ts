@@ -2,9 +2,9 @@ import type { Queryable } from "../../../db/pool.js";
 import { PermanentDispatchError, SupersededDispatchError } from "../errors.js";
 import { QUEUE_CATEGORY } from "../service.js";
 import { type EmailPayload, hasRenderableContent } from "../templates.js";
-import { sendEmail } from "./email.js";
+import { prepareEmail } from "./email.js";
 import { dispatchInApp } from "./in-app.js";
-import { dispatchPush } from "./push.js";
+import { preparePush } from "./push.js";
 
 export interface OutboxRow {
   id: number;
@@ -57,16 +57,19 @@ async function assertDeliverable(
   }
 }
 
-export async function dispatchChannel(db: Queryable, row: OutboxRow): Promise<void> {
+/** Contacts the provider. Runs after the claim commits, so it must not use the claim's client. */
+export type Delivery = () => Promise<void>;
+
+export async function prepareDelivery(db: Queryable, row: OutboxRow): Promise<Delivery> {
   const payload = row.payload ?? {};
   await assertDeliverable(db, row, payload);
   switch (row.channel) {
     case "in_app":
-      return dispatchInApp(row);
+      return () => dispatchInApp(row);
     case "email":
-      return sendEmail(db, row.user_id, payload);
+      return prepareEmail(db, row.user_id, payload);
     case "push":
-      return dispatchPush(db, row.user_id, payload, row.category);
+      return preparePush(db, row.user_id, payload, row.category);
     default:
       throw new Error(`Unknown notification channel: ${row.channel}`);
   }

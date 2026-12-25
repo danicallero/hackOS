@@ -1,14 +1,10 @@
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import {
-  Pressable as MockPressable,
-  Text as MockText,
-  TextInput as MockTextInput,
-  View as MockView,
-} from "react-native";
+import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
 import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
+import { currentError } from "@/lib/error-toast";
 import type { HelpRequest } from "@/lib/help-desk";
 import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
@@ -27,6 +23,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: {}, Stack: {} }));
 jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => false }));
+jest.mock("@/components/header-actions", () => ({ HeaderActions: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 const mockAlert = jest.fn();
@@ -56,24 +53,7 @@ jest.mock("@/components/app-menu", () => ({
     </MockView>
   ),
 }));
-jest.mock("@/components/searchable-picker", () => ({
-  CheckRow: ({
-    label,
-    selected,
-    onPress,
-  }: {
-    label: string;
-    selected: boolean;
-    onPress: () => void;
-  }) => (
-    <MockPressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-    />
-  ),
-}));
+jest.mock("@/components/searchable-picker", () => ({}));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: (path: string | null) => ({
     data: path === null ? null : mockRequest,
@@ -254,10 +234,22 @@ jest.mock("@/components/native-ui", () => ({
       ))}
     </MockView>
   ),
-  EmptyState: ({ title, action }: { title: string; action?: React.ReactNode }) => (
+  EmptyState: ({
+    title,
+    action,
+  }: {
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => (
     <MockView>
       <MockText>{title}</MockText>
-      {action}
+      {action ? (
+        <MockPressable
+          accessibilityLabel={action.label}
+          accessibilityRole="button"
+          onPress={action.onPress}
+        />
+      ) : null}
     </MockView>
   ),
   StatusPill: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
@@ -333,16 +325,6 @@ jest.mock("@/components/help-desk/primitives", () => ({
       {children}
     </MockView>
   ),
-  HelpText: ({ children }: { children: React.ReactNode }) => <MockText>{children}</MockText>,
-  HelpInput: ({
-    label,
-    value,
-    onChange,
-  }: {
-    label: string;
-    value: string;
-    onChange: (value: string) => void;
-  }) => <MockTextInput accessibilityLabel={label} value={value} onChangeText={onChange} />,
   // The real pickers open sheets; here the challenge is one tap.
   useTopicPicker: () => ({ open: () => {} }),
   useChallengePicker: ({
@@ -376,7 +358,6 @@ jest.mock("@/components/form-card", () => ({
   ),
 }));
 jest.mock("@/components/schedule-form-parts", () => ({
-  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
   OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
     <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
   ),
@@ -399,10 +380,6 @@ jest.mock("@/components/schedule-form-parts", () => ({
       onPress={() => onChange(!value)}
     />
   ),
-}));
-jest.mock("@/components/form-ink", () => ({
-  BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
-  InkContext: require("react").createContext({}),
 }));
 
 beforeEach(() => {
@@ -465,7 +442,9 @@ it("refreshes after a competing claim and shows the localized conflict (H66)", a
   );
   await render(<HelpRequestScreen />);
   await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.helpOnWay));
-  await screen.findByText("Someone else has already claimed this request.");
+  await waitFor(() =>
+    expect(currentError()?.message).toBe("Someone else has already claimed this request."),
+  );
   expect(mockLoad).toHaveBeenCalled();
 });
 it("uses server-provided action permissions and displays team meeting instructions (H64)", async () => {
@@ -687,8 +666,23 @@ describe("HelpRequestList states", () => {
     );
     expect(screen.queryByText("No help requests")).toBeNull();
     expect(screen.getByText("No results")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Clear filters"));
+    await fireEvent.press(screen.getByRole("button", { name: "Clear filters" }));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to ask for help from an empty list of one's own requests, and only there (H64)", async () => {
+    const onRequest = jest.fn();
+    const { rerender } = await render(
+      <HelpRequestList own resource={resource([])} onRequest={onRequest} />,
+    );
+    const button = () => screen.queryAllByRole("button");
+    expect(button()).toHaveLength(1);
+    await fireEvent.press(button()[0]);
+    expect(onRequest).toHaveBeenCalledTimes(1);
+    await rerender(<HelpRequestList own={false} resource={resource([])} onRequest={onRequest} />);
+    expect(button()).toHaveLength(0);
+    await rerender(<HelpRequestList own resource={resource([])} />);
+    expect(button()).toHaveLength(0);
   });
 
   it("separates viewer claims, other helpers' claims, open queue and closed requests", async () => {

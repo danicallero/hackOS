@@ -230,7 +230,7 @@ export function AvailabilityTimeline({
         ref={pickUp.surface}
         aria-label={label ?? t("helpDeskPlanTitle")}
         className={cn(
-          "divide-y divide-border/60 border-y border-border/60 m-0 min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
+          "divide-y divide-border border-y border-border min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
           disabled && !readOnly && "opacity-60",
         )}
         onPointerDown={(event) => {
@@ -307,7 +307,7 @@ export function AvailabilityTimeline({
                         !piece.toNext && "rounded-r-mark",
                       );
                       const shared = cn(
-                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-xs leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
+                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left content-center type-label tabular-nums text-ellipsis whitespace-nowrap",
                         shape,
                       );
                       // The same tree while dragging, so the pressed element is never remounted.
@@ -334,7 +334,7 @@ export function AvailabilityTimeline({
                           })}
                           className={cn(
                             shared,
-                            "hover:bg-chart-1/80 focus-visible:ring-ring cursor-grab touch-manipulation outline-none [-webkit-touch-callout:none] focus-visible:ring-2",
+                            "hover:bg-chart-1/80 focus-inset cursor-grab touch-manipulation [-webkit-touch-callout:none]",
                             live && "cursor-grabbing",
                           )}
                           style={style}
@@ -382,7 +382,7 @@ export function AvailabilityTimeline({
                         <span
                           key="new"
                           aria-hidden="true"
-                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-mark text-xs font-medium tabular-nums whitespace-nowrap"
+                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-mark type-label tabular-nums whitespace-nowrap"
                           style={{
                             left: `${(piece.start / DAY_MINUTES) * 100}%`,
                             width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,

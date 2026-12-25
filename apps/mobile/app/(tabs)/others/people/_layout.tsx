@@ -1,7 +1,7 @@
 import { Stack } from "expo-router/stack";
 
-import { nativeStackScreenOptions } from "@/components/navigation";
+import { useTabStackScreenOptions } from "@/components/navigation";
 
 export default function PeopleLayout() {
-  return <Stack screenOptions={nativeStackScreenOptions} />;
+  return <Stack screenOptions={useTabStackScreenOptions()} />;
 }

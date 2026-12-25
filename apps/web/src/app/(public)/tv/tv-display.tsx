@@ -334,9 +334,8 @@ function TvView({
 
   if (!data && !error)
     return (
-      <div className="grid min-h-dvh place-items-center" role="status" aria-busy="true">
-        <Spinner className="size-10" />
-        <span className="sr-only">{t("loadingTvDisplay")}</span>
+      <div className="grid min-h-dvh place-items-center">
+        <Spinner className="size-10" label={t("loadingTvDisplay")} />
       </div>
     );
   if (!data)

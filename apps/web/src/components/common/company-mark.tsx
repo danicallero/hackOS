@@ -9,12 +9,14 @@ export function CompanyMark({
   logoNegativeUrl,
   compact = false,
   size = "default",
+  className,
 }: {
   name: string;
   logoUrl: string | null | undefined;
   logoNegativeUrl?: string | null;
   compact?: boolean;
   size?: "default" | "large";
+  className?: string;
 }) {
   const initialsMark = (
     <span
@@ -29,6 +31,7 @@ export function CompanyMark({
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1 dark:bg-card",
         size === "large" ? "size-20 p-2 sm:size-24" : compact ? "size-7" : "size-10",
+        className,
       )}
     >
       {logoUrl ? (

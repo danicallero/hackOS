@@ -1,7 +1,7 @@
-import Stack from "expo-router/stack";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeaderActions } from "@/components/header-actions";
 import {
   type RevealController,
   RevealOverlay,
@@ -17,14 +17,12 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
 import { zIndex } from "@/theme/tokens";
 
-export type AccountWalletController = RevealController;
-
 /** `label` is how the native toolbar item is found: it has no view to measure. */
 export function useAccountWallet(label: string) {
   return useReveal(label);
 }
 
-export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
+export function AccountWalletButton({ wallet }: { wallet: RevealController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top);
   const { t } = useLocale();
   // Beside a side column the in-page capsule cannot join the system's vertical bar; a native
@@ -32,13 +30,9 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
   // symbol and carries the word as its accessible name.
   if (useToolbarRevealButton()) {
     return (
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="wallet.pass"
-          accessibilityLabel={t("ticketLabel")}
-          onPress={wallet.show}
-        />
-      </Stack.Toolbar>
+      <HeaderActions
+        right={[{ icon: "wallet.pass", label: t("ticketLabel"), onPress: wallet.show }]}
+      />
     );
   }
   return (
@@ -68,7 +62,7 @@ export function WalletReveal({
   initialPurpose,
   toolbar,
 }: {
-  wallet: AccountWalletController;
+  wallet: RevealController;
   initialPurpose?: "ticket" | "badge";
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
@@ -82,7 +76,6 @@ export function WalletReveal({
       testID="wallet"
       closeLabel={t("close")}
       dark={dark}
-      // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
       pullToClose={dark}
       // H28: the close circle stands where the button opened it: trailing, or in a left side column.
       trailingClose={side.left === 0}
@@ -102,7 +95,6 @@ export function WalletReveal({
         <WalletScreen
           onStage={setDark}
           contentTopInset={contentTopInset}
-          insetAdjustment="never"
           initialPurpose={initialPurpose}
         />
       )}

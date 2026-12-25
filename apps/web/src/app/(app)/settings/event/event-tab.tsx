@@ -5,9 +5,9 @@
 import { Controller } from "react-hook-form";
 import { z } from "zod";
 import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { TimezonePicker } from "@/components/common/timezone-picker";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import {
@@ -114,7 +114,7 @@ export function EventTab({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
-  const { form, save, discard, ready } = useConfigForm<Values>({
+  const { form, save, saveError, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: {
       name: "",
@@ -161,6 +161,7 @@ export function EventTab({
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
       dirty={formState.isDirty}
+      error={saveError}
       onDiscard={discard}
     >
       {view === "general" && (
@@ -176,10 +177,11 @@ export function EventTab({
                 <div className="space-y-(--space-related) py-2">
                   <MultilingualInput
                     label={t("taglineLabel")}
+                    errorId={taglineError ? "event-tagline-error" : undefined}
                     value={field.value}
                     onChange={field.onChange}
                   />
-                  {taglineError && <FieldError>{taglineError}</FieldError>}
+                  {taglineError && <FieldError id="event-tagline-error">{taglineError}</FieldError>}
                 </div>
               )}
             />
@@ -190,6 +192,7 @@ export function EventTab({
                 <FieldRow
                   id="event-timezone"
                   label={t("timezoneLabel")}
+                  required
                   error={fieldState.error?.message}
                 >
                   <TimezonePicker
@@ -213,7 +216,7 @@ export function EventTab({
                 control={form.control}
                 name={name}
                 render={({ field }) => (
-                  <FieldRow id={id} label={t(labelKey)}>
+                  <FieldRow id={id} label={t(labelKey)} required>
                     <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
                       <SelectTrigger id={id} className="w-full">
                         <SelectValue />

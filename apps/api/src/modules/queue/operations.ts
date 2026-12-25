@@ -30,7 +30,12 @@ import {
   transitionEntry,
 } from "./internal.js";
 import { prepareTeamCalled } from "./notify.js";
-import { placeEntry, placeEntryAtWaitingRank, type RequeuePosition } from "./ordering.js";
+import {
+  placeEntry,
+  placeEntryAtPosition,
+  placeEntryBehindHead,
+  type RequeuePosition,
+} from "./ordering.js";
 import type { QueueEntryRow } from "./types.js";
 
 const RE_ENTER_FROM = ["completed", "cancelled", "disqualified"];
@@ -81,7 +86,7 @@ export async function reEnter(
 
 const NO_SHOW_FROM = ["called", "in_room"];
 
-/** H34: the ladder never eliminates. */
+/** H34: the lost place is the whole penalty; `call_count` informs a manual disqualification. */
 export async function markNoShow(
   entryId: number,
   actorId: number,
@@ -115,14 +120,11 @@ export async function markNoShow(
 
 const MOVE_TO_POSITION_FROM = ["waiting", "called"];
 
-/**
- * The rank counts only `waiting` entries, matching the "teams ahead" number every surface
- * shows (see `placeEntryAtWaitingRank`).
- */
+/** H30: `requested` is the number every surface shows (see `placeEntryAtPosition`). */
 export async function moveToPosition(
   entryId: number,
   actorId: number,
-  rank: number,
+  requested: number,
   reason?: string,
 ): Promise<QueueEntryRow> {
   return transitionEntry(async (client) => {
@@ -130,7 +132,7 @@ export async function moveToPosition(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     await assertEntryCanMove(client, entry, fixtureMarker);
     assertFrom(entry, MOVE_TO_POSITION_FROM, "move_to_position");
-    const position = await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, rank);
+    const position = await placeEntryAtPosition(client, entry.challenge_id, entryId, requested);
     const res = await client.query(
       `UPDATE queue_entries
           SET status = 'waiting', position = $1, assigned_room_id = NULL, called_at = NULL,
@@ -146,7 +148,7 @@ export async function moveToPosition(
       newStatus: "waiting",
       action: "move_to_position",
       reason,
-      metadata: { position, requestedRank: rank },
+      metadata: { position, requestedPosition: requested },
     });
     return res.rows[0];
   });
@@ -154,7 +156,7 @@ export async function moveToPosition(
 
 const SKIP_FROM = ["waiting", "called"];
 
-/** No ladder penalty. */
+/** Not a no-show: `call_count` stays. */
 export async function skipToEnd(
   entryId: number,
   actorId: number,
@@ -207,7 +209,7 @@ export async function moveToTop(
     // back.
     const position =
       entry.status === "called"
-        ? await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, 2)
+        ? await placeEntryBehindHead(client, entry.challenge_id, entryId)
         : await placeEntry(client, entry.challenge_id, entryId, "top");
     const res = await client.query(
       `UPDATE queue_entries

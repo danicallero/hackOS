@@ -2,7 +2,7 @@
 
 // Backend-agnostic: callers supply `search`.
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
 import { CommandGroup } from "@/components/ui/command";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
@@ -30,10 +30,10 @@ export function UserPicker({
   className,
   placeholder,
   minQueryLength = 0,
-  onResults,
   id,
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  "aria-required": ariaRequired,
   "aria-invalid": ariaInvalid,
 }: {
   value: string;
@@ -44,11 +44,10 @@ export function UserPicker({
   className?: string;
   placeholder?: string;
   minQueryLength?: number;
-  /** Current (non-stale) results only. */
-  onResults?: (query: string, users: UserOption[]) => void;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-required"?: boolean;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
 }) {
   const { t } = useLocale();
@@ -62,18 +61,11 @@ export function UserPicker({
     result,
     loading,
     error: searchError,
-  } = useDebouncedSearch(query, async (q) => ({ query: q, users: await search(q) }), {
+  } = useDebouncedSearch(query, search, {
     enabled: open,
     minLength: minQueryLength,
   });
-  const options = result?.users ?? [];
-  const onResultsRef = useRef(onResults);
-  useEffect(() => {
-    onResultsRef.current = onResults;
-  });
-  useEffect(() => {
-    if (result) onResultsRef.current?.(result.query, result.users);
-  }, [result]);
+  const options = result ?? [];
 
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
@@ -89,7 +81,9 @@ export function UserPicker({
   }
 
   const belowMinQuery = query.trim().length < minQueryLength;
-  const visibleOptions = belowMinQuery ? [] : options;
+  const unlisted =
+    result && !query.trim() && selected && !options.some((user) => user.id === selected.id);
+  const visibleOptions = belowMinQuery ? [] : unlisted ? [selected, ...options] : options;
 
   return (
     <ComboboxShell
@@ -97,6 +91,7 @@ export function UserPicker({
       onOpenChange={setOpen}
       onBlur={onBlur}
       label={selected ? userOptionLabel(selected) : null}
+      current={value || null}
       placeholder={placeholder ?? t("selectUserPlaceholder")}
       searchPlaceholder={t("searchUsersNameEmailPlaceholder")}
       query={query}
@@ -109,16 +104,12 @@ export function UserPicker({
       id={id}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-required={ariaRequired}
       aria-invalid={ariaInvalid}
     >
       <CommandGroup>
         {visibleOptions.map((user) => (
-          <ComboboxItem
-            key={user.id}
-            selected={String(user.id) === value}
-            value={String(user.id)}
-            onSelect={() => select(user)}
-          >
+          <ComboboxItem key={user.id} value={String(user.id)} onSelect={() => select(user)}>
             {userOptionLabel(user)}
           </ComboboxItem>
         ))}

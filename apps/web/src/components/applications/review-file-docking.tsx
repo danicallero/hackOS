@@ -15,8 +15,9 @@ import {
 } from "@dnd-kit/core";
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
-import { SortableOverlay } from "@/components/common/drag-handle";
+import { LIFTED, SortableOverlay } from "@/components/common/drag-handle";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export type FileViewerSide = "left" | "right";
 type ViewerSize = { width: number; height: number };
@@ -160,7 +161,7 @@ export function FileViewerDocking({
                   data-dialog-floating
                   data-file-viewer-drag-overlay
                   style={activeSize ?? undefined}
-                  className="overflow-hidden rounded-overlay bg-card shadow-overlay outline-2 outline-primary"
+                  className={cn("overflow-hidden rounded-overlay bg-card", LIFTED)}
                 >
                   {overlay}
                 </div>

@@ -1321,6 +1321,14 @@ describe("cancel after confirming", () => {
     });
     expect((await getResponse(responseId)).status).toBe("confirmed");
 
+    const forbidden = await a.inject({
+      method: "POST",
+      url: `/api/responses/${responseId}/decline`,
+      headers: asUser(decider),
+    });
+    expect(forbidden.statusCode).toBe(403);
+    expect((await getResponse(responseId)).status).toBe("confirmed");
+
     const adminCancel = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/decline`,
@@ -1898,6 +1906,9 @@ describe("email confirmation deadline", () => {
   });
 
   it("decision email contains a localized absolute deadline", async () => {
+    await pool.query(
+      "INSERT INTO event_config (id, name, timezone) VALUES (1, 'HackUDC 2027', 'Europe/Madrid')",
+    );
     const appId = await createApplication();
     const { userId } = await toAcceptedSent(appId);
 
@@ -1906,8 +1917,18 @@ describe("email confirmation deadline", () => {
       [userId],
     );
     const details = outbox[0].payload.vars.decisionDetails;
-    expect(details).toMatch(/Confirm your spot before /);
-    expect(details).toContain(new Date().getUTCFullYear().toString());
+    const { rows: tokens } = await pool.query<{ expires_at: Date }>(
+      `SELECT expires_at FROM email_verification_tokens
+       WHERE user_id = $1 AND type = 'spot_confirmation'`,
+      [userId],
+    );
+    const deadlineDay = tokens[0]!.expires_at.toLocaleDateString("en", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Europe/Madrid",
+    });
+    expect(details).toContain(`Confirm your spot before ${deadlineDay}`);
   });
 });
 

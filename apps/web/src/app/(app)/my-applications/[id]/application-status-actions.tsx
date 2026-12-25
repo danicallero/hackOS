@@ -3,10 +3,10 @@
 // H12, H15
 
 import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
-import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { OutcomePanel } from "@/components/common/outcome-panel";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { ActionError, MyResponseDetail } from "@/lib/my-applications";
@@ -23,7 +23,7 @@ interface ApplicationStatusActionsProps {
   onConfirm: () => void;
   onOpenRelease: () => void;
   onOpenWithdraw: () => void;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }
 
 export function ApplicationStatusActions({
@@ -88,7 +88,7 @@ export function ApplicationStatusActions({
               disabled={acting}
               className="w-full sm:w-auto"
             >
-              {t("declineInvite")}
+              {t("declinePlace")}
             </Button>
           </div>
         </OutcomePanel>
@@ -96,12 +96,10 @@ export function ApplicationStatusActions({
 
       {status === "confirmed" && (
         <OutcomePanel title={t("placeConfirmedSeeYou")}>
-          <Button asChild className="w-full sm:w-auto">
-            <Link href="/settings/profile?tab=wallet">
-              <WalletIcon aria-hidden="true" />
-              {t("viewTicket")}
-            </Link>
-          </Button>
+          <LinkButton className="w-full sm:w-auto" href="/settings/profile?tab=wallet">
+            <WalletIcon aria-hidden="true" />
+            {t("myTicket")}
+          </LinkButton>
         </OutcomePanel>
       )}
 
@@ -124,7 +122,11 @@ export function ApplicationStatusActions({
         (actionError.action === "confirm" ||
           actionError.action === "decline" ||
           actionError.action === "withdraw") && (
-          <ContextualError message={actionError.message} onRetry={onRetry} />
+          <ContextualError
+            message={actionError.message}
+            error={actionError.cause}
+            onRetry={onRetry}
+          />
         )}
       {status === "rejected" && (
         <OutcomePanel

@@ -70,19 +70,19 @@ export async function sendNoticeEmail(
 }
 
 /** H52: the language always comes from users.language, never payload.vars. */
-export async function sendEmail(
+export async function prepareEmail(
   db: Queryable,
   userId: number,
   payload: EmailPayload,
   mail: MailConfig = mailConfigFromEnv(),
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const { rows } = await db.query(
     `SELECT email, language FROM users
       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
     [userId],
   );
   const user = rows[0] as { email: string; language: string } | undefined;
-  if (!user) throw new Error("sendEmail: recipient is no longer available");
+  if (!user) throw new Error("prepareEmail: recipient is no longer available");
 
   // H1/H6/H10: these flows mail an address or language not yet on the user record.
   const to = payload.recipient ?? user.email;
@@ -101,5 +101,5 @@ export async function sendEmail(
     text: `${rendered.text}\n\n${renderEmailFooter(language)}`,
   };
 
-  return sendViaSmtp(mail, message);
+  return () => sendViaSmtp(mail, message);
 }

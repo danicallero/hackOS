@@ -60,14 +60,16 @@ it("opens and sends without submitting the challenge editor around it (H44)", as
       const menu = input.parentElement?.querySelector("button") as HTMLElement;
       await act(async () => userEvent.click(menu));
       await act(async () =>
-        userEvent.click(getByRole(document.body, "menuitem", { name: new RegExp(language) })),
+        userEvent.click(getByRole(document.body, "menuitemradio", { name: new RegExp(language) })),
       );
       await act(async () =>
         userEvent.type(dialog.querySelector(`#alert-${field}`) as Element, text),
       );
     }
   }
-  await act(async () => userEvent.click(getByRole(document.body, "button", { name: "send" })));
+  await act(async () =>
+    userEvent.click(getByRole(dialog, "button", { name: "sendChallengeAlert" })),
+  );
   expect(post).toHaveBeenCalledTimes(1);
   expect(post.mock.calls[0][1]).toMatchObject({
     title: { en: "Room", es: "Room", gl: "Room" },

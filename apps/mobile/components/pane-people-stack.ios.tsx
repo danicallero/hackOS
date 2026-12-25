@@ -14,8 +14,6 @@ import { paneRootHeaderOptions } from "@/lib/screen-header-options";
 import { colors } from "@/theme/colors";
 import { PANE_BAR_INSET } from "@/theme/screen-title";
 
-export const NATIVE_PANE_STACK = true;
-
 const Stack = createNativeStackNavigator();
 
 /**

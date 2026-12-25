@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useInk } from "@/components/form-ink";
+import { hairline } from "@/components/native-ui";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { zIndex } from "@/theme/tokens";
@@ -238,7 +239,11 @@ function SortableRow({
       />
       <Animated.View
         style={[
-          { backgroundColor: ink.separator, height: 0.5, marginLeft: separatorInset },
+          {
+            ...hairline(),
+            backgroundColor: ink.separator,
+            marginLeft: separatorInset,
+          },
           separatorStyle,
         ]}
       />

@@ -161,7 +161,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("queueGoToDoor(Aula 1)");
     expect(alert?.textContent).toContain("homeCalledDetail(SafeWalk|Mejor IA)");
-    expect(links()).toEqual([["openProject", "/my-project/3"]]);
+    expect(links()).toEqual([["myProjectPage", "/my-project/3"]]);
 
     mocks.live[String(MY_PROJECTS_KEY[0])] = projects("finished");
     await render();
@@ -177,7 +177,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     await render();
     expect(container.textContent).toContain("youreInConfirmTitle");
     expect(container.textContent).toContain("deadlineLabel(");
-    expect(links()).toEqual([["confirmPlace", "/my-applications/1"]]);
+    expect(links()).toEqual([["myApplication", "/my-applications/1"]]);
   });
 
   it("points to the unanswered RSVPs until none can be answered (H59)", async () => {
@@ -191,7 +191,7 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno")] } };
     await render();
     expect(container.textContent).toContain("homeRsvpsPending(2)");
-    expect(links()).toEqual([["homeRsvpAnswer", "/settings/profile?tab=attendance"]]);
+    expect(links()).toEqual([["scheduleMyAttendance", "/settings/profile?tab=attendance"]]);
 
     mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno", "no")] } };
     await render();

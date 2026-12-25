@@ -15,7 +15,9 @@ header (`transparentDetailHeaderOptions`, as the scanner's person detail), so
 no bar covers the centered avatar; Android floats its own glass back button.
 
 The scanner's person details use an adaptive neutral backdrop and translucent
-cards, with text and controls adapting to light and dark appearances.
+cards, with text and controls adapting to light and dark appearances. The loading page and the
+loaded one are the same `PersonHeroPage` (`components/person-hero-page.tsx`), so opening a person
+never changes the ground under the photo.
 
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
@@ -49,9 +51,13 @@ size (`allowDownscaling={false}`) and the signed-in person's is kept in memory a
 the mascot is drawn only when there is no photo.
 
 - **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
-  avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the
+  avatar 40 pt below it, the 28 pt name's line from 99 pt below and the status right under it; the
   content starts 20 pt under the status's foot, or under the name's when there is no status. An avatar that would touch the bar's keys
   (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
+- **Large text (H55).** The name and status grow with the system (`title1` and body) and
+  wrap at accessibility sizes. Their measured heights feed `profilePageLayout`, so they
+  push the content down and never touch each other or the avatar. In the bar and on the open
+  photo, which are fixed, both stop at the shared cap (`barScale`).
 - **Collapse.** Scrolling up draws the avatar into the camera cutout: its centre travels
   1:1 to the island, it shrinks as `(1 − s)^0.85`, a soft blurred copy and a darkening
   take over, and a black neck (`profileSuctionBlackPath`) joins it to the island. There is
@@ -63,7 +69,8 @@ the mascot is drawn only when there is no photo.
   the page colour on Account) fades in under the title: opaque through the bar, then soft,
   never the pale chrome material. Where the screen has a native bar on iOS 26 (a person's
   page), the system's soft scroll edge takes its place, as on company and activity pages: the
-  titles are drawn over the scroll view, so the edge never blurs them. The system's own scroll-edge blur is off: the header is in the scroll view
+  titles are drawn over the scroll view, so the edge never blurs them. Beside a side column that
+  bar draws no edge over the page, so the page's own band stays (#1915). The system's own scroll-edge blur is off: the header is in the scroll view
   and would blur its own titles.
 - **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
@@ -85,7 +92,7 @@ the mascot is drawn only when there is no photo.
   display's top edge over the band's middle instead (`TOP_EDGE_SLIT`); Reduce Motion and
   iPad keep it riding the page with no suction.
 - **Beside a side column (H55).** The open photo spans the whole page, under the column
-  too (`photoWidth`), and its titles stay in the band. The name's measured line count feeds
+  too (`photoWidth`), and its titles stay in the band. The name's measured height feeds
   the layout, so a name the narrow band wraps pushes the status and content down, and on the
   open photo it grows upwards. Bar rows the page draws (docked titles, the role pill, glass
   keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
@@ -143,7 +150,7 @@ card with a soft shadow (the negative logo in dark mode when present; artwork
 that runs into its own edges is drawn at 84% so it never touches the card,
 `useImageBleed`/`logoTouchesEdge`), the name, the description (in the reader's
 language from `descriptionTranslations`, else `description`) clamped to four lines with "More", the website, then
-Representatives (`AvatarRow`, as Podcasts' Hosts & Guests; opens
+Representatives (`ProfileRows`; opens
 `people/[id]`), Challenges (opens `projects/challenge`, only those already
 public) and Activities (opens `schedule/[id]`). Empty sections are omitted; a
 hidden or missing company shows "Company not available". iOS uses the

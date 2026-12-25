@@ -1,41 +1,62 @@
 import { useNavigation } from "expo-router";
+import type { NativeStackNavigationOptions } from "expo-router/build/react-navigation/native-stack/types";
 import { useLayoutEffect, useState } from "react";
 
+type SearchBar = NonNullable<NativeStackNavigationOptions["headerSearchBarOptions"]>;
+
+/** Cancel (iOS) and close (Android) report no empty text, so the list would stay filtered. */
+function textHandlers(setText?: (text: string) => void): Partial<SearchBar> {
+  if (!setText) return {};
+  return {
+    onChangeText: (event) => setText(event.nativeEvent.text),
+    onCancelButtonPress: () => setText(""),
+    onClose: () => setText(""),
+  };
+}
+
 /**
- * Native integrated search in the navigation header, configured exactly like
- * Schedule's so the control owns its expansion and focus lifecycle (R025).
- * Returns the current query; a null placeholder leaves the header untouched.
+ * The search of a page's native header, as Schedule's: a round button that opens the field, and the
+ * control owns its expansion and focus (R025). A layout that draws the bar before its screen loads
+ * has no `setText`.
  */
+export function headerSearchOptions(
+  placeholder: string,
+  setText?: (text: string) => void,
+): SearchBar {
+  return {
+    placeholder,
+    autoCapitalize: "none",
+    hideWhenScrolling: true,
+    allowToolbarIntegration: false,
+    placement: "integratedButton",
+    ...textHandlers(setText),
+  };
+}
+
+/** The search of a sheet: a field always in view that keeps the title, Close and confirm. */
+export function sheetSearchOptions(
+  placeholder: string,
+  setText: (text: string) => void,
+): SearchBar {
+  return {
+    placeholder,
+    autoCapitalize: "none",
+    hideWhenScrolling: false,
+    hideNavigationBar: false,
+    obscureBackground: false,
+    ...textHandlers(setText),
+  };
+}
+
+/** The query of the header's search; a null placeholder leaves the header untouched. */
 export function useHeaderSearch(placeholder: string | null): string {
   const navigation = useNavigation();
   const [query, setQuery] = useState("");
   useLayoutEffect(() => {
     if (placeholder === null) return;
-    navigation.setOptions({
-      headerSearchBarOptions: {
-        placeholder,
-        autoCapitalize: "none",
-        hideWhenScrolling: false,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setQuery),
-      },
-    });
+    navigation.setOptions({ headerSearchBarOptions: headerSearchOptions(placeholder, setQuery) });
   }, [navigation, placeholder]);
   return query;
-}
-
-/**
- * Text callbacks for a native header search bar. The cancel (X) control and
- * Android's close do not report an empty change, so a screen that only listens
- * to `onChangeText` keeps its list filtered after the field is dismissed.
- */
-export function searchBarTextHandlers(setText: (text: string) => void) {
-  return {
-    onChangeText: (event: { nativeEvent: { text: string } }) => setText(event.nativeEvent.text),
-    onCancelButtonPress: () => setText(""),
-    onClose: () => setText(""),
-  };
 }
 
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {

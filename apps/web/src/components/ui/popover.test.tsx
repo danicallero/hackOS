@@ -25,7 +25,7 @@ function NestedPopover() {
           <PopoverTrigger asChild>
             <button type="button">Open details</button>
           </PopoverTrigger>
-          <PopoverContent>
+          <PopoverContent aria-label="Details">
             <button type="button">Popover action</button>
           </PopoverContent>
         </Popover>
@@ -43,12 +43,12 @@ function NestedPopoverInPopover() {
       <PopoverTrigger asChild>
         <button type="button">Open outer details</button>
       </PopoverTrigger>
-      <PopoverContent>
+      <PopoverContent aria-label="Details">
         <Popover open={innerOpen} onOpenChange={setInnerOpen}>
           <PopoverTrigger asChild>
             <button type="button">Open inner details</button>
           </PopoverTrigger>
-          <PopoverContent>
+          <PopoverContent aria-label="Details">
             <button type="button">Inner action</button>
           </PopoverContent>
         </Popover>

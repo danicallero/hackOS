@@ -1,0 +1,108 @@
+@layer components {
+  /* H59, H72: an editable cell draws every state on one box, the cell's own. It sits 1px inside the
+     cell so that its line and halo reach the cell's edge and no scroll container can cut them. */
+  [data-slot="table-cell"]:has(> .cell-control, > .cell-editor) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  /* Over the next cells when the text needs more room, under the frozen columns. */
+  [data-slot="table-cell"]:has(> .cell-editor) {
+    z-index: 1;
+  }
+
+  /* As wide as the cell, so a list opened from it starts at the cell's edge. */
+  .cell-control,
+  .cell-editor {
+    width: calc(100% + 1rem);
+    margin-inline: -0.5rem;
+  }
+
+  .cell-control {
+    display: block;
+    min-height: 1.5rem;
+    padding: 0.125rem 0.5rem;
+    text-align: start;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .cell-control::before,
+  .cell-editor::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .cell-control:not(:disabled):hover::before {
+      border-color: var(--input);
+    }
+  }
+
+  .cell-control:not(:disabled):active::before {
+    background-color: var(--row-pressed);
+  }
+
+  .cell-control:focus-visible::before {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
+
+  /* The box of a property row's editor. */
+  .cell-control[aria-expanded="true"]::before,
+  .cell-editor::before {
+    background-color: var(--background);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 50%, transparent);
+    outline: none;
+  }
+
+  .cell-editor:has([aria-invalid="true"])::before {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--destructive) 50%, transparent);
+  }
+
+  .cell-control:disabled {
+    color: var(--muted-foreground);
+    cursor: progress;
+  }
+
+  .cell-control:disabled::before,
+  .cell-editor:has(:disabled)::before {
+    background-color: var(--background);
+    border-color: var(--input);
+    box-shadow: none;
+  }
+
+  /* One line: exactly the cell, and wider only while the text does not fit. */
+  .cell-editor[data-line] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: flex;
+    align-items: center;
+    width: max-content;
+    min-width: 100%;
+    max-width: max(100%, min(24rem, var(--cell-room, 100%)));
+    margin-inline: 0;
+  }
+
+  @media (pointer: coarse) {
+    .cell-control {
+      min-height: var(--control-height-default);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cell-control:focus-visible::before,
+    .cell-control[aria-expanded="true"]::before,
+    .cell-editor::before {
+      outline: 2px solid Highlight;
+      outline-offset: -1px;
+    }
+  }
+}
