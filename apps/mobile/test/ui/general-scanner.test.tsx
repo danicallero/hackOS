@@ -44,7 +44,7 @@ jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
   ApiError: class ApiError extends Error {},
 }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => mockPeople }));

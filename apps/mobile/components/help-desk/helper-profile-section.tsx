@@ -272,6 +272,7 @@ export function HelperProfileSection({
               accessibilityLabel={`${t("helpAlertScope")}, ${scopeLabel(scope)}`}
               menu={(trigger) => (
                 <MenuView
+                  accessibilityLabel={`${t("helpAlertScope")}, ${scopeLabel(scope)}`}
                   style={{ maxWidth: "100%" }}
                   actions={scopes.map((option) => ({
                     id: option,

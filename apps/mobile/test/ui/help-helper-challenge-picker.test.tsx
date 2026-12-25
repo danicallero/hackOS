@@ -17,7 +17,7 @@ const mockProfile = {
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack }) }));
 jest.mock("@/lib/api", () => ({ ApiError: class extends Error {} }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/lib/haptics", () => require("./haptics-mock").hapticsMock());
 jest.mock("@/lib/help-desk", () => ({
   helpMutation: (...args: unknown[]) => mockHelpMutation(...args),
 }));

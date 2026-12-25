@@ -438,6 +438,7 @@ export function AnnouncementFormModal({
 
         <Section title={t("announcementScreenPlacementLabel")}>
           <MenuView
+            accessibilityLabel={`${t("announcementScreenPlacementLabel")}, ${placementLabel(values.screenPlacement, t)}`}
             actions={ANNOUNCEMENT_SCREEN_PLACEMENTS.map((placement) => ({
               id: placement,
               title: placementLabel(placement, t),
@@ -509,6 +510,7 @@ export function AnnouncementFormModal({
 
             <Section title={t("announcementTargetingLabel")}>
               <MenuView
+                accessibilityLabel={`${t("announcementTargetingLabel")}, ${targetingLabel(targetingMode, t)}`}
                 actions={(["everyone", "roles", "specific"] as TargetingMode[]).map((mode) => ({
                   id: mode,
                   title: targetingLabel(mode, t),

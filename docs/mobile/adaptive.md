@@ -208,9 +208,9 @@ position depends on a header height. Android and iPad on Mac keep per-column tit
 
  `modules/fold-region` reads `UIView.reservedRegions(kind:)`
 for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
-edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
-pose changes and polls natively every 400 ms because moving the hinge changes neither window size
-nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module polls
+natively every 400 ms, because moving the hinge changes neither window size nor traits, and emits
+only a pose that changed. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
 so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
