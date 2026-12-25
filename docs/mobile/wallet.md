@@ -52,8 +52,12 @@ on iPhone and iPad: an iPad-compatible build running on macOS is reported by
 and the wallet dependency would otherwise crash while force-unwrapping it.
 On macOS the screen instead downloads the authenticated `.pkpass` and opens
 the system share/save handoff, matching the web wallet's download behavior.
-Google Wallet still goes through
-the existing `saveUrl` endpoint via `Linking.openURL`. On Android, the `.pkpass` download first
+Google Wallet goes through
+the existing `saveUrl` endpoint via `Linking.openURL`. Its button
+(`components/google-wallet-button.tsx`) draws Google's official artwork from
+`apps/web/public/wallet-badges` in hackOS's language, with the Spanish one for
+Galician, as on the web. Android never mounts `RNWalletView`: it picks its
+artwork by the phone's language (#2003). On Android, the `.pkpass` download first
 hands its `expo-file-system` content URI to the local Android-only
 `modules/wallet-handoff` module. One system chooser resolves `ACTION_VIEW`
 across the canonical MIME type and every supported legacy alias using

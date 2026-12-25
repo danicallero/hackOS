@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 
 const mockApiFetch = jest.fn();
 const mockReadCachedValue = jest.fn();
@@ -16,7 +16,11 @@ jest.mock("react-native-gesture-handler", () => {
 jest.mock("@premieroctet/react-native-wallet", () => ({
   ButtonStyle: {},
   ButtonType: {},
-  RNWalletView: () => null,
+  RNWalletView: () => {
+    const ReactLib = require("react");
+    const Native = require("react-native");
+    return ReactLib.createElement(Native.View, { testID: "phone-language-wallet-button" });
+  },
 }));
 jest.mock("expo-device", () => ({ deviceType: 1, DeviceType: { PHONE: 1 } }));
 jest.mock("expo-file-system", () => ({ File: jest.fn(), Paths: {} }));
@@ -77,6 +81,7 @@ jest.mock("@/lib/wallet-platform", () => ({
   supportsAppleWalletFileHandoff: () => false,
 }));
 
+import { Linking, Platform } from "react-native";
 import WalletScreen from "@/components/wallet-screen";
 import { renderMobile } from "./render";
 
@@ -136,5 +141,39 @@ describe("WalletScreen offline ticket (H28)", () => {
     expect(await screen.findByTestId("wallet-qr")).toHaveTextContent("cached-ticket-token");
     expect(mockOnStage).toHaveBeenLastCalledWith(true);
     expect(screen.queryByText("Mentors")).toBeNull();
+  });
+});
+
+describe("WalletScreen on Android (H28, #2003)", () => {
+  const platform = Platform.OS;
+  beforeEach(() => {
+    Platform.OS = "android";
+    mockReadCachedValue.mockResolvedValue(null);
+  });
+  afterEach(() => {
+    Platform.OS = platform;
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    "ticket",
+    "badge",
+  ] as const)("saves the %s with the button in hackOS's language", async (purpose) => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    mockApiFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === "/api/me/ticket"
+          ? { ...cachedTicket, badgeId: "BADGE-7" }
+          : { saveUrl: `https://pay.test${path}` },
+      ),
+    );
+    await renderMobile(<WalletScreen onStage={mockOnStage} initialPurpose={purpose} />);
+
+    const button = await screen.findByRole("button", { name: "addToGoogleWallet" });
+    expect(screen.queryByTestId("phone-language-wallet-button")).toBeNull();
+    await fireEvent.press(button);
+    await act(async () => undefined);
+
+    expect(openURL).toHaveBeenCalledWith(`https://pay.test/api/me/wallet/google/${purpose}`);
   });
 });

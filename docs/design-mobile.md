@@ -290,6 +290,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   device" and never look done.
 - **Native controls where the platform mandates them**: Apple Wallet uses the
   system `PKAddPassButton` (never custom artwork, per Apple's guidelines);
+  Google Wallet uses Google's official artwork in hackOS's language (#2003);
   destructive actions (delete message, sign out) use native confirmation
   alerts; lists use native section/grouped styling.
 - **Navigation actions follow native chrome.** On iOS with native glass, route
