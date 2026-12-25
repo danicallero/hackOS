@@ -31,3 +31,9 @@ export function over(ground: Rgb, color: Rgb, alpha: number): Rgb {
     Math.round(value * (1 - alpha) + color[index] * alpha),
   ) as unknown as Rgb;
 }
+
+/** What a see-through or solid colour looks like once painted on `ground`. */
+export function painted(color: unknown, ground: Rgb): Rgb {
+  const alpha = String(color).match(/^rgba\(.*,\s*([\d.]+)\)$/)?.[1];
+  return over(ground, rgb(String(color)), alpha === undefined ? 1 : Number(alpha));
+}

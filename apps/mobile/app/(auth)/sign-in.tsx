@@ -235,7 +235,7 @@ export default function SignInScreen() {
             hitSlop={10}
             onPress={revealDeveloperMode}
           >
-            <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.caption.fontSize} />
+            <VersionText color={BACKDROP_INK.secondaryLabel} fontSize={type.caption.fontSize} />
           </PressableFeedback>
         </View>
       }

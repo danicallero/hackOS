@@ -127,7 +127,7 @@ export function UpgradeRequiredScreen() {
             style={{ alignSelf: "center", padding: space.xs }}
             testID="upgrade-required-version"
           >
-            <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.compact.fontSize} />
+            <VersionText color={BACKDROP_INK.secondaryLabel} fontSize={type.compact.fontSize} />
           </PressableFeedback>
         </View>
       </AuthScreen>

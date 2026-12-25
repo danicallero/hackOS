@@ -279,7 +279,7 @@ export function NewHelpRequestScreen() {
           <>
             <ActivityBackdrop dark rich type={HELP_DESK_TINT} />
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-              <ActivityHero dark rich showSymbol={false} type={HELP_DESK_TINT} />
+              <ActivityHero dark showSymbol={false} type={HELP_DESK_TINT} />
             </View>
           </>
         }

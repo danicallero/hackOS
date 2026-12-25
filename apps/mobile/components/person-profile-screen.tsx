@@ -9,6 +9,7 @@ import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
+import { InkContext, useWashInk } from "@/components/form-ink";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { safeBack, useBackMenuTitle } from "@/components/navigation";
@@ -122,6 +123,7 @@ export function PersonProfileScreen({
   const barTop = useBarTop();
   const sideRegion = useSideRegion();
   const dark = useColorScheme() === "dark";
+  const ink = useWashInk();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const window = useWindowDimensions();
@@ -424,10 +426,14 @@ export function PersonProfileScreen({
                       accessible={false}
                       name={entry.note ? "note.text" : "square.and.pencil"}
                       size={20}
-                      tintColor={colors.secondaryLabel}
+                      tintColor={colors.washSecondaryLabel}
                     />
                     <Text
-                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
+                      style={{
+                        ...type.subhead,
+                        color: colors.washSecondaryLabel,
+                        fontWeight: "600",
+                      }}
                     >
                       {t("diaryNote")}
                     </Text>
@@ -486,9 +492,11 @@ export function PersonProfileScreen({
                           accessible={false}
                           name="bell"
                           size={15}
-                          tintColor={colors.secondaryLabel}
+                          tintColor={colors.washSecondaryLabel}
                         />
-                        <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
+                        <Text
+                          style={{ ...type.subhead, color: colors.washSecondaryLabel, flex: 1 }}
+                        >
                           {helper.challenges.map((challenge) => challenge.name).join(", ")}
                         </Text>
                       </View>
@@ -502,12 +510,12 @@ export function PersonProfileScreen({
                             language={language}
                           />
                         </View>
-                        <Text style={{ ...type.footnote, color: colors.tertiaryLabel }}>
+                        <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
                           {t("helpScheduleNote")}
                         </Text>
                       </>
                     ) : (
-                      <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
+                      <Text style={{ ...type.subhead, color: colors.washSecondaryLabel }}>
                         {t("helpScheduleEmpty")}
                       </Text>
                     )}
@@ -588,7 +596,9 @@ export function PersonProfileScreen({
               paddingRight: side.right,
             }}
           >
-            <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            <InkContext.Provider value={ink}>
+              <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
+            </InkContext.Provider>
           </View>
         </ProfilePage>
       ) : (

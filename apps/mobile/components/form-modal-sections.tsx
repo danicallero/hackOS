@@ -188,6 +188,7 @@ export function FormModalTranslationsDisclosure({
   translateButtonStyle?: Pick<ViewStyle, "minHeight" | "paddingHorizontal" | "paddingVertical">;
   translateDisabled: boolean;
 }) {
+  const ink = useInk();
   const { t } = useLocale();
 
   return (
@@ -246,14 +247,14 @@ export function FormModalTranslationsDisclosure({
         >
           <SymbolView
             name="chevron.right"
-            tintColor={colors.secondaryLabel}
+            tintColor={ink.secondaryLabel}
             size={13}
             weight="semibold"
             style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
           />
           <Text
             style={{
-              color: colors.secondaryLabel,
+              color: ink.secondaryLabel,
               flexShrink: 1,
               fontSize: type.footnote.fontSize,
               fontWeight: "600",

@@ -369,7 +369,7 @@ function ChallengeStates({
                 trailing={
                   accessibilityText ? (
                     challenge.mandatory ? (
-                      <Text style={[type.footnote, { color: colors.secondaryLabel }]}>
+                      <Text style={[type.footnote, { color: colors.washSecondaryLabel }]}>
                         {t("projectRequired")}
                       </Text>
                     ) : null
@@ -377,7 +377,7 @@ function ChallengeStates({
                     <Text
                       style={[
                         type.footnote,
-                        { color: colors.secondaryLabel, minWidth: 64, textAlign: "right" },
+                        { color: colors.washSecondaryLabel, minWidth: 64, textAlign: "right" },
                       ]}
                     >
                       {challenge.mandatory ? t("projectRequired") : ""}
@@ -400,7 +400,7 @@ function ChallengeStates({
                 accessible={false}
                 name="chevron.right"
                 size={12}
-                tintColor={colors.tertiaryLabel}
+                tintColor={colors.washTertiaryLabel}
               />
             </PressableFeedback>
           </View>
@@ -468,7 +468,9 @@ function ProjectMembers({ project }: { project: NativeProject }) {
               style={{ flex: 1 }}
               trailing={
                 member.status && member.status !== "active" ? (
-                  <Text style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
+                  <Text
+                    style={{ color: colors.washSecondaryLabel, fontSize: type.subhead.fontSize }}
+                  >
                     {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
                   </Text>
                 ) : null
@@ -483,7 +485,7 @@ function ProjectMembers({ project }: { project: NativeProject }) {
                 accessible={false}
                 name="chevron.right"
                 size={14}
-                tintColor={colors.tertiaryLabel}
+                tintColor={colors.washTertiaryLabel}
               />
             ) : null}
           </PressableFeedback>

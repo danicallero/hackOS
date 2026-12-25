@@ -537,7 +537,7 @@ function PersonLine({
       {onPress ? (
         <SymbolView
           name="chevron.right"
-          tintColor={colors.tertiaryLabel}
+          tintColor={colors.washTertiaryLabel}
           size={12}
           weight="semibold"
           accessible={false}

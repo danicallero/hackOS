@@ -12,6 +12,7 @@ import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
+import { useInk } from "./form-ink";
 import { SymbolView } from "./symbol";
 
 /** H11/H16. */
@@ -29,6 +30,7 @@ export function FieldLibraryPicker({
   disabled?: boolean;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<{ id: number; name: string }[]>([]);
   const [query, setQuery] = useState("");
@@ -86,7 +88,7 @@ export function FieldLibraryPicker({
   }
   const heading = title ?? t("fieldLibrarySearch");
   const shown = value.length ? value.join(", ") : t("fieldLibrarySearch");
-  const valueColor = value.length ? colors.label : colors.tertiaryLabel;
+  const valueColor = value.length ? colors.label : ink.placeholder;
   return (
     <>
       {disabled ? (
@@ -107,7 +109,7 @@ export function FieldLibraryPicker({
           </Text>
           <SymbolView
             name="chevron.right"
-            tintColor={colors.tertiaryLabel}
+            tintColor={ink.tertiaryLabel}
             size={12}
             weight="semibold"
             accessible={false}

@@ -177,13 +177,13 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
       <View
         style={{
-          backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
+          backgroundColor: helper.present ? colors.success : colors.washTertiaryLabel,
           borderRadius: radius.full,
           height: 7,
           width: 7,
         }}
       />
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.footnote, color: colors.washSecondaryLabel }}>
         {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
       </Text>
     </View>

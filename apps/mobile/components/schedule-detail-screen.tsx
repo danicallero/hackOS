@@ -525,7 +525,7 @@ export function ScheduleDetailScreen({
         }}
         kicker={
           scheduleTypeMeta(detailItem?.type, t) ? (
-            <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+            <Text style={[noTextShadow, type.subhead, { color: colors.washSecondaryLabel }]}>
               {scheduleTypeMeta(detailItem?.type, t)}
             </Text>
           ) : null
@@ -566,7 +566,7 @@ export function ScheduleDetailScreen({
               >
                 <Text
                   dynamicTypeRamp="headline"
-                  style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}
+                  style={[noTextShadow, type.headline, { color: colors.washSecondaryLabel }]}
                 >
                   {date}
                 </Text>
@@ -599,7 +599,7 @@ export function ScheduleDetailScreen({
                     style={[
                       noTextShadow,
                       type.body,
-                      { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+                      { color: colors.washSecondaryLabel, fontVariant: ["tabular-nums"] },
                     ]}
                   >
                     {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
@@ -607,7 +607,7 @@ export function ScheduleDetailScreen({
                 </View>
                 {live ? <ActivityStatus {...live} /> : null}
                 {zoneHint ? (
-                  <Text style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}>
+                  <Text style={[noTextShadow, type.caption, { color: colors.washSecondaryLabel }]}>
                     {zoneHint}
                   </Text>
                 ) : null}
@@ -776,7 +776,7 @@ export function ScheduleDetailScreen({
                   style={[
                     noTextShadow,
                     {
-                      color: colors.secondaryLabel,
+                      color: colors.washSecondaryLabel,
                       fontSize: type.callout.fontSize,
                       paddingVertical: space.md,
                     },
@@ -915,7 +915,10 @@ function LocationSection({ heading, location }: { heading: string; location: str
           {(name ?? location).trim()}
         </Text>
         {address ? (
-          <Text selectable style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+          <Text
+            selectable
+            style={[noTextShadow, type.subhead, { color: colors.washSecondaryLabel }]}
+          >
             {address}
           </Text>
         ) : null}
@@ -949,7 +952,7 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
         {owner.email && owner.email !== name ? (
           <Text
             selectable
-            style={[noTextShadow, { ...type.compact, color: colors.secondaryLabel }]}
+            style={[noTextShadow, { ...type.compact, color: colors.washSecondaryLabel }]}
           >
             {owner.email}
           </Text>
@@ -986,7 +989,9 @@ function StatTile({
       <Text selectable style={[noTextShadow, type.headline, { color: colors.label }]}>
         {value}
       </Text>
-      <Text style={[noTextShadow, type.footnote, { color: colors.secondaryLabel }]}>{label}</Text>
+      <Text style={[noTextShadow, type.footnote, { color: colors.washSecondaryLabel }]}>
+        {label}
+      </Text>
     </View>
   );
 }

@@ -26,6 +26,7 @@ import {
   useLargeTitleFade,
   useNameReveal,
 } from "@/components/floating-title";
+import { InkContext, useWashInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { KeyboardScrollView } from "@/components/keyboard-scroll-view";
@@ -154,6 +155,7 @@ export function DetailPage({
     () => ({ nameRef, nameFade: pane ? null : nameFade }),
     [nameRef, nameFade, pane],
   );
+  const ink = useWashInk();
   const Scroll = form ? KeyboardScrollView : Animated.ScrollView;
   const wash = backdrop ? (
     <SideBleed edge={pane ? "right" : "both"} reach={pane ? "column" : "window"}>
@@ -196,7 +198,7 @@ export function DetailPage({
               testID={testID ? `${testID}-content` : undefined}
               style={[{ flexGrow: 1, gap: space.xxl }, columnStyle ?? readable.content]}
             >
-              {children}
+              <InkContext.Provider value={ink}>{children}</InkContext.Provider>
             </View>
           </HeadingContext.Provider>
         </Scroll>
