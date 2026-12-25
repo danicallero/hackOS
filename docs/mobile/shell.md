@@ -228,3 +228,13 @@ interactor to the next push. With `Link.AppleZoom` that push crashes in
 `_startInterruptibleTransition:` (#1948). `patches/react-native-screens@4.31.0.patch` lays the stack
 out before presenting, so the transition starts first; keep it when upgrading until upstream does.
 `test/zoom-push-after-modal.test.ts` fails if it is lost.
+
+## A page entering the window
+
+While UIKit puts a page in a window it walks the page's child controllers and lays each one out. `react-native-screens`
+sends sizes and safe areas from that layout as immediate state updates, and an immediate update applies every pending
+React change on the spot. When one of those unmounted or mounted the stack of an iPad pane, the list UIKit was walking
+changed and the app closed while it opened (#1987). `patches/react-native-screens@4.31.0.patch` adds
+`RNSPageAttachment`: immediate updates wait between a page's `willMoveToWindow:` and `didMoveToWindow`, then run in the
+same frame. Keep it when upgrading until upstream does the same. `test/page-attachment.test.ts` fails if it is lost or
+if a new immediate update skips it.

@@ -118,6 +118,8 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
   a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
   or a hand-drawn header for a form. Pickers it opens stay glass sheets.
+  Once `RisingCard` (`components/rising-card.tsx`) starts to leave, no touch brings it back: a second
+  drag used to cancel the close and leave a card whose X did nothing (#1948).
 - **A sheet has one header (H55).** `SheetBar` (`components/sheet-scaffold.tsx`) draws it with the buttons of every header (`DrawnHeaderActions`): close on
   the left, the title in `headline` in the middle, one action on the right, all fixed over the soft
   edge while the content scrolls. Open a sheet with `ModalSheet`, or `TitledGlassSheet` when it
@@ -310,7 +312,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   transparent status bar, so they need `AndroidStatusBarScrim` (`native-ui`) to
   keep scrolled rows from sliding behind the clock. Person and company profiles
   are the exception: their tinted hero runs to the top edge and content scrolls
-  under the status bar with no band, as on iOS.
+  under the status bar with no band, as on iOS. A page under the opaque bar takes
+  the bar's color: a wash that starts below it reads as a band.
+- **A dark full-screen surface asks for a light status bar** (H55, #1948). An
+  Android `Modal` copies the page's, so in light mode the clock was black on the
+  activity creator. `ImmersiveHeader` asks for every form card; a new black or
+  washed `Modal` renders `<StatusBar style="light" />` inside. `SystemBars` in the
+  root layout keeps both bars on the appearance for every other route.
+- **A creator is a route on iOS and a `Modal` on Android** (H19, #1948). Opening
+  what it created replaces the route on iOS and pushes on Android, where
+  `router.replace` would take the tabs away and Back would leave the app.
 - **One Android header look.** Every Android bar leads with the 44pt glass
   back circle and a bold 22pt title on the page color, with no Material arrow
   or elevation: `nativeStackScreenOptions` gives native bars this through
@@ -390,9 +401,16 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   - `PanePlaceholder`: the second pane before anything is chosen.
 - **She also stands outside empty screens**, always one per page: over My queue, for the most urgent turn; on an own
   project once it is submitted or wins, never on a draft; over the example of each tutorial step; on
-  "check your email", session recovery, maintenance and the screen shown when the app breaks
-  (`components/app-error-screen.tsx`); and in the second pane of a tablet before anything is chosen. The onboarding
+  "check your email" and every screen that holds the whole app: `key` while the session is checked, `unplugged`
+  when it cannot be recovered or the app breaks (`components/app-error-screen.tsx`), `build` during
+  maintenance, `goodbye` while an account is being deleted; and in the second pane of a tablet before anything is chosen. The onboarding
   goes without her.
+- **Her drawings move** (`components/mascot-part.tsx`). A part marked with a class in `mascot-art.ts` plays its
+  motion from `packages/shared/src/mascot-motion.ts` when the drawing appears and then rests as drawn; the key
+  keeps turning while the session is checked, and her open eyes blink every few seconds. With Reduce Motion nothing
+  moves. The web plays the same motions as keyframes in `globals.css`, and `mascot-motion.test.ts` there fails when
+  the two differ. `EMILIA_BOX` is what the app cuts a drawing to: `e2e/browser/empty-art-bounds.spec.ts` checks that
+  every drawing stays inside it, also while it moves.
 - **An empty state with `art` centres itself** in the space left under what comes before it, so its parent
   never centres it or adds padding to move it.
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia

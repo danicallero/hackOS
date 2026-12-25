@@ -226,6 +226,54 @@ index 47d7927..ef8b006 100644
                                                handler:^(__kindof UIAction *_Nonnull a) {
                                                  menuAction(menuId);
                                                }];
+diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
+index 088fb68..01a3f4c 100644
+--- a/ios/RNSScreen.mm
++++ b/ios/RNSScreen.mm
+@@ -20,6 +20,7 @@
+ #import "RNSScreenViewEvent.h"
+ 
+ #import "RNSConversions.h"
++#import "RNSPageAttachment.h"
+ #import "RNSSafeAreaViewComponentView.h"
+ #import "RNSSafeAreaViewNotifications.h"
+ #import "RNSScreenFooter.h"
+@@ -164,10 +165,15 @@ RNS_IGNORE_SUPER_CALL_END
+ 
+     auto newState = react::RNSScreenState{RCTSizeFromCGSize(self.bounds.size), {0, effectiveContentOffsetY}};
+ 
+-    _state->updateState(std::move(newState),
+-                        _synchronousShadowStateUpdatesEnabled
+-                            ? facebook::react::EventQueue::UpdateMode::unstable_Immediate
+-                            : facebook::react::EventQueue::UpdateMode::Asynchronous);
++    if (_synchronousShadowStateUpdatesEnabled) {
++      auto state = _state;
++      [RNSPageAttachment performWhenAttached:^{
++        state->updateState(
++            react::RNSScreenState(newState), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++      }];
++    } else {
++      _state->updateState(std::move(newState), facebook::react::EventQueue::UpdateMode::Asynchronous);
++    }
+ 
+     // TODO: Requesting layout on every layout is wrong. We should look for a way to get rid of this.
+     UINavigationController *navctr = _controller.navigationController;
+@@ -646,8 +652,15 @@ RNS_IGNORE_SUPER_CALL_END
+ #undef RNS_EXPECTED_VIEW
+ }
+ 
++- (void)willMoveToWindow:(UIWindow *)newWindow
++{
++  [super willMoveToWindow:newWindow];
++  [RNSPageAttachment page:self willMoveToWindow:newWindow];
++}
++
+ - (void)didMoveToWindow
+ {
++  [RNSPageAttachment pageDidMoveToWindow:self];
+   // For RN touches to work we need to instantiate and connect RCTSurfaceTouchHandler. This only applies
+   // for screens that aren't mounted under RCTRootComponentView e.g., modals that are mounted directly to
+   // root application window.
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
 index 1f5bdf5..c82a933 100644
 --- a/ios/RNSScreenStack.mm
@@ -263,10 +311,38 @@ index 1f5bdf5..c82a933 100644
  
      for (NSUInteger i = changeRootIndex; i < controllers.count; i++) {
 diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
-index fdbd403..d8b5104 100644
+index fdbd403..5a77e0d 100644
 --- a/ios/RNSScreenStackHeaderConfig.mm
 +++ b/ios/RNSScreenStackHeaderConfig.mm
-@@ -661,6 +661,30 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -21,6 +21,7 @@
+ #import "RNSBarButtonItem.h"
+ #import "RNSConvert.h"
+ #import "RNSDefines.h"
++#import "RNSPageAttachment.h"
+ #import "RNSScreen.h"
+ #import "RNSSearchBar.h"
+ #import "UINavigationBar+RNSUtility.h"
+@@ -200,10 +201,15 @@ RNS_IGNORE_SUPER_CALL_END
+ 
+   if (newState != _lastSendState) {
+     _lastSendState = newState;
+-    _state->updateState(std::move(newState),
+-                        _synchronousShadowStateUpdatesEnabled
+-                            ? facebook::react::EventQueue::UpdateMode::unstable_Immediate
+-                            : facebook::react::EventQueue::UpdateMode::Asynchronous);
++    if (_synchronousShadowStateUpdatesEnabled) {
++      auto state = _state;
++      [RNSPageAttachment performWhenAttached:^{
++        state->updateState(
++            react::RNSScreenStackHeaderConfigState(newState), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++      }];
++    } else {
++      _state->updateState(std::move(newState), facebook::react::EventQueue::UpdateMode::Asynchronous);
++    }
+   }
+ }
+ 
+@@ -661,6 +667,30 @@ RNS_IGNORE_SUPER_CALL_END
    if (shouldHide) {
      navitem.title = config.title;
  
@@ -297,7 +373,7 @@ index fdbd403..d8b5104 100644
      // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
      [navctr setNavigationBarHidden:YES animated:animated];
      return;
-@@ -737,6 +761,8 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -737,6 +767,8 @@ RNS_IGNORE_SUPER_CALL_END
    navitem.leftItemsSupplementBackButton = config.backButtonInCustomView;
  #endif
    navitem.titleView = nil;
@@ -306,7 +382,7 @@ index fdbd403..d8b5104 100644
    navitem.leftBarButtonItems = nil;
    navitem.rightBarButtonItems = nil;
  
-@@ -827,9 +853,17 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -827,9 +859,17 @@ RNS_IGNORE_SUPER_CALL_END
    // See: https://github.com/software-mansion/react-native-screens/issues/1570 (comments)
    navitem.title = config.title;
    navitem.leftBarButtonItems = [config barButtonItemsFromConfigs:config.headerLeftBarButtonItems
@@ -326,7 +402,7 @@ index fdbd403..d8b5104 100644
  
    // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items
    // (setting nav bar visibility should be done after `navitem.*BarButtonItems`).
-@@ -968,6 +1002,7 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -968,6 +1008,7 @@ RNS_IGNORE_SUPER_CALL_END
  
  - (NSArray<UIBarButtonItem *> *)barButtonItemsFromConfigs:(NSArray<NSDictionary<NSString *, id> *> *)dicts
                                           withCurrentItems:(NSArray<UIBarButtonItem *> *)currentItems
@@ -334,7 +410,7 @@ index fdbd403..d8b5104 100644
  {
    if (dicts.count == 0) {
      return currentItems;
-@@ -977,26 +1012,41 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -977,26 +1018,41 @@ RNS_IGNORE_SUPER_CALL_END
    for (NSUInteger i = 0; i < dicts.count; i++) {
      NSDictionary *dict = dicts[i];
      if (dict[@"buttonId"] || dict[@"menu"]) {
@@ -396,6 +472,38 @@ index fdbd403..d8b5104 100644
        NSNumber *index = dict[@"index"];
        if (index.integerValue < items.count) {
          [items insertObject:item atIndex:index.integerValue];
+diff --git a/ios/RNSScreenStackHeaderSubview.mm b/ios/RNSScreenStackHeaderSubview.mm
+index ea332b0..e8cb500 100644
+--- a/ios/RNSScreenStackHeaderSubview.mm
++++ b/ios/RNSScreenStackHeaderSubview.mm
+@@ -1,6 +1,7 @@
+ #import "RNSScreenStackHeaderSubview.h"
+ #import "RNSConvert.h"
+ #import "RNSDefines.h"
++#import "RNSPageAttachment.h"
+ #import "RNSScreenStackHeaderConfig.h"
+ 
+ #import <react/renderer/components/rnscreens/ComponentDescriptors.h>
+@@ -91,10 +92,15 @@ namespace react = facebook::react;
+   if (!CGRectEqualToRect(frame, _lastScheduledFrame)) {
+     auto newState =
+         react::RNSScreenStackHeaderSubviewState(RCTSizeFromCGSize(frame.size), RCTPointFromCGPoint(frame.origin));
+-    _state->updateState(std::move(newState),
+-                        _synchronousShadowStateUpdatesEnabled
+-                            ? facebook::react::EventQueue::UpdateMode::unstable_Immediate
+-                            : facebook::react::EventQueue::UpdateMode::Asynchronous);
++    if (_synchronousShadowStateUpdatesEnabled) {
++      auto state = _state;
++      [RNSPageAttachment performWhenAttached:^{
++        state->updateState(
++            react::RNSScreenStackHeaderSubviewState(newState), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++      }];
++    } else {
++      _state->updateState(std::move(newState), facebook::react::EventQueue::UpdateMode::Asynchronous);
++    }
+ 
+     _lastScheduledFrame = frame;
+   }
 diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
 index 2345734..6c255b0 100644
 --- a/ios/RNSSearchBar.mm
@@ -412,3 +520,165 @@ index 2345734..6c255b0 100644
    [self emitOnBlurEvent];
    [self hideCancelButton];
  }
+diff --git a/ios/safe-area/RNSSafeAreaViewComponentView.mm b/ios/safe-area/RNSSafeAreaViewComponentView.mm
+index 2431d28..74d861c 100644
+--- a/ios/safe-area/RNSSafeAreaViewComponentView.mm
++++ b/ios/safe-area/RNSSafeAreaViewComponentView.mm
+@@ -3,6 +3,7 @@
+ 
+ #import "RNSSafeAreaViewComponentView.h"
+ #import <React/RCTConversions.h>
++#import "RNSPageAttachment.h"
+ #import "RNSSafeAreaProviding.h"
+ #import "RNSSafeAreaViewNotifications.h"
+ 
+@@ -101,7 +102,11 @@ namespace react = facebook::react;
+   }
+ 
+   auto newData = facebook::react::RNSSafeAreaViewState{RCTEdgeInsetsFromUIEdgeInsets(_currentSafeAreaInsets)};
+-  _state->updateState(std::move(newData), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++  auto state = _state;
++  [RNSPageAttachment performWhenAttached:^{
++    state->updateState(
++        facebook::react::RNSSafeAreaViewState(newData), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++  }];
+ }
+ 
+ #pragma mark - RCTComponentViewProtocol
+diff --git a/ios/tabs/bottom-accessory/RNSTabsBottomAccessoryShadowStateProxy.mm b/ios/tabs/bottom-accessory/RNSTabsBottomAccessoryShadowStateProxy.mm
+index 9b37bf9..a484ed1 100644
+--- a/ios/tabs/bottom-accessory/RNSTabsBottomAccessoryShadowStateProxy.mm
++++ b/ios/tabs/bottom-accessory/RNSTabsBottomAccessoryShadowStateProxy.mm
+@@ -1,4 +1,5 @@
+ #import "RNSTabsBottomAccessoryShadowStateProxy.h"
++#import "RNSPageAttachment.h"
+ 
+ #if RNS_TABS_BOTTOM_ACCESSORY_AVAILABLE
+ 
+@@ -31,8 +32,11 @@
+     if (_bottomAccessoryView.state != nullptr) {
+       auto newState =
+           react::RNSTabsBottomAccessoryState{RCTSizeFromCGSize(frame.size), RCTPointFromCGPoint(frame.origin)};
+-      _bottomAccessoryView.state->updateState(std::move(newState),
+-                                              facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++      auto state = _bottomAccessoryView.state;
++      [RNSPageAttachment performWhenAttached:^{
++        state->updateState(
++            react::RNSTabsBottomAccessoryState(newState), facebook::react::EventQueue::UpdateMode::unstable_Immediate);
++      }];
+       _previousFrame = frame;
+     }
+   }
+diff --git a/ios/tabs/screen/RNSTabsScreenComponentView.mm b/ios/tabs/screen/RNSTabsScreenComponentView.mm
+index e7a40b1..f478663 100644
+--- a/ios/tabs/screen/RNSTabsScreenComponentView.mm
++++ b/ios/tabs/screen/RNSTabsScreenComponentView.mm
+@@ -3,6 +3,7 @@
+ #import "RNSConversions.h"
+ #import "RNSDefines.h"
+ #import "RNSLog.h"
++#import "RNSPageAttachment.h"
+ #import "RNSSafeAreaViewNotifications.h"
+ #import "RNSScrollViewFinder.h"
+ #import "RNSScrollViewHelper.h"
+@@ -57,6 +58,18 @@ namespace react = facebook::react;
+   return self;
+ }
+ 
++- (void)willMoveToWindow:(UIWindow *)newWindow
++{
++  [super willMoveToWindow:newWindow];
++  [RNSPageAttachment page:self willMoveToWindow:newWindow];
++}
++
++- (void)didMoveToWindow
++{
++  [super didMoveToWindow];
++  [RNSPageAttachment pageDidMoveToWindow:self];
++}
++
+ - (void)initState
+ {
+   static const auto defaultProps = std::make_shared<const react::RNSTabsScreenIOSProps>();
+diff --git a/ios/utils/RNSPageAttachment.h b/ios/utils/RNSPageAttachment.h
+new file mode 100644
+index 0000000..e509412
+--- /dev/null
++++ b/ios/utils/RNSPageAttachment.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#import <UIKit/UIKit.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++/// While UIKit puts a page in a window it walks the page's child view controllers and lays each one out. An immediate
++/// state update sent from that layout commits the shadow tree on the spot, with every other pending mutation: one that
++/// mounts or unmounts a nested stack changes the list UIKit is walking, and the app aborts (hackOS #1987).
++/// Updates sent meanwhile wait here and run, in order and still immediate, when the outermost page is in.
++/// Main thread only.
++@interface RNSPageAttachment : NSObject
++
++/// From the `willMoveToWindow:` and `didMoveToWindow` of a page: UIKit's walk happens between the two.
+++ (void)page:(UIView *)page willMoveToWindow:(nullable UIWindow *)window;
+++ (void)pageDidMoveToWindow:(UIView *)page;
++
+++ (void)performWhenAttached:(dispatch_block_t)update;
++
++@end
++
++NS_ASSUME_NONNULL_END
+diff --git a/ios/utils/RNSPageAttachment.mm b/ios/utils/RNSPageAttachment.mm
+new file mode 100644
+index 0000000..41d8505
+--- /dev/null
++++ b/ios/utils/RNSPageAttachment.mm
+@@ -0,0 +1,48 @@
++#import "RNSPageAttachment.h"
++#import <React/RCTAssert.h>
++
++static NSHashTable<UIView *> *attachingPages = [NSHashTable weakObjectsHashTable];
++static NSMutableArray<dispatch_block_t> *waitingUpdates = [NSMutableArray new];
++
++@implementation RNSPageAttachment
++
+++ (void)page:(UIView *)page willMoveToWindow:(nullable UIWindow *)window
++{
++  RCTAssertMainQueue();
++  if (window != nil) {
++    [attachingPages addObject:page];
++  }
++}
++
+++ (void)pageDidMoveToWindow:(UIView *)page
++{
++  RCTAssertMainQueue();
++  [attachingPages removeObject:page];
++  if ([self isAttaching] || waitingUpdates.count == 0) {
++    return;
++  }
++  NSArray<dispatch_block_t> *updates = [waitingUpdates copy];
++  [waitingUpdates removeAllObjects];
++  for (dispatch_block_t update in updates) {
++    // An update can attach another page.
++    [self performWhenAttached:update];
++  }
++}
++
+++ (void)performWhenAttached:(dispatch_block_t)update
++{
++  RCTAssertMainQueue();
++  if ([self isAttaching]) {
++    [waitingUpdates addObject:update];
++  } else {
++    update();
++  }
++}
++
+++ (BOOL)isAttaching
++{
++  // `count` includes pages already released.
++  return attachingPages.anyObject != nil;
++}
++
++@end

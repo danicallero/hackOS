@@ -9,22 +9,6 @@ jest.mock("expo-router", () => ({
   usePathname: () => mockUsePathname(),
   useRouter: () => mockUseRouter(),
 }));
-jest.mock("expo-status-bar", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    StatusBar: ({ style }: { style: string }) =>
-      ReactLib.createElement(Native.View, { style, testID: "scanner-status-bar" }),
-  };
-});
-jest.mock("expo-navigation-bar", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    NavigationBar: ({ style }: { style: string }) =>
-      ReactLib.createElement(Native.View, { style, testID: "scanner-navigation-bar" }),
-  };
-});
 const mockSwitchTab = jest.fn();
 const mockTriggerPress = jest.fn();
 jest.mock("expo-router/ui", () => {
@@ -235,30 +219,6 @@ const DEFAULT_PROPS = {
 async function renderTabs() {
   return render(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
 }
-
-describe("OpaqueRouterTabs — Android system bars", () => {
-  beforeEach(() => {
-    Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
-    mockUsePathname.mockReturnValue("/(tabs)/schedule");
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it("uses automatic system bars on scanner routes", async () => {
-    const rendered = await renderTabs();
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-
-    await act(async () => {
-      mockUsePathname.mockReturnValue("/(tabs)/scan");
-      rendered.rerender(<OpaqueRouterTabs {...DEFAULT_PROPS} />);
-    });
-    expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
-    expect(screen.getByTestId("scanner-navigation-bar").props.style).toBe("auto");
-  });
-});
 
 describe("OpaqueRouterTabs — account photo (#934)", () => {
   beforeEach(() => {

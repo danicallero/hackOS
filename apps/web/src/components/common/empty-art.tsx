@@ -179,6 +179,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   queueEnterNow: drawing(EMPTY_ICONS.hand),
   queuePresenting: drawing(EMPTY_ICONS.chart),
   queueDone: drawing(EMPTY_ICONS.done),
+  key: drawing(EMPTY_ICONS.shield),
   folder: (
     <>
       <path

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyArt } from "@/components/common/empty-art";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
@@ -122,8 +123,8 @@ export function PendingRemovalScreen({
         aria-labelledby="pending-removal-title"
         className="w-full max-w-lg space-y-(--space-within-section) shadow-floating"
       >
-        <div className="space-y-2">
-          <p className="text-primary type-subheading">hackOS</p>
+        <EmptyArt kind="goodbye" className="mx-auto mt-4" />
+        <div className="space-y-2 text-center">
           <h1 id="pending-removal-title" className="type-page-title text-balance">
             {t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
           </h1>

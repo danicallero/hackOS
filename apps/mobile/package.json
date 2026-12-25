@@ -17,6 +17,7 @@
           "@expo/ui",
           "expo-widgets",
           "react-native-nfc-manager",
+          "react-native-reanimated",
           "react-native-screens"
         ]
       }

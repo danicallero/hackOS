@@ -465,6 +465,15 @@ code can sit in `node_modules` and never be compiled (#1904):
 `pnpm check:native-patches`, part of `pnpm lint`, fails when a patch breaks
 either rule.
 
+`react-native-reanimated@4.5.1.patch` keeps the last frame of an animation
+(#1948). Reanimated hands finished animations to React every half second and
+forgets them after two. When JavaScript was busy in between, it forgot a frame it
+had never handed over, and the next render put the view back where the animation
+started: a card that had risen went back below the screen, still open, and the
+page under it stayed hidden from screen readers. The patch forgets a frame only
+after handing it over. Reanimated 4.9.0 does the same, so drop the patch when
+upgrading to it.
+
 ## 7. Compile and run locally
 
 ### Debug app distribution policy

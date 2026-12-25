@@ -38,6 +38,7 @@ jest.mock("expo-router/stack", () => {
           {children}
         </MockView>
       ),
+      Label: () => null,
       MenuAction: ({ children }: MockItem) => <MockText>{children}</MockText>,
       Spacer: () => null,
       View: () => null,

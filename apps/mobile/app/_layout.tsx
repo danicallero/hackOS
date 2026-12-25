@@ -27,6 +27,7 @@ import {
 import { OnboardingPrompts } from "@/components/onboarding-prompts";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { SessionState } from "@/components/session-state";
+import { SystemBars } from "@/components/system-bars";
 import { UpgradeRequiredScreen } from "@/components/upgrade-required-screen";
 import { useColorScheme } from "@/components/useColorScheme";
 import { ApiModeProvider, useApiMode } from "@/lib/api-mode";
@@ -101,6 +102,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <SystemBars />
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
@@ -496,6 +498,9 @@ function RootLayoutNav({
   const safeInsets = useSideInsets();
   const { refetch } = useMeContext();
   const showRestoringSession = useDelayedVisibility(!me && loading, 500);
+  const accessDenied =
+    isMobileAccessDenied(authenticated, me?.hasEventAccess) && !helperAccess.eligible;
+  const showCheckingAccess = useDelayedVisibility(accessDenied && !helperAccess.error, 500);
   const canEnterApp = canEnterMobileApp(authenticated, me?.hasEventAccess);
   // One page color for every screen: the navigation theme canvas is a fixed black, so a screen
   // that paints nothing itself would show it (pitch black on Mac and iPad) beside the grouped page.
@@ -586,11 +591,15 @@ function RootLayoutNav({
   // Access is part of the navigation guard, not just an asynchronous sign-out
   // side effect. This prevents an ineligible account from mounting any event
   // screen during the frame(s) before MobileAccessGate revokes its session.
-  if (isMobileAccessDenied(authenticated, me?.hasEventAccess) && !helperAccess.eligible) {
-    if (helperAccess.error)
+  if (accessDenied) {
+    if (helperAccess.error || showCheckingAccess)
       return (
         <View style={[{ flex: 1 }, sidePadding]}>
-          <SessionState loading={false} error={helperAccess.error} onRetry={helperAccess.retry} />
+          <SessionState
+            loading={!helperAccess.error}
+            error={helperAccess.error}
+            onRetry={helperAccess.retry}
+          />
         </View>
       );
     return <View style={{ backgroundColor: colors.background, flex: 1 }} />;

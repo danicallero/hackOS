@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
 import { HeaderActions } from "@/components/header-actions";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
@@ -22,6 +22,9 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 /** H18 */
 export function ProjectGithubScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Android's bar is opaque, so a wash that starts under it reads as a band.
+  const washed = Platform.OS === "ios";
+  const Surface = washed ? WashInk : Fragment;
   const { t } = useLocale();
   const readable = useParticipantLayout("form");
   const navigation = useNavigation();
@@ -90,8 +93,8 @@ export function ProjectGithubScreen() {
   return (
     <>
       <HeaderActions left={[{ icon: "xmark", label: t("close"), onPress: () => router.back() }]} />
-      <ProjectBackdrop />
-      <WashInk>
+      {washed ? <ProjectBackdrop /> : null}
+      <Surface>
         <ScrollView
           alwaysBounceVertical
           contentInsetAdjustmentBehavior="automatic"
@@ -153,7 +156,7 @@ export function ProjectGithubScreen() {
             </Section>
           ) : null}
         </ScrollView>
-      </WashInk>
+      </Surface>
     </>
   );
 }

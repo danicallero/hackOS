@@ -62,14 +62,15 @@ revokes that device session and returns to sign-in with a native, modal
 access-denied alert. The route signal is consumed before presentation so
 VoiceOver does not hear the same denial again after a remount. `hasEventAccess`
 is also part of the synchronous protected-stack guard: an ineligible account
-never mounts an event screen while its asynchronous sign-out is running.
+never mounts an event screen while its asynchronous sign-out is running. If that check takes
+longer than 500 ms, the same session progress state shows instead of an empty page.
 (accounts come from the web onboarding/invite flows, H10/H12).
 
 ## Session restore and offline launch
 
 `app/_layout.tsx` keeps a neutral background while the authenticated profile
 restores. It only announces and renders the session progress state
-(`components/session-state.tsx`) after a 500 ms grace period, so a normal
+(`components/session-state.tsx`, Emilia with a key) after a 500 ms grace period, so a normal
 fast restore does not flash an intermediate screen. When the current Better
 Auth session has its own cached `/api/me` profile, a "Continue offline"
 action appears after a further short grace period and restores only that
