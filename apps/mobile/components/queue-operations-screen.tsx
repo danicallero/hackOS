@@ -20,6 +20,7 @@ import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { filterMenuBarItem } from "@/lib/pane-header-items";
 import {
   findQueueEntries,
   type QueueEntry,
@@ -86,36 +87,36 @@ export function QueueOperationsScreen() {
 
   const barTitle = useBarTitleOptions(t("tabQueueOperations"));
   useLayoutEffect(() => {
+    const filter = {
+      accessibilityLabel: t("scheduleFilter"),
+      active: roomFilters.length > 0,
+      items: [
+        {
+          id: "all",
+          label: t("queueOpsFilterAll"),
+          icon: "square.grid.2x2" as const,
+          selected: roomFilters.length === 0,
+        },
+        {
+          id: "live",
+          label: t("queueOpsFilterLive"),
+          icon: "play.circle" as const,
+          selected: roomFilters.includes("live"),
+        },
+        {
+          id: "paused",
+          label: t("queueOpsFilterPaused"),
+          icon: "pause.circle" as const,
+          selected: roomFilters.includes("paused"),
+        },
+      ],
+      onSelect: selectRoomFilter,
+    };
     headerNavigation.setOptions({
       ...(usesListTitle ? { title: "", headerLargeTitle: false } : barTitle),
-      headerRight: () => (
-        <FilterMenu
-          embedded={isRealLiquidGlassAvailable()}
-          accessibilityLabel={t("scheduleFilter")}
-          active={roomFilters.length > 0}
-          items={[
-            {
-              id: "all",
-              label: t("queueOpsFilterAll"),
-              icon: "square.grid.2x2",
-              selected: roomFilters.length === 0,
-            },
-            {
-              id: "live",
-              label: t("queueOpsFilterLive"),
-              icon: "play.circle",
-              selected: roomFilters.includes("live"),
-            },
-            {
-              id: "paused",
-              label: t("queueOpsFilterPaused"),
-              icon: "pause.circle",
-              selected: roomFilters.includes("paused"),
-            },
-          ]}
-          onSelect={selectRoomFilter}
-        />
-      ),
+      ...(isRealLiquidGlassAvailable()
+        ? { unstable_headerRightItems: () => [filterMenuBarItem(filter)] }
+        : { headerRight: () => <FilterMenu {...filter} /> }),
       headerSearchBarOptions: headerSearchOptions(t("queueOpsSearchPlaceholder"), setQuery),
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);

@@ -9,6 +9,7 @@ import { TitleLine } from "@/components/title-line";
 import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
+import { rowShare } from "@/theme/row-share";
 
 /** #935 */
 const ProminentSections = createContext(false);
@@ -128,7 +129,7 @@ export function PageRow({
       ) : (
         leading
       )}
-      <View style={{ flex: compact ? undefined : 1, flexShrink: 1, gap: space.hair }}>
+      <View style={{ ...rowShare(!compact), flexShrink: 1, gap: space.hair }}>
         <Text
           numberOfLines={compact ? 1 : 2}
           style={[noTextShadow, compact ? type.subhead : type.body, { color: colors.label }]}

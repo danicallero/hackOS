@@ -115,15 +115,7 @@ jest.mock("@/lib/api", () => ({
     }
   },
 }));
-jest.mock("expo-router/stack", () => {
-  const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
-    Button: () => null,
-    Badge: () => null,
-    Spacer: () => null,
-    View: () => null,
-  });
-  return { __esModule: true, default: { Screen: () => null, Toolbar } };
-});
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 let mockGlass = false;
 afterEach(() => {
   mockGlass = false;
@@ -1011,6 +1003,7 @@ it("gives the gallery the common large title with a soft scroll edge, not a hard
   const options = mockSetOptions.mock.calls.at(-1)?.[0];
   expect(options.headerLargeTitle).toBe(true);
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
+  expect(screen.getByLabelText("projectChallenges")).toBeTruthy();
 });
 
 it("hides gallery retry when the audience is denied (H18)", async () => {

@@ -68,7 +68,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: false,
       onSelect: jest.fn(),
-      rows: [{ id: "all", label: "All", selected: true }],
+      items: [{ id: "all", label: "All", selected: true }],
     });
     const items = paneRootHeaderOptions({ title: "x", trailing: [filter, status] })
       .unstable_headerRightItems()
@@ -110,7 +110,7 @@ describe("pane header options (H55)", () => {
       accessibilityLabel: "Filter",
       active: true,
       onSelect,
-      rows: [
+      items: [
         { id: "all", label: "All", selected: false },
         { id: "role:Staff", label: "Staff", selected: true },
       ],
