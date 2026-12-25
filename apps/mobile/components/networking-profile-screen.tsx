@@ -52,6 +52,7 @@ import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, pressed, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
 
 const AVATAR_SIZE = 112;
@@ -399,7 +400,7 @@ export default function NetworkingProfileScreen() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             pointerEvents="none"
-            style={{ flex: readable.stacked ? undefined : 2, opacity: pressed.disabledOpacity }}
+            style={{ ...rowShare(!readable.stacked, 2), opacity: pressed.disabledOpacity }}
           >
             <ActionTiles>
               <ActionTile icon="star" label={t("diaryFavourite")} onPress={() => {}} />

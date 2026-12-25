@@ -2,7 +2,6 @@ import { useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
 import {
-  type ComponentProps,
   type ReactElement,
   type ReactNode,
   useContext,
@@ -14,12 +13,12 @@ import {
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   DrawnHeaderActions,
   HeaderActions,
+  type HeaderFilter,
   type HeaderIcon,
   headerTitle,
   shownActions,
@@ -29,7 +28,6 @@ import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/search-field";
 import { useScrollBleed } from "@/components/side-bleed";
-import type { SymbolView } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge, HelpTopic } from "@/lib/help-desk";
@@ -53,24 +51,6 @@ import {
 export interface HelpPageMenu {
   label: string;
   items: { id: string; title: string; icon: HeaderIcon; selected?: boolean; onPress: () => void }[];
-}
-
-export interface HelpFilterMenu {
-  label: string;
-  active: boolean;
-  items: {
-    id: string;
-    title: string;
-    icon?: ComponentProps<typeof SymbolView>["name"];
-    selected?: boolean;
-    section?: string;
-    choice?: boolean;
-    submenu?: string;
-    submenuIcon?: ComponentProps<typeof SymbolView>["name"];
-    marksSelection?: boolean;
-    groupStart?: boolean;
-    onPress: () => void;
-  }[];
 }
 
 export interface HelpPageAction {
@@ -97,7 +77,6 @@ export function HelpPage({
   menu,
   trailing,
   filter,
-  filterMenu,
   search,
   inlineTitle = false,
   fixedTitle = false,
@@ -121,8 +100,7 @@ export function HelpPage({
   action?: HelpPageAction;
   menu?: HelpPageMenu;
   trailing?: ReactNode;
-  filter?: ReactNode;
-  filterMenu?: HelpFilterMenu;
+  filter?: HeaderFilter["filter"];
   search?: { placeholder: string; onChange: (text: string) => void };
 }) {
   const layout = useParticipantLayout(inlineTitle ? "detail" : "list");
@@ -176,9 +154,8 @@ export function HelpPage({
   const endReached = useEndReached(onEndReached);
   const only = menu?.items.length === 1 ? menu.items[0] : undefined;
   const right = shownActions([
-    Boolean(filter) && { id: "filter", control: filter as ReactElement },
-    filterMenu && { id: "filters", control: <HelpFilterControl filterMenu={filterMenu} /> },
-    filterMenu && "gap",
+    filter && { filter },
+    filter && "gap",
     only && { icon: only.icon, label: only.title, onPress: only.onPress },
     menu && !only && { icon: "ellipsis", label: menu.label, menu: menu.items },
     action && menu && "gap",
@@ -364,29 +341,6 @@ export function TopicField({
       value={names.length ? names.join(", ") : t(allowAdd ? "add" : "helpOther")}
       disabled={disabled}
       onPress={picker.open}
-    />
-  );
-}
-
-/** The queue's filter in the bar: Schedule's shared menu, identical on every tab. */
-function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
-  return (
-    <FilterMenu
-      accessibilityLabel={filterMenu.label}
-      active={filterMenu.active}
-      items={filterMenu.items.map((item) => ({
-        id: item.id,
-        label: item.title,
-        icon: item.icon,
-        selected: !!item.selected,
-        section: item.section,
-        choice: item.choice,
-        submenu: item.submenu,
-        submenuIcon: item.submenuIcon,
-        marksSelection: item.marksSelection,
-        groupStart: item.groupStart,
-      }))}
-      onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
     />
   );
 }

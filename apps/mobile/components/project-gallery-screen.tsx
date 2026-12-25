@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, useColorScheme, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { useChallengeCompanies } from "@/components/challenge-rows";
-import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
+import type { FilterMenuProps } from "@/components/filter-menu";
 import { ImageStrip } from "@/components/image-strip";
 import { ListScreenHeader } from "@/components/list-screen-header";
 import { ActionButton, EmptyState, Separator } from "@/components/native-ui";
@@ -148,14 +148,12 @@ export function ProjectGalleryScreen() {
           ? current.filter((value) => value !== Number(id))
           : [...current, Number(id)],
     );
-  const filter = (
-    <FilterMenu
-      accessibilityLabel={t("projectChallenges")}
-      active={challengeIds.length > 0}
-      items={filterItems}
-      onSelect={selectChallenge}
-    />
-  );
+  const filter = {
+    accessibilityLabel: t("projectChallenges"),
+    active: challengeIds.length > 0,
+    items: filterItems,
+    onSelect: selectChallenge,
+  };
 
   const panes = useTwoPane();
   const twoPane = panes.enabled;
@@ -297,7 +295,7 @@ export function ProjectGalleryScreen() {
         title={t("gallery")}
         back="/(tabs)/queue"
         column={column}
-        actions={[{ id: "filter", control: filter }]}
+        actions={[{ filter }]}
         search={{
           label: t("projectSearch"),
           placeholder: t("projectSearch"),

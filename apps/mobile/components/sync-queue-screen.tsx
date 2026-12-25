@@ -56,6 +56,7 @@ import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOperatorListColumn } from "@/theme/layout-screens";
+import { rowShare } from "@/theme/row-share";
 
 type QueueFilter = PendingScan["status"];
 
@@ -356,7 +357,7 @@ function QueueFigures({
           key={id}
           accessible
           accessibilityLabel={`${label}, ${count}`}
-          style={{ flex: stacked ? undefined : 1, gap: 2 }}
+          style={{ ...rowShare(!stacked), gap: 2 }}
         >
           <Text style={{ ...FIGURE, color: count > 0 ? color : colors.secondaryLabel }}>
             {count}
@@ -437,14 +438,14 @@ const QueueRow = memo(function QueueRow({
               variant="quiet"
               label={t("retry")}
               onPress={() => onRetry(scan.id)}
-              style={accessibilityText ? undefined : { flex: 1 }}
+              style={rowShare(!accessibilityText)}
             />
             <ActionButton
               variant="quiet"
               destructive
               label={t("scannerDiscardScan")}
               onPress={() => onDiscard(scan.id)}
-              style={accessibilityText ? undefined : { flex: 1 }}
+              style={rowShare(!accessibilityText)}
             />
           </View>
         </View>

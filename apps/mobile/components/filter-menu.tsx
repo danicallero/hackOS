@@ -22,7 +22,6 @@ export interface FilterMenuProps {
     closes?: boolean;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
-  embedded?: boolean;
   accessibilityLabel: string;
   active: boolean;
   onSelect: (id: string) => void;
@@ -34,7 +33,6 @@ export function FilterMenu({
   active,
   onSelect,
   colorScheme = "auto",
-  embedded = false,
 }: FilterMenuProps) {
   const content = (
     <View style={{ width: MIN_TARGET, height: MIN_TARGET }}>
@@ -59,5 +57,5 @@ export function FilterMenu({
       </AndroidFilterMenu>
     </View>
   );
-  return embedded ? content : <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
+  return <GlassCircle colorScheme={colorScheme}>{content}</GlassCircle>;
 }

@@ -36,31 +36,48 @@ const unnamed = (tree: ts.SourceFile) =>
       !/\btitle=/.test(node.getText()),
   );
 
+/** The names a file gives to a filter it draws, so passing the name on counts as drawing it. */
+function filterNames(tree: ts.SourceFile) {
+  const names = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && contains(node, "FilterMenu"))
+      names.add(node.name.getText());
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return names;
+}
+
+const mentions = (node: ts.Node, names: Set<string>): boolean =>
+  (ts.isIdentifier(node) && names.has(node.text)) ||
+  (ts.forEachChild(node, (child) => mentions(child, names)) ?? false);
+
 /** A view of ours has no place in that menu, so a filter drawn as one disappears. */
-const drawnFilters = (tree: ts.SourceFile) =>
-  count(
+function drawnFilters(tree: ts.SourceFile) {
+  const names = filterNames(tree);
+  return count(
     tree,
     (node) =>
       (tagOf(node) === "Stack.Toolbar.View" ||
         (ts.isPropertyAssignment(node) && node.name.getText() === "control")) &&
-      contains(node, "FilterMenu"),
+      (contains(node, "FilterMenu") || mentions(node, names)),
   );
+}
 
-const SCREENS = ["app/(tabs)/schedule", "components/header-actions.tsx"];
-const found = (breaks: (tree: ts.SourceFile) => number) =>
-  Object.keys(countIn(["app", "components"], breaks)).filter((file) =>
-    SCREENS.some((screen) => file.includes(screen)),
-  );
+const found = (breaks: (tree: ts.SourceFile) => number) => countIn(["app", "components"], breaks);
 
 it("every button of a native bar has a name to show when it is folded (#1989)", () => {
-  expect(found(unnamed)).toEqual([]);
+  expect(found(unnamed)).toEqual({});
   expect(unnamed(parse('<Stack.Toolbar.Button icon="plus" />'))).toBe(1);
 });
 
-it("Schedule's filter never reaches a native bar as a view of its own (#1989)", () => {
-  expect(found(drawnFilters)).toEqual([]);
+it("a filter never reaches a native bar as a view of its own (#1989, #1997)", () => {
+  expect(found(drawnFilters)).toEqual({});
   expect(drawnFilters(parse("<Stack.Toolbar.View><FilterMenu /></Stack.Toolbar.View>"))).toBe(1);
   expect(drawnFilters(parse('const a = { id: "filter", control: <FilterMenu /> };'))).toBe(1);
+  expect(
+    drawnFilters(parse('const f = <FilterMenu />; const a = { id: "filter", control: f };')),
+  ).toBe(1);
 });
 
 it("a choice refreshes the open menu instead of replacing its bar item, which closes it (#1989)", () => {

@@ -168,12 +168,12 @@ export function filterMenuBarItem({
   accessibilityLabel,
   active,
   onSelect,
-  rows,
+  items: rows,
 }: {
   accessibilityLabel: string;
   active: boolean;
   onSelect: (id: string) => void;
-  rows: FilterRow[];
+  items: FilterRow[];
 }): PaneBarMenu {
   const titles = [...new Set(rows.flatMap((row) => (row.section ? [row.section] : [])))];
   const loose = rows.filter((row) => !row.section);

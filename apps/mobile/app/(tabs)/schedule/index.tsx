@@ -64,7 +64,6 @@ import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { TwoPane, useTwoPane } from "@/components/two-pane";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -93,6 +92,7 @@ import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-heade
 import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
+import { timeColumnWidth } from "@/lib/time-column";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { headerSearchOptions } from "@/lib/use-header-search";
@@ -105,6 +105,7 @@ import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { badgeFitsBesideTitle } from "@/theme/pane-width";
+import { rowShare } from "@/theme/row-share";
 import {
   SCREEN_TITLE,
   SCREEN_TITLE_CENTER,
@@ -270,9 +271,11 @@ export default function ScheduleScreen() {
   const panes = useTwoPane({ nativeBars: glassAvailable && !inlineMacSearch });
   const { enabled: twoPane, native: nativePane, listWidth } = panes;
   const compactTimeline = !twoPane && windowSizeClass(windowWidth) === "compact";
-  const timeWidth =
-    (deviceUses24Hour() === true ? 54 : TIME_WIDTH) *
-    Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
+  const timeWidth = timeColumnWidth(
+    type.footnote.fontSize,
+    Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER),
+    MIN_TIME_WIDTH,
+  );
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
   const [paneBarHeight, setPaneBarHeight] = useState(0);
   const insetListForNativeHeader = glassAvailable && (nativePane || (!twoPane && !inlineMacSearch));
@@ -620,7 +623,7 @@ export default function ScheduleScreen() {
             accessibilityLabel: scheduleFilter.accessibilityLabel,
             active: scheduleFilter.active,
             onSelect: scheduleFilter.onSelect,
-            rows: scheduleFilter.items.map((row) => ({
+            items: scheduleFilter.items.map((row) => ({
               id: row.id,
               label: row.label,
               selected: row.selected,
@@ -1185,8 +1188,8 @@ const ScheduleSelectionContext = createContext<{
   paneWidth: number;
 } | null>(null);
 
-/** Keeps localized 12-hour labels and their meridiem on one line. */
-const TIME_WIDTH = 62;
+/** Leaves the short 24-hour labels some air before the timeline. */
+const MIN_TIME_WIDTH = 54;
 
 function ScheduleSkeleton({
   paddingHorizontal,
@@ -1214,7 +1217,7 @@ function ScheduleSkeleton({
   );
 }
 const BELL_SIZE = 44;
-const ROW_CHROME_WIDTH = TIME_WIDTH + TIMELINE_NODE + 2 * space.sm + 2 * space.md + BELL_SIZE;
+const ROW_CHROME_WIDTH = TIMELINE_NODE + 2 * space.sm + 2 * space.md + BELL_SIZE;
 
 /** Narrow list panes tighten the row's outer padding so the title keeps its room. */
 function scheduleRowPadding(paneWidth: number): number {
@@ -1257,8 +1260,7 @@ function ScheduleRow({
     paneWidth -
       rowPadding -
       space.sm -
-      ROW_CHROME_WIDTH +
-      TIME_WIDTH -
+      ROW_CHROME_WIDTH -
       timeWidth +
       (compact
         ? TIMELINE_NODE - COMPACT_TIMELINE_NODE + 2 * (space.sm - space.xxs) + space.lg - space.md
@@ -1360,7 +1362,7 @@ function ScheduleRow({
           {actions}
         </View>
       ) : null}
-      <View style={{ flex: accessibilityText ? undefined : 1, flexShrink: 1, gap: space.xxs }}>
+      <View style={{ ...rowShare(!accessibilityText), flexShrink: 1, gap: space.xxs }}>
         {accessibilityText ? (
           <View style={{ columnGap: space.xs, flexDirection: "row", flexWrap: "wrap" }}>
             <Text
@@ -1395,7 +1397,7 @@ function ScheduleRow({
               type.headline,
               {
                 color: past ? colors.secondaryLabel : colors.label,
-                flex: badgeInline ? 1 : undefined,
+                ...rowShare(badgeInline),
                 flexShrink: 1,
               },
             ]}

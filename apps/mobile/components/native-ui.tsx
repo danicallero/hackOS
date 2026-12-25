@@ -58,6 +58,7 @@ import {
   type,
 } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
+import { rowShare } from "@/theme/row-share";
 import { zIndex } from "@/theme/tokens";
 
 /** The name over a group. `trailing` is the control that acts on that group. */
@@ -356,7 +357,7 @@ export function MenuRow({
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
           accessibilityRole="button"
           onPress={onPress}
-          style={{ alignSelf: "stretch", flex: stacked ? undefined : 1, flexDirection: "row" }}
+          style={{ alignSelf: "stretch", flexDirection: "row", ...rowShare(!stacked) }}
         >
           {text}
           <Disclosure />

@@ -88,9 +88,7 @@ Announcement management, the helpers directory and the helper inbox load 50 rows
 
 ## Filters
 
-Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; as a `control` of `HeaderActions` it keeps that surface, while Queue Operations uses `embedded` on glass to let its native header item own the background.
-
-Schedule's filter is `{ filter }` in `HeaderActions`. On glass that is a native menu that stays open between choices, elsewhere `FilterMenu`. Prefer it over a `FilterMenu` in a native bar: iOS 27 folds what does not fit into its own "More" menu, and a view of ours is not listed there, so on a narrow iPhone the filter was gone (#1989). Every item of a native bar also needs its `Stack.Toolbar.Label`, the name that menu shows. `test/bar-items-fold.test.ts` checks both for Schedule and `HeaderActions`. People, projects, help desk, queue operations and the scanner still put `FilterMenu` in their bars (#1997).
+In a header a filter is `{ filter }` in `HeaderActions` (or `filterMenuBarItem` where a screen sets the bar items of another navigator, as Queue Operations). On glass that is a native menu that stays open between choices, elsewhere `FilterMenu`, which owns its circular glass surface. Never put a `FilterMenu` in a native bar: iOS 27 folds what does not fit into its own "More" menu, and a view of ours is not listed there, so on a narrow iPhone the filter was gone (#1989). Every item of a native bar also needs its `Stack.Toolbar.Label`, the name that menu shows. `test/bar-items-fold.test.ts` checks both for every screen (#1997).
 
 `react-native-screens` builds new bar items on every change, and UIKit closes an open menu when its item leaves the bar. `patches/react-native-screens@4.31.0.patch` keeps the item when only its menu or tint changed, and refreshes the open menu (also the open submenu, also inside "More") with `updateVisibleMenu`. This only applies to a menu with rows that keep it presented.
 
@@ -98,7 +96,7 @@ That iOS also keeps the search button as wide as at the largest text size used w
 
 Mobile list filters share `components/filter-menu` across Schedule,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
-44-point circular trigger (`MIN_TARGET`, as every round header button; 48 when `embedded` in a bar item, or UIKit leaves it out) keeps the same horizontal-lines symbol, tinted blue
+44-point circular trigger (`MIN_TARGET`, as every round header button) keeps the same horizontal-lines symbol, tinted blue
 when active. Outside a glass bar iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
 uses an anchored scrollable panel that stays open between choices. Schedule kind
 and audience groups retain their AND semantics and permission gates. Within each
@@ -201,6 +199,12 @@ patch is lost in a React Native upgrade. To check a screen, change the size
 while the app runs (`xcrun simctl ui booted content_size
 accessibility-extra-extra-extra-large`), then switch tabs: a cold start at
 the large size does not exercise the re-measure path.
+
+A row that stacks at accessibility sizes gives its items their width with `rowShare(inRow, weight)`
+(`theme/row-share.ts`), never with a `flex` that comes and goes. Yoga keeps the size an item had
+while stacked and React Native does not clear it when `flex` returns, so back at the default size
+the activity page's actions ran off the screen (#1997). `test/row-share.test.ts` rejects the old
+pattern.
 
 A control whose visible shape is smaller than 44 pt
 (inline search/clear glyphs, 28–40 pt text fields and rows, compact retry

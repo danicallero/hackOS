@@ -281,7 +281,7 @@ export function GeneralScannerScreen() {
       queue={sync.queue}
       localError={sync.localError}
       nativeToolbar={glassAvailable}
-      toolbarAccessory={glassAvailable ? roleFilter.menu : undefined}
+      filter={roleFilter}
     />
   );
   const title = (
@@ -328,7 +328,7 @@ export function GeneralScannerScreen() {
         >
           {finderCovering ? <View /> : title}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            {roleFilter.menu}
+            <FilterMenu {...roleFilter} />
             {queueStatus}
           </View>
         </View>
@@ -363,7 +363,7 @@ export function GeneralScannerScreen() {
           onSelect={selectFromFinder}
           open={peopleOpen}
           rootHeaderRight={[
-            roleFilter.barItem,
+            filterMenuBarItem(roleFilter),
             queueStatusBarItem({
               health: queueHealth,
               label: queueHealth.needsAttention
@@ -416,7 +416,7 @@ function useScannerRoleFilterMenu({
   onClear: () => void;
 }) {
   const { t } = useLocale();
-  const rows = [
+  const items = [
     { id: "all", label: t("roleAll"), icon: ROLE_FILTER_ALL_ICON, selected: groups.length === 0 },
     ...options.map((option) => ({
       id: `role:${option.value}`,
@@ -432,21 +432,10 @@ function useScannerRoleFilterMenu({
   };
 
   return {
-    menu: (
-      <FilterMenu
-        colorScheme="auto"
-        accessibilityLabel={t("scannerFilterGroups")}
-        active={groups.length > 0}
-        items={rows}
-        onSelect={select}
-      />
-    ),
-    barItem: filterMenuBarItem({
-      accessibilityLabel: t("scannerFilterGroups"),
-      active: groups.length > 0,
-      onSelect: select,
-      rows,
-    }),
+    accessibilityLabel: t("scannerFilterGroups"),
+    active: groups.length > 0,
+    items,
+    onSelect: select,
   };
 }
 
