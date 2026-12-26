@@ -38,6 +38,7 @@ import { queueErrorToastContent } from "./helpers";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
 import { IdleStage } from "./judging-stage";
+import { PendingReviewDrafts } from "./pending-review-drafts";
 import { PresentationPanel } from "./presentation-panel";
 import { QueuePanel } from "./queue-panel";
 import { ReviewForm } from "./review-form";
@@ -480,6 +481,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           onTimingSaved={refreshLive}
         />
       )}
+
+      {canJudge && <PendingReviewDrafts openEntryId={reviewTargetId} />}
 
       {actionError && (
         <ContextualError message={actionError} onDismiss={() => setActionError(null)} />

@@ -15,6 +15,7 @@ import { useEventSource } from "@/lib/use-event-source";
 import { ApiError, api } from "./api";
 import { API_URL } from "./env";
 import { setEventTimeZone } from "./event-time";
+import { clearReviewDrafts, setReviewDraftOwner } from "./review-draft";
 import { setServerStateIdentity } from "./server-state";
 import { registerSignOutListener } from "./sign-out-events";
 import { setSseIdentity } from "./sse-broker";
@@ -54,6 +55,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     inFlight.current = null;
     setSseIdentity(null, API_URL);
     setServerStateIdentity(null);
+    clearReviewDrafts();
     resetViewedEdition();
     setEventTimeZone(null);
     meRef.current = null;
@@ -88,6 +90,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (currentRequest !== requestId.current) return;
         setSseIdentity(data.id, API_URL);
         setServerStateIdentity(data.id);
+        setReviewDraftOwner({ userId: data.id, eventKey: data.edition?.eventKey ?? "current" });
         meRef.current = data;
         setEventTimeZone(data.eventTimezone);
         setMe(data);
@@ -98,6 +101,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (err instanceof ApiError && err.status === 401) {
           setSseIdentity(null, API_URL);
           setServerStateIdentity(null);
+          // The session ran out: the same person may sign in again and find their edits.
+          setReviewDraftOwner(null);
           resetViewedEdition();
           meRef.current = null;
           setMe(null);

@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { Alert, AlertAction } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
@@ -44,12 +44,16 @@ import type {
   QueueEntry,
   ReviewFieldLease,
 } from "@/lib/queue";
+import { type ReviewConflict, type ReviewEdits, reviewPatch } from "@/lib/review-draft";
 import { toast } from "@/lib/toast";
 import { useEventSource } from "@/lib/use-event-source";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { type JudgingApi, useJudgingSource } from "./judging-source";
+import { useJudgingSource } from "./judging-source";
+import { ReviewConflictAlert } from "./review-conflict-alert";
+import { leasedFields, saveReviewEdits } from "./save-review-edits";
+import { useReviewEdits } from "./use-review-edits";
 
 /** H36 */
 const AUTOSAVE_DEBOUNCE_MS = 800;
@@ -58,41 +62,6 @@ const LEASE_REFRESH_MS = 10_000;
 
 function isTextQuestion(question: Question): boolean {
   return question.kind === "short_text" || question.kind === "long_text";
-}
-
-/** H36, #850 */
-function leasedFields(pending: Map<string, unknown>, panel: Question[]): string[] {
-  return [...pending.keys()].filter(
-    (field) =>
-      field === "notes" ||
-      panel.some((question) => isTextQuestion(question) && field === `scores.${question.key}`),
-  );
-}
-
-/**
- * #1014. One attempt only: a field leased by another judge rejects it, and the
- * caller reports that.
- */
-async function flushPendingEdits(
-  api: JudgingApi,
-  entryId: number,
-  pending: Map<string, unknown>,
-  panel: Question[],
-) {
-  const textFields = leasedFields(pending, panel);
-  for (const field of textFields) await api.acquireReviewFieldLease(entryId, field);
-  const scores: Answers = {};
-  for (const [field, value] of pending) {
-    if (field.startsWith("scores.")) scores[field.slice(7)] = value as Answers[string];
-  }
-  await api.saveReview(entryId, {
-    scores,
-    ...(pending.has("notes") ? { notes: pending.get("notes") } : {}),
-    submit: false,
-  });
-  for (const field of textFields) {
-    await api.releaseReviewFieldLease(entryId, field).catch(() => undefined);
-  }
 }
 
 export function ReviewForm({
@@ -120,7 +89,7 @@ export function ReviewForm({
   onUnsavedEditsAtRisk?: (atRisk: boolean) => void;
 }) {
   const { t, language } = useLocale();
-  const { api, reviewScope } = useJudgingSource();
+  const { api, demo, reviewScope } = useJudgingSource();
   const entryId = entry.id;
   const panel = roomPanel ?? challenge?.judging_panel_criteria ?? EMPTY_PANEL;
   const [scores, setScores] = useState<Answers>({});
@@ -131,21 +100,26 @@ export function ReviewForm({
   const [ownedFields, setOwnedFields] = useState<Set<string>>(() => new Set());
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [versions, setVersions] = useState<AttemptReviewVersion[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitChecked, setSubmitChecked] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const dirtyRef = useRef(false);
-  const savedScoresRef = useRef<Record<string, unknown>>({});
-  const pendingFieldsRef = useRef(new Map<string, unknown>());
+  const {
+    actions: edits,
+    dirty,
+    kept,
+    pendingRef,
+    serverRef,
+  } = useReviewEdits(entryId, entryLabel(entry, t), { stored: !demo && canJudge });
+  // False until the server's version is read, and again whenever the connection is lost: pending
+  // edits are saved only over a version they were compared with.
+  const [synced, setSynced] = useState(false);
   const savingRef = useRef(false);
   const reviewStampRef = useRef<string | null>(null);
   // Async results for any other entry are dropped (#1014).
   const currentEntryRef = useRef<number | undefined>(undefined);
-  const panelRef = useRef(panel);
-  panelRef.current = panel;
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<ReviewConflict | null>(null);
+  const [dropped, setDropped] = useState<string[] | null>(null);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [externalUpdate, setExternalUpdate] = useState<string | null>(null);
@@ -162,8 +136,14 @@ export function ReviewForm({
   );
 
   useEffect(() => {
-    const markOnline = () => setOnline(true);
-    const markOffline = () => setOnline(false);
+    const markOnline = () => {
+      setOnline(true);
+      setSaveError(null);
+    };
+    const markOffline = () => {
+      setOnline(false);
+      setSynced(false);
+    };
     window.addEventListener("online", markOnline);
     window.addEventListener("offline", markOffline);
     return () => {
@@ -173,41 +153,43 @@ export function ReviewForm({
   }, []);
 
   const loadRemote = useCallback(
-    async (external = false) => {
-      if (!entryId) return;
+    async (external = false): Promise<ReviewConflict | null> => {
       const [review, activeSessions, reviewVersions, activeLeases] = await Promise.all([
         api.getReview(entryId),
         api.getSessions(entryId),
         api.getReviewVersions(entryId),
         api.getReviewFieldLeases(entryId),
       ]);
-      if (currentEntryRef.current !== entryId) return;
+      if (currentEntryRef.current !== entryId) return null;
+      setSynced(true);
       setSessions(activeSessions);
       setVersions(reviewVersions);
       setLeases(activeLeases);
       const remoteStamp = review.updated_at ?? review.created_at ?? JSON.stringify(review);
-      if (external && (savingRef.current || remoteStamp === reviewStampRef.current)) return;
-      if (external && dirtyRef.current) {
-        setConflict(true);
-        return;
+      if (external && (savingRef.current || remoteStamp === reviewStampRef.current)) return null;
+      if (external && pendingRef.current.size > 0) {
+        const kind = review.status === "submitted" ? "submitted" : "changed";
+        setConflict(kind);
+        return kind;
       }
-      savedScoresRef.current = review.scores ?? {};
-      setScores(normalizeAnswers(panel, review.scores));
-      setNotes(review.notes ?? "");
+      const restored = edits.restore(review, panel);
+      const patch = reviewPatch(restored.edits);
+      setScores(normalizeAnswers(panel, { ...review.scores, ...patch.scores }));
+      setNotes(String(patch.notes ?? review.notes ?? ""));
       setStatus(review.status);
       reviewStampRef.current = remoteStamp;
-      pendingFieldsRef.current.clear();
-      dirtyRef.current = false;
-      setDirty(false);
-      setConflict(false);
+      setConflict(restored.conflict);
+      if (restored.dropped.length > 0)
+        setDropped(restored.dropped.filter((edit) => edit.text).map((edit) => String(edit.value)));
       if (external) {
         const last = reviewVersions.at(-1);
         setExternalUpdate(
           last?.changed_fields.map(fieldLabel).join(", ") ?? t("evaluationUpdatedElsewhere"),
         );
       }
+      return restored.conflict;
     },
-    [api, fieldLabel, entryId, panel, t],
+    [api, edits, fieldLabel, entryId, panel, pendingRef, t],
   );
 
   const loadInitialReview = useEffectEvent(() => loadRemote());
@@ -220,9 +202,10 @@ export function ReviewForm({
     setSaveError(null);
     setOwnedFields(new Set());
     setFocusedField(null);
-    dirtyRef.current = false;
-    setDirty(false);
-    setConflict(false);
+    reviewStampRef.current = null;
+    setSynced(false);
+    setConflict(null);
+    setDropped(null);
     setExternalUpdate(null);
     void Promise.all([
       loadInitialReview(),
@@ -240,18 +223,16 @@ export function ReviewForm({
       cancelled = true;
       currentEntryRef.current = undefined;
       // #1014
-      const pending = new Map(pendingFieldsRef.current);
-      pendingFieldsRef.current.clear();
-      dirtyRef.current = false;
+      const left = edits.leave();
       const flushed =
-        canJudge && pending.size > 0
-          ? flushPendingEdits(api, entryId, pending, panelRef.current).catch(() => {
+        canJudge && left.edits.size > 0
+          ? saveReviewEdits(api, entryId, left).catch(() => {
               toast.error(t("couldNotSaveReview"), { compactTitle: t("saveReview") });
             })
           : Promise.resolve();
       if (canJudge) void flushed.then(() => api.closeSession(entryId)).catch(() => undefined);
     };
-  }, [api, entryId, canJudge, roomId, t]);
+  }, [api, edits, entryId, canJudge, roomId, t]);
 
   const refreshLeases = useCallback(
     async (id: number) => {
@@ -288,7 +269,7 @@ export function ReviewForm({
       if (!entryId) return;
       setFocusedField((current) => (current === field ? null : current));
       // H36: blur must not release a text edit before its autosave commits.
-      if (pendingFieldsRef.current.has(field)) return;
+      if (pendingRef.current.has(field)) return;
       setOwnedFields((current) => {
         const next = new Set(current);
         next.delete(field);
@@ -300,7 +281,7 @@ export function ReviewForm({
         void refreshLeases(entryId);
       }
     },
-    [api, entryId, refreshLeases],
+    [api, entryId, pendingRef, refreshLeases],
   );
 
   // Only the focused lease: PostgreSQL expires it, so another judge can take an
@@ -317,6 +298,24 @@ export function ReviewForm({
     onEvent: () => void loadRemote(true),
   });
 
+  const syncWithServer = useCallback(async (): Promise<boolean> => {
+    try {
+      const found = await loadRemote(reviewStampRef.current !== null);
+      if (currentEntryRef.current !== entryId) return false;
+      setSaveError(null);
+      return found === null;
+    } catch (err) {
+      if (currentEntryRef.current === entryId)
+        setSaveError(apiErrorText(err, t, t("couldNotLoadReview")));
+      return false;
+    }
+  }, [entryId, loadRemote, t]);
+
+  const syncAgain = useEffectEvent(() => void syncWithServer());
+  useEffect(() => {
+    if (online && !synced && !loading && !saveError) syncAgain();
+  }, [loading, online, saveError, synced]);
+
   const save = useCallback(
     async (submit = false, announce = true) => {
       if (!entryId || !online || savingRef.current) return;
@@ -327,40 +326,34 @@ export function ReviewForm({
       try {
         // H36: only local edits are sent, so untouched fields never need a lease or overwrite
         // another judge. Expired leases are reclaimed; an active owner still blocks.
-        const pending = new Map(pendingFieldsRef.current);
-        const scorePatch: Answers = {};
+        const pending: ReviewEdits = new Map(pendingRef.current);
+        const patch = reviewPatch(pending);
+        const unasked: Answers = {};
         if (submit) {
           for (const question of panel) {
             const score = scores[question.key];
             if (
               !isTextQuestion(question) &&
-              savedScoresRef.current[question.key] === undefined &&
+              serverRef.current.scores?.[question.key] === undefined &&
               score !== ""
             ) {
-              scorePatch[question.key] = score;
+              unasked[question.key] = score;
             }
           }
         }
-        const textFields = leasedFields(pending, panel);
+        const textFields = leasedFields(pending);
         for (const field of textFields) await api.acquireReviewFieldLease(entryId, field);
-        for (const [field, value] of pending) {
-          if (field.startsWith("scores.")) scorePatch[field.slice(7)] = value as Answers[string];
-        }
         const review = await api.saveReview(entryId, {
-          scores: scorePatch,
-          ...(pending.has("notes") ? { notes: pending.get("notes") } : {}),
+          ...patch,
+          scores: { ...unasked, ...patch.scores },
           submit,
         });
         if (currentEntryRef.current !== entryId) return;
-        for (const [field, value] of pending) {
-          if (pendingFieldsRef.current.get(field) === value) pendingFieldsRef.current.delete(field);
-        }
-        savedScoresRef.current = review.scores ?? savedScoresRef.current;
+        edits.settle(pending, { ...serverRef.current, ...review });
         setStatus(review.status);
         reviewStampRef.current = review.updated_at ?? review.created_at ?? JSON.stringify(review);
-        dirtyRef.current = pendingFieldsRef.current.size > 0;
-        setDirty(dirtyRef.current);
-        setConflict(false);
+        setConflict(null);
+        setDropped(null);
         for (const field of textFields) {
           if (field !== focusedField) await releaseField(field);
         }
@@ -381,18 +374,31 @@ export function ReviewForm({
         setSaving(false);
       }
     },
-    [api, entryId, focusedField, online, panel, releaseField, scores, t],
+    [
+      api,
+      edits,
+      entryId,
+      focusedField,
+      online,
+      panel,
+      pendingRef,
+      releaseField,
+      scores,
+      serverRef,
+      t,
+    ],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: H36 notes edits restart the debounce while already dirty.
   useEffect(() => {
-    if (!dirty || saving || saveError || !online || !canJudge || conflict || firstTooLong) return;
+    if (!dirty || saving || saveError || !online || !synced) return;
+    if (!canJudge || conflict || firstTooLong) return;
     const timer = window.setTimeout(() => void save(false, false), AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [canJudge, conflict, dirty, firstTooLong, online, save, saveError, saving, notes]);
+  }, [canJudge, conflict, dirty, firstTooLong, online, save, saveError, saving, synced, notes]);
 
   // #1014: a failed save stays visible and pauses autosave until one succeeds.
-  const atRisk = dirty && (saveError != null || conflict || !online);
+  const atRisk = dirty && (saveError !== null || conflict !== null || !online);
   useEffect(() => {
     if (!onUnsavedEditsAtRisk) return;
     onUnsavedEditsAtRisk(atRisk);
@@ -400,7 +406,12 @@ export function ReviewForm({
   }, [atRisk, onUnsavedEditsAtRisk]);
   useUnsavedChangesGuard(canJudge && dirty);
 
-  const syncState = collaborationState({ online, saving, conflict, dirty });
+  const canSave = canJudge && online && synced && !conflict && !saving && !loading;
+  const retry = async () => {
+    if ((await syncWithServer()) && pendingRef.current.size > 0) await save(false);
+  };
+
+  const syncState = collaborationState({ online, saving, conflict: conflict !== null, dirty });
   const saveMade = useSaveMade(saveError ? "error" : syncState);
   const syncLabel = {
     saving: t("saveStateSaving"),
@@ -516,9 +527,7 @@ export function ReviewForm({
                   }
                   onChange={(value) => {
                     setScores((current) => ({ ...current, [question.key]: value }));
-                    pendingFieldsRef.current.set(`scores.${question.key}`, value);
-                    dirtyRef.current = true;
-                    setDirty(true);
+                    edits.edit(`scores.${question.key}`, value, isTextQuestion(question));
                     setExternalUpdate(null);
                   }}
                 />
@@ -534,9 +543,7 @@ export function ReviewForm({
                 onBlur={() => void releaseField("notes")}
                 onChange={(event) => {
                   setNotes(event.target.value);
-                  pendingFieldsRef.current.set("notes", event.target.value);
-                  dirtyRef.current = true;
-                  setDirty(true);
+                  edits.edit("notes", event.target.value, true);
                 }}
                 disabled={!canJudge}
               />
@@ -579,29 +586,32 @@ export function ReviewForm({
               message={saveError}
               // #1014: also for a refused save, because autosave stays paused until one succeeds.
               error={null}
-              onRetry={dirty && canJudge && online ? () => save(false) : undefined}
+              onRetry={(dirty || !synced) && canJudge && online ? retry : undefined}
             />
           )}
           {syncState === "offline" && (
             <Alert variant="warning" role="status">
-              {t("offlineEvaluationPending")}
+              {t(kept ? "offlineEvaluationKept" : "offlineEvaluationPending")}
             </Alert>
           )}
-          {syncState === "conflict" && (
-            <Alert
-              variant="destructive"
-              action={
-                <>
-                  <AlertAction onClick={() => void loadRemote(false)}>
-                    {t("loadLatestEvaluation")}
-                  </AlertAction>
-                  <AlertAction onClick={() => void save(false)}>
-                    {t("keepMyEvaluation")}
-                  </AlertAction>
-                </>
-              }
-            >
-              {t("evaluationConflictDescription")}
+          {conflict && syncState === "conflict" && (
+            <ReviewConflictAlert
+              conflict={conflict}
+              onDiscard={() => {
+                edits.discard();
+                void loadRemote();
+              }}
+              onKeep={() => void save(false)}
+            />
+          )}
+          {dropped && (
+            <Alert variant="warning" onDismiss={() => setDropped(null)}>
+              {t("evaluationAnswersDropped")}
+              {dropped.map((answer) => (
+                <blockquote key={answer} className="whitespace-pre-wrap">
+                  {answer}
+                </blockquote>
+              ))}
             </Alert>
           )}
           {externalUpdate && !conflict && (
@@ -635,7 +645,7 @@ export function ReviewForm({
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
-          disabled={!canJudge || !online || saving || loading}
+          disabled={!canSave}
           onClick={() => (firstTooLong ? focusQuestion(firstTooLong) : void save(false))}
           loading={saving && !submitting}
         >
@@ -645,7 +655,7 @@ export function ReviewForm({
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
             aria-describedby={showsUnanswered ? unansweredId : undefined}
-            disabled={!canJudge || !online || saving || loading}
+            disabled={!canSave}
             variant={notStarted ? "outline" : "default"}
             onClick={() => {
               if (requiredUnansweredCount > 0) {
