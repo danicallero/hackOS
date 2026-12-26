@@ -117,6 +117,19 @@ describe("team member controls (H21)", () => {
     arrange();
   });
 
+  it("shows the wait of the queue with the time of the call (H38)", async () => {
+    const answer = mockApiFetch.getMockImplementation();
+    mockApiFetch.mockImplementation((path: string) =>
+      path === "/api/queue/repos/44/challenges"
+        ? Promise.resolve([
+            { id: 7, title: "Space", status: "waiting", eta_minutes: 24, judging_rooms: [] },
+          ])
+        : answer?.(path),
+    );
+    await renderMobile(<TeamOperationsScreen />);
+    expect(await screen.findByText("queueEtaAtTime")).toBeTruthy();
+  });
+
   it("reads the room again on a pull (H55)", async () => {
     await renderMobile(<TeamOperationsScreen />);
     await screen.findByText("Staff Added");

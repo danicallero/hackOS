@@ -22,11 +22,12 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { enqueueAllChallengeQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
+import { generateAllQueues, getAllRoomViews, type RoomView } from "@/lib/queue";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
+import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
 import { queueOperationsAccess } from "./queue-access";
@@ -61,6 +62,7 @@ export default function QueueOperationsPage() {
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
   const [storedArrivalHints, setArrivalHints] = usePersistedState<boolean | 0 | 1>(
@@ -120,11 +122,15 @@ export default function QueueOperationsPage() {
   const onGenerate = useCallback(async () => {
     setBusy(true);
     try {
-      const result = await enqueueAllChallengeQueues();
+      const result = await generateAllQueues();
       toast.success(
-        t("queuesGenerated", { inserted: result.inserted, challenges: result.challenges.length }),
+        t("queuesGenerated", {
+          inserted: result.inserted + result.revived,
+          challenges: result.challenges.length,
+        }),
         { compactTitle: t("generateQueues") },
       );
+      setGenerations((count) => count + 1);
       void roomViews.refetch();
     } catch (err) {
       showErrorToast(err, t("couldNotGenerateQueues"), { compactTitle: t("generateQueues") });
@@ -181,6 +187,7 @@ export default function QueueOperationsPage() {
     />
   );
 
+  const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
   const roomCreateHost = canAdmin && tab === "configuration" && (
     <div ref={setRoomActionHost} className="contents" />
   );
@@ -209,10 +216,13 @@ export default function QueueOperationsPage() {
           )
         }
         secondaryActions={
-          (tab === "queues" || canExport) && (
+          (tab === "queues" || canExport || showAllRoomsMenu) && (
             <>
               {tab === "queues" && searchToggle}
               {canExport && <JudgingExportPanel />}
+              {showAllRoomsMenu && (
+                <AllRoomsMenu rooms={rooms} onChanged={() => void roomViews.refetch()} />
+              )}
             </>
           )
         }
@@ -253,7 +263,7 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && <QueuesPanel />}
+      {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={roomActionHost} />
       )}

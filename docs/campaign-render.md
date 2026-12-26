@@ -205,7 +205,7 @@ browser: it fills it in after looking these up
 | Fact | What makes it true | Where that lives today |
 |---|---|---|
 | `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/projects/winner-publication.ts`, read as an anonymous visitor |
-| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
+| `member-names` | Each member is active and has a public profile; the surname only when that profile shows it | `publicTeamNames` in `apps/api/src/modules/projects/public-team.ts` |
 
 It looks again before the render and before giving the file out, and a delivery must do it
 too, because a person can withdraw their name in between. Free text is outside this guard: a winner typed

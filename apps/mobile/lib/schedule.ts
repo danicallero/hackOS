@@ -81,7 +81,11 @@ export type {
   ScheduleTranslations,
 } from "@hackos/shared/schedule-form";
 
-import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
+import type {
+  ScheduleInput,
+  ScheduleTranslationChanges,
+  ScheduleTranslations,
+} from "@hackos/shared/schedule-form";
 import { jsonBody } from "./json-body";
 
 /** H48. */
@@ -165,9 +169,12 @@ export async function createScheduleItem(body: ScheduleCreateInput): Promise<Adm
   });
 }
 
+/** H50: an edit saves every language in one step. */
+export type ScheduleSubmission = ScheduleInput & { translations?: ScheduleTranslationChanges };
+
 export async function updateScheduleItem(
   id: number,
-  body: Partial<ScheduleInput>,
+  body: ScheduleSubmission,
 ): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>(`/api/schedule/${id}`, {
     method: "PATCH",

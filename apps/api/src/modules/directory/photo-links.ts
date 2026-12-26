@@ -37,7 +37,7 @@ export async function readablePhotoUrls(
   const scope = staff ? await fixtureReadFilter(pool, readerId, "u") : "";
   const { rows } = await pool.query<{ id: number; photo_key: string }>(
     `SELECT u.id, u.photo_key FROM users u
-      WHERE u.id = ANY($1::int[]) AND u.photo_key IS NOT NULL AND u.anonymized_at IS NULL${scope}`,
+      WHERE u.id = ANY($1::int[]) AND u.photo_key IS NOT NULL${scope}`,
     [readable],
   );
   return new Map(rows.map((row) => [row.id, photoUrl(row.id, row.photo_key) as string]));

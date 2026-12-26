@@ -380,7 +380,7 @@ describe("H8 canonical event-access projection", () => {
     expect(await hasEventAccess(pool, userId)).toBe(false);
   });
 
-  it("requires an active, non-anonymized account and ignores non-event roles", async () => {
+  it("requires an active account and ignores non-event roles", async () => {
     const { hasEventAccess } = await import("../../src/modules/access/role.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
@@ -394,11 +394,6 @@ describe("H8 canonical event-access projection", () => {
     expect(await hasEventAccess(pool, userId)).toBe(true);
 
     await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [userId]);
-    expect(await hasEventAccess(pool, userId)).toBe(false);
-    await pool.query(
-      `UPDATE users SET account_state = 'active', anonymized_at = now() WHERE id = $1`,
-      [userId],
-    );
     expect(await hasEventAccess(pool, userId)).toBe(false);
   });
 });
@@ -1852,6 +1847,7 @@ describe("H8 trash/restore panel scoped to seeded roles", () => {
     });
     expect(created.statusCode).toBe(201);
     expect(created.json().isSeeded).toBe(false);
+    expect(created.json().seedKey).toBeNull();
   });
 });
 

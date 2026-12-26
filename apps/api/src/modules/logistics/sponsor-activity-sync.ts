@@ -1,29 +1,11 @@
 import type { Queryable } from "../../db/pool.js";
 
-/** H74 */
-export async function recordActivityVersion(
-  client: Queryable,
-  editorId: number | null,
-  activityId: number,
-  action: "create" | "edit" | "place" | "release",
-) {
-  await client.query(
-    `INSERT INTO sponsor_activity_versions (activity_id, editor_id, action, snapshot)
-     SELECT a.id, $2, $3, to_jsonb(a) FROM sponsor_activities a WHERE a.id = $1`,
-    [activityId, editorId, action],
-  );
-}
-
 const SPEAKERS = `ARRAY(SELECT ss.user_id FROM schedule_speakers ss
                          WHERE ss.schedule_id = s.id ORDER BY ss.position, ss.user_id)`;
 
 /** H69 */
-export async function copySlotToActivity(
-  client: Queryable,
-  editorId: number | null,
-  scheduleId: number,
-) {
-  const { rows } = await client.query<{ id: number }>(
+export async function copySlotToActivity(client: Queryable, scheduleId: number) {
+  await client.query(
     `UPDATE sponsor_activities a
         SET title = s.title, description = s.description, type = s.type,
             primary_language = s.primary_language, title_i18n = s.title_i18n,
@@ -35,22 +17,19 @@ export async function copySlotToActivity(
              a.description_i18n, a.guest_speakers, a.speaker_user_ids)
             IS DISTINCT FROM
             (s.title, s.description, s.type, s.primary_language, s.title_i18n,
-             s.description_i18n, s.guest_speakers, ${SPEAKERS})
-      RETURNING a.id`,
+             s.description_i18n, s.guest_speakers, ${SPEAKERS})`,
     [scheduleId],
   );
-  if (rows[0]) await recordActivityVersion(client, editorId, rows[0].id, "edit");
 }
 
-/** The activity keeps its content. */
+/** The activity keeps its content. Returns its id, for the caller's audit entry (H53). */
 export async function unplaceActivity(
   client: Queryable,
-  editorId: number | null,
   scheduleId: number,
-) {
+): Promise<number | null> {
   const { rows } = await client.query<{ id: number }>(
     `UPDATE sponsor_activities SET schedule_id = NULL WHERE schedule_id = $1 RETURNING id`,
     [scheduleId],
   );
-  if (rows[0]) await recordActivityVersion(client, editorId, rows[0].id, "release");
+  return rows[0]?.id ?? null;
 }

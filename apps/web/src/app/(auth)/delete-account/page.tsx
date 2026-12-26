@@ -24,7 +24,7 @@ type Phase =
   | { kind: "invalid" }
   | { kind: "verified" }
   | { kind: "deleted" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; cause: unknown };
 
 function DeleteAccountInner() {
   const token = useSearchParams().get("token");
@@ -52,12 +52,12 @@ function DeleteAccountInner() {
         const reason = apiErrorReason(err);
         if (reason === "account_already_verified") setPhase({ kind: "verified" });
         else if (reason === "removal_link_invalid") setPhase({ kind: "invalid" });
-        else setPhase({ kind: "error", message: apiErrorText(err, t, t("couldNotRemoveAccount")) });
+        else setPhase({ kind: "error", cause: err });
       });
     return () => {
       cancelled = true;
     };
-  }, [token, t]);
+  }, [token]);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -113,7 +113,9 @@ function DeleteAccountInner() {
         }
         contentClassName="flex flex-col gap-3"
       >
-        {phase.kind === "error" && <ContextualError message={phase.message} />}
+        {phase.kind === "error" && (
+          <ContextualError message={apiErrorText(phase.cause, t, t("couldNotRemoveAccount"))} />
+        )}
         <LinkButton variant="outline" className="w-full" href="/login">
           {t("backToSignIn")}
         </LinkButton>
