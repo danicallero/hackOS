@@ -20,7 +20,7 @@ index a26d125..84af6d2 100644
  
  @end
 diff --git a/ios/RNSBarButtonItem.mm b/ios/RNSBarButtonItem.mm
-index 47d7927..ef8b006 100644
+index 47d7927..c6d4e7d 100644
 --- a/ios/RNSBarButtonItem.mm
 +++ b/ios/RNSBarButtonItem.mm
 @@ -9,6 +9,10 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
@@ -209,7 +209,24 @@ index 47d7927..ef8b006 100644
                                 options:RNSMakeUIMenuOptionsFromConfig(dict)
                                children:elements];
  
-@@ -231,6 +357,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+@@ -227,10 +353,24 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+     menu.subtitle = subtitle;
+   }
+ 
++#if !TARGET_OS_TV
++  if (@available(iOS 16.0, *)) {
++    NSString *elementSize = dict[@"elementSize"];
++    if ([elementSize isEqualToString:@"small"]) {
++      menu.preferredElementSize = UIMenuElementSizeSmall;
++    } else if ([elementSize isEqualToString:@"medium"]) {
++      menu.preferredElementSize = UIMenuElementSizeMedium;
++    } else if ([elementSize isEqualToString:@"large"]) {
++      menu.preferredElementSize = UIMenuElementSizeLarge;
++    }
++  }
++#endif
++
+   return menu;
  }
  
  + (UIAction *)createActionItemFromConfig:(NSDictionary *)dict
@@ -217,7 +234,7 @@ index 47d7927..ef8b006 100644
                                menuAction:(RNSBarButtonMenuItemAction)menuAction
                               imageLoader:(RCTImageLoader *)imageLoader
  {
-@@ -238,7 +365,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
+@@ -238,7 +378,7 @@ static UIMenuOptions RNSMakeUIMenuOptionsFromConfig(NSDictionary *config);
  
    UIAction *actionElement = [UIAction actionWithTitle:dict[@"title"]
                                                  image:nil
