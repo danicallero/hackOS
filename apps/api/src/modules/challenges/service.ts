@@ -755,7 +755,8 @@ async function assertNoCertificateRequires(
   actorId: number,
 ) {
   const { rows } = await client.query<{ names: string | null }>(
-    `SELECT string_agg(ct.name_i18n->>COALESCE(u.language, 'en'), ', ' ORDER BY ct.id) AS names
+    `SELECT string_agg(COALESCE(ct.name_i18n->>u.language, ct.name_i18n->>'en', '#' || ct.id), ', '
+                       ORDER BY ct.id) AS names
        FROM certificate_types ct LEFT JOIN users u ON u.id = $2
       WHERE ct.demo_challenge_id = $1`,
     [challengeId, actorId],
