@@ -101,8 +101,8 @@ function JudgingWishProperty({
         nativeProjects
           .get(project.id)
           .then(({ judgingWish }) => active && judgingWish && setWish(judgingWish))
-          // The next visit reads it again, and the server decides in any case.
-          .catch(() => undefined);
+          // A new state sets the timer again, so a failed read is retried instead of staying closed.
+          .catch(() => active && setWish((current) => ({ ...current })));
       },
       msUntilOpens(wish.opensAt, Date.now()),
     );

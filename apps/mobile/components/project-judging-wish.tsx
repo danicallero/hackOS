@@ -31,8 +31,8 @@ export function ProjectJudgingWish({ project }: { project: NativeProject }) {
       () => {
         apiFetch<unknown>(`/api/me/projects/${project.id}`)
           .then((read) => active && setState(parseNativeProject(read).judgingWish))
-          // The next visit reads it again, and the server decides in any case.
-          .catch(() => undefined);
+          // A new state sets the timer again, so a failed read is retried instead of staying closed.
+          .catch(() => active && setState((current) => current && { ...current }));
       },
       msUntilOpens(state.opensAt, Date.now()),
     );

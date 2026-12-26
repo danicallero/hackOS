@@ -101,7 +101,10 @@ describe("what a project record lets you change (H18, H21)", () => {
       expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
       await act(async () => vi.advanceTimersByTimeAsync(59_000));
       expect(nativeProjects.get).not.toHaveBeenCalled();
+      vi.mocked(nativeProjects.get).mockRejectedValueOnce(new Error("offline"));
       await act(async () => vi.advanceTimersByTimeAsync(2_000));
+      expect(dom.container.querySelector('[role="combobox"]')).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(10_000));
       expect(dom.container.querySelector('[role="combobox"]')).not.toBeNull();
     } finally {
       vi.useRealTimers();
