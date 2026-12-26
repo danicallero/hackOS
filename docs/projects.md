@@ -159,12 +159,16 @@ ones:
 |---|---|
 | Hours of a queue | from the start of the judging, the shared estimate (`queue-estimate.ts`, H39) for its teams, rooms, presentation and preparation, split in three |
 | Which teams count | every project in the challenge, drafts too while they can be submitted, because most teams submit at the end; afterwards only the submitted ones. A shared queue counts each once |
-| In several challenges | the hours are those of the first presentation, in thirds of the challenge that ends first. The team must have presented there by then, so they are true however long the others are. The page says that the others may come later |
-| Few teams | under an hour (`SHORT_QUEUE_MINUTES`) there are no hours: the page says by when they will have started. The wish can still be chosen, since more teams may enter |
+| In several challenges | the hours are those of the first presentation, in thirds of the challenge that ends first. The team must have presented there by then, so they are true however long the others are. The line under the choice says that the others may come later |
+| Few teams | under an hour (`SHORT_QUEUE_MINUTES`) there are no hours, only the names, and nothing says why. The wish can still be chosen, since more teams may enter |
 | More teams than fit | the hours go past the configured end, like the expected end of the queue |
 | No start time, or no challenge yet | only the names |
 
 They are rounded to five minutes and move as projects enter. What is stored does not.
+
+Before the draw no text says when a team **will** present: the row asks "When would you rather
+present?" and the one line under it says that a draw decides the order. With hours and several
+challenges that line says instead that the hours are only for the first one (`judgingWishText`).
 
 `queue_settings.wish_opens_at` is from when teams can choose (Event settings, Dates and
 times). Empty, from the creation of the project. Before it the page says when, the server
@@ -173,7 +177,8 @@ held by it (H21). It must be before the start of the judging, wherever either is
 
 Any member can change it until the project has a place in a queue, also after submitting
 and after editing closes, because the draw comes later. From then on it is shown without
-hours, since the team has its real position, and the server answers 409. Clearing the
+hours, since the team has its real position, or not at all when it is "any time"
+(`showsJudgingWish`), and the server answers 409. Clearing the
 queue opens it again. It is a wish: the [draw](./queue-groups.md#the-draw) decides.
 
 Only the team and staff receive it (`judgingWish`), never the gallery.

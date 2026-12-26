@@ -60,7 +60,7 @@ Apple's HIG:
 | --- | --- | --- |
 | Compact leading / trailing | `#4` / `~12m` (hourglass while the ETA is unknown); called: door / room (or the count-up when the room is unknown); in room: `person.2` / room | category symbol / countdown to the start; live: `42/180` (scanned / accredited, the denominator smaller and secondary; the bare count without one or past 7 characters) |
 | Minimal | ring of the climb to the front with the position inside; called/in room: the phase symbol | live: ring of the scanned share of accredited people (the count without a denominator); upcoming: category symbol (20 pt) |
-| Expanded | position / ETA (or "Estimating…"); called: door + called count-up / "Go to" + location; bottom: the room at full width (28 pt, trailing), challenge · +N more queues, stage track | upcoming: symbol / starts-in countdown, name, `hh:mm–hh:mm · location`; live: circular **Scan** / Scanned `42/180`, name + live state, ends-in, then scanned-share bar (elapsed time without a denominator) |
+| Expanded | position / ETA ("Very soon" at 0, "Estimating…" when unknown); called: door + called count-up / "Go to" + location; bottom: the room at full width (28 pt, trailing), challenge · +N more queues, stage track | upcoming: symbol / starts-in countdown, name, `hh:mm–hh:mm · location`; live: circular **Scan** / Scanned `42/180`, name + live state, ends-in, then scanned-share bar (elapsed time without a denominator) |
 | Lock Screen | challenge … +N more queues; position leading (17 pt), ETA trailing (28 pt, accent); called: count-up leading, "Go to" over the room (green) trailing; stage track with labels | symbol + name and optional live state; context/ends-in leading, 28 pt countdown/Scanned `42/180` trailing; live puts circular **Scan** beside ends-in, with a full-width bar below |
 | Watch Smart Stack / CarPlay (`bannerSmall`) | challenge · hero `#4`, line `~12 min`; called: "Go to" room + location; in room: room. Past 14 characters the hero takes two lines and the location gives way | name · countdown, or `42/180` + "Scanned"; no buttons |
 
@@ -137,7 +137,7 @@ that reason). The only filled control, **Scan**, is a 44 pt circle with a
 values on the Lock Screen and in the expanded leading slot, leaving a separate
 full-width progress row. There are no tiles or cards
 behind symbols. Fields and labels added after v1 (`calledAt`,
-`queueTotal`, `calledAhead`, `accredited`, `labels.estimating` …) are optional:
+`queueTotal`, `calledAhead`, `accredited`, `labels.estimating`, `labels.soon` …) are optional:
 an absent one hides its element; the widget never falls back to hardcoded
 copy.
 
