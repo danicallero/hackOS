@@ -15,12 +15,8 @@ export interface ScannerPerson {
   userId: number;
   email: string;
   /**
-   * The person's actual highest-visible role NAME (H8 — `badge_category`
-   * retired), or null when they have no visible role. Not a closed union any
-   * more: role names are admin-editable free text, so "admin"/"staff" no
-   * longer have a fixed spelling — use `hasCapabilities`/`isEnterpriseJudge`
-   * below for the scanner's own operational grouping instead of matching on
-   * this string.
+   * H8: the person's highest visible role, or null. Admins edit the name, so never match on it:
+   * use `hasCapabilities` or `isEnterpriseJudge`.
    */
   role: string | null;
   /** Real capability holder (admin/staff-equivalent), computed by the API. */

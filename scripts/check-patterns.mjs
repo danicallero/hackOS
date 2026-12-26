@@ -1444,6 +1444,26 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
         );
     }
   }
+// One way to turn a caught value into an Error and one to write a JSON request.
+const helperOwners = new Set([
+  "apps/mobile/lib/to-error.ts",
+  "apps/mobile/lib/json-body.ts",
+  // It stores the headers with the scan and sends them later.
+  "apps/mobile/lib/scanner-model.ts",
+]);
+for (const root of ["apps/mobile/app", "apps/mobile/components", "apps/mobile/lib"])
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = join(root, name);
+    if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || helperOwners.has(file)) continue;
+    const source = readFileSync(file, "utf8");
+    const at = (index) => `${file}:${source.slice(0, index).split("\n").length}`;
+    for (const match of source.matchAll(
+      /instanceof Error\s*\?\s*\w+\s*:\s*new Error|\w+ as Error\b/g,
+    ))
+      violations.push(`${at(match.index)}: own Error conversion (use toError)`);
+    for (const match of source.matchAll(/["']content-type["']:\s*["']application\/json["']/gi))
+      violations.push(`${at(match.index)}: own JSON request (use apiMutation or jsonBody)`);
+  }
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

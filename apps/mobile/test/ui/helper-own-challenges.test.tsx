@@ -16,10 +16,10 @@ jest.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
   ApiError: class extends Error {},
 }));
-jest.mock("@/lib/help-desk", () => ({
-  helpMutation: (...args: unknown[]) => mockHelpMutation(...args),
-  planDays: () => [],
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockHelpMutation(...args),
 }));
+jest.mock("@/lib/help-desk", () => ({ planDays: () => [] }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",

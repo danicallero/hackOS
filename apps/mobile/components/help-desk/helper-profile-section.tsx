@@ -9,6 +9,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { ModalSheet } from "@/components/sheet-scaffold";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
 import { showError } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
@@ -16,7 +17,6 @@ import {
   type AvailabilityInterval,
   dayLabel,
   type HelpTopic,
-  helpMutation,
   type MyHelperProfile,
   type PlanDay,
   planDays,
@@ -25,6 +25,7 @@ import {
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { colors } from "@/theme";
 import { AppText } from "../app-text";
 import { AvailabilityTimeline } from "./availability-timeline";
@@ -67,7 +68,7 @@ export function HelperProfileSection({
     try {
       setProfile(await apiFetch<MyHelperProfile<DirectoryEntry>>("/api/me/helper-profile"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     }
   }, []);
   useFocusEffect(
@@ -117,7 +118,7 @@ export function HelperProfileSection({
             }),
       },
       () =>
-        helpMutation<MyHelperProfile<DirectoryEntry>>(
+        apiMutation<MyHelperProfile<DirectoryEntry>>(
           "/api/me/helper-profile",
           {
             published,
@@ -135,7 +136,7 @@ export function HelperProfileSection({
       { ownChallengesOnly, ...(challengeIds ? { challengeIds, challenges: [] } : {}) },
       () => {
         const current = latest.current.profile;
-        return helpMutation<MyHelperProfile<DirectoryEntry>>(
+        return apiMutation<MyHelperProfile<DirectoryEntry>>(
           "/api/me/helper-profile",
           {
             published: current?.published ?? false,
@@ -150,7 +151,7 @@ export function HelperProfileSection({
   };
   const saveAvailability = (intervals: AvailabilityInterval[]) =>
     save({ availability: intervals }, () =>
-      helpMutation<MyHelperProfile<DirectoryEntry>>(
+      apiMutation<MyHelperProfile<DirectoryEntry>>(
         "/api/me/helper-profile/availability",
         { intervals },
         "PUT",

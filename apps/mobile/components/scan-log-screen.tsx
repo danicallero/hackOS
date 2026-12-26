@@ -14,6 +14,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
+import { toError } from "@/lib/to-error";
 import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -73,7 +74,7 @@ export function ScanLogScreen() {
       await load(0);
     } catch (cause) {
       setFailedOffset(0);
-      setError(cause instanceof Error ? cause : new Error("Failed to load scan history"));
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ export function ScanLogScreen() {
       await load(items.length);
     } catch (cause) {
       setFailedOffset(items.length);
-      setError(cause instanceof Error ? cause : new Error("Failed to load scan history"));
+      setError(toError(cause));
     } finally {
       setLoadingMore(false);
     }

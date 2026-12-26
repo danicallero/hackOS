@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { screen, userEvent } from "@testing-library/react-native";
 import {
   Dimensions,
@@ -317,30 +315,6 @@ describe("queue tutorial (H38)", () => {
   });
 });
 
-describe("queue copy keys (H38)", () => {
-  const root = join(__dirname, "../../../..");
-  const read = (locale: string, name: string) =>
-    JSON.parse(readFileSync(join(root, `packages/shared/locales/${locale}/${name}.json`), "utf8"));
-  const bundle = (locale: string) => ({ ...read(locale, "common"), ...read(locale, "mobile") });
-  const files = [
-    "components/queue-row.tsx",
-    "components/queue-tutorial.tsx",
-    "components/my-queue-screen.tsx",
-  ];
-  const used = new Set<string>();
-  for (const file of files) {
-    const source = readFileSync(join(__dirname, "../..", file), "utf8");
-    for (const match of source.matchAll(/"(queue[A-Za-z0-9]+)"/g)) used.add(match[1] as string);
-  }
-
-  it.each(["en", "es", "gl"])("%s defines every queue key the queue screen uses", (locale) => {
-    const messages = bundle(locale);
-    const keys = [...used].filter((key) => /^queue[A-Z]/.test(key));
-    expect(keys.length).toBeGreaterThan(10);
-    expect(keys.filter((key) => !(key in messages))).toEqual([]);
-  });
-});
-
 describe("queue reveal (H38, H28)", () => {
   const reveal = (open: boolean) => ({
     open,
@@ -411,18 +385,5 @@ describe("queue reveal (H38, H28)", () => {
   it("renders nothing while closed", async () => {
     await renderMobile(<QueueReveal reveal={reveal(false)} />);
     expect(screen.queryByTestId("queue-reveal")).toBeNull();
-  });
-
-  it("uses the wallet's own reveal: same overlay, pull down or sideways to close", () => {
-    const read = (file: string) => readFileSync(join(__dirname, "../..", file), "utf8");
-    expect(read("components/my-queue-screen.tsx")).toContain("<RevealOverlay");
-    expect(read("components/account-wallet.tsx")).toContain("<RevealOverlay");
-    expect(read("components/my-queue-screen.tsx")).toContain("pullToClose={atTop}");
-  });
-
-  it("has no route or native header of its own", () => {
-    const layout = readFileSync(join(__dirname, "../../app/(tabs)/queue/_layout.tsx"), "utf8");
-    expect(layout).not.toContain("my-queue");
-    expect(layout).not.toContain("headerStyle");
   });
 });

@@ -30,6 +30,7 @@ import {
   fetchFoodIntolerances,
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 import { fetchTranslationAvailability, type ReviewedText, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
@@ -172,8 +173,7 @@ export function AnnouncementFormModal({
         setTargetingError(null);
       })
       .catch((cause) => {
-        if (!cancelled)
-          setTargetingError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setTargetingError(toError(cause));
       })
       .finally(() => {
         if (!cancelled) setTargetingLoading(false);

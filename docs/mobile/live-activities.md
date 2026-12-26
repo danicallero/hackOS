@@ -127,7 +127,7 @@ context leading and a primary metric trailing, then optional progress/action.
 Expanded islands retain identity/position leading and the primary value trailing,
 with title/context before the footer. Titles are 17 pt semibold on the Lock Screen
 and 15 pt expanded; primary values are 28 pt, secondary values 17 pt, captions
-12 pt and context 13 pt. Upcoming sessions no longer compress the title beside
+12 pt and context 13 pt. Upcoming sessions keep the full title beside
 the countdown. Accreditation gives arrivals/occupancy less visual weight.
 
 **Margins and shapes.** The Lock Screen uses one 14 pt margin on every edge

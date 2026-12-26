@@ -4,7 +4,7 @@ Shared project rules: [`projects.md`](../projects.md). The queue screen also ser
 
 ## My Projects (H16-H20, H38, H60; #1011)
 
-The existing personal `queue` tab and overflow route now open **My Projects**,
+The personal `queue` tab and overflow route open **My Projects**,
 a native stack (`app/(tabs)/queue/`): the list, a [`TitledPage`](./ui.md#page-titles), **New
 project** (`NewProjectModal`, the rising creator card of the activity creator:
 colour wash, a glass row for the name (focused when tapped, not on open), Cancel / Create floating

@@ -51,6 +51,7 @@ import { pendingActivityScans, pendingBadgeClaim } from "@/lib/scanner-model";
 import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@/lib/scanner-types";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
+import { toError } from "@/lib/to-error";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
@@ -172,7 +173,7 @@ export function ActivityScannerScreen() {
           return true;
         })
         .catch((cause) => {
-          setInsideError(cause instanceof Error ? cause : new Error(String(cause)));
+          setInsideError(toError(cause));
           return false;
         }),
     [],
@@ -213,7 +214,7 @@ export function ActivityScannerScreen() {
       setStatsError(null);
       return true;
     } catch (cause) {
-      setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
+      setStatsError(toError(cause));
       return false;
     }
   }, [activityId]);
@@ -221,7 +222,7 @@ export function ActivityScannerScreen() {
   useEffect(() => {
     void listScannerActivities()
       .then((items) => setLocalActivity(items.find((item) => item.id === activityId) ?? null))
-      .catch((cause) => setActivityError(cause instanceof Error ? cause : new Error(String(cause))))
+      .catch((cause) => setActivityError(toError(cause)))
       .finally(() => setActivityLoaded(true));
   }, [activityId]);
 

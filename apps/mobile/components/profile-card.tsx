@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
-import type { ReactNode, Ref } from "react";
-import { type LayoutChangeEvent, type StyleProp, Text, View, type ViewStyle } from "react-native";
-import Animated, { type AnimatedStyle } from "react-native-reanimated";
+import type { ReactNode } from "react";
+import { Text, View } from "react-native";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
 import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
@@ -63,13 +62,8 @@ export function ProfileCard({
   actions,
   afterBio,
   beforeCategories,
-  afterName,
-  identityAccessory,
   nameColor,
   onImageHero = false,
-  onNameLayout,
-  nameRowRef,
-  nameRowStyle,
   edit,
   placeholder,
   revealBody = false,
@@ -84,14 +78,9 @@ export function ProfileCard({
   placeholder?: ReactNode;
   revealBody?: boolean;
   beforeCategories?: ReactNode;
-  afterName?: ReactNode;
-  identityAccessory?: ReactNode;
   /** Over an image hero the headline uses the label color: muted gray fails contrast there. */
   onImageHero?: boolean;
   nameColor?: string;
-  onNameLayout?: (event: LayoutChangeEvent) => void;
-  nameRowRef?: Ref<View>;
-  nameRowStyle?: AnimatedStyle<StyleProp<ViewStyle>>;
   edit?: ProfileCardEdit;
   cv?: { busy: boolean; onPress: () => void };
   /** #935 */
@@ -218,23 +207,16 @@ export function ProfileCard({
   );
   const header = (
     <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
-      {identityAccessory ? (
-        <View style={{ position: "absolute", right: 0, top: 0 }}>{identityAccessory}</View>
-      ) : null}
       {pageHeader ? null : avatar}
       {/* Under a page header the name is drawn above: an empty block would only add a gap. */}
       <View
-        onLayout={onNameLayout}
         style={[
           { alignItems: "center", gap: 4, paddingHorizontal: 8 },
           pageHeader ? { display: "none" } : null,
         ]}
       >
         {pageHeader ? null : (
-          <Animated.View
-            ref={nameRowRef}
-            style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
-          >
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
             <Text
               selectable
               accessibilityRole="header"
@@ -255,7 +237,7 @@ export function ProfileCard({
                 onChange={edit.onSurnameShared}
               />
             ) : null}
-          </Animated.View>
+          </View>
         )}
         {edit ? (
           <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
@@ -308,10 +290,9 @@ export function ProfileCard({
             </Text>
           </View>
         ) : null}
-        {afterName}
       </View>
       {/* #935 */}
-      {pageHeader && !edit && (afterName || locationNote) ? (
+      {pageHeader && !edit && locationNote ? (
         <View
           style={{
             alignItems: "center",
@@ -329,13 +310,10 @@ export function ProfileCard({
               rowGap: space.xs,
             }}
           >
-            {afterName}
-            {locationNote ? (
-              <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
-            ) : null}
+            <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
           </View>
           {/* #935 */}
-          {locationNote ? actionsAtEnd : null}
+          {actionsAtEnd}
         </View>
       ) : null}
       {edit || (pageHeader && bio) ? null : identityRow}

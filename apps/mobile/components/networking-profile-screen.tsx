@@ -46,6 +46,7 @@ import {
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useRead } from "@/lib/use-read";
@@ -153,7 +154,7 @@ export default function NetworkingProfileScreen() {
       latest.current = draftFromProfile(next);
       setDraft(latest.current);
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLoadError(toError(cause));
     }
   }, [showStored]);
 

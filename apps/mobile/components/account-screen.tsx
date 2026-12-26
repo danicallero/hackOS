@@ -66,6 +66,7 @@ import { useRsvps } from "@/lib/rsvps";
 import { showFailure } from "@/lib/show-failure";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
@@ -664,9 +665,7 @@ function EditionRow() {
           setFailed(null);
           // The current edition is the absence of a selection (no header).
           switchEdition(target.isCurrent ? null : target.eventKey)
-            .catch((error: unknown) =>
-              setFailed(error instanceof Error ? error : new Error(String(error))),
-            )
+            .catch((error: unknown) => setFailed(toError(error)))
             .finally(() => setSwitching(false));
         }}
       />

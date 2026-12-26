@@ -46,6 +46,7 @@ import type {
   ScannerPerson,
   ScannerSyncErrorEntry,
 } from "@/lib/scanner-types";
+import { toError } from "@/lib/to-error";
 import { useQueueTransitionHaptics } from "@/lib/use-queue-haptics";
 import { retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { radius, space, type } from "@/theme";
@@ -79,7 +80,7 @@ export default function SyncQueueScreen() {
       setActivities(nextActivities);
       setLabelsError(null);
     } catch (cause) {
-      setLabelsError(cause instanceof Error ? cause : new Error(String(cause)));
+      setLabelsError(toError(cause));
     }
   }, []);
 

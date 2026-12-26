@@ -13,12 +13,12 @@ import { OptionRow, SwitchRow } from "@/components/schedule-form-parts";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import {
   filterRequests,
   type HelpChallenge,
   type HelpRequest,
   type HelpTopic,
-  helpMutation,
   type RequestFilters,
   sortRequests,
   validHelpRequest,
@@ -240,7 +240,7 @@ export function NewHelpRequestScreen() {
     setBusy(true);
     try {
       if (edit) {
-        await helpMutation<HelpRequest>(
+        await apiMutation<HelpRequest>(
           `/api/helpdesk/requests/${encodeURIComponent(edit)}`,
           {
             description: description.trim(),
@@ -255,7 +255,7 @@ export function NewHelpRequestScreen() {
         setCreated(Number(edit));
         return;
       }
-      const request = await helpMutation<HelpRequest>("/api/helpdesk/requests", {
+      const request = await apiMutation<HelpRequest>("/api/helpdesk/requests", {
         description: description.trim(),
         location: location.trim(),
         topicIds: topics.map((topic) => topic.id),

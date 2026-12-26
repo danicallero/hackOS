@@ -315,6 +315,19 @@ for (const { dir, resolvable } of CALL_SITE_SOURCES) {
   }
 }
 
+// A mobile key no source names is never shown. Keys are looked up whole, so a key built from parts
+// would be reported here: write its names out in a table instead.
+{
+  const words = new Set();
+  for (const file of [...walk("apps/mobile"), ...walk("packages/shared/src")]) {
+    if (/\.test\.tsx?$/.test(file)) continue;
+    for (const word of readFileSync(file, "utf8").match(/\w+/g) ?? []) words.add(word);
+  }
+  for (const key of namespaceKeys.mobile) {
+    if (!words.has(key)) failures.push(`mobile/${key}: no mobile source uses it`);
+  }
+}
+
 // Schedule/activity categories (H26, H48, H51) live in one registry —
 // packages/shared/src/activity-kinds.ts — and their labels are looked up with
 // *derived* keys (`type<Pascal>` in common, `kind<Pascal>` in web), which the

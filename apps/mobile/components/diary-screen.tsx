@@ -44,10 +44,12 @@ import { filterDiaryEntries } from "@/lib/directory";
 import { formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { scannerFetch } from "@/lib/scanner-request";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
@@ -61,10 +63,6 @@ const SECTIONS: DiarySection[] = ["people", "companies"];
 const personHref = (userId: number) => `/people/${userId}` as const;
 
 type NoteTarget = { kind: "person"; entry: DiaryEntry };
-
-const JSON_HEADERS = () => ({
-  "content-type": "application/json",
-});
 
 /**
  * #935, R008. A person gets in only by a badge scan. Cards are never cached on the device, so a
@@ -127,7 +125,7 @@ export function DiaryScreen() {
       setLoadError(null);
     } catch (error) {
       if (request !== requestId.current) return;
-      setLoadError(error instanceof Error ? error : new Error(String(error)));
+      setLoadError(toError(error));
     } finally {
       if (request === requestId.current) setLoading(false);
     }
@@ -142,7 +140,7 @@ export function DiaryScreen() {
       setCollectionError(null);
     } catch (error) {
       if (request !== collectionRequestId.current) return;
-      setCollectionError(error instanceof Error ? error : new Error(String(error)));
+      setCollectionError(toError(error));
     }
   }, []);
 
@@ -155,8 +153,7 @@ export function DiaryScreen() {
       const { sent, refused, remaining } = await flushPendingScans(userId, (code) =>
         scannerFetch<DiaryEntry>("/api/me/diary/scan", {
           method: "POST",
-          headers: JSON_HEADERS(),
-          body: JSON.stringify({ code }),
+          ...jsonBody({ code }),
         }),
       );
       setPendingCount(remaining.length);
@@ -242,8 +239,7 @@ export function DiaryScreen() {
     try {
       const entry = await scannerFetch<DiaryScanResult>("/api/me/diary/scan", {
         method: "POST",
-        headers: JSON_HEADERS(),
-        body: JSON.stringify({ code: value }),
+        ...jsonBody({ code: value }),
       });
       // #935: a combined tag saves the company without a second animation or
       // switching away from the person. Refresh even while their reveal runs.
@@ -359,8 +355,7 @@ export function DiaryScreen() {
   function patchEntry(entryId: number, patch: { starred?: boolean; note?: string }) {
     return apiFetch<DiaryEntry>(`/api/me/diary/${entryId}`, {
       method: "PATCH",
-      headers: JSON_HEADERS(),
-      body: JSON.stringify(patch),
+      ...jsonBody(patch),
     });
   }
 

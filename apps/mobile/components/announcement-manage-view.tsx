@@ -23,6 +23,7 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { colors, type } from "@/theme";
@@ -98,7 +99,7 @@ export function ManageAnnouncementsView() {
         if (!cancelled) setEditTarget(full);
       })
       .catch((cause) => {
-        if (!cancelled) setEditError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (!cancelled) setEditError(toError(cause));
       });
     return () => {
       cancelled = true;

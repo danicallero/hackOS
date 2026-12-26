@@ -19,14 +19,9 @@ import { SymbolView } from "@/components/symbol";
 import { confirmDestructive, promptAlert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import type { DirectoryEntry } from "@/lib/directory";
-import {
-  type HelpRequest,
-  helpMutation,
-  type MeetingMode,
-  shortMoment,
-  toolbarInset,
-} from "@/lib/help-desk";
+import { type HelpRequest, type MeetingMode, shortMoment, toolbarInset } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { seedPeople, seedRequester } from "@/lib/profile-seed";
 import { showFailure } from "@/lib/show-failure";
@@ -58,7 +53,7 @@ export function HelpRequestScreen() {
     setBusy(action);
     try {
       result.setData(
-        await helpMutation<HelpRequest>(
+        await apiMutation<HelpRequest>(
           `${path}/${action}`,
           action === "claim"
             ? mode === "meet_at"

@@ -57,8 +57,9 @@ function sessionTag(cookie: string): string {
 }
 
 export function clearPersistedPhotos(): void {
-  void Image.clearDiskCache().catch(() => undefined);
-  void Image.clearMemoryCache().catch(() => undefined);
+  const warn = (error: unknown) => console.warn("Could not clear the stored photos", error);
+  void Image.clearDiskCache().catch(warn);
+  void Image.clearMemoryCache().catch(warn);
 }
 
 /**

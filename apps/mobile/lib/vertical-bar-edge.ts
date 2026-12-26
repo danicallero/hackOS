@@ -71,16 +71,3 @@ export function useSideInsets(): { left: number; right: number } {
     Platform.OS === "ios" && Platform.isPad,
   );
 }
-
-/**
- * H4: where a full-screen surface's close control goes. Beside a vertical bar it is centred in the
- * system's column, like a native bar item; otherwise it keeps the page's leading corner.
- */
-export function useCloseControlPlacement(
-  size: number,
-  inset: number,
-): { left: number } | { right: number } {
-  const side = useSideInsets();
-  if (side.right > 0) return { right: Math.max(0, (side.right - size) / 2) };
-  return { left: inset + side.left };
-}

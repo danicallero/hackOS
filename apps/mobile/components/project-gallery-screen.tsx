@@ -30,6 +30,7 @@ import {
   winsOf,
 } from "@/lib/projects";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { toError } from "@/lib/to-error";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { space } from "@/theme";
@@ -221,7 +222,7 @@ export function ProjectGalleryScreen() {
         setTotal(latestTotal);
       } catch (cause) {
         if (request !== generation.current) return;
-        setError(cause as Error);
+        setError(toError(cause));
         // A policy change withdraws data; transport failures keep the rendered pages.
         if (cause instanceof ApiError && cause.status === 403) {
           setProjects([]);

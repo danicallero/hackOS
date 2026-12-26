@@ -73,6 +73,7 @@ import {
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useRead } from "@/lib/use-read";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
@@ -204,7 +205,7 @@ export function ScheduleDetailScreen({
       setAdminError(null);
     } catch (cause) {
       // Keep the last staff copy, but say so: editing needs a current one.
-      setAdminError(cause instanceof Error ? cause : new Error(String(cause)));
+      setAdminError(toError(cause));
     }
   }, [id]);
   useEffect(() => {

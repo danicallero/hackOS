@@ -6,10 +6,12 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { TitledPage } from "@/components/titled-page";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { type ProjectInvite, projectMutation } from "@/lib/projects";
+import type { ProjectInvite } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { colors, type } from "@/theme";
 
 /** H19 */
@@ -26,7 +28,7 @@ export function ProjectInvitesScreen() {
       setInvites(result.invites);
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -42,7 +44,7 @@ export function ProjectInvitesScreen() {
     const before = invites;
     setInvites((current) => current?.filter((item) => item.id !== invite.id) ?? current);
     try {
-      await projectMutation(`/api/me/projects/${invite.projectId}/invites/${action}`, "POST");
+      await apiMutation(`/api/me/projects/${invite.projectId}/invites/${action}`);
       void haptic(action === "accept" ? "success" : "light");
     } catch (cause) {
       showFailure(cause, apiErrorText(cause, t, t("projectInviteAnswerError")), () => {

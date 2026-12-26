@@ -40,6 +40,7 @@ import { WinnerMedal } from "@/components/winner-medal";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { compressPhotoFile, savePhotoWithin } from "@/lib/compress-photo";
 import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
@@ -54,7 +55,6 @@ import {
   type ProjectFile,
   type ProjectQueueEntry,
   parseNativeProject,
-  projectMutation,
   projectStateOf,
   queueEntryOf,
   queuePlaceOf,
@@ -64,6 +64,7 @@ import {
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useProjectDraft } from "@/lib/use-project-draft";
 import { useRead } from "@/lib/use-read";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -101,7 +102,7 @@ export function ProjectDetailScreen({
     try {
       await refresh();
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     }
   }, [refresh]);
   useEffect(() => {
@@ -114,7 +115,7 @@ export function ProjectDetailScreen({
       const timer = setInterval(() => {
         void refresh()
           .then(() => setError(null))
-          .catch((cause) => setError(cause as Error));
+          .catch((cause) => setError(toError(cause)));
       }, 15000);
       return () => clearInterval(timer);
     }, [gallery, refresh]),
@@ -195,7 +196,7 @@ export function ProjectReadView({
       await onRefresh();
       setRefreshError(null);
     } catch (cause) {
-      setRefreshError(cause instanceof Error ? cause : new Error(String(cause)));
+      setRefreshError(toError(cause));
     }
   };
   const projectHero = useProjectHero(project.files);
@@ -422,7 +423,7 @@ function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reloa
     void read().catch((cause) => {
       // Contacts need event access: without it the team is a list of names.
       if (cause instanceof ApiError && cause.status === 403) return;
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     });
   }, []);
   useFocusEffect(reload);
@@ -561,7 +562,7 @@ export function ProjectEditor({
     async (next: string) => {
       const trimmed = next.trim();
       if (!trimmed || trimmed === savedName.current) return;
-      await projectMutation(`/api/me/projects/${project.id}`, "PATCH", { name: trimmed });
+      await apiMutation(`/api/me/projects/${project.id}`, { name: trimmed }, "PATCH");
       savedName.current = trimmed;
     },
     [project.id],
@@ -596,7 +597,7 @@ export function ProjectEditor({
         setChosen((current) => fresh.challenges ?? current);
         setMembers((current) => fresh.members ?? current);
       })
-      .catch((cause) => setTeamError(cause as Error));
+      .catch((cause) => setTeamError(toError(cause)));
   }, [project.id]);
   useFocusEffect(refreshTeam);
   const failed = (cause: unknown, retry?: () => void) =>
@@ -626,7 +627,7 @@ export function ProjectEditor({
       await saveName(name);
       await reload();
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     }
   }
   async function upload(field: TemplateField) {
@@ -775,10 +776,7 @@ export function ProjectEditor({
                     text: t("projectWithdraw"),
                     onPress: () =>
                       void run(() =>
-                        projectMutation(
-                          `/api/me/projects/${project.id}/withdraw-submission`,
-                          "POST",
-                        ),
+                        apiMutation(`/api/me/projects/${project.id}/withdraw-submission`),
                       ),
                   },
                 ])
@@ -793,9 +791,7 @@ export function ProjectEditor({
                 blocked || uploading !== null || !name.trim() || project.canSubmit === false
               }
               busy={busy}
-              onPress={() =>
-                void run(() => projectMutation(`/api/me/projects/${project.id}/submit`, "POST"))
-              }
+              onPress={() => void run(() => apiMutation(`/api/me/projects/${project.id}/submit`))}
             />
           ) : null}
           {canEdit ? (
@@ -874,7 +870,11 @@ export function ProjectEditor({
                   style: "destructive",
                   onPress: () =>
                     void run(async () => {
-                      await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
+                      await apiMutation(
+                        `/api/me/projects/${project.id}/leave`,
+                        undefined,
+                        "DELETE",
+                      );
                       router.back();
                     }, false),
                 },

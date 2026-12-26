@@ -29,16 +29,6 @@ export type NotificationCategory =
   | "challenge"
   | "queue.staff";
 
-export function isNotificationCategory(value: string): value is NotificationCategory {
-  return (
-    value === "announcements" ||
-    value === "schedule" ||
-    value === "queue" ||
-    value === "challenge" ||
-    value === "queue.staff"
-  );
-}
-
 export function categoryTitle(category: NotificationCategory, t: Translate): string {
   if (category === "announcements") return t("notificationsAnnouncements");
   if (category === "schedule") return t("notificationsActivityReminders");

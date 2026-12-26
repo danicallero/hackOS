@@ -76,9 +76,8 @@ jest.mock("@/lib/i18n", () => ({
       ).replace(/\{(\w+)\}/g, (_: string, name: string) => params[name] ?? ""),
   }),
 }));
-jest.mock("@/lib/help-desk", () => ({
-  ...jest.requireActual("@/lib/help-desk"),
-  helpMutation: (...args: unknown[]) => mockMutate(...args),
+jest.mock("@/lib/api-mutation", () => ({
+  apiMutation: (...args: unknown[]) => mockMutate(...args),
 }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {

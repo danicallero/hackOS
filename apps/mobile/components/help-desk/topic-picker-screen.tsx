@@ -7,11 +7,13 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { haptic } from "@/lib/haptics";
-import { type HelpTopic, helpMutation } from "@/lib/help-desk";
+import type { HelpTopic } from "@/lib/help-desk";
 import { setTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { space, type } from "@/theme";
 import { HelpGlassInk } from "./surface";
 
@@ -67,7 +69,7 @@ function HelpTopicPickerScreenBody() {
             if (!active) return;
             // Rows of an earlier search must not pass for this one's answer.
             setTopics(null);
-            setError(cause instanceof Error ? cause : new Error(String(cause)));
+            setError(toError(cause));
           });
       },
       topics === null ? 0 : 250,
@@ -100,7 +102,7 @@ function HelpTopicPickerScreenBody() {
     if (!allowAdd || !name || known || adding || full) return;
     setAdding(true);
     try {
-      const { topic } = await helpMutation<{ topic: HelpTopic; created: boolean }>(
+      const { topic } = await apiMutation<{ topic: HelpTopic; created: boolean }>(
         "/api/helpdesk/topics",
         { name },
       );

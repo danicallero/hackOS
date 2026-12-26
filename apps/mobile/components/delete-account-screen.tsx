@@ -122,8 +122,6 @@ export default function DeleteAccountScreen() {
   }, [loadRemovalEligibility]);
   const refreshControl = usePullRefresh(loadRemovalEligibility, colors.onBackdropSecondary);
 
-  // No connection when this screen first loaded — keep checking instead of
-  // leaving the user stuck behind a manual Retry tap.
   useRetryOnReconnect(removalErrorKind === "load", loadRemovalEligibility);
 
   // Each visit starts with the explanation again. A PIN sent during a previous

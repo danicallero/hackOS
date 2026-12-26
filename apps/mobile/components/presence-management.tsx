@@ -42,6 +42,7 @@ import type {
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
 import { has } from "@/lib/tabs";
+import { toError } from "@/lib/to-error";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, space, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -105,7 +106,7 @@ export function PresenceManagement({
         lastDoor ? { kind: lastDoor.kind as "in" | "out", at: lastDoor.occurredAt } : null,
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error(String(cause)));
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }

@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { apiFetch, getCurrentSessionCookie } from "./api";
 import { readExpoPushToken } from "./expo-push-token";
+import { jsonBody } from "./json-body";
 import { setNotificationQuestionSettled } from "./notification-permission-gate";
 import { registerSignOutListener } from "./sign-out-events";
 
@@ -45,8 +46,7 @@ async function registerToken(userId: number): Promise<void> {
 
   await apiFetch("/api/me/push-tokens", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    ...jsonBody({
       token,
       platform: Platform.OS,
     }),
@@ -66,8 +66,7 @@ registerSignOutListener(async () => {
   if (!current) return;
   await apiFetch("/api/me/push-tokens/unregister", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: current.token }),
+    ...jsonBody({ token: current.token }),
     ...(current.sessionCookie ? { sessionCookie: current.sessionCookie } : {}),
   }).catch(() => undefined);
 });
