@@ -251,7 +251,7 @@ export async function loadAccreditationCounts(
               count(*) FILTER (WHERE u.badge_event_key = current_edition()
                                  AND u.badge_assigned_at >= now() - make_interval(mins => $1))::int AS recent
          FROM users u
-        WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${scannerSubjectScope(fixtureOnly)}`,
+        WHERE u.account_state = 'active'${scannerSubjectScope(fixtureOnly)}`,
       [ACCREDITATION_RECENT_MINUTES],
     );
     const row = rows[0]!;

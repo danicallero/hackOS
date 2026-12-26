@@ -75,7 +75,7 @@ export async function assertRepoEditionWritable(db: Queryable, repoId: number): 
 export async function projectViewer(db: Queryable, userId: number | null) {
   if (userId === null) return { userId, staff: false, attendee: false, fixtureMarker: false };
   const { rows } = await db.query(
-    "SELECT id,is_test_account FROM users WHERE id=$1 AND account_state='active' AND anonymized_at IS NULL",
+    "SELECT id,is_test_account FROM users WHERE id=$1 AND account_state='active'",
     [userId],
   );
   if (!rows.length) return { userId: null, staff: false, attendee: false, fixtureMarker: false };

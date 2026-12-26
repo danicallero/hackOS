@@ -49,7 +49,6 @@ export async function resolveByBadge(
     `SELECT id FROM users
       WHERE badge_id = $1
         AND badge_event_key = current_edition()
-        AND anonymized_at IS NULL
         AND (
           account_state = 'active'
           OR ($2::boolean AND account_state = 'removal_pending' AND removal_requires_exit = true)

@@ -304,7 +304,7 @@ export async function getPendingAccountRemovalStatus(
   }>(
     `SELECT account_state, removal_action, removal_requires_exit, removal_expires_at
        FROM users
-      WHERE id = $1 AND anonymized_at IS NULL`,
+      WHERE id = $1`,
     [userId],
   );
   const user = rows[0];

@@ -656,7 +656,7 @@ function sameValue(a: unknown, b: unknown): boolean {
  */
 async function lockProfileOwner(db: Queryable, userId: number): Promise<void> {
   const { rows: users } = await db.query<{ account_state: string }>(
-    `SELECT account_state FROM users WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
+    `SELECT account_state FROM users WHERE id = $1 FOR NO KEY UPDATE`,
     [userId],
   );
   if (users[0]?.account_state === "removal_pending") {
@@ -670,7 +670,7 @@ async function lockProfileOwner(db: Queryable, userId: number): Promise<void> {
 /** #935: no event-access gate, so staff can moderate profiles that outlived it. */
 async function lockProfileSubject(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query<{ account_state: string }>(
-    `SELECT account_state FROM users WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
+    `SELECT account_state FROM users WHERE id = $1 FOR NO KEY UPDATE`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");

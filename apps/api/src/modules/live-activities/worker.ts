@@ -229,10 +229,10 @@ async function loadDevices(): Promise<DeviceRow[]> {
   >(
     `SELECT d.id, d.user_id, d.platform, d.push_to_start_token, d.expo_push_token,
             d.language, u.language AS user_language, u.is_test_account,
-            (d.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL) AS eligible
+            (d.enabled AND u.account_state = 'active') AS eligible
        FROM live_activity_devices d
        JOIN users u ON u.id = d.user_id
-      WHERE (d.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL)
+      WHERE (d.enabled AND u.account_state = 'active')
          OR EXISTS (
            SELECT 1 FROM live_activity_sessions s WHERE s.device_id = d.id AND s.ended_at IS NULL
          )

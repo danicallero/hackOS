@@ -22,7 +22,7 @@ export async function runRsvpRemindersOnce(): Promise<number> {
       `SELECT u.id, k.kind, u.language FROM users u
        JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $1
        WHERE k.kind IS NOT NULL AND k.kind <> 'participant'
-         AND u.account_state = 'active' AND u.anonymized_at IS NULL AND NOT u.is_test_account
+         AND u.account_state = 'active' AND NOT u.is_test_account
          AND EXISTS (
            SELECT 1 FROM activity_rsvp_settings st
            JOIN activities a ON a.id = st.activity_id

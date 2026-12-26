@@ -118,7 +118,7 @@ export async function runEventRemindersOnce(): Promise<number> {
       const inserted = await client.query(
         `INSERT INTO notification_outbox (user_id, category, channel, payload)
         SELECT u.id, 'event.reminder', 'email', jsonb_build_object('template', 'event.reminder', 'vars', jsonb_build_object('reminderId', $1::integer))
-          FROM users u WHERE u.account_state = 'active' AND u.anonymized_at IS NULL AND NOT u.is_test_account
+          FROM users u WHERE u.account_state = 'active' AND NOT u.is_test_account
           AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id = u.id)
           FOR SHARE OF u`,
         [reminder.id],

@@ -269,7 +269,7 @@ export async function scrubRelationships(
   const scheduleOwnerAuditEntityIds = scheduleOwnerRows.map(
     (row) => `${row.schedule_id}:${row.id}`,
   );
-  // #934: anonymized accounts keep the users row, so no cascade removes it.
+  // #934: a fixture reset keeps the users row, so no cascade removes it.
   await client.query(`DELETE FROM user_public_profiles WHERE user_id = $1`, [userId]);
   // H61-H66: claims held by the person reopen so the requester can still be helped.
   await client.query(`DELETE FROM help_request_recipients WHERE user_id = $1`, [userId]);
@@ -394,7 +394,7 @@ export async function scrubRelationships(
   // ownership rows for that account and only detach authorship from rows that
   // belong to somebody else (H54).
   await client.query(`DELETE FROM schedule_owners WHERE user_id = $1`, [userId]);
-  // H48: anonymized accounts keep the users row, so no cascade runs.
+  // H48: a fixture reset keeps the users row, so no cascade runs.
   await client.query(`DELETE FROM schedule_speakers WHERE user_id = $1`, [userId]);
   await client.query(
     `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)

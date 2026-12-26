@@ -76,7 +76,7 @@ export function registerMeRoutes(app: FastifyInstance): void {
       const { rows: userRows } = await pool.query(
         `SELECT shirt_size, food_intolerances, food_intolerance_notes, dietary_data_state
          FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+        WHERE id = $1 AND account_state = 'active'`,
         [req.userId],
       );
       return {

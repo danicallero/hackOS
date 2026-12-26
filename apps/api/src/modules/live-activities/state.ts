@@ -214,7 +214,7 @@ export async function loadScannedCounts(
        JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
        JOIN users u ON u.id = al.user_id
       WHERE al.activity_id = ANY($1::int[])
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       GROUP BY al.activity_id, u.is_test_account`,
     [activityIds],
   );

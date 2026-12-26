@@ -351,6 +351,20 @@ describe("consolidated migration baseline (H1-H59)", () => {
     expect(rows).toEqual([]);
   });
 
+  it("leaves users.anonymized_at to the column alone, so dropping it is one line (H54)", async () => {
+    await migrateFreshDatabase();
+    await withClient(async (client) => {
+      const { rows } = await client.query(
+        `SELECT proname AS object FROM pg_proc
+          WHERE pronamespace = 'public'::regnamespace AND prosrc ~ 'anonymized_at'`,
+      );
+      expect(rows).toEqual([]);
+      await client.query("BEGIN");
+      await client.query("ALTER TABLE users DROP COLUMN IF EXISTS anonymized_at");
+      await client.query("ROLLBACK");
+    });
+  });
+
   it("rejects duplicate numeric prefixes", () => {
     expect(() => validateMigrationFilenames(["0701_a.sql", "0701_b.sql"])).toThrow(
       /Duplicate migration sequence 0701/,
