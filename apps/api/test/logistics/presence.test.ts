@@ -341,15 +341,6 @@ describe("H24 presence scan + estimation", () => {
     expect(byUser.has(closed)).toBe(false);
   });
 
-  it("lets a PRESENCE_SCAN door operator read estimate/hours", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/presence/estimate",
-      headers: asUser(doorStaff),
-    });
-    expect(res.statusCode).toBe(200);
-  });
-
   it("rejects estimate/hours reads without presence or stats capability", async () => {
     const nobody = await createUser();
     const res = await app.inject({

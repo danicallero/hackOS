@@ -5,6 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   createApplication,
+  createResponse,
   expireConfirmationWindow,
   getResponse,
   latestConfirmationToken,
@@ -40,7 +41,7 @@ async function post(userId: number, url: string, payload?: object, key = false) 
   });
 }
 
-async function acceptedWithRole(appId: number) {
+async function returnedWithAutoAccept(appId: number) {
   const a = await getApp();
   const userId = await createUser({ emailVerified: true });
   await a.inject({
@@ -71,11 +72,26 @@ async function acceptedWithRole(appId: number) {
     true,
   );
   expect(returned.statusCode).toBe(200);
+  return { userId, responseId, submit };
+}
+
+async function acceptedWithRole(appId: number) {
+  const { userId, responseId, submit } = await returnedWithAutoAccept(appId);
   expect((await submit()).statusCode).toBe(200);
   expect((await getResponse(responseId)).status).toBe("accepted");
   expect(await applicationRoles(userId)).toBeGreaterThan(0);
   return { userId, responseId };
 }
+
+it("does not accept a returned response once the form is full", async () => {
+  const appId = await createApplication({ capacity: 1 });
+  const { responseId, submit } = await returnedWithAutoAccept(appId);
+  await createResponse(await createUser(), appId, { status: "accepted" });
+  const res = await submit();
+  expect(res.statusCode).toBe(409);
+  expect(res.json().error.details.code).toBe("capacity_full");
+  expect((await getResponse(responseId)).status).toBe("draft");
+});
 
 describe("an accepted response that still owns an application role", () => {
   it("loses the role when the applicant declines", async () => {

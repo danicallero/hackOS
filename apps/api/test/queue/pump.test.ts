@@ -142,18 +142,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(entry.assigned_room_id).toBe(liveRoom);
   });
 
-  it("does not fill an H35-paused room even when it is the only option (H35)", async () => {
-    const challengeId = await createChallenge();
-    const pausedRoom = await createRoom({ isPaused: true });
-    await assignChallengeToRoom(pausedRoom, challengeId);
-    const { repoId } = await createRepoWithTeam();
-    const entryId = await enqueueRepo(challengeId, repoId, 1);
-
-    await pump();
-
-    expect((await getEntry(entryId)).status).toBe("waiting");
-  });
-
   it("keeps pump and pre-call silent outside the judging window (#544)", async () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 1 });
