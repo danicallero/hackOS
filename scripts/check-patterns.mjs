@@ -1525,7 +1525,7 @@ for (const root of [...roots, "apps/web/src/lib", "apps/web/src/hooks"])
         `${at(match.index)}: language set for this page only (use useLanguageChoice)`,
       );
     for (const match of text.matchAll(
-      /\bnew Intl\.(\w+)\(\s*(?:intlLocales|\[?\s*(?:language|locale|LOCALE_CODES))\b|\.toLocale\w*String\(\s*(?:language|locale|LOCALE_CODES)\b/g,
+      /\bnew Intl\.([A-Z]\w+)\([\s[]*(?:intlLocales|language|locale|LOCALE_CODES)\b|\.toLocale(?:Date|Time)?String\(\s*(?:language|locale|LOCALE_CODES)\b/g,
     )) {
       const helper = { DateTimeFormat: "dateFormat", ListFormat: "joinNames" }[match[1]];
       if (helper || !match[0].endsWith("intlLocales"))

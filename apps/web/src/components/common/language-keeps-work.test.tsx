@@ -9,7 +9,7 @@ import { TrackTiming } from "@/components/projects/track-timing";
 import { type MessageKey, translateMessage, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 import { apiFailure } from "@/test/network";
-import { setupScreen, text } from "@/test/screen";
+import { pageText, setupScreen, text } from "@/test/screen";
 
 // H50: a change of language rewrites the screen, never what the person left on it.
 
@@ -153,6 +153,6 @@ describe("a change of language (H50)", () => {
     await screen.shows("Opening ceremony");
 
     await act(async () => setLanguage("gl"));
-    await screen.shows("Cerimonia de apertura");
+    await screen.until(() => expect(pageText()).toContain("Cerimonia de apertura"));
   });
 });
