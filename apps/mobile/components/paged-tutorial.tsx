@@ -251,7 +251,7 @@ export function PagedTutorial({
         >
           {last ? null : (
             <InkContext.Provider value={BACKDROP_INK}>
-              <AuthLink role="button" label={t("queueHowItWorksSkip")} onPress={onDismiss} />
+              <AuthLink role="button" label={t("skip")} onPress={onDismiss} />
             </InkContext.Provider>
           )}
           <StepNavigationRow

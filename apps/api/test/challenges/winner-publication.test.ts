@@ -31,7 +31,10 @@ beforeEach(async () => {
     challengeId,
   ]);
   await pool.query(
-    `INSERT INTO event_config(id,project_gallery_opens_at,project_gallery_audience) VALUES(1,now()-interval '1 hour','public')`,
+    `UPDATE editions
+        SET project_gallery_opens_at = now()-interval '1 hour',
+            project_gallery_audience = 'public'
+      WHERE is_current`,
   );
   await pool.query(
     `INSERT INTO challenge_winners(challenge_id,rank,repo_id,set_by) VALUES($1,1,$2,$3)`,
@@ -180,7 +183,7 @@ describe("Winner publication H60", () => {
         )
       ).rows[0].n,
     ).toBe(1);
-    await pool.query(`UPDATE event_config SET project_gallery_audience='staff'`);
+    await pool.query(`UPDATE editions SET project_gallery_audience='staff' WHERE is_current`);
     const result = await app.inject({
       method: "GET",
       url: `/api/public/challenges/${challengeId}/winners`,

@@ -1,3 +1,4 @@
+import type { JudgingWish, JudgingWishState } from "@hackos/shared/judging-wish";
 import type { I18nText } from "@hackos/shared/questions";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { api } from "./api";
@@ -21,7 +22,9 @@ export interface NativeProject {
   demoUrl: string | null;
   submissionStatus: "draft" | "submitted";
   submittedAt?: string | null;
-  presentationTimingPreference: "no_preference" | "early" | "middle" | "late";
+  presentationTimingPreference: JudgingWish;
+  /** Only for the team and staff. */
+  judgingWish?: JudgingWishState;
   responses: Record<string, unknown>;
   revision: number;
   formVersion: number;

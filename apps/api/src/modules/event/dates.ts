@@ -17,6 +17,7 @@ import {
   requireAnyCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
+import { lockEventSettings, readEventSettings } from "../../lib/event-info.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
@@ -26,13 +27,7 @@ import { readApplicationWindows, saveApplicationWindow } from "../applications/w
 import { propagateEventConfigChange } from "../editions/propagate.js";
 import { saveQueueSettings } from "../queue/settings.js";
 import { readEventReminder } from "../reminders/event-reminders.js";
-import {
-  assertFieldCapabilities,
-  lockEventConfig,
-  readConfig,
-  readJudgingWindow,
-  saveEventConfig,
-} from "./routes.js";
+import { assertFieldCapabilities, readJudgingWindow, saveEventConfig } from "./routes.js";
 
 const instant = z.coerce.date().nullable().optional();
 
@@ -65,7 +60,7 @@ const DATES_CAPABILITIES = [
 ] as const;
 
 async function readEventDates(db: Queryable, withApplications: boolean) {
-  const config = await readConfig(db);
+  const config = await readEventSettings(db, "current");
   const judging = await readJudgingWindow(db);
   return {
     name: config.name,
@@ -119,7 +114,7 @@ function assertDateOrder(before: EventDates, patch: EventDatesBody): void {
 
 async function saveEventDates(client: PoolClient, actorId: number, body: EventDatesBody) {
   const { judgingStartsAt, judgingEndsAt, applications, ...event } = body;
-  await lockEventConfig(client);
+  await lockEventSettings(client);
   assertDateOrder(toMilliseconds(await readEventDates(client, false)), body);
 
   const saved =

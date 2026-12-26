@@ -11,6 +11,7 @@ import { RouteFocus } from "@/components/layout/route-focus";
 import { Toaster } from "@/components/ui/sileo";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LocaleProvider } from "@/lib/i18n";
+import { usePageZoom } from "@/lib/page-zoom";
 import { SessionProvider } from "@/lib/session";
 import { setUndoLabel } from "@/lib/toast";
 
@@ -23,6 +24,7 @@ setUndoLabel(ToastUndoLabel);
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  usePageZoom();
   // The kiosk TV (H41) is never touched by anyone, so a banner that only
   // dismisses on click would sit there forever, permanently covering rooms.
   const isKiosk = pathname?.startsWith("/tv");

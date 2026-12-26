@@ -256,6 +256,24 @@ describe("useMe offline fallback", () => {
     expect(result.current.staleSince).toBe("2025-12-01T00:00:00.000Z");
   });
 
+  it("does not enter offline when the session changed while the profile was being read (H54)", async () => {
+    mockCacheStore.set(profileCacheKeyForSession("session=staff-a"), {
+      data: { id: 1, capabilities: ["accredit:scan"] },
+      updatedAt: "2025-12-01T00:00:00.000Z",
+    });
+    mockApiFetch.mockReturnValue(new Promise(() => {}));
+    const { result } = await renderHook(() => useMe(true));
+
+    await act(async () => {
+      const entering = result.current.enterOffline();
+      mockGetCookie.mockReturnValue("session=staff-b");
+      await entering;
+    });
+
+    expect(result.current.me).toBeNull();
+    expect(result.current.offline).toBe(false);
+  });
+
   it("opens the cached profile on its own when the device has no connectivity", async () => {
     mockCacheStore.set(profileCacheKeyForSession("session=staff-a"), {
       data: { id: 1, capabilities: [] },

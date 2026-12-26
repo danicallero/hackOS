@@ -108,6 +108,7 @@ export const HACKUDC_2027: BrandLibrary = {
     gallery3: brandDir("illustrations/gallery-3.svg", 989.94, 458.94),
     gallery4: brandDir("illustrations/gallery-4.svg", 960.3, 291.43),
     gallery5: brandDir("illustrations/gallery-5.svg", 969.33, 216.87),
+    trophy: repo("apps/render/art/trophy.png", 560, 626),
   },
   /**
    * Emilia wearing the lit V16 beacon, from the "few places left" notice of hackudc.com: one

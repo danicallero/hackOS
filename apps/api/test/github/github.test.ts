@@ -256,10 +256,10 @@ describe("GitHub webhook and ranking", () => {
   it("ranks people and teams inside the hacking window only", async () => {
     const server = await getApp();
     await pool.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
-       VALUES (1, now() - interval '1 day', now() + interval '1 day')
-       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
-         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET hacking_starts_at = now() - interval '1 day',
+              hacking_ends_at = now() + interval '1 day'
+        WHERE is_current`,
     );
     const a = await project("Team A");
     const b = await project("Team B");
@@ -324,10 +324,10 @@ describe("challenge ranking on the TV board", () => {
   it("counts a multi-challenge project in each challenge and skips mandatory ones (H18)", async () => {
     const server = await getApp();
     await pool.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
-       VALUES (1, now() - interval '1 day', now() + interval '1 day')
-       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
-         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET hacking_starts_at = now() - interval '1 day',
+              hacking_ends_at = now() + interval '1 day'
+        WHERE is_current`,
     );
     const ownerId = await createUser();
     const { rows: enterprises } = await pool.query(
@@ -440,28 +440,100 @@ describe("account link", () => {
     expect(rows).toEqual([]);
   });
 
-  it("ranks a linked login under the member's name", async () => {
-    const server = await getApp();
-    const userId = await createUser({ name: "Ada" });
-    await pool.query(`UPDATE users SET surname = 'Lovelace' WHERE id = $1`, [userId]);
-    await pool.query(
-      `INSERT INTO github_accounts (user_id, github_id, login) VALUES ($1, 7, 'ada')`,
-      [userId],
-    );
-    const repoId = await project("Team A");
-    await link(repoId, 100);
-    await webhook(server, "push", {
-      repository: { id: 100 },
-      commits: [
-        { id: "1", author: { username: "Ada" }, timestamp: new Date().toISOString() },
-        { id: "2", author: { username: "grace" }, timestamp: new Date().toISOString() },
-      ],
+  describe("names on the TV ranking follow the public profile (H18)", () => {
+    async function linkedMember(server: App): Promise<number> {
+      const userId = await createUserWithCapabilities([]);
+      await pool.query(
+        `UPDATE users SET name = 'Ada', surname = 'Lovelace', photo_key = 'profiles/' || id || '/photo/' || repeat('a', 32) || '.jpg', photo_updated_at = now() WHERE id = $1`,
+        [userId],
+      );
+      await pool.query(
+        `INSERT INTO github_accounts (user_id, github_id, login) VALUES ($1, 7, 'ada-gh')`,
+        [userId],
+      );
+      const repoId = await project("Team A");
+      await link(repoId, 100);
+      const timestamp = new Date().toISOString();
+      await webhook(server, "push", {
+        repository: { id: 100 },
+        commits: [
+          { id: "1", author: { username: "Ada-GH" }, timestamp },
+          { id: "2", author: { username: "ada-gh" }, timestamp },
+          { id: "3", author: { username: "grace" }, timestamp },
+        ],
+      });
+      return userId;
+    }
+
+    async function share(server: App, userId: number, settings: object) {
+      const res = await server.inject({
+        method: "PUT",
+        url: "/api/me/public-profile",
+        headers: { ...asUser(userId), "idempotency-key": crypto.randomUUID() },
+        payload: {
+          directoryVisible: true,
+          showSurname: false,
+          showPhoto: false,
+          showProject: false,
+          headline: null,
+          locationNote: null,
+          ...settings,
+        },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+
+    /** Starts from an expired cache, as the screen does after 15 s. */
+    async function ranking(server: App) {
+      const { invalidateSharedCache } = await import("../../src/lib/shared-cache.js");
+      await invalidateSharedCache("tv");
+      const res = await server.inject({ method: "GET", url: "/api/tv/github" });
+      expect(res.statusCode).toBe(200);
+      return { raw: res.body, names: res.json().people.map((row: { name: string }) => row.name) };
+    }
+
+    it("shows only the GitHub username without a public profile", async () => {
+      const server = await getApp();
+      const userId = await linkedMember(server);
+      const without = await ranking(server);
+      expect(without.names).toEqual(["ada-gh", "grace"]);
+      expect(without.raw).not.toMatch(/Ada |Lovelace/);
+
+      await share(server, userId, { directoryVisible: false, showSurname: true, showPhoto: true });
+      const hidden = await ranking(server);
+      expect(hidden.names).toEqual(["ada-gh", "grace"]);
+      expect(hidden.raw).not.toMatch(/Ada |Lovelace|photo/);
     });
-    const body = (await server.inject({ method: "GET", url: "/api/tv/github" })).json();
-    expect(body.people.map((row: { name: string }) => row.name).sort()).toEqual([
-      "Ada Lovelace",
-      "grace",
-    ]);
+
+    it("shows the full name when the profile shares the surname", async () => {
+      const server = await getApp();
+      const userId = await linkedMember(server);
+      await share(server, userId, { showSurname: true });
+      expect((await ranking(server)).names).toEqual(["Ada Lovelace", "grace"]);
+    });
+
+    it("keeps a hidden surname and the photo out of the response", async () => {
+      const server = await getApp();
+      const userId = await linkedMember(server);
+      await share(server, userId, {});
+      const hiddenPhoto = await ranking(server);
+      expect(hiddenPhoto.names).toEqual(["Ada", "grace"]);
+      expect(hiddenPhoto.raw).not.toMatch(/Lovelace|photo/);
+
+      await share(server, userId, { showPhoto: true });
+      expect((await ranking(server)).raw).not.toMatch(/Lovelace|photo/);
+    });
+
+    it("goes back to the GitHub username when the profile is switched off", async () => {
+      const server = await getApp();
+      const userId = await linkedMember(server);
+      await share(server, userId, { showSurname: true });
+      expect((await ranking(server)).names).toEqual(["Ada Lovelace", "grace"]);
+      await share(server, userId, { directoryVisible: false, showSurname: true });
+      const off = await ranking(server);
+      expect(off.names).toEqual(["ada-gh", "grace"]);
+      expect(off.raw).not.toContain("Lovelace");
+    });
   });
 });
 

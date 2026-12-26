@@ -35,7 +35,7 @@ export const DEFAULT_PASS_FIELD_LABELS: Record<PassFieldLabelKey, string> = {
 
 export type PassFieldLabels = Partial<Record<PassFieldLabelKey, string>>;
 
-/** Blank/whitespace overrides fall back to the default — same "clear the field to reset" convention as the rest of event_config. */
+/** Blank/whitespace overrides fall back to the default — same "clear the field to reset" convention as the rest of the event settings. */
 export function resolvePassFieldLabels(
   overrides: PassFieldLabels | null | undefined,
 ): Record<PassFieldLabelKey, string> {

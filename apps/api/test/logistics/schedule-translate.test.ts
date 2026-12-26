@@ -172,6 +172,7 @@ describe("PUT /api/schedule/:id/translations (manual save)", () => {
       headers: asUser(adminId),
       payload: {
         title: "Manual item",
+        titleLanguage: "es",
         startsAt: new Date(Date.now() + 3_600_000).toISOString(),
         endsAt: new Date(Date.now() + 7_200_000).toISOString(),
         visibility: "hidden",

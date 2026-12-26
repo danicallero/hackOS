@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFormat } from "@hackos/shared/intl";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import type { Dispatch, SetStateAction } from "react";
@@ -21,7 +22,7 @@ export function PersonStatus({ confirmed }: { confirmed: boolean }) {
 
 export function usePersonColumns(): Column<SamplePerson>[] {
   const { t, language } = useLocale();
-  const joined = new Intl.DateTimeFormat(language, { day: "numeric", month: "short" });
+  const joined = dateFormat(language, { day: "numeric", month: "short" });
   return [
     {
       id: "name",

@@ -161,6 +161,8 @@ export interface ApplicationForm {
   grants_role_ids: number[];
   /** H8: editing grants_role_ids is not retroactive for confirmed responses. */
   has_confirmed_responses: boolean;
+  /** H8: only on `GET /api/applications/:id`. */
+  roles_kept_on_delete?: { id: number; name: string; people: number }[];
   created_at: string;
 }
 

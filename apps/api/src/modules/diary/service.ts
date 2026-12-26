@@ -83,7 +83,7 @@ async function assertAttendee(db: Queryable, userId: number): Promise<void> {
  */
 async function lockOwner(db: pg.PoolClient, userId: number): Promise<void> {
   const { rows } = await db.query<{ account_state: string }>(
-    `SELECT account_state FROM users WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
+    `SELECT account_state FROM users WHERE id = $1 FOR NO KEY UPDATE`,
     [userId],
   );
   if (rows[0]?.account_state === "removal_pending") {
@@ -219,7 +219,7 @@ async function lockPair(db: pg.PoolClient, owner: number, target: number): Promi
       continue;
     }
     const { rows } = await db.query<{ account_state: string }>(
-      `SELECT account_state FROM users WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
+      `SELECT account_state FROM users WHERE id = $1 FOR NO KEY UPDATE`,
       [id],
     );
     targetUsable = rows[0]?.account_state === "active" && (await hasEventAccess(db, id));
@@ -236,7 +236,7 @@ async function personForCode(db: Queryable, code: string): Promise<number> {
   const { rows } = await db.query(
     `SELECT t.user_id FROM tickets t JOIN users u ON u.id = t.user_id
       WHERE t.token = $1 AND t.event_key = current_edition()
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+        AND u.account_state = 'active'`,
     [code],
   );
   if (rows[0]) return Number(rows[0].user_id);

@@ -10,9 +10,9 @@ import {
   createUser,
   createUserWithCapabilities,
   grantAttendeeRole,
+  makeCurrentEdition,
   truncateAll,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 let app: App;
 const HOUR = 3_600_000;
@@ -23,7 +23,6 @@ async function db() {
 
 beforeEach(async () => {
   await truncateAll();
-  await seedEventConfig(await db());
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
   app ??= await buildTestApp();
@@ -80,7 +79,7 @@ async function activity(
     await pool.query(
       `INSERT INTO activity_rsvp_settings
          (activity_id, event_key, enabled, kinds, closes_at)
-       SELECT $1, event_key, $2, $3::text[], $4 FROM event_config WHERE id = 1`,
+       SELECT $1, event_key, $2, $3::text[], $4 FROM edition_settings WHERE is_current`,
       [
         rows[0].id,
         options.enabled ?? true,
@@ -570,7 +569,7 @@ describe("event editions", () => {
       `INSERT INTO editions (event_key, name, status) VALUES ('next-edition', 'Next', 'active')
        ON CONFLICT DO NOTHING`,
     );
-    await pool.query(`UPDATE event_config SET event_key = 'next-edition' WHERE id = 1`);
+    await makeCurrentEdition("next-edition");
     // H59: multi-edition: the new edition offers nothing and the old answer stays as history.
     expect(await getItems(sponsor)).toEqual([]);
     expect(await stored(sponsor)).toEqual([
@@ -695,7 +694,7 @@ describe("organizer settings", () => {
        SELECT user_id, role_id, 'next-edition' FROM user_roles WHERE user_id = $1`,
       [organizer],
     );
-    await pool.query(`UPDATE event_config SET event_key = 'next-edition' WHERE id = 1`);
+    await makeCurrentEdition("next-edition");
     const res = await app.inject({
       method: "GET",
       url: `/api/schedule/${rows[0].schedule_id}/rsvp`,
@@ -817,6 +816,37 @@ describe("RSVPs asked of roles (H59)", () => {
     expect(refused.json().error.details.code).toBe("rsvp_role_invalid");
   });
 
+  it("keeps the asked roles when an update leaves them out (#2037)", async () => {
+    const role = await createRole([], { name: "Speakers" });
+    const pool = await db();
+    await pool.query(`UPDATE roles SET is_visible = true WHERE id = $1`, [role]);
+    const organizer = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const { rows } = await pool.query(`SELECT schedule_id FROM activities WHERE id = $1`, [
+      await activity({ category: "workshop" }),
+    ]);
+    const url = `/api/schedule/${rows[0].schedule_id}/rsvp`;
+    const put = (extra: object) =>
+      app.inject({
+        method: "PUT",
+        url,
+        headers: asUser(organizer),
+        payload: {
+          enabled: true,
+          kinds: [],
+          nameI18n: null,
+          descriptionI18n: null,
+          rsvpDate: null,
+          closesAt: null,
+          ...extra,
+        },
+      });
+    expect((await put({ roleIds: [role] })).statusCode).toBe(200);
+    const kept = await put({});
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(kept.json().roleIds).toEqual([role]);
+    expect((await put({ kinds: ["mentor"], roleIds: [] })).json().roleIds).toEqual([]);
+  });
+
   it("still never offers meals to participants, even through a role they hold", async () => {
     const participantRole = await createRole([], { name: "Attendees", eventAccess: true });
     const participant = await person("participant");
@@ -825,7 +855,7 @@ describe("RSVPs asked of roles (H59)", () => {
     const id = await activity({ category: "meal" });
     await pool.query(
       `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
-       SELECT $1, event_key, true, '{}', $2::int[] FROM event_config WHERE id = 1`,
+       SELECT $1, event_key, true, '{}', $2::int[] FROM edition_settings WHERE is_current`,
       [id, [participantRole]],
     );
     expect(await getItems(participant)).toEqual([]);

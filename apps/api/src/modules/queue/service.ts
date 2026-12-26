@@ -1,4 +1,10 @@
-export { clearQueueGroup, enqueueChallenge, enqueueQueueGroup } from "./generation.js";
+export {
+  clearQueueGroup,
+  enqueueChallenge,
+  enqueueQueueGroup,
+  generateAllQueues,
+  redrawAllQueues,
+} from "./generation.js";
 export {
   cancelEntry,
   disqualify,
@@ -9,7 +15,7 @@ export {
   reEnter,
   skipToEnd,
 } from "./operations.js";
-export { pauseRoom, resumeRoom } from "./rooms.js";
+export { pauseRoom, resumeRoom, switchAllRooms } from "./rooms.js";
 export {
   bringIn,
   callNextForRoom,

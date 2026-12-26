@@ -54,8 +54,9 @@ export function IdentityButtons({
   trailing?: ReactNode;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   if (links.length === 0 && !cv && !trailing) return null;
-  const tint = bare ? colors.washSecondaryLabel : colors.label;
+  const tint = bare ? colors.washSecondaryLabel : ink.label;
   const Item = bare ? BareAction : RoundAction;
   const items = (
     <>
@@ -184,13 +185,13 @@ export function Chips({
   // every tag: they are its point, and a sheet of plain rows lost their shape (#935).
   const shown = prominent || items.length <= CHIP_LIMIT + 1 ? items : items.slice(0, CHIP_LIMIT);
   const tagStyle = prominent
-    ? { ...prominentChip, backgroundColor: colors.glassCard }
-    : { ...chip, backgroundColor: colors.surface };
+    ? { ...prominentChip, backgroundColor: ink.glass }
+    : { ...chip, backgroundColor: ink.card };
   const hidden = items.length - shown.length;
   const tag = (item: (typeof items)[number]) => {
     const { onPress } = item;
     const label = (
-      <Text style={{ ...type.subhead, color: colors.label, fontWeight: prominent ? "500" : "400" }}>
+      <Text style={{ ...type.subhead, color: ink.label, fontWeight: prominent ? "500" : "400" }}>
         {item.label}
       </Text>
     );
@@ -252,7 +253,7 @@ export function Chips({
                   <Text
                     style={{
                       ...type.body,
-                      color: colors.label,
+                      color: ink.label,
                       paddingHorizontal: space.lg,
                       paddingVertical: space.md,
                     }}
@@ -286,7 +287,7 @@ export function EntryRow({ label, onPress }: { label: string; onPress: () => voi
         paddingVertical: space.sm,
       }}
     >
-      <Text style={{ ...type.body, color: colors.label, flex: 1 }}>{label}</Text>
+      <Text style={{ ...type.body, color: ink.label, flex: 1 }}>{label}</Text>
       <SymbolView accessible={false} name="chevron.right" size={13} tintColor={ink.tertiaryLabel} />
     </PressableFeedback>
   );
@@ -358,6 +359,7 @@ export function QuietAction({
 
 /** H44, H45: a company's site, beside its logo. */
 export function WebsiteAction({ site }: { site: string }) {
+  const ink = useInk();
   return (
     <RoundAction
       role="link"
@@ -365,7 +367,7 @@ export function WebsiteAction({ site }: { site: string }) {
       busy={false}
       onPress={() => void Linking.openURL(site)}
     >
-      <SymbolView accessible={false} name="globe" size={20} tintColor={colors.label} />
+      <SymbolView accessible={false} name="globe" size={20} tintColor={ink.label} />
     </RoundAction>
   );
 }

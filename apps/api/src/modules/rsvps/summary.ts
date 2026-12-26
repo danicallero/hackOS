@@ -44,7 +44,7 @@ async function peopleSql(actorId: number, eventKeyParam: string): Promise<string
                   WHERE ur.user_id = u.id) AS role_ids
       FROM users u
       JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = ${eventKeyParam}
-     WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+     WHERE u.account_state = 'active'${fixtureFilter}
   )`;
 }
 

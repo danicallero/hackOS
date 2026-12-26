@@ -2,8 +2,6 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
-import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
@@ -14,13 +12,10 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { PageTitle } from "@/components/common/page-title";
-import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonIdentity, SkeletonRegion } from "@/components/common/skeletons";
-import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
-import { CvViewer } from "@/components/profile/cv-viewer";
-import { SocialLinks } from "@/components/profile/social-links";
+import { PersonCard } from "@/components/profile/person-card";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
@@ -199,7 +194,6 @@ function PersonProfileHeader({
   role?: string | null;
   actions?: React.ReactNode;
 }) {
-  const { t } = useLocale();
   return (
     <header className="space-y-(--space-within-section)">
       <PageTitle title={entry.displayName} />
@@ -207,54 +201,7 @@ function PersonProfileHeader({
         {context}
         {actions}
       </BackRow>
-      <div className="flex flex-col items-center gap-3 text-center">
-        <UserAvatar
-          userId={entry.userId}
-          name={entry.displayName}
-          image={entry.photoUrl}
-          className="size-24 sm:size-28"
-          decorative
-        />
-        <div className="flex max-w-full flex-col items-center gap-1">
-          <h1 className="type-page-title max-w-full wrap-anywhere">{entry.displayName}</h1>
-          {present && <StatusBadge tone="success">{t("helpDeskPresent")}</StatusBadge>}
-          {entry.headline && (
-            <p className="max-w-prose text-pretty wrap-anywhere">{entry.headline}</p>
-          )}
-          {(role || entry.locationNote) && (
-            <KeyFacts className="justify-center">
-              {role && <span key="role">{role}</span>}
-              {entry.locationNote && (
-                <span key="location" className="inline-flex items-center gap-1">
-                  <MapPinIcon aria-hidden="true" />
-                  {entry.locationNote}
-                </span>
-              )}
-            </KeyFacts>
-          )}
-        </div>
-        {entry.bio && (
-          <p className="max-w-prose whitespace-pre-line text-muted-foreground text-sm wrap-anywhere text-pretty">
-            {entry.bio}
-          </p>
-        )}
-        <SocialLinks
-          links={entry.socials}
-          className="flex max-w-full flex-wrap justify-center gap-x-4 space-y-0"
-        />
-        {entry.cvUrl && (
-          <CvViewer
-            path={entry.cvUrl}
-            name={entry.displayName}
-            trigger={
-              <Button type="button" variant="outline">
-                <FilePdfIcon aria-hidden="true" />
-                {t("viewCv")}
-              </Button>
-            }
-          />
-        )}
-      </div>
+      <PersonCard entry={entry} role={role} present={present} as="h1" />
     </header>
   );
 }

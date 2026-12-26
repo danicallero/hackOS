@@ -50,8 +50,7 @@ export async function setHackingWindow(open: boolean): Promise<void> {
     ? [new Date(Date.now() - 60 * 60 * 1000), new Date(Date.now() + 60 * 60 * 1000)]
     : [null, null];
   await pool.query(
-    `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at) VALUES (1, $1, $2)
-     ON CONFLICT (id) DO UPDATE SET hacking_starts_at = $1, hacking_ends_at = $2`,
+    `UPDATE editions SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE is_current`,
     [startsAt, endsAt],
   );
 }

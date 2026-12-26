@@ -1,3 +1,4 @@
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { z } from "zod";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -19,11 +20,16 @@ export async function saveQueueSettings(
   if (windowStart && windowEnd && windowEnd <= windowStart) {
     throw new BadRequestError("The judging window must end after it starts");
   }
+  const wishOpensAt = patch.wishOpensAt === undefined ? existing.wish_opens_at : patch.wishOpensAt;
+  if (wishOpensAt && windowStart && wishOpensAt >= windowStart)
+    throw new BadRequestError("Teams must be able to choose before the judging starts", {
+      code: ERROR_REASONS.JUDGING_WISH_OPENS_TOO_LATE,
+    });
   const { rows } = await client.query(
     `UPDATE queue_settings
         SET handoff_buffer_minutes = $1, schedule_start_at = $2, schedule_end_at = $3,
-            pre_call_notification_eta_minutes = $4, requeue_prompt_default = $5,
-            called_too_long_threshold_minutes = $6
+            pre_call_notification_eta_minutes = $4, called_too_long_threshold_minutes = $5,
+            wish_opens_at = $6
       WHERE id = 1
       RETURNING *`,
     [
@@ -31,8 +37,8 @@ export async function saveQueueSettings(
       windowStart,
       windowEnd,
       patch.preCallNotificationEtaMinutes ?? existing.pre_call_notification_eta_minutes,
-      patch.requeuePromptDefault ?? existing.requeue_prompt_default,
       patch.calledTooLongThresholdMinutes ?? existing.called_too_long_threshold_minutes,
+      wishOpensAt,
     ],
   );
   await audit(client, {

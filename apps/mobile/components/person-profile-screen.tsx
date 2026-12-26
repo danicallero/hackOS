@@ -1,8 +1,12 @@
 import { useLocalSearchParams, usePreventZoomTransitionDismissal, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, useImageHeroForeground } from "@/components/ambient-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -104,11 +108,24 @@ type State =
   | { status: "error"; error: Error };
 
 /**
+ * `ProfilePage` hides Android's status bar and the top inset drops to 0 with it. The page keeps
+ * the bar's room, so its controls never touch the edge.
+ */
+export function PersonProfileScreen(props: ComponentProps<typeof PersonProfile>) {
+  const insets = useSafeAreaInsets();
+  const barRoom = process.env.EXPO_OS === "android" ? (initialWindowMetrics?.insets.top ?? 0) : 0;
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, top: Math.max(insets.top, barRoom) }}>
+      <PersonProfile {...props} />
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
+/**
  * #934, #935: no Save here, people enter the diary only by a badge scan. The API answers 404 for
  * both a hidden and a forbidden profile.
  */
-
-export function PersonProfileScreen({
+function PersonProfile({
   source = "diary",
   preview,
 }: {
@@ -339,7 +356,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: space.lg, ...readable.content }}>
+    <View style={{ gap: space.xl, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
@@ -528,7 +545,14 @@ export function PersonProfileScreen({
 
           {person ? (
             <RevealView>
-              <View>
+              <View
+                style={{
+                  columnGap: space.xxl,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 {entry ? (
                   <QuietAction
                     label={t("diaryRemoveFromDiary")}

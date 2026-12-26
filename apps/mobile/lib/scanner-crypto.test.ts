@@ -131,6 +131,40 @@ describe("getQueueKey", () => {
   });
 });
 
+describe("keys across launches (H25)", () => {
+  /** The module as a new process loads it: nothing in memory, the Keychain as it was. */
+  async function reopened(run: (crypto: typeof import("./scanner-crypto")) => Promise<void>) {
+    await jest.isolateModulesAsync(() =>
+      run(jest.requireActual<typeof import("./scanner-crypto")>("./scanner-crypto")),
+    );
+  }
+
+  it("still reads the scans queued before the app was closed", async () => {
+    let sealed = "";
+    await reopened(async (crypto) => {
+      sealed = await crypto.encryptJson({ badgeId: "B-1" }, await crypto.getQueueKey(7));
+    });
+    await reopened(async (crypto) => {
+      expect(await crypto.decryptJson(sealed, await crypto.getQueueKey(7))).toEqual({
+        badgeId: "B-1",
+      });
+    });
+  });
+
+  it("asks the Keychain again after it could not be read", async () => {
+    await reopened(async (crypto) => {
+      const store = jest.requireMock<typeof import("expo-secure-store")>("expo-secure-store");
+      const locked = new Error("the device is locked");
+      jest.mocked(store.getItemAsync).mockRejectedValueOnce(locked).mockRejectedValueOnce(locked);
+      await expect(crypto.getQueueKey(7)).rejects.toThrow(locked);
+      await expect(crypto.getRosterKey()).rejects.toThrow(locked);
+
+      await expect(crypto.getQueueKey(7)).resolves.toBeDefined();
+      await expect(crypto.getRosterKey()).resolves.toBeDefined();
+    });
+  });
+});
+
 describe("encryptJson / decryptJson", () => {
   it("round-trips arbitrary JSON through a given key", async () => {
     const key = await getRosterKey();

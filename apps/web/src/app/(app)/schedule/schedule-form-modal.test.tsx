@@ -6,7 +6,7 @@ import { logisticsApi, type PublicScheduleItem, type ScheduleInput } from "@/lib
 import type { RsvpKind } from "@/lib/rsvp";
 import {
   cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
+  emptyScheduleForm,
   mergeScheduleTranslationsRefresh,
   ScheduleFormModal,
   scheduleDuplicateForm,
@@ -76,7 +76,7 @@ class StubResizeObserver {
   StubResizeObserver as unknown as typeof ResizeObserver;
 
 const base: ScheduleInput = {
-  ...EMPTY_SCHEDULE_FORM,
+  ...emptyScheduleForm("en"),
   title: "Workshop",
   startsAt: "2026-10-11T10:00",
   endsAt: "2026-10-11T11:00",
@@ -363,7 +363,27 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     slotMocks.assignAsStaff.mockReset().mockResolvedValue({ id: 3 });
     slotMocks.assignmentOptions.mockReset().mockResolvedValue({
       companies: [
-        { id: 7, name: "Acme", activities: [{ id: 21, title: "Acme talk", scheduleId: 3 }] },
+        {
+          id: 7,
+          name: "Acme",
+          activities: [
+            {
+              id: 21,
+              title: "Acme talk",
+              scheduleId: 3,
+              content: {
+                title: "Acme talk",
+                description: null,
+                type: "talk",
+                primaryLanguage: "en",
+                titleI18n: {},
+                descriptionI18n: {},
+                guestSpeakers: [],
+                speakers: [],
+              },
+            },
+          ],
+        },
         {
           id: 8,
           name: "Globex",

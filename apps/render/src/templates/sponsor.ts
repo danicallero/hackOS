@@ -1,8 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
-  ADDRESS_CSS,
-  addressCard,
   at,
   type Box,
   BUBBLE_CSS,
@@ -20,9 +18,7 @@ import {
   need,
   POSTER,
   px,
-  qrCard,
 } from "../blocks/poster.js";
-import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 import type { BrandAsset } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
@@ -37,7 +33,7 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 /**
  * #1420: the welcome of one sponsor. It keeps what made the 2026 posts recognizable (a
  * folder holding the logo, the package as a code tag, a big welcome) in the look of the
- * 2027 registration poster: its sky, frame, lockup, speech bubble and red streetlight.
+ * 2027 registration poster: its sky, frame, lockup and speech bubble.
  *
  * The folder starts closed, opens, and the sheet with the logo comes out of it; at the end
  * it goes back in and the folder closes, so the last frame is the first and screens can
@@ -53,8 +49,6 @@ export const sponsorTemplate: CampaignTemplate = {
     package: "admin",
     lead: "Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte.",
     edition: "5ª edición",
-    infoLabel: "Más info en:",
-    cta: "www.hackudc.com",
   },
   compose: composeSponsor,
 };
@@ -87,8 +81,7 @@ const TAB_LEFT = 14;
 const CLEAR = 36;
 const NAME_LINE = 1.1;
 const LEAD_LINE = 1.36;
-const PILL_HEIGHT = 107;
-const INFO_LABEL = 28;
+const LEAD_SIZE = 46;
 /** How far the open cover leans out of the folder on each side. */
 const LEAN = 22;
 const CRAB_RATIO = 730 / 901;
@@ -96,7 +89,6 @@ const OCTOPUS_RATIO = 946 / 996;
 /** How much of the octopus shows over the sheet. */
 const PEEK = 0.54;
 const SCALLOP_RATIO = 531 / 486;
-const STREETLIGHT_RATIO = 762.57524 / 801.76925;
 
 export interface Folder {
   /** From the top of the sheet to the bottom of the cover. */
@@ -121,28 +113,29 @@ export interface SponsorLayout {
   tag: Box & { size: number };
   bubble: Box;
   headline: { size: number; lines: number };
-  tailInset: number;
+  /** Null when there is no room for the octopus under the bubble, so nobody says it. */
+  tailInset: number | null;
   folder: Folder;
   lead: Box & { size: number };
-  pill: Box;
-  qr: Box;
   octopus: Box;
   crab: Box;
   scallop: Box;
-  streetlight: Box | null;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-/** The largest size, up to `max`, at which a paragraph fits its box without cutting a word. */
-function paragraphSize(text: string, max: number, box: { width: number; height: number }) {
+const leadHeight = (text: string, size: number, room: number) =>
+  text ? wrappedLines("interRegular", text, { size, room }) * size * LEAD_LINE : 0;
+
+/** The largest size at which the paragraph fits its box without cutting a word. */
+function leadSize(text: string, box: { width: number; height: number }) {
   let size = Math.min(
-    max,
-    ...text.split(/\s+/).map((word) => fitSize("interRegular", word, { max, room: box.width })),
+    LEAD_SIZE,
+    ...text
+      .split(/\s+/)
+      .map((word) => fitSize("interRegular", word, { max: LEAD_SIZE, room: box.width })),
   );
-  const height = (at: number) =>
-    wrappedLines("interRegular", text, { size: at, room: box.width }) * at * LEAD_LINE;
-  while (size > 1 && height(size) > box.height) size -= 1;
+  while (size > 1 && leadHeight(text, size, box.width) > box.height) size -= 1;
   return size;
 }
 
@@ -239,9 +232,7 @@ function headlineBubble(fields: Record<string, string>, at: Omit<Box, "height">)
   };
 }
 
-const NOWHERE: Box = { left: 0, top: 0, width: 0, height: 0 };
-
-/** Text on the left, the folder as tall as the frame on the right, the crab on the streetlight. */
+/** The welcome and the crab on the left; the folder, as tall as the frame, on the right. */
 function wideBlocks(fields: Record<string, string>, safe: Box) {
   const right = safe.left + safe.width;
   const bottom = safe.top + safe.height;
@@ -259,56 +250,32 @@ function wideBlocks(fields: Record<string, string>, safe: Box) {
     width: box.left - safe.left - 40,
   });
   const left = safe.left + 58;
-  const qrSide = qrTarget(fields) ? 280 : 0;
-  const qr = { left, top: bottom - 36 - qrSide, width: qrSide, height: qrSide };
-  const pillLeft = left + (qrSide > 0 ? qrSide + 24 : 0);
-  const pill = {
-    left: pillLeft,
-    top: bottom - 36 - PILL_HEIGHT,
-    width: Math.min(440, box.left - 24 - pillLeft),
-    height: PILL_HEIGHT,
-  };
-  const lightHeight = 680;
-  const lightWidth = lightHeight * STREETLIGHT_RATIO;
-  const crabCenter = box.left - 112;
-  const light = {
-    left: crabCenter - lightWidth * 0.35,
-    top: pill.top - 116,
-    width: lightWidth,
-    height: lightHeight,
-  };
-  const crab = standing(crabCenter, light.top + 38, 290, CRAB_RATIO);
-  const leadTop = b.top + b.height + 48;
-  const leadBox = {
+  const words = fields.lead ?? "";
+  const lead = {
     left,
-    top: leadTop,
-    width: crab.left - 24 - left,
-    height: (qrSide > 0 ? qr.top : light.top) - 28 - leadTop,
+    top: b.top + b.height + 56,
+    width: box.left - 40 - left,
+    height: words ? 190 : 0,
   };
-  const scallop = standing(box.left + box.width - 84, bottom - 20, 170, SCALLOP_RATIO);
+  const size = leadSize(words, lead);
+  const crabTop = lead.top + leadHeight(words, size, lead.width) + 22;
   return {
     frame: { left: safe.left, top: safe.top + 68, width: safe.width, height: safe.height - 68 },
     lockup,
     tag: editionTag(fields.edition, lockup, right - 420),
     bubble: b,
     headline,
-    tailInset: 180,
+    tailInset: null,
     folder: folderIn(box, fields, 160),
-    lead: { ...leadBox, size: paragraphSize(fields.lead ?? "", 38, leadBox) },
-    pill,
-    qr,
+    lead: { ...lead, size, height: leadHeight(words, size, lead.width) },
     octopus: peeking(box, box.left + box.width * 0.72, 236),
-    crab,
-    scallop,
-    streetlight: light,
+    crab: standing(left + lead.width * 0.6, bottom, Math.min(400, bottom - crabTop), CRAB_RATIO),
+    scallop: standing(box.left + box.width - 84, bottom - 20, 170, SCALLOP_RATIO),
   };
 }
 
-/**
- * Lockup, bubble and folder one under the other. The words and the QR code go in a row under
- * the folder; in a square, too short for that row, they go in a column beside it.
- */
-function stackBlocks(fields: Record<string, string>, safe: Box, beside: boolean) {
+/** Lockup, bubble, folder and words one under the other. */
+function stackBlocks(fields: Record<string, string>, safe: Box, isSquare: boolean) {
   const right = safe.left + safe.width;
   const bottom = safe.top + safe.height;
   const lockup = { left: safe.left + 58, top: safe.top, ...LOCKUP };
@@ -317,103 +284,32 @@ function stackBlocks(fields: Record<string, string>, safe: Box, beside: boolean)
     top: safe.top + 156,
     width: safe.width - 56,
   });
-  const hasQr = qrTarget(fields) !== null;
-  const hasPill = Boolean(fields.cta ?? fields.infoLabel);
+  const room = isSquare ? 76 : 130;
+  const height = fields.lead ? room : 0;
+  const lead = { left: safe.left + 48, top: bottom - 36 - height, width: safe.width - 96, height };
   const octopusWidth = 216;
   const folderTop = b.top + b.height + 10 + (PEEK * octopusWidth) / OCTOPUS_RATIO;
-  const words = beside
-    ? besideFolder(fields, safe, { hasQr, hasPill, top: b.top + b.height + 60 })
-    : underFolder(fields, safe, { hasQr, hasPill });
   const box = {
     left: safe.left + 36,
     top: folderTop,
-    width: words.folderRight - safe.left - 36,
-    height: words.folderBottom - folderTop,
+    width: safe.width - 72,
+    height: lead.top - 40 - folderTop,
   };
-  const crabHeight = beside ? 200 : clamp(box.height * 0.42, 220, 330);
-  const crab = standing(
-    box.left + box.width - crabHeight * (beside ? 0.3 : 0.36),
-    box.top + box.height + 18,
-    crabHeight,
-    CRAB_RATIO,
-  );
-  const octopusCenter = box.left + box.width * 0.7;
-  const scallop = standing(box.left + 62, box.top + box.height + 18, 150, SCALLOP_RATIO);
+  const feet = box.top + box.height + 18;
+  const crabHeight = clamp(box.height * 0.42, 210, 330);
+  const octopusCenter = box.left + box.width * (isSquare ? 0.6 : 0.7);
   return {
-    frame: {
-      left: safe.left,
-      top: safe.top + 68,
-      width: safe.width,
-      height: bottom - safe.top - 68,
-    },
+    frame: { left: safe.left, top: safe.top + 68, width: safe.width, height: safe.height - 68 },
     lockup,
     tag: editionTag(fields.edition, lockup, right),
     bubble: b,
     headline,
     tailInset: b.left + b.width - octopusCenter + octopusWidth * 0.4 + 105,
-    folder: folderIn(box, fields, beside ? 108 : 160),
-    lead: words.lead,
-    pill: words.pill,
-    qr: words.qr,
+    folder: folderIn(box, fields, 160),
+    lead: { ...lead, size: leadSize(fields.lead ?? "", lead) },
     octopus: peeking(box, octopusCenter, octopusWidth),
-    crab,
-    scallop,
-    streetlight: null,
-  };
-}
-
-interface Given {
-  hasQr: boolean;
-  hasPill: boolean;
-}
-
-function underFolder(fields: Record<string, string>, safe: Box, { hasQr, hasPill }: Given) {
-  const right = safe.left + safe.width - 36;
-  const bottom = safe.top + safe.height - 36;
-  const left = safe.left + 48;
-  const height = hasQr || fields.lead ? clamp(safe.height * 0.2, 250, 350) : PILL_HEIGHT;
-  const rowTop = bottom - (hasPill || hasQr || fields.lead ? height : -36);
-  const qr = hasQr
-    ? { left: right - height, top: rowTop, width: height, height }
-    : { ...NOWHERE, left: right, top: rowTop };
-  const width = qr.left - left - (hasQr ? 36 : 12);
-  const pill = {
-    left,
-    top: bottom - PILL_HEIGHT,
-    width: Math.min(width, 520),
-    height: PILL_HEIGHT,
-  };
-  const lead = { left, top: rowTop, width, height: (hasPill ? pill.top - 20 : bottom) - rowTop };
-  return {
-    lead: { ...lead, size: paragraphSize(fields.lead ?? "", 44, lead) },
-    pill,
-    qr,
-    folderRight: right,
-    folderBottom: rowTop - 48,
-  };
-}
-
-/** The column beside the folder: the words, the QR code and the web address under it. */
-function besideFolder(
-  fields: Record<string, string>,
-  safe: Box,
-  { hasQr, hasPill, top }: Given & { top: number },
-) {
-  const right = safe.left + safe.width - 36;
-  const bottom = safe.top + safe.height - 36;
-  const width = hasQr || hasPill || fields.lead ? 400 : 0;
-  const left = right - width;
-  const pill = { left, top: bottom - PILL_HEIGHT, width, height: PILL_HEIGHT };
-  const qrBottom = hasPill ? pill.top - 20 : bottom;
-  const side = hasQr ? 300 : 0;
-  const qr = { left: left + (width - side) / 2, top: qrBottom - side, width: side, height: side };
-  const lead = { left, top, width, height: qr.top - (hasQr ? 28 : 0) - top };
-  return {
-    lead: { ...lead, size: paragraphSize(fields.lead ?? "", 38, lead) },
-    pill,
-    qr,
-    folderRight: left - (width > 0 ? 40 : 0),
-    folderBottom: bottom,
+    crab: standing(box.left + box.width - crabHeight * 0.36, feet, crabHeight, CRAB_RATIO),
+    scallop: standing(box.left + 62, feet, 150, SCALLOP_RATIO),
   };
 }
 
@@ -542,22 +438,6 @@ function character(input: TemplateInput, name: string, box: Box): string {
   return `<div id="${name}" class="character" style="${at(box)}">${img(brand, asset, { left: 0, top: 0, width: box.width, height: box.height }, `${name}-art`)}</div>`;
 }
 
-/** The streetlight behind the folder, its post carried on to the bottom edge. */
-function streetlight(input: TemplateInput, layout: SponsorLayout): string {
-  const light = layout.streetlight;
-  if (!light) return "";
-  const { brand } = input;
-  const post = {
-    left: light.left + light.width * (1042 / 1525),
-    top: light.top + light.height - 2,
-    width: light.width * (38 / 1525),
-    height: Math.max(0, layout.canvas.height - (light.top + light.height) + 2),
-  };
-  const asset = need(brand.library.illustrations, "streetlight", brand.library);
-  return `${img(brand, asset, light, "streetlight")}
-      <div id="post" style="${at(post)}"></div>`;
-}
-
 /** A Coruña's galleries in white along the bottom edge, as on the waitlist pieces. */
 function galleries(input: TemplateInput, { canvas }: SponsorLayout): string {
   const { brand } = input;
@@ -598,13 +478,9 @@ function styles(input: TemplateInput, layout: SponsorLayout): string {
       .art { display: block; position: absolute; }
       [id^="gallery-"] { opacity: 0.32; }
       #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
-      .card { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 40px; }
       #lockup { background: ${c.ink}; border-radius: 26px; }
-      #qr-code svg { display: block; width: 100%; height: 100%; }
       ${EDITION_CSS}
       ${BUBBLE_CSS}
-      ${ADDRESS_CSS}
-      #post { background: #b51f24; }
       .folder { left: 0; top: 0; width: 100%; height: 100%; stroke: ${c.ink}; stroke-width: 4; stroke-linejoin: round; }
       #folder-back { fill: ${FOLDER.back}; }
       #cover, #tab.plain { fill: ${FOLDER.front}; }
@@ -628,8 +504,6 @@ function styles(input: TemplateInput, layout: SponsorLayout): string {
       .pop { animation: pop 600ms ${POP} 300ms both, leave 400ms linear 6.9s forwards; transform-origin: 80% 100%; }
       #tail { animation: fade 300ms linear 700ms both, leave 400ms linear 6.9s forwards; }
       .in { animation: rise 700ms ${EASE_OUT} 700ms both, leave 400ms linear 6.9s forwards; }
-      .rise { animation: rise 700ms ${EASE_OUT} 900ms both, leave 400ms linear 6.9s forwards; }
-      .slide { animation: slide 700ms ${EASE_OUT} 1s both, leave 400ms linear 6.9s forwards; }
       #octopus { animation: peek 700ms ${POP} 1.5s both, hide 400ms ${EASE_IN} 6.8s forwards; }
       #crabLaptop, #scallop { animation: hop 700ms ${POP} 1.2s both, leave 400ms linear 6.9s forwards; }
       #scallop { animation-delay: 1.4s, 6.9s; }
@@ -642,7 +516,6 @@ function styles(input: TemplateInput, layout: SponsorLayout): string {
       @keyframes slide-out { from { transform: translateY(${px(hiddenBy)}); } to { transform: none; } }
       @keyframes slide-in { to { transform: translateY(${px(hiddenBy)}); } }
       @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
-      @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
       @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
       @keyframes hop { from { opacity: 0; transform: translateY(30%) scale(0.8); } to { opacity: 1; transform: none; } }
       @keyframes peek { from { opacity: 0; transform: translateY(70%); } 20% { opacity: 1; } to { opacity: 1; transform: none; } }
@@ -659,11 +532,9 @@ function composeSponsor(input: TemplateInput): string {
   if (!logo) throw new Error("The sponsor template needs the logo image");
   const layout = sponsorLayout(format, fields);
   const { folder, canvas } = layout;
-  const target = qrTarget(fields);
   const stage = `<div id="stage">
       ${galleries(input, layout)}
       <div id="frame" style="${at(layout.frame)}"></div>
-      ${streetlight(input, layout)}
       ${character(input, "octopus", layout.octopus)}
       ${folderBack(folder, canvas)}
       ${sheet(folder, logo, input)}
@@ -671,8 +542,6 @@ function composeSponsor(input: TemplateInput): string {
       ${header(input.brand, fields.edition, layout)}
       ${bubble(fields.headline ?? "", layout.headline.size, layout.bubble, layout.tailInset)}
       ${lead(fields, layout)}
-      ${target ? qrCard(target, layout.qr) : ""}
-      ${addressCard(fields, layout.pill, { labelSize: INFO_LABEL })}
       ${character(input, "crabLaptop", layout.crab)}
       ${character(input, "scallop", layout.scallop)}
     </div>`;

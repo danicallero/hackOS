@@ -191,7 +191,11 @@ async function assertRolesExist(client: pg.PoolClient, roleIds: number[] | null,
 
 async function assertChallengeExists(client: pg.PoolClient, challengeId: number | null) {
   if (challengeId == null) return;
-  const { rowCount } = await client.query(`SELECT 1 FROM challenges WHERE id=$1`, [challengeId]);
+  // Locked against a concurrent delete. A review fixture is refused: its cleanup deletes it.
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM challenges WHERE id=$1 AND NOT is_test_account FOR KEY SHARE`,
+    [challengeId],
+  );
   if (!rowCount) throw new BadRequestError("The required challenge no longer exists");
 }
 
