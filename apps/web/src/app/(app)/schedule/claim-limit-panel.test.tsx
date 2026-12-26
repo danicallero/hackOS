@@ -57,7 +57,9 @@ async function type(selector: string, value: string) {
   });
 }
 const save = () =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "save");
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent === "saveWaitingRoomLimit",
+  );
 
 describe("ClaimLimitPanel", () => {
   it("opens as a side panel and saves only what changed", async () => {
@@ -97,6 +99,8 @@ describe("ClaimLimitPanel", () => {
 
   it("refuses a limit outside 1 to 50", async () => {
     await type("#company-limit-7", "51");
-    expect(save()?.disabled).toBe(true);
+    await act(async () => save()?.click());
+    expect(document.querySelector("#company-limit-7-error")).not.toBeNull();
+    expect(document.activeElement?.id).toBe("company-limit-7");
   });
 });

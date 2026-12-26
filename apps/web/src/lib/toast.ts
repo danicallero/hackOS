@@ -1,12 +1,22 @@
 "use client";
 
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
-import { createElement, type ReactNode } from "react";
+import { type ComponentType, createElement, type ReactNode } from "react";
 import { type SileoOptions, type SileoPosition, sileo } from "sileo";
 import { ApiError } from "./api";
-import { apiErrorCopy } from "./api-error-text";
+import { apiErrorCopy, canRetry } from "./api-error-text";
 import { isLanguage, translateMessage } from "./i18n";
 import type { Language } from "./types";
+
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+  /** The handler turns this toast into its own result, so a press does not close it. */
+  keepsToast?: boolean;
+}
+
+/** An error waits for the reader, so it takes no duration. */
+type ErrorToastOptions = Omit<ToastOptions, "duration" | "undo">;
 
 interface ToastOptions {
   /** Used when the message cannot fit. */
@@ -20,13 +30,18 @@ interface ToastOptions {
   roundness?: SileoOptions["roundness"];
   styles?: SileoOptions["styles"];
   title?: string;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
+  action?: ToastAction;
+  /**
+   * Offers Undo for `UNDO_MS`, on its button and on the undo shortcut. Every Undo goes through
+   * here, so none is missing the shortcut or has its own duration.
+   */
+  undo?: () => void;
+  /** Runs once when the toast leaves: ×, swipe, timeout, its action, or `toast.dismiss`. */
+  onClose?: () => void;
 }
 
-type ToastPromiseContent = ToastOptions & { title: string };
+type ToastPromiseContent = Omit<ToastOptions, "onClose" | "undo"> & { title: string };
+type ToastPromiseError = Omit<ToastPromiseContent, "duration">;
 type ToastIconOptions = ToastOptions & {
   icon: NonNullable<SileoOptions["icon"]>;
 };
@@ -35,7 +50,7 @@ interface ToastPromiseOptions<T> {
   compactTitle?: string;
   loading: ToastPromiseContent;
   success: ToastPromiseContent | ((value: T) => ToastPromiseContent);
-  error: ToastPromiseContent | ((error: unknown) => ToastPromiseContent);
+  error: ToastPromiseError | ((error: unknown) => ToastPromiseError);
   action?: ToastPromiseContent | ((value: T) => ToastPromiseContent);
   position?: SileoPosition;
 }
@@ -44,7 +59,7 @@ type ToastMessage = ReactNode;
 type ToastMethod = (message: ToastMessage, options?: ToastOptions) => string;
 type ToastErrorMethod = (
   message: ToastMessage,
-  compactTitleOrOptions?: string | ToastOptions,
+  compactTitleOrOptions?: string | ErrorToastOptions,
 ) => string;
 type ToastIconMethod = (message: ToastMessage, options: ToastIconOptions) => string;
 type SileoOptionsWithId = SileoOptions & { id: string };
@@ -65,9 +80,9 @@ const DEFAULT_DURATIONS: Record<ToastState, number | null> = {
   action: null,
 };
 
+const UNDO_MS = 6_000;
 const DEFAULT_POSITION: SileoPosition = "top-right";
 const MAX_VISIBLE_TOASTS = 3;
-const TOAST_EXIT_BUFFER_MS = 700;
 function titleFits(title: string) {
   if (title.includes("\n")) return false;
   if (typeof document === "undefined") return title.length <= 36;
@@ -87,35 +102,43 @@ type TrackedToast = {
   persistent: boolean;
   position: SileoPosition;
   priority: number;
-  cleanupTimer?: ReturnType<typeof setTimeout>;
+  onClose?: () => void;
+  undo?: () => void;
 };
 
 const trackedToasts = new Map<string, TrackedToast>();
 const dedupedToastIds = new Map<string, string>();
 
-function clearTrackedToast(id: string) {
+/** Safe to call twice: only the first call for a toast finds it. */
+export function toastClosed(id: string) {
   const tracked = trackedToasts.get(id);
   if (!tracked) return;
-  if (tracked.cleanupTimer) clearTimeout(tracked.cleanupTimer);
   trackedToasts.delete(id);
   if (tracked.dedupeKey && dedupedToastIds.get(tracked.dedupeKey) === id) {
     dedupedToastIds.delete(tracked.dedupeKey);
   }
+  tracked.onClose?.();
+}
+
+function dismissToast(id: string) {
+  toastClosed(id);
+  sileo.dismiss(id);
+}
+
+/** The most recent Undo still on screen; false when there is none. */
+export function runLatestUndo(): boolean {
+  const latest = [...trackedToasts].findLast(([, tracked]) => tracked.undo);
+  if (!latest) return false;
+  const [id, { undo }] = latest;
+  dismissToast(id);
+  undo?.();
+  return true;
 }
 
 function clearTrackedToasts(position?: SileoPosition) {
   for (const [id, tracked] of trackedToasts) {
-    if (position === undefined || tracked.position === position) clearTrackedToast(id);
+    if (position === undefined || tracked.position === position) toastClosed(id);
   }
-}
-
-function scheduleTrackedCleanup(id: string, duration: number | null) {
-  const tracked = trackedToasts.get(id);
-  if (!tracked || duration === null) return;
-  tracked.cleanupTimer = setTimeout(
-    () => clearTrackedToast(id),
-    Math.max(TOAST_EXIT_BUFFER_MS, duration + TOAST_EXIT_BUFFER_MS),
-  );
 }
 
 function dedupeKey(method: ToastState, options: SileoOptions): string | undefined {
@@ -160,8 +183,7 @@ function trimToastStack(position: SileoPosition) {
     if (!oldestDismissible) return;
 
     const [id] = oldestDismissible;
-    clearTrackedToast(id);
-    sileo.dismiss(id);
+    dismissToast(id);
   }
 }
 
@@ -170,17 +192,18 @@ function trackToast(
   options: Pick<SileoOptions, "duration" | "position">,
   state: ToastState | "loading",
   key?: string,
+  { onClose, undo }: Pick<ToastOptions, "onClose" | "undo"> = {},
 ) {
-  clearTrackedToast(id);
   trackedToasts.set(id, {
     createdAt: Date.now(),
     dedupeKey: key,
     persistent: options.duration === null,
     position: options.position ?? DEFAULT_POSITION,
     priority: priorityFor(state),
+    onClose,
+    undo,
   });
   if (key) dedupedToastIds.set(key, id);
-  scheduleTrackedCleanup(id, options.duration === undefined ? 6_000 : options.duration);
   trimToastStack(options.position ?? DEFAULT_POSITION);
 }
 
@@ -195,10 +218,8 @@ function findDedupedToast(key: string | undefined) {
 function settlePromiseToast(id: string, duration: number | null, state: ToastState) {
   const tracked = trackedToasts.get(id);
   if (!tracked) return;
-  if (tracked.cleanupTimer) clearTimeout(tracked.cleanupTimer);
   tracked.persistent = duration === null;
   tracked.priority = priorityFor(state);
-  scheduleTrackedCleanup(id, duration);
   trimToastStack(tracked.position);
 }
 
@@ -210,8 +231,31 @@ function nextToastId() {
   return `hackos-toast-${Date.now()}-${toastSequence}`;
 }
 
-function withButton(options: ToastOptions): Omit<SileoOptions, "type"> {
-  const { action, title, compactTitle: _compactTitle, ...rest } = options;
+let UndoLabel: ComponentType<{ label: string }> | null = null;
+
+/** `Providers` gives the drawing of the Undo button, so this module imports no component. */
+export function setUndoLabel(component: ComponentType<{ label: string }>) {
+  UndoLabel = component;
+}
+
+/** Sileo renders the title as children, but types it as text. */
+function undoLabel(label: string) {
+  return UndoLabel ? (createElement(UndoLabel, { label }) as unknown as string) : label;
+}
+
+function withButton(options: ToastOptions, id: string): Omit<SileoOptions, "type"> {
+  const {
+    action: givenAction,
+    undo,
+    title,
+    compactTitle: _compactTitle,
+    onClose: _onClose,
+    ...given
+  } = options;
+  const action: ToastAction | undefined = undo
+    ? { label: translateMessage(currentLanguage(), "undo"), onClick: undo }
+    : givenAction;
+  const rest = undo ? { ...given, duration: UNDO_MS } : given;
   return {
     ...(title ? { title } : {}),
     ...rest,
@@ -221,8 +265,12 @@ function withButton(options: ToastOptions): Omit<SileoOptions, "type"> {
           autopilot: rest.autopilot ?? { expand: 150, collapse: 60_000 },
           duration: rest.duration === undefined ? null : rest.duration,
           button: {
-            title: action.label,
-            onClick: action.onClick,
+            title: undo ? undoLabel(action.label) : action.label,
+            onClick: () => {
+              // Sileo leaves the toast open, so an Undo could run twice.
+              if (!action.keepsToast) dismissToast(id);
+              action.onClick();
+            },
           },
         }
       : {}),
@@ -243,7 +291,7 @@ function normalizeMessage(
 
   return {
     id,
-    ...withButton(rest),
+    ...withButton(rest, id),
     ...(resolvedTitle ? { title: resolvedTitle } : {}),
     ...(resolvedDescription !== undefined ? { description: resolvedDescription } : {}),
   };
@@ -255,9 +303,9 @@ function normalizePromiseContent(
   defaultDuration?: number | null,
   state: ToastState | "loading" = "loading",
 ): SileoOptionsWithId {
-  const options = { id, ...withButton(content) };
+  const options = { id, ...withButton(content, id) };
   const spilled = spillLongTitle(state, options, content.compactTitle);
-  if ((state === "error" || state === "action") && content.duration === undefined)
+  if (state === "error" || (state === "action" && content.duration === undefined))
     options.duration = null;
   const hasExpandableContent = Boolean(options.description) || Boolean(options.button);
   if (hasExpandableContent && options.autopilot === undefined && !spilled)
@@ -308,7 +356,7 @@ function show(
   const id = nextToastId();
   const sileoOptions = normalizeMessage(message, options, id);
   const spilled = spillLongTitle(method, sileoOptions, options?.compactTitle);
-  if (method === "error" && options?.duration === undefined) sileoOptions.duration = null;
+  if (method === "error") sileoOptions.duration = null;
   const key = dedupeKey(method, sileoOptions);
   const existingId = findDedupedToast(key);
   if (existingId) return existingId;
@@ -319,7 +367,7 @@ function show(
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS[method];
 
   const result = sileo[method](sileoOptions);
-  trackToast(result, sileoOptions, method, key);
+  trackToast(result, sileoOptions, method, key, options);
   return result;
 }
 
@@ -332,7 +380,7 @@ function showLoading(message: ToastMessage, options?: ToastOptions) {
   } satisfies SileoOptionsWithId;
   spillLongTitle("loading", sileoOptions, options?.compactTitle);
   const result = sileo.show(sileoOptions);
-  trackToast(result, sileoOptions, "loading");
+  trackToast(result, sileoOptions, "loading", undefined, options);
   return result;
 }
 
@@ -340,11 +388,11 @@ function showAction(message: ToastMessage, options?: ToastOptions) {
   const id = nextToastId();
   const sileoOptions = normalizeMessage(message, options, id);
   const spilled = spillLongTitle("action", sileoOptions, options?.compactTitle);
-  if (options?.duration === undefined) sileoOptions.duration = null;
+  if (options?.duration === undefined && !options?.undo) sileoOptions.duration = null;
   if (sileoOptions.autopilot === undefined && !spilled) sileoOptions.autopilot = false;
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS.action;
   const result = sileo.action(sileoOptions);
-  trackToast(result, sileoOptions, "action");
+  trackToast(result, sileoOptions, "action", undefined, options);
   return result;
 }
 
@@ -358,12 +406,22 @@ function showIcon(message: ToastMessage, options: ToastIconOptions) {
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS.success;
 
   const result = sileo.show({ ...sileoOptions, icon: options.icon });
-  trackToast(result, { ...sileoOptions, position: options.position }, "success");
+  trackToast(
+    result,
+    { ...sileoOptions, position: options.position },
+    "success",
+    undefined,
+    options,
+  );
   return result;
 }
 
-function showPromise<T>(promise: Promise<T> | (() => Promise<T>), options: ToastPromiseOptions<T>) {
-  const id = nextToastId();
+function showPromise<T>(
+  promise: Promise<T> | (() => Promise<T>),
+  options: ToastPromiseOptions<T>,
+  /** An open toast that becomes this one. */
+  id = nextToastId(),
+) {
   const resolve = <TValue>(
     content: ToastPromiseContent | ((value: TValue) => ToastPromiseContent),
     value: TValue,
@@ -443,7 +501,10 @@ interface ToastApi {
   loading: ToastMethod;
   action: ToastMethod;
   icon: ToastIconMethod;
-  promise: typeof showPromise;
+  promise: <T>(
+    promise: Promise<T> | (() => Promise<T>),
+    options: ToastPromiseOptions<T>,
+  ) => Promise<T>;
   dismiss: typeof sileo.dismiss;
   clear: typeof sileo.clear;
 }
@@ -452,7 +513,7 @@ export const toast: ToastApi = Object.assign(
   (message: ToastMessage, options?: ToastOptions) => show("info", message, options),
   {
     success: (message: ToastMessage, options?: ToastOptions) => show("success", message, options),
-    error: (message: ToastMessage, compactTitleOrOptions?: string | ToastOptions) =>
+    error: (message: ToastMessage, compactTitleOrOptions?: string | ErrorToastOptions) =>
       show(
         "error",
         message,
@@ -465,11 +526,9 @@ export const toast: ToastApi = Object.assign(
     loading: showLoading,
     action: showAction,
     icon: showIcon,
-    promise: showPromise,
-    dismiss: (id: string) => {
-      clearTrackedToast(id);
-      return sileo.dismiss(id);
-    },
+    promise: <T>(promise: Promise<T> | (() => Promise<T>), options: ToastPromiseOptions<T>) =>
+      showPromise(promise, options),
+    dismiss: dismissToast,
     clear: (position?: SileoPosition) => {
       clearTrackedToasts(position);
       return sileo.clear(position);
@@ -490,19 +549,74 @@ function errorDescription(error: unknown, title: string): string | undefined {
   return error instanceof Error && error.message !== title ? error.message : undefined;
 }
 
-/** Keeps the server's recovery detail under a localized title. */
-export function showErrorToast(error: unknown, title: string, options?: ToastOptions) {
-  const description = options?.description ?? errorDescription(error, title);
-  if (options?.description !== undefined) {
-    return toast.error(title, {
+interface ToastRetry {
+  /** False leaves the toast as it is, when the page now asks for something else first. */
+  ready?: () => boolean;
+  /** Rejects with the new failure. */
+  run: () => Promise<unknown>;
+  loading: string;
+  success: string;
+  /** What to say about a failure when its reason alone is not enough. */
+  describe?: (error: unknown) => string | undefined;
+}
+
+function errorContent(error: unknown, title: string, options: ErrorToastOptions) {
+  return options.description !== undefined
+    ? {
+        title: options.compactTitle ?? title,
+        description: options.description,
+        autopilot: options.autopilot ?? { expand: 150, collapse: 60_000 },
+      }
+    : {
+        title: errorDescription(error, title) ?? title,
+        compactTitle: options.compactTitle ?? title,
+      };
+}
+
+/**
+ * Keeps the server's recovery detail under a localized title. With `retry`, a failure that can
+ * pass on another try offers it, and that same toast goes on to say how the new try went (R038).
+ */
+export function showErrorToast(
+  error: unknown,
+  title: string,
+  { retry, ...options }: ErrorToastOptions & { retry?: ToastRetry } = {},
+) {
+  let id = "";
+  const contentFor = (failure: unknown): ToastPromiseError => {
+    const description = retry?.describe?.(failure) ?? options.description;
+    return {
       ...options,
-      title: options.compactTitle ?? title,
-      autopilot: options.autopilot ?? { expand: 150, collapse: 60_000 },
-      duration: options.duration === undefined ? 8_000 : options.duration,
-    });
-  }
-  return toast.error(description ?? title, {
-    ...options,
-    compactTitle: options?.compactTitle ?? title,
-  });
+      ...errorContent(failure, title, { ...options, description }),
+      ...(retry && canRetry(failure) ? { action: retryAction() } : {}),
+    };
+  };
+  const retryAction = (): ToastAction => {
+    let started = false;
+    return {
+      label: translateMessage(currentLanguage(), "retry"),
+      keepsToast: true,
+      onClick: () => {
+        // The button outlives the press while the toast folds.
+        if (started || !retry || retry.ready?.() === false) return;
+        started = true;
+        void showPromise(
+          retry.run,
+          {
+            position: options.position,
+            loading: { title: retry.loading },
+            success: { title: retry.success },
+            error: contentFor,
+          },
+          id,
+        );
+      },
+    };
+  };
+  const { title: message, ...content } = contentFor(error);
+  id = toast.error(
+    message,
+    content.description === undefined ? content : { ...content, title: message },
+  );
+  return id;
 }

@@ -101,8 +101,8 @@ describe("useServerResource lifecycle", () => {
       .mockImplementationOnce(() => first.promise)
       .mockResolvedValue("second");
     await render({ id: "steady", fetcher });
-    await act(async () => latest.reload());
-    await act(async () => latest.reload());
+    await act(async () => void latest.reload());
+    await act(async () => void latest.reload());
     expect(fetcher).toHaveBeenCalledOnce();
     expect(fetcher.mock.calls[0]?.[0].aborted).toBe(false);
 
@@ -120,7 +120,7 @@ describe("useServerResource lifecycle", () => {
     await render({ id: "retry", fetcher });
     expect(latest.error).toBeInstanceOf(Error);
 
-    await act(async () => latest.reload());
+    await act(async () => void latest.reload());
     expect(latest.loading).toBe(true);
     expect(latest.error).toBeNull();
 

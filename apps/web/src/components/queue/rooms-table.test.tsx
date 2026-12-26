@@ -38,13 +38,11 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
       root.render(
         <LocaleProvider>
           <RoomsTable
-            rooms={[room(7), room(8)]}
+            rooms={[room(10), room(8), room(7)]}
             onOpenEdit={edit}
             loading={false}
             error={null}
-            onRetry={() => {}}
-            emptyTitle=""
-            emptyAction={null}
+            onRetry={async () => {}}
             onOpenDelete={() => {}}
           />
         </LocaleProvider>,
@@ -68,7 +66,14 @@ describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
     const opener = container.querySelector<HTMLButtonElement>("tbody tr td button");
     expect(opener?.textContent).toBe("Room 7");
     act(() => opener?.click());
-    expect(edit).toHaveBeenCalledExactlyOnceWith(7);
+    expect(edit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 7 }));
+  });
+
+  it("lists the rooms by name, counting the numbers in it", () => {
+    const names = [...container.querySelectorAll("tbody tr td:first-child")].map(
+      (cell) => cell.textContent,
+    );
+    expect(names).toEqual(["Room 7", "Room 8", "Room 10"]);
   });
 
   it("hides the columns every room shares", () => {

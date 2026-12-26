@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VALUE_BLEED } from "@/components/common/property-list";
 import { api } from "@/lib/api";
 
 vi.mock("@/lib/session", () => ({ useMe: () => ({ isSponsorRep: true }), useCan: () => false }));
@@ -181,12 +182,16 @@ describe("sponsor merchandising page", () => {
       [...document.querySelectorAll<HTMLButtonElement>("tr:has(#merch-draft-item) button")].find(
         (button) => button.getAttribute("aria-label") === label,
       )!;
-    expect(dialogButton("save").disabled).toBe(true);
-    await click(dialogButton("cancel"));
+    await click(dialogButton("saveNewRow"));
+    expect(document.querySelector('tr:has(#merch-draft-item) [role="alert"]')?.textContent).toBe(
+      "fieldRequired",
+    );
+    expect(api.post).not.toHaveBeenCalled();
+    await click(dialogButton("discardNewRow"));
     expect(document.querySelector("#merch-draft-item")).toBeNull();
     await click("merchAdd");
     await type("#merch-draft-item", "Stickers");
-    await click(dialogButton("save"));
+    await click(dialogButton("saveNewRow"));
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
       location: "totebag",
       item: "Stickers",
@@ -329,7 +334,7 @@ describe("sponsor merchandising page", () => {
     await act(async () => {
       await user.click(
         [...document.body.querySelectorAll("button")].find((button) =>
-          button.textContent?.startsWith("restore "),
+          button.textContent?.startsWith("restoreVersion "),
         )!,
       );
     });
@@ -339,13 +344,15 @@ describe("sponsor merchandising page", () => {
     expect(document.activeElement?.textContent).toBe("cancel");
     expect(confirm.textContent).toContain("restoreMerchVersionDesc");
     const otherRestores = [...document.body.querySelectorAll("button")].filter((button) =>
-      button.textContent?.startsWith("restore "),
+      button.textContent?.startsWith("restoreVersion "),
     );
     expect(otherRestores.length).toBeGreaterThan(0);
     expect(otherRestores.every((button) => button.disabled)).toBe(true);
     await act(async () => {
       await user.click(
-        [...confirm.querySelectorAll("button")].find((button) => button.textContent === "restore")!,
+        [...confirm.querySelectorAll("button")].find(
+          (button) => button.textContent === "restoreVersion",
+        )!,
       );
     });
     expect(api.post).toHaveBeenCalledWith(
@@ -366,7 +373,7 @@ describe("sponsor merchandising page", () => {
     });
     const restoreButton = () =>
       [...document.body.querySelectorAll("button")].find((button) =>
-        button.textContent?.startsWith("restore "),
+        button.textContent?.startsWith("restoreVersion "),
       )!;
     await act(async () => {
       await user.click(restoreButton());
@@ -392,7 +399,7 @@ describe("sponsor merchandising page", () => {
     await click("versionHistory");
     expect(reads()).toBe(2);
   });
-  it("frames the record panel's choices as full-width fields, never a chip beside a chevron (H72)", async () => {
+  it("reads the record panel's choices as full-width property rows, never a chip beside a chevron (H72)", async () => {
     twoCompanies();
     viewport.mobile = true;
     await renderPage();
@@ -401,9 +408,8 @@ describe("sponsor merchandising page", () => {
     const triggers = [...sheet.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')];
     expect(triggers).toHaveLength(2);
     for (const trigger of triggers) {
-      expect(trigger.classList).toContain("w-full");
+      for (const name of VALUE_BLEED.split(" ")) expect(trigger.classList).toContain(name);
       expect(trigger.classList).not.toContain("w-fit");
-      expect(trigger.classList).not.toContain("border-0");
     }
     expect(triggers[1].textContent).toBe("merchStand");
     expect(triggers[1].querySelector(".rounded-full")).toBeNull();

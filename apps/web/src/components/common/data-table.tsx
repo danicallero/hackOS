@@ -3,13 +3,10 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ContextualError } from "@/components/common/contextual-error";
 import {
   editableTableCellProps,
   editableTableControlProps,
@@ -18,12 +15,21 @@ import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
+import { Pager } from "@/components/common/range-pager";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
 import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   Select,
@@ -43,6 +49,7 @@ import {
 } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
+import { useRowFocusRecovery } from "@/hooks/use-row-focus-recovery";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
@@ -67,28 +74,28 @@ function SortMenu<T>({
   if (sortable.length === 0) return null;
   return (
     <>
-      <Select
-        value={current?.id ?? DEFAULT_SORT}
-        onValueChange={(id) =>
-          onSortChange(id === DEFAULT_SORT ? [] : [{ id, dir: current?.dir ?? "asc" }])
-        }
-      >
-        <SelectTrigger
-          aria-label={t("sortOrder")}
-          className="w-(--control-height-default) shrink-0 justify-center p-0 [&>svg:last-child]:hidden"
-        >
-          <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
-        </SelectTrigger>
-        {/* Radix aligns the list with the shown value, and an icon has none. */}
-        <SelectContent align="end">
-          <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
-          {sortable.map((col) => (
-            <SelectItem key={col.id} value={col.id}>
-              {col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton variant="outline" label={t("sortOrder")}>
+            <ArrowsDownUpIcon aria-hidden="true" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup
+            value={current?.id ?? DEFAULT_SORT}
+            onValueChange={(id) =>
+              onSortChange(id === DEFAULT_SORT ? [] : [{ id, dir: current?.dir ?? "asc" }])
+            }
+          >
+            <DropdownMenuRadioItem value={DEFAULT_SORT}>{t("defaultOrder")}</DropdownMenuRadioItem>
+            {sortable.map((col) => (
+              <DropdownMenuRadioItem key={col.id} value={col.id}>
+                {col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {current && (
         <IconButton
           variant="outline"
@@ -214,6 +221,8 @@ export function emptyColumnIds<T>(
 }
 
 export interface DataTableProps<T> {
+  /** Names the list for assistive tech. */
+  label: string;
   columns: Column<T>[];
   /** Rendered even when the list is empty. */
   appendRow?: React.ReactNode;
@@ -225,7 +234,7 @@ export interface DataTableProps<T> {
   data: T[];
   getRowId: (row: T) => string;
   rowActions?: (row: T) => RowAction[];
-  /** Tells each row's "⋯" apart for assistive tech and voice control. */
+  /** Tells each row's checkbox and "⋯" apart for assistive tech and voice control. */
   rowName?: (row: T) => string;
   /** For what is not a context action (drag handle, a primary claim button). */
   rowControl?: {
@@ -256,10 +265,8 @@ export interface DataTableProps<T> {
     onClear: () => void;
     title?: string;
   };
-  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
-  error?: { title: string; cause?: unknown; onRetry?: () => void };
-  /** Keeps the current rows available. */
-  mutationError?: { message: string; onRetry?: () => void };
+  /** `title` names what could not load; `cause` is the caught error, which decides Retry (R038). */
+  error?: { title: string; cause: unknown; onRetry?: () => Promise<unknown> };
   className?: string;
   /** e.g. a min width so a fixed layout scrolls instead of squeezing flexible columns. */
   tableClassName?: string;
@@ -275,15 +282,14 @@ export interface DataTableProps<T> {
   /** Server-ordered rows: header clicks are reported instead of reordering `data`. */
   sort?: readonly SortKey[];
   onSortChange?: (sort: SortKey[]) => void;
-  /**
-   * Search and sort applied but not paginated, so a caller can page through rows in the on-screen
-   * order.
-   */
-  onVisibleRowsChange?: (rows: T[]) => void;
   /** Must render a `DataTableRow` with `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
-    props: { className?: string; onClick?: (event: React.MouseEvent) => void },
+    props: {
+      className?: string;
+      onClick?: (event: React.MouseEvent) => void;
+      "data-state"?: "selected";
+    },
     cells: React.ReactNode,
   ) => React.ReactNode;
 }
@@ -329,19 +335,22 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
-const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
+const alignClass = {
+  left: "text-left",
+  right: "text-right tabular-nums",
+  center: "text-center",
+} as const;
 
 /** docs/ui-standard.md §2: a cell marks its meta line with `ROW_META` to get the taller row. */
 export const DataTableRow = TableRow;
 
-export const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
 
 export const ROW_META = {
   "data-row-meta": "",
-  className: "text-muted-foreground block truncate text-meta",
+  className: "block truncate type-meta",
 } as const;
-const ROW_LINK =
-  "block w-full min-w-0 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ROW_LINK = "block w-full min-w-0 rounded-control text-left focus-inset";
 const SKELETON_ROWS = 8;
 const INTERACTIVE =
   "a,button,input,select,textarea,label,[role=checkbox],[role=menuitem],[role=switch]";
@@ -366,7 +375,19 @@ function visibleText(element: Element): string {
   }).join("");
 }
 
-function DataTableCell({ children, className }: { children: React.ReactNode; className?: string }) {
+/**
+ * `opens`: a press opens the row's record, so the full text comes on hover or with the focus of
+ * the link inside. Otherwise the cell itself takes the focus and the press.
+ */
+function DataTableCell({
+  children,
+  className,
+  opens,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  opens: boolean;
+}) {
   const descriptionId = useId();
   const cellRef = useRef<HTMLTableCellElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -420,19 +441,27 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
     };
   }, []);
 
+  const pressable = overflowing && !opens;
   const cell = (
     <TableCell
       ref={cellRef}
-      tabIndex={overflowing ? 0 : undefined}
+      tabIndex={pressable ? 0 : undefined}
       title={overflowing ? fullValue : undefined}
-      aria-describedby={overflowing ? descriptionId : undefined}
+      aria-describedby={pressable ? descriptionId : undefined}
       className={cn(
         className,
-        overflowing && "focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
+        pressable && "focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
       )}
-      onFocus={overflowing ? () => setOpen(true) : undefined}
-      onClick={
+      onFocus={
         overflowing
+          ? (event) => {
+              // A press on the link opens the record; only the keyboard stops on it to read.
+              if (pressable || event.target.matches(":focus-visible")) setOpen(true);
+            }
+          : undefined
+      }
+      onClick={
+        pressable
           ? (event) => {
               event.stopPropagation();
               setOpen(true);
@@ -463,7 +492,7 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
           id={descriptionId}
           role="tooltip"
           align="start"
-          className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-3 text-sm"
+          className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-(--inset-compact) text-sm"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           {fullValue}
@@ -497,6 +526,7 @@ function useTableLayout(enabled: boolean) {
 }
 
 export function DataTable<T>({
+  label,
   columns: allColumns,
   grid,
   data,
@@ -515,7 +545,6 @@ export function DataTable<T>({
   empty,
   filteredEmpty,
   error,
-  mutationError,
   className,
   tableClassName,
   selectable,
@@ -525,7 +554,6 @@ export function DataTable<T>({
   stateKey,
   sort: controlledSort,
   onSortChange,
-  onVisibleRowsChange,
   renderRow,
   appendRow,
 }: DataTableProps<T>) {
@@ -569,21 +597,6 @@ export function DataTable<T>({
     [data, sort, serverSorted, columns],
   );
 
-  const reportedRows = useRef<T[] | null>(null);
-  // Inline column definitions can recompute the same sorted sequence after a
-  // parent stores it (H13). Report only changed rows/order to avoid a render loop.
-  useEffect(() => {
-    const previous = reportedRows.current;
-    if (
-      previous &&
-      previous.length === sorted.length &&
-      previous.every((row, index) => row === sorted[index])
-    )
-      return;
-    reportedRows.current = sorted;
-    onVisibleRowsChange?.(sorted);
-  }, [sorted, onVisibleRowsChange]);
-
   const pageCount = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
   const current = Math.min(page, pageCount - 1);
   const rows = pageSize ? sorted.slice(current * pageSize, current * pageSize + pageSize) : sorted;
@@ -594,17 +607,14 @@ export function DataTable<T>({
     col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id);
   // docs/ui-standard.md T1s: a short list is read whole, so without a toolbar it has no order control.
   const mobileControls = sortableColumns.length > 0 && (sortHost || sorted.length > SHORT_LIST) && (
-    <>
-      <SortMenu
-        columns={columns}
-        sort={sort}
-        onSortChange={(next) => {
-          setSort(next);
-          setPage(0);
-        }}
-      />
-      {selectable && selectionMenu}
-    </>
+    <SortMenu
+      columns={columns}
+      sort={sort}
+      onSortChange={(next) => {
+        setSort(next);
+        setPage(0);
+      }}
+    />
   );
 
   const toggleSort = (id: string, additive: boolean) => {
@@ -623,8 +633,8 @@ export function DataTable<T>({
     ? LABELLED_ACTION_WIDTH
     : ACTIONS_WIDTH[Math.max(appendRow ? 2 : 0, ...allRowActions.map(tableRowActionSlots))];
 
-  const allSelected =
-    selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
+  const selectedRows = selectedIds ? data.filter((r) => selectedIds.has(getRowId(r))).length : 0;
+  const allSelected = selectedRows > 0 && selectedRows === data.length;
 
   const toggleAll = () => {
     if (!onSelectionChange || !selectedIds) return;
@@ -643,8 +653,9 @@ export function DataTable<T>({
     onSelectionChange(next);
   };
 
-  const selectedCount = selectedIds?.size ?? 0;
   const isEmpty = !error && !loading && rows.length === 0;
+
+  useRowFocusRecovery(frameRef, rows.map(getRowId), !loading);
 
   function renderEmptyState() {
     return filteredEmpty?.active ? (
@@ -670,14 +681,7 @@ export function DataTable<T>({
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
       {/* docs/ui-standard.md §3 */}
-      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
-        {mutationError && (
-          <ContextualError
-            message={mutationError.message}
-            onRetry={mutationError.onRetry}
-            className="m-4"
-          />
-        )}
+      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-clip">
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
             {error ? (
@@ -686,6 +690,7 @@ export function DataTable<T>({
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
+                aria-label={label}
                 className={cn(columns.some((col) => col.width) && "table-fixed", tableClassName)}
                 style={
                   tableClassName?.includes("min-w-")
@@ -707,7 +712,9 @@ export function DataTable<T>({
                         <TableHead className={selectionMenu ? "w-16" : "w-10"}>
                           <div className="flex items-center gap-0.5">
                             <Checkbox
-                              checked={allSelected}
+                              checked={
+                                selectedRows > 0 && !allSelected ? "indeterminate" : allSelected
+                              }
                               onCheckedChange={toggleAll}
                               aria-label={t("selectAll")}
                             />
@@ -774,7 +781,6 @@ export function DataTable<T>({
                                   : undefined
                             }
                             className={cn(
-                              "text-muted-foreground text-meta",
                               alignClass[col.align ?? "left"],
                               col.width,
                               followsNumbers(columns, index) && "pl-6",
@@ -807,7 +813,7 @@ export function DataTable<T>({
                     </TableRow>
                   </TooltipProvider>
                 </TableHeader>
-                <TableBody>
+                <TableBody data-rows="">
                   {loading
                     ? Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
                         (rowKey) => (
@@ -830,6 +836,7 @@ export function DataTable<T>({
                           opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
                         const rowProps = {
                           className: cn("group/row", interactive && "cursor-pointer"),
+                          "data-state": checked ? ("selected" as const) : undefined,
                           onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
                           onClick: interactive
                             ? (event: React.MouseEvent) => {
@@ -873,7 +880,11 @@ export function DataTable<T>({
                                   {...(grid ? editableTableControlProps(grid) : undefined)}
                                   checked={checked}
                                   onCheckedChange={() => toggleOne(rowId)}
-                                  aria-label={t("selectRow")}
+                                  aria-label={
+                                    rowName
+                                      ? t("selectRowNamed", { name: rowName(row) })
+                                      : t("selectRow")
+                                  }
                                 />
                               </TableCell>
                             )}
@@ -885,15 +896,15 @@ export function DataTable<T>({
                                 col.className,
                               );
                               return col.editable ? (
-                                <TableCell
-                                  key={col.id}
-                                  className={cn("relative", cellClass)}
-                                  {...gridCell(col.id)}
-                                >
+                                <TableCell key={col.id} className={cellClass} {...gridCell(col.id)}>
                                   {col.cell(row)}
                                 </TableCell>
                               ) : (
-                                <DataTableCell key={col.id} className={cellClass}>
+                                <DataTableCell
+                                  key={col.id}
+                                  className={cellClass}
+                                  opens={interactive}
+                                >
                                   {index === 0 ? opener(col.cell(row)) : col.cell(row)}
                                 </DataTableCell>
                               );
@@ -961,7 +972,7 @@ export function DataTable<T>({
             {error ? (
               <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
             ) : loading ? (
-              <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
+              <SkeletonRows rows={SKELETON_ROWS} meta />
             ) : rows.length === 0 ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
@@ -974,9 +985,26 @@ export function DataTable<T>({
                       {mobileControls}
                     </div>
                   ))}
-                <ul className="divide-border divide-y">
+                {selectable && selectionMenu && (
+                  <div data-slot="list-select-all" className="flex items-center border-b px-2">
+                    <Label className="flex min-h-control items-center gap-3">
+                      <Checkbox
+                        checked={selectedRows > 0 && !allSelected ? "indeterminate" : allSelected}
+                        onCheckedChange={toggleAll}
+                      />
+                      {t("selectAll")}
+                    </Label>
+                    {selectionMenu}
+                  </div>
+                )}
+                <ul aria-label={label} data-rows="" className="divide-border divide-y">
                   {rows.map((row) => (
-                    <li key={getRowId(row)}>{renderMobileRow(row)}</li>
+                    <li
+                      key={getRowId(row)}
+                      className={cn(selectedIds?.has(getRowId(row)) && "bg-accent")}
+                    >
+                      {renderMobileRow(row)}
+                    </li>
                   ))}
                 </ul>
               </>
@@ -993,76 +1021,41 @@ export function DataTable<T>({
         {/* H72: the footer is held so arriving rows never push the page down. */}
         {pageSize &&
           (loading || sorted.length > Math.min(pageSize, ...(pageSizeOptions ?? []))) && (
-            <nav
-              className="flex items-center justify-between gap-3 border-t p-3 max-sm:px-0"
-              aria-label={t("tablePagination")}
-            >
-              {pageSizeOptions && (
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor={pageSizeId}
-                    className="text-muted-foreground text-xs max-sm:sr-only"
-                  >
-                    {t("rowsPerPage")}
-                  </label>
-                  <Select
-                    value={String(pageSize)}
-                    onValueChange={(value) => {
-                      setPreferredPageSize(Number(value));
-                      setPage(0);
-                    }}
-                  >
-                    <SelectTrigger id={pageSizeId} disabled={loading}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {pageSizeOptions.map((size) => (
-                        <SelectItem key={size} value={String(size)}>
-                          {size}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <span
-                role="status"
-                aria-live="polite"
-                className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
-              >
-                {t("rangeOfTotal", {
-                  start: sorted.length ? current * pageSize + 1 : 0,
-                  end: Math.min((current + 1) * pageSize, sorted.length),
-                  total: sorted.length,
-                })}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="max-sm:w-control max-sm:px-0"
-                  disabled={loading || current === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  <CaretLeftIcon aria-hidden="true" className="sm:hidden" />
-                  <span className="max-sm:sr-only">{t("previous")}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="max-sm:w-control max-sm:px-0"
-                  disabled={loading || current >= pageCount - 1}
-                  onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-                >
-                  <CaretRightIcon aria-hidden="true" className="sm:hidden" />
-                  <span className="max-sm:sr-only">{t("next")}</span>
-                </Button>
-              </div>
-            </nav>
+            <Pager
+              offset={current * pageSize}
+              pageSize={pageSize}
+              total={sorted.length}
+              loading={loading}
+              onOffsetChange={(next) => setPage(next / pageSize)}
+              leading={
+                pageSizeOptions && (
+                  <div className="flex items-center gap-2 max-sm:hidden">
+                    <label htmlFor={pageSizeId} className="type-meta">
+                      {t("rowsPerPage")}
+                    </label>
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(value) => {
+                        setPreferredPageSize(Number(value));
+                        setPage(0);
+                      }}
+                    >
+                      <SelectTrigger id={pageSizeId} disabled={loading}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pageSizeOptions.map((size) => (
+                          <SelectItem key={size} value={String(size)}>
+                            {size}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )
+              }
+            />
           )}
-        {selectable && (
-          <p role="status" aria-live="polite" className="sr-only">
-            {t("selectionCount", { count: selectedCount })}
-          </p>
-        )}
       </div>
     </div>
   );

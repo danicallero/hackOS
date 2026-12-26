@@ -6,10 +6,9 @@ import { Accordion as AccordionPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-function Accordion({
-  ...props
-}: React.ComponentProps<typeof AccordionPrimitive.Root>) {
-  return <AccordionPrimitive.Root data-slot="accordion" {...props} />
+/** H72: opening a block never closes another, which would move the button just pressed. */
+function Accordion(props: Omit<AccordionPrimitive.AccordionMultipleProps, "type">) {
+  return <AccordionPrimitive.Root data-slot="accordion" {...props} type="multiple" />
 }
 
 function AccordionItem({
@@ -35,13 +34,14 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "flex flex-1 items-start justify-between gap-4 rounded-control py-4 text-left type-label transition-[color,background-color] outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
+          // The focus ring runs past the text instead of over it.
+          "-mx-1 flex flex-1 items-start justify-between gap-4 rounded-control px-1 py-4 text-left type-label transition-[color,background-color] hover:underline focus-inset disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
           className
         )}
         {...props}
       >
         {children}
-        <CaretDownIcon aria-hidden="true" className="pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200" />
+        <CaretDownIcon aria-hidden="true" className="pointer-events-none size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-(--motion-base) ease-(--ease-out)" />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   )

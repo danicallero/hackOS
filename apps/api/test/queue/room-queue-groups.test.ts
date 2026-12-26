@@ -189,11 +189,17 @@ describe("merged N>1 group", () => {
     await enqueueRepo(first, mine.repoId, 3);
     await enqueueRepo(second, mine.repoId, 4);
 
-    for (const status of ["called", "in_room", "presenting", "completed"]) {
+    // H38: the call estimate counts teams still to be called; the position also counts the door.
+    for (const [status, position] of [
+      ["called", 2],
+      ["in_room", 1],
+      ["presenting", 1],
+      ["completed", 1],
+    ] as const) {
       await pool.query("UPDATE queue_entries SET status = $1 WHERE id = $2", [status, siblingId]);
       const rows = await myQueueStatus(userId);
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ position: 1, etaMinutes: 10 });
+      expect(rows[0]).toMatchObject({ position, etaMinutes: 10 });
       const view = await roomView(roomId);
       expect(view.next.map((entry: { repo_id: number }) => entry.repo_id)).toEqual([mine.repoId]);
     }

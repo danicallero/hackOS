@@ -271,7 +271,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             [enterpriseId],
           );
           enterprise = rows[0] as { id: number; name: string } | undefined;
-          if (!enterprise) throw new NotFoundError("Enterprise not found", { enterpriseId });
+          if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
         }
 
         const applicationName = await requireLinkApplication(client, kind, applicationId);
@@ -390,8 +390,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             `SELECT name FROM enterprises WHERE id = $1 FOR SHARE`,
             [enterpriseId],
           );
-          if (!enterprise.rows[0])
-            throw new NotFoundError("Enterprise not found", { enterpriseId });
+          if (!enterprise.rows[0]) throw new NotFoundError("Company not found", { enterpriseId });
           enterpriseName = (enterprise.rows[0] as { name: string }).name;
         }
         const applicationName = await requireLinkApplication(client, kind, applicationId);

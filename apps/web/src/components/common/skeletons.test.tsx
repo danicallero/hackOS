@@ -61,11 +61,9 @@ describe("loading placeholders (H72, H55)", () => {
       expect(block.closest("[aria-hidden='true']")).not.toBeNull();
   });
 
-  it("fades in after the delay by default and can opt out", () => {
+  it("fades in after the delay", () => {
     render(<SkeletonRegion>x</SkeletonRegion>);
     expect(container.querySelector(".loading-delayed")).not.toBeNull();
-    render(<SkeletonRegion delayed={false}>x</SkeletonRegion>);
-    expect(container.querySelector(".loading-delayed")).toBeNull();
   });
 
   it("draws rows with the height the real rows use", () => {
@@ -89,11 +87,11 @@ describe("loading placeholders (H72, H55)", () => {
   });
 
   it("draws a KPI strip from the strip's own cell classes", () => {
-    render(<SkeletonKpiStrip items={4} />);
+    render(<SkeletonKpiStrip />);
     const strip = container.firstElementChild;
     expect(hasAll(strip, KPI_STRIP)).toBe(true);
     const cells = container.querySelectorAll(`.${classes(KPI_CELL)[0]}`);
-    expect(cells).toHaveLength(4);
+    expect(cells).toHaveLength(5);
     for (const cell of cells) {
       expect(hasAll(cell, KPI_CELL)).toBe(true);
       expect(hasAll(cell.children[0], KPI_LABEL)).toBe(true);
@@ -119,10 +117,10 @@ describe("loading placeholders (H72, H55)", () => {
     expect(hasAll(blocks[0], TOOLBAR_SEARCH)).toBe(true);
   });
 
-  it("draws the requested cards, each with a cover", () => {
-    render(<SkeletonCardGrid cards={3} className="grid" />);
-    expect(container.firstElementChild?.children).toHaveLength(3);
-    expect(container.querySelectorAll(".aspect-video")).toHaveLength(3);
+  it("draws cards, each with a cover", () => {
+    render(<SkeletonCardGrid className="grid" />);
+    expect(container.firstElementChild?.children).toHaveLength(6);
+    expect(container.querySelectorAll(".aspect-video")).toHaveLength(6);
   });
 
   it("gives a prominent section the ruled heading row", () => {
@@ -160,7 +158,7 @@ describe("loading placeholders (H72, H55)", () => {
   });
 
   it("announces a whole placeholder page once", () => {
-    render(<SkeletonPage rows={2} />);
+    render(<SkeletonPage />);
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(container.querySelectorAll(".sr-only")).toHaveLength(1);
   });

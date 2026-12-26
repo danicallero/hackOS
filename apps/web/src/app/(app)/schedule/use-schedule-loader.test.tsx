@@ -11,7 +11,7 @@ const liveReload = vi.hoisted(() => ({
   events: [] as readonly string[],
   reload: () => {},
 }));
-const translate = vi.hoisted(() => (key: string) => key);
+const _translate = vi.hoisted(() => (key: string) => key);
 
 vi.mock("@/lib/logistics", () => ({ logisticsApi: logistics }));
 vi.mock("@/lib/api-error-text", () => ({
@@ -44,12 +44,11 @@ const item = (title: string): PublicScheduleItem => ({
 
 function Harness() {
   const [items, setItems] = useState<PublicScheduleItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [selectedIds, setSelectedIds] = useState(new Set<number>());
   const [editingItem, setEditingItem] = useState<PublicScheduleItem | null>(item("Old title"));
   useScheduleLoader({
     canRead: true,
-    t: translate,
     setItems,
     setError,
     setSelectedIds,
@@ -59,7 +58,7 @@ function Harness() {
   return (
     <div>
       <span data-testid="items">{items?.length ?? 0}</span>
-      <span data-testid="error">{error ?? ""}</span>
+      <span data-testid="error">{error instanceof Error ? error.message : ""}</span>
       <span data-testid="selection">{[...selectedIds].join(",")}</span>
       <span data-testid="editing">{editingItem?.title ?? ""}</span>
       <button type="button" onClick={() => setSelectedIds(new Set([1, 2]))}>

@@ -3,14 +3,13 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import Link from "next/link";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
 import { useCompanyPending } from "@/components/sponsors/company-data";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { textForDisplay } from "@/lib/challenges";
@@ -19,7 +18,7 @@ import { useLocale } from "@/lib/i18n";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { PendingSections } from "./company-pending";
 
-type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => unknown };
+type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => Promise<unknown> };
 
 /** H58, H73 */
 export function EnterpriseOverview({
@@ -27,13 +26,13 @@ export function EnterpriseOverview({
   canManage,
   members,
   tags,
-  onEdit,
+  onAddDescription,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   members: React.ReactNode;
   tags?: React.ReactNode;
-  onEdit: () => void;
+  onAddDescription: () => void;
 }) {
   const { t, language } = useLocale();
   const { challenges, merch, talks, items } = useCompanyPending(enterprise.id, canManage);
@@ -56,12 +55,12 @@ export function EnterpriseOverview({
     enterprise.description_i18n ?? enterprise.description ?? "",
     language,
   );
-  const talkRows = talks.data?.[0] ?? [];
+  const talkRows = talks.data?.[0]?.talks ?? [];
   const talkHref = sponsorLogisticsHref("schedule", enterprise.id);
 
   // Source order is the narrow layout; `lg` moves the members to a side column.
   return (
-    <div className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-x-(--column-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-(--page-section-gap)">
         {items ? (
           <PendingSections items={items} />
@@ -105,11 +104,9 @@ export function EnterpriseOverview({
             title={t("sponsorFaq")}
             action={
               canManage ? (
-                <IconButton asChild variant="ghost" label={t("editFaq")}>
-                  <Link href="/sponsor-faq">
-                    <PencilSimpleIcon aria-hidden="true" />
-                  </Link>
-                </IconButton>
+                <LinkIconButton variant="ghost" label={t("editFaq")} href="/sponsor-faq">
+                  <PencilSimpleIcon aria-hidden="true" />
+                </LinkIconButton>
               ) : undefined
             }
           >
@@ -118,17 +115,12 @@ export function EnterpriseOverview({
             </SectionRecords>
           </PageSection>
         ) : null}
-        {(missingDescription || !enterprise.website || advice.length > 0) && (
+        {(missingDescription || advice.length > 0) && (
           <PageSection prominent title={t("companySuggestions")}>
             <div className="space-y-3">
               {missingDescription && (
-                <Button variant="link" onClick={onEdit}>
+                <Button variant="outline" onClick={onAddDescription}>
                   {t("addDescriptionAction")}
-                </Button>
-              )}
-              {!enterprise.website && (
-                <Button variant="link" onClick={onEdit}>
-                  {t("addWebsiteAction")}
                 </Button>
               )}
               {advice.length > 0 && <FaqItemsDisplay items={advice} />}

@@ -7,12 +7,12 @@ import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileFacts } from "@/components/common/mobile-row";
 import { PageLayout } from "@/components/common/page-layout";
 import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -27,7 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { LinkIconButton } from "@/components/ui/link-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -129,7 +129,7 @@ export default function ProjectsPage() {
       id: "name",
       header: t("projectNameLabel"),
       sortable: true,
-      cell: (project) => <span className="block truncate font-medium">{project.name}</span>,
+      cell: (project) => <span className="block truncate type-row-title">{project.name}</span>,
     },
     {
       id: "members",
@@ -234,11 +234,13 @@ export default function ProjectsPage() {
               </DropdownMenu>
             )}
             {(canEdit || can(CAPABILITIES.EVENT_MANAGE)) && (
-              <IconButton asChild label={t("projectSettingsTitle")} variant="outline">
-                <Link href="/projects/settings">
-                  <GearSixIcon aria-hidden="true" />
-                </Link>
-              </IconButton>
+              <LinkIconButton
+                label={t("projectSettingsTitle")}
+                variant="outline"
+                href="/projects/settings"
+              >
+                <GearSixIcon aria-hidden="true" />
+              </LinkIconButton>
             )}
           </>
         }
@@ -325,6 +327,7 @@ export default function ProjectsPage() {
         ]}
       />
       <DataTable
+        label={t("projects")}
         columns={columns}
         data={projects}
         sort={sort}
@@ -370,22 +373,17 @@ export default function ProjectsPage() {
               </div>
             )}
             {can(CAPABILITIES.PROJECTS_READ) && (
-              <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                {(
+              <MobileFacts
+                className="px-4 pb-3 text-sm tabular-nums"
+                items={(
                   [
                     ["githubCommits", activityOf.get(project.id)?.commits],
                     ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
                   ] as const
-                ).map(
-                  ([label, value]) =>
-                    value != null && (
-                      <div key={label} className="flex items-baseline gap-2">
-                        <dt className="text-muted-foreground">{t(label)}</dt>
-                        <dd className="tabular-nums">{value}</dd>
-                      </div>
-                    ),
+                ).flatMap(([label, value]) =>
+                  value == null ? [] : [{ id: label, label: t(label), value }],
                 )}
-              </dl>
+              />
             )}
           </>
         )}

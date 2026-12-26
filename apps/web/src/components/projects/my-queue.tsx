@@ -1,5 +1,6 @@
 "use client";
 
+import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
   formatEtaMinutes,
   QUEUE_CARD_STEPS,
@@ -11,7 +12,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EmptyArt, type EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyArt } from "@/components/common/empty-art";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useDrawingMotion } from "@/hooks/use-drawing-motion";
@@ -31,15 +32,6 @@ const TONE: Record<QueueStep, Tone> = {
 };
 
 const atRoom = ({ step }: QueueTurn) => QUEUE_CARD_STEPS.includes(step);
-
-const ART: Record<QueueStep, EmptyArtKind> = {
-  waiting: "queueWaiting",
-  getReady: "queueGetReady",
-  goToDoor: "queueGoToDoor",
-  enterNow: "queueEnterNow",
-  presenting: "queuePresenting",
-  done: "queueDone",
-};
 
 const GUIDANCE = {
   waiting: "queueTourWaitingBody",
@@ -64,7 +56,7 @@ function QueueLead({ turn }: { turn: QueueTurn }) {
       data-slot="queue-lead"
       className="space-y-2 pt-6 pb-2 text-center"
     >
-      <EmptyArt kind={ART[step]} className="mx-auto h-39 w-52" />
+      <EmptyArt kind={QUEUE_ART[step]} className="mx-auto h-39 w-52" />
       {room ? (
         <>
           <StatusBadge tone={TONE[step]} className="font-semibold">
@@ -92,40 +84,38 @@ function QueueLead({ turn }: { turn: QueueTurn }) {
 
 function WaitingRow({
   turn: { step, entry },
-  showProject = false,
+  href,
 }: {
   turn: QueueTurn;
-  showProject?: boolean;
+  /** The project's page, for a list that mixes projects: the row then names it. */
+  href?: string;
 }) {
   const { t } = useLocale();
   const done = step === "done";
   const eta = done ? null : formatEtaMinutes(entry.etaMinutes, t);
   const rooms = entry.rooms.map((room) => room.name).join(", ");
-  return (
-    <div className="flex min-w-0 items-start gap-4 py-3">
+  const className = "flex min-w-0 items-start gap-4 py-3";
+  const content = (
+    <>
       <div className="w-16 shrink-0 text-center">
         {done ? (
           <CheckCircleIcon aria-hidden="true" className="mx-auto size-7 text-muted-foreground" />
         ) : (
           entry.position != null && (
             <p>
-              <span className="block text-3xl leading-9 font-semibold tabular-nums">
-                {entry.position}
-              </span>{" "}
-              <span className="text-meta text-muted-foreground">{t("queuePositionLabel")}</span>
+              <span className="type-figure block">{entry.position}</span>{" "}
+              <span className="type-meta">{t("queuePositionLabel")}</span>
             </p>
           )
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-1 text-sm">
         <p className="font-medium wrap-anywhere">{entry.challengeTitle}</p>
-        {showProject && <p className="text-muted-foreground wrap-anywhere">{entry.repoName}</p>}
+        {href && <p className="text-muted-foreground wrap-anywhere">{entry.repoName}</p>}
         {step !== "waiting" && (
           <StatusBadge tone={TONE[step]}>{t(QUEUE_STEP_NAME[step])}</StatusBadge>
         )}
-        {showProject && step === "getReady" && (
-          <p className="text-pretty">{t("queueStepGetReadyHint")}</p>
-        )}
+        {href && step === "getReady" && <p className="text-pretty">{t("queueStepGetReadyHint")}</p>}
         {eta && (
           <p className="flex items-center gap-1 tabular-nums">
             <ClockIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -138,6 +128,17 @@ function WaitingRow({
           </p>
         )}
       </div>
+    </>
+  );
+  return (
+    <div className="list-row">
+      {href ? (
+        <Link href={href} className={cn("row-target", className)}>
+          {content}
+        </Link>
+      ) : (
+        <div className={className}>{content}</div>
+      )}
     </div>
   );
 }
@@ -179,13 +180,11 @@ export function HomeQueue() {
     <PageSection prominent title={t("myQueue")}>
       <RowList>
         {rows.map((turn) => (
-          <Link
+          <WaitingRow
             key={turn.entry.entryId}
+            turn={turn}
             href={`/my-project/${turn.entry.repoId}`}
-            className="row-link block"
-          >
-            <WaitingRow turn={turn} showProject />
-          </Link>
+          />
         ))}
       </RowList>
     </PageSection>

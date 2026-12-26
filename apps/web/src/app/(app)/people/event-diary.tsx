@@ -86,7 +86,7 @@ function DiaryPage() {
   const { tab, setTab } = useUrlTab<DiaryView>({ values: VIEWS, defaultValue: "people" });
   const { nameOf } = useChallengeNames();
 
-  const { data, error, stale, refetch } = useLiveQuery(
+  const { data, error, stale, staleError, refetch } = useLiveQuery(
     fetchDiary<DiaryEntry>,
     domainScope(SSE_TOPICS.DIRECTORY),
     [EVENTS.DOMAIN_CHANGED],
@@ -176,8 +176,9 @@ function DiaryPage() {
           }
         />
       )}
-      {stale && <StaleDataNotice onRetry={load} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={load} />}
       <DataTable
+        label={t("diaryPeopleTab")}
         columns={columns}
         data={rows}
         getRowId={(row) => row.key}
@@ -188,7 +189,7 @@ function DiaryPage() {
         error={
           loadError ? { title: t("diaryCouldNotLoad"), cause: error, onRetry: load } : undefined
         }
-        empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "scanNfc" }}
+        empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "contacts" }}
         filteredEmpty={{
           active: filtering,
           onClear: () => {

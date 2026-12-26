@@ -60,7 +60,6 @@ export function merchColumns(
           <InlineSelectCell
             {...editor(grid, row)}
             framed={inPanel}
-            className={inPanel ? undefined : "-mx-1 w-fit"}
             fieldLabel={t("merchLocation")}
             value={row.location}
             options={[...LOCATIONS]}
@@ -76,7 +75,7 @@ export function merchColumns(
           value={draft.location}
           onValueChange={(location) => patch({ location: location as Location })}
         >
-          <SelectTrigger className="w-full" aria-label={t("merchLocation")}>
+          <SelectTrigger className="w-full" aria-required aria-label={t("merchLocation")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -94,32 +93,30 @@ export function merchColumns(
       label: t("merchItem"),
       name: true,
       width: "w-[24%]",
-      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
-      detail: (row, { writable, grid }) =>
+      cell: (row) => <span className="block truncate type-row-title">{row.item}</span>,
+      detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
             multiline
+            framed={inPanel}
             maxLength={500}
-            className="py-1"
             fieldLabel={t("merchItem")}
             value={row.item}
-            onSave={async (next) => {
-              const item = next.trim();
-              // An item cannot be blank: leaving it empty restores the old name.
-              return !item || item === row.item ? true : saved(row, { item });
-            }}
+            required
+            onSave={(item) => saved(row, { item })}
           />
         ) : (
           <span className="block py-1">{row.item}</span>
         ),
-      draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
+      draft: ({ draft, patch, onKeyDown, autoFocusId, nameProps }) => (
         <Input
+          {...nameProps}
           autoFocus
           id={autoFocusId}
           maxLength={500}
           aria-label={t("merchItem")}
-          placeholder={t("merchItem")}
+          placeholder={`${t("merchItem")} *`}
           value={draft.item}
           onKeyDown={onKeyDown}
           onChange={(event) => patch({ item: event.target.value })}
@@ -131,18 +128,16 @@ export function merchColumns(
       label: t("merchObservations"),
       attribute: (row) => row.observations || null,
       cell: (row) => <span className="block truncate">{row.observations}</span>,
-      detail: (row, { writable, grid }) =>
+      detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
             multiline
+            framed={inPanel}
             maxLength={5000}
-            className="py-1"
             fieldLabel={t("merchObservations")}
             value={row.observations}
-            onSave={async (next) =>
-              next === row.observations ? true : saved(row, { observations: next })
-            }
+            onSave={(observations) => saved(row, { observations })}
           />
         ) : (
           <span className="block py-1 whitespace-pre-wrap">{row.observations}</span>

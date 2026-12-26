@@ -2,13 +2,15 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { usePathname } from "next/navigation";
-import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
-import { projectsTitle } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
+
+/** H17: judges and representatives only see the projects entered in their challenges. */
+const managementTab = (manages: boolean) =>
+  manages ? "manageProjects" : "projectsFromMyChallenges";
 
 function ProjectsNavigation() {
   const { t } = useLocale();
@@ -32,7 +34,7 @@ function ProjectsNavigation() {
       ? [
           {
             href: "/projects",
-            label: t(projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
+            label: t(managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
             current: pathname.startsWith("/projects") || pathname.startsWith("/queue/reviews"),
           },
         ]
@@ -75,7 +77,7 @@ export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
         title={t("home")}
         tabTitle={t(
@@ -92,46 +94,27 @@ export function HomeSectionHeader() {
 }
 
 export function ProjectsSectionHeader({
-  recordAction,
-  recordName,
-  recordState,
   primaryAction,
   secondaryActions,
   management = false,
 }: {
-  recordAction?: React.ReactNode;
-  recordName?: string;
-  recordState?: React.ReactNode;
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;
   management?: boolean;
 }) {
   const { t } = useLocale();
   const { status, canAny } = useSessionContext();
-  const pathname = usePathname();
-  const galleryRecord = pathname.startsWith("/gallery");
-  const workspaceTitle = projectsTitle(
-    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT),
-  );
-  const authenticated = status === "authenticated";
-  const backHref = management ? "/projects" : galleryRecord ? "/gallery" : "/my-project?view=all";
-  const backLabel = t(
-    management ? workspaceTitle : galleryRecord ? "projectGallery" : "myProjects",
-  );
+  const title = status === "authenticated" ? "projects" : "projectGallery";
+  const managed = managementTab(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT));
   return (
-    <div className="space-y-(--page-section-gap)">
+    <div className="space-y-(--space-within-section)">
       <PageHeader
-        title={
-          recordName ??
-          t(management ? workspaceTitle : authenticated ? "projects" : "projectGallery")
-        }
-        context={recordName ? <BackLink href={backHref} label={backLabel} /> : undefined}
-        state={recordState}
-        primaryAction={recordAction ?? primaryAction}
+        title={t(title)}
+        tabTitle={management ? t(managed) : undefined}
+        primaryAction={primaryAction}
         secondaryActions={secondaryActions}
-        nav={recordName ? undefined : <ProjectsNavigation />}
+        nav={<ProjectsNavigation />}
       />
-      {recordName ? <ProjectsNavigation /> : null}
     </div>
   );
 }

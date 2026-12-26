@@ -76,7 +76,9 @@ describe("request editing (H64/H65)", () => {
       }),
     );
     await renderForm(onSaved);
-    await act(async () => userEvent.type(getByLabelText(container, "helpDeskDescription"), " now"));
+    await act(async () =>
+      userEvent.type(getByLabelText(container, /^helpDeskDescription/), " now"),
+    );
     await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
     expect(api.patch).toHaveBeenCalledExactlyOnceWith("/api/helpdesk/requests/12", {
@@ -107,7 +109,7 @@ describe("request editing (H64/H65)", () => {
     await act(async () =>
       userEvent.click(getByRole(document.body, "option", { name: "helpDeskNoChallenge" })),
     );
-    const preference = getByRole(container, "switch");
+    const preference = getByRole(container, "checkbox");
     expect(preference.getAttribute("aria-checked")).toBe("false");
     expect(preference.hasAttribute("disabled")).toBe(true);
     await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));

@@ -43,38 +43,42 @@ export function DraftSubmitBar({
   return (
     <>
       {children}
-      <div className="form-action-footer max-w-(--page-width-form) space-y-(--space-within-section)">
+      <div className="form-action-footer @container w-full max-w-(--page-width-form) space-y-(--space-within-section)">
         <Progress
           value={progress.total ? progress.done : 1}
           max={progress.total || 1}
           aria-label={t("requiredAnswersProgress", progress)}
-          className="absolute inset-x-0 top-0 h-0.5"
+          size="thin"
+          className="absolute inset-x-0 top-0 rounded-none"
         />
         {error}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <SaveStatus state={busy ? "saving" : saveState} showIcon={!busy} />
-          <ActionGroup className="ml-auto">
-            <Button
+        <ActionGroup className="@max-[22rem]:gap-1 @max-sm:*:data-[slot=button]:px-3! @max-[22rem]:*:data-[slot=button]:px-2!">
+          {onSubmit && (
+            <SubmitButton
               type="button"
-              variant="outline"
-              onClick={onSave}
-              disabled={busy || disabled}
-              loading={saving}
+              onClick={onSubmit}
+              pending={submitting}
+              disabled={saving || disabled || !canSubmit}
             >
-              {t("saveDraft")}
-            </Button>
-            {onSubmit && (
-              <SubmitButton
-                type="button"
-                onClick={onSubmit}
-                pending={submitting}
-                disabled={saving || disabled || !canSubmit}
-              >
-                {submitLabel}
-              </SubmitButton>
-            )}
-          </ActionGroup>
-        </div>
+              {submitLabel}
+            </SubmitButton>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onSave}
+            disabled={busy || disabled}
+            loading={saving}
+          >
+            {t("saveDraft")}
+          </Button>
+          <SaveStatus
+            state={busy ? "saving" : saveState}
+            showIcon={!busy}
+            // #1868: two buttons leave a phone no room for the text.
+            labelClassName={onSubmit && "@max-lg:sr-only"}
+          />
+        </ActionGroup>
       </div>
     </>
   );

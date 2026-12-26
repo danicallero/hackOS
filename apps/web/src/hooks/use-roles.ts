@@ -9,7 +9,7 @@ import { useServerResource } from "./use-server-resource";
 export function useRoles({ enabled = true }: { enabled?: boolean } = {}): {
   roles: RoleSummary[];
   error: unknown;
-  reload: () => void;
+  reload: () => Promise<unknown>;
 } {
   const { data, error, reload } = useServerResource(
     PERMISSIONS_RESOURCES.roles,

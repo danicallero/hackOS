@@ -8,6 +8,7 @@ import { JourneyCard } from "@/components/journey/journey-stage";
 import { type StepProps, useFormSubmit } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
@@ -31,7 +32,7 @@ export function DietaryStep(props: StepProps) {
           onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
-        <div className="space-y-(--page-section-gap)">
+        <div className="space-y-(--space-within-section)">
           <DietarySummary />
           {me.dietaryLocked && (
             <p className="text-muted-foreground flex items-start gap-(--space-related) text-sm text-pretty">
@@ -42,7 +43,9 @@ export function DietaryStep(props: StepProps) {
           <JourneyDock
             pending={props.pending}
             secondary={
-              me.dietaryLocked ? undefined : { label: t("change"), onClick: () => setEditing(true) }
+              me.dietaryLocked
+                ? undefined
+                : { label: t("onboardingDietaryChange"), onClick: () => setEditing(true) }
             }
             primary={{
               label: t("onboardingContinue"),
@@ -71,7 +74,11 @@ function DietarySummary() {
         {t("onboardingDietaryYours")}
       </h2>
       {dictionary.error && ids.length > 0 ? (
-        <ContextualError message={t("couldNotLoadDictionary")} onRetry={dictionary.reload} />
+        <ContextualError
+          message={apiErrorText(dictionary.error, t, t("couldNotLoadDictionary"))}
+          error={dictionary.error}
+          onRetry={dictionary.reload}
+        />
       ) : null}
       {ids.length === 0 && !notes && <p className="font-medium">{t("onboardingDietaryNone")}</p>}
       {names.length > 0 && (

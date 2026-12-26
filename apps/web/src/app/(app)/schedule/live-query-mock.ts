@@ -1,5 +1,8 @@
 import { vi } from "vitest";
 
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
 const EMPTY_PAGE = { body: {}, shared: false, dueDate: null };
 
 export const query = {
@@ -25,3 +28,5 @@ export function useLiveQuery(
     refetch: query.refetch,
   };
 }
+
+export const useLiveReload = () => undefined;

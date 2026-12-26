@@ -1,15 +1,12 @@
 import { TranslationDrafts } from "@hackos/shared/translation";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
+import { Pressable as MockPressable, View as MockView } from "react-native";
 
 const mockSuggest = jest.fn();
 const mockReviewed = jest.fn();
 jest.mock("@/components/titled-glass-sheet", () => ({
-  TitledGlassSheet: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
-}));
-jest.mock("@/components/schedule-form-parts", () => ({
-  OptionSheet: ({
+  TitledGlassSheet: ({
     children,
     confirm,
   }: {
@@ -22,10 +19,6 @@ jest.mock("@/components/schedule-form-parts", () => ({
     </MockView>
   ),
 }));
-jest.mock("@/components/RequestFeedback", () => ({
-  RequestFeedback: ({ error }: { error?: Error | null }) =>
-    error ? <MockText>{error.message}</MockText> : null,
-}));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "es",
@@ -33,12 +26,14 @@ jest.mock("@/lib/i18n", () => ({
       params ? `${key} ${Object.values(params).join(" ")}` : key,
   }),
 }));
+jest.mock("@/lib/api", () => ({ ApiError: class extends Error {} }));
 jest.mock("@/lib/translations", () => ({
   suggestTranslations: (...args: unknown[]) => mockSuggest(...args),
   recordReviewed: (...args: unknown[]) => mockReviewed(...args),
 }));
 
 import { TranslationReviewSheet } from "@/components/translation-review-sheet";
+import { currentError } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 const texts = [{ key: "title", label: "Title", values: { es: "Hola", gl: "Ola", en: "" } }];
@@ -88,7 +83,7 @@ it("keeps the text pending when the approval fails (H50)", async () => {
     />,
   );
   await fireEvent.press(await screen.findByLabelText("approveTranslation, Title, englishTag"));
-  expect(await screen.findByText("down")).toBeTruthy();
+  await waitFor(() => expect(currentError()?.message).toBe("couldNotApproveTranslation"));
   expect(onApply).not.toHaveBeenCalled();
   expect(screen.getByDisplayValue("Hello")).toBeTruthy();
 });

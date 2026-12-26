@@ -12,6 +12,9 @@ let mockParams: { id: string; manualBadge?: string; manualNonce?: string } = {
   manualNonce: "1",
 };
 let mockFocused = true;
+let mockCanGoBack = true;
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
 let mockNfcSupport = "supported";
 let mockReaderProps: {
   showAndroidOverlay: boolean;
@@ -34,7 +37,7 @@ jest.mock("@/lib/server-events", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useIsFocused: () => mockFocused,
-  useRouter: () => ({ back: jest.fn() }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
 }));
 jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
 jest.mock("@/components/glass-view", () => ({
@@ -42,8 +45,13 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
-  AdaptiveBackButton: () => null,
-  AdaptiveToolbarButton: () => null,
+  ActionButton: require("./native-ui-mocks").nativeUi.ActionButton,
+  AdaptiveBackButton: ({ onPress }: { onPress: () => void }) =>
+    require("react").createElement(require("react-native").Pressable, {
+      accessibilityLabel: "back",
+      accessibilityRole: "button",
+      onPress,
+    }),
 }));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: (props: unknown) => mockCamera(props) }));
 jest.mock("@/components/scanner-code-entry", () => ({ ScannerCodeEntry: () => null }));
@@ -54,7 +62,7 @@ jest.mock("@/components/nfc-reader", () => ({
   },
 }));
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupportStatus: () => mockNfcSupport }));
-jest.mock("@/components/scanner-transaction-status", () => ({ ScannerQueueStatus: () => null }));
+jest.mock("@/components/scanner-queue-button", () => ({ ScannerQueueButton: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({
   apiFetch: jest.fn().mockResolvedValue({ items: [], byRole: [] }),
@@ -557,19 +565,17 @@ it("starts Android activity NFC on entry without a session button or overlay", a
   }
 });
 
-describe("embedded scanner pane (H22, H55)", () => {
-  it("scans the activity it is given, ignoring route parameters, and keeps the result in the pane", async () => {
-    const originalParams = mockParams;
-    mockParams = { id: "99", manualBadge: "IGNORED", manualNonce: "9" };
-    try {
-      await renderMobile(<ActivityScannerScreen embedded activityId={7} topInset={72} />);
-      expect(await screen.findByText("Workshop")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-      expect(jest.mocked(findPersonByBadge)).not.toHaveBeenCalledWith("IGNORED");
-    } finally {
-      mockParams = originalParams;
-    }
-  });
+it("goes back to where it was opened, or to Schedule from a cold link (H55)", async () => {
+  mockCanGoBack = true;
+  const { unmount } = await renderMobile(<ActivityScannerScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "back" }));
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  mockCanGoBack = false;
+  await unmount();
+  await renderMobile(<ActivityScannerScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "back" }));
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/schedule");
+  mockCanGoBack = true;
 });
 
 it("releases input and publishes local work while the server never responds (H25)", async () => {

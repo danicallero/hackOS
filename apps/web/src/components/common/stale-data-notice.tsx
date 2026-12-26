@@ -1,27 +1,29 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import { Button } from "@/components/ui/button";
+import { RetryButton } from "@/components/common/retry-button";
+import { Alert } from "@/components/ui/alert";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * H72: floats over the viewport so a background failure never moves the page; `inline` is for
- * documentation demos.
- */
-export function StaleDataNotice({ onRetry, inline }: { onRetry: () => void; inline?: boolean }) {
+/** H72: floats over the viewport so a background failure never moves the page. */
+export function StaleDataNotice({
+  error,
+  onRetry,
+  retrying,
+}: {
+  /** Why the refresh failed. */
+  error: unknown;
+} & (
+  | { onRetry: () => Promise<unknown>; retrying?: boolean }
+  | { onRetry: () => unknown; retrying: boolean }
+)) {
   const { t } = useLocale();
   return (
-    <div
+    <Alert
+      variant="warning"
       role="status"
-      className={
-        inline
-          ? "text-warning flex items-center gap-2 px-1 text-sm"
-          : "text-warning bg-card z-overlay rounded-surface shadow-overlay fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 flex max-w-[calc(100vw-2rem)] items-center gap-2 border py-1 pr-1 pl-3 text-sm sm:max-w-md"
-      }
+      className="bg-popover z-overlay shadow-floating fixed bottom-[max(1rem,var(--cookie-notice-inset,0px))] left-4 w-auto max-w-[calc(100vw-2rem)] border sm:max-w-md"
+      action={canRetry(error) && <RetryButton inMessage onRetry={onRetry} retrying={retrying} />}
     >
-      <WarningIcon className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 text-pretty text-foreground">{t("staleDataNotice")}</span>
-      <Button type="button" variant="ghost" onClick={onRetry}>
-        {t("retry")}
-      </Button>
-    </div>
+      {t("staleDataNotice")}
+    </Alert>
   );
 }
