@@ -271,7 +271,7 @@ export function SplitView<T>({
       style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
     >
       {showList && (
-        <div className="min-w-0 max-md:w-full md:sticky md:top-0 md:w-(--split-list-width) md:shrink-0">
+        <div className="min-w-0 max-md:w-full md:sticky md:top-(--sticky-top-offset) md:w-(--split-list-width) md:shrink-0">
           {toolbar && <div className="pb-3 md:py-3 md:pr-4">{toolbar}</div>}
           <ul
             ref={listRef}
@@ -317,7 +317,7 @@ export function SplitView<T>({
             if (event.key === "ArrowLeft") resizeBy(-KEY_STEP);
             if (event.key === "ArrowRight") resizeBy(KEY_STEP);
           }}
-          className="group sticky top-0 flex h-[calc(100dvh-14rem)] w-3 shrink-0 cursor-col-resize justify-center outline-none"
+          className="group sticky top-(--sticky-top-offset) flex h-[calc(100dvh-14rem)] w-3 shrink-0 cursor-col-resize justify-center outline-none"
         >
           <span className="bg-border group-hover:bg-foreground/40 group-focus-visible:bg-ring h-full w-px" />
         </div>

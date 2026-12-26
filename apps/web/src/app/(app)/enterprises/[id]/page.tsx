@@ -185,6 +185,7 @@ function EnterpriseRecord({
           logoNegativeUrl: enterprise.logo_negative_url,
         })}
         className="space-y-(--space-within-section)"
+        stays={false}
       >
         <EnterpriseHeader
           enterprise={enterprise}

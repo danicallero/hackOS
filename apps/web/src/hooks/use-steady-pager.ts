@@ -55,6 +55,8 @@ export function useSteadyPager(
     if (shownStart.current === start) return;
     shownStart.current = start;
     const rows = pager.current && shownBefore(pager.current);
-    if (rows && rows.getBoundingClientRect().top < 0) rows.scrollIntoView({ block: "start" });
+    const { scrollPaddingTop } = getComputedStyle(document.documentElement);
+    const covered = Number.parseFloat(scrollPaddingTop) || 0;
+    if (rows && rows.getBoundingClientRect().top < covered) rows.scrollIntoView({ block: "start" });
   }, [pager, start]);
 }

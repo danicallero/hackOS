@@ -838,6 +838,12 @@ The `EmptyState` and `PageState` contract is in
 - Sticky and opaque bars (live bar, sticky save footer, frozen columns, schedule
   headers) are filled with the shell canvas, never the card fill, so no white
   band shows under them.
+- The page header stays at the top of the app (`useStickyTop`,
+  `components/common/sticky-top.tsx`) and publishes its measured height. Anything
+  else that sticks to the top there starts at `--sticky-top-offset`
+  (`styles/surfaces.css`), which is 0 where the header does not stay; at `top-0` it
+  would end up under it. Over a `HeroBackdrop` the bar is a blurred wash. A header
+  that also holds the record's own data passes `stays={false}`.
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,

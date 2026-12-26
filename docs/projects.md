@@ -359,7 +359,9 @@ The project record's top is the T2 record header (`ProjectRecordHeader` in
 `components/projects/project-overview.tsx`, H18): the way back and the name
 on the title row, over `HeroBackdrop`: the first gallery image blurred,
 else the blue wash. Person and company pages use the same anatomy with the
-photo or logo (`components/common/hero-backdrop.tsx`).
+photo or logo (`components/common/hero-backdrop.tsx`). The header stays on
+screen while the page scrolls, except on company pages, whose header also holds
+the company's data.
 
 Deletion is available from the record to staff with `projects:edit`, or to a sole
 active participant member while the API permits editing or submission withdrawal.

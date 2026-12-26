@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PageHeader } from "./page-header";
+import { RecordLayout } from "./record-layout";
 import { StatusBadge } from "./status-badge";
 
 let container: HTMLDivElement;
@@ -16,6 +17,44 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+describe("staying on screen", () => {
+  const height = () => document.documentElement.style.getPropertyValue("--sticky-top-height");
+  const inApp = (page: React.ReactNode) =>
+    act(() => root.render(<div data-app-main="">{page}</div>));
+
+  it("gives its height to what sticks under it, and takes it back when it leaves", () => {
+    inApp(<PageHeader title="Projects" />);
+    expect(container.querySelector("header")?.dataset.stickyTop).toBe("");
+    expect(height()).toBe("0px");
+    inApp(null);
+    expect(height()).toBe("");
+  });
+
+  it("moves with the bar that holds it", () => {
+    inApp(<RecordLayout header={<PageHeader title="Ada" />}>Record</RecordLayout>);
+    const bars = container.querySelectorAll("[data-sticky-top]");
+    expect(bars).toHaveLength(1);
+    expect(bars[0].querySelector("h1")?.textContent).toBe("Ada");
+  });
+
+  it("keeps a tinted record's title and views in one bar, out of its backdrop", () => {
+    inApp(
+      <RecordLayout backdrop={{}} header={<PageHeader title="Ada" />} views={<nav>Views</nav>}>
+        Record
+      </RecordLayout>,
+    );
+    const bars = container.querySelectorAll("[data-sticky-top]");
+    expect(bars).toHaveLength(1);
+    expect(bars[0].textContent).toBe("AdaViews");
+    expect(bars[0].closest("[data-hero-bleed]")).toBeNull();
+  });
+
+  it("does not measure itself under the public top bar", () => {
+    act(() => root.render(<PageHeader title="Gallery" />));
+    expect(height()).toBe("");
+  });
 });
 
 describe("screen tab titles", () => {

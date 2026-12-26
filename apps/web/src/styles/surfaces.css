@@ -88,6 +88,53 @@ html:has([data-public-top-bar]) {
   scroll-padding-block-start: var(--public-header-height, calc(4rem + 1px));
 }
 
+/* H55: the title, actions and views of a page stay while it scrolls (`useStickyTop`). A window too
+   narrow or too low keeps the room for the content. Whatever else sticks to the top starts under
+   --sticky-top-offset, and so does anything scrolled to. */
+html {
+  --sticky-top-offset: 0px;
+}
+
+@media (width >= 64rem) and (height >= 40rem) {
+  html:has([data-app-main] [data-sticky-top]) {
+    --sticky-top-offset: calc(var(--sticky-top-height, 0px) + 0.75rem);
+    scroll-padding-block-start: var(--sticky-top-offset);
+  }
+
+  [data-app-main] [data-sticky-top] {
+    position: sticky;
+    top: 0.75rem;
+    z-index: var(--z-nav);
+
+    /* Past both edges of the column, where rows paint their hover. */
+    &::before {
+      position: absolute;
+      inset: -0.75rem -0.75rem 0;
+      z-index: -1;
+      background: var(--background);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &[data-stuck]::before {
+      opacity: 1;
+    }
+
+    /* The views bring their own line. */
+    &[data-stuck]:not(:has([data-slot="underline-nav"]))::before {
+      bottom: -0.75rem;
+      border-block-end: 1px solid var(--border);
+    }
+  }
+
+  /* Over a tint or an image, a wash of the canvas shows what is behind instead of a band. */
+  [data-app-main] [data-hero-content][data-sticky-top]::before {
+    background: color-mix(in srgb, var(--background) 70%, transparent);
+    backdrop-filter: blur(24px);
+  }
+}
+
 /* The cookie notice floats over the viewport; it publishes --cookie-notice-inset
    so the page can scroll its last content and actions clear of it (#1179). */
 body {
@@ -124,7 +171,7 @@ body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
 
 /* Keep secondary text legible over full-bleed washes and images. */
 body:has([data-hero-bleed]) [data-slot="page-header"],
-[data-hero-bleed] > [data-hero-content] {
+[data-hero-content] {
   --muted-foreground: var(--foreground);
   --color-muted-foreground: var(--foreground);
 }
