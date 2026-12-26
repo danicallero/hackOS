@@ -1,13 +1,14 @@
-import type { JudgingWish } from "@hackos/shared/judging-wish";
-import { queueMinutes } from "@hackos/shared/queue-estimate";
+import { createHash } from "node:crypto";
+import { thirdsOf } from "./wish-hours.js";
 
 /**
  * H29, H30: the draw that gives every waiting team its place, in all the queues at once. Pure: the
- * same input and random numbers always give the same places. The API draws with a stored seed and
- * the planner plays invented days with it in the browser.
+ * same input and seed always give the same places, so a draw can be repeated from its audit entry.
  *
  * Times are minutes from the moment the judging starts (or from now once it has).
  */
+
+export type JudgingWish = "no_preference" | "early" | "middle" | "late";
 
 export interface DrawQueue {
   id: number;
@@ -24,11 +25,11 @@ export interface DrawQueue {
 
 export interface DrawInput {
   queues: DrawQueue[];
-  /** `firstWithin`: minutes it has for its first presentation (`firstWithin`); null, no wish. */
+  /** `firstWithin`: minutes it has for its first presentation (`wish-hours.ts`); null, no wish. */
   teams: { id: number; wish: JudgingWish; firstWithin: number | null }[];
   /** Teams that share a person, who can only be in one of them at a time (H30). */
   sharedPeople: number[][];
-  /** H30: from the end of a presentation until its people can be called again (H30). */
+  /** H30: from the end of a presentation until its people can be called again (`rest.ts`). */
   handoffMinutes: number;
 }
 
@@ -55,6 +56,8 @@ export interface DrawResult {
   summary: DrawSummary;
 }
 
+/** Bump when the same input and seed stop giving the same places. */
+export const DRAW_VERSION = 2;
 export const LONG_WAIT_MINUTES = 90;
 
 const LONG_WAIT_STARTS = 60;
@@ -81,19 +84,15 @@ const WEIGHTS = {
   evenWait: 4,
 };
 
-export type Random = () => number;
+type Random = () => number;
 
-/** sfc32: uniform, small and the same everywhere. Each number of the seed is 32 bits. */
-export function randomFrom([one, two, three, start]: readonly [
-  number,
-  number,
-  number,
-  number,
-]): Random {
-  let a = one;
-  let b = two;
-  let c = three;
-  let counter = start;
+/** sfc32 over a SHA-256 of the seed: uniform, small and the same on every Node version. */
+function randomFrom(seed: string): Random {
+  const digest = createHash("sha256").update(seed).digest();
+  let a = digest.readInt32LE(0);
+  let b = digest.readInt32LE(4);
+  let c = digest.readInt32LE(8);
+  let counter = digest.readInt32LE(12);
   const next = () => {
     // `>>> 0` keeps every sum in 32 bits, which is part of the algorithm.
     const t = (a + b + counter) >>> 0;
@@ -106,53 +105,6 @@ export function randomFrom([one, two, three, start]: readonly [
   };
   for (let i = 0; i < 16; i += 1) next();
   return next;
-}
-
-/**
- * The time a team has for its FIRST presentation: until the first of its queues ends. The others
- * come after it, so in several challenges only this stays true whatever their lengths are.
- */
-export const firstWithin = (minutesOfItsQueues: number[]) => Math.min(...minutesOfItsQueues);
-
-export function thirdsOf(minutes: number) {
-  const third = minutes / 3;
-  return {
-    early: { from: 0, to: third },
-    middle: { from: third, to: 2 * third },
-    late: { from: 2 * third, to: minutes },
-  };
-}
-
-/** The hours each team saw when it chose, from the teams of its queues. */
-export function withHours(
-  input: Omit<DrawInput, "teams"> & { teams: { id: number; wish: JudgingWish }[] },
-): DrawInput {
-  const minutes = (queue: DrawQueue) => {
-    const room = { paused: false, capacity: 0, atDoor: 0, team: null };
-    return queueMinutes(
-      {
-        presentationMinutes: queue.cycleMinutes - queue.preparationMinutes,
-        preparationMinutes: queue.preparationMinutes,
-        started: false,
-        rooms: Array.from({ length: queue.rooms }, () => room),
-      },
-      queue.placed.length + queue.toPlace.length,
-    );
-  };
-  const queues = input.queues.map((queue) => ({
-    teams: new Set([...queue.placed, ...queue.toPlace]),
-    minutes: minutes(queue),
-  }));
-  return {
-    ...input,
-    teams: input.teams.map((team) => {
-      const own = queues.filter((queue) => queue.teams.has(team.id));
-      return {
-        ...team,
-        firstWithin: own.length > 0 ? firstWithin(own.map((queue) => queue.minutes)) : null,
-      };
-    }),
-  };
 }
 
 function shuffle<T>(items: T[], random: Random): T[] {
@@ -511,7 +463,8 @@ function summarize(problem: Problem): DrawSummary {
 }
 
 /** The draw in small steps; the last value is the result. */
-export function* drawSteps(input: DrawInput, random: Random): Generator<void, DrawResult> {
+export function* drawSteps(input: DrawInput, seed: string): Generator<void, DrawResult> {
+  const random = randomFrom(seed);
   const problem = buildProblem(input, random);
   let best: { cost: number; played: number[][]; starts: number[] } | null = null;
   for (let restart = 0; restart < RESTARTS; restart += 1) {
@@ -552,8 +505,8 @@ function resultOf(problem: Problem, played: number[][]): DrawResult {
 }
 
 /** The whole draw at once. It holds the thread, so a server uses `drawSteps`. */
-export function draw(input: DrawInput, random: Random): DrawResult {
-  const steps = drawSteps(input, random);
+export function draw(input: DrawInput, seed: string): DrawResult {
+  const steps = drawSteps(input, seed);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
@@ -567,7 +520,7 @@ export function playOrder(
   /** As the automatic calls do, which pass over a resting team (H30). */
   { skipResting = false } = {},
 ): DrawResult {
-  const problem = buildProblem(input, randomFrom([0, 0, 0, 0]));
+  const problem = buildProblem(input, randomFrom(""));
   const teamIndex = new Map(problem.teamIds.map((id, index) => [id, index]));
   const free = problem.queues.map((queue) => {
     const turnOf = new Map(queue.free.map((turn) => [problem.turns[turn]!.team, turn]));

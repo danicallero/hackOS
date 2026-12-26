@@ -1,21 +1,14 @@
 import type { PlanQueue } from "@hackos/shared/judging-plan";
-import type { JudgingWish } from "@hackos/shared/judging-wish";
-import {
-  type DrawInput,
-  drawSteps,
-  LONG_WAIT_MINUTES,
-  type Random,
-  randomFrom,
-  withHours,
-} from "@hackos/shared/queue-draw";
+import { type Random, randomFrom } from "@hackos/shared/judging-spread";
 
 /**
- * H29, H30: plays the judging minute by minute, with teams that arrive late or never and talks that
- * run short or long. The estimate says when the queues end if everything goes as planned; this says
- * how far off that may be.
+ * H29, H30: plays the judging minute by minute on many invented days, with some teams late and talks
+ * that run short or long. The estimate says when the queues end if everything goes as planned; this
+ * says when they usually end, and when on a bad day.
  */
 
-export interface DayQueue extends PlanQueue {
+export interface DayQueue extends Omit<PlanQueue, "teams" | "fullTeams"> {
+  mandatory: boolean;
   /** Known teams with a place, in order, and without one. */
   placed: number[];
   toPlace: number[];
@@ -26,58 +19,49 @@ export interface DayQueue extends PlanQueue {
 export interface DayInput {
   projects: number;
   queues: DayQueue[];
-  teams: { id: number; wish: JudgingWish }[];
+  /** The teams of each queue on each day: one possible spread of the projects. */
+  days: number[][];
   sharedPeople: number[][];
-  /** Share of the projects with people of another one, for invented teams. Else, as in the known. */
-  sharedProjects?: number;
-  /** How many projects enter each number of queues, when no team is known to copy. */
-  queuesPerProject?: [queues: number, projects: number][];
+  /** Share of the invented projects with people of another one. */
+  sharedProjects: number;
+  /** How many invented projects enter each number of queues, besides the mandatory ones. */
+  byChallenges: [challenges: number, projects: number][];
   handoffMinutes: number;
-  /** Shares of the teams, from 0 to 1. */
-  late: number;
-  missing: number;
-  /** The same seed and plan always give the same days. */
-  seed: number;
 }
 
-export interface QueueDays {
+export interface QueueOutlook {
   id: number;
-  averageFinish: number;
-  worstFinish: number;
-  /** Minutes in which one of its rooms was empty with teams left, on average. */
-  idleMinutes: number;
-  /** From the call to the start of the presentation. */
-  doorMinutes: number;
+  usualEnd: number;
+  badEnd: number;
+  /** The fewest teams at each door with which the queue does not end later. */
+  places: number;
 }
 
-export interface DaySummary {
-  /** Minutes from the start, or from now once it has started. */
-  averageFinish: number;
-  worstFinish: number;
-  /** Teams that wait over an hour and a half between two presentations, on average. */
-  longWaitTeams: number;
-  days: number;
-  queues: QueueDays[];
+/** Minutes from the start, or from now once it has started. */
+export interface Outlook {
+  usualEnd: number;
+  /** One day in ten ends later. */
+  badEnd: number;
+  queues: QueueOutlook[];
 }
 
-/** What the simulation takes for granted, shown beside its results. */
-export const DAY_RULES = {
+/** What every invented day takes for granted, explained in `docs/queue-operator.md`. */
+const RULES = {
+  /** From the call to the door. */
   walkMinutes: [2, 4],
+  lateTeams: 0.2,
   lateMinutes: 10,
-  /** At the door, before another team takes the place of one that does not come. */
-  patienceMinutes: 10,
   /** Each talk lasts this share of the planned time. */
   talk: [0.8, 1.2],
-  days: 12,
+  badDay: 0.9,
 } as const;
 
-/** The orders are drawn a few times and each is played on several days: drawing is the slow part. */
-const DRAWS = 3;
-const DAYS_PER_DRAW = DAY_RULES.days / DRAWS;
 /** Nothing lasts this long; it only stops a plan that would never end. */
 const LONGEST_DAY = 4_000;
 
-const numbered = (...[a = 0, b = 0, c = 0, d = 0]: number[]): Random => randomFrom([a, b, c, d]);
+const DOOR_OPTIONS = [1, 2, 3];
+/** Ending this much later, or less, is not worth more people standing at every door. */
+const SAME_END_MINUTES = 10;
 
 const between = ([least, most]: readonly [number, number], share: number) =>
   least + (most - least) * share;
@@ -87,12 +71,12 @@ function takeOut<T>(items: T[], random: Random): T {
   return taken as T;
 }
 
-interface InventedTeam {
+interface Team {
   id: number;
-  wish: JudgingWish;
+  known: boolean;
   queues: Set<number>;
-  /** Queues it should enter, when there was no team to copy. */
-  wanted?: number;
+  /** Queues an invented team should enter. */
+  wanted: number;
 }
 
 function pickNumber(shares: [value: number, share: number][], random: Random) {
@@ -101,120 +85,93 @@ function pickNumber(shares: [value: number, share: number][], random: Random) {
     left -= share;
     if (left < 0) return value;
   }
-  return undefined;
+  return 0;
 }
 
-/** The known teams, some of them left out or repeated until there are `projects`. */
-function inventTeams(input: DayInput, random: Random): InventedTeam[] {
-  const { projects, queues, teams } = input;
-  const entered = new Map(teams.map(({ id }) => [id, new Set<number>()]));
+/** The known teams, some of them left out or others invented until there are `projects`. */
+function inventTeams({ projects, queues, byChallenges }: DayInput, most: number, random: Random) {
+  const known = new Map<number, Team>();
   for (const queue of queues)
-    for (const id of [...queue.placed, ...queue.toPlace]) entered.get(id)?.add(queue.id);
-  const known = teams.map(
-    ({ id, wish }): InventedTeam => ({ id, wish, queues: new Set(entered.get(id)) }),
-  );
-  const chosen = [...known];
-  const total = Math.max(projects, ...queues.map((queue) => queue.teams));
-  while (chosen.length > total) takeOut(chosen, random);
-  let nextId = Math.max(0, ...teams.map((team) => team.id)) + 1;
-  while (chosen.length < total) {
-    const like = known[Math.floor(random() * known.length)];
-    chosen.push({
-      id: nextId,
-      wish: like?.wish ?? "no_preference",
-      queues: new Set(like?.queues),
-      wanted: like ? undefined : pickNumber(input.queuesPerProject ?? [], random),
-    });
+    for (const id of [...queue.placed, ...queue.toPlace]) {
+      const team = known.get(id) ?? { id, known: true, queues: new Set(), wanted: 0 };
+      team.queues.add(queue.id);
+      known.set(id, team);
+    }
+  const teams = [...known.values()];
+  const total = Math.max(projects, most);
+  while (teams.length > total) takeOut(teams, random);
+  const everybody = queues.filter((queue) => queue.mandatory).length;
+  let nextId = Math.max(0, ...known.keys()) + 1;
+  while (teams.length < total) {
+    const wanted = everybody + pickNumber(byChallenges, random);
+    teams.push({ id: nextId, known: false, queues: new Set(), wanted });
     nextId += 1;
   }
-  return chosen;
+  return teams;
 }
 
-/** Teams enter or leave a queue at random until it has the number of the plan. */
-function fitQueues(teams: InventedTeam[], queues: DayQueue[], random: Random) {
-  for (const { id, teams: planned } of queues) {
-    const members = teams.filter((team) => team.queues.has(id));
-    const others = teams.filter((team) => !team.queues.has(id));
-    while (members.length > planned) takeOut(members, random).queues.delete(id);
-    const eager = others.filter((team) => (team.wanted ?? 0) > team.queues.size);
-    const calm = others.filter((team) => (team.wanted ?? 0) <= team.queues.size);
-    for (let missing = planned - members.length; missing > 0; missing -= 1)
-      takeOut(eager.length > 0 ? eager : calm, random).queues.add(id);
-  }
+/** Teams enter or leave a queue at random until it has the number of the day. */
+function fitQueue(teams: Team[], id: number, planned: number, random: Random) {
+  const members = teams.filter((team) => team.queues.has(id));
+  const others = teams.filter((team) => !team.queues.has(id));
+  while (members.length > planned) takeOut(members, random).queues.delete(id);
+  const eager = others.filter((team) => team.wanted > team.queues.size);
+  const calm = others.filter((team) => team.wanted <= team.queues.size);
+  for (let missing = planned - members.length; missing > 0; missing -= 1)
+    takeOut(eager.length > 0 ? eager : calm, random).queues.add(id);
 }
 
-/**
- * Invented teams that are the same people with a second project, usually for another queue. Their
- * turns clash like those of any real pair.
- */
-function inventSharedPeople(input: DayInput, teams: InventedTeam[], random: Random): number[][] {
-  const known = new Set(input.teams.map((team) => team.id));
-  const present = new Set(teams.map((team) => team.id));
-  const real = input.sharedPeople
-    .map((ids) => ids.filter((id) => present.has(id)))
-    .filter((ids) => ids.length > 1);
-  const share =
-    input.sharedProjects ?? new Set(input.sharedPeople.flat()).size / Math.max(1, known.size);
-  const pool = teams.filter((team) => !known.has(team.id));
-  const everyone = new Set(
-    input.queues.flatMap((queue) => (queue.teams >= teams.length ? queue.id : [])),
-  );
+/** Invented teams that are the same people with a second project, usually for another queue. */
+function inventSharedPeople(input: DayInput, teams: Team[], random: Random): number[][] {
+  const everybody = new Set(input.queues.flatMap((queue) => (queue.mandatory ? queue.id : [])));
+  const pool = teams.filter((team) => !team.known);
   const pairs: number[][] = [];
-  for (let left = Math.round((share * pool.length) / 2); left > 0 && pool.length > 1; left -= 1) {
+  for (let left = Math.round((input.sharedProjects * pool.length) / 2); left > 0; left -= 1) {
+    if (pool.length < 2) break;
     const one = takeOut(pool, random);
     const elsewhere = pool.filter((other) =>
-      [...other.queues].every((id) => everyone.has(id) || !one.queues.has(id)),
+      [...other.queues].every((id) => everybody.has(id) || !one.queues.has(id)),
     );
     const other = takeOut(elsewhere.length > 0 ? elsewhere : [...pool], random);
     pool.splice(pool.indexOf(other), 1);
     pairs.push([one.id, other.id]);
   }
-  return [...real, ...pairs];
+  return pairs;
 }
 
-/** One possible event with the numbers of the plan. */
-export function inventDay(input: DayInput, draw: number): DrawInput {
-  const random = numbered(input.seed, draw, 1);
-  const teams = inventTeams(input, random);
-  fitQueues(teams, input.queues, random);
-  return withHours({
-    teams: teams.map(({ id, wish }) => ({ id, wish })),
-    sharedPeople: inventSharedPeople(input, teams, random),
-    handoffMinutes: input.handoffMinutes,
-    queues: input.queues.map((queue) => {
-      const members = new Set(teams.flatMap((team) => (team.queues.has(queue.id) ? team.id : [])));
-      const placed = queue.placed.filter((id) => members.delete(id));
-      return {
-        id: queue.id,
-        rooms: Math.max(1, queue.rooms.length),
-        cycleMinutes: queue.presentationMinutes + queue.preparationMinutes,
-        preparationMinutes: queue.preparationMinutes,
-        placed,
-        toPlace: [...members],
-      };
-    }),
+export interface InventedDay {
+  /** Every team of each queue, the first one first. */
+  order: ReadonlyMap<number, number[]>;
+  sharedPeople: number[][];
+}
+
+/**
+ * One possible event. Teams without a place come in any order: the draw spares them long waits, but
+ * the queues end at the same time.
+ */
+export function inventDay(input: DayInput, day: number): InventedDay {
+  const random = randomFrom(day, 1);
+  const planned = input.days[day] ?? [];
+  const teams = inventTeams(input, Math.max(0, ...planned), random);
+  input.queues.forEach(({ id }, index) => {
+    fitQueue(teams, id, planned[index] ?? 0, random);
   });
-}
-
-/** How many teams are in each number of queues, in one possible event of the plan. */
-export function teamsByQueues(input: DayInput): Map<number, number> {
-  const times = new Map<number, number>();
-  for (const queue of inventDay(input, 0).queues)
-    for (const id of [...queue.placed, ...queue.toPlace]) times.set(id, (times.get(id) ?? 0) + 1);
-  const counts = new Map<number, number>();
-  for (const queues of times.values()) counts.set(queues, (counts.get(queues) ?? 0) + 1);
-  return new Map([...counts].sort(([a], [b]) => a - b));
-}
-
-interface CalledTeam {
-  id: number;
-  calledAt: number;
-  arrivesAt: number;
+  const order = input.queues.map(({ id, placed }): [number, number[]] => {
+    const members = new Set(teams.flatMap((team) => (team.queues.has(id) ? team.id : [])));
+    const first = placed.filter((team) => members.delete(team));
+    const rest = [...members];
+    while (rest.length > 0) first.push(takeOut(rest, random));
+    return [id, first];
+  });
+  return {
+    order: new Map(order),
+    sharedPeople: [...input.sharedPeople, ...inventSharedPeople(input, teams, random)],
+  };
 }
 
 interface PlayedRoom {
   doorPlaces: number;
-  door: CalledTeam[];
+  door: { id: number; arrivesAt: number }[];
   inside: { id: number; until: number } | null;
 }
 
@@ -224,8 +181,6 @@ interface PlayedQueue {
   waiting: number[];
   rooms: PlayedRoom[];
   finish: number;
-  idleMinutes: number;
-  doorMinutes: number[];
 }
 
 /** The rules of one day: who arrives when, how long each talk takes and whose people are free. */
@@ -234,13 +189,11 @@ class Day {
   readonly turns = new Map<number, { start: number; end: number }[]>();
   private readonly busy = new Set<number>();
   private readonly restsUntil = new Map<number, number>();
-  private readonly missedOnce = new Set<string>();
   private readonly linked = new Map<number, Set<number>>();
 
   constructor(
     private readonly input: DayInput,
-    order: ReadonlyMap<number, number[]>,
-    sharedPeople: number[][],
+    { order, sharedPeople }: InventedDay,
     private readonly day: number,
   ) {
     for (const ids of sharedPeople)
@@ -262,21 +215,18 @@ class Day {
           inside: inside[index] ?? null,
         })),
         finish: 0,
-        idleMinutes: 0,
-        doorMinutes: [],
       };
     });
   }
 
   /** The same team has the same luck in every plan, so two plans differ only in what changed. */
   private luck(kind: number, queue: number, team: number) {
-    return randomFrom([this.input.seed * 1_000 + this.day, kind, queue, team])();
+    return randomFrom(this.day, kind, queue, team)();
   }
 
   private arrival(queue: number, team: number, now: number) {
-    if (this.luck(1, queue, team) < this.input.missing) return Number.POSITIVE_INFINITY;
-    const walk = Math.round(between(DAY_RULES.walkMinutes, this.luck(2, queue, team)));
-    const late = this.luck(3, queue, team) < this.input.late ? DAY_RULES.lateMinutes : 0;
+    const walk = Math.round(between(RULES.walkMinutes, this.luck(2, queue, team)));
+    const late = this.luck(3, queue, team) < RULES.lateTeams ? RULES.lateMinutes : 0;
     return now + walk + late;
   }
 
@@ -294,21 +244,6 @@ class Day {
     room.inside = null;
   }
 
-  /** H34: a team that does not come goes to the end of the queue, and out of it the second time. */
-  private giveUpOnMissing(queue: PlayedQueue, room: PlayedRoom, now: number) {
-    if (room.inside) return;
-    const hasGone = (team: CalledTeam) =>
-      team.arrivesAt === Number.POSITIVE_INFINITY &&
-      now - team.calledAt >= DAY_RULES.patienceMinutes;
-    for (const { id } of room.door.filter(hasGone)) {
-      this.busy.delete(id);
-      const key = `${queue.id}:${id}`;
-      if (!this.missedOnce.has(key)) queue.waiting.push(id);
-      this.missedOnce.add(key);
-    }
-    room.door = room.door.filter((team) => !hasGone(team));
-  }
-
   private callNext(queue: PlayedQueue, room: PlayedRoom, now: number): boolean {
     // With no places at the door, a team is called once the room is free.
     const places = Math.max(room.doorPlaces, room.inside ? 0 : 1);
@@ -317,7 +252,7 @@ class Day {
     if (next === -1) return false;
     const [id] = queue.waiting.splice(next, 1) as [number];
     this.busy.add(id);
-    room.door.push({ id, calledAt: now, arrivesAt: this.arrival(queue.id, id, now) });
+    room.door.push({ id, arrivesAt: this.arrival(queue.id, id, now) });
     return true;
   }
 
@@ -326,22 +261,18 @@ class Day {
     if (room.inside) return false;
     const here = room.door.findIndex((team) => team.arrivesAt <= now);
     if (here === -1) return false;
-    const [team] = room.door.splice(here, 1) as [CalledTeam];
-    const share = between(DAY_RULES.talk, this.luck(4, queue.id, team.id));
+    const [{ id }] = room.door.splice(here, 1) as [PlayedRoom["door"][number]];
+    const share = between(RULES.talk, this.luck(4, queue.id, id));
     const end = now + Math.max(1, Math.round(queue.cycle * share));
-    room.inside = { id: team.id, until: end };
-    queue.doorMinutes.push(now - team.calledAt);
-    this.turns.set(team.id, [...(this.turns.get(team.id) ?? []), { start: now, end }]);
+    room.inside = { id, until: end };
+    this.turns.set(id, [...(this.turns.get(id) ?? []), { start: now, end }]);
     return true;
   }
 
   /** False once nobody is left. */
   minute(now: number): boolean {
     const rooms = this.queues.flatMap((queue) => queue.rooms.map((room) => ({ queue, room })));
-    for (const { queue, room } of rooms) {
-      this.finishTalk(queue, room, now);
-      this.giveUpOnMissing(queue, room, now);
-    }
+    for (const { queue, room } of rooms) this.finishTalk(queue, room, now);
     let moved = true;
     while (moved) {
       moved = false;
@@ -350,139 +281,55 @@ class Day {
         if (this.letIn(queue, room, now)) moved = true;
       }
     }
-    let goesOn = false;
-    for (const { queue, room } of rooms) {
-      const left = queue.waiting.length > 0 || room.door.length > 0;
-      if (left && !room.inside) queue.idleMinutes += 1;
-      if (left || room.inside) goesOn = true;
-    }
-    return goesOn;
+    return rooms.some(
+      ({ queue, room }) => queue.waiting.length > 0 || room.door.length > 0 || room.inside,
+    );
   }
 }
 
-/** `order`: every team of each queue, the first one first. */
-export function playDay(
-  input: DayInput,
-  order: ReadonlyMap<number, number[]>,
-  sharedPeople: number[][],
-  day: number,
-) {
-  const played = new Day(input, order, sharedPeople, day);
+export function playDay(input: DayInput, invented: InventedDay, day: number) {
+  const played = new Day(input, invented, day);
   let now = 0;
   while (now < LONGEST_DAY && played.minute(now)) now += 1;
-  const waitsLong = (own: { start: number; end: number }[]) =>
-    own.some((turn, index) => {
-      const before = own[index - 1];
-      return before !== undefined && turn.start - before.end > LONG_WAIT_MINUTES;
-    });
-  return {
-    finish: Math.max(0, ...played.queues.map((queue) => queue.finish)),
-    longWaitTeams: [...played.turns.values()].filter(waitsLong).length,
-    turns: played.turns,
-    queues: played.queues,
-  };
-}
-
-interface DrawnEvent {
-  order: ReadonlyMap<number, number[]>;
-  sharedPeople: number[][];
-}
-
-/** The order of the queues in a few possible events. Yields the share done, from 0 to 1. */
-function* drawEvents(input: DayInput): Generator<number, DrawnEvent[]> {
-  const events: DrawnEvent[] = [];
-  for (let draw = 0; draw < DRAWS; draw += 1) {
-    const event = inventDay(input, draw);
-    const steps = drawSteps(event, numbered(input.seed, draw, 2));
-    let step = steps.next();
-    while (!step.done) {
-      yield draw / DRAWS;
-      step = steps.next();
-    }
-    const drawn = step.value.order;
-    events.push({
-      order: new Map(
-        event.queues.map(({ id, placed }) => [id, [...placed, ...(drawn.get(id) ?? [])]]),
-      ),
-      sharedPeople: event.sharedPeople,
-    });
-    yield (draw + 1) / DRAWS;
-  }
-  return events;
-}
-
-const playEvents = (input: DayInput, events: DrawnEvent[]) =>
-  summarize(
-    input,
-    events.flatMap(({ order, sharedPeople }, draw) =>
-      Array.from({ length: DAYS_PER_DRAW }, (_, day) =>
-        playDay(input, order, sharedPeople, draw * DAYS_PER_DRAW + day),
-      ),
-    ),
-  );
-
-/** Yields the share done, from 0 to 1, so that the caller can show it and stop. */
-export function* simulateDays(input: DayInput): Generator<number, DaySummary> {
-  return playEvents(input, yield* drawEvents(input));
-}
-
-const DOOR_OPTIONS = [1, 2, 3];
-/** Ending this much later, or less, is not worth more people standing at every door. */
-const SAME_END_MINUTES = 10;
-
-export interface DoorAdvice {
-  id: number;
-  /** The fewest teams at each door with which the queue does not end later. */
-  places: number;
-  /** How much later it would end with one team less at each door. Null when there is no less. */
-  laterWithLess: number | null;
-}
-
-/**
- * How many teams should wait at each door. Every number is played on the same days. More teams at a
- * door are also more teams that no other room can call, so the smallest that is enough wins.
- */
-export function* adviseDoors(input: DayInput): Generator<number, DoorAdvice[]> {
-  const events = yield* drawEvents(input);
-  const played = DOOR_OPTIONS.map((places) => {
-    const queues = input.queues.map((queue) => ({
-      ...queue,
-      rooms: queue.rooms.map((room) => ({ ...room, doorPlaces: places })),
-    }));
-    return playEvents({ ...input, queues }, events).queues;
-  });
-  return input.queues.map(({ id }, index) => {
-    const ends = played.map((queues) => queues[index]?.averageFinish ?? 0);
-    const best = Math.min(...ends);
-    const chosen = ends.findIndex((end) => end - best <= SAME_END_MINUTES);
-    const less = ends[chosen - 1];
-    return {
-      id,
-      places: DOOR_OPTIONS[chosen] ?? 1,
-      laterWithLess: less === undefined ? null : Math.round(less - (ends[chosen] ?? 0)),
-    };
-  });
+  return { ends: played.queues.map((queue) => queue.finish), turns: played.turns };
 }
 
 const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 
-function summarize(input: DayInput, days: ReturnType<typeof playDay>[]): DaySummary {
-  const spread = (ends: number[]) => ({
-    averageFinish: mean(ends),
-    worstFinish: Math.max(0, ...ends),
-  });
+/** The value that only the worst days pass. */
+export const onBadDay = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.ceil(values.length * RULES.badDay) - 1] ?? 0;
+
+/** Every number of places at the door is played on the same days, so only the doors differ. */
+export function judgingOutlook(input: DayInput): Outlook {
+  const days = input.days.map((_, day) => inventDay(input, day));
+  const play = (queues: DayQueue[]) =>
+    days.map((day, index) => playDay({ ...input, queues }, day, index).ends);
+  const now = play(input.queues);
+  const withDoors = DOOR_OPTIONS.map((doorPlaces) =>
+    play(
+      input.queues.map((queue) => ({
+        ...queue,
+        rooms: queue.rooms.map((room) => ({ ...room, doorPlaces })),
+      })),
+    ),
+  );
+  const endsOf = (played: number[][], index: number) => played.map((ends) => ends[index] ?? 0);
+  const all = now.map((ends) => Math.max(0, ...ends));
   return {
-    ...spread(days.map((day) => day.finish)),
-    longWaitTeams: mean(days.map((day) => day.longWaitTeams)),
-    days: days.length,
+    usualEnd: mean(all),
+    badEnd: onBadDay(all),
     queues: input.queues.map(({ id }, index) => {
-      const own = days.flatMap((day) => day.queues[index] ?? []);
+      const own = endsOf(now, index);
+      const doors = withDoors.map((played) => mean(endsOf(played, index)));
+      const best = Math.min(...doors);
+      const enough = doors.findIndex((end) => end - best <= SAME_END_MINUTES);
       return {
         id,
-        ...spread(own.map((queue) => queue.finish)),
-        idleMinutes: mean(own.map((queue) => queue.idleMinutes)),
-        doorMinutes: mean(own.flatMap((queue) => queue.doorMinutes)),
+        usualEnd: mean(own),
+        badEnd: onBadDay(own),
+        places: DOOR_OPTIONS[enough] ?? 1,
       };
     }),
   };

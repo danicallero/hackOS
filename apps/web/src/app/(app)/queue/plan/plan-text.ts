@@ -1,11 +1,11 @@
 "use client";
 
-import { intlLocales, joinNames } from "@hackos/shared/intl";
-import type { JudgingGuess } from "@hackos/shared/judging-guess";
+import { intlLocales } from "@hackos/shared/intl";
 import type { Language } from "@hackos/shared/locale";
 import { formatDurationMinutes, formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
-import type { PlanQueueView, PlanView } from "./plan-model";
+import { lacksRooms, type PlanView } from "./plan-model";
+import type { PlanOutlook } from "./use-outlook";
 
 /** A time of day, or how long it takes while the event has no judging hours. */
 export function usePlanTime(origin: string | null) {
@@ -25,66 +25,48 @@ export const shortNumber = (value: number, language: Language) =>
 
 export type PlanTone = "success" | "warning" | "danger" | "neutral";
 
-/** The answer of the plan, in one sentence, and what it would take when it does not fit. */
+/** When the plan usually ends and when on a bad day, and what it would take if that is late. */
 export function planAnswer(
   view: PlanView,
+  { status, plans: [outlook] }: PlanOutlook,
   t: Translate,
   time: (minutes: number) => string,
 ): { tone: PlanTone; text: string } {
   const { plan, length } = view;
+  const count = plan.rooms;
   if (view.queues.every((queue) => queue.teams === 0))
     return { tone: "neutral", text: t("judgingPlanNobody") };
   const needed =
     plan.roomsNeeded === null
-      ? ""
-      : plan.roomsNeeded <= plan.rooms
-        ? ` ${t("judgingPlanShareBetter")}`
-        : ` ${t("judgingPlanNeeds", { count: plan.roomsNeeded })}`;
+      ? t("judgingPlanNeverFits")
+      : plan.roomsNeeded > count
+        ? t("judgingPlanNeeds", { count: plan.roomsNeeded })
+        : t("judgingPlanShareBetter");
   const withoutRoom = view.queues.filter(
     (queue) => queue.teams > 0 && plan.queues.get(queue.id)?.finishesIn === null,
   );
-  if (plan.finishesIn === null) {
-    const [first] = withoutRoom;
+  const [first] = withoutRoom;
+  if (first) {
     const text =
-      withoutRoom.length === 1 && first
+      withoutRoom.length === 1
         ? t("judgingPlanQueueWithoutRoom", { queue: first.name })
         : t("judgingPlanQueuesWithoutRoom", { count: withoutRoom.length });
-    return { tone: "danger", text: text + needed };
+    return { tone: "danger", text: length === null ? text : `${text} ${needed}` };
   }
-  const end = { count: plan.rooms, time: time(plan.finishesIn) };
-  if (length === null)
-    return {
-      tone: "neutral",
-      text: t(view.origin === null ? "judgingPlanLasts" : "judgingPlanEnds", end),
-    };
-  const spare = Math.round(length - plan.finishesIn);
-  const gap = formatDurationMinutes(Math.abs(spare), t);
-  if (spare < 0)
-    return {
-      tone: "danger",
-      text:
-        t("judgingPlanLate", { ...end, gap }) +
-        (plan.roomsNeeded === null ? ` ${t("judgingPlanNeverFits")}` : needed),
-    };
-  if (spare === 0) return { tone: "warning", text: t("judgingPlanJust", end) + needed };
-  if (spare < view.marginMinutes)
-    return { tone: "warning", text: t("judgingPlanTight", { ...end, gap }) + needed };
-  return { tone: "success", text: t("judgingPlanFits", { ...end, gap }) };
-}
-
-export function queueTimes(queue: PlanQueueView, t: Translate, language: Language) {
-  return t("judgingPlanTurn", {
-    presentation: shortNumber(queue.presentationMinutes, language),
-    preparation: shortNumber(queue.preparationMinutes, language),
+  if (status === "failed") return { tone: "danger", text: t("judgingPlanSimulationFailed") };
+  if (status === "working" || !outlook)
+    return { tone: "neutral", text: t("judgingPlanWorking", { count }) };
+  const { usualEnd, badEnd } = outlook;
+  const text = t(view.origin === null ? "judgingPlanLasts" : "judgingPlanEnds", {
+    count,
+    usual: time(usualEnd),
+    bad: time(badEnd),
   });
-}
-
-/** Where the guess comes from, and how far apart the years were. */
-export function guessHint({ years, projects }: JudgingGuess, t: Translate, language: Language) {
-  if (projects.range === null) return t("judgingPlanGuessOneYear", { year: String(years[0]) });
-  return t("judgingPlanGuess", {
-    years: joinNames(language, years.map(String)),
-    low: projects.range[0],
-    high: projects.range[1],
-  });
+  if (length === null) return { tone: "neutral", text };
+  if (badEnd <= length) return { tone: "success", text };
+  // A room more only helps when the plan lacks one: a queue may have all the rooms it can use.
+  const help = lacksRooms(view) ? ` ${needed}` : "";
+  return usualEnd > length
+    ? { tone: "danger", text: `${text} ${t("judgingPlanTooLate")}${help}` }
+    : { tone: "warning", text: `${text} ${t("judgingPlanMayBeLate")}${help}` };
 }

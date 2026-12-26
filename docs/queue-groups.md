@@ -306,24 +306,17 @@ and few teams to the others. Run it when you change a weight.
 ### The plan
 
 The **Plan** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
-`GET /api/queue/planner` (`queue/planner.ts`), with no second formula: ends, waits and
-rooms come from `packages/shared/src/judging-plan.ts`, which uses the estimate of the
-judging desk. The invented days (`judging-day.ts`) run the real draw in a web worker, so
-they never load the API.
+`GET /api/queue/planner` (`queue/planner.ts`). What it assumes is in
+[queue-operator.md](queue-operator.md#how-it-is-worked-out).
 
-`adviseDoors` plays the days with each number of places at the door, on the same draws.
-Invented projects share people as often as the known ones, or as past years when there is
-a guess, and their turns clash like in the draw (H30).
-
-The guess of past years is `packages/shared/src/judging-guess.ts`:
-
-| What | How |
+| File in `packages/shared/src` | What it gives |
 |---|---|
-| Weight of a year | Half of the next one |
-| Projects | Those of past years, rounded to 5. By accepted people when both years have them, once there are half as many as that year |
-| Teams of a queue | Its real teams, and its share of the projects still to come |
-| Share of a queue | The one its company had. For a new company, the middle one, or the one of its place among the new ones from 10 projects on |
-| Range | The furthest years, none with a single year |
+| `judging-plan.ts` | End and rooms of each queue, with the estimate of the judging desk |
+| `judging-spread.ts` | Teams of each queue in one possible spread of the projects |
+| `judging-day.ts` | Usual end, bad day and teams at the doors, played in a web worker so that it never loads the API |
+
+The invented days call teams in any order instead of running the draw: the draw spares
+teams long waits, but the queues end at the same time.
 
 `POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
 transaction, through the same functions as the single changes: rooms and their company,

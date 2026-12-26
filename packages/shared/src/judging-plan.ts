@@ -1,4 +1,4 @@
-import type { JudgingWish } from "@hackos/shared/judging-wish";
+import type { Spread } from "@hackos/shared/judging-spread";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import {
   type EstimateRoom,
@@ -33,8 +33,6 @@ export interface PlannerQueue {
   enterpriseName: string;
   /** Every project is in it. */
   mandatory: boolean;
-  /** More than one: a shared queue (H46). */
-  challenges: number;
   /** As configured. */
   presentationMinutes: number;
   preparationMinutes: number;
@@ -47,40 +45,28 @@ export interface PlannerQueue {
   toPlace: number[];
 }
 
-/** Who enters what, of the edition being run or of an earlier one. */
-export interface PlannerShape {
-  projects: number;
-  queues: PlannerQueue[];
-  teams: { id: number; wish: JudgingWish }[];
-  /** Teams that share a person (H30). */
-  sharedPeople: number[][];
-  /** Accepted or confirmed to take part, null when nobody is. */
-  people: number | null;
-  peoplePerTeam: number | null;
-}
-
-export interface JudgingPlannerData extends PlannerShape {
+export interface JudgingPlannerData {
   eventKey: string;
-  /** Earlier editions with projects, the newest first. */
-  pastEditions: { eventKey: string; name: string; year: number }[];
+  /** How the projects of the last edition were spread. Null without one. */
+  past: (Spread & { edition: string }) | null;
   startsAt: string | null;
   endsAt: string | null;
   now: string;
   /** A team has been called, so only what is left counts. */
   started: boolean;
   handoffMinutes: number;
-  /** Of `projects`, those not submitted yet. */
-  drafts: number;
+  projects: number;
   /** More projects can still come. */
   submissionsOpen: boolean;
+  /** Expected to take part. Null when it is not known. */
+  people: number | null;
+  peoplePerTeam: number | null;
   /** What a new queue starts with. */
   defaults: { presentationMinutes: number; preparationMinutes: number; doorPlaces: number };
+  queues: PlannerQueue[];
   rooms: PlannerRoom[];
-}
-
-export interface PastEditionShape extends PlannerShape {
-  /** Rooms each queue had, by queue id. */
-  rooms: Record<number, number>;
+  /** Teams that share a person (H30). */
+  sharedPeople: number[][];
 }
 
 /** What a plan changes in the event. `from` is what the organiser saw, checked before writing. */
@@ -99,6 +85,8 @@ export interface PlanChanges {
 export interface PlanQueue {
   id: number;
   teams: number;
+  /** The teams it may get when nobody knows yet. The rooms it needs are for these. */
+  fullTeams?: number;
   presentationMinutes: number;
   preparationMinutes: number;
   /** The rooms that serve it: places at the door, and the minutes the team inside has left. */
@@ -111,8 +99,6 @@ export interface PlannedQueue {
   finishesIn: number | null;
   /** To end within the margin. Null when no number is enough or there is no end. */
   roomsNeeded: number | null;
-  /** Null when there is no end. */
-  fits: boolean | null;
 }
 
 const OPEN = { doorPlaces: 0, busyFor: 0 };
@@ -138,26 +124,14 @@ function estimateOf(queue: PlanQueue, rooms = queue.rooms) {
 /** The fewest rooms with which the queue ends in `minutes`; null when no number is enough. */
 export function fewestRooms(queue: PlanQueue, minutes: number): number | null {
   const occupied = queue.rooms.filter((room) => room.busyFor > 0);
-  if (queue.teams === 0) return occupied.length;
-  return roomsToEndWithin(estimateOf(queue, occupied), queue.teams, minutes);
+  const teams = queue.fullTeams ?? queue.teams;
+  if (teams === 0) return occupied.length;
+  return roomsToEndWithin(estimateOf(queue, occupied), teams, minutes);
 }
 
 /** The turns of each room, in the order of `queue.rooms`, for the timeline. */
 export const turnsOfRooms = (queue: PlanQueue) =>
   queue.rooms.length === 0 ? [] : roomTurns(estimateOf(queue), queue.teams);
-
-/** How long the teams of a queue wait for their turn, counted from the start: the usual and the most. */
-export function turnWaits(queue: PlanQueue): { average: number; longest: number } | null {
-  const cycle = queue.presentationMinutes + queue.preparationMinutes;
-  const waits = turnsOfRooms(queue).flatMap(({ freeIn, teams }) =>
-    Array.from({ length: teams }, (_, turn) => freeIn + turn * cycle),
-  );
-  if (waits.length === 0) return null;
-  return {
-    average: waits.reduce((sum, wait) => sum + wait, 0) / waits.length,
-    longest: Math.max(...waits),
-  };
-}
 
 export function planQueue(queue: PlanQueue, minutes: number | null): PlannedQueue {
   const hasRoom = queue.rooms.length > 0;
@@ -169,7 +143,6 @@ export function planQueue(queue: PlanQueue, minutes: number | null): PlannedQueu
     id: queue.id,
     finishesIn,
     roomsNeeded: minutes === null ? null : fewestRooms(queue, minutes),
-    fits: minutes === null ? null : finishesIn !== null && finishesIn <= minutes,
   };
 }
 
@@ -180,8 +153,6 @@ export interface JudgingPlan {
   finishesIn: number | null;
   /** The rooms with which every queue ends in time, null when some queue cannot. */
   roomsNeeded: number | null;
-  /** Called teams outside the doors when every place is taken. */
-  teamsAtDoors: number;
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -196,20 +167,16 @@ export function judgingPlan(queues: PlanQueue[], minutes: number | null): Judgin
     rooms: sum(queues.map((queue) => queue.rooms.length)),
     finishesIn: ends.length < planned.length ? null : Math.max(0, ...ends),
     roomsNeeded: needed.length < planned.length ? null : sum(needed),
-    teamsAtDoors: sum(
-      queues.map((queue) => Math.min(queue.teams, sum(queue.rooms.map((room) => room.doorPlaces)))),
-    ),
   };
 }
 
-/** The teams of a queue if there were `expected` projects, with the shape of the `known` ones. */
+/** The teams of a queue with fewer projects than there are, with its own share. */
 export function scaledTeams(
   queue: { teams: number; mandatory: boolean },
   known: number,
   expected: number,
 ): number {
-  if (expected === known) return queue.teams;
+  if (expected >= known || queue.teams === 0) return queue.teams;
   if (queue.mandatory) return expected;
-  if (known === 0 || queue.teams === 0) return 0;
   return Math.max(1, Math.round((queue.teams * expected) / known));
 }

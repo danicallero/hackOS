@@ -1,27 +1,20 @@
-import type {
-  JudgingPlannerData,
-  PastEditionShape,
-  PlannerQueue,
-  PlannerRoom,
-} from "@hackos/shared/judging-plan";
+import type { JudgingPlannerData, PlannerQueue, PlannerRoom } from "@hackos/shared/judging-plan";
 import { describe, expect, it } from "vitest";
 import {
-  activeGuess,
   addTrialQueue,
   addTrialRoom,
-  backToGuess,
   changesToApply,
   dayInput,
   EMPTY_PLAN,
   editQueue,
   eventChanges,
-  hidesGuess,
+  hasPlan,
   isConflict,
   isNameTaken,
+  markPopular,
   moveRoom,
   newRoomName,
   type PlanDraft,
-  planFromPast,
   planView,
   removeTrial,
   rename,
@@ -41,7 +34,6 @@ const queue = (id: number, teams: number, own: Partial<PlannerQueue> = {}): Plan
   enterpriseId: id,
   enterpriseName: `Company ${id}`,
   mandatory: false,
-  challenges: 1,
   presentationMinutes: 5,
   preparationMinutes: 1,
   observed: null,
@@ -65,50 +57,48 @@ const room = (id: number, queueId: number | null, own: Partial<PlannerRoom> = {}
 
 const event = (own: Partial<JudgingPlannerData> = {}): JudgingPlannerData => ({
   eventKey: "now",
-  pastEditions: [],
+  past: null,
   startsAt: "2027-02-28T10:00:00.000Z",
   endsAt: "2027-02-28T14:00:00.000Z",
   now: "2027-02-20T10:00:00.000Z",
   started: false,
   handoffMinutes: 5,
   projects: 40,
-  drafts: 10,
   submissionsOpen: true,
   people: null,
   peoplePerTeam: 3,
   defaults: { presentationMinutes: 5, preparationMinutes: 2, doorPlaces: 2 },
   queues: [queue(1, 40, { mandatory: true }), queue(2, 12)],
   rooms: [room(11, 1), room(12, 2), room(13, null)],
-  teams: upTo(40).map((id) => ({ id, wish: "no_preference" })),
   sharedPeople: [],
   ...own,
 });
 
-const view = (data: JudgingPlannerData, draft: PlanDraft, past: PastEditionShape | null = null) =>
-  planView(data, past, draft, (own) => own.name);
+const view = (data: JudgingPlannerData, draft: PlanDraft) =>
+  planView(data, draft, (own) => own.name);
 const roomNumber = (number: number) => `Room ${number}`;
 const suggested = (data: JudgingPlannerData, draft: PlanDraft) =>
   suggestRooms(draft, data, view(data, draft), roomNumber);
 
 describe("planView (H29, H39)", () => {
-  it("is the event while nothing changes, with a margin of a sixth of the time", () => {
+  it("is the event while nothing changes, with a sixth of the time to spare", () => {
     const now = view(event(), EMPTY_PLAN);
-    expect(now).toMatchObject({ projects: 40, length: 240, marginMinutes: 40 });
+    expect(now).toMatchObject({ projects: 40, length: 240, simulated: false });
     expect(now.queues.map(({ teams, real }) => ({ teams, real }))).toEqual([
       { teams: 40, real: {} },
       { teams: 12, real: {} },
     ]);
-    expect(now.plan.finishesIn).toBe(240);
+    expect(now.plan).toMatchObject({ finishesIn: 240, roomsNeeded: 3 });
     expect(now.spareRooms.map((own) => own.id)).toEqual([13]);
   });
 
   it("keeps the event's figure next to each one that changes", () => {
     const data = event();
-    let draft: PlanDraft = { ...EMPTY_PLAN, projects: 100 };
+    let draft: PlanDraft = { ...EMPTY_PLAN, projects: 20 };
     draft = editQueue(draft, data, 2, "presentationMinutes", 8);
     const [everyone, prize] = view(data, draft).queues;
-    expect(everyone).toMatchObject({ teams: 100, real: { teams: 40 } });
-    expect(prize).toMatchObject({ teams: 30, real: { teams: 12, presentationMinutes: 5 } });
+    expect(everyone).toMatchObject({ teams: 20, real: { teams: 40 } });
+    expect(prize).toMatchObject({ teams: 6, real: { teams: 12, presentationMinutes: 5 } });
     draft = editQueue(draft, data, 2, "teams", 25);
     expect(view(data, draft).queues[1]).toMatchObject({ teams: 25, real: { teams: 12 } });
   });
@@ -127,7 +117,7 @@ describe("planView (H29, H39)", () => {
     });
     const now = view(data, { ...EMPTY_PLAN, projects: 500 });
     expect(now).toMatchObject({ projects: 40, length: 120, origin: data.now });
-    expect(now.queues[0]).toMatchObject({ teams: 11, observed: true, presentationMinutes: 7 });
+    expect(now.queues[0]).toMatchObject({ teams: 11, presentationMinutes: 7 });
     expect(now.plan.finishesIn).toBe(3 + 11 * 8);
     expect(moveRoom(EMPTY_PLAN, data, 11, null)).toBe(EMPTY_PLAN);
   });
@@ -142,18 +132,20 @@ describe("planView (H29, H39)", () => {
   });
 
   it("works from typed numbers when nobody has entered", () => {
-    const data = event({ projects: 0, queues: [], rooms: [], teams: [] });
+    const data = event({ projects: 0, queues: [], rooms: [] });
     const typed = addTrialQueue(
       { ...EMPTY_PLAN, projects: 60 },
-      { name: "Open", teams: 60, ...data.defaults },
+      { name: "Open", teams: null, ...data.defaults },
     );
     expect(view(data, typed).plan.finishesIn).toBeNull();
     const draft = suggested(data, typed);
     const planned = view(data, draft);
     expect(planned.plan.finishesIn).toBeLessThanOrEqual(200);
     expect(planned.queues[0]?.rooms).toHaveLength(3);
-    const input = dayInput(data, null, planned, draft, { late: 0, missing: 0 });
-    expect(input.queues[0]).toMatchObject({ teams: 60, toPlace: [] });
+    expect(planned.queues[0]).toMatchObject({ teams: 60, simulated: true });
+    const input = dayInput(data, planned);
+    expect(input.days[0]).toEqual([60]);
+    expect(input.queues[0]?.toPlace).toEqual([]);
   });
 });
 
@@ -173,30 +165,6 @@ describe("trial queues and rooms", () => {
     draft = removeTrial(draft, queueId);
     expect(view(data, draft).spareRooms.map((own) => own.id)).toEqual([13, roomId]);
     expect(removeTrial(draft, roomId).trialRooms).toEqual([]);
-  });
-
-  it("copy an earlier edition, which scales with the number of projects", () => {
-    const past: PastEditionShape = {
-      projects: 20,
-      queues: [queue(7, 20, { mandatory: true }), queue(8, 5)],
-      teams: upTo(20).map((id) => ({ id, wish: "early" })),
-      sharedPeople: [],
-      people: null,
-      peoplePerTeam: null,
-      rooms: { 7: 2, 8: 1 },
-    };
-    const data = event();
-    const draft = { ...planFromPast("before", past, roomNumber), projects: 60 };
-    const planned = view(data, draft, past);
-    expect(planned.queues.map((own) => [own.teams, own.rooms.length, own.trial])).toEqual([
-      [60, 2, true],
-      [15, 1, true],
-    ]);
-    expect(planned.spareRooms.map((own) => own.id)).toEqual([11, 12, 13]);
-    expect(eventChanges(data, moveRoom(draft, data, 11, planned.queues[0]!.id))).toEqual([]);
-    const input = dayInput(data, past, planned, draft, { late: 0.1, missing: 0 });
-    expect(input.queues[1]?.toPlace).toEqual(upTo(5));
-    expect(input.teams).toBe(past.teams);
   });
 });
 
@@ -275,49 +243,81 @@ describe("applying (H29)", () => {
   });
 });
 
-describe("the guess from past years (H29)", () => {
-  const years = [
-    {
-      year: 2026,
-      projects: 100,
-      people: null,
-      peoplePerTeam: 3.5,
-      challenges: [{ name: "Best of Company 2", enterprise: null, teams: 30 }],
-      sharedProjects: 10,
-      byChallenges: [[1, 100]] as [number, number][],
-    },
-  ];
-  const few = event({ projects: 10, queues: [queue(1, 10, { mandatory: true }), queue(2, 4)] });
+describe("projects still to come (H29)", () => {
+  const few = event({
+    projects: 10,
+    sharedPeople: [],
+    queues: [queue(1, 10, { mandatory: true }), queue(2, 4), queue(3, 0)],
+  });
+  const expecting = (projects: number, own: Partial<PlanDraft> = {}) => ({
+    ...EMPTY_PLAN,
+    projects,
+    ...own,
+  });
   const teams = (draft: PlanDraft, data = few) => {
-    const now = planView(data, null, draft, (own) => own.name, activeGuess(data, years));
+    const now = view(data, draft);
     return [now.projects, ...now.queues.map((own) => own.teams)];
   };
 
-  it("adds to the real teams the share of the projects still to come", () => {
-    expect(teams(EMPTY_PLAN)).toEqual([100, 100, 4 + 27]);
+  it("spreads them over the queues, on top of the real ones", () => {
+    const now = view(few, expecting(100));
+    const [general, second, third] = now.queues;
+    expect(now.simulated).toBe(true);
+    expect(general?.teams).toBe(100);
+    expect(second?.teams).toBeGreaterThan(4);
+    expect((second?.teams ?? 0) + (third?.teams ?? 0)).toBeGreaterThan(60);
+    expect(new Set(now.days.map((day) => day[1])).size).toBeGreaterThan(1);
+    expect(second?.fullTeams).toBeGreaterThanOrEqual(third?.teams ?? 0);
   });
 
-  it("never touches a typed number, and comes back when asked", () => {
-    const typed = { ...editQueue(EMPTY_PLAN, few, 2, "teams", 9), projects: 50 };
-    expect(teams(typed)).toEqual([50, 50, 9]);
-    expect(hidesGuess(typed)).toBe(true);
-    expect(teams(backToGuess(typed))).toEqual([100, 100, 31]);
-    expect(hidesGuess(backToGuess(typed))).toBe(false);
+  it("shows another spread when asked, without changing the ones it plans for", () => {
+    const [one, other] = [view(few, expecting(100)), view(few, expecting(100, { seed: 3 }))];
+    expect(other.queues.map((own) => own.teams)).not.toEqual(one.queues.map((own) => own.teams));
+    expect(other.days).toEqual(one.days);
+    expect(hasPlan({ ...EMPTY_PLAN, seed: 3 })).toBe(false);
   });
 
-  it("leaves when there are as many projects, or none can come", () => {
-    const many = event({ projects: 100, queues: [queue(1, 100, { mandatory: true })] });
-    expect(activeGuess(many, years)).toBeNull();
-    expect(activeGuess({ ...few, submissionsOpen: false }, years)).toBeNull();
-    expect(activeGuess({ ...few, started: true }, years)).toBeNull();
-    expect(teams(EMPTY_PLAN, { ...few, submissionsOpen: false })).toEqual([10, 10, 4]);
+  it("never touches a typed number", () => {
+    const typed = editQueue(expecting(100), few, 2, "teams", 9);
+    const now = view(few, typed);
+    expect(now.queues[1]).toMatchObject({ teams: 9, fullTeams: 9, simulated: false });
+    expect(now.days.every((day) => day[1] === 9)).toBe(true);
+  });
+
+  it("plans more teams for a queue that usually fills up", () => {
+    const usual = view(few, expecting(100)).days.map((day) => day[2] ?? 0);
+    const marked = markPopular(expecting(100), 3, true);
+    const popular = view(few, marked).days.map((day) => day[2] ?? 0);
+    expect(Math.min(...popular)).toBe(Math.max(...usual));
+    expect(markPopular(marked, 3, false).popular).toEqual([]);
+  });
+
+  it("starts from the people expected, until no more projects can come", () => {
+    const people = { ...few, people: 240 };
+    expect(teams(EMPTY_PLAN, people)[0]).toBe(80);
+    expect(teams(EMPTY_PLAN, { ...people, people: 12 })).toEqual([10, 10, 4, 0]);
+    expect(teams(EMPTY_PLAN, { ...people, submissionsOpen: false })).toEqual([10, 10, 4, 0]);
+    expect(teams(expecting(50), { ...people, started: true })).toEqual([10, 10, 4, 0]);
+    expect(teams(EMPTY_PLAN)).toEqual([10, 10, 4, 0]);
+  });
+
+  it("takes the spread of the last edition when there is one", () => {
+    const past = {
+      edition: "Before",
+      peoplePerTeam: 4,
+      byChallenges: [[2, 30]] as [number, number][],
+      popularity: [30, 30],
+      sharedProjects: 0,
+    };
+    const now = view({ ...few, past, people: 240 }, EMPTY_PLAN);
+    expect(now.projects).toBe(60);
+    expect(now.queues[2]?.teams).toBeGreaterThan(30);
   });
 
   it("is not something to apply, and the places at the door are", () => {
-    const now = planView(few, null, EMPTY_PLAN, (own) => own.name, activeGuess(few, years));
-    const advice = new Map([[1, { id: 1, places: 3, laterWithLess: 20 }]]);
-    const draft = withDoorPlaces(EMPTY_PLAN, few, now, advice);
-    expect(eventChanges(few, EMPTY_PLAN)).toEqual([]);
+    const outlook = new Map([[1, { id: 1, places: 3, usualEnd: 0, badEnd: 0 }]]);
+    const draft = withDoorPlaces(expecting(100), few, view(few, expecting(100)), outlook);
+    expect(eventChanges(few, expecting(100))).toEqual([]);
     expect(eventChanges(few, draft)).toMatchObject([{ queueId: 1, field: "doorPlaces", to: 3 }]);
   });
 });
@@ -336,13 +336,13 @@ describe("names of what is on trial (H46)", () => {
 
 describe("setRoomCount (H39)", () => {
   const count = (draft: PlanDraft, data: JudgingPlannerData, queueId: number, rooms: number) => {
-    const now = planView(data, null, draft, (own) => own.name);
+    const now = view(data, draft);
     const own = now.queues.find((item) => item.id === queueId);
     if (!own) throw new Error("no queue");
     return setRoomCount(draft, data, now, own, rooms, (number) => `Room ${number}`);
   };
   const roomsOf = (draft: PlanDraft, data: JudgingPlannerData, queueId: number) =>
-    planView(data, null, draft, (own) => own.name)
+    view(data, draft)
       .queues.find((item) => item.id === queueId)
       ?.rooms.map((own) => own.name);
 
@@ -368,7 +368,7 @@ describe("setRoomCount (H39)", () => {
     const busy = { busy: true, inside: { teamId: 1, minutesLeft: 3 } };
     const data = event({ rooms: [room(11, 1, busy), room(12, 1)] });
     expect(roomsOf(count(EMPTY_PLAN, data, 1, 0), data, 1)).toEqual(["Room 11"]);
-    const own = planView(data, null, EMPTY_PLAN, (item) => item.name).queues[0];
+    const own = view(data, EMPTY_PLAN).queues[0];
     if (!own) throw new Error("no queue");
     expect(withRoomCount(own, 1).rooms).toMatchObject([{ busyFor: 3 }]);
     expect(withRoomCount(own, 3).rooms).toHaveLength(3);

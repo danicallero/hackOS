@@ -1,14 +1,15 @@
 "use client";
 
-import type { DoorAdvice } from "@hackos/shared/judging-day";
-import type { Guess } from "@hackos/shared/judging-guess";
 import { turnsOfRooms } from "@hackos/shared/judging-plan";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { useId } from "react";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Hint } from "@/components/ui/hint";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -16,8 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatDurationMinutes } from "@/lib/datetime";
-import { type Translate, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { PlanCompare } from "./plan-compare";
 import {
   type PlanQueueView,
@@ -42,6 +42,7 @@ export interface PlanEditing extends TrialNaming {
   moveRoom: (roomId: number, queueId: number) => void;
   leaveRoom: (roomId: number) => void;
   addTrialRoom: (queueId: number) => void;
+  markPopular: (queueId: number, popular: boolean) => void;
 }
 
 function RoomLine({
@@ -94,50 +95,27 @@ function RoomLine({
   );
 }
 
-const teamsGuess = ({ range }: Guess, t: Translate) =>
-  range === null || range[0] === range[1]
-    ? t("judgingPlanTeamsGuess")
-    : t("judgingPlanTeamsGuessRange", { low: range[0], high: range[1] });
-
-/** How many teams should wait at each door of the queue, why, and how many people that is. */
+/** How many teams should wait at each door, and how many people that is. */
 function DoorHint({
-  advice,
+  places,
   queue,
   peoplePerTeam,
   onUse,
 }: {
-  advice: DoorAdvice | undefined;
+  places: number;
   queue: PlanQueueView;
-  peoplePerTeam: number | null;
+  peoplePerTeam: number;
   onUse: (places: number) => void;
 }) {
   const { t } = useLocale();
-  if (!advice) return <Hint className="col-span-2">{t("judgingPlanDoorWorking")}</Hint>;
-  const { places, laterWithLess } = advice;
-  const doors = queue.rooms.length;
-  const people = (teams: number) => Math.round(teams * (peoplePerTeam ?? 0));
-  const text = [
-    peoplePerTeam === null
-      ? t("judgingPlanDoorAdvice", { count: places })
-      : t("judgingPlanDoorAdvicePeople", { count: places, people: people(places) }),
-    laterWithLess === null
-      ? t("judgingPlanDoorEnough")
-      : t("judgingPlanDoorLess", {
-          count: places - 1,
-          time: formatDurationMinutes(laterWithLess, t),
-        }),
-    doors > 1 &&
-      peoplePerTeam !== null &&
-      t("judgingPlanDoorTotal", { count: doors, people: people(places * doors) }),
-  ];
+  if (places === queue.doorPlaces) return null;
+  const people = Math.round(places * peoplePerTeam);
   return (
     <div className="col-span-2 space-y-1" data-plan-door-advice="">
-      <Hint>{text.filter(Boolean).join(" ")}</Hint>
-      {places !== queue.doorPlaces && (
-        <Button variant="outline" size="xs" onClick={() => onUse(places)}>
-          {t("judgingPlanDoorUse", { count: places })}
-        </Button>
-      )}
+      <Hint>{t("judgingPlanDoorAdvice", { count: places, people })}</Hint>
+      <Button variant="outline" size="xs" onClick={() => onUse(places)}>
+        {t("judgingPlanDoorUse", { count: places })}
+      </Button>
     </div>
   );
 }
@@ -177,7 +155,7 @@ export function QueueDetail({
   view,
   teamsFixed,
   time,
-  advice,
+  places,
   editing,
 }: {
   queue: PlanQueueView;
@@ -185,11 +163,12 @@ export function QueueDetail({
   /** The judging has started: the teams left are the ones there are. */
   teamsFixed: boolean;
   time: (minutes: number) => string;
-  /** Undefined until it is worked out. */
-  advice: DoorAdvice | undefined;
+  /** Teams that should wait at each door. Undefined until it is worked out. */
+  places: number | undefined;
   editing: PlanEditing;
 }) {
   const { t, language } = useLocale();
+  const popular = useId();
   const { queues, spareRooms } = view;
   const field = (
     name: QueueField,
@@ -203,13 +182,9 @@ export function QueueDetail({
         value={queue[name]}
         {...limits}
         hint={
-          [
-            name === "teams" && queue.guess && teamsGuess(queue.guess, t),
-            real !== undefined &&
-              t("judgingPlanInTheEvent", { value: shortNumber(real, language) }),
-          ]
-            .filter(Boolean)
-            .join(". ") || undefined
+          real === undefined
+            ? undefined
+            : t("judgingPlanInTheEvent", { value: shortNumber(real, language) })
         }
         disabled={name === "teams" && teamsFixed}
         onChange={(value) => editing.editQueue(queue.id, name, value)}
@@ -265,12 +240,24 @@ export function QueueDetail({
         <div className="grid grid-cols-2 items-start gap-4 pt-2">
           {field("teams", t("judgingPlanTeamsLabel"), { max: 2000 })}
           {field("doorPlaces", t("judgingPlanDoorLabel"), { max: 20 })}
-          {queue.rooms.length > 0 && queue.teams > 0 && (
+          {queue.simulated && !queue.mandatory && (
+            <div className="col-span-2 flex items-center gap-2">
+              <Checkbox
+                id={popular}
+                checked={queue.popular}
+                onCheckedChange={(checked) => editing.markPopular(queue.id, checked === true)}
+              />
+              <Label htmlFor={popular} className="font-normal">
+                {t("judgingPlanPopular")}
+              </Label>
+            </div>
+          )}
+          {places !== undefined && queue.rooms.length > 0 && queue.teams > 0 && (
             <DoorHint
-              advice={advice}
+              places={places}
               queue={queue}
               peoplePerTeam={view.peoplePerTeam}
-              onUse={(places) => editing.editQueue(queue.id, "doorPlaces", places)}
+              onUse={(count) => editing.editQueue(queue.id, "doorPlaces", count)}
             />
           )}
           {field("presentationMinutes", t("judgingPlanPresentationLabel"), {
@@ -280,8 +267,6 @@ export function QueueDetail({
           })}
           {field("preparationMinutes", t("judgingPlanPreparationLabel"), { max: 30, step: 0.5 })}
         </div>
-        {queue.observed && <Hint className="mt-2">{t("judgingPlanObserved")}</Hint>}
-        {queue.shared && <Hint className="mt-2">{t("judgingPlanSharedTimes")}</Hint>}
       </PageSection>
       {queue.trial && (
         <Button variant="outline" onClick={() => editing.remove(queue.id)}>

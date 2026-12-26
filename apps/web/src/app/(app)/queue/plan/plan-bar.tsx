@@ -80,13 +80,10 @@ export function PlanHours({
 /** Decorative: the row says the same in words. */
 export function PlanBar({
   finish,
-  worst = null,
   scale,
 }: {
   /** Null without a room. */
   finish: number | null;
-  /** After simulating, the latest it ended. */
-  worst?: number | null;
   scale: PlanScale;
 }) {
   const { length } = scale;
@@ -94,13 +91,6 @@ export function PlanBar({
   const onTime = length === null ? end : Math.min(end, length);
   return (
     <span aria-hidden="true" className="relative block h-9">
-      {worst !== null && worst > end && (
-        <span
-          data-plan-worst=""
-          className="absolute inset-y-2 bg-primary/20"
-          style={place(end, worst, scale)}
-        />
-      )}
       <span className="absolute inset-y-2 bg-primary/60" style={place(0, onTime, scale)} />
       {end > onTime && (
         <span

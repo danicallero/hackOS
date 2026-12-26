@@ -23,37 +23,3 @@ export function downloadCsv(filename: string, csv: string): void {
 export function exportCsv(filename: string, rows: string[][]): void {
   downloadCsv(filename, buildCsv(rows));
 }
-
-/** RFC 4180, also with semicolons, as spreadsheets save it in Spanish. */
-export function parseCsv(text: string): string[][] {
-  const source = text.replace(/^\uFEFF/, "");
-  const firstLine = source.slice(0, source.search(/\r?\n|$/));
-  const separator = firstLine.split(";").length > firstLine.split(",").length ? ";" : ",";
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  const endRow = () => {
-    row.push(field);
-    if (row.some((value) => value !== "")) rows.push(row);
-    row = [];
-    field = "";
-  };
-  for (let at = 0; at < source.length; at += 1) {
-    const char = source[at];
-    if (quoted) {
-      if (char !== '"') field += char;
-      else if (source[at + 1] === '"') {
-        field += '"';
-        at += 1;
-      } else quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === separator) {
-      row.push(field);
-      field = "";
-    } else if (char === "\n") endRow();
-    else if (char !== "\r") field += char;
-  }
-  endRow();
-  return rows;
-}

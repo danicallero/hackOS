@@ -87,8 +87,8 @@ describe("drawing every queue", () => {
     expect(stored.seed).toMatch(/^[0-9a-f]{32}$/);
     expect(stored.input.wishes.early).toEqual([both[3]]);
     const { inputOfStoredDraw } = await import("../../src/modules/queue/draw.js");
-    const { seededDraw } = await import("../../scripts/queue-draw-scenarios.js");
-    const again = seededDraw(inputOfStoredDraw(stored), stored.seed);
+    const { draw } = await import("../../src/modules/queue/draw-engine.js");
+    const again = draw(inputOfStoredDraw(stored), stored.seed);
     for (const challengeId of [first, second])
       expect(again.order.get(await queueGroupOf(challengeId))).toEqual(await lineOf(challengeId));
     expect(again.summary).toEqual(stored.summary);

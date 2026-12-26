@@ -1,11 +1,10 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { z } from "zod";
 import { requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { actor, auditRequest } from "./actor.js";
-import { readJudgingPlanner, readPastEditionShape } from "./planner.js";
+import { readJudgingPlanner } from "./planner.js";
 import { applyJudgingPlan } from "./planner-apply.js";
 import { applyPlanBody } from "./schemas.js";
 
@@ -24,25 +23,10 @@ export function registerPlannerRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Read what a judging plan starts from",
         description:
-          "Writes nothing. The queues of the event with the teams still to be judged (`placed` in order and `toPlace`, drafts too while they can still be submitted; a mandatory challenge counts every project), their configured times and the `observed` ones, null before the first team; every room with its queue and the team inside; the wishes of the teams and which share a person (H20, H30); and `pastEditions` to start from. The plan is worked out in the browser with the shared estimate (H39).",
+          "Writes nothing. The queues of the event with the teams still to be judged (`placed` in order and `toPlace`, drafts too while they can still be submitted; a mandatory challenge counts every project), their configured times and the `observed` ones, null before the first team; every room with its queue and the team inside; which teams share a person (H30); the `people` expected; and `past`, how the projects of the last edition were spread, in totals only. The plan is worked out in the browser with the shared estimate (H39).",
       },
     },
     (req) => readJudgingPlanner(actor(req.userId)),
-  );
-
-  typed.get(
-    "/api/queue/planner/editions/:eventKey",
-    {
-      config,
-      preHandler: requireCapability(CAPABILITIES.QUEUE_ADMIN),
-      schema: {
-        params: z.object({ eventKey: z.string().min(1).max(40) }),
-        summary: "Read the queues of an earlier edition as a starting point",
-        description:
-          "Writes nothing. How many projects were submitted, the queues with their times and number of `rooms`, and which project entered what. Projects are numbers from 1, not their ids. 404 for the current edition, a draft one or one without projects.",
-      },
-    },
-    (req) => readPastEditionShape(req.params.eventKey),
   );
 
   typed.post(

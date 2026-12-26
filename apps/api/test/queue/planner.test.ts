@@ -1,11 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import type {
-  JudgingPlannerData,
-  PastEditionShape,
-  PlanChanges,
-} from "@hackos/shared/judging-plan";
+import type { JudgingPlannerData, PlanChanges } from "@hackos/shared/judging-plan";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { createApplication, createResponse } from "../applications/fixtures.js";
@@ -78,7 +74,6 @@ describe("reading the planner", () => {
     const operator = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
     for (const userId of [outsider, operator]) {
       expect((await get("/api/queue/planner", userId)).statusCode).toBe(403);
-      expect((await get("/api/queue/planner/editions/any", userId)).statusCode).toBe(403);
       expect((await apply({}, userId)).statusCode).toBe(403);
     }
     const before = await everything();
@@ -98,7 +93,7 @@ describe("reading the planner", () => {
     const queueId = await queueGroupOf(everyone);
     const teamsOf = (data: JudgingPlannerData, id: number) =>
       data.queues.find((queue) => queue.id === id)?.toPlace;
-    expect(open).toMatchObject({ projects: 3, drafts: 1, started: false });
+    expect(open).toMatchObject({ projects: 3, started: false });
     expect(open.queues[0]).toMatchObject({ id: queueId, mandatory: true, observed: null });
     expect(teamsOf(open, queueId)).toEqual([submitted, draft, neither]);
     expect(teamsOf(open, await queueGroupOf(prize))).toEqual([submitted, draft]);
@@ -107,22 +102,17 @@ describe("reading the planner", () => {
       `UPDATE editions SET hacking_ends_at = now() - interval '1 minute' WHERE is_current`,
     );
     const closed = await planner();
-    expect(closed).toMatchObject({ projects: 2, drafts: 0 });
+    expect(closed).toMatchObject({ projects: 2 });
     expect(teamsOf(closed, await queueGroupOf(prize))).toEqual([submitted]);
   });
 
-  it("counts who was accepted or confirmed to take part, once each", async () => {
+  it("expects the places of the participant forms, or who was accepted without a limit", async () => {
     const applicationId = await createApplication();
-    const another = await createApplication();
-    const statuses = ["accepted", "confirmed", "review", "declined"];
-    const people: number[] = [];
-    for (const status of statuses) {
-      const userId = await createUser();
-      people.push(userId);
-      await createResponse(userId, applicationId, { status });
-    }
-    await createResponse(people[0]!, another, { status: "confirmed" });
+    for (const status of ["accepted", "confirmed", "review", "declined"])
+      await createResponse(await createUser(), applicationId, { status });
     expect((await planner()).people).toBe(2);
+    await createApplication({ capacity: 90 });
+    expect((await planner()).people).toBe(92);
     await query(`UPDATE applications SET attendance_kind = 'mentor'`);
     expect((await planner()).people).toBeNull();
   });
@@ -152,31 +142,47 @@ describe("reading the planner", () => {
     expect(roomOf(spare)).toMatchObject({ queueId: null, busy: false, inside: null });
   });
 
-  it("gives the shape of an earlier edition without its project ids", async () => {
-    const challengeId = await createChallenge();
-    const room = await createRoom();
-    await assignChallengeToRoom(room, challengeId);
-    // So that the numbers cannot match the ids.
-    await query(`SELECT setval(pg_get_serial_sequence('repos', 'id'), 500)`);
-    await team([challengeId]);
-    await team([challengeId]);
-    const { eventKey } = await planner();
-    expect((await get(`/api/queue/planner/editions/${eventKey}`)).statusCode).toBe(404);
-
-    const queueId = await queueGroupOf(challengeId);
+  it("says how the projects of the last edition were spread, in totals only", async () => {
+    // Everybody in the mandatory one, six in the first and the last ones and one more in the second.
+    const judge = async (projects: number) => {
+      const [mandatory, first, second] = [
+        await createChallenge(),
+        await createChallenge(),
+        await createChallenge(),
+      ];
+      await query(`UPDATE challenges SET mandatory = true WHERE id = $1`, [mandatory]);
+      for (let index = 0; index < projects; index += 1)
+        await team([
+          mandatory,
+          ...(index < 6 ? [first] : []),
+          ...(index > 7 || index === 0 ? [second] : []),
+        ]);
+    };
+    // Fewer than ten say little.
+    await judge(9);
     await makeCurrentEdition("planner-next");
     adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
-    const now = await planner();
-    expect(now.pastEditions).toMatchObject([{ eventKey, year: expect.any(Number) }]);
-    expect(now).toMatchObject({ people: null, submissionsOpen: true });
-    const shape: PastEditionShape = (await get(`/api/queue/planner/editions/${eventKey}`)).json();
-    expect(shape).toMatchObject({
-      projects: 2,
-      people: null,
+    expect(await planner()).toMatchObject({ past: null, people: null, submissionsOpen: true });
+
+    await judge(10);
+    await makeCurrentEdition("planner-last");
+    adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const { past } = await planner();
+    expect(past).toEqual({
+      edition: expect.any(String),
       peoplePerTeam: expect.any(Number),
-      rooms: { [queueId]: 1 },
+      byChallenges: expect.any(Array),
+      popularity: [6, 3],
+      sharedProjects: 0,
     });
-    expect(shape.queues[0]?.toPlace).toEqual([1, 2]);
+    // One in both, five and two in one, two in none.
+    expect(new Map(past?.byChallenges)).toEqual(
+      new Map([
+        [2, 1],
+        [1, 7],
+        [0, 2],
+      ]),
+    );
   });
 });
 

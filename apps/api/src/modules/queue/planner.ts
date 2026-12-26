@@ -1,15 +1,9 @@
-import type {
-  JudgingPlannerData,
-  PastEditionShape,
-  PlannerQueue,
-  PlannerRoom,
-} from "@hackos/shared/judging-plan";
-import type { JudgingWish } from "@hackos/shared/judging-wish";
+import type { JudgingPlannerData, PlannerQueue, PlannerRoom } from "@hackos/shared/judging-plan";
+import { USUAL_SPREAD } from "@hackos/shared/judging-spread";
 import { teamMinutesLeft } from "@hackos/shared/queue-estimate";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import { NotFoundError } from "../../runtime/errors.js";
-import { type DrawState, loadDrawState, readWishes } from "./draw-state.js";
+import { type DrawState, loadDrawState, readSharedPeople } from "./draw-state.js";
 import { type QueueEstimate, readQueueEstimates } from "./estimates.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 import { DEFAULT_WAITING_CAPACITY, QUEUE_WAITING_CAPACITY_SQL } from "./waiting-capacity.js";
@@ -23,19 +17,18 @@ interface QueueRow {
   enterprise_id: number;
   enterprise_name: string;
   mandatory: boolean;
-  challenges: number;
   door_places: number;
 }
 
 const QUEUES_SQL = `
   SELECT qg.id, qg.display_name AS name, qg.enterprise_id, e.name AS enterprise_name,
-         bool_or(c.mandatory) AS mandatory, count(*)::int AS challenges,
+         bool_or(c.mandatory) AS mandatory,
          ${QUEUE_WAITING_CAPACITY_SQL} AS door_places
     FROM queue_groups qg
     JOIN enterprises e ON e.id = qg.enterprise_id
     JOIN queue_group_challenges qgc ON qgc.queue_group_id = qg.id
     JOIN challenges c ON c.id = qgc.challenge_id
-   WHERE c.is_test_account = $1 AND qg.event_key = $2
+   WHERE c.is_test_account = $1 AND qg.event_key = current_edition()
    GROUP BY qg.id, e.id
    ORDER BY bool_or(c.mandatory) DESC, qg.display_name, qg.id`;
 
@@ -91,30 +84,58 @@ async function readPeoplePerTeam(client: Queryable, repoIds: number[]): Promise<
   return rows[0]?.average ?? null;
 }
 
-/** Takes part: a place offered or accepted. Null before the first one. */
-async function readPeople(client: Queryable, eventKey: string): Promise<number | null> {
-  const { rows } = await client.query<{ people: number }>(
-    `SELECT count(DISTINCT ar.user_id)::int AS people
-       FROM application_responses ar JOIN applications a ON a.id = ar.application_id
-      WHERE a.event_key = $1 AND a.attendance_kind = 'participant'
-        AND ar.status IN ('accepted', 'confirmed')`,
-    [eventKey],
+/** The places of the forms for participants, or who has one while a form has no limit. */
+async function readPeople(client: Queryable): Promise<number | null> {
+  const { rows } = await client.query<{ people: number | null }>(
+    `SELECT sum(COALESCE(a.capacity, (
+              SELECT count(*) FROM application_responses ar
+               WHERE ar.application_id = a.id AND ar.status IN ('accepted', 'confirmed'))))::int AS people
+       FROM applications a
+      WHERE a.event_key = current_edition() AND a.attendance_kind = 'participant'`,
   );
   return rows[0]?.people || null;
 }
 
-async function readPastEditions(client: Queryable) {
-  const { rows } = await client.query<JudgingPlannerData["pastEditions"][number]>(
-    `SELECT e.event_key AS "eventKey", e.name,
-            extract(year FROM COALESCE(e.starts_at, e.created_at) AT TIME ZONE e.timezone)::int AS year
-       FROM editions e
-      WHERE e.event_key <> current_edition() AND e.status <> 'draft'
-        AND EXISTS (SELECT 1 FROM repos r JOIN project_challenges pc ON pc.repo_id = r.id
-                     WHERE r.event_key = e.event_key AND r.submission_status = 'submitted'
-                       AND NOT r.is_test_account)
-      ORDER BY e.starts_at DESC NULLS LAST, e.event_key`,
+/** With fewer projects, an edition says little about the next one. */
+const PAST_PROJECTS = 10;
+
+/** H29: how the projects of the last edition were spread, in totals. Null without one. */
+async function readPastSpread(client: Queryable): Promise<JudgingPlannerData["past"]> {
+  const { rows: projects } = await client.query<{ edition: string; id: number; queues: number[] }>(
+    `WITH entered AS (
+       SELECT r.event_key, r.id,
+              COALESCE(array_agg(DISTINCT qgc.queue_group_id) FILTER (WHERE NOT c.mandatory), '{}') AS queues
+         FROM repos r
+         JOIN project_challenges pc ON pc.repo_id = r.id
+         JOIN challenges c ON c.id = pc.challenge_id
+         JOIN queue_group_challenges qgc ON qgc.challenge_id = c.id
+        WHERE r.submission_status = 'submitted' AND NOT r.is_test_account
+        GROUP BY r.id),
+     last AS (
+       SELECT e.event_key, e.name FROM editions e JOIN entered USING (event_key)
+        WHERE e.event_key <> current_edition() AND e.status <> 'draft'
+        GROUP BY e.event_key HAVING count(*) >= $1 AND bool_or(queues <> '{}')
+        ORDER BY e.starts_at DESC NULLS LAST, e.event_key LIMIT 1)
+     SELECT last.name AS edition, entered.id, entered.queues FROM last JOIN entered USING (event_key)`,
+    [PAST_PROJECTS],
   );
-  return rows;
+  const [first] = projects;
+  if (!first) return null;
+  const ids = projects.map((project) => project.id);
+  const count = (values: number[]) => {
+    const times = new Map<number, number>();
+    for (const value of values) times.set(value, (times.get(value) ?? 0) + 1);
+    return times;
+  };
+  return {
+    edition: first.edition,
+    peoplePerTeam: (await readPeoplePerTeam(client, ids)) ?? USUAL_SPREAD.peoplePerTeam,
+    byChallenges: [...count(projects.map((project) => project.queues.length))],
+    popularity: [...count(projects.flatMap((project) => project.queues)).values()].sort(
+      (a, b) => b - a,
+    ),
+    sharedProjects: new Set((await readSharedPeople(client, ids)).flat()).size / ids.length,
+  };
 }
 
 function plannerQueue(
@@ -129,7 +150,6 @@ function plannerQueue(
     enterpriseId: row.enterprise_id,
     enterpriseName: row.enterprise_name,
     mandatory: row.mandatory,
-    challenges: row.challenges,
     presentationMinutes: timing.targetMinutes,
     preparationMinutes: timing.configuredPreparationMinutes,
     observed:
@@ -169,13 +189,8 @@ async function readEntered(client: Queryable, queueIds: number[]) {
   return new Map(rows.map((row) => [row.id, new Set(row.teams)]));
 }
 
-async function plannerQueues(
-  client: Queryable,
-  state: DrawState,
-  projects: ProjectRow[],
-  eventKey: string,
-) {
-  const { rows } = await client.query<QueueRow>(QUEUES_SQL, [state.fixtureMarker, eventKey]);
+async function plannerQueues(client: Queryable, state: DrawState, projects: ProjectRow[]) {
+  const { rows } = await client.query<QueueRow>(QUEUES_SQL, [state.fixtureMarker]);
   const ids = rows.map((row) => row.id);
   const estimates = await readQueueEstimates(client, ids);
   const drafts = await readDrafts(client, ids);
@@ -216,27 +231,23 @@ export async function readJudgingPlanner(actorId: number): Promise<JudgingPlanne
         `SELECT ${SUBMISSIONS_OPEN_SQL} AS open FROM (SELECT current_edition() AS event_key) r`,
       );
       const projects = await readProjects(client, state.fixtureMarker);
-      const { queues, inside } = await plannerQueues(client, state, projects, eventKey);
+      const { queues, inside } = await plannerQueues(client, state, projects);
       const rooms = await readRooms(client, state.fixtureMarker);
-      const { teams, sharedPeople } = await readWishes(client, [
-        ...new Set([
-          ...projects.map((project) => project.id),
-          ...queues.flatMap((queue) => [...queue.placed, ...queue.toPlace]),
-        ]),
+      const sharedPeople = await readSharedPeople(client, [
+        ...new Set(queues.flatMap((queue) => [...queue.placed, ...queue.toPlace])),
       ]);
       const defaults = (await readQueueEstimates(client, [null])).get(null)!.timing;
       return {
         eventKey,
-        pastEditions: await readPastEditions(client),
+        past: await readPastSpread(client),
         startsAt: state.opensAt?.toISOString() ?? null,
         endsAt: state.endsAt?.toISOString() ?? null,
         now: state.now.toISOString(),
         started: state.judgingStarted,
         handoffMinutes: state.input.handoffMinutes,
         projects: projects.length,
-        drafts: projects.filter((project) => project.draft).length,
         submissionsOpen: open[0]!.open,
-        people: await readPeople(client, eventKey),
+        people: await readPeople(client),
         peoplePerTeam: await readPeoplePerTeam(
           client,
           projects.map((project) => project.id),
@@ -252,66 +263,7 @@ export async function readJudgingPlanner(actorId: number): Promise<JudgingPlanne
           stopped: paused && state.judgingStarted,
           inside: inside.get(room.id) ?? null,
         })),
-        teams,
         sharedPeople,
-      };
-    },
-    { snapshotRead: true },
-  );
-}
-
-/** Numbers instead of the ids of an earlier event's projects: only the shape matters here. */
-function anonymous(repoIds: number[]) {
-  const numbers = new Map(repoIds.map((id, index) => [id, index + 1]));
-  return (ids: number[]) => ids.map((id) => numbers.get(id)!);
-}
-
-export async function readPastEditionShape(eventKey: string): Promise<PastEditionShape> {
-  return withTransaction(
-    async (client) => {
-      const past = (await readPastEditions(client)).some((own) => own.eventKey === eventKey);
-      if (!past) throw new NotFoundError("Edition not found", { eventKey });
-      const { rows: queues } = await client.query<QueueRow>(QUEUES_SQL, [false, eventKey]);
-      const ids = queues.map((queue) => queue.id);
-      const { rows: entered } = await client.query<{ id: number; teams: number[] }>(
-        `SELECT qgc.queue_group_id AS id, array_agg(DISTINCT r.id ORDER BY r.id) AS teams
-           FROM queue_group_challenges qgc
-           JOIN project_challenges pc ON pc.challenge_id = qgc.challenge_id
-           JOIN repos r ON r.id = pc.repo_id
-          WHERE qgc.queue_group_id = ANY($1::int[]) AND r.submission_status = 'submitted'
-            AND NOT r.is_test_account
-          GROUP BY qgc.queue_group_id`,
-        [ids],
-      );
-      const { rows: rooms } = await client.query<{ id: number; rooms: number }>(
-        `SELECT queue_group_id AS id, count(*)::int AS rooms FROM room_queue_groups
-          WHERE queue_group_id = ANY($1::int[]) GROUP BY queue_group_id`,
-        [ids],
-      );
-      const repoIds = [...new Set(entered.flatMap((row) => row.teams))].sort((a, b) => a - b);
-      const numbered = anonymous(repoIds);
-      const teamsOf = new Map(entered.map((row) => [row.id, numbered(row.teams)]));
-      const estimates = await readQueueEstimates(client, ids);
-      const { teams, sharedPeople } = await readWishes(client, repoIds);
-      return {
-        projects: repoIds.length,
-        queues: queues.map((row) => ({
-          ...plannerQueue(
-            row,
-            estimates.get(row.id) as QueueEstimate,
-            [],
-            row.mandatory ? numbered(repoIds) : (teamsOf.get(row.id) ?? []),
-          ),
-          observed: null,
-        })),
-        teams: teams.map(({ id, wish }): { id: number; wish: JudgingWish } => ({
-          id: numbered([id])[0]!,
-          wish,
-        })),
-        sharedPeople: sharedPeople.map(numbered),
-        people: await readPeople(client, eventKey),
-        peoplePerTeam: await readPeoplePerTeam(client, repoIds),
-        rooms: Object.fromEntries(rooms.map((row) => [row.id, row.rooms])),
       };
     },
     { snapshotRead: true },

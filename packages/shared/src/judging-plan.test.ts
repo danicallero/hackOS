@@ -5,7 +5,6 @@ import {
   type PlanQueue,
   scaledTeams,
   turnsOfRooms,
-  turnWaits,
 } from "./judging-plan";
 
 const queue = (teams: number, rooms: number, own: Partial<PlanQueue> = {}): PlanQueue => ({
@@ -20,9 +19,14 @@ const queue = (teams: number, rooms: number, own: Partial<PlanQueue> = {}): Plan
 describe("judgingPlan (H29, H39)", () => {
   it("says when each queue and the whole judging end, and the rooms that would be enough", () => {
     const plan = judgingPlan([queue(100, 3), queue(28, 1, { id: 2, preparationMinutes: 2 })], 200);
-    expect(plan.queues.get(1)).toEqual({ id: 1, finishesIn: 204, roomsNeeded: 4, fits: false });
-    expect(plan.queues.get(2)).toEqual({ id: 2, finishesIn: 196, roomsNeeded: 1, fits: true });
-    expect(plan).toMatchObject({ rooms: 4, finishesIn: 204, roomsNeeded: 5, teamsAtDoors: 8 });
+    expect(plan.queues.get(1)).toEqual({ id: 1, finishesIn: 204, roomsNeeded: 4 });
+    expect(plan.queues.get(2)).toEqual({ id: 2, finishesIn: 196, roomsNeeded: 1 });
+    expect(plan).toMatchObject({ rooms: 4, finishesIn: 204, roomsNeeded: 5 });
+  });
+
+  it("needs the rooms of a queue that fills up, and ends with the teams it shows", () => {
+    const plan = judgingPlan([queue(20, 1, { fullTeams: 60 })], 200);
+    expect(plan.queues.get(1)).toMatchObject({ finishesIn: 120, roomsNeeded: 2 });
   });
 
   it("needs a room more just after the last team that fits", () => {
@@ -41,13 +45,12 @@ describe("judgingPlan (H29, H39)", () => {
   it("has no end while a queue with teams has no room, and asks for none without teams", () => {
     const plan = judgingPlan([queue(10, 0), queue(0, 0, { id: 2 })], 60);
     expect(plan.finishesIn).toBeNull();
-    expect(plan.queues.get(1)).toMatchObject({ finishesIn: null, roomsNeeded: 1, fits: false });
-    expect(plan.queues.get(2)).toMatchObject({ finishesIn: 0, roomsNeeded: 0, fits: true });
+    expect(plan.queues.get(1)).toMatchObject({ finishesIn: null, roomsNeeded: 1 });
+    expect(plan.queues.get(2)).toMatchObject({ finishesIn: 0, roomsNeeded: 0 });
   });
 
-  it("does not say whether it fits without an end, nor promises rooms that would not help", () => {
+  it("promises no rooms without an end, nor rooms that would not help", () => {
     expect(judgingPlan([queue(10, 1)], null).queues.get(1)).toMatchObject({
-      fits: null,
       roomsNeeded: null,
     });
     expect(judgingPlan([queue(10, 1)], 5).roomsNeeded).toBeNull();
@@ -67,32 +70,13 @@ describe("judgingPlan (H29, H39)", () => {
   });
 });
 
-describe("turnWaits (H39)", () => {
-  it("counts each team's wait from the start, and a second room halves it", () => {
-    const one = queue(4, 1);
-    const [cycle] = turnsOfRooms(queue(1, 1)).map((room) => room.doneIn);
-    if (cycle === undefined) throw new Error("no room");
-    expect(turnWaits(one)).toEqual({ average: 1.5 * cycle, longest: 3 * cycle });
-    expect(turnWaits({ ...one, rooms: [...one.rooms, ...one.rooms] })).toEqual({
-      average: 0.5 * cycle,
-      longest: cycle,
-    });
-  });
-
-  it("has no wait without a room or without teams", () => {
-    expect(turnWaits(queue(4, 0))).toBeNull();
-    expect(turnWaits(queue(0, 2))).toBeNull();
-  });
-});
-
 describe("scaledTeams (H29)", () => {
-  it("keeps the share of each queue, and every project in the mandatory one", () => {
+  it("keeps the share of each queue with fewer projects, and leaves the rest alone", () => {
     const prize = { teams: 12, mandatory: false };
-    expect(scaledTeams(prize, 40, 100)).toBe(30);
-    expect(scaledTeams(prize, 40, 40)).toBe(12);
+    expect(scaledTeams(prize, 40, 20)).toBe(6);
+    expect(scaledTeams(prize, 40, 100)).toBe(12);
     expect(scaledTeams({ teams: 1, mandatory: false }, 40, 5)).toBe(1);
-    expect(scaledTeams({ teams: 38, mandatory: true }, 40, 100)).toBe(100);
-    expect(scaledTeams({ teams: 0, mandatory: false }, 0, 100)).toBe(0);
-    expect(scaledTeams({ teams: 0, mandatory: true }, 0, 100)).toBe(100);
+    expect(scaledTeams({ teams: 38, mandatory: true }, 40, 10)).toBe(10);
+    expect(scaledTeams({ teams: 0, mandatory: false }, 40, 10)).toBe(0);
   });
 });

@@ -15,7 +15,6 @@ const planner = (): JudgingPlannerData => {
     enterpriseId: id,
     enterpriseName: `Company ${id}`,
     mandatory: false,
-    challenges: 1,
     presentationMinutes: 8,
     preparationMinutes: 2,
     observed: null,
@@ -35,21 +34,19 @@ const planner = (): JudgingPlannerData => {
   });
   return {
     eventKey: "demo",
-    pastEditions: [],
+    past: null,
     startsAt: "2027-02-28T10:00:00.000Z",
     endsAt: "2027-02-28T13:00:00.000Z",
     now: "2027-02-20T10:00:00.000Z",
     started: false,
     handoffMinutes: 5,
     projects: 24,
-    drafts: 0,
     submissionsOpen: false,
     people: null,
     peoplePerTeam: 3,
     defaults: { presentationMinutes: 8, preparationMinutes: 2, doorPlaces: 2 },
     queues: [queue(1, "Open data", 24), queue(2, "Hardware", 6)],
     rooms: [room(11, "Room A", 1), room(12, "Room B", 2), room(13, "Room C", null)],
-    teams: teams(24).map((id) => ({ id, wish: "no_preference" })),
     sharedPeople: [],
   };
 };
@@ -85,8 +82,8 @@ async function openPlan(page: Page, own: Partial<JudgingPlannerData> = {}) {
 test("gives a spare room to a late queue and applies it to the event", async ({ page }) => {
   const applied = await openPlan(page);
   const answer = page.locator("[data-plan-answer]");
-  await expect(answer).toContainText("With 2 rooms it ends around");
-  await expect(answer).toContainText("late");
+  await expect(answer).toContainText("With 2 rooms it usually ends around");
+  await expect(answer).toContainText("There is not enough time.");
   await expect(page.getByRole("button", { name: "Apply to the event" })).toHaveCount(0);
 
   const row = page.locator('[data-plan-queue="1"]');
@@ -94,7 +91,8 @@ test("gives a spare room to a late queue and applies it to the event", async ({ 
   await row.getByRole("button", { name: "One more room for Open data" }).click();
   await expect(row).toContainText("Room A, Room C");
   await expect(row.locator("[data-plan-late]")).toHaveCount(0);
-  await expect(answer).toContainText("before the end");
+  await expect(answer).toContainText("With 3 rooms it usually ends around");
+  await expect(answer).not.toContainText("enough time");
 
   // The plan is still there after a reload.
   await page.reload();
@@ -169,7 +167,7 @@ for (const theme of ["light", "dark"] as const)
       );
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     };
-    await page.getByRole("button", { name: "More options" }).click();
+    await expect(page.locator("[data-plan-answer=ready]")).toBeVisible();
     await check();
 
     // The name of the queue opens the same panel as Adjust.
@@ -177,7 +175,6 @@ for (const theme of ["light", "dark"] as const)
     const panel = page.getByRole("dialog", { name: "Open data" });
     for (const name of ["With more or fewer rooms", "Its rooms", "Teams and times"])
       await expect(panel.getByRole("heading", { name })).toBeVisible();
-    await expect(panel.locator("[data-plan-door-advice]")).toContainText("at each door");
     await check();
     await panel.getByRole("combobox", { name: "Bring a room" }).click();
     await page.getByRole("option", { name: "A new trial room" }).click();
@@ -193,53 +190,46 @@ for (const theme of ["light", "dark"] as const)
     await check();
   });
 
-test("guesses the projects from a file that never leaves the browser", async ({ page }) => {
+test("simulates how the projects still to come are spread", async ({ page }) => {
   const [general, hardware] = planner().queues;
   if (!general || !hardware) throw new Error("no queues");
+  const company = (id: number) => ({ ...hardware, id, name: `Company ${id}`, toPlace: [] });
   await openPlan(page, {
     submissionsOpen: true,
     projects: 4,
+    people: 180,
     queues: [
-      { ...general, mandatory: true, toPlace: teams(4) },
-      { ...hardware, enterpriseName: "Acme", toPlace: teams(1) },
+      { ...general, mandatory: true, toPlace: teams(4), doorPlaces: 1 },
+      ...[2, 3, 4, 5].map(company),
     ],
   });
-  const rows = teams(60).map(
-    (id) =>
-      `Secret ${id},Submitted,03/01/2025 10:00,"Best overall${id % 4 === 0 ? ", Acme award" : ""}",p${id}@example.org`,
-  );
-  const sent: string[] = [];
-  page.on("request", (request) => sent.push(request.postData() ?? ""));
-  await page.getByRole("button", { name: "More options" }).click();
-  await page.getByLabel("Add a CSV from another year").setInputFiles({
-    name: "projects.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(["Project,Status,Created,Entered,Contact", ...rows].join("\n")),
-  });
-  const confirm = page.getByRole("dialog", { name: "Add year" });
-  // No title says which column has the challenges.
-  await expect(confirm.getByRole("button", { name: "Add year" })).toBeDisabled();
-  await confirm.getByRole("combobox").click();
-  await page.getByRole("option", { name: "Entered" }).click();
-  await expect(confirm.getByLabel("Year")).toHaveValue("2025");
-  await expect(
-    confirm.getByRole("combobox", { name: "Which one was the general challenge?" }),
-  ).toContainText("Best overall");
-  await confirm.getByRole("button", { name: "Add year" }).click();
-
   const projects = page.getByLabel("Projects", { exact: true });
   await expect(projects).toHaveValue("60");
-  await expect(page.getByText("Guess from 2025 alone")).toBeVisible();
-  await expect(page.getByText("4 real projects so far")).toBeVisible();
-  // One real team, and a quarter of the 56 still to come.
-  await expect(page.getByLabel("Teams in Hardware")).toHaveValue("15");
+  await expect(page.getByText("In the event: 4").first()).toBeVisible();
+  await expect(page.getByText("Simulated teams")).toBeVisible();
+  const fields = page.getByRole("textbox", { name: /^Teams in / });
+  const spread = () =>
+    fields.evaluateAll((all) => all.map((own) => (own as HTMLInputElement).value));
+  const first = await spread();
+  expect(first[0]).toBe("60");
+  await page.getByRole("button", { name: "Simulate another spread" }).click();
+  await expect.poll(spread).not.toEqual(first);
 
-  await projects.fill("30");
+  // A typed number stays, whatever is drawn next.
+  await page.getByLabel("Teams in Company 3").fill("7");
+  await page.getByRole("button", { name: "Simulate another spread" }).click();
   await page.reload();
-  await expect(projects).toHaveValue("30");
-  await page.getByRole("button", { name: "Back to the guess" }).click();
-  await expect(projects).toHaveValue("60");
+  await expect(page.getByLabel("Teams in Company 3")).toHaveValue("7");
 
-  const kept = await page.evaluate(() => JSON.stringify(localStorage));
-  for (const text of [kept, ...sent]) expect(text).not.toMatch(/Secret|example\.org/);
+  await page.getByRole("button", { name: "Use the" }).click();
+  await expect(page.locator("[data-plan-answer=ready]")).toContainText("on a bad day");
+  await expect(page.locator("[data-plan-answer]")).not.toContainText("enough time");
+
+  await page.getByRole("button", { name: "Adjust Company 4" }).click();
+  const panel = page.getByRole("dialog", { name: "Company 4" });
+  await panel.getByRole("checkbox", { name: "It usually fills up" }).check();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const [, ...others] = (await spread()).map(Number);
+  expect(others[2]).toBe(Math.max(...others));
 });

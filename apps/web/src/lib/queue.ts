@@ -1,9 +1,5 @@
 // H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
-import type {
-  JudgingPlannerData,
-  PastEditionShape,
-  PlanChanges,
-} from "@hackos/shared/judging-plan";
+import type { JudgingPlannerData, PlanChanges } from "@hackos/shared/judging-plan";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { ReviewDetail as SharedReviewDetail } from "@hackos/shared/review-detail";
@@ -479,8 +475,6 @@ export const redrawQueues = (drawId: number) =>
 
 /** H29, H39: what a judging plan starts from. */
 export const getJudgingPlanner = () => api.get<JudgingPlannerData>("/api/queue/planner");
-export const getPastJudging = (eventKey: string) =>
-  api.get<PastEditionShape>(`/api/queue/planner/editions/${encodeURIComponent(eventKey)}`);
 export const applyJudgingPlan = (changes: PlanChanges) =>
   api.post<{ createdRooms: { id: number; name: string }[] }>("/api/queue/planner/apply", {
     ...changes,

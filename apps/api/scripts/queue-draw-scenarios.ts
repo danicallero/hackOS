@@ -1,10 +1,11 @@
-import type { JudgingWish } from "@hackos/shared/judging-wish";
-import { type DrawInput, type DrawResult, draw, withHours } from "@hackos/shared/queue-draw";
-import { seededRandom } from "../src/modules/queue/draw-seed.js";
-
-/** The whole draw at once. It holds the thread, so the server draws in steps. */
-export const seededDraw = (input: DrawInput, seed: string): DrawResult =>
-  draw(input, seededRandom(seed));
+import { queueMinutes } from "@hackos/shared/queue-estimate";
+import type {
+  DrawInput,
+  DrawQueue,
+  DrawResult,
+  JudgingWish,
+} from "../src/modules/queue/draw-engine.js";
+import { firstWithin } from "../src/modules/queue/wish-hours.js";
 
 /** Invented events to try the draw on (H29, H30). The same shape and number always give the same. */
 export interface Scenario {
@@ -140,6 +141,38 @@ export function inventEvent(shape: Scenario, seed = 1): DrawInput {
     id < shape.teams && random() < 0.1 ? [[id, id + 1]] : [],
   );
   return withHours({ queues, teams, sharedPeople, handoffMinutes: 5 });
+}
+
+/** The hours each team saw when it chose, from the teams of its queues. */
+export function withHours(
+  input: Omit<DrawInput, "teams"> & { teams: { id: number; wish: JudgingWish }[] },
+): DrawInput {
+  const minutes = (queue: DrawQueue) => {
+    const room = { paused: false, capacity: 0, atDoor: 0, team: null };
+    return queueMinutes(
+      {
+        presentationMinutes: queue.cycleMinutes - queue.preparationMinutes,
+        preparationMinutes: queue.preparationMinutes,
+        started: false,
+        rooms: Array.from({ length: queue.rooms }, () => room),
+      },
+      queue.placed.length + queue.toPlace.length,
+    );
+  };
+  const queues = input.queues.map((queue) => ({
+    teams: new Set([...queue.placed, ...queue.toPlace]),
+    minutes: minutes(queue),
+  }));
+  return {
+    ...input,
+    teams: input.teams.map((team) => {
+      const own = queues.filter((queue) => queue.teams.has(team.id));
+      return {
+        ...team,
+        firstWithin: own.length > 0 ? firstWithin(own.map((queue) => queue.minutes)) : null,
+      };
+    }),
+  };
 }
 
 /** The order before the draw existed: by id, with early first, middle in the middle, late last. */

@@ -1,22 +1,14 @@
 "use client";
 
-import { turnWaits } from "@hackos/shared/judging-plan";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PlanBar, PlanHours, planScale } from "./plan-bar";
-import {
-  fewestPossible,
-  type PlanQueueView,
-  type PlanView,
-  planInput,
-  servingRooms,
-} from "./plan-model";
+import { fewestPossible, type PlanQueueView, type PlanView, servingRooms } from "./plan-model";
 import { PlanNumber } from "./plan-number";
 import { TrialMark } from "./trial-mark";
 
@@ -26,7 +18,7 @@ import { TrialMark } from "./trial-mark";
  */
 
 const ROW =
-  "grid grid-cols-2 items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(10rem,1.2fr)_5rem_7.5rem_minmax(12rem,2fr)_6rem_4rem_auto]";
+  "grid grid-cols-2 items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(10rem,1.2fr)_5rem_7.5rem_minmax(12rem,2fr)_4rem_auto]";
 
 function RoomCount({ queue, onCount }: { queue: PlanQueueView; onCount: (count: number) => void }) {
   const { t } = useLocale();
@@ -83,8 +75,7 @@ function Fact({
 
 export function PlanList({
   view,
-  worst,
-  typed,
+  late,
   teamsFixed,
   time,
   onOpen,
@@ -92,10 +83,8 @@ export function PlanList({
   onRooms,
 }: {
   view: PlanView;
-  /** After a simulation, the worst end of each queue. */
-  worst: Map<number, number> | null;
-  /** Queues whose teams were typed one by one, not scaled with the projects. */
-  typed: ReadonlySet<number>;
+  /** Queues that end too late on a bad day. */
+  late: ReadonlySet<number>;
   /** The judging has started: the teams left are the ones there are. */
   teamsFixed: boolean;
   time: (minutes: number) => string;
@@ -107,10 +96,10 @@ export function PlanList({
   // Until it is renamed, a trial room says so in its own name.
   const trialPrefix = t("judgingPlanRoomName", { number: "" }).trim();
   const plannedOf = (queue: PlanQueueView) => view.plan.queues.get(queue.id);
-  const scale = planScale(view.length, [
-    ...view.queues.map((queue) => plannedOf(queue)?.finishesIn ?? 0),
-    ...(worst?.values() ?? []),
-  ]);
+  const scale = planScale(
+    view.length,
+    view.queues.map((queue) => plannedOf(queue)?.finishesIn ?? 0),
+  );
   return (
     <div>
       <div className={cn(ROW, "border-b pb-2 type-meta max-md:hidden")} aria-hidden="true">
@@ -123,7 +112,6 @@ export function PlanList({
           time={time}
           end={view.length === null ? "" : t("judgingPlanEndMark", { time: time(view.length) })}
         />
-        <span className="text-right">{t("judgingPlanWait")}</span>
         <span className="text-right">{t("judgingPlanEndLabel")}</span>
         <span className="invisible h-0">
           <Button variant="link" size="xs" tabIndex={-1}>
@@ -135,8 +123,10 @@ export function PlanList({
         {view.queues.map((queue) => {
           const planned = plannedOf(queue);
           const finish = planned?.finishesIn ?? null;
-          const missing = Math.max(0, (planned?.roomsNeeded ?? 0) - servingRooms(queue).length);
-          const waits = turnWaits(planInput(queue));
+          const missing =
+            finish === null || late.has(queue.id)
+              ? Math.max(0, (planned?.roomsNeeded ?? 0) - servingRooms(queue).length)
+              : 0;
           return (
             <li key={queue.id} data-plan-queue={queue.id} className={cn(ROW, "border-b py-3")}>
               <div className="min-w-0 max-md:order-first">
@@ -164,7 +154,7 @@ export function PlanList({
                       : t("judgingPlanMissingRooms", { count: missing })}
                   </span>
                 )}
-                {typed.has(queue.id) && queue.real.teams !== undefined && (
+                {!queue.simulated && queue.real.teams !== undefined && (
                   <span className="block type-meta">
                     {t("judgingPlanInTheEvent", {
                       value: t("judgingPlanTeams", { count: queue.real.teams }),
@@ -183,11 +173,8 @@ export function PlanList({
               />
               <RoomCount queue={queue} onCount={(count) => onRooms(queue, count)} />
               <div className="max-md:col-span-2">
-                <PlanBar finish={finish} worst={worst?.get(queue.id)} scale={scale} />
+                <PlanBar finish={finish} scale={scale} />
               </div>
-              <Fact label={t("judgingPlanWait")}>
-                {waits && formatDurationMinutes(Math.round(waits.average), t)}
-              </Fact>
               <Fact label={t("judgingPlanEndLabel")} warning={finish === null || missing > 0}>
                 {finish === null ? t("judgingPlanNoRoomYet") : time(finish)}
               </Fact>
