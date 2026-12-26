@@ -52,6 +52,7 @@ git named by `HACKOS_BRAND_DIR`:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
+| `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
@@ -306,6 +307,39 @@ with a red number on paper.
   that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
   9.2 s the gulls take the calendar away, so the last frame is the first; what it counts down
   to, the date and the links are on screen the whole time.
+### `places-left`
+
+How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
+registration: the group photo under navy, the status pill, a huge number in the amber of the
+beacon between its words, the date, place and red web address, and Emilia with the V16
+beacon lit.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
+| `before`, `after` | 20, 24 | The words over and under the number, in Arvo capitals of one size. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left" |
+| `status` | 32 | The amber pill at the top, with its light |
+| `dates` | 28 | The date, on one line |
+| `place` | 48 | The line under the date; on two lines when one would be too small |
+| `cta` | 24 | The web address, in the red pill |
+| `qr` | 120 | What a QR code opens. Unlike in `announcement`, the web address alone does not add a code, because the covers have none |
+
+The `photo` image is optional (`--image photo=group.jpg`). It fills the frame at any
+proportion, cropped around its center, and the navy over it follows the texts: at least 80 %
+opaque under each of them, which keeps 4.5:1 for the texts and 3:1 for the number over a plain
+white photo, and nearly clear over the people. Without it the ground is plain navy with the
+beam of the beacon, and Emilia grows into the free space. A photo of people needs their
+permission to be published and never goes in the repo.
+
+- **Layout by shape.** Wide formats put the texts on the left, the date and address in a row
+  at the bottom and Emilia on the right; the others stack them, with Emilia in the bottom
+  right corner. The sizes are the covers', and shrink to the safe zone. With a QR code Emilia
+  stands on its card, or beside it when wide. Any other size works too (a test covers
+  1200×627).
+- **8 seconds.** The beacon turns once a second for the whole video, under the three flashes
+  a second of WCAG 2.3.1. The words come in, the number lands at 0.7 s and everything is
+  settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
+  matches the first, with the photo and Emilia, and a screen can loop the MP4.
 
 ## Blocks
 
@@ -344,10 +378,12 @@ with the same error correction (Q), so a worn print or a sticker over a corner s
 ### Text fit (`src/blocks/text-fit.ts`)
 
 A template returns its HTML without a browser, so it measures text with the advances of the
-brand fonts (Arvo bold; Inter 400, 600 and 700), kept as a table in the file. `fitSize` gives
+brand fonts (Arvo bold; Inter 400, 600, 700, 800 and 900), kept as a table in the file. `fitSize` gives
 the size at which a text fits one line, `fitLines` at which it fits several without cutting a
-word, and `wrappedLines` how many it takes. Accents add no width, kerning is ignored and an
-unknown character counts as a full em, so a measure is never short. Any text with a maximum
+word, and `wrappedLines` how many it takes. Accents add no width and an unknown character
+counts as a full em. Kerning is ignored: Arvo's only narrows, but Inter's widens some pairs by
+up to 0.024 of the size, so an Inter text that must end where measured is drawn with
+`font-kerning: none`. Any text with a maximum
 length needs one of them, or room for its widest letters.
 
 ## Running it
@@ -412,6 +448,15 @@ A template that takes images lists them in `requiredImages` or `optionalImages`,
 command gives each with `--image name=path`: a PNG, JPEG or WebP file, checked by its bytes.
 The composition gets a copy, and the result records it as `input:<name>` with its SHA-256,
 never its path.
+
+```sh
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
+  --field status="La baliza está encendida" --field before=Quedan --field count=80 \
+  --field after=plazas --field dates="26–28 FEB 2027" \
+  --field place="A Coruña · 5ª edición · 500 hackers" --field cta=hackudc.com \
+  --out renders/places-left-story.mp4
+```
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template

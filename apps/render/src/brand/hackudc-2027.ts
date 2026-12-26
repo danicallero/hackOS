@@ -76,6 +76,7 @@ export const HACKUDC_2027: BrandLibrary = {
       ],
     },
     text: { family: "Inter", files: [inter(400), inter(600), inter(700)] },
+    heavy: { family: "Inter", files: [inter(800), inter(900)] },
   },
   logos,
   mark: repo("apps/web/public/icons/brand-mark.svg", 431.4, 378),
@@ -107,6 +108,16 @@ export const HACKUDC_2027: BrandLibrary = {
     gallery3: brandDir("illustrations/gallery-3.svg", 989.94, 458.94),
     gallery4: brandDir("illustrations/gallery-4.svg", 960.3, 291.43),
     gallery5: brandDir("illustrations/gallery-5.svg", 969.33, 216.87),
+  },
+  /**
+   * Emilia wearing the lit V16 beacon, from the "few places left" notice of hackudc.com: one
+   * turn of the light, starting at the darkest drawing. They keep the light around her, so
+   * these are not trimmed.
+   */
+  sequences: {
+    emiliaBeacon: Array.from({ length: 9 }, (_, index) =>
+      brandDir(`characters/emilia-beacon-${index + 1}.png`, 560, 760),
+    ),
   },
   /**
    * As on the 2027 registration poster: GPUL organizes, UDC and AMTEGA collaborate, and the
