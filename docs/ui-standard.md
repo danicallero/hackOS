@@ -30,6 +30,9 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
+- The title, its actions and the `UnderlineNav` views stay on screen while the page
+  scrolls (`components/common/sticky-top.tsx`), in windows of at least 1024 × 640 px.
+  Company pages are the exception: their header also holds the company's data.
 - Floating 240 px sidebar (an 8 px inset card with the frame radius and
   floating shadow); labels of one or two words
   (`navTitle`), never truncated. Group labels are `type-label`, muted,

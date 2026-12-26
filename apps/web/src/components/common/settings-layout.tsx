@@ -160,7 +160,10 @@ export function SettingsLayout({
             label={t("sections")}
             groups={groups}
             current={shown}
-            className={cn("lg:sticky lg:top-6 lg:self-start", !onIndex && "max-lg:hidden")}
+            className={cn(
+              "lg:sticky lg:top-[calc(var(--sticky-top-offset)+1.5rem)] lg:self-start",
+              !onIndex && "max-lg:hidden",
+            )}
           />
         )}
         <div
