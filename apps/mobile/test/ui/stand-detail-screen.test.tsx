@@ -78,7 +78,7 @@ describe("StandDetailScreen (#935)", () => {
     mutation = () => Promise.reject(new Error("boom"));
     await renderMobile(<StandDetailScreen />);
     await fireEvent(await screen.findByLabelText("standsScannableFor:Acme"), "valueChange", false);
-    await waitFor(() => expect(currentError()?.message).toBe("standsScannableFailed"));
+    await waitFor(() => expect(currentError()?.message).toBe("standCouldNotUpdateScannable"));
     expect(screen.getByLabelText("standsScannableFor:Acme").props.value).toBe(true);
   });
 
@@ -106,7 +106,7 @@ describe("StandDetailScreen (#935)", () => {
     });
     expect(Alert.alert).toHaveBeenCalledWith(
       "standsRemoveTagConfirm",
-      "standsRemoveQrDetail",
+      "standTagRemoveQrDesc",
       expect.any(Array),
     );
   });
@@ -118,7 +118,7 @@ describe("StandDetailScreen (#935)", () => {
       nativeEvent: { actionName: "remove" },
     });
     await confirmAlert();
-    await waitFor(() => expect(currentError()?.message).toBe("standsRemoveTagFailed"));
+    await waitFor(() => expect(currentError()?.message).toBe("standTagCouldNotRemove"));
     expect(screen.getByLabelText("STAND-ABC")).toBeTruthy();
   });
 

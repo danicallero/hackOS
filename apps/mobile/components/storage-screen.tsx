@@ -76,7 +76,7 @@ export default function StorageScreen() {
         <RequestFeedback error={usageError} onRetry={() => void loadStorageUsage()} />
       ) : null}
 
-      <Section title={t("storageDataTitle")} footer={t("storageFooter")}>
+      <Section footer={t("storageFooter")}>
         <InfoRow
           label={t("storageOfflineData")}
           value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : ""}

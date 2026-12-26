@@ -1014,7 +1014,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
           />
           {optOut ? (
             <ChoiceCard
-              label={t("mentorDecline")}
+              label={t("onboardingNotTechnical")}
               consequence={t("mentorDeclineEffect")}
               selected={choice === "decline"}
               disabled={decide.busy}

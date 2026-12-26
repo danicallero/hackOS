@@ -519,7 +519,6 @@ const MessagesView = memo(function MessagesView({
             icon="tray"
             art="inbox"
             title={unreadOnly ? t("notificationsNoUnread") : t("notificationsEmptyTitle")}
-            description={unreadOnly ? undefined : t("notificationsEmptyHint")}
           />
         ) : null}
 

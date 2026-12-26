@@ -46,7 +46,7 @@ export default function LegalScreen() {
         />
         <Separator />
         <InfoRow
-          label={t("accountTerms")}
+          label={t("termsAndConditions")}
           external
           onPress={() => void open(`${EVENT_WEBSITE_URL}/terms`)}
         />

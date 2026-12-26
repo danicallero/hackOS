@@ -40,7 +40,7 @@ it("adds criteria as required and leaves the existing ones alone (H44)", async (
   await act(async () =>
     fireEvent.keyDown(getByRole(container, "button", { name: "addField" }), { key: "Enter" }),
   );
-  await act(async () => fireEvent.click(getByText(document.body, "typeMultiChoiceDesc")));
+  await act(async () => fireEvent.click(getByText(document.body, "fieldKindMultiselect")));
   expect(onChange).toHaveBeenCalledWith([
     existing,
     expect.objectContaining({ kind: "multi_choice", required: true }),

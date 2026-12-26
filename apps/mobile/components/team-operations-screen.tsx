@@ -586,9 +586,6 @@ export function TeamOperationsScreen() {
               <Text style={{ ...type.subhead, color: colors.label, fontWeight: "600" }}>
                 {t("teamDetailAddMember")}
               </Text>
-              <Text style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}>
-                {t("teamDetailAddMemberHint")}
-              </Text>
               <SearchField
                 disabled={memberMutation !== null || memberSearch.loading}
                 label={t("teamDetailMemberSearch")}

@@ -83,7 +83,6 @@ export default function StatisticsScreen() {
       wash="activity"
       symbol="chart.bar.xaxis"
       title={t("accountStatistics")}
-      lead={t("statisticsOverviewDescription")}
       refreshControl={me && canViewStats ? refreshControl : undefined}
     >
       {children}

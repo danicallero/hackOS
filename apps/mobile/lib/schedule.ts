@@ -252,7 +252,7 @@ export function scheduleDurationLabel(
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   return remainder
-    ? t("scheduleDurationHoursMinutes", { hours: String(hours), minutes: String(remainder) })
+    ? t("presenceHoursMinutesValue", { hours: String(hours), minutes: String(remainder) })
     : t("scheduleDurationHours", { hours: String(hours) });
 }
 

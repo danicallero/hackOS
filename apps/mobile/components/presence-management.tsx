@@ -784,7 +784,7 @@ function ActivityPicker({
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
 
-      <ModalSheet title={t("presenceActivity")} onClose={() => setOpen(false)} visible={open}>
+      <ModalSheet title={t("activityOrMeal")} onClose={() => setOpen(false)} visible={open}>
         <SearchField
           onChange={setQuery}
           placeholder={t("scannerActivitiesSearchPlaceholder")}
@@ -904,7 +904,7 @@ function SignalEditor({
       )}
 
       {draft.kind === "activity" ? (
-        <Section title={t("presenceActivity")}>
+        <Section title={t("activityOrMeal")}>
           {activities.length > 0 ? (
             <ActivityPicker
               activities={activities}

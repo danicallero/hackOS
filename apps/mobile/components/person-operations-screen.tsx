@@ -367,7 +367,7 @@ export function PersonOperationsScreen({
     if (!person || busy || badgeReaderVisible || badgeCodeMethod || badgeMutationInFlight.current)
       return;
     if (!person.badgeId && person.role == null) {
-      alert(t("accreditationChooseRole"), t("accreditationChooseRoleBody"), [
+      alert(t("accreditationChooseRole"), undefined, [
         { text: t("cancel"), style: "cancel" },
         {
           text: t("roleParticipant"),
@@ -414,7 +414,7 @@ export function PersonOperationsScreen({
     }
     alert(
       t("personReplaceBadge"),
-      t("personReplaceBadgeMethod"),
+      undefined,
       [
         { text: t("personScanBadgeCode"), onPress: () => beginBadgeAction("qr") },
         ...(nfcSupported

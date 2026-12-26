@@ -137,7 +137,7 @@ export const AUDIT_ACTIONS = {
   set_publish_at: "auditEventSetPublishAt",
   set_visibility: "auditEventSetVisibility",
   spot_revoked: "auditEventSpotRevoked",
-  staff_notes_updated: "auditEventStaffNotesUpdated",
+  staff_notes_updated: "auditActionStaffNotesEdited",
   "stand.scannable_changed": "auditEventStandScannableChanged",
   "stand_tag.added": "auditEventStandTagAdded",
   "stand_tag.labelled": "auditEventStandTagLabelled",

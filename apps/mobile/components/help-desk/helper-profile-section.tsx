@@ -184,13 +184,13 @@ export function HelperProfileSection({
   ];
   const scopeLabel = (option: AlertScope) =>
     option === "own"
-      ? t("helpAlertOwn", { company: profile.company ?? "" })
-      : t(option === "some" ? "helpAlertSome" : "helpAlertsAll");
+      ? t("helpDeskAlertOwn", { company: profile.company ?? "" })
+      : t(option === "some" ? "helpDeskAlertSome" : "helpDeskAlertAll");
   // The row has half its width for the value, so it names only what the full label adds.
   const scopeValue = (option: AlertScope) =>
     option === "own"
       ? (profile.company ?? "")
-      : t(option === "some" ? "helpAlertSomeShort" : "helpAlertsAll");
+      : t(option === "some" ? "helpAlertSomeShort" : "helpDeskAlertAll");
   const intervals = profile.availability;
   const window = profile.suggestedInterval;
   const days = planDays(window, intervals, language);
@@ -235,7 +235,7 @@ export function HelperProfileSection({
     }
     // Nobody is available before the hacking time (H62).
     if (window && next.some((item) => Date.parse(item.startsAt) < Date.parse(window.startsAt))) {
-      showError(t("helpBeforeHacking"));
+      showError(t("helpDeskIntervalBeforeHacking"));
       return;
     }
     setBusy(true);

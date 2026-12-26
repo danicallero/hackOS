@@ -448,7 +448,7 @@ export default function ScheduleScreen() {
   }, [router]);
 
   function confirmDelete(item: ScheduleItem) {
-    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+    alert(t("scheduleDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       {
         text: t("scheduleDelete"),

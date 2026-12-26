@@ -151,7 +151,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
             album.entry ? (
               <>
                 <IconButton
-                  label={t("diaryRemoveTitle")}
+                  label={t("diaryRemoveFromDiary")}
                   variant="outline"
                   disabled={album.busy}
                   onClick={() => setRemoving(true)}
@@ -271,10 +271,10 @@ function useCompanyAlbum(companyId: number) {
       invalidateServerState(DIARY_SPONSORS_KEY);
       invalidateServerState(DIARY_KEY);
       void reload();
-      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
+      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveFromDiary") });
       return true;
     } catch (cause) {
-      toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryRemoveTitle"));
+      toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryRemoveFromDiary"));
       return false;
     } finally {
       setBusy(false);

@@ -135,7 +135,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
   it("names a single possible room as where the team will present", async () => {
     mockData = [entry(1, "waiting")];
     await renderMobile(<QueueScreen contentTopInset={0} />);
-    expect(screen.getByText("Presents in 2.4")).toBeTruthy();
+    expect(screen.getByText("You present in 2.4")).toBeTruthy();
   });
 
   it("lists every possible room on each waiting row", async () => {
@@ -293,7 +293,7 @@ describe("queue tutorial (H38)", () => {
 
     await next(user);
     await next(user);
-    expect(screen.getByText(/Soon you’ll wait outside a room/)).toBeTruthy();
+    expect(screen.getByText(/You’ll soon need to wait outside a room/)).toBeTruthy();
     expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 
@@ -301,7 +301,7 @@ describe("queue tutorial (H38)", () => {
     expect(screen.getByText("Wait outside the room")).toBeTruthy();
     expect(screen.getByText("Go to the door")).toBeTruthy();
     expect(screen.getByText("Wait outside. Do not enter yet.")).toBeTruthy();
-    expect(screen.getByText(/5–10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/5 to 10 minutes/)).toBeTruthy();
     expect(screen.getByText(/keep your voice down: another team may be presenting/)).toBeTruthy();
     expect(screen.getByText(/You won’t be called to another challenge/)).toBeTruthy();
 

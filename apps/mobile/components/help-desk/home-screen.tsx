@@ -153,7 +153,7 @@ export function HelpDeskScreen() {
       ? [
           {
             id: "profile",
-            title: t("helpMyProfile"),
+            title: t("helpDeskMySupportProfile"),
             icon: "person.crop.circle" as const,
             onPress: () => router.push("/helper-profile"),
           },

@@ -1,12 +1,19 @@
 import type { Locator, Page } from "@playwright/test";
-import en from "../../packages/shared/locales/en/web.json" with { type: "json" };
-import es from "../../packages/shared/locales/es/web.json" with { type: "json" };
-import gl from "../../packages/shared/locales/gl/web.json" with { type: "json" };
+import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
+import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
+import commonEs from "../../packages/shared/locales/es/common.json" with { type: "json" };
+import webEs from "../../packages/shared/locales/es/web.json" with { type: "json" };
+import commonGl from "../../packages/shared/locales/gl/common.json" with { type: "json" };
+import webGl from "../../packages/shared/locales/gl/web.json" with { type: "json" };
 import { expect, shellUser, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
 // #1868 (H12, H20, H36, H72)
-const LANGUAGES = { en, es, gl };
+const LANGUAGES = {
+  en: { ...commonEn, ...webEn },
+  es: { ...commonEs, ...webEs },
+  gl: { ...commonGl, ...webGl },
+};
 const WIDTHS = [390, 360];
 const text = (value: string) => ({ en: value, es: value, gl: value });
 const question = {
