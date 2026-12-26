@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
-import { logisticsTopicForFixture } from "../../lib/active-broadcast.js";
+import { campaignsTopicForFixture, logisticsTopicForFixture } from "../../lib/active-broadcast.js";
 import {
   assertActiveAuthenticatedUser,
   createAuthorizationContext,
@@ -25,6 +25,7 @@ const scopeSchema = z.union([
     REALTIME_SCOPES.QUEUE,
     REALTIME_SCOPES.LOGISTICS,
     REALTIME_SCOPES.EXPORTS,
+    REALTIME_SCOPES.CAMPAIGNS,
     REALTIME_SCOPES.PUBLIC_TV,
     REALTIME_SCOPES.PUBLIC_CONTENT,
   ]),
@@ -127,6 +128,10 @@ const CAPABILITY_SCOPES = new Map<
     [REALTIME_SCOPES.EXPORTS]: {
       capabilities: [CAPABILITIES.EXPORTS_RUN],
       topic: () => SSE_TOPICS.EXPORTS,
+    },
+    [REALTIME_SCOPES.CAMPAIGNS]: {
+      capabilities: [CAPABILITIES.CAMPAIGNS_READ],
+      topic: ({ synthetic }) => campaignsTopicForFixture(synthetic),
     },
   }),
 );
