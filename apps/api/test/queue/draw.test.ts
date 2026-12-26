@@ -484,4 +484,16 @@ describe("when each queue ends with its rooms (H39)", () => {
     await redraw(drawId);
     expect((await report()).draw).toMatchObject({ outdated: false });
   });
+
+  it("does not say that the rooms changed when only one queue was drawn", async () => {
+    const first = await createChallenge();
+    const second = await createChallenge();
+    await assignChallengeToRoom(await createRoom(), first);
+    await assignChallengeToRoom(await createRoom(), second);
+    await teams(3, [first, second]);
+    for (const challengeId of [first, second]) {
+      await post(`/api/queue/groups/${await queueGroupOf(challengeId)}/generate`);
+      expect((await report()).draw).toMatchObject({ outdated: false });
+    }
+  });
 });
