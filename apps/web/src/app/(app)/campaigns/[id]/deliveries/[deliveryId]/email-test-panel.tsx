@@ -24,7 +24,7 @@ import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { Choices } from "../../choices";
 
-const isAddress = (written: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(written);
+const isAddress = (written: string) => /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(written);
 
 function flawOf(addresses: readonly string[], t: Translate): string | null {
   const unknown = addresses.filter((address) => !isAddress(address));
