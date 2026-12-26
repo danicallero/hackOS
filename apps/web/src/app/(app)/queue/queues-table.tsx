@@ -204,7 +204,7 @@ export function QueuesTable({
           (time): Column<QueueRow> => ({
             id: time,
             header: t(`${time}Time`),
-            width: "w-48",
+            width: "w-44",
             align: "right",
             cell: ({ group }) => group && configured(group).find(({ id }) => id === time)?.value,
           }),
