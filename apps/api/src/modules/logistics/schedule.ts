@@ -280,7 +280,7 @@ export async function loadScheduleLinks(
               COALESCE(ent.list, '[]'::jsonb) AS enterprises
          FROM schedule_speakers ss
          JOIN users u ON u.id = ss.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
          LEFT JOIN user_public_profiles p ON p.user_id = u.id
          LEFT JOIN LATERAL (
            SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.sp_id) AS list
@@ -359,7 +359,7 @@ async function replaceScheduleLinks(
     const ids = [...new Set(links.speakerUserIds)];
     if (ids.length > 0) {
       const { rows } = await client.query<{ id: number }>(
-        `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
+        `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'`,
         [ids],
       );
       const known = new Set(rows.map((r) => Number(r.id)));
@@ -422,7 +422,7 @@ async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, Schedu
       FROM schedule_owners so
        LEFT JOIN users u ON u.id = so.user_id
       WHERE so.schedule_id = ANY($1::int[])
-        AND (so.user_id IS NULL OR (u.account_state = 'active' AND u.anonymized_at IS NULL))`,
+        AND (so.user_id IS NULL OR u.account_state = 'active')`,
     [ids],
   );
   for (const row of ownerRows as Record<string, unknown>[]) {
@@ -1048,7 +1048,7 @@ export async function listScheduleOwnerCandidates(
   const { rows } = await pool.query(
     `SELECT id, email, name, surname
        FROM users
-      WHERE account_state = 'active' AND anonymized_at IS NULL
+      WHERE account_state = 'active'
         AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")}
       ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC
       LIMIT $2`,
@@ -1064,7 +1064,7 @@ export async function listScheduleOwners(scheduleId: number): Promise<ScheduleOw
       FROM schedule_owners so
        LEFT JOIN users u ON u.id = so.user_id
       WHERE so.schedule_id = $1
-        AND (so.user_id IS NULL OR (u.account_state = 'active' AND u.anonymized_at IS NULL))
+        AND (so.user_id IS NULL OR u.account_state = 'active')
       ORDER BY COALESCE(u.name, so.free_text_name) NULLS LAST, u.email`,
     [scheduleId],
   );
@@ -1090,7 +1090,7 @@ export async function addScheduleOwner(
   if ("userId" in input) {
     const { userId } = input;
     const { rows: userRows } = await pool.query(
-      `SELECT id FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      `SELECT id FROM users WHERE id = $1 AND account_state = 'active'`,
       [userId],
     );
     if (!userRows[0]) throw new NotFoundError("User not found", { userId });
@@ -1109,7 +1109,7 @@ export async function addScheduleOwner(
     return withTransaction(async (client) => {
       const { rows: activeUserRows } = await client.query(
         `SELECT id FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+          WHERE id = $1 AND account_state = 'active'
           FOR SHARE`,
         [userId],
       );
@@ -1122,7 +1122,7 @@ export async function addScheduleOwner(
       );
       const { rows: userRow } = await client.query(
         `SELECT name, surname, email FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+          WHERE id = $1 AND account_state = 'active'`,
         [userId],
       );
       const owner = serializeOwner({ ...rows[0], ...userRow[0] });
@@ -1218,7 +1218,7 @@ export async function attendeeScheduleAudiencesForUsers(
   if (userIds.length === 0) return result;
   const { rows } = await db.query<{ id: number }>(
     `SELECT id FROM users
-      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
+      WHERE id = ANY($1::int[]) AND account_state = 'active'`,
     [userIds],
   );
   const roleTags = await roleAudienceTagsForUsers(userIds, db);
@@ -1351,7 +1351,7 @@ export async function listScheduleForAudiences(
          OR EXISTS (SELECT 1 FROM schedule_speakers ss
                       JOIN sponsors sp ON sp.user_id = ss.user_id
                       JOIN users su ON su.id = ss.user_id
-                       AND su.account_state = 'active' AND su.anonymized_at IS NULL
+                       AND su.account_state = 'active'
                      WHERE ss.schedule_id = schedule.id AND sp.enterprise_id = $3))
       ORDER BY starts_at ASC, id ASC`,
     [Array.from(caller.audiences), caller.isStaff, filter.enterpriseId ?? null],

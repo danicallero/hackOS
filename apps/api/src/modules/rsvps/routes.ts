@@ -272,7 +272,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         querystring: z.object(optionalPageQuery),
         summary: "All dietary restrictions",
         description:
-          "Global catering view: every current attendee (active, non-anonymized, with a current attendance kind) who declared " +
+          "Global catering view: every current attendee (active, with a current attendance kind) who declared " +
           "food intolerances or dietary notes, with kind, publicly visible roles, enterprises, intolerance labels and the free-text notes, plus " +
           "totals, everyone considered per kind (`peopleByKind`) and the count for every catalog intolerance, including " +
           "those nobody declared (`byIntolerance`, n = 0). Carries per-person dietary data, so it needs the meal-plans:export " +

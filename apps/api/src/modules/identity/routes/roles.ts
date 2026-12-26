@@ -111,7 +111,6 @@ async function loadRoles(db: pg.Pool | pg.PoolClient, roleIds: number[]) {
       WHERE ur.role_id = ANY($1::int[])
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
         AND u.is_test_account = false
       ORDER BY ur.user_id`,
     [roleIds],
@@ -172,7 +171,6 @@ async function reconcileRoleMembers(client: pg.PoolClient, roleId: number): Prom
       WHERE ur.role_id = $1
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
       ORDER BY ur.user_id`,
     [roleId],
   );
@@ -205,8 +203,7 @@ async function announceRoleChange(roleId?: number, affectedUserIds: number[] = [
              JOIN users u ON u.id = ur.user_id
             WHERE ur.role_id = $1
               AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-              AND u.account_state = 'active'
-              AND u.anonymized_at IS NULL`,
+              AND u.account_state = 'active'`,
             [roleId],
           )
         ).rows.map((row) => row.user_id);
@@ -816,7 +813,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         await requireCapabilityPossessionForAssignment(client, actorId, roleId);
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [userId],
         );
@@ -941,7 +938,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         const removesWildcard = await roleGrantsWildcard(client, roleId);
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
-            WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+            WHERE id = $1 AND account_state = 'active'
             FOR UPDATE`,
           [userId],
         );

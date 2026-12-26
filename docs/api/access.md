@@ -27,7 +27,7 @@ and contextual checks share one read and never silently fall back to the pool.
 Authorization inside a mutation transaction creates a separate context with
 that transaction's `PoolClient`; this keeps the capability decision in the
 same database snapshot as the state transition. The snapshot query still
-requires an active, non-anonymized account, and the `user_effective_capabilities`
+requires an active account, and the `user_effective_capabilities`
 view remains the source of the position-ordered ALLOW/DENY/INHERIT result.
 
 ## Route access policy

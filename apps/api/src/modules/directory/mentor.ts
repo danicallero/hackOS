@@ -36,7 +36,7 @@ export async function readMentorProfile(db: Queryable, userId: number): Promise<
   const { rows: head } = await db.query<{ eligible: boolean; published: boolean | null }>(
     `SELECT ${MENTOR_ELIGIBLE_SQL} AS eligible,
             (SELECT m.published FROM mentor_profiles m WHERE m.user_id = u.id AND m.event_key = $2) AS published
-       FROM users u WHERE u.id = $1 AND u.anonymized_at IS NULL`,
+       FROM users u WHERE u.id = $1`,
     [userId, eventKey],
   );
   if (!head[0]) throw new NotFoundError("User not found");
@@ -73,7 +73,7 @@ export async function writeMentorProfile(
   return withTransaction(async (db) => {
     const { rows: owner } = await db.query<{ account_state: string; is_test_account: boolean }>(
       `SELECT account_state, is_test_account FROM users
-        WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
+        WHERE id = $1 FOR NO KEY UPDATE`,
       [userId],
     );
     if (!owner[0]) throw new NotFoundError("User not found");

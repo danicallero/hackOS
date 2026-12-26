@@ -41,6 +41,7 @@ longer exists.
 
 | Question | The truth | Do not use |
 |---|---|---|
+| Is this account live? | `users.account_state = 'active'` | `users.anonymized_at`: unused, dropped in the next release (#2045). Anonymizing deletes the row |
 | What may this person do? | View `user_effective_capabilities` | A role name, or `role_capabilities` on its own |
 | May they enter the event? | View `user_event_access` | Having a row in `tickets`: it stays when access is lost |
 | Are they a participant, mentor, sponsor or staff? | View `event_attendance_kinds` | The first role found |

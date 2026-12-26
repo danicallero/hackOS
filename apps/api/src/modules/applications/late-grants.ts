@@ -58,7 +58,7 @@ export async function searchLateGrantCandidates(
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.surname, u.email
        FROM users u
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE u.account_state = 'active'
         AND concat_ws(' ', u.name, u.surname, u.email) ILIKE $2${scope}
         AND NOT EXISTS (SELECT 1 FROM application_responses r
                          WHERE r.application_id = $1 AND r.user_id = u.id AND r.status <> 'draft')
@@ -72,7 +72,7 @@ export async function searchLateGrantCandidates(
 async function lockSubject(client: Queryable, actorId: number, userId: number) {
   const { rows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

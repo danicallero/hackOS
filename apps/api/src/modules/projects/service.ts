@@ -471,7 +471,7 @@ export { createNativeDraft as createMyProject } from "./native.js";
 async function isActiveProjectMember(db: Queryable, repoId: number, userId: number) {
   return !!(
     await db.query(
-      `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active' AND u.anonymized_at IS NULL`,
+      `SELECT 1 FROM submissions s JOIN users u ON u.id=s.user_id WHERE repo_id=$1 AND user_id=$2 AND status='active' AND u.account_state='active'`,
       [repoId, userId],
     )
   ).rowCount;
@@ -642,7 +642,7 @@ export async function listProjectMemberCandidates(q: string, limit: number, acto
   const marker = await isSyntheticOperator(pool, actorId);
   return (
     await pool.query(
-      `SELECT id,email,name,surname FROM users WHERE is_test_account=$3 AND account_state='active' AND anonymized_at IS NULL AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")} ORDER BY id LIMIT $2`,
+      `SELECT id,email,name,surname FROM users WHERE is_test_account=$3 AND account_state='active' AND ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$1")} ORDER BY id LIMIT $2`,
       [likeTokens(q), limit, marker],
     )
   ).rows;
@@ -795,11 +795,11 @@ export async function inviteProjectMember(
     const { rows } =
       invitee.userId !== undefined
         ? await db.query(
-            `SELECT u.id FROM users u JOIN diary_entries d ON d.target_user_id=u.id AND d.owner_id=$2 WHERE u.id=$1 AND u.account_state='active' AND u.anonymized_at IS NULL`,
+            `SELECT u.id FROM users u JOIN diary_entries d ON d.target_user_id=u.id AND d.owner_id=$2 WHERE u.id=$1 AND u.account_state='active'`,
             [invitee.userId, actorId],
           )
         : await db.query(
-            `SELECT id FROM users WHERE lower(email)=lower($1) AND account_state='active' AND anonymized_at IS NULL`,
+            `SELECT id FROM users WHERE lower(email)=lower($1) AND account_state='active'`,
             [invitee.email],
           );
     if (!rows[0]) throw new NotFoundError("Account not found");
@@ -847,7 +847,7 @@ export async function inviteProjectMember(
 export async function myPendingInvites(userId: number) {
   return (
     await pool.query(
-      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' AND inviter.anonymized_at IS NULL WHERE s.user_id=$1 AND s.status='invited' AND r.event_key=current_edition() ORDER BY s.created_at DESC`,
+      `SELECT r.id,r.id AS "projectId",r.name,NULLIF(trim(concat_ws(' ',inviter.name,inviter.surname)), '') AS "invitedBy" FROM submissions s JOIN repos r ON r.id=s.repo_id LEFT JOIN users inviter ON inviter.id=s.invited_by AND inviter.account_state='active' WHERE s.user_id=$1 AND s.status='invited' AND r.event_key=current_edition() ORDER BY s.created_at DESC`,
       [userId],
     )
   ).rows;
@@ -1288,7 +1288,7 @@ function adminProjectDescription(
 }
 async function assertMembersExist(db: Queryable, userIds: number[], marker: boolean) {
   const users = await db.query(
-    `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND anonymized_at IS NULL AND is_test_account=$2`,
+    `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND is_test_account=$2`,
     [userIds, marker],
   );
   if (users.rowCount !== userIds.length) throw new NotFoundError("Project member not found");

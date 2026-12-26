@@ -64,7 +64,7 @@ export async function isChallengeAdmin(context: AuthorizationContext): Promise<b
 async function requireActiveChallengeUser(userId: number | null): Promise<number> {
   if (userId == null) throw new UnauthorizedError();
   const { rowCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'`,
     [userId],
   );
   if (!rowCount) throw new UnauthorizedError("This account is closed or being removed");

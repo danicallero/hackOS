@@ -406,7 +406,7 @@ export async function listRequestChallenges(
 
 async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'
       FOR SHARE`,
     [userId],
   );
@@ -420,7 +420,7 @@ async function requestingSide(db: Queryable, requesterId: number | null): Promis
   if (requesterId == null) return [];
   const { rows } = await db.query<{ id: number }>(
     `SELECT id FROM users WHERE id = $1
-        AND account_state = 'active' AND anonymized_at IS NULL`,
+        AND account_state = 'active'`,
     [requesterId],
   );
   return rows.map((r) => Number(r.id));

@@ -24,7 +24,6 @@ export async function loadPersonCard(
     `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes, account_state
        FROM users
       WHERE id = $1
-        AND anonymized_at IS NULL
         AND (
           account_state = 'active'
           OR ($2::boolean AND account_state = 'removal_pending' AND removal_requires_exit = true)

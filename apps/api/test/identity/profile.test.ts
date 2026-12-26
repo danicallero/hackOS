@@ -2174,7 +2174,7 @@ describe("staff user routes (H7)", () => {
 
     const { rows } = await pool.query<{ id: number }>(
       `SELECT id FROM users
-        WHERE account_state = 'active' AND anonymized_at IS NULL AND is_test_account = false`,
+        WHERE account_state = 'active' AND is_test_account = false`,
     );
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.length).toBe(total);
@@ -2839,7 +2839,7 @@ describe("staff user routes (H7)", () => {
     expect(ok.json().anonymized).toBe(true);
 
     const { rows } = await pool.query(
-      `SELECT email, name, surname, dni, email_verified, anonymized_at FROM users WHERE id = $1`,
+      `SELECT email, name, surname, dni, email_verified FROM users WHERE id = $1`,
       [target],
     );
     expect(rows).toHaveLength(0);
@@ -3066,11 +3066,10 @@ describe("staff user routes (H7)", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 409 });
 
-    const { rows } = await pool.query(
-      `SELECT account_state, anonymized_at FROM users WHERE id = $1`,
-      [soleHolder],
-    );
-    expect(rows[0]).toMatchObject({ account_state: "active", anonymized_at: null });
+    const { rows } = await pool.query(`SELECT account_state FROM users WHERE id = $1`, [
+      soleHolder,
+    ]);
+    expect(rows).toEqual([{ account_state: "active" }]);
     expect((await pool.query(`SELECT 1 FROM anonymous_participants`)).rowCount).toBe(0);
   });
 });

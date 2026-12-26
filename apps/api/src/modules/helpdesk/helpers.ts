@@ -93,7 +93,7 @@ export function scheduledNowSql(userRef: string): string {
 /** Review fixtures stay out of every listing. */
 export const LISTED_HELPER_WHERE = `
   hp.published
-  AND u.account_state = 'active' AND u.anonymized_at IS NULL
+  AND u.account_state = 'active'
   AND u.is_test_account = false
   AND ${eligibleSql("u.id")}`;
 
@@ -357,7 +357,7 @@ export async function challengeLimit(db: Queryable, userId: number): Promise<num
 /** H54 removal takes the same lock. */
 async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );
@@ -792,7 +792,7 @@ export async function getHelper(userId: number): Promise<HelperDetail> {
   const { rows } = await pool.query<CardRow>(
     `SELECT ${CARD_COLUMNS}
        FROM users u LEFT JOIN user_public_profiles pp ON pp.user_id = u.id
-      WHERE u.id = $1 AND u.anonymized_at IS NULL`,
+      WHERE u.id = $1`,
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("Helper not found");
