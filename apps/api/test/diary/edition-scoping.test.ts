@@ -67,6 +67,20 @@ describe("diary entries by id per edition", () => {
     expect(rows).toEqual([{ starred: false }]);
   });
 
+  it("lists the entry only in its own edition", async () => {
+    const ids = async (edition?: string) => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/me/diary",
+        headers: headers(edition),
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json().items.map((item: { id: number }) => item.id);
+    };
+    expect(await ids()).toEqual([]);
+    expect(await ids("e2")).toEqual([entryId]);
+  });
+
   it("updates and removes the entry in its own edition", async () => {
     const patch = await app.inject({
       method: "PATCH",

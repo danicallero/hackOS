@@ -308,7 +308,7 @@ describe("EventDiary (#935)", () => {
     await render();
     const user = userEvent.setup();
     await act(async () => user.click(button('rowActionsAria {"name":"Dan E."}')!));
-    await act(async () => user.click(menuItem("diaryRemoveTitle")));
+    await act(async () => user.click(menuItem("diaryRemoveFromDiary")));
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
       (b) => b.textContent === "remove",
     ) as HTMLButtonElement;
@@ -343,7 +343,7 @@ describe("EventDiary (#935)", () => {
         .click(),
     );
     await act(async () => user.click(button('rowActionsAria {"name":"Dan E."}')!));
-    await act(async () => user.click(menuItem("diaryRemoveTitle")));
+    await act(async () => user.click(menuItem("diaryRemoveFromDiary")));
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
       (b) => b.textContent === "remove",
     ) as HTMLButtonElement;

@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { I18nText } from "@/lib/i18n";
+import type { I18nText, Translate } from "@/lib/i18n";
 import type { RsvpKind } from "@/lib/rsvp";
 import type { Language } from "@/lib/types";
 
@@ -506,9 +506,10 @@ export const uiPrefsApi = {
 
 export function personName(
   card: Pick<PersonCard, "name" | "surname"> & { userId?: number },
+  t: Translate,
 ): string {
   return (
     [card.name, card.surname].filter(Boolean).join(" ") ||
-    (card.userId == null ? "Unknown user" : `User #${card.userId}`)
+    (card.userId == null ? t("unknownPerson") : t("userNumberFallback", { id: card.userId }))
   );
 }

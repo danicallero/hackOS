@@ -261,13 +261,14 @@ describe("campaign page (#1420)", () => {
     get.mockResolvedValue(campaign());
     await render(<CampaignPage />);
     expect(getByText(dom.container, "Fill 200 places")).toBeTruthy();
-    expect(getByText(dom.container, "campaignActive")).toBeTruthy();
+    expect(queryByText(dom.container, "campaignArchived")).toBeNull();
     expect(queryByRole(dom.container, "button")).toBeNull();
   });
 
   it("an archived campaign can only be restored", async () => {
     get.mockResolvedValue(campaign({ status: "archived" }));
     await render(<CampaignPage />);
+    expect(getByText(dom.container, "campaignArchived")).toBeTruthy();
     expect(getByRole(dom.container, "button", { name: "restore" })).toBeTruthy();
     expect(queryByRole(dom.container, "button", { name: /^name/ })).toBeNull();
   });

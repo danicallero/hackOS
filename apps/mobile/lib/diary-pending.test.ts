@@ -46,8 +46,29 @@ describe("diary pending scans (H22)", () => {
     const result = await flushPendingScans(1, submit);
     expect(submit.mock.calls.map(([code]) => code)).toEqual(["A", "B", "C"]);
     expect(result.sent).toBe(1);
+    expect(result.refused).toEqual([
+      expect.objectContaining({ code: "B", error: expect.objectContaining({ status: 403 }) }),
+    ]);
     expect(result.remaining.map((scan) => scan.code)).toEqual(["C", "D"]);
     expect((await readPendingScans(1)).map((scan) => scan.code)).toEqual(["C", "D"]);
+  });
+
+  it.each([
+    401, 429, 500,
+  ])("keeps the codes for later when the server answers %i", async (status) => {
+    for (const code of ["A", "B"]) await enqueuePendingScan(1, code);
+    const result = await flushPendingScans(1, async () => {
+      throw new ApiError("later", status);
+    });
+    expect(result).toMatchObject({ sent: 0, refused: [] });
+    expect((await readPendingScans(1)).map((scan) => scan.code)).toEqual(["A", "B"]);
+  });
+
+  it("keeps a badge scanned while the queue is being sent", async () => {
+    await enqueuePendingScan(1, "A");
+    const { remaining } = await flushPendingScans(1, () => enqueuePendingScan(1, "B"));
+    expect(remaining.map((scan) => scan.code)).toEqual(["B"]);
+    expect((await readPendingScans(1)).map((scan) => scan.code)).toEqual(["B"]);
   });
 
   it("tells a transport failure from a refusal", () => {

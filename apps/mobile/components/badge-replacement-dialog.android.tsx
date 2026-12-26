@@ -24,7 +24,7 @@ export function BadgeReplacementDialog({
     const { t, nfcSupported } = latest.current;
     alert(
       t("personReplaceBadge"),
-      t("personReplaceBadgeMethod"),
+      undefined,
       [
         ...(nfcSupported
           ? [{ text: t("scannerNfcScan"), onPress: () => latest.current.onSelect("nfc") }]

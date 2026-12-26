@@ -1,5 +1,6 @@
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
 import { apiFetch } from "./api";
+import { jsonBody } from "./json-body";
 import type { NotificationPreferences } from "./notification-preferences";
 import { isScannerPath } from "./scanner-path";
 import { registerSignOutListener } from "./sign-out-events";
@@ -85,7 +86,6 @@ export function completeNotificationOnboarding(
   }));
   return apiFetch<NotificationPreferences>("/api/me/notification-preferences/onboarding", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ preferences }),
+    ...jsonBody({ preferences }),
   });
 }

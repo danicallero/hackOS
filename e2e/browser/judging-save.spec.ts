@@ -53,10 +53,12 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   const saveError = page
     .getByRole("alert")
-    .filter({ hasText: "Your editing lease has expired or belongs to another judge." });
+    .filter({ hasText: "Another judge is editing this field, or your turn to edit it ran out." });
   await expect(saveError).toBeVisible();
   await expect(
-    page.getByText("Your editing lease has expired or belongs to another judge.", { exact: true }),
+    page.getByText("Another judge is editing this field, or your turn to edit it ran out.", {
+      exact: true,
+    }),
   ).toHaveCount(1);
   await saveError.scrollIntoViewIfNeeded();
   await expect(page.getByText("Draft saved.", { exact: true })).toHaveCount(0);

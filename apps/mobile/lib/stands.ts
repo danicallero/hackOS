@@ -32,8 +32,8 @@ export interface StandSummary {
 export function standLinkErrorKey(error: unknown): MessageKey {
   if (error instanceof ApiError && error.status === 409) {
     const usedBy = (error.details as { usedBy?: string } | undefined)?.usedBy;
-    if (usedBy === "stand") return "standsTagIsStand";
-    if (usedBy === "badge" || usedBy === "ticket") return "standsTagIsBadge";
+    if (usedBy === "stand") return "standTagIsStand";
+    if (usedBy === "badge" || usedBy === "ticket") return "standTagIsBadge";
   }
   return "standsLinkFailed";
 }

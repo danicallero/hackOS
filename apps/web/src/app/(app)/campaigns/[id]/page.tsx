@@ -112,18 +112,14 @@ function CampaignRecord({ campaign, onStale }: { campaign: Campaign; onStale: ()
                 value={view}
                 onValueChange={setView}
                 items={[
-                  { value: "overview", label: t("tabOverview") },
+                  { value: "overview", label: t("campaignOverview") },
                   { value: "files", label: t("campaignFiles") },
                 ]}
               />
             }
             context={<BackLink href="/campaigns" label={t("campaigns")} />}
             title={campaign.name}
-            state={
-              <StatusBadge tone={archived ? "neutral" : "success"}>
-                {t(archived ? "campaignArchived" : "campaignActive")}
-              </StatusBadge>
-            }
+            state={archived && <StatusBadge tone="neutral">{t("campaignArchived")}</StatusBadge>}
             secondaryActions={
               canWrite && (
                 <Button
