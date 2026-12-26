@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
-import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
+import { isDatabaseUnreachable, POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
 import { AppError, ServiceUnavailableError } from "../runtime/errors.js";
 import { errorsCaptured } from "../runtime/logging.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
@@ -26,18 +26,27 @@ function fastifyClientErrorStatus(err: unknown): number | null {
   return isClientError && typeof code === "string" && code.startsWith("FST_") ? status : null;
 }
 
-// #1367: no pooled connection freed up in time. That is overload, not a
+// #1367: no pooled connection freed up in time, or Postgres could not be reached. Neither is a
 // bug: answer 503 with a retry hint instead of a 500.
-function overloadAsServiceUnavailable(err: unknown, log: FastifyBaseLogger): unknown {
-  if (!(err instanceof Error) || err.message !== POOL_CONNECT_TIMEOUT_MESSAGE) return err;
-  log.warn({ err }, "database connection checkout timed out");
+function noConnectionAsServiceUnavailable(err: unknown, log: FastifyBaseLogger): unknown {
+  if (isDatabaseUnreachable(err)) {
+    errorsCaptured.inc({ source: "database" });
+    log.error({ err }, "database unreachable");
+  } else if (err instanceof Error && err.message === POOL_CONNECT_TIMEOUT_MESSAGE) {
+    log.warn({ err }, "database connection checkout timed out");
+  } else {
+    return err;
+  }
   return new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
 }
 
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((rawErr, req, reply) => {
     // The edition write guard trigger (migration 1001) is a business error.
-    const err = overloadAsServiceUnavailable(editionClosedFromDatabase(rawErr) ?? rawErr, req.log);
+    const err = noConnectionAsServiceUnavailable(
+      editionClosedFromDatabase(rawErr) ?? rawErr,
+      req.log,
+    );
     if (err instanceof AppError) {
       setRetryAfter(err, reply);
       return reply.code(err.statusCode).send({
