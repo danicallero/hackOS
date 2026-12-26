@@ -458,7 +458,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} changed the steps of the first sign-in",
       "update": "{actor} changed the language of the screens",
-      "updated": "{actor} changed the event settings"
+      "updated": "{actor} changed the event settings",
+      "tv_mode_changed": "{actor} changed what the screens show",
+      "tv_blocks_changed": "{actor} changed the blocks of the live view on the screens"
+    },
+    "translation": {
+      "reviewed": "{actor} approved some translations"
     },
     "tv_slot": {
       "any": "{actor} changed what the screens show"
@@ -950,7 +955,9 @@
     "codeCount": "Codes",
     "enterpriseCount": "Companies",
     "updated": "Activities changed",
-    "steps": "Steps"
+    "steps": "Steps",
+    "mode": "View",
+    "languages": "Languages"
   },
   "values": {
     "draft": "draft",
@@ -1060,7 +1067,14 @@
     "discord": "on Discord",
     "reduced": "summary",
     "full": "full",
-    "negative": "for dark backgrounds"
+    "negative": "for dark backgrounds",
+    "rooms": "rooms",
+    "schedule": "schedule",
+    "sponsors": "sponsors",
+    "wifi": "Wi-Fi",
+    "live": "live",
+    "github": "GitHub activity",
+    "connections": "connections graph"
   },
   "plain": {
     "yes": "yes",

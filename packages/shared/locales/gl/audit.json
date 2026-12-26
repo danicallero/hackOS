@@ -458,7 +458,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} cambiou os pasos do rexistro inicial",
       "update": "{actor} cambiou o idioma das pantallas",
-      "updated": "{actor} cambiou os axustes do evento"
+      "updated": "{actor} cambiou os axustes do evento",
+      "tv_mode_changed": "{actor} cambiou o que sae nas pantallas",
+      "tv_blocks_changed": "{actor} cambiou os bloques da vista en directo das pantallas"
+    },
+    "translation": {
+      "reviewed": "{actor} deu por boas unhas traducións"
     },
     "tv_slot": {
       "any": "{actor} cambiou o que sae nas pantallas"
@@ -950,7 +955,9 @@
     "codeCount": "Códigos",
     "enterpriseCount": "Empresas",
     "updated": "Actividades que cambiaron",
-    "steps": "Pasos"
+    "steps": "Pasos",
+    "mode": "Vista",
+    "languages": "Idiomas"
   },
   "values": {
     "draft": "borrador",
@@ -1060,7 +1067,14 @@
     "discord": "por Discord",
     "reduced": "resumo",
     "full": "completo",
-    "negative": "para fondo escuro"
+    "negative": "para fondo escuro",
+    "rooms": "salas",
+    "schedule": "horario",
+    "sponsors": "patrocinadores",
+    "wifi": "wifi",
+    "live": "en directo",
+    "github": "actividade en GitHub",
+    "connections": "grafo de conexións"
   },
   "plain": {
     "yes": "si",

@@ -330,7 +330,17 @@ export const AUDIT_EVENTS = {
     area: "event",
     actions: ["activated", "adopted", "closed", "created", "reopened", "updated"],
   },
-  event_config: { area: "event", actions: ["onboarding.config_updated", "update", "updated"] },
+  event_config: {
+    area: "event",
+    actions: [
+      "onboarding.config_updated",
+      "update",
+      "updated",
+      "tv_mode_changed",
+      "tv_blocks_changed",
+    ],
+  },
+  translation: { area: "event", actions: ["reviewed"] },
   statistics_scope_panel: { area: "event", actions: ["access_changed"] },
   statistics_scope_role_access: { area: "event", actions: ["access_removed"] },
   university: {

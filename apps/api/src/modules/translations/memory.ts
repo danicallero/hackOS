@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Language } from "@hackos/shared/locale";
-import type { LocalizedValues } from "@hackos/shared/translation";
+import type { ContentType, LocalizedValues } from "@hackos/shared/translation";
 import { filledLanguages, TRANSLATION_SOURCE_ORDER } from "@hackos/shared/translation";
-import type { Queryable } from "../../db/pool.js";
+import { type Queryable, withTransaction } from "../../db/pool.js";
+import { audit } from "../../lib/audit.js";
 
 export type PairOrigin = "machine" | "staff" | "sponsor";
 
@@ -20,8 +21,11 @@ export function textHash(text: string): string {
   return createHash("sha256").update(text.trim().replaceAll("\r\n", "\n")).digest("hex");
 }
 
-/** A person's wording outlives the machine's for the same pair. */
-export async function rememberPairs(db: Queryable, pairs: MemoryPair[]): Promise<void> {
+/**
+ * A person's wording outlives the machine's for the same pair. Returns the target language of each
+ * pair that was new or gained weight.
+ */
+export async function rememberPairs(db: Queryable, pairs: MemoryPair[]): Promise<Language[]> {
   const rank = { machine: 0, sponsor: 1, staff: 2 } as const satisfies Record<PairOrigin, number>;
   const unique = new Map<string, MemoryPair & { sourceHash: string; targetHash: string }>();
   for (const pair of pairs) {
@@ -38,10 +42,10 @@ export async function rememberPairs(db: Queryable, pairs: MemoryPair[]): Promise
       targetHash,
     });
   }
-  if (unique.size === 0) return;
+  if (unique.size === 0) return [];
   // One lock order for every writer: two reviews sharing texts must not deadlock.
   const rows = [...unique.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, row]) => row);
-  await db.query(
+  const { rows: changed } = await db.query<{ target_language: Language }>(
     `INSERT INTO translation_memory
        (source_language, target_language, source_hash, target_hash, target_text, origin, is_whole)
      SELECT s, t, decode(sh, 'hex'), decode(th, 'hex'), txt, o, w
@@ -50,7 +54,11 @@ export async function rememberPairs(db: Queryable, pairs: MemoryPair[]): Promise
      ON CONFLICT (source_language, target_language, source_hash, target_hash) DO UPDATE
        SET origin = CASE WHEN translation_memory.origin = 'staff' OR EXCLUDED.origin = 'machine'
                          THEN translation_memory.origin ELSE EXCLUDED.origin END,
-           is_whole = translation_memory.is_whole OR EXCLUDED.is_whole`,
+           is_whole = translation_memory.is_whole OR EXCLUDED.is_whole
+       WHERE (translation_memory.origin <> 'staff' AND EXCLUDED.origin <> 'machine'
+              AND translation_memory.origin <> EXCLUDED.origin)
+          OR (EXCLUDED.is_whole AND NOT translation_memory.is_whole)
+     RETURNING target_language`,
     [
       rows.map((row) => row.source),
       rows.map((row) => row.target),
@@ -61,6 +69,39 @@ export async function rememberPairs(db: Queryable, pairs: MemoryPair[]): Promise
       rows.map((row) => row.isWhole),
     ],
   );
+  return changed.map((row) => row.target_language);
+}
+
+const AUDITED_RECORD: Partial<Record<ContentType, string>> = {
+  application: "applicationId",
+  challenge: "challengeId",
+  enterprise: "enterpriseId",
+  room: "roomId",
+  schedule: "scheduleId",
+};
+
+/** H53: somebody vouched for these translations; approving them again writes no entry. */
+export async function recordReview(
+  actorId: number,
+  pairs: MemoryPair[],
+  record?: { type: ContentType; id: string },
+): Promise<void> {
+  await withTransaction(async (client) => {
+    const languages = await rememberPairs(client, pairs);
+    if (languages.length === 0) return;
+    const field = record && AUDITED_RECORD[record.type];
+    await audit(client, {
+      actorId,
+      entityType: "translation",
+      entityId: record ? `${record.type}:${record.id}` : "form",
+      action: "reviewed",
+      after: {
+        ...(field && record && Number(record.id) ? { [field]: Number(record.id) } : {}),
+        languages: [...new Set(languages)].sort(),
+        count: languages.length,
+      },
+    });
+  });
 }
 
 /**
