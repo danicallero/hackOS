@@ -6,11 +6,13 @@ const mockFetchScanLog = jest.fn();
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({}),
-  useNavigation: () => ({ setOptions: mockSetOptions }),
+  useNavigation: () => ({ getState: () => undefined, setOptions: mockSetOptions }),
   usePathname: () => "/(tabs)/others/scan-log",
   useRouter: () => ({ canGoBack: () => true, push: mockPush }),
+  useRoute: () => ({ key: "log" }),
   useScrollToTop: jest.fn(),
 }));
+jest.mock("expo-router/stack", () => require("./toolbar-mock").stackWithToolbar());
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
@@ -29,12 +31,10 @@ jest.mock("@/components/native-ui", () => {
         children,
       ),
     EmptyState: () => null,
+    HeaderSearchRow: () => null,
+    LegacyBackButton: () => null,
     Separator: () => ReactLib.createElement(Native.View),
   };
-});
-jest.mock("@/components/large-title-margin", () => {
-  const { View } = jest.requireActual("react-native");
-  return { LargeTitleMargin: () => <View testID="title-line" /> };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
@@ -60,7 +60,7 @@ jest.mock("@/lib/i18n", () => ({
       })[key] ?? key,
   }),
 }));
-jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarScrollBottomInset: () => 0 }));
+jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarBottomInset: () => 0 }));
 jest.mock("@/lib/scan-log", () => ({
   fetchScanLog: (...args: unknown[]) => mockFetchScanLog(...args),
 }));
@@ -130,7 +130,7 @@ describe("scan history context", () => {
   ])("keeps the large title on one line while the page is %s (H55, #1974)", async (_, answer) => {
     mockFetchScanLog.mockImplementation(answer);
     await renderMobile(<ScanLogScreen />);
-    expect(await screen.findByTestId("title-line")).toBeTruthy();
+    expect(await screen.findByTestId("page-title")).toBeTruthy();
   });
 
   it("shows scan context and opens the relevant presence timeline", async () => {

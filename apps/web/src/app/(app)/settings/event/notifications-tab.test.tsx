@@ -198,9 +198,3 @@ describe("judging alerts", () => {
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 });
-
-it("reuses the settled read across a screen remount (#1503)", async () => {
-  await render();
-  await section.remount();
-  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
-});

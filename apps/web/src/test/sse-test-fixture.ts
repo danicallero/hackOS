@@ -1,7 +1,8 @@
 import { TextEncoder } from "node:util";
 import { vi } from "vitest";
 
-export function mockRealtimeFetch() {
+/** Answers a stream request with a connection the test can write to. */
+export function createRealtimeFetch() {
   const connections: {
     url: string;
     signal: AbortSignal;
@@ -48,6 +49,11 @@ export function mockRealtimeFetch() {
       headers: new Headers({ "content-type": "text/event-stream" }),
     };
   });
-  vi.stubGlobal("fetch", fetcher);
   return { connections, fetcher };
+}
+
+export function mockRealtimeFetch() {
+  const realtime = createRealtimeFetch();
+  vi.stubGlobal("fetch", realtime.fetcher);
+  return realtime;
 }

@@ -51,6 +51,7 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { renderMobile } from "./render";
 
 const BAR_HEIGHT = 100;
+const HIDDEN = { includeHiddenElements: true };
 
 function person(
   userId: number,
@@ -129,7 +130,7 @@ describe("people directory role filters", () => {
     });
   });
 
-  it("leaves the title to the system's bar and puts the scrolled role under it (H22, H55)", async () => {
+  it("draws its title over the list and puts the scrolled role under it (H22, H55)", async () => {
     await renderMobile(
       <HeaderHeightContext.Provider value={BAR_HEIGHT}>
         <PeopleDirectoryScreen />
@@ -137,16 +138,18 @@ describe("people directory role filters", () => {
     );
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
     const options = () => mockSetOptions.mock.calls.at(-1)?.[0];
-    expect(screen.queryByText("scannerPeople")).toBeNull();
-    expect(options()).toMatchObject({ headerLargeTitle: true, title: "scannerPeople" });
+    expect(screen.getByTestId("page-title")).toHaveTextContent("scannerPeople");
+    expect(options()).toMatchObject({ headerLargeTitle: false, title: "scannerPeople" });
 
     await select("peopleGroupRole");
-    expect(options().headerTitle).toBeUndefined();
+    const titleHeight = 150;
     const rowHeight = 50;
     const rows = [/^mentor/, "Grace", /^participant/, "Ada"];
     for (const [index, row] of rows.entries())
       await fireEvent(screen.getAllByText(row)[0]!, "layout", {
-        nativeEvent: { layout: { x: 0, y: index * rowHeight, width: 300, height: rowHeight } },
+        nativeEvent: {
+          layout: { x: 0, y: titleHeight + index * rowHeight, width: 300, height: rowHeight },
+        },
       });
     const scrollTo = (y: number) =>
       fireEvent.scroll(screen.getByTestId("people-list"), {
@@ -157,42 +160,18 @@ describe("people directory role filters", () => {
         },
       });
     // The bar covers the mentors, so the role is the one of the first row under it.
-    await scrollTo(2 * rowHeight - BAR_HEIGHT + 1);
-    const bar = await renderMobile(options().headerTitle());
-    expect(bar.getByText("scannerPeople")).toBeTruthy();
-    expect(bar.getByText(/^participant \/ 1$/i)).toBeTruthy();
+    await scrollTo(titleHeight + 2 * rowHeight - BAR_HEIGHT + 1);
+    expect(screen.getByTestId("bar-title", HIDDEN)).toHaveTextContent("scannerPeople");
+    expect(screen.getAllByText(/^participant \/ 1$/i, HIDDEN).length).toBeGreaterThan(0);
   });
 
-  it("has exactly one title in the pane's native stack: the bar's large title", async () => {
-    await renderMobile(<PeopleDirectoryScreen embedded nativeHeader backLabel="scannerBack" />);
+  it("draws the same title in a pane, whose bar only holds the buttons", async () => {
+    await renderMobile(<PeopleDirectoryScreen pane="native" />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
-    // No list-header or band title: the native bar owns it and collapses it on scroll.
-    expect(screen.queryAllByText("scannerPeople")).toHaveLength(0);
-    expect(mockSetOptions).toHaveBeenCalledWith(
-      expect.objectContaining({ headerLargeTitle: true, title: "scannerPeople" }),
+    expect(screen.getAllByRole("header", { name: "scannerPeople" })).toHaveLength(1);
+    expect(mockSetOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ headerLargeTitle: false, title: "scannerPeople" }),
     );
-  });
-
-  it("returns the list as the screen's root with automatic insets in the native pane stack", async () => {
-    const view = await renderMobile(
-      <PeopleDirectoryScreen embedded nativeHeader backLabel="scannerBack" />,
-    );
-    await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
-    // renderMobile wraps in providers; the first scroll view must be the screen root's child.
-    const insets: unknown[] = [];
-    const walk = (node: unknown) => {
-      if (!node || typeof node !== "object") return;
-      const { props, children } = node as {
-        props?: Record<string, unknown>;
-        children?: unknown[];
-      };
-      if (props && "contentInsetAdjustmentBehavior" in props) {
-        insets.push(props.contentInsetAdjustmentBehavior);
-      }
-      for (const child of children ?? []) walk(child);
-    };
-    walk(view.toJSON());
-    expect(insets).toEqual(["automatic"]);
   });
 
   it("preserves the activity badge restriction and search within selected roles", async () => {

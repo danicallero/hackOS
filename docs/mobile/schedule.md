@@ -41,8 +41,8 @@ filled/accent means on, outline/grey off.
 The header branches on
 `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
 a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
-own Stack so `navigation.setOptions` can drive one) with a compact
-left-aligned title, `HeaderActions` for the Notifications bell (unread
+own Stack so `navigation.setOptions` can drive one) beside the title the page draws
+([page titles](./ui.md#page-titles)), with `HeaderActions` for the Notifications bell (unread
 count badge, `lib/use-unread-notifications.ts`) and the filter —
 real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
 on its own, no manual divider or shadow to get wrong — and Apple's own
@@ -51,12 +51,8 @@ expand/collapse animation and Cancel affordance). On Mac, the same toolbar
 position opens a focused field above the list and changes to Close. Closing
 clears the query. This avoids activating the UIKit search controller that
 crashes there. Everywhere else (iOS
-<26, Android) the shared `LegacyScreenHeader` from
-`components/native-ui.tsx` renders the original hand-rolled header in the
-screen body instead: a title row with a glass bell+filter pill and a
-separate glass search button that swaps the row for an inline text field
-with a Cancel button. People Finder reuses the same component
-so the fallback search transition and 44-point hit targets stay identical.
+<26, Android) `TitledPage` draws the bell, the filter and the search as circles in the page's own
+bar, and the magnifier swaps them for a field with Cancel.
 
 The filter is the shared one (`useScheduleFilterMenu` in `components/schedule-filter-menu.ts`, `docs/mobile/ui.md` § Filters): kind filter open to everyone, audience filter only to `schedule:read` / `schedule:manage` holders (edit, delete and the + button stay `schedule:manage`-only).
 
@@ -110,8 +106,11 @@ The native pickers only speak the phone's zone, so `DateTimeField` feeds them
 the event wall clock as device-local fields (`toPickerDate`) and converts the
 result back (`fromPickerDate`); props and callbacks stay real instants. A
 terse zone name (e.g. "CEST") follows a time only when the zone differs from
-the phone's. Not yet converted: scan logs, scanner confirmations and sync
-queue timestamps, which describe when something happened on this device.
+the phone's. RSVP days and deadlines, inbox and announcement dates, the
+team queue history and the Android live activity follow it too. Not yet
+converted: scan logs, scanner confirmations, sync queue timestamps and the last
+scan in Statistics, which describe when something happened on this device; only
+those screens use `formatDeviceClock` (`pnpm check:patterns`).
 
 ## Activity detail
 

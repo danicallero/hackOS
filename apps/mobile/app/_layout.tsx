@@ -22,6 +22,7 @@ import {
   glassSheetOptions,
   helpSheetOptions,
   nativeStackScreenOptions,
+  titledPageOptions,
   transparentDetailHeaderOptions,
 } from "@/components/navigation";
 import { OnboardingPrompts } from "@/components/onboarding-prompts";
@@ -46,7 +47,6 @@ import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
-import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
 import { retryPendingRosterWipe } from "@/lib/storage-usage";
@@ -507,18 +507,10 @@ function RootLayoutNav({
   const page = { backgroundColor: colors.background };
   const sidePadding = { ...page, paddingLeft: safeInsets.left, paddingRight: safeInsets.right };
   const capabilities = me?.capabilities ?? [];
-  const largeTitle = { headerLargeTitle: true, headerShown: true } as const;
   const compactTitle = {
     headerShown: true,
     headerShadowVisible: false,
     headerTransparent: process.env.EXPO_OS === "ios",
-  } as const;
-  const scannerDirectory = {
-    ...largeTitle,
-    headerShown: isRealLiquidGlassAvailable(),
-    headerTransparent: true,
-    headerShadowVisible: false,
-    title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
   const washPageOptions = {
@@ -648,11 +640,11 @@ function RootLayoutNav({
           <Stack.Screen name="others/reminders/[kind]" options={washPageOptions} />
           <Stack.Screen
             name="others/announcements"
-            options={{ ...largeTitle, title: t("notificationsAnnouncements") }}
+            options={titledPageOptions(t("notificationsAnnouncements"))}
           />
           <Stack.Screen name="others/statistics" options={washPageOptions} />
-          <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
-          <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
+          <Stack.Screen name="others/stands" options={titledPageOptions(t("standsTitle"))} />
+          <Stack.Screen name="others/stand/[id]" options={titledPageOptions("")} />
           <Stack.Screen name="others/storage" options={washPageOptions} />
           <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen
@@ -662,10 +654,7 @@ function RootLayoutNav({
           <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
           <Stack.Screen name="others/delete-account" options={washPageOptions} />
           <Stack.Screen name="others/person/[id]" options={profileOptions} />
-          <Stack.Screen
-            name="others/person/presence/[id]"
-            options={transparentDetailHeaderOptions}
-          />
+          <Stack.Screen name="others/person/presence/[id]" options={titledPageOptions("")} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
@@ -676,30 +665,29 @@ function RootLayoutNav({
             <Stack.Screen
               name="activities/[id]"
               options={{
-                ...fixedScrollHeaderOptions(t("scannerScanActivity")),
-                headerShown: isRealLiquidGlassAvailable(),
+                ...titledPageOptions(t("scannerScanActivity")),
                 headerBackVisible: false,
               }}
             />
-            <Stack.Screen name="activities/people/index" options={scannerDirectory} />
-            <Stack.Screen name="activities/person/[id]" options={profileOptions} />
             <Stack.Screen
-              name="activities/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
+              name="activities/people/index"
+              options={titledPageOptions(t("scannerPeople"))}
             />
+            <Stack.Screen name="activities/person/[id]" options={profileOptions} />
+            <Stack.Screen name="activities/person/presence/[id]" options={titledPageOptions("")} />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
-            <Stack.Screen name="scan/people/index" options={scannerDirectory} />
-            <Stack.Screen name="scan/person/[id]" options={profileOptions} />
             <Stack.Screen
-              name="scan/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
+              name="scan/people/index"
+              options={titledPageOptions(t("scannerPeople"))}
             />
+            <Stack.Screen name="scan/person/[id]" options={profileOptions} />
+            <Stack.Screen name="scan/person/presence/[id]" options={titledPageOptions("")} />
             <Stack.Screen
               name="scan/sync-queue"
-              options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
+              options={titledPageOptions(t("scannerSyncQueueTitle"))}
             />
-            <Stack.Screen name="scan/scan-log" options={largeTitle} />
+            <Stack.Screen name="scan/scan-log" options={titledPageOptions("")} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"

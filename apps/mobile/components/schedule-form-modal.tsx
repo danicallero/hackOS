@@ -225,14 +225,10 @@ const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
 function IconField({
   icon,
-  label,
-  stacked = false,
   top = false,
   children,
 }: {
   icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  stacked?: boolean;
   top?: boolean;
   children: ReactNode;
 }) {
@@ -241,12 +237,11 @@ function IconField({
     <View
       accessible={false}
       style={{
-        alignItems: top || stacked ? "flex-start" : "center",
+        alignItems: top ? "flex-start" : "center",
         flexDirection: "row",
         gap: space.md,
         minHeight: 50,
         paddingHorizontal: space.lg,
-        paddingVertical: stacked ? space.md : 0,
       }}
     >
       <View
@@ -254,18 +249,9 @@ function IconField({
       >
         <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
       </View>
-      {stacked ? (
-        <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-            {label}
-          </Text>
-          {children}
-        </View>
-      ) : (
-        <View style={{ alignItems: top ? "flex-start" : "center", flex: 1, flexDirection: "row" }}>
-          {children}
-        </View>
-      )}
+      <View style={{ alignItems: top ? "flex-start" : "center", flex: 1, flexDirection: "row" }}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -513,7 +499,7 @@ export function ScheduleFormModal({
   }
 
   function confirmDelete(id: number) {
-    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+    alert(t("scheduleDeleteConfirmTitle"), t("cantBeUndone"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("scheduleDelete"), style: "destructive", onPress: () => void remove(id) },
     ]);
@@ -670,10 +656,7 @@ export function ScheduleFormModal({
         >
           <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
           <Section>
-            <IconField
-              icon="person.crop.circle.badge.questionmark"
-              label={t("scheduleContactNoteLabel")}
-            >
+            <IconField icon="person.crop.circle.badge.questionmark">
               <InkTextInput
                 accessibilityLabel={t("scheduleContactNoteLabel")}
                 onChangeText={(contactNote) =>
@@ -690,7 +673,7 @@ export function ScheduleFormModal({
               />
             </IconField>
             <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <IconField icon="note.text" label={t("scheduleNotesLabel")} top>
+            <IconField icon="note.text" top>
               <InkTextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
@@ -906,7 +889,7 @@ export function ScheduleFormModal({
         </Section>
 
         <Section>
-          <IconField icon="location" label={t("scheduleLocationLabel")}>
+          <IconField icon="location">
             <InkTextInput
               accessibilityLabel={t("scheduleLocationLabel")}
               maxLength={300}

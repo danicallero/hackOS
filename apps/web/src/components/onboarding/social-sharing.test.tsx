@@ -534,6 +534,27 @@ describe("<SocialSharing />", () => {
     expect(document.body.textContent).toContain("no adjuntan la imagen");
   });
 
+  it.each([
+    [true, "success", "Imagen descargada y texto copiado. Pégalo en LinkedIn."],
+    [false, "error", "No se pudo copiar el texto."],
+  ] as const)("says what LinkedIn needs next when the browser copies: %s", async (allowed, kind, message) => {
+    vi.spyOn(window, "open").mockReturnValue(window);
+    const user = userEvent.setup();
+    if (!allowed)
+      vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+        new DOMException("", "NotAllowedError"),
+      );
+    await mount();
+    await openShareMenu();
+    await act(async () => user.click(menuItem(/LinkedIn/) as Element));
+    expect(saveBlob).toHaveBeenCalledTimes(1);
+    expect(toast[kind]).toHaveBeenCalledWith(
+      message,
+      ...(allowed ? [expect.anything()] : ["LinkedIn"]),
+    );
+    expect(toast[allowed ? "error" : "success"]).not.toHaveBeenCalled();
+  });
+
   it("copies the caption from the Share menu", async () => {
     const user = userEvent.setup(); // installs its own clipboard
     await mount();

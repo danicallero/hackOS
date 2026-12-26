@@ -59,6 +59,7 @@ function RoleRecord() {
       onSaveDetails={(patch) => data.saveDetails(role, patch)}
       onSaveCapabilities={(caps) => data.saveCapabilities(role.id, caps)}
       onAddMember={(userId, user) => data.addMember(role.id, userId, user)}
+      onAddFromRole={(sourceRoleId) => data.addFromRole(role.id, sourceRoleId)}
       onRemoveMember={(userId) => data.removeMember(role.id, userId)}
       onRemoveMembers={(userIds) => data.removeMembers(role.id, userIds)}
       onDelete={async () => {

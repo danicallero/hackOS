@@ -7,6 +7,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { overlayVariants } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
+import { readLocal, writeLocal } from "@/lib/local-storage";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "hackos.cookie-notice.dismissed";
@@ -17,8 +18,11 @@ function subscribeToDismissal(onStoreChange: () => void) {
   return () => window.removeEventListener("storage", onStoreChange);
 }
 
+/** Without storage the notice still closes, until the page reloads. */
+let dismissedUnsaved = false;
+
 function getDismissalSnapshot() {
-  return window.localStorage.getItem(STORAGE_KEY) === "true";
+  return dismissedUnsaved || readLocal(STORAGE_KEY) === "true";
 }
 
 // The server cannot read the preference, so it renders nothing: returning users
@@ -58,7 +62,7 @@ export function CookieNotice() {
   }, [isDismissed]);
 
   function dismiss() {
-    window.localStorage.setItem(STORAGE_KEY, "true");
+    if (!writeLocal(STORAGE_KEY, "true")) dismissedUnsaved = true;
     window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: "true" }));
   }
 

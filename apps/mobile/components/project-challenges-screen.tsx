@@ -6,9 +6,11 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-reason";
+import { apiMutation } from "@/lib/api-mutation";
 import { useLocale } from "@/lib/i18n";
-import { fetchChallengeCatalogue, type NativeProject, projectMutation } from "@/lib/projects";
+import { fetchChallengeCatalogue, type NativeProject } from "@/lib/projects";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 
 type Chosen = NativeProject["challenges"];
 
@@ -35,7 +37,7 @@ export function ProjectChallengesScreen() {
       setEditable(project.canEdit === true);
       setError(null);
     } catch (cause) {
-      setError(cause as Error);
+      setError(toError(cause));
     } finally {
       setLoading(false);
     }
@@ -53,8 +55,9 @@ export function ProjectChallengesScreen() {
         : [...chosen, { id: challenge.id, title: challenge.title }],
     );
     try {
-      await projectMutation(
+      await apiMutation(
         `/api/me/projects/${id}/challenges/${challenge.id}`,
+        undefined,
         selected ? "DELETE" : "PUT",
       );
       const fresh = await apiFetch<NativeProject>(`/api/me/projects/${id}`);
