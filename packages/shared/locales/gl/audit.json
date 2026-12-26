@@ -460,7 +460,12 @@
     "event_config": {
       "onboarding.config_updated": "{actor} cambiou os pasos do rexistro inicial",
       "update": "{actor} cambiou o idioma das pantallas",
-      "updated": "{actor} cambiou os axustes do evento"
+      "updated": "{actor} cambiou os axustes do evento",
+      "tv_mode_changed": "{actor} cambiou o que sae nas pantallas",
+      "tv_blocks_changed": "{actor} cambiou os bloques da vista en directo das pantallas"
+    },
+    "translation": {
+      "reviewed": "{actor} deu por boas unhas traducións"
     },
     "tv_slot": {
       "any": "{actor} cambiou o que sae nas pantallas"
@@ -541,6 +546,9 @@
     },
     "project_export": {
       "export": "{actor} exportou os proxectos"
+    },
+    "audit_export": {
+      "export": "{actor} exportou o rexistro de auditoría"
     },
     "stand_codes": {
       "stand_codes.exported": "{actor} exportou os códigos dos stands"
@@ -673,6 +681,11 @@
     "unknown": "Alguén sen identificar"
   },
   "join": {
+    "given": "deu {names}",
+    "taken": "quitou {names}",
+    "denied": "denegou {names}",
+    "freed": "deixou de denegar {names}",
+    "same": "sen cambiar nada",
     "changes": "{sentence}: {fields}",
     "change": "{field}, de {before} a {after}",
     "set": "{field}, {after}",
@@ -950,6 +963,8 @@
     "enterpriseCount": "Empresas",
     "updated": "Actividades que cambiaron",
     "steps": "Pasos",
+    "mode": "Vista",
+    "languages": "Idiomas",
     "promotionalMail": "Correo promocional"
   },
   "values": {
@@ -1060,7 +1075,14 @@
     "discord": "por Discord",
     "reduced": "resumo",
     "full": "completo",
-    "negative": "para fondo escuro"
+    "negative": "para fondo escuro",
+    "rooms": "salas",
+    "schedule": "horario",
+    "sponsors": "patrocinadores",
+    "wifi": "wifi",
+    "live": "en directo",
+    "github": "actividade en GitHub",
+    "connections": "grafo de conexións"
   },
   "plain": {
     "yes": "si",

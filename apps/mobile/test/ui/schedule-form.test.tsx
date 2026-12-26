@@ -12,29 +12,25 @@ jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFe
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
 jest.mock("@/components/app-menu", () => ({
   MenuView: ({
+    accessibilityLabel,
     actions,
     onPressAction,
     children,
   }: {
+    accessibilityLabel: string;
     actions: { id: string; title: string }[];
     onPressAction: (event: { nativeEvent: { event: string } }) => void;
     children: ReactNode;
   }) =>
     actions.some((action) => action.id === "gl") ? (
       <MockView>
-        <MockPressable
-          accessibilityLabel="pick-gl"
-          onPress={() => onPressAction({ nativeEvent: { event: "gl" } })}
-        />
-        {actions
-          .filter((action) => action.id.startsWith("move-"))
-          .map((action) => (
-            <MockPressable
-              accessibilityLabel={action.title}
-              key={action.id}
-              onPress={() => onPressAction({ nativeEvent: { event: action.id } })}
-            />
-          ))}
+        {actions.map((action) => (
+          <MockPressable
+            accessibilityLabel={`${accessibilityLabel.split(",")[0]} > ${action.title}`}
+            key={action.id}
+            onPress={() => onPressAction({ nativeEvent: { event: action.id } })}
+          />
+        ))}
         {children}
       </MockView>
     ) : null,
@@ -87,6 +83,8 @@ jest.mock("@/components/form-modal-sections", () => ({
     </MockView>
   ),
   FormModalPeoplePicker: () => null,
+  IMMERSIVE_HEADER_BAND: 0,
+  ImmersiveHeader: () => null,
   FormModalTranslationsDisclosure: () => null,
 }));
 jest.mock("@/components/schedule-links-fields", () => ({
@@ -99,11 +97,12 @@ let mockLanguage = "en";
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: mockLanguage,
-    t: (key: string, params?: { language: string }) =>
+    t: (key: string, params?: Record<string, string>) =>
       params
-        ? `${key} ${params.language}`
+        ? `${key} ${Object.values(params).join(" ")}`
         : ({
             scheduleTitleLabel: "Title",
+            scheduleLocationLabel: "Place",
             mobileStatesScheduleTranslationsError: "Saved, but the translations weren't.",
           }[key] ?? key),
   }),
@@ -120,7 +119,12 @@ jest.mock("@/lib/schedule", () => ({
   fetchScheduleRsvp: jest.fn().mockResolvedValue(null),
 }));
 
-import { ScheduleFormModal } from "@/components/schedule-form-modal";
+import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
+import {
+  ScheduleFormModal,
+  scheduleItemToForm,
+  scheduleItemToTranslations,
+} from "@/components/schedule-form-modal";
 import { currentError } from "@/lib/error-toast";
 import { fetchTranslationAvailability } from "@/lib/translations";
 import { renderMobile } from "./render";
@@ -206,7 +210,7 @@ describe("schedule form: writing language", () => {
     const onSubmit = jest.fn().mockResolvedValue(saved);
     await renderForm({ onSubmit });
     expect(screen.getByDisplayValue("Opening")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("pick-gl"));
+    await fireEvent.press(screen.getByLabelText("Title > languageMissing galicianTag"));
     expect(screen.queryByDisplayValue("Opening")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Title"), "Apertura");
     await fireEvent.press(screen.getByLabelText("save-form"));
@@ -255,7 +259,7 @@ describe("schedule form: the language a text is filed under (H50)", () => {
   it("moves a misfiled text and removes it from the language it leaves", async () => {
     const onSubmit = jest.fn().mockResolvedValue(saved);
     await renderForm({ scheduleId: 42, onSubmit });
-    await fireEvent.press(screen.getByLabelText("textIsInLanguage spanishTag"));
+    await fireEvent.press(screen.getByLabelText("Title > textIsInLanguage spanishTag"));
     expect(screen.getByDisplayValue("Opening")).toBeTruthy();
     expect(await submitted(onSubmit)).toMatchObject({
       title: "Opening",
@@ -268,7 +272,7 @@ describe("schedule form: the language a text is filed under (H50)", () => {
   it("swaps with the text the other language already has", async () => {
     const onSubmit = jest.fn().mockResolvedValue(saved);
     await renderForm({ scheduleId: 42, initialTranslations: spanish, onSubmit });
-    await fireEvent.press(screen.getByLabelText("swapTextWithLanguage spanishTag"));
+    await fireEvent.press(screen.getByLabelText("Title > swapTextWithLanguage spanishTag"));
     expect(await submitted(onSubmit)).toMatchObject({
       title: "Apertura",
       titleLanguage: "en",
@@ -277,15 +281,95 @@ describe("schedule form: the language a text is filed under (H50)", () => {
   });
 });
 
+describe("schedule form: the languages of the location (H50, #2089)", () => {
+  const stored = {
+    ...saved,
+    description: "Doors at ten",
+    primaryLanguage: "es",
+    title: "Apertura",
+    titleI18n: { gl: "Abertura" },
+    descriptionI18n: { gl: "Portas ás dez" },
+    location: "Sala",
+    locationI18n: { es: "Sala", gl: "", en: "" },
+    startsAt: "2026-08-29T20:00:00.000Z",
+    endsAt: "2026-08-29T21:00:00.000Z",
+  } as unknown as AdminScheduleItem;
+
+  const openItem = (item: AdminScheduleItem, onSubmit: jest.Mock) =>
+    renderForm({
+      scheduleId: 42,
+      initial: scheduleItemToForm(item, "es"),
+      initialTranslations: scheduleItemToTranslations(item, "es"),
+      onSubmit,
+    });
+  async function submitted(onSubmit: jest.Mock) {
+    await fireEvent.press(screen.getByLabelText("save-form"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    return onSubmit.mock.calls[0][0] as ScheduleInput & { translations: ScheduleTranslations };
+  }
+
+  it("says beside each text its field, its language and what it lacks", async () => {
+    await openItem(stored, jest.fn());
+    const language = "scheduleWritingLanguage: spanishTag";
+    expect(
+      screen.getByLabelText(`Place, ${language}, missingInLanguages galicianTag and englishTag`),
+    ).toBeTruthy();
+    expect(screen.getByLabelText(`Title, ${language}, missingInLanguages englishTag`)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^scheduleDescriptionLabel/));
+    expect(
+      screen.getByLabelText(`scheduleDescriptionLabel, ${language}, missingInLanguages englishTag`),
+    ).toBeTruthy();
+  });
+
+  it("writes it in two languages, saves both and shows them again", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    const view = await openItem(stored, onSubmit);
+    await fireEvent.changeText(screen.getByLabelText("Place"), "Aula magna");
+    await fireEvent.press(screen.getByLabelText("Place > languageMissing galicianTag"));
+    // The language is the whole form's.
+    expect(screen.getByDisplayValue("Abertura")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Place"), "Aula magna, planta baixa");
+    const sent = await submitted(onSubmit);
+    expect(sent.locationI18n).toEqual({ es: "Aula magna", gl: "Aula magna, planta baixa", en: "" });
+    await view.unmount();
+
+    await openItem({ ...stored, locationI18n: sent.locationI18n }, jest.fn());
+    expect(screen.getByLabelText("Place").props.value).toBe("Aula magna");
+    await fireEvent.press(screen.getByLabelText("Place > galicianTag"));
+    expect(screen.getByLabelText("Place").props.value).toBe("Aula magna, planta baixa");
+  });
+
+  it("keeps every translation written elsewhere when another field changes", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    const locationI18n = { es: "Sala", gl: "Sala", en: "Room" };
+    await openItem({ ...stored, locationI18n }, onSubmit);
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Inauguración");
+    expect(await submitted(onSubmit)).toMatchObject({
+      title: "Inauguración",
+      description: "Doors at ten",
+      locationI18n,
+      translations: { gl: { title: "Abertura", description: "Portas ás dez" } },
+    });
+  });
+
+  it("keeps a location stored as one text, in the language of the activity", async () => {
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await openItem({ ...stored, location: "Aula 2.4", locationI18n: null }, onSubmit);
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Inauguración");
+    expect((await submitted(onSubmit)).locationI18n).toEqual({ es: "Aula 2.4", gl: "", en: "" });
+  });
+});
+
 describe("schedule form: automatic translation (H50)", () => {
   it("offers it beside the language menu only after the text changes", async () => {
     jest.mocked(fetchTranslationAvailability).mockResolvedValueOnce(true);
     await renderForm({ onSubmit: jest.fn() });
-    expect(screen.queryByLabelText("toastTranslate")).toBeNull();
+    expect(screen.queryByLabelText("translateAll, Title")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Title"), "Opening night");
-    expect(await screen.findByLabelText("toastTranslate")).toBeTruthy();
+    expect(await screen.findByLabelText("translateAll, Title")).toBeTruthy();
+    expect(screen.queryByLabelText("translateAll, Place")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Title"), "Opening");
-    expect(screen.queryByLabelText("toastTranslate")).toBeNull();
+    expect(screen.queryByLabelText("translateAll, Title")).toBeNull();
   });
 });
 

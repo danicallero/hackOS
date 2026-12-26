@@ -43,6 +43,7 @@ import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { InsertRowDivider } from "./insert-row-divider";
 import { ProgrammeView } from "./programme-views";
+import { useSavedTranslationReview } from "./saved-translation-review";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import {
@@ -164,6 +165,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setSelectedIds,
     setEditingItem,
   });
+  const translations = useSavedTranslationReview(() => void load());
   const { changing, bulkVisibility } = useBulkVisibility({ items, selectedIds, load, setBusy });
 
   const updateItem = useCallback((id: number, patch: Partial<PublicScheduleItem>) => {
@@ -603,6 +605,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             setCalendarRange(null);
           }}
           onCreated={load}
+          offerTranslations={translations.offer}
         />
       )}
 
@@ -612,7 +615,9 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         duplicatingItem={duplicatingItem}
         setDuplicatingItem={setDuplicatingItem}
         onSaved={load}
+        offerTranslations={translations.offer}
       />
+      {translations.panel}
 
       {deleted && (
         <AlertModal
