@@ -2,9 +2,9 @@
 
 // #1135
 
-import type { UseFormReturn } from "react-hook-form";
+import type { Control, FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import {
   FormControl,
   FormDescription,
@@ -25,13 +25,16 @@ import { hasI18nText } from "@/lib/application-field-serialize";
 import { trimmedI18n } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 
-const optionalUrl = z.string().url("Enter a valid URL").or(z.literal(""));
+export const ENTERPRISE_NAME_MAX = 200;
+const webAddress = z.string().url("Enter a valid URL");
+export const isWebAddress = (value: string) => webAddress.safeParse(value).success;
+const optionalUrl = webAddress.or(z.literal(""));
 const optionalPositiveInt = z
   .string()
   .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) > 0), "Must be a positive number");
 
 export const enterpriseFormSchema = z.object({
-  name: z.string().min(1, "Required").max(200),
+  name: z.string().min(1, "Required").max(ENTERPRISE_NAME_MAX),
   website: optionalUrl,
   logoUrl: optionalUrl,
   logoNegativeUrl: optionalUrl,
@@ -54,29 +57,50 @@ export function descriptionPayload(value: EnterpriseFormValues["description"]) {
   return { descriptionI18n: trimmedI18n(value) };
 }
 
+export type EnterpriseDialogValues = Pick<
+  EnterpriseFormValues,
+  "logoUrl" | "logoNegativeUrl" | "description"
+>;
+
 type EnterpriseForm = UseFormReturn<EnterpriseFormValues>;
 
-export function EnterpriseProfileFields({
-  form,
-  nameDisabled = false,
-}: {
-  form: EnterpriseForm;
-  nameDisabled?: boolean;
-}) {
+export function EnterpriseDescriptionField<
+  T extends FieldValues & Pick<EnterpriseFormValues, "description">,
+>({ control }: { control: Control<T> }) {
+  const { t } = useLocale();
+  return (
+    <FormField
+      control={control}
+      name={"description" as Path<T>}
+      render={({ field }) => (
+        <FormItem>
+          <MultilingualInput
+            label={t("descriptionLabel")}
+            textarea
+            value={field.value}
+            onChange={field.onChange}
+          />
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+export function EnterpriseProfileFields({ form }: { form: EnterpriseForm }) {
   const { t } = useLocale();
   return (
     <>
-      <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
+      <div className="grid items-start gap-(--space-within-section) sm:grid-cols-2">
         <FormField
           control={form.control}
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("name")}</FormLabel>
+              <FormLabel required>{t("name")}</FormLabel>
               <FormControl>
-                <Input disabled={nameDisabled} {...field} />
+                <Input {...field} />
               </FormControl>
-              {nameDisabled && <FormDescription>{t("contactStaffToChangeName")}</FormDescription>}
               <FormMessage />
             </FormItem>
           )}
@@ -95,22 +119,7 @@ export function EnterpriseProfileFields({
           )}
         />
       </div>
-      <FormField
-        control={form.control}
-        name="description"
-        render={({ field }) => (
-          <FormItem>
-            <MultilingualInput
-              label={t("descriptionLabel")}
-              optional
-              textarea
-              value={field.value}
-              onChange={field.onChange}
-            />
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      <EnterpriseDescriptionField control={form.control} />
     </>
   );
 }
@@ -124,7 +133,7 @@ export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm })
         name="kind"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>{t("enterpriseKindLabel")}</FormLabel>
+            <FormLabel required>{t("enterpriseKindLabel")}</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger className="w-full">
@@ -155,24 +164,5 @@ export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm })
         )}
       />
     </>
-  );
-}
-
-export function EnterpriseRepresentativeLimitField({ form }: { form: EnterpriseForm }) {
-  const { t } = useLocale();
-  return (
-    <FormField
-      control={form.control}
-      name="representativeLimit"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{t("representativeLimitLabel")}</FormLabel>
-          <FormControl>
-            <Input inputMode="numeric" placeholder={t("unlimited")} {...field} />
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
   );
 }

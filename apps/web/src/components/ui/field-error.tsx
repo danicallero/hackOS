@@ -1,5 +1,9 @@
 import { cn } from "@/lib/utils";
 
+/**
+ * docs/ui-standard.md §4: a field that keeps `data-error-room` under it lends that room to the
+ * message, so the form keeps its height when it fails. Anywhere else the message takes its own.
+ */
 export function FieldError({
   id,
   className,
@@ -12,13 +16,16 @@ export function FieldError({
   slot?: string;
 }) {
   return (
-    <p
+    <span
       id={id}
       data-slot={slot}
       role="alert"
-      className={cn("pb-2 text-sm text-destructive", className)}
+      className={cn(
+        "block text-xs text-destructive text-pretty [[data-error-room]>&]:-mt-1.5 [[data-error-room]>&]:-mb-5",
+        className,
+      )}
     >
       {children}
-    </p>
+    </span>
   );
 }

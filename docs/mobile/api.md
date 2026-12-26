@@ -32,7 +32,7 @@ row for queue calls (email only) and challenges.
 header on the app's auth requests to `MOBILE_APP_SCHEME://` (config env var,
 default `hackos`), which must be in `trustedOrigins` for mobile sign-in to
 pass Better Auth's origin check.
-- `dispatchPush` (`apps/api/src/modules/notifications/channels/push.ts`) includes `category` and `template` alongside the template `vars` in every
+- `preparePush` (`apps/api/src/modules/notifications/channels/push.ts`) includes `category` and `template` alongside the template `vars` in every
 push message's `data` field, so a client can route a tap or decide whether
 to refetch without guessing from the vars shape. The queue pre-alert uses the `queue.precall` template through the shared `notify()` helper.
 - The app also calls:
@@ -66,11 +66,11 @@ presence door-scans, and activity/meal scans by the *actor* who performed
 them (extends H22-H27; not a new story). Defaults to the caller's own
 scans; a scan-capable operator without `LOGISTICS_STATS` may only request
 their own `staffId`. Backs the mobile "scan history" screen
-(`components/scan-log-screen.tsx`), reachable through a route in the stack
-that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
-`app/(tabs)/scan/scan-log.tsx` from the device-queue popup. Keeping both
+(`components/scan-log-screen.tsx`), reachable through a route on top of the
+screen that launched it: `app/(tabs)/others/scan-log.tsx` from Statistics and
+`app/scan/scan-log.tsx` from the scanners' sync queue. Keeping both
 thin routes prevents Account from switching to the Scanner tab and leaves
-each history screen with a working native back action . Each
+each history screen with a working native back action. Each
 entry includes the person, exact timestamp, scan source, badge/method,
 activity/category, door direction, and operator notes where available.
 Tapping an activity or door entry opens that person's presence timeline with

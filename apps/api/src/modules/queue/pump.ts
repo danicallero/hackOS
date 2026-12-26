@@ -5,9 +5,11 @@ import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { queueFixtureMarker } from "./broadcast.js";
+import { lockEvaluationEntriesForGroup } from "./evaluation-lock.js";
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
+import { queuePositionsSql } from "./positions.js";
 import { callNextForRoom } from "./service.js";
 
 /**
@@ -94,6 +96,16 @@ export async function pumpTick(): Promise<void> {
   await emitPreCallWarnings();
 }
 
+/** The team already got its warning in this call cycle, on any of its entries of the queue. */
+const WARNED_SQL = `
+  SELECT 1
+    FROM queue_entries warned
+    JOIN queue_group_challenges warned_group ON warned_group.challenge_id = warned.challenge_id
+   WHERE warned_group.queue_group_id = p.queue_group_id
+     AND warned.repo_id = p.repo_id
+     AND warned.status = 'waiting'
+     AND warned.precalled_at IS NOT NULL`;
+
 type DueTeam = { repo_id: number; eta_minutes: number };
 
 type PreCallClaim = {
@@ -159,59 +171,20 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     if (!(await lockServingRoomsAnyRunning(client, queueGroupId))) return [];
 
     // Id order, matching queue ordering and call_next.
-    await client.query(
-      `SELECT qe.id
-         FROM queue_group_challenges qgc
-         JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
-        WHERE qgc.queue_group_id = $1
-        ORDER BY qe.id
-        FOR UPDATE`,
-      [queueGroupId],
-    );
+    await lockEvaluationEntriesForGroup(client, queueGroupId);
 
     // An entry inserted during the first inspection could have mixed the graph.
     if ((await queueFixtureMarker(client, "queueGroup", queueGroupId)) !== groupMarker) return [];
 
-    // #997: pace is a property of the shared queue (queue_group_pace).
+    // #997: pace is a property of the shared queue (queue_group_pace). H38: the warning is about
+    // the call, so it follows call_rank, not the shown position.
     const { rows: due } = await client.query<DueTeam>(
-      `WITH group_waiting AS (
-         SELECT qe.id, qe.repo_id, qe.position, qe.precalled_at,
-                ROW_NUMBER() OVER (
-                  PARTITION BY qe.repo_id
-                  ORDER BY qe.position ASC NULLS LAST, qe.id ASC
-                ) AS repo_rank
-           FROM queue_entries qe
-           JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
-           JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
-           JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
-          WHERE qgc.queue_group_id = $1
-            AND qe.status = 'waiting'
-       ), ranked AS MATERIALIZED (
-         SELECT gw.repo_id,
-                ROW_NUMBER() OVER (
-                  ORDER BY gw.position ASC NULLS LAST, gw.id ASC
-                ) AS rank
-           FROM group_waiting gw
-          WHERE gw.repo_rank = 1
-            AND NOT EXISTS (
-              SELECT 1
-                FROM queue_entries active
-                JOIN queue_group_challenges active_qgc
-                  ON active_qgc.challenge_id = active.challenge_id
-               WHERE active_qgc.queue_group_id = $1
-                 AND active.repo_id = gw.repo_id
-                 AND active.status IN ('called', 'in_room', 'presenting', 'completed')
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM group_waiting warned
-               WHERE warned.repo_id = gw.repo_id AND warned.precalled_at IS NOT NULL
-            )
-       )
-       SELECT ranked.repo_id,
-              (ranked.rank * pace.minutes_per_slot)::double precision AS eta_minutes
-         FROM ranked, queue_group_pace($1) pace
-        WHERE ranked.rank * pace.minutes_per_slot <= $3
-        ORDER BY ranked.rank`,
+      `SELECT p.repo_id, (p.call_rank * pace.minutes_per_slot)::double precision AS eta_minutes
+         FROM (${queuePositionsSql("ARRAY[$1::int]")}) p, queue_group_pace($1) pace
+        WHERE p.is_test_account = $2
+          AND p.call_rank * pace.minutes_per_slot <= $3
+          AND NOT EXISTS (${WARNED_SQL})
+        ORDER BY p.call_rank`,
       [queueGroupId, groupMarker, threshold],
     );
     if (due.length === 0) return [];
@@ -333,46 +306,13 @@ async function emitPreCallWarnings(): Promise<void> {
   const { rows: dueGroups } = await pool.query<{ queue_group_id: number }>(
     `WITH g AS (
        SELECT * FROM unnest($1::int[], $2::boolean[]) AS t(id, marker)
-     ), group_waiting AS (
-       SELECT g.id AS group_id, qe.id, qe.repo_id, qe.position, qe.precalled_at,
-              ROW_NUMBER() OVER (
-                PARTITION BY g.id, qe.repo_id
-                ORDER BY qe.position ASC NULLS LAST, qe.id ASC
-              ) AS repo_rank
-         FROM g
-         JOIN queue_group_challenges qgc ON qgc.queue_group_id = g.id
-         JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
-         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = g.marker
-         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = g.marker
-        WHERE qe.status = 'waiting'
-     ), ranked AS (
-       SELECT gw.group_id,
-              ROW_NUMBER() OVER (
-                PARTITION BY gw.group_id
-                ORDER BY gw.position ASC NULLS LAST, gw.id ASC
-              ) AS rank
-         FROM group_waiting gw
-        WHERE gw.repo_rank = 1
-          AND NOT EXISTS (
-            SELECT 1
-              FROM queue_entries active
-              JOIN queue_group_challenges active_qgc
-                ON active_qgc.challenge_id = active.challenge_id
-             WHERE active_qgc.queue_group_id = gw.group_id
-               AND active.repo_id = gw.repo_id
-               AND active.status IN ('called', 'in_room', 'presenting', 'completed')
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM group_waiting warned
-             WHERE warned.group_id = gw.group_id
-               AND warned.repo_id = gw.repo_id
-               AND warned.precalled_at IS NOT NULL
-          )
      )
-     SELECT DISTINCT ranked.group_id AS queue_group_id
-       FROM ranked
-       CROSS JOIN LATERAL queue_group_pace(ranked.group_id) pace
-      WHERE ranked.rank * pace.minutes_per_slot <= $3
+     SELECT DISTINCT p.queue_group_id
+       FROM (${queuePositionsSql("$1::int[]")}) p
+       JOIN g ON g.id = p.queue_group_id AND g.marker = p.is_test_account
+       CROSS JOIN LATERAL queue_group_pace(p.queue_group_id) pace
+      WHERE p.call_rank * pace.minutes_per_slot <= $3
+        AND NOT EXISTS (${WARNED_SQL})
       ORDER BY queue_group_id`,
     [scoped, scoped.map((id) => markers.get(id) === true), threshold],
   );

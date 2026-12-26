@@ -12,9 +12,17 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `getHours()` on a typed value. When the browser sits in another zone,
 `DateTimeInput` and the schedule's time columns add a terse zone name.
 
+`DateTimeInput` never draws the browser's date or time field, which follows the
+computer's format instead of the app's; `pnpm check:patterns` rejects one. It
+reads what is typed with `lib/typed-date.ts` and opens `common/calendar.tsx`.
+`onChange` fires for a complete date or time while typing and for a short one
+(`23/12`, `9`) on leaving or Enter. Text it cannot read blocks the form's submit;
+a screen that saves without a `<form>` gets the last valid value. In tests, find
+the two inputs by `data-part="date"` and `data-part="time"`.
+
 ## Popovers and pickers
 
-Popovers (`MultiSelect`, `UniversityPicker`, `TimezonePicker`, `UserPicker`,
+Popovers (`MultiSelect`, `DirectoryPicker`, `TimezonePicker`, `UserPicker`,
 `EntityCombobox`, `CityPicker`) find the overlay they live in by themselves
 (`useDialogPortal`): call sites pass nothing. Sizing rules are in
 [`docs/design-web.md` § Lists that open](../design-web.md#lists-that-open-select-menu-combobox).
@@ -116,6 +124,6 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 ## Question-owned catalogs
 
 Question-owned catalog controls (`LibraryPicker` and `LibraryManager`) reuse the
-shared MultiSelect and destructive AlertModal. Catalog management is embedded in
+shared MultiSelect, MergeDialog and destructive AlertModal. Catalog management is embedded in
 the question editor, never the general Libraries settings. See
 [question-owned libraries](../form-libraries.md).

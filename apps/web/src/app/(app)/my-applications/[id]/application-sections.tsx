@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FileLink } from "@/components/common/file-link";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonInline } from "@/components/common/skeletons";
+import { NewTabNote } from "@/components/ui/new-tab-note";
 import { api } from "@/lib/api";
 import { applicantTimeline } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
@@ -64,7 +65,7 @@ export function ApplicationTimeline({
               {index > 0 && line(state !== "upcoming")}
               <span
                 className={cn(
-                  "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                  "inline-flex size-6 shrink-0 items-center justify-center rounded-full border type-label tabular-nums",
                   state === "current" && "border-primary bg-primary text-primary-foreground",
                   state === "done" && "border-primary bg-background text-primary",
                   state === "ended" && "border-foreground bg-background text-foreground",
@@ -101,15 +102,13 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <EmptyState art="document" inline title={t("noAnswersSaved")} />;
+    return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   }
   return (
-    <dl className="divide-y divide-border/60">
+    <dl className="divide-y divide-border">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
-          <dt className="text-meta leading-5 text-muted-foreground">
-            {t("savedAnswerLabel", { number: index + 1 })}
-          </dt>
+          <dt className="type-meta">{t("savedAnswerLabel", { number: index + 1 })}</dt>
           <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
             {Array.isArray(value) ? value.join(", ") : String(value ?? t("notAvailable"))}
           </dd>
@@ -136,14 +135,14 @@ export function ApplicationAnswers({
   if (answered.length === 0) {
     return (
       <PageSection prominent title={title}>
-        <EmptyState art="document" inline title={t("noAnswersSaved")} />
+        <EmptyState art="list" inline title={t("noAnswersSaved")} />
       </PageSection>
     );
   }
   return (
     <ApplicationSectionList template={answered} sections={sections} untitled={title}>
       {(fields) => (
-        <dl className="divide-y divide-border/60">
+        <dl className="divide-y divide-border">
           {fields.map((field) => (
             <div
               key={field.key}
@@ -207,11 +206,7 @@ function AnswerValue({
       return (
         <span className="block space-y-0.5">
           <FileLink value={String(value)} />
-          {shared && (
-            <span className="block text-meta leading-5 text-muted-foreground">
-              {t("fileSharedWithSponsors")}
-            </span>
-          )}
+          {shared && <span className="block type-meta">{t("fileSharedWithSponsors")}</span>}
         </span>
       );
     default: {
@@ -225,6 +220,7 @@ function AnswerValue({
           className="text-primary underline underline-offset-4"
         >
           {text}
+          <NewTabNote />
         </a>
       ) : (
         text

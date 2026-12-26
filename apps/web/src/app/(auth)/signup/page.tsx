@@ -5,24 +5,41 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
+import { accountShape, CredentialFields, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
+import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
+import { StepBack, useFormSteps } from "@/components/auth/form-steps";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { signIn, signUp } from "@/lib/auth-client";
+import { handedOverEmail } from "@/lib/card-handover";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
-function signupSchema(t: Translate) {
-  return z
-    .object({ ...accountShape(t), email: z.string().email(t("validEmail")) })
-    .refine(...passwordsMatch(t));
+type Step = "credentials" | "name";
+
+function signupShape(t: Translate) {
+  return { ...accountShape(t), email: z.string().email(t("validEmail")) };
 }
 
-type Values = z.infer<ReturnType<typeof signupSchema>>;
+type Values = z.infer<z.ZodObject<ReturnType<typeof signupShape>>>;
+
+function signupSchema(t: Translate, step: Step) {
+  const shape = signupShape(t);
+  const { email, password, confirmPassword } = shape;
+  return step === "credentials"
+    ? z
+        .object({ email, password, confirmPassword })
+        .passthrough()
+        .refine(...passwordsMatch(t))
+    : z.object(shape).refine(...passwordsMatch(t));
+}
+
+/** Refusals the person can only fix in the first step. */
+const CREDENTIAL_ERRORS = new Set(["INVALID_EMAIL", "PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG"]);
 
 type AuthError = { code?: string; status?: number; message?: string };
 
@@ -66,7 +83,13 @@ function SignUpInner() {
     submittedEmail ?? "",
     verificationCallbackURL,
   );
-  const schema = useMemo(() => signupSchema(t), [t]);
+  // The address and password come first: they are the fields shared with sign-in.
+  const steps = useFormSteps<Step>(["credentials", "name"]);
+  const { step } = steps;
+  const schema = useMemo(
+    () => signupSchema(t, step) as unknown as z.ZodType<Values, Values>,
+    [t, step],
+  );
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -74,7 +97,7 @@ function SignUpInner() {
     defaultValues: {
       name: "",
       surname: "",
-      email: "",
+      email: handedOverEmail(),
       password: "",
       confirmPassword: "",
     },
@@ -87,12 +110,13 @@ function SignUpInner() {
   if (status === "loading" || status === "authenticated") {
     return (
       <div className="flex justify-center py-10">
-        <Spinner className="size-6" />
+        <Spinner className="size-6" label={t("loading")} />
       </div>
     );
   }
 
   async function onSubmit(values: Values) {
+    if (!steps.last) return steps.next();
     // H1: an existing email also gets the generic success.
     const { error } = await signUp.email({
       email: values.email,
@@ -105,6 +129,7 @@ function SignUpInner() {
     });
     if (error && error.status !== 200) {
       form.setError("root", { message: localizedSignUpError(error, t) });
+      if (error.code && CREDENTIAL_ERRORS.has(error.code.toUpperCase())) steps.restart();
       return;
     }
     submittedPassword.current = values.password;
@@ -151,7 +176,8 @@ function SignUpInner() {
         </p>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
+          className="w-full"
           disabled={continuing}
           loading={continuing}
           onClick={() => void continueUnverified()}
@@ -164,18 +190,33 @@ function SignUpInner() {
 
   return (
     <AuthCard
-      title={t("createYourAccount")}
+      key={step}
+      title={t(steps.first ? "createYourAccount" : "signUpNameTitle")}
+      header={steps.progress}
       footer={
-        <AuthCardFooter
-          lead={t("alreadyHaveAccount")}
-          href={withReturnPath("/login", next || null)}
-        >
-          {t("signIn")}
-        </AuthCardFooter>
+        steps.first ? (
+          <AuthCardFooter href={withReturnPath("/login", next || null)}>
+            {t("signIn")}
+          </AuthCardFooter>
+        ) : (
+          <StepBack onBack={steps.back} />
+        )
       }
     >
-      <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")} legal>
-        <AccountFields control={form.control} />
+      <AuthForm
+        form={form}
+        onSubmit={onSubmit}
+        submit={t(steps.last ? "createAccount" : "continue")}
+        legal={steps.last}
+      >
+        {steps.panel("credentials", <CredentialFields control={form.control} />)}
+        {steps.panel(
+          "name",
+          <>
+            <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
+            <AuthLanguageSelect />
+          </>,
+        )}
       </AuthForm>
     </AuthCard>
   );

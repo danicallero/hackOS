@@ -10,10 +10,12 @@ import {
   scheduleDays,
 } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
+import { barTrack } from "@/components/ui/progress";
 import { formatEventClock, formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import type { AvailabilityInterval } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const TICKS = [0, 6, 12, 18, 24];
 
@@ -58,14 +60,14 @@ export function ScheduleDays({
       .filter((day) => !withRanges.some((entry) => entry.day === day))
       .map((day) => ({ day, intervals: [] as DayInterval[] })),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  if (!days.length) return <EmptyState art="calendar" inline title={t("helpDeskNoSchedule")} />;
+  if (!days.length) return <EmptyState art="schedule" inline title={t("helpDeskNoSchedule")} />;
   return (
-    <div className="divide-y divide-border/60 border-y border-border/60">
+    <div className="divide-y divide-border border-y border-border">
       {days.map(({ day, intervals: list }, index) => (
         <section
           key={day}
           aria-label={dayLabel(day)}
-          className="grid min-w-0 gap-x-(--page-section-gap) gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+          className="grid min-w-0 gap-x-(--space-within-section) gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
         >
           <h4 className="type-subheading tabular-nums">{dayLabel(day)}</h4>
           <div className="min-w-0 space-y-2">
@@ -81,6 +83,7 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
+                        size="xs"
                         disabled={disabled}
                         onClick={() => onEdit(interval)}
                       >
@@ -95,6 +98,7 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
+                        size="xs"
                         disabled={disabled}
                         onClick={() => onRemove(interval)}
                       >
@@ -112,7 +116,8 @@ export function ScheduleDays({
             {onAddDay ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
+                size="xs"
                 disabled={disabled}
                 onClick={() => onAddDay(day)}
               >
@@ -131,7 +136,7 @@ export function ScheduleDays({
 function DayTrack({ intervals, labels }: { intervals: DayInterval[]; labels: boolean }) {
   return (
     <div aria-hidden="true" className="space-y-1">
-      <div className="bg-muted relative h-2 overflow-hidden rounded-full">
+      <div className={cn(barTrack(), "relative")}>
         {TICKS.slice(1, -1).map((hour) => (
           <span
             key={hour}
@@ -170,7 +175,7 @@ export function NowLine({ day, zone }: { day: string; zone: string }) {
 /** 00 · 06 · 12 · 18 · 24 under a day-wide track. */
 export function HourAxis() {
   return (
-    <div className="text-muted-foreground relative h-4 text-xs tabular-nums">
+    <div className="relative h-4 type-meta tabular-nums">
       {TICKS.map((hour) => (
         <span
           key={hour}

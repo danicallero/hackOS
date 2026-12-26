@@ -89,7 +89,7 @@ export default function TranslationsPage() {
     { scope: `${scope}:${type}:${search.query}`, source: items },
   );
 
-  if (!canReview) return <AccessDenied ask={t("translationsTitle")} />;
+  if (!canReview) return <AccessDenied ask={t("translationsAccessDeniedDesc")} />;
 
   const columns: Column<TranslatableContent>[] = [
     {
@@ -98,7 +98,7 @@ export default function TranslationsPage() {
       sortValue: (item) => contentName(item, t).toLowerCase(),
       cell: (item) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{contentName(item, t)}</p>
+          <p className="truncate type-row-title">{contentName(item, t)}</p>
           <p {...ROW_META}>{t(CONTENT_TYPE_LABELS[item.type])}</p>
         </div>
       ),
@@ -126,7 +126,7 @@ export default function TranslationsPage() {
 
   return (
     <PageLayout width="workspace">
-      {data && error ? <StaleDataNotice onRetry={reload} /> : null}
+      {data && error ? <StaleDataNotice error={error} onRetry={reload} /> : null}
       <PageHeader title={t("translationsTitle")} />
       <div className="space-y-4">
         <ListToolbar
@@ -168,6 +168,7 @@ export default function TranslationsPage() {
           ]}
         />
         <DataTable
+          label={t("translationsTitle")}
           columns={columns}
           data={held.items}
           getRowId={rowId}
@@ -201,7 +202,7 @@ export default function TranslationsPage() {
               )}
             </MobileLinkRow>
           )}
-          empty={{ title: t("noPendingTranslations"), art: "document" }}
+          empty={{ title: t("noPendingTranslations"), art: "list" }}
         />
       </div>
       {subject && (

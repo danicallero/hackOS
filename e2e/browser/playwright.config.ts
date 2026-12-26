@@ -57,7 +57,13 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", testIgnore: chromiumOnly, use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", testIgnore: chromiumOnly, use: { ...devices["Desktop Safari"] } },
+    {
+      name: "webkit",
+      testIgnore: chromiumOnly,
+      // Each click takes about a second in the nightly's Linux build, so long flows pass 30 s.
+      timeout: 60_000,
+      use: { ...devices["Desktop Safari"] },
+    },
     { name: "mobile-chromium", testIgnore: chromiumOnly, use: { ...devices["Pixel 7"] } },
   ],
 });

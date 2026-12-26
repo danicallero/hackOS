@@ -12,7 +12,7 @@ interface Options {
   applicationId: number;
   formOpen: boolean;
   response: MyResponseDetail | null;
-  responseError: string | null;
+  responseError: unknown;
   editable: boolean;
   values: Record<string, unknown>;
   answerRevision: number;
@@ -113,7 +113,7 @@ export function useApplicationDraft({
       }
       setSaveState("error");
       const message = apiErrorText(error, t, t("couldNotSaveDraft"));
-      setActionError({ action: "save", message });
+      setActionError({ action: "save", message, cause: error });
       toast.error(message, t("saveDraft"));
     } finally {
       setSaving(false);
@@ -144,6 +144,7 @@ export function useApplicationDraft({
         if (!active || stopped.current) return;
         setActionError({
           action: "save",
+          cause: error,
           message: apiErrorText(error, t, t("couldNotSaveDraft")),
         });
       });

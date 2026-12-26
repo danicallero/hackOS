@@ -15,7 +15,7 @@ export function useProjectDraft(
 ) {
   const [values, setValues] = useState(project.responses);
   const [state, setState] = useState<SaveState>("saved");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
   const local = useRef(project.responses);
   const revision = useRef(project.revision);
   const sequence = useRef(0);
@@ -65,11 +65,12 @@ export function useProjectDraft(
       } catch (cause) {
         if (!mounted.current) return false;
         conflict.current = cause instanceof ApiError && cause.status === 409;
-        setError(
-          conflict.current
+        setError({
+          cause,
+          message: conflict.current
             ? t("projectDraftConflict")
             : apiErrorText(cause, t, t("couldNotSaveDraft")),
-        );
+        });
         setState("error");
         return false;
       } finally {

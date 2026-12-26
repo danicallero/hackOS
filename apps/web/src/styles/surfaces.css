@@ -3,7 +3,11 @@
   --page-width-reading: 56rem;
   --page-width-record: 47.5rem;
   --page-width-form: 40rem;
-  --page-section-gap: 1rem;
+  --page-section-gap: 1.5rem;
+  --column-gap: 2rem;
+  --inset-compact: 0.75rem;
+  --inset-surface: 1rem;
+  --inset-overlay: 1.5rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
   --editor-width-expanded: 56rem;
@@ -13,16 +17,55 @@
   --modal-width-xl: 56rem;
 }
 
+/* On a phone a layer is the whole width, so its content keeps the room. */
+@media (width < 40rem) {
+  :root {
+    --inset-overlay: 1rem;
+  }
+}
+
+/* A page mixes sections with blocks that belong together, such as the filters and their table. */
+[data-page-layout] > [data-page-section]:not(:last-child),
+[data-page-layout] > :not([data-slot="page-header"]):has(+ [data-page-section]) {
+  margin-block-end: var(--page-section-gap);
+}
+
 .form-action-footer {
   position: sticky;
   bottom: var(--cookie-notice-inset, 0px);
   z-index: var(--z-raised);
   min-height: 3.5rem;
   /* Pages sit on the shell; a form inside a card sets --form-footer-bg to the card. */
-  background: var(--form-footer-bg, var(--hackos-shell));
+  background: var(--form-footer-bg, var(--background));
   padding-block: 1rem calc(1rem + env(safe-area-inset-bottom));
   /* A focused last field must remain clear of the persistent action row. */
   scroll-margin-block-end: 6rem;
+}
+
+/* On screen however long the page is, over the strip the page leaves at its end, so reaching that
+   end does not move it. */
+.list-pager {
+  --pager-edge: 1.5rem;
+  position: sticky;
+  bottom: calc(var(--pager-edge) + var(--cookie-notice-inset, 0px));
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--background);
+  padding-block-start: 0.75rem;
+
+  &::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    /* Under the content, so the focus ring of the page field paints over it. */
+    z-index: -1;
+    height: var(--pager-edge);
+    background: inherit;
+    content: "";
+    pointer-events: none;
+  }
 }
 
 [data-slot="section"]:has(> .form-action-footer) {
@@ -39,6 +82,12 @@ html {
   scroll-padding-block-end: calc(6rem + var(--cookie-notice-inset, 0px));
 }
 
+/* H49/H55: anything scrolled to clears the public top bar. Its height varies and is published by
+   script, after the browser has already jumped to the section in the address. */
+html:has([data-public-top-bar]) {
+  scroll-padding-block-start: var(--public-header-height, calc(4rem + 1px));
+}
+
 /* The cookie notice floats over the viewport; it publishes --cookie-notice-inset
    so the page can scroll its last content and actions clear of it (#1179). */
 body {
@@ -48,9 +97,9 @@ body {
 /* Shadows show only toward the side that can still scroll (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
-    linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%
+    linear-gradient(to right, var(--background) 30%, transparent) left center / 1.5rem 100%
     no-repeat local,
-    linear-gradient(to left, var(--color-shell) 30%, transparent) right center / 1.5rem 100%
+    linear-gradient(to left, var(--background) 30%, transparent) right center / 1.5rem 100%
     no-repeat local,
     radial-gradient(
       farthest-side at 0 50%,
@@ -64,12 +113,12 @@ body {
       transparent
     )
     right center / 0.75rem 100% no-repeat scroll;
-  background-color: var(--color-shell);
+  background-color: var(--background);
 }
 
 /* Tinted heroes reach under the sidebar too (H47, H48). */
 body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
-  background-color: color-mix(in srgb, var(--sidebar) 78%, transparent);
+  background-color: color-mix(in srgb, var(--card) 78%, transparent);
   backdrop-filter: blur(24px);
 }
 

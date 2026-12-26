@@ -47,7 +47,7 @@ export function useRsvps(userId: number | null) {
   return {
     items: data?.items ?? null,
     loading: userId !== null && data === null && !error,
-    loadError: data === null && Boolean(error),
+    loadError: data === null ? error : null,
     reload,
     save,
   };

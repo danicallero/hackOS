@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Member, PersonCell } from "./rsvp-matrix";
+import { type Member, MemberCell } from "./rsvp-matrix";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/lib/session", () => ({ useMe: () => ({ id: 1 }) }));
@@ -34,12 +34,12 @@ const item = {
   answer: null,
 };
 
-describe("PersonCell (H43, H55)", () => {
+describe("MemberCell (H43, H55)", () => {
   it("links the viewer to their own answers only when they were asked something", async () => {
-    await act(async () => root.render(<PersonCell member={member([item])} />));
+    await act(async () => root.render(<MemberCell member={member([item])} />));
     expect(node.querySelector("a")?.getAttribute("href")).toBe("/settings/profile?tab=attendance");
 
-    await act(async () => root.render(<PersonCell member={member([])} />));
+    await act(async () => root.render(<MemberCell member={member([])} />));
     expect(node.textContent).toContain("sponsorRsvpYou");
     expect(node.querySelector("a")).toBeNull();
   });

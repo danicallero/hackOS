@@ -418,7 +418,9 @@ The following races are covered:
 - meal scan vs removal: active badge/ticket lookup and permanent tombstones
   reject stale scans; terminal inbox data is minimized;
 - judging/teams/notifications: readers exclude closed users; direct FK writes
-  are guarded; notification dispatch locks the user before sending;
+  are guarded; notification dispatch claims a row under the user lock and only for
+  active accounts, so a removal that commits first stops the send. One that commits
+  during a send does not recall the message already going to the provider;
 - event-end closer vs removal: candidate user rows are locked and rechecked;
 - push and export jobs: active checks, request-owned export prefixes and
   finalization cleanup prevent post-closure delivery/resurrection;

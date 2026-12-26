@@ -2,16 +2,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { PhotoMenu } from "@/components/profile/photo-menu";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -35,41 +28,30 @@ export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: ()
   return (
     <>
       <input {...input} />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("profilePhoto")}
-          disabled={pending !== null}
-          className={cn(
-            "group/photo relative block rounded-full outline-none",
-            "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-            "disabled:cursor-progress",
-          )}
+      <PhotoMenu
+        label={t("profilePhoto")}
+        hasPhoto={Boolean(user.image)}
+        onPick={pick}
+        onRemove={() => void remove()}
+        disabled={pending !== null}
+        className={cn(
+          "group/photo relative block rounded-full outline-none",
+          "focus-outline",
+          "disabled:cursor-progress",
+        )}
+      >
+        {avatar}
+        <span
+          aria-hidden="true"
+          className="bg-transparent absolute inset-0 rounded-full transition-colors group-hover/photo:bg-foreground/10 group-data-[state=open]/photo:bg-foreground/10"
+        />
+        <span
+          aria-hidden="true"
+          className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border shadow-floating"
         >
-          {avatar}
-          <span
-            aria-hidden="true"
-            className="bg-transparent absolute inset-0 rounded-full transition-colors group-hover/photo:bg-foreground/10 group-data-[state=open]/photo:bg-foreground/10"
-          />
-          <span
-            aria-hidden="true"
-            className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border shadow-floating"
-          >
-            {pending ? <Spinner className="size-3.5" /> : <CameraIcon className="size-3.5" />}
-          </span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={pick}>
-            <UploadSimpleIcon aria-hidden="true" />
-            {user.image ? t("changePhoto") : t("uploadPhoto")}
-          </DropdownMenuItem>
-          {user.image && (
-            <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
-              <TrashIcon aria-hidden="true" />
-              {t("removePhoto")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          {pending ? <Spinner className="size-3.5" /> : <CameraIcon className="size-3.5" />}
+        </span>
+      </PhotoMenu>
     </>
   );
 }

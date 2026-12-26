@@ -1,12 +1,11 @@
 "use client";
 
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
-import { StatusBadge } from "@/components/common/status-badge";
+import { WinnerBadge } from "@/components/common/winner-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
@@ -65,6 +64,7 @@ export function ProjectRecord({
   project,
   header,
   status,
+  properties,
   review,
   showQueue = false,
   asideExtra,
@@ -74,6 +74,8 @@ export function ProjectRecord({
   header: React.ReactNode;
   /** Opens the side column, and the page on a phone. */
   status?: React.ReactNode;
+  /** What the viewer can change without opening the editor. */
+  properties?: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
   asideExtra?: React.ReactNode;
@@ -96,12 +98,13 @@ export function ProjectRecord({
       header={header}
       aside={
         // Levels the panel with the main column: RecordLayout pulls property rows up.
-        <div className="space-y-(--page-section-gap) lg:ps-6 lg:pt-1.5">
+        <div className="space-y-(--page-section-gap) lg:pt-1.5">
           {showQueue && project.isMember ? (
             <MyQueue projectId={project.id}>{status}</MyQueue>
           ) : (
             status
           )}
+          {properties}
           <ProjectFacts
             project={project}
             links={links}
@@ -115,13 +118,7 @@ export function ProjectRecord({
       {project.winners?.length ? (
         <div className="flex flex-wrap gap-2">
           {project.winners.map((winner) => (
-            <StatusBadge
-              key={winner.challengeId}
-              tone="success"
-              icon={<TrophyIcon aria-hidden="true" />}
-            >
-              {winner.challengeTitle}, {t("rankLabel", { rank: winner.rank })}
-            </StatusBadge>
+            <WinnerBadge key={winner.challengeId} challenge={winner.challengeTitle} />
           ))}
         </div>
       ) : null}
@@ -171,10 +168,10 @@ function ProjectFacts({
         >
           <RowList>
             {project.challenges.map((challenge) => (
-              <div key={challenge.id} className="space-y-2 py-3 text-sm">
+              <div key={challenge.id} className="list-row space-y-2 py-3 text-sm">
                 <Link
                   href={`/challenge/${challenge.id}`}
-                  className="block font-medium wrap-anywhere hover:underline"
+                  className="type-row-title block wrap-anywhere hover:underline"
                 >
                   {textForDisplay(challenge.title, language)}
                 </Link>

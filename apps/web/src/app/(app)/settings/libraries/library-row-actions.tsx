@@ -6,17 +6,22 @@ import type { Translate } from "@/lib/i18n";
 export function libraryRowActions(
   t: Translate,
   {
-    merge,
+    onMerge,
     onDelete,
   }: {
-    merge?: { label: string; onSelect: () => void };
+    onMerge?: () => void;
     /** Omitted when the entry is in use and cannot be deleted. */
     onDelete?: () => void;
   },
 ): RowAction[] {
   const actions: RowAction[] = [];
-  if (merge) {
-    actions.push({ id: "merge", icon: <ArrowsMergeIcon aria-hidden="true" />, ...merge });
+  if (onMerge) {
+    actions.push({
+      id: "merge",
+      label: t("mergeWith"),
+      icon: <ArrowsMergeIcon aria-hidden="true" />,
+      onSelect: onMerge,
+    });
   }
   if (onDelete) {
     actions.push({

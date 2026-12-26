@@ -1,5 +1,6 @@
-import { Pressable, Text } from "react-native";
+import { Text } from "react-native";
 import { GlassView } from "@/components/glass-view";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { radius, type } from "@/theme";
@@ -24,7 +25,7 @@ export function ScannerErrorCard({
         overflow: "hidden",
       }}
     >
-      <Pressable
+      <PressableFeedback
         accessibilityLabel={message}
         accessibilityHint={t("close")}
         accessibilityRole="button"
@@ -57,7 +58,7 @@ export function ScannerErrorCard({
         >
           {message}
         </Text>
-      </Pressable>
+      </PressableFeedback>
     </GlassView>
   );
 }

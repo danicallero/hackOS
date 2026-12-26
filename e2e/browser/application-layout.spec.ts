@@ -146,11 +146,13 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const search = await page.getByRole("searchbox").boundingBox();
   const filter = await page.getByRole("button", { name: "Filters", exact: true }).boundingBox();
+  const sort = await page.getByRole("button", { name: "Sort", exact: true }).boundingBox();
   const exportControl = await page
     .getByRole("button", { name: "Export", exact: true })
     .boundingBox();
   expect(search).not.toBeNull();
   expect(filter).not.toBeNull();
+  expect(sort).not.toBeNull();
   expect(exportControl).not.toBeNull();
   // H14
   expect(exportControl!.width).toBeGreaterThanOrEqual(44);
@@ -163,9 +165,10 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(
     Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
   ).toBeLessThan(1);
-  // docs/ui-standard.md §2: Export follows Filter on the toolbar row.
+  // docs/ui-standard.md §2: Sort and Export follow Filter on the toolbar row.
   expect(Math.abs(filter!.y - exportControl!.y)).toBeLessThan(2);
-  expect(exportControl!.x - filter!.x - filter!.width).toBeLessThan(12);
+  expect(sort!.x - filter!.x - filter!.width).toBeLessThan(12);
+  expect(exportControl!.x - sort!.x - sort!.width).toBeLessThan(12);
   expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
   await page.screenshot({
     path: `artifacts/surfaces/application-mobile-${info.project.name}.png`,
@@ -173,7 +176,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   });
   const exportButton = page.getByRole("button", { name: "Export", exact: true });
   await expect(exportButton).toHaveCount(1);
-  await exportButton.click();
+  await page.getByRole("button", { name: "Attachments (ZIP)", exact: true }).click();
   await expect(
     page.getByRole("menuitem", { name: "Download CV (ZIP)", exact: true }),
   ).toBeVisible();
@@ -189,7 +192,8 @@ test("mobile responses use readable rows and one export menu opens a persistent 
     path: `artifacts/surfaces/application-export-menu-${info.project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });
-  await page.getByRole("menuitem", { name: "Application data (CSV)", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await exportButton.click();
   await expect(page.getByRole("dialog", { name: "Export application data" })).toBeVisible();
   await page.screenshot({
     animations: "disabled",
@@ -207,21 +211,25 @@ test("applied filters stay in one scrollable row below mobile search", async ({ 
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await cookies.isVisible()) await cookies.locator("button").first().click();
 
-  const filter = page.getByRole("button", { name: "Filters", exact: true });
-  await filter.click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("menuitem", { name: "Status", exact: true }).click();
   const statuses = page.getByRole("menuitemcheckbox");
   await expect(statuses).toHaveCount(5);
   for (const status of await statuses.all()) await status.click();
+  await page.getByRole("menuitem", { name: "Back", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Your review", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Reviewed by you", exact: true }).click();
   await page.keyboard.press("Escape");
 
-  const pills = page.getByRole("button", { name: /^Remove Status:/ });
-  await expect(pills).toHaveCount(5);
-  const pillRow = pills.first().locator("..");
+  // One pill for each filter, however many values it has.
+  const pills = page.getByRole("button", { name: /^Remove / });
+  await expect(pills).toHaveCount(2);
+  const pillRow = page.locator(".edge-fade").filter({ has: pills });
   const search = await page.getByRole("searchbox").boundingBox();
   const row = await pillRow.boundingBox();
   expect(row!.y).toBeGreaterThan(search!.y + search!.height);
   expect(await pillRow.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
     path: "artifacts/surfaces/application-mobile-filters.png",
     style: "nextjs-portal { visibility: hidden }",
@@ -229,7 +237,7 @@ test("applied filters stay in one scrollable row below mobile search", async ({ 
   await pills.last().scrollIntoViewIfNeeded();
   expect(await pillRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await pills.last().click();
-  await expect(pills).toHaveCount(4);
+  await expect(pills).toHaveCount(1);
 });
 
 test("mobile form directory keeps long names readable as links (H11)", async ({ page }, info) => {

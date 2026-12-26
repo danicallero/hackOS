@@ -77,7 +77,9 @@ describe("company booth status (H44, #935)", () => {
     await render(company({ website: "https://acme.test" }));
     expect(node.textContent).toContain("diaryCompanyVisitBooth");
     expect(node.querySelector("button[aria-pressed]")).toBeNull();
-    expect(node.querySelector("a[href='https://acme.test']")?.textContent).toBe("acme.test");
+    expect(node.querySelector("a[href='https://acme.test']")?.textContent).toBe(
+      "acme.test opensInNewTab",
+    );
   });
 
   it("shows when it was collected and offers the favorite", async () => {

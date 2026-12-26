@@ -12,6 +12,7 @@ import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useSaveError } from "@/hooks/use-save-error";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -143,6 +144,7 @@ function DatesForm({
   const { t, language } = useLocale();
   const { retry: reloadEventConfig } = useEventConfig();
   const [editing, setEditing] = useState<Editing>(UNEDITED);
+  const { saveError, failSave, clearSaveError } = useSaveError(editing.edits);
   const [pending, setPending] = useState(false);
   const countdownId = useId();
   const anchor = useRef<{ key: MomentKey; top: number } | null>(null);
@@ -254,15 +256,16 @@ function DatesForm({
     }
     setPending(true);
     setSaveState("saving");
+    clearSaveError();
     try {
       onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
       setEditing(UNEDITED);
-      reloadEventConfig();
+      void reloadEventConfig();
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });
     } catch (err) {
       setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveDates")), t("datesSettingsTitle"));
+      failSave(apiErrorText(err, t, t("couldNotSaveDates")));
     } finally {
       setPending(false);
     }
@@ -271,9 +274,9 @@ function DatesForm({
   return (
     <ConfigForm
       onSubmit={submit}
-      noValidate
       pending={pending}
       dirty={dirty}
+      error={saveError}
       onDiscard={() => setEditing(UNEDITED)}
     >
       {groupByDay(moments, placed).map(({ day, moments: rows }) => (

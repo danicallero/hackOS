@@ -1,6 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// The zone of CI: a test that needs another one sets the event zone itself.
+process.env.TZ = "UTC";
+
 const browserTests = [
   "src/**/*.test.tsx",
   "src/lib/nav.test.ts",

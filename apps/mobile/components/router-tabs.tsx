@@ -24,8 +24,8 @@ import {
   type ColorValue,
   type GestureResponderEvent,
   Platform,
-  Pressable,
   type StyleProp,
+  StyleSheet,
   Text,
   View,
   type ViewStyle,
@@ -41,6 +41,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { useDockBackGesture } from "@/components/app-back-gesture";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   ROUTER_TAB_BAR_VERTICAL_CELL,
   ROUTER_TAB_BAR_VERTICAL_WIDTH,
@@ -859,7 +860,8 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
   if (vertical) {
     // Side columns keep symbols; the labels stay the accessibility names.
     return (
-      <Pressable
+      <PressableFeedback
+        focusRadius={itemHeight / 2}
         ref={ref}
         {...props}
         accessible
@@ -871,7 +873,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
           onTabPress?.();
           onPress?.(event);
         }}
-        style={({ pressed }) => ({
+        style={{
           cursor: "pointer",
           alignItems: "center",
           backgroundColor: isFocused ? theme.selectedSurface : theme.transparent,
@@ -879,16 +881,16 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
           borderRadius: itemHeight / 2,
           minHeight: itemHeight,
           justifyContent: "center",
-          opacity: pressed ? 0.65 : 1,
           width: itemHeight,
-        })}
+        }}
       >
         {isFocused ? (selectedIcon ?? icon) : icon}
-      </Pressable>
+      </PressableFeedback>
     );
   }
   return (
-    <Pressable
+    <PressableFeedback
+      focusRadius={itemHeight / 2}
       ref={ref}
       {...props}
       accessible
@@ -904,7 +906,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
         onTabPress?.();
         onPress?.(event);
       }}
-      style={({ pressed }) => ({
+      style={{
         cursor: "pointer",
         alignItems: "center",
         backgroundColor: theme.transparent,
@@ -914,9 +916,8 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
         flexDirection: "column",
         justifyContent: "center",
         minHeight: itemHeight,
-        opacity: pressed ? 0.65 : 1,
         paddingHorizontal: 0,
-      })}
+      }}
     >
       {isFocused ? (selectedIcon ?? icon) : icon}
       <Text
@@ -937,7 +938,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableFeedback>
   );
 });
 
@@ -1033,7 +1034,7 @@ function TabSurface({
   const borderColor = colorScheme === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.14)";
   const baseStyle: ViewStyle = {
     borderColor,
-    borderWidth: 0.5,
+    borderWidth: StyleSheet.hairlineWidth,
     borderCurve: "continuous",
     borderRadius: ROUTER_TAB_BAR_HEIGHT / 2,
     boxShadow: liquidGlass ? undefined : theme.shadow,
