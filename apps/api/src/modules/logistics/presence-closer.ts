@@ -58,10 +58,10 @@ async function lockSessionsToClose(client: Queryable) {
     event_ends_at: Date;
   }>(
     `SELECT DISTINCT ON (tl.user_id) tl.user_id, ec.event_ends_at
-       FROM event_config ec
-       JOIN time_logs tl ON tl.scanned_at <= now() AND tl.event_key = current_edition()
+       FROM edition_settings ec
+       JOIN time_logs tl ON tl.scanned_at <= now() AND tl.event_key = ec.event_key
        JOIN users u ON u.id = tl.user_id
-      WHERE ec.id = 1 AND ec.event_ends_at IS NOT NULL AND ec.event_ends_at <= now()
+      WHERE ec.event_key = current_edition() AND ec.event_ends_at IS NOT NULL AND ec.event_ends_at <= now()
         AND NOT $1::boolean
         AND (
           u.account_state = 'active'

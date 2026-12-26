@@ -8,6 +8,7 @@ import {
   createRole,
   createUser,
   createUserWithCapabilities,
+  makeCurrentEdition,
   useTestApp,
 } from "../helpers.js";
 
@@ -19,10 +20,7 @@ function idem(userId: number): Record<string, string> {
 }
 
 async function seedCurrentEdition(key = "e2026"): Promise<void> {
-  await pool.query(
-    "INSERT INTO event_config (id, event_key, name) VALUES (1, $1, 'HackUDC 2026')",
-    [key],
-  );
+  await makeCurrentEdition(key, "HackUDC 2026");
 }
 
 async function createEdition(key: string, status: "draft" | "active" | "closed"): Promise<void> {
@@ -276,12 +274,12 @@ describe("edition lifecycle (H8, H53)", () => {
     expect(rows.map((row) => row.action)).toEqual(["created"]);
   });
 
-  it("activates an edition: snapshot of the previous settings, fresh windows, idempotent", async () => {
+  it("activates an edition: the previous one keeps its settings, fresh windows, idempotent", async () => {
     const app = await getApp();
     await seedCurrentEdition();
     await pool.query(
-      `UPDATE event_config SET hacking_starts_at = now(), hacking_ends_at = now() + interval '1 day',
-         onboarding_config = '{"steps":["welcome"]}', wifi_password = 'secret' WHERE id = 1`,
+      `UPDATE editions SET hacking_starts_at = now(), hacking_ends_at = now() + interval '1 day',
+         onboarding_config = '{"steps":["welcome"]}', wifi_password = 'secret' WHERE is_current`,
     );
     await createEdition("e2027", "draft");
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
@@ -295,7 +293,7 @@ describe("edition lifecycle (H8, H53)", () => {
     expect(res.json()).toMatchObject({ eventKey: "e2027", status: "active", isCurrent: true });
 
     const config = await pool.query(
-      "SELECT event_key, hacking_starts_at, onboarding_config FROM event_config WHERE id = 1",
+      "SELECT event_key, hacking_starts_at, onboarding_config FROM edition_settings WHERE is_current",
     );
     expect(config.rows[0]).toMatchObject({
       event_key: "e2027",
@@ -303,11 +301,13 @@ describe("edition lifecycle (H8, H53)", () => {
       onboarding_config: {},
     });
     const previous = await pool.query(
-      "SELECT status, settings_snapshot FROM editions WHERE event_key = 'e2026'",
+      "SELECT status, onboarding_config, wifi_password FROM editions WHERE event_key = 'e2026'",
     );
-    expect(previous.rows[0].status).toBe("active");
-    expect(previous.rows[0].settings_snapshot.onboarding_config).toEqual({ steps: ["welcome"] });
-    expect(previous.rows[0].settings_snapshot).not.toHaveProperty("wifi_password");
+    expect(previous.rows[0]).toEqual({
+      status: "active",
+      onboarding_config: { steps: ["welcome"] },
+      wifi_password: null,
+    });
 
     // The manager's role belonged to e2026; the global superadmin can repeat it.
     const admin = await superadmin();
@@ -323,33 +323,138 @@ describe("edition lifecycle (H8, H53)", () => {
     expect(audits.rows[0].n).toBe(1);
   });
 
-  it("restores timing and onboarding when returning to an edition (H53)", async () => {
+  it("gives each edition its own settings when switching and coming back (H45, H53)", async () => {
     const app = await getApp();
     await seedCurrentEdition();
-    await pool.query(`UPDATE event_config SET
-      hacking_starts_at = '2026-11-01T10:00:00Z',
-      hacking_ends_at = '2026-11-02T10:00:00Z', show_start_countdown = true,
-      presence_auto_entry_at = '2026-11-01T09:00:00Z',
-      project_drafts_open_at = '2026-10-01T00:00:00Z',
-      project_submissions_close_at = '2026-11-02T09:00:00Z',
-      project_gallery_opens_at = '2026-11-02T12:00:00Z',
-      onboarding_config = '{"steps":["welcome"]}' WHERE id = 1`);
-    const fields = `hacking_starts_at, hacking_ends_at, show_start_countdown,
-      presence_auto_entry_at, project_drafts_open_at, project_submissions_close_at,
-      project_gallery_opens_at, onboarding_config`;
-    const before = await pool.query(`SELECT ${fields} FROM event_config WHERE id = 1`);
-    await createEdition("e2027", "draft");
     const admin = await superadmin();
-    for (const key of ["e2027", "e2026"]) {
-      const response = await app.inject({
-        method: "POST",
-        url: `/api/editions/${key}/activate`,
-        headers: idem(admin),
-      });
-      expect(response.statusCode).toBe(200);
+    const settings = (day: string, own: Record<string, unknown>) => ({
+      eventStartsAt: `${day}T08:00:00.000Z`,
+      eventEndsAt: `${day}T20:00:00.000Z`,
+      hackingStartsAt: `${day}T09:00:00.000Z`,
+      hackingEndsAt: `${day}T19:00:00.000Z`,
+      projectDraftsOpenAt: `${day}T09:30:00.000Z`,
+      projectSubmissionsCloseAt: `${day}T18:00:00.000Z`,
+      projectGalleryOpensAt: `${day}T19:30:00.000Z`,
+      presenceAutoEntryAt: `${day}T08:30:00.000Z`,
+      ...own,
+    });
+    const first = settings("2026-02-27", {
+      name: "First",
+      taglineI18n: { en: "One", es: "Uno", gl: "Un" },
+      timezone: "Europe/Madrid",
+      showStartCountdown: true,
+      projectDraftVisibility: "attendees",
+      projectGalleryAudience: "public",
+      projectMaxTeamSize: 4,
+      projectGithubRequired: true,
+      presenceCertaintyWindowMinutes: 600,
+      venueName: "Hall A",
+      venueLatitude: 43.3,
+      venueLongitude: -8.4,
+      wifiSsid: "net-a",
+      passFrontFields: [{ label: "A", value: "front" }],
+      passBackFields: [{ label: "A", value: "back" }],
+      requireSponsorShirtSize: true,
+      requireSponsorDietary: true,
+      requireStaffShirtSize: true,
+      requireStaffDietary: true,
+      mealPlanCutoffHours: 12,
+      shirtSizes: ["S", "M"],
+    });
+    const second = settings("2027-02-26", {
+      name: "Second",
+      taglineI18n: { en: "Two", es: "Dos", gl: "Dous" },
+      timezone: "Atlantic/Canary",
+      showStartCountdown: false,
+      projectDraftVisibility: "public",
+      projectGalleryAudience: "attendees",
+      projectMaxTeamSize: 6,
+      projectGithubRequired: false,
+      presenceCertaintyWindowMinutes: 800,
+      venueName: "Hall B",
+      venueLatitude: 42.9,
+      venueLongitude: -8.5,
+      wifiSsid: "net-b",
+      passFrontFields: [{ label: "B", value: "front" }],
+      passBackFields: [{ label: "B", value: "back" }],
+      requireSponsorShirtSize: false,
+      requireSponsorDietary: false,
+      requireStaffShirtSize: false,
+      requireStaffDietary: false,
+      mealPlanCutoffHours: 48,
+      shirtSizes: ["L", "XL"],
+    });
+    const call = async (method: "GET" | "PUT" | "POST", url: string, payload?: object) => {
+      const response = await app.inject({ method, url, headers: idem(admin), payload });
+      expect(response.statusCode, response.body).toBeLessThan(300);
+      return response.json();
+    };
+    const publicName = async () => (await call("GET", "/api/public/event")).name;
+
+    await call("PUT", "/api/event", { ...first, wifiPassword: "secret" });
+    await pool.query("UPDATE editions SET tv_language = 'gl' WHERE is_current");
+    await call("POST", "/api/editions", { eventKey: "e2027", name: "Second" });
+    expect(await publicName()).toBe("First");
+
+    await call("POST", "/api/editions/e2027/activate");
+    expect(await publicName()).toBe("Second");
+    // Rules are copied from the current edition; what describes one event starts empty.
+    expect(await call("GET", "/api/event")).toMatchObject({
+      name: "Second",
+      projectMaxTeamSize: 4,
+      shirtSizes: ["S", "M"],
+      mealPlanCutoffHours: 12,
+      venueName: null,
+      wifiSsid: null,
+      wifiPassword: null,
+      tagline: null,
+      passFrontFields: [],
+      passBackFields: [],
+      eventStartsAt: null,
+      hackingStartsAt: null,
+      showStartCountdown: false,
+    });
+    await call("PUT", "/api/event", second);
+    await pool.query("UPDATE editions SET tv_language = 'en' WHERE is_current");
+
+    await call("POST", "/api/editions/e2026/activate");
+    expect(await publicName()).toBe("First");
+    expect(await call("GET", "/api/event")).toMatchObject({ ...first, wifiPassword: null });
+    await call("POST", "/api/editions/e2027/activate");
+    expect(await call("GET", "/api/event")).toMatchObject(second);
+    const { rows } = await pool.query(
+      "SELECT event_key, tv_language FROM editions WHERE tv_language IS NOT NULL ORDER BY 1",
+    );
+    expect(rows).toEqual([
+      { event_key: "e2026", tv_language: "gl" },
+      { event_key: "e2027", tv_language: "en" },
+    ]);
+  });
+
+  it("judges a past project by its own edition's team size (H20, H21)", async () => {
+    await seedCurrentEdition();
+    await pool.query("UPDATE editions SET project_max_team_size = 2 WHERE is_current");
+    const { rows } = await pool.query(
+      `INSERT INTO repos (name, submission_status, submitted_at, event_key)
+       VALUES ('Past', 'submitted', now(), 'e2026') RETURNING id`,
+    );
+    for (let member = 0; member < 2; member++) {
+      await pool.query(
+        "INSERT INTO submissions (repo_id, user_id, status) VALUES ($1, $2, 'active')",
+        [rows[0].id, await createUser()],
+      );
     }
-    const after = await pool.query(`SELECT ${fields} FROM event_config WHERE id = 1`);
-    expect(after.rows).toEqual(before.rows);
+    await makeCurrentEdition("e2027");
+    await pool.query("UPDATE editions SET project_max_team_size = 1 WHERE is_current");
+    const eligible = async () =>
+      (
+        await pool.query("SELECT eligible FROM project_eligibility WHERE repo_id = $1", [
+          rows[0].id,
+        ])
+      ).rows[0].eligible;
+    expect(await eligible()).toBe(true);
+    await pool.query("UPDATE editions SET project_max_team_size = 1 WHERE event_key = 'e2026'");
+    expect(await eligible()).toBe(false);
   });
 
   it("closes an edition with its effects, notifies nobody and becomes read-only", async () => {
@@ -681,7 +786,6 @@ describe("edition lifecycle (H8, H53)", () => {
 
   it("adopts the legacy default key through PUT /api/event (cascading every row)", async () => {
     const app = await getApp();
-    await pool.query("INSERT INTO event_config (id) VALUES (1)");
     const userId = await createUser();
     const roleId = await createRole([]);
     await assignRole(userId, roleId);

@@ -1,6 +1,6 @@
 /**
  * Event-timezone helpers (H45, H47, H48, H59). Every datetime a person reads
- * or types in web or mobile is the EVENT's wall clock (the `event_config`
+ * or types in web or mobile is the EVENT's wall clock (the edition's
  * timezone), never the device's. Pure `Intl`, no dependency; DST-safe.
  *
  * "Wall clock" strings are `yyyy-MM-ddTHH:mm[:ss]` with no offset, the shape

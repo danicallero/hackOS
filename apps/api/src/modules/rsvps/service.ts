@@ -51,7 +51,7 @@ export interface OfferedRsvp extends StaffRsvpItem {
   answered: boolean;
 }
 
-export const CUTOFF_HOURS_SQL = `COALESCE((SELECT meal_plan_cutoff_hours FROM event_config WHERE id = 1), 24)`;
+export const CUTOFF_HOURS_SQL = `COALESCE((SELECT meal_plan_cutoff_hours FROM editions WHERE event_key = current_edition()), 24)`;
 
 export function mealKinds(): string[] {
   return [...MEAL_ACTIVITY_KINDS];

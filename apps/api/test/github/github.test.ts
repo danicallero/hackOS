@@ -256,10 +256,10 @@ describe("GitHub webhook and ranking", () => {
   it("ranks people and teams inside the hacking window only", async () => {
     const server = await getApp();
     await pool.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
-       VALUES (1, now() - interval '1 day', now() + interval '1 day')
-       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
-         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET hacking_starts_at = now() - interval '1 day',
+              hacking_ends_at = now() + interval '1 day'
+        WHERE is_current`,
     );
     const a = await project("Team A");
     const b = await project("Team B");
@@ -324,10 +324,10 @@ describe("challenge ranking on the TV board", () => {
   it("counts a multi-challenge project in each challenge and skips mandatory ones (H18)", async () => {
     const server = await getApp();
     await pool.query(
-      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
-       VALUES (1, now() - interval '1 day', now() + interval '1 day')
-       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
-         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+      `UPDATE editions
+          SET hacking_starts_at = now() - interval '1 day',
+              hacking_ends_at = now() + interval '1 day'
+        WHERE is_current`,
     );
     const ownerId = await createUser();
     const { rows: enterprises } = await pool.query(

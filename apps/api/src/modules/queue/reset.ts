@@ -243,7 +243,7 @@ export async function resetJudgingData(
              pre_call_notification_eta_minutes = 10,
              called_too_long_threshold_minutes = 10
        WHERE id = 1
-         AND current_edition() = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default')
+         AND current_edition() = (SELECT event_key FROM editions WHERE is_current)
     `);
 
     counts.queueGroupsRecreated = await recreateDefaultQueueGroups(client);

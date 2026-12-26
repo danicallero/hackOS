@@ -87,7 +87,7 @@ it takes one first answer, then only staff change it, and `/api/me` reports
 `meal_plan` while a sponsor representative has an open offered
 meal without an answer. The meal plan is a facade over per-activity RSVPs ([`catering-rsvp.md`](../catering-rsvp.md)): eligible attendees (never registered participants) read and replace it through `GET`/`PUT
 /api/me/meal-plan`; a meal is offered when its activity kind has meal semantics,
-its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `event_config.meal_plan_cutoff_hours`
+its RSVP settings are enabled for the current event key and ask the caller's attendance kind, and it locks `editions.meal_plan_cutoff_hours`
 (24 by default, set through `PUT /api/event` `mealPlanCutoffHours`) before it
 starts; responses carry it as `cutoffHours`. `PUT` ignores meals that ended or stopped being offered since the list
 was loaded, and locked meals that were never answered. Staff read a person's plan through `GET

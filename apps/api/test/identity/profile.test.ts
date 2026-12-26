@@ -176,10 +176,7 @@ describe("GET /api/me (H7)", () => {
     expect(before.statusCode).toBe(200);
     expect(before.json().eventTimezone).toBe("UTC");
 
-    await pool.query(
-      `INSERT INTO event_config (id, timezone) VALUES (1, 'Europe/Madrid')
-       ON CONFLICT (id) DO UPDATE SET timezone = EXCLUDED.timezone`,
-    );
+    await pool.query(`UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current`);
     const after = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(after.json().capabilities).toEqual([]);
     expect(after.json().eventTimezone).toBe("Europe/Madrid");
@@ -1022,10 +1019,9 @@ describe("self-service account removal (H54)", () => {
       [user],
     );
     await pool.query(
-      `UPDATE event_config
-          SET event_starts_at = NULL,
-              event_ends_at = clock_timestamp() + interval '1 hour'
-        WHERE id = 1`,
+      `UPDATE editions
+          SET starts_at = NULL,
+              ends_at = clock_timestamp() + interval '1 hour' WHERE is_current`,
     );
 
     const eligibility = await a.inject({

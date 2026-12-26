@@ -242,7 +242,7 @@ browser must never change what a public screen shows, so `LocaleProvider`
 language" sync on `/tv`; `TvDisplay`'s own `load()` is the only thing that
 calls `setLanguage` there, driven by the venue config it already fetches.
 
-`language` lives in `event_config.tv_language` (nullable —
+`language` lives in the current edition's `editions.tv_language` (nullable —
 null means "no override", the wall falls back to Spanish) alongside the Wi-Fi
 fields, so it survives control-page reloads and applies even when nobody is
 at the control page. `GET /api/tv/config` serves it publicly; `PATCH
@@ -253,7 +253,7 @@ other TV change.
 
 ## Venue Wi-Fi
 
-Credentials live in `event_config` (`wifi_ssid`, `wifi_password`), edited in
+Credentials live in the current edition's row of `editions` (`wifi_ssid`, `wifi_password`), edited in
 **Settings → Event → Venue** behind
 `VENUE_MANAGE`. `GET /api/tv/config` serves them to the screens; both the
 `live` screen and the full-screen `wifi` mode read from there, so a *scheduled*
@@ -335,8 +335,8 @@ fewer than two (`bestSponsorColumns`).
 - Events: `TV_MODE_CHANGED` and `TV_CONFIG_CHANGED` in
   `packages/shared/src/events.ts`, both on the `tv` SSE topic.
 - [TV design rules](./design-tv.md) — TV surface rules.
-- [Event config & Wallet pass](./event-config-wallet.md) — the `event_config`
-  singleton the Wi-Fi fields join.
+- [Event config & Wallet pass](./event-config-wallet.md) — the
+  other settings of the edition.
 
 ## Multiplexed realtime transport (#892)
 

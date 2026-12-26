@@ -720,8 +720,8 @@ export async function fanOutIfVisibleNow(db: Queryable, announcement: Announceme
   // H8: only the active edition's announcements are pushed now; the publisher covers another edition
   // if it becomes active later.
   const { rows } = await db.query<{ is_active: boolean }>(
-    `SELECT event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_active
-       FROM announcements WHERE id = $1`,
+    `SELECT e.is_current AS is_active
+       FROM announcements a JOIN editions e ON e.event_key = a.event_key WHERE a.id = $1`,
     [announcement.id],
   );
   if (rows[0]?.is_active !== true) return;

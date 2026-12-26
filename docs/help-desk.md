@@ -271,7 +271,7 @@ managers otherwise get the whole catalog. Only eligible helpers create areas
 
 By default only people with event access may open a request (403 otherwise).
 `PUT /api/helpdesk/schedule` takes `eventAccessOnly` (omitted keeps the stored
-value, `event_config.helpdesk_event_access_only`, migration `0804`); `false` lets
+value, `editions.helpdesk_event_access_only`); `false` lets
 any account holding `helpdesk:request` ask. The switch is at the top of
 Help desk › Hours and is audited with the opening windows.
 

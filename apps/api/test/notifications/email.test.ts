@@ -239,7 +239,7 @@ describe("event reminder email (H28,H45,H52)", () => {
     await setUserLanguage(userId, "es");
     await assignRole(userId, await createRole([], { eventAccess: true }));
     await pool.query(
-      "INSERT INTO event_config (id, name, timezone, event_starts_at) VALUES (1, 'HackUDC 2027', 'Europe/Madrid', '2027-02-19T17:00:00Z')",
+      "UPDATE editions SET name = 'HackUDC 2027', timezone = 'Europe/Madrid', starts_at = '2027-02-19T17:00:00Z', name_is_placeholder = false WHERE is_current",
     );
     const id = await enqueueOutbox(
       userId,

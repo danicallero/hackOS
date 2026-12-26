@@ -59,8 +59,8 @@ export async function readTeamHours(
          JOIN repos r ON r.id = pc.repo_id AND r.is_test_account = c.is_test_account
         WHERE qgc.queue_group_id IN (SELECT queue_group_id FROM own)
           AND (r.submission_status = 'submitted' OR EXISTS (
-                SELECT 1 FROM event_config e
-                 WHERE e.id = 1
+                SELECT 1 FROM editions e
+                 WHERE e.event_key = r.event_key
                    AND now() <= COALESCE(e.project_submissions_close_at, e.hacking_ends_at, 'infinity')))
           AND NOT EXISTS (
                 SELECT 1 FROM queue_entries done
