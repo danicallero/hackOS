@@ -1,3 +1,5 @@
+import { OWN_CV_PATH, previewWithDraft } from "@hackos/shared/guided-profile";
+import { invalidSocialIds } from "@hackos/shared/social-links";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, StyleSheet, Text, View } from "react-native";
@@ -35,12 +37,9 @@ import {
   draftFromProfile,
   fetchNetworkingProfile,
   HEADLINE_MAX,
-  invalidSocialIds,
   LOCATION_MAX,
   type NetworkingDraft,
   type NetworkingProfile,
-  OWN_CV_PATH,
-  previewWithDraft,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { attendsAsParticipant } from "@/lib/onboarding-journey";
