@@ -51,10 +51,10 @@ async function createEditions() {
      VALUES ('e1', 'E1', 'active', '2025-02-27T09:00:00Z', '2025-03-01T17:00:00Z')`,
   );
   await pool.query(
-    `INSERT INTO event_config (id, name, venue_name, event_starts_at, event_ends_at)
-     VALUES (1, 'HackUDC', 'FIC', '2026-02-27T09:00:00Z', '2026-03-01T17:00:00Z')
-     ON CONFLICT (id) DO UPDATE SET name = 'HackUDC', venue_name = 'FIC',
-       event_starts_at = '2026-02-27T09:00:00Z', event_ends_at = '2026-03-01T17:00:00Z'`,
+    `UPDATE editions
+        SET name = 'HackUDC', venue_name = 'FIC', starts_at = '2026-02-27T09:00:00Z',
+            ends_at = '2026-03-01T17:00:00Z', name_is_placeholder = false
+      WHERE is_current`,
   );
   await pool.query(
     `UPDATE certificate_settings SET min_hours = 10, min_review_hours = NULL, award_hours = NULL`,

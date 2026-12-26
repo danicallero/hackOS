@@ -62,7 +62,7 @@
       },
       "precall": {
         "subject": "Preparaos: os llamaremos pronto",
-        "body": "Hola {{name}},\n\nLlamaremos pronto a vuestro equipo {{teamName}} para {{challengeName}}. Preparaos, pero aún no vayáis a la sala. Tiempo aproximado: {{etaMinutes}} minutos."
+        "body": "Hola {{name}},\n\nLlamaremos a vuestro equipo {{teamName}} para {{challengeName}} en unos {{etaMinutes}} minutos. Aún no vayáis a la sala."
       },
       "enter": {
         "subject": "Ya podéis entrar",
@@ -213,7 +213,7 @@
       },
       "called": {
         "title": "Id a la puerta de {{roomName}}",
-        "body": "Esperad fuera para {{challengeName}}. No entréis hasta recibir el aviso."
+        "body": "Es para {{challengeName}}. Esperad fuera hasta que os avisemos."
       },
       "enter": {
         "title": "Entrad ahora en {{roomName}}",

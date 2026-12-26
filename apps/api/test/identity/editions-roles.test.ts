@@ -8,6 +8,7 @@ import {
   createUser,
   createUserWithCapabilities,
   grantAttendeeRole,
+  makeCurrentEdition,
   seedAttendeeRoles,
   useTestApp,
 } from "../helpers.js";
@@ -244,10 +245,7 @@ describe("invite redemption", () => {
       payload: { email: "ed-invite@example.com", kind: "staff", roleIds: [roleId] },
     });
     expect(created.statusCode).toBe(201);
-    await pool.query(
-      `INSERT INTO event_config (id, event_key) VALUES (1, 'e2')
-       ON CONFLICT (id) DO UPDATE SET event_key = 'e2'`,
-    );
+    await makeCurrentEdition("e2");
     const accepted = await a.inject({
       method: "POST",
       url: "/api/invites/accept",

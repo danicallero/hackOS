@@ -150,7 +150,7 @@ export function orderBySql(sort: ResponseSort): string {
   return `${SORT_SQL[sort.sort]} ${direction}, r.id ASC`;
 }
 
-const BASE_FILTERS = `u.account_state = 'active' AND u.anonymized_at IS NULL
+const BASE_FILTERS = `u.account_state = 'active'
            AND u.is_test_account = false`;
 
 export function buildResponseWhere(

@@ -52,6 +52,7 @@ your change needs:
 | `apps/web` | `apps/web/CLAUDE.md` |
 | `apps/mobile` | `apps/mobile/CLAUDE.md` |
 | Navigation | `docs/navigation.md` |
+| Database: where something is stored, or a migration | `docs/database-schema.md`, `docs/schema-changes.md` |
 | Deployment or env vars | `deploy/README.md`, `docs/env-vars.md` |
 | Capabilities or events | `packages/shared/src/capabilities.ts`, `events.ts` |
 

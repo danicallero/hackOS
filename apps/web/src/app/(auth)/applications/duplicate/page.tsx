@@ -46,7 +46,7 @@ function DuplicateInner() {
   const token = useEmailLinkToken(useSearchParams().get("token"));
   const { t, language } = useLocale();
   const [view, setView] = useState<MergeView | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [keep, setKeep] = useState<Side | null>(null);
   const [pending, setPending] = useState<Decision | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -67,12 +67,12 @@ function DuplicateInner() {
         setKeep(result.kept ?? result.you);
       })
       .catch((err) => {
-        if (active) setLoadError(apiErrorText(err, t, t("duplicateLoadFailed")));
+        if (active) setLoadError(err);
       });
     return () => {
       active = false;
     };
-  }, [token, t]);
+  }, [token]);
 
   async function answer(decision: Decision) {
     if (!token || !view) return;
@@ -132,7 +132,11 @@ function DuplicateInner() {
     );
   }
 
-  const error = loadError ?? (mounted && !token ? t("apiError_duplicate_merge_invalid") : null);
+  const error = loadError
+    ? apiErrorText(loadError, t, t("duplicateLoadFailed"))
+    : mounted && !token
+      ? t("apiError_duplicate_merge_invalid")
+      : null;
   if (error) {
     return (
       <AuthCard title={t("duplicateLinkProblemTitle")}>

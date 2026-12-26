@@ -70,7 +70,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Challenge queue progress",
-        description: "Counts of the challenge's queue entries by status (H40).",
+        description:
+          "Teams by status in the queue the challenge is judged in (H40). A team in several challenges of a shared queue counts once, at its furthest status. `other` is the withdrawn teams; those taken out by clearing the queue are not counted.",
         params: challengeIdParam,
       },
     },

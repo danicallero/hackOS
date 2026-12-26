@@ -75,9 +75,7 @@ describe("notice template", () => {
     }
     expectApart({ panel, ...below });
     expectApart({ lockup: layout.lockup, sign, label, headline, detail });
-    // In tall formats the character stands on the address card.
-    const { pill: _, ...beside } = below;
-    expectApart({ character, panel, ...beside, ...(layout.streetlight && { pill }) });
+    expectApart({ character, panel, ...below });
   });
 
   it.each(CASES)("fits every text of $name in its block with $text", ({ format, input }) => {
@@ -113,6 +111,37 @@ describe("notice template", () => {
       expect(size * scale).toBeGreaterThanOrEqual(20);
     }
     expect(headline.size * scale).toBeGreaterThanOrEqual(50);
+  });
+
+  it("makes each fact's card as wide as its words", () => {
+    for (const { format } of CASES) {
+      const { facts } = noticeLayout(format, { ...only, place: "Hall", time: "21:00" });
+      const widest = Math.max(
+        ...facts.map(
+          ({ name, size }) => textWidth("arvoBold", { place: "Hall", time: "21:00" }[name]) * size,
+        ),
+      );
+      for (const { width } of facts) {
+        expect(width).toBeLessThanOrEqual(widest + FACT_ASIDE + 5);
+      }
+    }
+  });
+
+  it("ends the tail just over the head of whoever speaks, on a streetlight that reaches the floor", () => {
+    for (const { format } of CASES) {
+      for (const level of NOTICE_LEVELS) {
+        const input = { ...fields, level };
+        const { character: who, streetlight, canvas } = noticeLayout(format, input);
+        const { html } = composeWith(noticeTemplate, input, format);
+        const [, top = 0, height = 0] = (
+          /id="tail"[^>]*top:([\d.]+)px;[^"]*height:([\d.]+)px/.exec(html) ?? []
+        ).map(Number);
+        const tip = top + (height * 41) / 44;
+        expect(who.top - tip).toBeGreaterThan(20);
+        expect(who.top - tip).toBeLessThan(32);
+        expect(streetlight.top + streetlight.height).toBeGreaterThan(canvas.height);
+      }
+    }
   });
 
   it("tells the levels apart by their sign and character, not only by color", () => {

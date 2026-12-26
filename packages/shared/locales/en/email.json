@@ -62,7 +62,7 @@
       },
       "precall": {
         "subject": "Get ready: we'll call you soon",
-        "body": "Hi {{name}},\n\nYour team {{teamName}} will be called soon for {{challengeName}}. Get ready, but do not go to the room yet. Approximate time: {{etaMinutes}} minutes."
+        "body": "Hi {{name}},\n\nWe'll call your team {{teamName}} for {{challengeName}} in about {{etaMinutes}} minutes. Don't go to the room yet."
       },
       "enter": {
         "subject": "Come on in",
@@ -213,7 +213,7 @@
       },
       "called": {
         "title": "Go to the door of {{roomName}}",
-        "body": "Wait outside for {{challengeName}}. Do not enter until we tell you to."
+        "body": "It's for {{challengeName}}. Wait outside until we tell you."
       },
       "enter": {
         "title": "Enter {{roomName}} now",

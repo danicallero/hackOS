@@ -17,11 +17,7 @@ import {
   translationsFrom,
   writeSlotContent,
 } from "../logistics/schedule.js";
-import {
-  copySlotToActivity,
-  recordActivityVersion,
-  unplaceActivity,
-} from "../logistics/sponsor-activity-sync.js";
+import { copySlotToActivity, unplaceActivity } from "../logistics/sponsor-activity-sync.js";
 import { listEnterprises } from "./service.js";
 
 const DEFAULT_CLAIM_LIMIT = 1;
@@ -311,7 +307,7 @@ async function readTalkCompanies(enterpriseIds: number[]): Promise<TalkCompany[]
                              COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
                         FROM sponsors sp
                         JOIN users u ON u.id = sp.user_id
-                         AND u.account_state = 'active' AND u.anonymized_at IS NULL
+                         AND u.account_state = 'active'
                        WHERE sp.enterprise_id = e.id) r), '[]'::jsonb) AS representatives
        FROM enterprises e
       WHERE e.id = ANY($1::int[])
@@ -428,7 +424,7 @@ async function assertOwnSpeakers(
   if (!requested?.length) return;
   const { rows } = await client.query<{ user_id: number }>(
     `SELECT s.user_id FROM sponsors s
-       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
+       JOIN users u ON u.id = s.user_id AND u.account_state = 'active'
       WHERE s.enterprise_id = $1`,
     [enterpriseId],
   );
@@ -464,7 +460,7 @@ async function placeActivity(
       WHERE id = $1 AND NOT slot_template ? 'content'`,
     [scheduleId],
   );
-  await unplaceActivity(client, actorId, scheduleId);
+  const displaced = await unplaceActivity(client, scheduleId);
   await writeSlotContent(client, scheduleId, {
     title: activity.title,
     description: activity.description,
@@ -479,13 +475,13 @@ async function placeActivity(
     activityId,
     scheduleId,
   ]);
-  await copySlotToActivity(client, actorId, scheduleId);
-  await recordActivityVersion(client, actorId, activityId, "place");
+  await copySlotToActivity(client, scheduleId);
   await audit(client, {
     actorId,
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_place",
+    ...(displaced === null ? {} : { before: { activityId: displaced } }),
     after: { enterpriseId, activityId },
   });
 }
@@ -587,7 +583,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     linkedBefore: boolean;
     content?: Parameters<typeof writeSlotContent>[2];
   };
-  await unplaceActivity(client, actorId, scheduleId);
+  const activityId = await unplaceActivity(client, scheduleId);
   if (template.content) await writeSlotContent(client, scheduleId, template.content);
   if (!template.linkedBefore)
     await client.query(
@@ -603,7 +599,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
     entityType: "schedule",
     entityId: scheduleId,
     action: "slot_release",
-    before: { enterpriseId: holder },
+    before: { enterpriseId: holder, ...(activityId === null ? {} : { activityId }) },
   });
 }
 
@@ -780,10 +776,11 @@ async function assertWithinTalkLimit(client: PoolClient, enterpriseId: number) {
 export async function createActivity(
   actorId: number,
   enterpriseId: number,
-  input: ActivityFields & { title: string },
+  input: ActivityFields & { title: string; titleLanguage?: Language },
   staffAssigned = false,
 ) {
-  const language = await getUserLanguage(actorId);
+  // H50: released clients say nothing, so their account language is assumed.
+  const language = input.titleLanguage ?? (await getUserLanguage(actorId));
   const id = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
     const slot = input.scheduleId === undefined ? null : await lockSlot(client, input.scheduleId);
@@ -804,7 +801,6 @@ export async function createActivity(
       ],
     );
     const activity = rows[0] as ActivityRow;
-    await recordActivityVersion(client, actorId, activity.id, "create");
     await audit(client, {
       actorId,
       entityType: "sponsor_activity",
@@ -861,7 +857,7 @@ export async function updateActivity(
         [...(retitled ? ["title" as const] : []), ...(redescribed ? ["description" as const] : [])],
       );
     } else {
-      const { rowCount } = await client.query(
+      await client.query(
         `UPDATE sponsor_activities
             SET title = $2, description = $3, type = $4, guest_speakers = $5,
                 speaker_user_ids = $6, title_i18n = $7, description_i18n = $8
@@ -879,7 +875,6 @@ export async function updateActivity(
           redescribed ? {} : before.description_i18n,
         ],
       );
-      if (rowCount) await recordActivityVersion(client, actorId, activityId, "edit");
     }
 
     if (target) {
@@ -974,7 +969,6 @@ export const sponsorActivityTexts: LocalizedContentSource = {
           WHERE id = $1 RETURNING *`,
         [before.id, column("title"), column("description")],
       );
-      await recordActivityVersion(client, actorId, before.id, "edit");
       await audit(client, {
         actorId,
         entityType: "sponsor_activity",
