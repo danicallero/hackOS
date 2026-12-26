@@ -62,6 +62,7 @@ export function PieceTextField({
     ...shared,
     autoComplete: "off",
     maxLength: CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
+    inputMode: template.fieldMaxNumber?.[name] ? ("numeric" as const) : undefined,
     readOnly,
     value,
   };

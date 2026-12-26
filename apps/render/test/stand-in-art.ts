@@ -5,8 +5,10 @@ import type { BrandAsset } from "../src/brand/library.js";
 
 /** A brand folder with every file the library names, at its size and none of them the real art. */
 export async function writeStandInArt(folder: string) {
-  const { logos, characters, illustrations, partners } = HACKUDC_2027;
-  for (const asset of [logos, characters, illustrations, partners].flatMap(Object.values)) {
+  const { logos, characters, illustrations, partners, sequences } = HACKUDC_2027;
+  for (const asset of [logos, characters, illustrations, partners, sequences]
+    .flatMap(Object.values)
+    .flat()) {
     const { source } = asset as BrandAsset;
     if (source.from !== "brand-dir") continue;
     await mkdir(dirname(join(folder, source.path)), { recursive: true });

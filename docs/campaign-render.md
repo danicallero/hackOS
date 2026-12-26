@@ -460,7 +460,7 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows or outside its set values, a reveal nobody confirmed, wrong extension) or the engine
+allows, outside its set values or not the number it asks for, a reveal nobody confirmed, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs: HyperFrames gets five seconds to close by
 itself, then every process it started (Chrome, FFmpeg) is killed, and only after that is the
@@ -688,8 +688,7 @@ on every interface, on port 3002 (`RENDER_PORT` changes it).
 ## Not done yet
 
 - The worker has not been checked on the ARM64 staging host.
-- The places-left counter and information templates come in their own PRs, as
-  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
+- A 1.91:1 format for LinkedIn and link previews comes in its own PR; `sample` stays as a neutral smoke test.
 - The lab shows only the still. Play, pause and scrubbing, reduced motion and exporting from
   the page come in the next lab PR.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

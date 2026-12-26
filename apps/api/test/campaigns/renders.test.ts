@@ -173,6 +173,20 @@ describe("asking for renders (H53, #1420)", () => {
     expect(await renderCount()).toBe(0);
   });
 
+  it("refuses a count that is not a number before it is queued", async () => {
+    const { headers, id } = await producerWithPiece();
+    const piece = await createPiece(headers, id, {
+      template: "places-left",
+      content: { es: { fields: { count: "ochenta" }, images: {} } },
+    });
+    const res = await ask(headers, piece, ONE_PNG);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details.problems).toEqual([
+      { language: "es", part: "field", name: "count", reason: "not_number", max: 9999 },
+    ]);
+    expect(await renderCount()).toBe(0);
+  });
+
   it("does not draw a language that was not written, nor a rendered or huge image", async () => {
     const { headers, id, piece } = await producerWithPiece();
     const missing = await ask(headers, piece, { ...ONE_PNG, languages: ["es", "en"] });

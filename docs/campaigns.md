@@ -196,7 +196,7 @@ queued or running --cancel, archive, closed edition--> canceled
 Every language, format and output of the request is checked together, and nothing is
 queued unless all of it can be made. `campaign_render_invalid` lists each problem with its
 language, its part (`language`, `field` or `image`), its name and its reason: `missing`,
-`unknown`, `too_long`, `not_allowed`, `not_found`, `not_image`, `not_uploaded` (a rendered
+`unknown`, `too_long`, `not_allowed`, `not_number`, `not_found`, `not_image`, `not_uploaded` (a rendered
 file cannot be the image of another piece), `too_many_pixels` or `not_public`.
 
 What each template takes comes from `packages/shared/src/campaign-templates.ts`, which the

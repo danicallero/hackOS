@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   type Canvas,
   canvasAt,
@@ -45,27 +46,9 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * who gives it) comes out of the stub and goes back in, so the MP4 loops.
  */
 export const activityTemplate: CampaignTemplate = {
-  id: "activity",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.activity,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["title", "day", "time", "place"],
-  optionalFields: ["kind", "speaker", "role", "lead", "edition", "infoLabel", "cta", "qr"],
-  optionalImages: ["photo"],
-  fieldMaxLength: {
-    title: 60,
-    day: 18,
-    time: 13,
-    place: 32,
-    kind: 20,
-    speaker: 36,
-    role: 48,
-    lead: 110,
-    edition: 14,
-    infoLabel: 24,
-    cta: 24,
-    qr: 120,
-  },
   compose: composeActivity,
 };
 

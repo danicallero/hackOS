@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import {
   ADDRESS_CSS,
   addressCard,
@@ -27,7 +28,6 @@ import {
   informationLayout,
   itemsOf,
   LEAD_LINE,
-  MAX_ITEMS,
   type Pane,
   TEXT,
 } from "./information-layout.js";
@@ -58,10 +58,6 @@ const SPEAKERS: Readonly<Record<string, string>> = {
   scallop: "scallop",
 };
 
-const numbers = Array.from({ length: MAX_ITEMS }, (_, index) => index + 1);
-const everyItem = (suffix: string, value: number) =>
-  Object.fromEntries(numbers.map((number) => [`item${number}${suffix}`, value]));
-
 /**
  * #1420: an informative post with 2 to 6 numbered points (mentors, prizes, how to get
  * there, where people come from). Each point is a window of one of A Coruña's galleries,
@@ -69,36 +65,9 @@ const everyItem = (suffix: string, value: number) =>
  * cornice, beside a photo when there is one.
  */
 export const informationTemplate: CampaignTemplate = {
-  id: "information",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES.information,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline", "item1", "item2"],
-  optionalFields: [
-    "lead",
-    ...numbers.slice(2).map((number) => `item${number}`),
-    ...numbers.map((number) => `item${number}Detail`),
-    ...numbers.map((number) => `item${number}Figure`),
-    "illustration",
-    "speaker",
-    "edition",
-    "infoLabel",
-    "cta",
-    "qr",
-  ],
-  optionalImages: ["photo"],
-  fieldMaxLength: {
-    headline: 40,
-    lead: 100,
-    ...everyItem("", 28),
-    ...everyItem("Detail", 50),
-    ...everyItem("Figure", 7),
-    edition: 14,
-    infoLabel: 24,
-    cta: 24,
-    qr: 80,
-  },
-  fieldValues: { illustration: Object.keys(ILLUSTRATIONS), speaker: Object.keys(SPEAKERS) },
   compose: composeInformation,
 };
 

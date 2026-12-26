@@ -1,3 +1,4 @@
+import { CAMPAIGN_TEMPLATES } from "@hackos/shared/campaign-templates";
 import { at, type Box, img, need, px } from "../blocks/box.js";
 import { qrSvg } from "../blocks/qr.js";
 import type { BrandAsset } from "../brand/library.js";
@@ -36,25 +37,9 @@ const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
  * language: "Quedan 80 plazas", "80 places left".
  */
 export const placesLeftTemplate: CampaignTemplate = {
-  id: "places-left",
-  version: 1,
+  ...CAMPAIGN_TEMPLATES["places-left"],
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["count"],
-  optionalFields: ["status", "before", "after", "dates", "place", "cta", "qr"],
-  optionalImages: ["photo"],
-  fieldMaxLength: {
-    status: 32,
-    before: 20,
-    after: 24,
-    dates: 28,
-    place: 48,
-    cta: 24,
-    qr: 120,
-  },
-  fieldRules: {
-    count: { pattern: /^[1-9]\d{0,3}$/, hint: "a whole number from 1 to 9999" },
-  },
   compose: composePlacesLeft,
 };
 

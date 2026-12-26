@@ -26,8 +26,6 @@ export interface CampaignTemplate extends CampaignTemplateSpec {
   stillAtSeconds: number;
   /** Made-up values the template lab opens with (docs/campaign-render.md § Template lab). */
   sampleFields?: Readonly<Record<string, string>>;
-  /** Fields that are not free text: what they must match, and how the refusal says it. */
-  fieldRules?: Readonly<Record<string, { pattern: RegExp; hint: string }>>;
   compose(input: TemplateInput): string;
 }
 
