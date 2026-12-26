@@ -50,8 +50,10 @@ export function PieceTextField({
   const required = template.requiredFields.includes(name);
   const values = template.fieldValues?.[name];
   const max = template.fieldMaxLength?.[name] ?? CAMPAIGN_FIELD_MAX_LENGTH;
-  const over = values ? 0 : Math.max(0, value.length - max);
-  const isLong = !values && max > ONE_LINE;
+  const isNumber = template.fieldMaxNumber?.[name] !== undefined;
+  const isFreeText = !values && !isNumber;
+  const over = isFreeText ? Math.max(0, value.length - max) : 0;
+  const isLong = isFreeText && max > ONE_LINE;
   const shared = {
     id,
     "aria-required": required || undefined,
@@ -62,7 +64,7 @@ export function PieceTextField({
     ...shared,
     autoComplete: "off",
     maxLength: CAMPAIGN_PIECE_TEXT_MAX_LENGTH,
-    inputMode: template.fieldMaxNumber?.[name] ? ("numeric" as const) : undefined,
+    inputMode: isNumber ? ("numeric" as const) : undefined,
     readOnly,
     value,
   };
@@ -105,7 +107,7 @@ export function PieceTextField({
       )}
       <div id={`${id}-note`} className="grid gap-1 type-meta">
         {problem && <FieldError className="pb-0">{problemText(problem, t)}</FieldError>}
-        {!values && (value !== "" || over > 0) && (
+        {isFreeText && (value !== "" || over > 0) && (
           <p className={cn("tabular-nums", over > 0 && "text-destructive")}>
             {over > 0
               ? t("campaignPieceTextOver", { count: over })

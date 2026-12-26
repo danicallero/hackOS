@@ -322,6 +322,16 @@ describe("writing a piece (#1420)", () => {
     ]);
   });
 
+  it("takes a number in one line, without counting its characters", async () => {
+    stored.piece = piece({ en: text({ number: "3", after: "days" }) }, { templateId: "countdown" });
+    await open(<CampaignPiecePage />);
+    const number = input("campaignField_number");
+    expect(number.tagName).toBe("INPUT");
+    expect(number.getAttribute("inputmode")).toBe("numeric");
+    hides("campaignPieceTextLength 1 500");
+    shows("campaignPieceTextLength 4 16");
+  });
+
   it("adds a language from another one, with what is still missing beside the field", async () => {
     await open(<CampaignPiecePage />);
     await choose("tab", /GL/);
