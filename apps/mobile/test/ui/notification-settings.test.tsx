@@ -49,7 +49,7 @@ jest.mock("@/lib/use-notification-preferences", () => ({
   useNotificationPreferences: () => ({
     prefs: { overrides: [] },
     channels: ["in_app", "email", "push"],
-    enabledFor: () => true,
+    enabledFor: (category: string) => category !== "promotional",
     emailLockedFor: (category: string) => category === "queue",
     toggle: mockTogglePreference,
     setChannels: mockSetChannels,
@@ -229,6 +229,15 @@ describe("Activity reminders settings (H59)", () => {
     expect(screen.getByText(/They always arrive in the app/)).toBeTruthy();
     // A single channel is a switch, never a menu with Off and one choice.
     expect(screen.queryByLabelText(/^Queue calls, /)).toBeNull();
+  });
+
+  it("offers promotional email as its own switch, off until chosen (H51)", async () => {
+    await renderMobile(<NotificationSettingsScreen />);
+    const label = "News and other activities from the organizers";
+    const toggle = await screen.findByRole("switch", { name: new RegExp(label) });
+    expect(toggle).not.toBeChecked();
+    await act(async () => fireEvent(toggle, "valueChange", true));
+    expect(mockTogglePreference).toHaveBeenCalledWith("promotional", "email", true);
   });
 
   it("lists every type with its channels and changes one from its menu (H51)", async () => {

@@ -310,5 +310,6 @@ export const AUDIT_FIELDS = {
   steps: "steps",
   mode: "enum",
   languages: "list",
+  promotionalMail: "bool",
 } as const satisfies Record<string, AuditFieldType>;
 export type AuditField = keyof typeof AUDIT_FIELDS;
