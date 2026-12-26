@@ -1232,7 +1232,6 @@ function ProfileTitles({
         <Animated.View pointerEvents="none" style={[band, { alignItems: "center" }, statusStyle]}>
           <View style={{ maxWidth: layout.bandWidth - 48 }}>
             <Animated.Text
-              numberOfLines={largeText ? undefined : 1}
               {...statusEvents}
               style={[
                 {
@@ -1248,7 +1247,6 @@ function ProfileTitles({
             </Animated.Text>
             <Animated.Text
               {...DRAWN_COPY}
-              numberOfLines={largeText ? undefined : 1}
               style={[
                 {
                   color: ON_PHOTO_STATUS,

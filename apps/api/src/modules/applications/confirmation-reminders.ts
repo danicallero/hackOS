@@ -73,7 +73,7 @@ const OPEN_OFFERS_WHERE = `
           AND r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) > now()
           -- Nothing is due before half the window has passed.
           AND r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) / 2 <= now()
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
+          AND u.account_state = 'active'
           AND NOT u.is_test_account`;
 
 const OFFER_PROGRESS = `r.id, a.confirmation_window_hours AS window_hours, r.decision_sent_at,

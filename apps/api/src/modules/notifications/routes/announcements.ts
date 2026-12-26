@@ -231,7 +231,7 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update announcement",
         description:
-          "Updates an auditable announcement's translations, delivery opt-in, channels, recipient targeting, screen placement or publication window (see the create route for the targeting/channel/window rules, which apply identically here). One complete language is enough when the other translations are blank, and becomes the canonical fallback for recipients without a matching translation. A notification fan-out occurs at most once when notifyUsers is enabled and the announcement becomes visible.",
+          "Updates an auditable announcement's translations, delivery opt-in, channels, recipient targeting, screen placement or publication window. Fields left out keep their stored value; null or an empty list clears a field that allows it. The result is checked as a whole (see the create route for the targeting/channel/window rules, which apply identically here). One complete language is enough when the other translations are blank, and becomes the canonical fallback for recipients without a matching translation. A notification fan-out occurs at most once when notifyUsers is enabled and the announcement becomes visible.",
         params: announcementIdParamsSchema,
         body: announcementUpdateBodySchema,
       },

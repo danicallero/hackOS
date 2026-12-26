@@ -31,7 +31,7 @@ The rest of this page describes what exists today.
 
 ## Campaign
 
-Table `campaigns` (migration `1030_campaigns.sql`).
+Table `campaigns` (migration `1050_campaigns.sql`).
 
 | Field | Rule |
 |---|---|
@@ -53,7 +53,7 @@ restores it. There is no delete.
 ## Piece
 
 Tables `campaign_pieces` and `campaign_piece_versions` (migration
-`1031_campaign_pieces.sql`). A piece has a name, a template, a status and the
+`1051_campaign_pieces.sql`). A piece has a name, a template, a status and the
 number of its latest version. Its content lives only in the versions.
 
 | Field | Rule |

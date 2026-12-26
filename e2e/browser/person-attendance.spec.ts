@@ -166,7 +166,7 @@ test("RSVP states every answer and saves only the one chosen (#933)", async ({ p
   const sent = await openPerson(page, { ticketToken: TICKET, badgeId: null });
   const answers = page.getByRole("region", { name: webEn.profileRsvpTitle });
   await expect(answers.getByRole("checkbox")).toHaveCount(0);
-  await expect(answers.getByRole("button", { name: webEn.saveChanges })).toHaveCount(0);
+  await expect(answers.getByRole("button", { name: commonEn.saveChanges })).toHaveCount(0);
   await expect(answers.getByText(webEn.rsvpWillAttend, { exact: true })).toBeVisible();
   await expect(answers.getByText(webEn.rsvpWillNotAttend, { exact: true })).toBeVisible();
   const sunday = answers.getByRole("combobox", { name: /Sunday lunch/ });

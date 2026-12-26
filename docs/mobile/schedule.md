@@ -179,10 +179,11 @@ other matches (closest names first) and Add, in the same list and a pull away wh
 list allows it (coordinators), a typed name that has no account is added from the same sheet.
 
 The language menu switches title, location and description together. Title and description are required in
-only one language: when the editor's own language is blank,
+only one language: when the language the form opened in is blank,
 `prepareScheduleSubmission`
 (`lib/schedule-save.ts`) promotes the first filled translation and sends its
-`titleLanguage`. A failed save shows the localized reason
+`titleLanguage`, which every save carries. The menu also moves a text to the
+language it is really in, or swaps it with the text already there. A failed save shows the localized reason
 (`scheduleSaveError`: business/validation errors from the API, the
 connection message only when the request never got a response) in a banner
 at the top of the form, scrolled into view.
@@ -202,7 +203,8 @@ a scroll begun there is never offered to the row gesture in the first place.
 Reminder writes use one serialized optimistic
 queue: individual last-item category promotion is included in the same PUT,
 and committed preference snapshots update mounted caches without triggering
-inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
+inbox/unread reloads. A refused change takes back only itself. Covered by
+`lib/notification-preference-writes.test.ts`, `test/ui/schedule-list.test.tsx`,
 `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
 
 The activity and announcement editors use the same iOS native sheet

@@ -679,7 +679,6 @@ async function loadApplicationRows(
         AND ($4::integer[] IS NULL OR r.id = ANY($4))
         AND app.event_key = current_edition()
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
         AND u.is_test_account = false
       ORDER BY r.id`,
     [statuses, language, applicationIds ?? null, responseIds ?? null],
