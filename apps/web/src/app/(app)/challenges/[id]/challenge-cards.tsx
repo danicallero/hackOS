@@ -110,6 +110,7 @@ export function EditCard({
   challenge,
   canAdmin,
   canEditTiming,
+  canOpenQueue,
   showJudgingRecord,
   onSaved,
   renderHeader,
@@ -124,6 +125,7 @@ export function EditCard({
   }) => React.ReactNode;
   canAdmin: boolean;
   canEditTiming: boolean;
+  canOpenQueue: boolean;
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
@@ -277,6 +279,7 @@ export function EditCard({
             challenge={challenge}
             canAdmin={canAdmin}
             canEditTiming={canEditTiming}
+            canOpenQueue={canOpenQueue}
             onSaved={onSaved}
           />
         }

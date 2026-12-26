@@ -29,7 +29,7 @@ async function membersByEnterprise(viewerId: number, enterpriseIds: number[]) {
        JOIN users u ON u.id = s.user_id
        LEFT JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $2
       WHERE s.enterprise_id = ANY($1::int[])
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND u.account_state = 'active'
       ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
     [enterpriseIds, eventKey],
   );

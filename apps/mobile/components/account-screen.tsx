@@ -6,7 +6,7 @@ import {
   useRouter,
   useScrollToTop,
 } from "expo-router";
-import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   Linking,
@@ -27,19 +27,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
-import { type MenuAction, MenuView } from "@/components/app-menu";
 import { AuthLink } from "@/components/auth-ui";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
 import { GlassCircle } from "@/components/glass-icon-button";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import {
-  ActionButton,
-  InfoRow,
-  MenuRow,
-  ROW_ICON_INSET,
-  Section,
-  Separator,
-} from "@/components/native-ui";
+import { ActionButton, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
+import { PickRow } from "@/components/pick-row";
 import { TapSurface } from "@/components/pressable-feedback";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
@@ -671,48 +664,6 @@ function EditionRow() {
       />
       {failed ? <RequestFeedback error={failed} /> : null}
     </>
-  );
-}
-
-/** A row that picks one of a few values from a menu, saved as it is picked. */
-function PickRow({
-  label,
-  value,
-  icon,
-  saving,
-  options,
-  onSelect,
-}: {
-  label: string;
-  value: string;
-  icon: ComponentProps<typeof MenuRow>["icon"];
-  saving: boolean;
-  options: { id: string; title: string; selected: boolean }[];
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <MenuRow
-      label={label}
-      value={value}
-      icon={icon}
-      busy={saving}
-      menu={(trigger) => (
-        <MenuView
-          accessibilityLabel={`${label}, ${value}`}
-          actions={options.map(
-            (option): MenuAction => ({
-              id: option.id,
-              title: option.title,
-              state: option.selected ? "on" : "off",
-              attributes: saving ? { disabled: true } : undefined,
-            }),
-          )}
-          onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-        >
-          {trigger}
-        </MenuView>
-      )}
-    />
   );
 }
 

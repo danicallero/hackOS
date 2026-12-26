@@ -57,6 +57,11 @@ Common to all:
   side panels and whole-screen cards (16 below 640 px). The header, body and footer
   of an overlay share one edge.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+- A record's picture, logo or initial in `PageHeader` is never shorter than the title's line
+  plus the line under it: `size-header-mark` (50 px). A company's logo and a person's photo
+  are larger on their own record. The text is centred beside the picture, with or without
+  that second line and when the title wraps, and so are the arrow and the actions from
+  768 px. `e2e/browser/record-header.spec.ts` measures it.
   Below 768 px, a record with an avatar or logo keeps the sidebar control and
   the arrow in a bar above the identity, with the page's actions at its end:
   actions never get a row of their own there.
@@ -89,6 +94,15 @@ Common to all:
 | search | 320–400 | `SearchField` in a toolbar; full width only below 768 |
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
+
+**Fields on touch.** Below 16 px drawn, iOS zooms the page into the focused field and
+leaves it cut off. `globals.css` sets every field to `--font-size-touch-field`, over any
+class of its caller, and `usePageZoom` makes up for a Safari page zoom under 100 %. Never
+stop it with `maximum-scale` or `user-scalable`.
+
+**Width of a phone.** No page scrolls sideways from 320 px. A button that keeps only its
+icon there takes `iconOnly="phone"`, not a padding of its own.
+`e2e/browser/phone-width.spec.ts` checks the main routes.
 
 **Height on a phone.** The content starts as high as it can: one title row, one
 view row, one row of controls. Below 768 px:
@@ -272,7 +286,7 @@ entry, so the phone's back button returns to the list.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
-**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6. Lanes beside each other go in a `LaneGrid`, which keeps their headings level (`e2e/browser/room-lanes-alignment.spec.ts`).
 
 **Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
 
@@ -424,7 +438,7 @@ In `apps/web/src/app` and domain components (the Retry rule also covers mobile):
 - A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
   and the other pairs in the script), `leading-*` beside a type size (`leading-none`
   in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
-  wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
+  wordmark, a field that sets its text by screen size, and a CSS `font-size` without a
   token.
 - A colour outside `styles/theme.css`, or a retired second name for one
   (`bg-shell`, `text-card-foreground`, `bg-sidebar`).

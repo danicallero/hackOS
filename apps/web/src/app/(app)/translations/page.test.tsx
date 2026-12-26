@@ -102,6 +102,25 @@ it("lists only pending content and approves one by hand without a provider (H50)
   });
 });
 
+it("points at an activity filed under the wrong language, never at a name (H50)", async () => {
+  const complete = (id: string, es: string) => {
+    const entry = item(id, es, "x");
+    return { ...entry, texts: [{ ...entry.texts[0], values: { es, gl: "x", en: "x" } }] };
+  };
+  api.get.mockImplementation(async (path: string) =>
+    path.endsWith("availability")
+      ? { available: false }
+      : { items: [complete("1", "Opening ceremony"), complete("2", "Kahoot")] },
+  );
+  await act(async () => root.render(<TranslationsPage />));
+  const table = getByRole(container, "table");
+  expect(queryByText(table, "Kahoot")).toBeNull();
+  expect(getByText(table, "translationMisfiled spanishtag englishtag")).toBeDefined();
+  expect(getByRole(table, "link", { name: /translationMisfiledEdit/ }).getAttribute("href")).toBe(
+    "/schedule?edit=1",
+  );
+});
+
 it("is closed to accounts that manage no content (H8)", async () => {
   access.allowed = false;
   await act(async () => root.render(<TranslationsPage />));

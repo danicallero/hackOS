@@ -355,11 +355,9 @@ async function configureFixtureExplorer(
       roomId,
       groupId,
     ]);
-    await client.query(
-      `INSERT INTO room_queue_state (room_id, is_paused, started_at)
-       VALUES ($1, false, clock_timestamp() - interval '1 hour')`,
-      [roomId],
-    );
+    await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)`, [
+      roomId,
+    ]);
     return roomId;
   };
   const roomA = await room("Review room A", "Ground floor (review)", sharedGroup);

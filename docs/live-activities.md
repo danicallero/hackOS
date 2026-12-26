@@ -77,7 +77,7 @@ activities without an alert.
   `hasMyQueueItems` runs first as a cheap pre-check.
 - Nearest entry: a `called` or `in_room` entry beats any waiting one
   (`in_room` first, then the earliest call). Among waiting entries the smallest
-  `etaMinutes` wins, then position. `presenting` and `completed` entries are
+  `queueStep` wins, then position. `presenting` and `completed` entries are
   skipped: they are over for the participant.
 - `otherQueues`: the other entries still waiting, called or in a room.
 - `roomName`/`roomLocation`/`calledAt` are set only once the team is called,
@@ -98,8 +98,11 @@ activities without an alert.
     and still `called` (not yet in it). The "Called" segment fills to
     `2 / (calledAhead + 3)`: ⅔ with none, ½ with one, ⅓ with three. The
     "In room" node is reached only at `in_room`, which fills the track.
+  - **Decision:** `etaMinutes` is sent but not compared. It falls every minute, so
+    `liveStateHash` uses `queueStep` in its place: the turns before the call times
+    the cycle, divided by the rooms in use. Each push carries the current estimate.
   - **Decision:** no throttling or quantization. A team entering the room
-    moves every other team's `position`, and a call moves their `etaMinutes`;
+    moves every other team's `position`, and a call moves their `queueStep`;
     `queueTotal` stays the same in both (a called team still counts); it changes only when a team joins or is canceled.
     `calledAhead` changes only when a team ahead in the same room enters it,
     a handful of pushes per room. Both stay within the queue's existing
@@ -124,7 +127,7 @@ activities without an alert.
   every relevant activity, and the per-device opt-out is the escape hatch.
   Schedule `audiences` and `visibility` describe who may *read* an item and do
   not gate staff.
-- `scanned`: distinct active, non-anonymized people in `activity_logs`. As
+- `scanned`: distinct active people in `activity_logs`. As
   elsewhere for H54, these are split by `is_test_account`: a synthetic
   (review fixture) operator counts only synthetic subjects, and a real
   operator only real ones.
@@ -165,7 +168,7 @@ activities without an alert.
 
 ### Submission deadline (H19, H20)
 
-- **Decision:** submissions close at `event_config.project_submissions_close_at`,
+- **Decision:** submissions close at `editions.project_submissions_close_at`,
   which inherits `hacking_ends_at` when blank (H60). That is the instant the
   project phase policy enforces for both editing and submission.
 - Window: the hacking period, from `hacking_starts_at` until the deadline
@@ -195,7 +198,7 @@ activities without an alert.
 
 ### Accreditation desk (H22, H24, H27)
 
-- **Decision:** `event_config` has no check-in window, so the desk's window
+- **Decision:** the event settings have no check-in window, so the desk's window
   is derived. It opens the **accreditation lead** (event setting, default
   `LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES` = 60, 0–1440) before
   `event_starts_at` (else `hacking_starts_at`) and closes the **accreditation

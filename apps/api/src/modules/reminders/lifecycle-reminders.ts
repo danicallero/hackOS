@@ -39,7 +39,6 @@ async function remindUnverifiedAccounts(db: Queryable): Promise<number> {
        FROM users u
       WHERE NOT u.email_verified
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
         AND NOT u.is_test_account
         AND u.verification_reminders_sent < $1
         AND COALESCE(u.verification_reminded_at, u.created_at)
@@ -98,7 +97,6 @@ async function remindDraftApplications(db: Queryable): Promise<number> {
         AND COALESCE(r.draft_reminded_at, r.updated_at) <= now() - make_interval(days => $2)
         AND u.email_verified
         AND u.account_state = 'active'
-        AND u.anonymized_at IS NULL
         AND NOT u.is_test_account
         -- Nothing to nag about once it can no longer be submitted.
         AND ((a.open_at IS NULL OR a.open_at <= now())
