@@ -154,7 +154,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setEditingItem(items.find((item) => item.id === linked) ?? null);
     const url = new URL(window.location.href);
     url.searchParams.delete("edit");
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(null, "", url);
   }, [linked, items, canEdit]);
 
   const load = useScheduleLoader({
