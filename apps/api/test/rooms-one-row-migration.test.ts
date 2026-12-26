@@ -14,6 +14,7 @@ const files = {
   migration: join(db, "migrations", `${name}.sql`),
   check: join(db, "planned-stops", `${name}.check.sql`),
   undo: join(db, "planned-stops", `${name}.undo.sql`),
+  dropPace: join(db, "migrations", "1042_drop_queue_group_pace.sql"),
 };
 
 let client: pg.Client;
@@ -174,6 +175,27 @@ describe("migration 1038: a room in one row", () => {
     await run("migration");
     expect(await rooms()).toEqual(written);
     expect(await schema()).toEqual(migrated);
+  });
+
+  it("drops queue_group_pace() again when the release returns after going back (H38, H39)", async () => {
+    const pace = () => rows("SELECT proname FROM pg_proc WHERE proname = 'queue_group_pace'");
+    const applied = () => rows("SELECT name FROM _migrations ORDER BY name");
+    const names = [`${name}.sql`, "1042_drop_queue_group_pace.sql"];
+    const deploy = async () => {
+      await run("migration");
+      await run("dropPace");
+      await client.query("INSERT INTO _migrations (name) SELECT unnest($1::text[])", [names]);
+    };
+
+    await deploy();
+    expect(await pace()).toEqual([]);
+
+    await run("undo");
+    expect(await pace()).toEqual([{ proname: "queue_group_pace" }]);
+    expect(await applied()).toEqual([]);
+
+    await deploy();
+    expect(await pace()).toEqual([]);
   });
 
   it("says what it settles without asking", async () => {
