@@ -110,7 +110,11 @@ the statistics overview uses to report `left_waitlist` apart from `declined` (a
 place the applicant had been offered) and to keep waitlist exits out of the
 confirmation-rate `sent` count. Form deletion removes its responses, reviews,
 versions, grants and confirmation tokens transactionally; anonymous-retention
-records remain a deliberate deletion boundary. The confirmation-window expirer worker is registered in `applications/expirer.ts`;
+records remain a deliberate deletion boundary. The roles the form granted stay
+with the people who hold them, so confirmed people keep their access: take a role
+away by hand if they should lose it. `GET /api/applications/:id` returns
+`roles_kept_on_delete` (role and number of people), which the delete dialog shows
+when it is not empty. The confirmation-window expirer worker is registered in `applications/expirer.ts`;
 its transition implementation lives in `applications/expirations.ts`, not a
 request path. The public `applications/service.ts` entry point re-exports the
 split form, submission, review, decision, confirmation, response-read and
