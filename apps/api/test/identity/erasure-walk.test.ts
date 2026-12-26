@@ -159,6 +159,18 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
       userId,
     ]);
     await c.query(
+      `WITH campaign AS (
+         INSERT INTO campaigns (name, created_by) VALUES ('c', $1) RETURNING id
+       ), piece AS (
+         INSERT INTO campaign_pieces (campaign_id, name, template_id)
+         SELECT id, 'p', 'sample' FROM campaign RETURNING id
+       )
+       INSERT INTO campaign_piece_versions
+         (piece_id, number, template_id, template_version, content, created_by)
+       SELECT id, 1, 'sample', 1, '{}', $1 FROM piece`,
+      [userId],
+    );
+    await c.query(
       `INSERT INTO certificate_approvals (user_id, certified_hours, reason, approved_by)
        VALUES ($1, 12, 'seeded', $2)`,
       [userId, other],
@@ -276,6 +288,8 @@ describe("erasure walk across editions (H54)", () => {
       "application_responses",
       "activity_logs",
       "activity_rsvps",
+      "campaigns",
+      "campaign_piece_versions",
     ]) {
       expect(before, table).toContain(table);
     }
@@ -291,6 +305,13 @@ describe("erasure walk across editions (H54)", () => {
     await walk(person);
     expect((await pool.query(`SELECT 1 FROM badge_id_history`)).rowCount).toBe(0);
     expect((await pool.query(`SELECT 1 FROM github_repo_links`)).rowCount).toBe(0);
+    const { rows: campaigns } = await pool.query(
+      `SELECT event_key, created_by FROM campaigns ORDER BY event_key`,
+    );
+    expect(campaigns).toEqual([
+      { event_key: "default", created_by: null },
+      { event_key: "e1", created_by: null },
+    ]);
     const { rows: repos } = await pool.query(`SELECT github_url, created_by FROM repos`);
     expect(repos.every((r) => r.github_url === null && r.created_by === null)).toBe(true);
     const { rows: revoked } = await pool.query(

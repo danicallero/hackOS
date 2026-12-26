@@ -13,6 +13,7 @@ export const AUDIT_AREAS = [
   "presence",
   "helpdesk",
   "announcements",
+  "campaigns",
   "certificates",
   "wallet",
   "event",
@@ -309,6 +310,11 @@ export const AUDIT_EVENTS = {
   email: { area: "announcements", actions: ["test_email_sent"] },
   notification_automation_settings: { area: "announcements", actions: ["update"] },
   live_activity_settings: { area: "announcements", actions: ["update"] },
+  campaign: { area: "campaigns", actions: ["created", "updated", "archived", "restored"] },
+  campaign_piece: {
+    area: "campaigns",
+    actions: ["created", "updated", "version_saved", "archived", "restored"],
+  },
   attendance_certificate: {
     area: "certificates",
     actions: ["certificate.issue", "certificate.revoke", "certificate.supersede"],

@@ -449,6 +449,49 @@ Table badge_id_history {
   }
 }
 
+Table campaign_piece_versions {
+  content jsonb [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  number integer [not null]
+  piece_id integer [not null]
+  template_id text [not null]
+  template_version integer [not null]
+
+  indexes {
+  (piece_id, number) [unique]
+  }
+}
+
+Table campaign_pieces {
+  campaign_id integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  latest_version integer [not null, default: `1`]
+  name text [not null]
+  status text [not null, default: `'active'::text`]
+  template_id text [not null]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+  (id, template_id) [unique]
+  }
+}
+
+Table campaigns {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  created_by integer
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  name text [not null]
+  objective text
+  status text [not null, default: `'active'::text`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
 Table certificate_approvals {
   approved_at "timestamp with time zone" [not null, default: `now()`]
   approved_by integer
@@ -2111,6 +2154,14 @@ Ref: audit_log.initiated_by > users.id
 Ref: audit_log.subject_user_id > users.id
 Ref: badge_id_history.event_key > editions.event_key
 Ref: badge_id_history.user_id > users.id
+Ref: campaign_piece_versions.created_by > users.id
+Ref: campaign_piece_versions.event_key > editions.event_key
+Ref: campaign_piece_versions.piece_id > campaign_pieces.id
+Ref: campaign_piece_versions.template_id > campaign_pieces.template_id
+Ref: campaign_pieces.campaign_id > campaigns.id
+Ref: campaign_pieces.event_key > editions.event_key
+Ref: campaigns.created_by > users.id
+Ref: campaigns.event_key > editions.event_key
 Ref: certificate_approvals.approved_by > users.id
 Ref: certificate_approvals.event_key > editions.event_key
 Ref: certificate_approvals.user_id > users.id

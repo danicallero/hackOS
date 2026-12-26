@@ -103,6 +103,11 @@ internal IDs; private content is not needed to locate those relationships.
 
 Merchandising changes use the localized merchandising and instructions subjects. Item text and observations remain private in audit snapshots; the separate version history stores the full company-scoped record for H74. Challenge restores use the challenge subject and record the actor, entity and before/after content in the same transaction as the restored snapshot.
 
+Campaign changes (`campaign`, #1420) keep the status and the names of the changed
+fields. The name and objective are never stored: they can announce something that
+is not public yet. Piece changes (`campaign_piece`) keep the campaign, the status
+and the version numbers; the content stays in the version history.
+
 `source` says where it came from: `app` when the request comes from the mobile app, `web` or
 `admin` from the website, `system`, `device`, or the kind of link.
 
