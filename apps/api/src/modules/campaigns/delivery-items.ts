@@ -1,0 +1,111 @@
+import type { CampaignFormatId } from "@hackos/shared/campaign-render";
+import type {
+  CampaignDeliveryItem,
+  CampaignDeliveryProblem,
+  CampaignStatus,
+} from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { Language } from "@hackos/shared/locale";
+import type { PoolClient } from "pg";
+import type { Queryable } from "../../db/pool.js";
+import { NotFoundError } from "../../runtime/errors.js";
+import { findAssets } from "./assets.js";
+import { isStillPublic } from "./renders.js";
+
+interface OfDelivery {
+  id: number;
+  campaignId: number;
+}
+
+interface ItemRow {
+  asset_id: number;
+  piece_id: number | null;
+  piece_name: string;
+  piece_status: CampaignStatus;
+  number: number;
+  language: Language;
+  format: CampaignFormatId;
+}
+
+function sourceOf(row: ItemRow): CampaignDeliveryItem["source"] {
+  if (row.piece_id === null) return null;
+  return {
+    pieceId: row.piece_id,
+    pieceName: row.piece_name,
+    pieceStatus: row.piece_status,
+    version: row.number,
+    language: row.language,
+    format: row.format,
+  };
+}
+
+/** `source` comes only from a render that made that file from the pinned version. */
+export async function readItems(
+  db: Queryable,
+  { id, campaignId }: OfDelivery,
+): Promise<CampaignDeliveryItem[]> {
+  const { rows } = await db.query<ItemRow>(
+    `SELECT i.asset_id, p.id AS piece_id, p.name AS piece_name, p.status AS piece_status,
+            v.number, r.language, r.format
+       FROM campaign_delivery_items i
+       LEFT JOIN campaign_renders r ON r.asset_id = i.asset_id AND r.version_id = i.version_id
+       LEFT JOIN campaign_piece_versions v ON v.id = r.version_id
+       LEFT JOIN campaign_pieces p ON p.id = v.piece_id
+      WHERE i.delivery_id = $1 ORDER BY i.position`,
+    [id],
+  );
+  const assets = await findAssets(
+    db,
+    campaignId,
+    rows.map((row) => row.asset_id),
+  );
+  return rows.flatMap((row) => {
+    const asset = assets.get(row.asset_id);
+    return asset ? [{ asset, source: sourceOf(row) }] : [];
+  });
+}
+
+/** The version of a rendered file comes from its render, so nobody can pin another one. */
+export async function insertItems(
+  client: PoolClient,
+  { id, campaignId }: OfDelivery,
+  assetIds: readonly number[],
+): Promise<void> {
+  const { rowCount } = await client.query(
+    `INSERT INTO campaign_delivery_items (delivery_id, campaign_id, position, asset_id, version_id)
+     SELECT $1, a.campaign_id, chosen.position, a.id, r.version_id
+       FROM unnest($3::int[]) WITH ORDINALITY AS chosen(asset_id, position)
+       JOIN campaign_assets a ON a.id = chosen.asset_id AND a.campaign_id = $2
+       LEFT JOIN campaign_renders r ON r.asset_id = a.id`,
+    [id, campaignId, assetIds],
+  );
+  if (rowCount !== assetIds.length) {
+    throw new NotFoundError("File not found", { code: ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND });
+  }
+}
+
+async function problemsOfItem(
+  db: Queryable,
+  { asset, source }: CampaignDeliveryItem,
+): Promise<CampaignDeliveryProblem["reason"][]> {
+  if (asset.origin === "generated" && !source) return ["source_unknown"];
+  const reasons: CampaignDeliveryProblem["reason"][] = [];
+  if (asset.status === "archived") reasons.push("file_archived");
+  if (source?.pieceStatus === "archived") reasons.push("piece_archived");
+  if (!(await isStillPublic(db, asset))) reasons.push("not_public");
+  return reasons;
+}
+
+/** Everything that stops these files from going out now, in one go. */
+export async function deliveryProblems(
+  db: Queryable,
+  items: readonly CampaignDeliveryItem[],
+): Promise<CampaignDeliveryProblem[]> {
+  if (items.length === 0) return [{ assetId: null, reason: "empty" }];
+  const problems: CampaignDeliveryProblem[] = [];
+  for (const item of items) {
+    const reasons = await problemsOfItem(db, item);
+    problems.push(...reasons.map((reason) => ({ assetId: item.asset.id, reason })));
+  }
+  return problems;
+}

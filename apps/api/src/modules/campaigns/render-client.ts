@@ -1,0 +1,226 @@
+import { createHash } from "node:crypto";
+import type {
+  CampaignRenderEvent,
+  CampaignRenderJob,
+  CampaignRenderRefusal,
+} from "@hackos/shared/campaign-render";
+import { CAMPAIGN_VIDEO_MAX_MB } from "@hackos/shared/campaigns";
+import { ERROR_REASONS, type ErrorReason } from "@hackos/shared/error-reasons";
+import { z } from "zod";
+import { config } from "../../config.js";
+import { captureError } from "../../runtime/logging.js";
+
+/** The upload of the images and the checks before the first line of the answer. */
+const ACCEPT_TIMEOUT_MS = 90_000;
+/** The worker writes a line every 10 s at least. */
+const SILENCE_TIMEOUT_MS = 30_000;
+const MAX_LINE_BYTES = 1024 * 1024;
+const DEFAULT_WAIT_SECONDS = 10;
+const MAX_WAIT_SECONDS = 300;
+const UNREACHABLE_WAIT_SECONDS = 30;
+
+/**
+ * Why there is no file. `wait`: nobody tried it, so it goes back to the queue for free;
+ * `retry`: it broke, up to a few times; `give_up`: the same request would never work.
+ */
+export class RenderFailure extends Error {
+  constructor(
+    readonly next: "wait" | "retry" | "give_up",
+    /** Null while another render is in course: that is just the queue. */
+    readonly reason: ErrorReason | null,
+    message: string,
+    readonly waitSeconds = DEFAULT_WAIT_SECONDS,
+  ) {
+    super(message);
+  }
+}
+
+const unavailable = (message: string, seconds?: number) =>
+  new RenderFailure("wait", ERROR_REASONS.CAMPAIGN_RENDER_UNAVAILABLE, message, seconds);
+const broken = (message: string) =>
+  new RenderFailure("retry", ERROR_REASONS.CAMPAIGN_RENDER_FAILED, message);
+const refused = (message: string) =>
+  new RenderFailure("give_up", ERROR_REASONS.CAMPAIGN_RENDER_REFUSED, message);
+
+const madeFile = z.object({
+  template: z.object({ id: z.string(), version: z.number().int() }),
+  brand: z.string(),
+  assets: z.array(z.object({ source: z.string(), sha256: z.string() })),
+  engine: z.object({ name: z.string(), version: z.string() }),
+  durationSeconds: z.number().positive().nullable(),
+  bytes: z
+    .number()
+    .int()
+    .positive()
+    .max(CAMPAIGN_VIDEO_MAX_MB * 1024 * 1024),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type MadeFile = z.infer<typeof madeFile>;
+
+export interface RenderCall<T> {
+  signal: AbortSignal;
+  onProgress: (percent: number) => void;
+  /** Reading `bytes` to the end proves they are the whole file; otherwise it throws. */
+  receive: (made: MadeFile, bytes: AsyncIterable<Buffer>) => Promise<T>;
+}
+
+/** Nothing got to the render worker, so nothing was tried. */
+const NOT_REACHED = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function connectionFailure(error: unknown): RenderFailure {
+  const { cause } = error as { cause?: { code?: string } };
+  const message = `No answer from the render worker (${cause?.code ?? String(error)})`;
+  return NOT_REACHED.has(cause?.code ?? "")
+    ? unavailable(message, UNREACHABLE_WAIT_SECONDS)
+    : broken(message);
+}
+
+/** Asks for one render and hands its file over. Aborting `signal` stops it on the other side. */
+export async function renderRemotely<T>(
+  job: CampaignRenderJob,
+  { signal, onProgress, receive }: RenderCall<T>,
+): Promise<T> {
+  const hangUp = new AbortController();
+  try {
+    const response = await within(ACCEPT_TIMEOUT_MS, hangUp, () =>
+      fetch(new URL("/renders", config.RENDER_WORKER_URL), {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${config.RENDER_SECRET}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(job),
+        redirect: "error",
+        signal: AbortSignal.any([signal, hangUp.signal]),
+      }),
+    ).catch((error: unknown) => {
+      throw connectionFailure(error);
+    });
+    if (response.status !== 200 || !response.body) throw await refusalOf(response);
+    const answer = new Answer(response.body, hangUp);
+    const made = await answer.untilRendered(onProgress);
+    return await receive(made, answer.file(made));
+  } finally {
+    // An answer nobody reads to the end would keep the render going.
+    hangUp.abort();
+  }
+}
+
+/** `hangUp` closes the connection when `work` does not finish in time. */
+async function within<T>(
+  limitMs: number,
+  hangUp: AbortController,
+  work: () => Promise<T>,
+): Promise<T> {
+  const timer = setTimeout(() => hangUp.abort(), limitMs);
+  try {
+    return await work();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function refusalOf(response: Response): Promise<RenderFailure> {
+  const { code, message } = (await response.json().catch(() => ({}))) as Partial<
+    Pick<CampaignRenderRefusal, "code" | "message">
+  >;
+  const detail = `The render worker answered ${response.status} ${code ?? ""}: ${message ?? ""}`;
+  if (response.status === 503) {
+    const asked = Number(response.headers.get("retry-after")) || DEFAULT_WAIT_SECONDS;
+    const seconds = Math.min(Math.max(Math.ceil(asked), 1), MAX_WAIT_SECONDS);
+    return code === "busy"
+      ? new RenderFailure("wait", null, detail, seconds)
+      : unavailable(detail, seconds);
+  }
+  if (response.status === 401) {
+    // Somebody has to fix the deployment, and what is queued is not to blame.
+    captureError("worker", new Error(detail), { queue: "campaign-renders" });
+    return unavailable(detail, UNREACHABLE_WAIT_SECONDS);
+  }
+  return response.status >= 500 ? broken(detail) : refused(detail);
+}
+
+function failureOf({ code, message }: Extract<CampaignRenderEvent, { type: "failed" }>) {
+  if (code === "stopping") return unavailable(message);
+  if (code === "timeout") {
+    return new RenderFailure("give_up", ERROR_REASONS.CAMPAIGN_RENDER_TIMEOUT, message);
+  }
+  return broken(message);
+}
+
+/** JSON lines and then the file, as docs/campaign-render.md § Protocol describes. */
+class Answer {
+  private rest: Buffer = Buffer.alloc(0);
+  private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+
+  constructor(
+    body: ReadableStream<Uint8Array>,
+    private readonly hangUp: AbortController,
+  ) {
+    this.reader = body.getReader();
+  }
+
+  async untilRendered(onProgress: (percent: number) => void): Promise<MadeFile> {
+    for (;;) {
+      const event = parseEvent(await this.line());
+      if (event.type === "failed") throw failureOf(event);
+      if (event.type === "rendered") {
+        const made = madeFile.safeParse(event.result);
+        if (!made.success) throw broken("The render worker described its file in another way");
+        return made.data;
+      }
+      onProgress(Math.min(Math.max(Math.round(event.percent), 0), 100));
+    }
+  }
+
+  async *file({ bytes, sha256 }: MadeFile): AsyncGenerator<Buffer> {
+    const hash = createHash("sha256");
+    let missing = bytes;
+    while (missing > 0) {
+      const chunk = this.rest.length > 0 ? this.rest : await this.read();
+      this.rest = Buffer.alloc(0);
+      missing -= chunk.length;
+      hash.update(chunk);
+      yield chunk;
+    }
+    if (hash.digest("hex") !== sha256) throw broken("The file is not the one announced");
+  }
+
+  private async line(): Promise<string> {
+    let end = this.rest.indexOf("\n");
+    while (end === -1) {
+      if (this.rest.length > MAX_LINE_BYTES) throw broken("The answer has a line without end");
+      this.rest = Buffer.concat([this.rest, await this.read()]);
+      end = this.rest.indexOf("\n");
+    }
+    const line = this.rest.subarray(0, end).toString();
+    this.rest = this.rest.subarray(end + 1);
+    return line;
+  }
+
+  /** The clock only runs while waiting for the render worker, not while the file is stored. */
+  private async read(): Promise<Buffer> {
+    const { value, done } = await within(SILENCE_TIMEOUT_MS, this.hangUp, () =>
+      this.reader.read(),
+    ).catch(() => {
+      throw broken("The connection with the render worker was cut");
+    });
+    if (done) throw broken("The answer ended before the file");
+    return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  }
+}
+
+function parseEvent(line: string): CampaignRenderEvent {
+  try {
+    return JSON.parse(line) as CampaignRenderEvent;
+  } catch {
+    throw broken("The render worker answered something that is not its protocol");
+  }
+}

@@ -51,6 +51,7 @@ unauthenticated calls 401, and missing capability/relationship access 403
 | `queue` | Queue operate/admin or global judge panel; server selects real/fixture topic. |
 | `logistics` | Accreditation/presence/activity scan, logistics stats or schedule manage; real/fixture topic. |
 | `exports` | `exports:run`. |
+| `campaigns` | `campaigns:read`. State and progress of renders, never the text of a piece (#1420). |
 | `domain:applications`, `domain:projects`, `domain:identity`, `domain:sponsors` | Existing authenticated domain refresh access. |
 | `domain:audit`, `domain:tv` | Audit read / TV control respectively. |
 | `domain:directory` | Event access: every attendee refreshes their own profile preview and the cards in their diary (#934, #935). |

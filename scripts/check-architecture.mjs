@@ -41,6 +41,7 @@ const SCOPES = {
       ),
       journeys: modules(
         "account",
+        "campaigns",
         "certificates",
         "diary",
         "exports",
