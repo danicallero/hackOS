@@ -34,7 +34,11 @@ export function planAnswer(
   if (view.queues.every((queue) => queue.teams === 0))
     return { tone: "neutral", text: t("judgingPlanNobody") };
   const needed =
-    plan.roomsNeeded === null ? "" : ` ${t("judgingPlanNeeds", { count: plan.roomsNeeded })}`;
+    plan.roomsNeeded === null
+      ? ""
+      : plan.roomsNeeded <= plan.rooms
+        ? ` ${t("judgingPlanShareBetter")}`
+        : ` ${t("judgingPlanNeeds", { count: plan.roomsNeeded })}`;
   const withoutRoom = view.queues.filter(
     (queue) => queue.teams > 0 && plan.queues.get(queue.id)?.finishesIn === null,
   );
@@ -61,6 +65,7 @@ export function planAnswer(
         t("judgingPlanLate", { ...end, gap }) +
         (plan.roomsNeeded === null ? ` ${t("judgingPlanNeverFits")}` : needed),
     };
+  if (spare === 0) return { tone: "warning", text: t("judgingPlanJust", end) + needed };
   if (spare < view.marginMinutes)
     return { tone: "warning", text: t("judgingPlanTight", { ...end, gap }) + needed };
   return { tone: "success", text: t("judgingPlanFits", { ...end, gap }) };

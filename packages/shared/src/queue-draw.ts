@@ -1,5 +1,5 @@
-import type { JudgingWish } from "./judging-wish.js";
-import { queueMinutes } from "./queue-estimate.js";
+import type { JudgingWish } from "@hackos/shared/judging-wish";
+import { queueMinutes } from "@hackos/shared/queue-estimate";
 
 /**
  * H29, H30: the draw that gives every waiting team its place, in all the queues at once. Pure: the

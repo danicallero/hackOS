@@ -2,8 +2,7 @@
 
 import { useId } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
-import { PageSection } from "@/components/common/page-section";
+import { Disclosure } from "@/components/common/disclosure-button";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -64,66 +63,43 @@ function ShareSelect({
   );
 }
 
-interface Row {
-  id: string;
-  name: string;
-  rooms: number;
+/** The result in words: the usual end, the worst one, and whether other rooms would help. */
+function Result({
+  plan,
+  suggested,
+  suggestedRooms,
+  time,
+}: {
   plan: SimulatedPlan;
-}
-
-function Results({ rows, time }: { rows: Row[]; time: (minutes: number) => string }) {
+  suggested: SimulatedPlan | undefined;
+  suggestedRooms: number;
+  time: (minutes: number) => string;
+}) {
   const { t, language } = useLocale();
-  const columns: Column<Row>[] = [
-    {
-      id: "plan",
-      header: t("judgingPlanPlan"),
-      className: "type-row-title",
-      cell: (row) => row.name,
-    },
-    {
-      id: "rooms",
-      header: t("judgingPlanRoomsLabel"),
-      width: "w-20",
-      align: "right",
-      cell: (row) => row.rooms,
-    },
-    {
-      id: "average",
-      header: t("judgingPlanAverageEnd"),
-      width: "w-32",
-      align: "right",
-      cell: (row) => time(row.plan.summary.averageFinish),
-    },
-    {
-      id: "worst",
-      header: t("judgingPlanWorstEnd"),
-      width: "w-32",
-      align: "right",
-      cell: (row) => time(row.plan.summary.worstFinish),
-    },
-    {
-      id: "waits",
-      header: t("judgingPlanLongWaits"),
-      width: "w-40",
-      align: "right",
-      cell: (row) => shortNumber(row.plan.summary.longWaitTeams, language),
-    },
-  ];
+  const ends = ({ summary }: SimulatedPlan) => ({
+    average: time(summary.averageFinish),
+    worst: time(summary.worstFinish),
+  });
+  const waits = plan.summary.longWaitTeams;
   return (
-    <DataTable
-      label={t("judgingPlanSimulation")}
-      columns={columns}
-      data={rows}
-      getRowId={(row) => row.id}
-      empty={{ title: t("judgingPlanSimulation"), art: "list" }}
-    />
+    <div data-plan-simulated="" className="max-w-prose space-y-1 text-sm">
+      <p className="font-medium">{t("judgingPlanSimulated", ends(plan))}</p>
+      {waits > 0 && (
+        <p>{t("judgingPlanLongWaitsCount", { count: shortNumber(waits, language) })}</p>
+      )}
+      {suggested && (
+        <p>{t("judgingPlanSimulatedSuggested", { ...ends(suggested), count: suggestedRooms })}</p>
+      )}
+      <p className="text-muted-foreground">{t("judgingPlanSimulatedBars")}</p>
+    </div>
   );
 }
 
 export function PlanSimulation({
   days,
+  plans,
   outdated,
-  rows,
+  suggestedRooms,
   luck,
   disabled,
   time,
@@ -131,9 +107,11 @@ export function PlanSimulation({
   onRun,
 }: {
   days: ReturnType<typeof useSimulatedDays>;
+  /** Of the plan on screen, and with the suggested rooms when they differ. */
+  plans: SimulatedPlan[] | null;
   /** The plan has changed since. */
   outdated: boolean;
-  rows: Row[];
+  suggestedRooms: number;
   luck: Luck;
   disabled: boolean;
   time: (minutes: number) => string;
@@ -143,12 +121,10 @@ export function PlanSimulation({
   const { t } = useLocale();
   const { state, cancel } = days;
   const running = state.status === "running";
+  const [plan, suggested] = plans ?? [];
   return (
-    <PageSection title={t("judgingPlanSimulation")}>
-      <div className="space-y-(--space-within-section) pt-2">
-        <p className="max-w-prose text-sm text-muted-foreground">
-          {t("judgingPlanSimulationHelp")}
-        </p>
+    <Disclosure label={t("judgingPlanSimulation")}>
+      <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch">
           <ShareSelect
             label={t("judgingPlanLateTeams")}
@@ -185,9 +161,11 @@ export function PlanSimulation({
         )}
         <div aria-live="polite">
           {outdated && <p className="type-meta">{t("judgingPlanSimulationOutdated")}</p>}
+          {plan && (
+            <Result plan={plan} suggested={suggested} suggestedRooms={suggestedRooms} time={time} />
+          )}
         </div>
-        {rows.length > 0 && <Results rows={rows} time={time} />}
       </div>
-    </PageSection>
+    </Disclosure>
   );
 }

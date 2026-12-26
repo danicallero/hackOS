@@ -5,6 +5,7 @@ import {
   type PlanQueue,
   scaledTeams,
   turnsOfRooms,
+  turnWaits,
 } from "./judging-plan";
 
 const queue = (teams: number, rooms: number, own: Partial<PlanQueue> = {}): PlanQueue => ({
@@ -63,6 +64,24 @@ describe("judgingPlan (H29, H39)", () => {
       { freeIn: 0, doneIn: 12, teams: 2 },
     ]);
     expect(judgingPlan([{ ...under, teams: 0 }], 60).finishesIn).toBe(4);
+  });
+});
+
+describe("turnWaits (H39)", () => {
+  it("counts each team's wait from the start, and a second room halves it", () => {
+    const one = queue(4, 1);
+    const [cycle] = turnsOfRooms(queue(1, 1)).map((room) => room.doneIn);
+    if (cycle === undefined) throw new Error("no room");
+    expect(turnWaits(one)).toEqual({ average: 1.5 * cycle, longest: 3 * cycle });
+    expect(turnWaits({ ...one, rooms: [...one.rooms, ...one.rooms] })).toEqual({
+      average: 0.5 * cycle,
+      longest: cycle,
+    });
+  });
+
+  it("has no wait without a room or without teams", () => {
+    expect(turnWaits(queue(4, 0))).toBeNull();
+    expect(turnWaits(queue(0, 2))).toBeNull();
   });
 });
 

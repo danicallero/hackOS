@@ -97,13 +97,13 @@ export function PlanTechnical({
       className: "type-row-title",
       cell: (queue) => queue.name,
     },
-    figure("pace", t("judgingPlanPace"), "w-36", (queue) =>
+    figure("pace", t("judgingPlanPace"), "w-40", (queue) =>
       number(60 / (queue.presentationMinutes + queue.preparationMinutes)),
     ),
     ...(minutes === null
       ? []
       : [
-          figure("each", t("judgingPlanEachRoom"), "w-36", (queue) =>
+          figure("each", t("judgingPlanEachRoom"), "w-40", (queue) =>
             String(teamsPerRoom(queue, minutes)),
           ),
           figure("needed", t("judgingPlanNeededLabel"), "w-36", (queue) =>
@@ -111,7 +111,7 @@ export function PlanTechnical({
           ),
         ]),
     figure("idle", t("judgingPlanIdle"), "w-36", (queue) => inMinutes(daysOf(queue)?.idleMinutes)),
-    figure("door", t("judgingPlanDoorWait"), "w-36", (queue) =>
+    figure("door", t("judgingPlanDoorWait"), "w-44", (queue) =>
       inMinutes(daysOf(queue)?.doorMinutes),
     ),
     figure("worst", t("judgingPlanWorstEnd"), "w-32", (queue) => {

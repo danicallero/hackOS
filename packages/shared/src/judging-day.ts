@@ -1,5 +1,5 @@
-import type { PlanQueue } from "./judging-plan.js";
-import type { JudgingWish } from "./judging-wish.js";
+import type { PlanQueue } from "@hackos/shared/judging-plan";
+import type { JudgingWish } from "@hackos/shared/judging-wish";
 import {
   type DrawInput,
   drawSteps,
@@ -7,7 +7,7 @@ import {
   type Random,
   randomFrom,
   withHours,
-} from "./queue-draw.js";
+} from "@hackos/shared/queue-draw";
 
 /**
  * H29, H30: plays the judging minute by minute, with teams that arrive late or never and talks that

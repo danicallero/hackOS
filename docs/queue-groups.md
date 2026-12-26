@@ -303,6 +303,20 @@ draw with a plain shuffle and with the order used before it, and checks that the
 chances are even. It includes events where everybody presents to one mandatory challenge
 and few teams to the others. Run it when you change a weight.
 
+### The plan
+
+The **Plan** tab (`apps/web/src/app/(app)/queue/plan`) works in the browser from
+`GET /api/queue/planner` (`queue/planner.ts`), with no second formula: ends, waits and
+rooms come from `packages/shared/src/judging-plan.ts`, which uses the estimate of the
+judging desk. The invented days (`judging-day.ts`) run the real draw in a web worker, so
+they never load the API.
+
+`POST /api/queue/planner/apply` (`queue/planner-apply.ts`) writes a plan in one
+transaction, through the same functions as the single changes: rooms and their company,
+places at the door, times and new rooms. Each change says what the organiser saw. If the
+event has another value it answers 409 `judging_plan_changed`, or
+`judging_plan_room_busy` when a room has a team, and writes nothing.
+
 ### Rest between rooms
 
 After a presentation is completed, its team rests before any room calls it
@@ -478,7 +492,7 @@ rooms working one shared queue are a single card.
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
 top-level areas) and §5 (sub-views are `UnderlineNav` views, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-During the event workspace) carries a two-view `UnderlineNav` — two projections of one
+During the event workspace) carries these `UnderlineNav` views, projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,
@@ -492,6 +506,8 @@ thing:
   counts each team of the queue once, at its furthest status. Withdrawn and
   disqualified teams stay in the total, a no-show is waiting again, and teams
   taken out by clearing the queue are not counted.
+- **Plan** — `queue:admin` only: rooms, teams and times to try before
+  [applying them](#the-plan).
 
 The page keeps one `PageHeader` and one primary action ("Generate queues")
 across both tabs (§4).

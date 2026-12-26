@@ -15,9 +15,15 @@ export function PlanNumber({
   step = 1,
   disabled,
   className,
+  name,
+  bare = false,
   onChange,
 }: {
   label: string;
+  /** Under a column that names it, so from tablets up the label is only heard. */
+  bare?: boolean;
+  /** When several fields share the label, what each one is called. */
+  name?: string;
   hint?: string;
   value: number;
   min?: number;
@@ -42,12 +48,16 @@ export function PlanNumber({
   };
   return (
     <div className={className}>
-      <div className="space-y-2">
-        <Label htmlFor={id}>{label}</Label>
+      <div className={bare ? "space-y-2 md:space-y-0" : "space-y-2"}>
+        <Label htmlFor={id} className={bare ? "md:sr-only" : undefined}>
+          {label}
+        </Label>
         <Input
           id={id}
           inputMode={step < 1 ? "decimal" : "numeric"}
           autoComplete="off"
+          aria-label={name}
+          className={bare ? "tabular-nums md:text-right" : undefined}
           value={text}
           disabled={disabled}
           aria-invalid={read(text) === null || undefined}

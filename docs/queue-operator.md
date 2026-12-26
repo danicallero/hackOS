@@ -146,6 +146,32 @@ first call. Teams added later go to the end. The rules are in
 choice back until there are more projects, because the hours come from how many there
 are. Empty, teams can choose from the creation of the project.
 
+## The plan
+
+Queue administrators have a **Plan** tab to try out rooms and teams before the
+judging, or during it with what is left (H29, H39). It starts from the event: every
+queue with its teams, its rooms, the average wait and when it ends. One sentence on
+top says when the judging ends and whether it fits.
+
+| To | Do |
+|---|---|
+| Try another number of projects | Type it in **Projects**. Every queue grows or shrinks with the event's own share; the teams of one queue can also be typed in its row |
+| Add or take a room | **−** and **+** in the row. Free rooms of the event go first, then trial ones |
+| See what one room changes | **Compare**: the same queue with fewer and more rooms, with its wait and its end. Pressing one chooses it |
+| Move a room by name, or change times and places at the door | The panel of the queue, which **Compare** or its name opens |
+| Give each queue the rooms it needs | **Use the rooms it takes**, under the sentence, when some queue lacks a room |
+| Try a queue that does not exist yet | **Add a trial queue** |
+| Start from an earlier edition, or change the start and the margin | **More options** |
+| See what happens when teams are late or missing | **What if teams are late?** plays 12 invented days in the browser and shows the usual end and the worst one |
+
+Nothing changes in the event until **Apply to the event**. It lists every change before
+and after, and saves all of them or none. If somebody changed the same thing in the
+meantime, it shows both and asks which one stays. Trial queues are never created; trial
+rooms only when ticked. A room with a team inside or at its door cannot move. The number
+of teams, the hours and the margin stay in the plan.
+
+The plan is kept in the browser of whoever makes it, for each edition.
+
 ## Rest between rooms
 
 A team that has just presented is not called to another room until its rest ends

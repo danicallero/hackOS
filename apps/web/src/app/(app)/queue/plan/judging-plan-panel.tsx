@@ -6,12 +6,13 @@ import type { JudgingPlannerData, PastEditionShape } from "@hackos/shared/judgin
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { PageSection } from "@/components/common/page-section";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -24,8 +25,9 @@ import { useLocale } from "@/lib/i18n";
 import { applyJudgingPlan, getJudgingPlanner, getPastJudging } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { PlanDetail, type PlanEditing, QueueDetail, RoomDetail } from "./plan-detail";
+import { type PlanEditing, QueueDetail } from "./plan-detail";
 import { PlanFields } from "./plan-fields";
+import { PlanList } from "./plan-list";
 import {
   addTrialQueue,
   addTrialRoom,
@@ -33,23 +35,26 @@ import {
   dayInput,
   EMPTY_PLAN,
   editQueue,
+  eventChanges,
   hasPlan,
+  leaveRoom,
   moveRoom,
+  newRoomName,
   type PlanDraft,
   type PlanView,
   planFromPast,
   planView,
   removeTrial,
   rename,
+  setRoomCount,
   suggestRooms,
   withoutApplied,
 } from "./plan-model";
-import { PlanQueues } from "./plan-queues";
 import { PlanReview } from "./plan-review";
 import { type Luck, PlanSimulation } from "./plan-simulation";
 import { PlanTechnical } from "./plan-technical";
 import { planAnswer, usePlanTime } from "./plan-text";
-import { type PlanSelection, PlanTimeline } from "./plan-timeline";
+import { TrialMark } from "./trial-mark";
 import { useSimulatedDays } from "./use-simulated-days";
 
 /** H29, H39, H46: rooms, queues and end time of the judging, tried out before touching the event. */
@@ -145,7 +150,7 @@ function Workspace({
   // A plan stored by an earlier version may lack the newer fields.
   const draft = useMemo(() => ({ ...EMPTY_PLAN, ...stored }), [stored]);
   const past = usePastJudging(draft.source);
-  const [selection, setSelection] = useState<PlanSelection | null>(null);
+  const [selection, setSelection] = useState<number | null>(null);
   const detail = useOverlayPresence(selection);
   const [reviewing, setReviewing] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -164,7 +169,18 @@ function Workspace({
     const own = suggestRooms(draft, data, view, roomName);
     return { draft: own, view: viewOf(own) };
   }, [draft, data, view, roomName, viewOf]);
+  const typed = useMemo(
+    () =>
+      new Set(data.queues.flatMap(({ id }) => (draft.queues[id]?.teams === undefined ? [] : id))),
+    [data, draft],
+  );
   const time = usePlanTime(view.origin);
+  // Offered only to a plan that lacks rooms: one with rooms to spare is a choice.
+  const missingRooms = [...view.plan.queues].some(
+    ([id, own]) =>
+      own.roomsNeeded !== null &&
+      own.roomsNeeded > (view.queues.find((queue) => queue.id === id)?.rooms.length ?? 0),
+  );
   const same = roomsKey(view) === roomsKey(suggested.view);
   const change = (next: (current: PlanDraft) => PlanDraft) =>
     setDraft((current) => next({ ...EMPTY_PLAN, ...current }));
@@ -187,8 +203,8 @@ function Workspace({
   ]);
   const done = days.state.status === "done" ? days.state : null;
   const current = done?.key === key ? done.plans : null;
-  const spread = current?.[0]
-    ? new Map(current[0].summary.queues.map((queue) => [queue.id, queue]))
+  const worst = current?.[0]
+    ? new Map(current[0].summary.queues.map((queue) => [queue.id, queue.worstFinish]))
     : null;
 
   const editing: PlanEditing = {
@@ -198,11 +214,11 @@ function Workspace({
       change((own) => removeTrial(own, id));
     },
     editQueue: (id, field, value) => change((own) => editQueue(own, data, id, field, value)),
+    setRooms: (queue, count) => setDraft(setRoomCount(draft, data, view, queue, count, roomName)),
     moveRoom: (id, queueId) => change((own) => moveRoom(own, data, id, queueId)),
-    addRoom: (queueId) =>
-      change((own) =>
-        addTrialRoom(own, roomName(data.rooms.length + own.trialRooms.length + 1), queueId),
-      ),
+    leaveRoom: (id) => change((own) => leaveRoom(own, data, id)),
+    addTrialRoom: (queueId) =>
+      change((own) => addTrialRoom(own, newRoomName(own, data, roomName), queueId)),
   };
   const addQueue = () => {
     const next = addTrialQueue(draft, {
@@ -212,7 +228,7 @@ function Workspace({
     });
     setDraft(next);
     const id = next.trialQueues.at(-1)?.id;
-    if (id !== undefined) setSelection({ kind: "queue", id });
+    if (id !== undefined) setSelection(id);
   };
 
   async function chooseSource(eventKey: string | null) {
@@ -251,16 +267,20 @@ function Workspace({
     }
   }
 
-  const chosen = detail.value;
-  const allRooms = [...view.queues.flatMap((queue) => queue.rooms), ...view.spareRooms];
-  const queue = chosen?.kind === "queue" ? view.queues.find((own) => own.id === chosen.id) : null;
-  const room = chosen?.kind === "room" ? allRooms.find((own) => own.id === chosen.id) : null;
+  const queue = view.queues.find((own) => own.id === detail.value);
   const { teamsAtDoors } = view.plan;
-  const nothingYet = view.queues.length === 0;
+  const canApply = draft.trialRooms.length > 0 || eventChanges(data, draft).length > 0;
+  const addQueueButton = (
+    <Button variant={view.queues.length === 0 ? "default" : "outline"} onClick={addQueue}>
+      <PlusIcon aria-hidden="true" />
+      {t("judgingPlanAddQueue")}
+    </Button>
+  );
 
   return (
     <>
       {actionHost &&
+        canApply &&
         createPortal(
           <Button
             onClick={() => {
@@ -272,6 +292,28 @@ function Workspace({
           </Button>,
           actionHost,
         )}
+      {view.queues.length > 0 && (
+        <div className="space-y-1">
+          <PlanAnswer view={view} />
+          {teamsAtDoors > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {data.peoplePerTeam === null
+                ? t("judgingPlanAtDoors", { count: teamsAtDoors })
+                : t("judgingPlanPeopleAtDoors", {
+                    count: teamsAtDoors,
+                    people: Math.round(teamsAtDoors * data.peoplePerTeam),
+                  })}
+            </p>
+          )}
+          {missingRooms && (
+            <div className="pt-2">
+              <Button variant="outline" onClick={() => setDraft(suggested.draft)}>
+                {t("judgingPlanSuggest", { count: suggested.view.plan.rooms })}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       <PlanFields
         data={data}
         draft={draft}
@@ -280,53 +322,35 @@ function Workspace({
         onDraft={(fields) => change((own) => ({ ...own, ...fields }))}
         onSource={(eventKey) => void chooseSource(eventKey)}
       />
-      {nothingYet ? (
+      {view.queues.length === 0 ? (
         <EmptyState
           art="list"
           title={t("judgingPlanEmpty")}
           description={t("judgingPlanEmptyHelp")}
-          action={
-            <Button onClick={addQueue}>
-              <PlusIcon aria-hidden="true" />
-              {t("judgingPlanAddQueue")}
-            </Button>
-          }
+          action={addQueueButton}
         />
       ) : (
         <>
-          <div className="space-y-1">
-            <PlanAnswer view={view} />
-            {teamsAtDoors > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {data.peoplePerTeam === null
-                  ? t("judgingPlanAtDoors", { count: teamsAtDoors })
-                  : t("judgingPlanPeopleAtDoors", {
-                      count: teamsAtDoors,
-                      people: Math.round(teamsAtDoors * data.peoplePerTeam),
-                    })}
+          <div className="space-y-4">
+            <PlanList
+              view={view}
+              worst={worst}
+              typed={typed}
+              teamsFixed={data.started}
+              time={time}
+              onOpen={setSelection}
+              onTeams={(id, teams) => editing.editQueue(id, "teams", teams)}
+              onRooms={editing.setRooms}
+            />
+            {view.spareRooms.length > 0 && (
+              <p className="type-meta">
+                {t("judgingPlanSpareRooms", {
+                  rooms: view.spareRooms.map((room) => room.name).join(", "),
+                })}
               </p>
             )}
-          </div>
-          <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={same} onClick={() => setDraft(suggested.draft)}>
-                {t("judgingPlanSuggest")}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  change((own) =>
-                    addTrialRoom(
-                      own,
-                      roomName(data.rooms.length + own.trialRooms.length + 1),
-                      null,
-                    ),
-                  )
-                }
-              >
-                <PlusIcon aria-hidden="true" />
-                {t("judgingPlanAddRoom")}
-              </Button>
+              {addQueueButton}
               {hasPlan(draft) && (
                 <Button variant="ghost" onClick={() => setResetting(true)}>
                   <ArrowCounterClockwiseIcon aria-hidden="true" />
@@ -334,70 +358,51 @@ function Workspace({
                 </Button>
               )}
             </div>
-            <PlanTimeline
+          </div>
+          <div className="space-y-2">
+            <PlanSimulation
+              days={days}
+              plans={current}
+              outdated={done !== null && current === null}
+              suggestedRooms={suggested.view.plan.rooms}
+              luck={luck}
+              disabled={view.plan.finishesIn === null || view.plan.finishesIn === 0}
+              time={time}
+              onLuck={setLuck}
+              onRun={() => days.run(key, inputs)}
+            />
+            <PlanTechnical
               view={view}
-              spread={spread}
-              selection={selection}
-              onSelect={setSelection}
-              onMove={editing.moveRoom}
+              simulated={current?.[0] ?? null}
+              handoffMinutes={data.handoffMinutes}
+              seed={draft.seed}
+              time={time}
+              onSeed={(seed) => change((own) => ({ ...own, seed }))}
             />
           </div>
-          <PageSection title={t("judgingPlanQueues")}>
-            <PlanQueues
-              view={view}
-              time={time}
-              onOpen={(id) => setSelection({ kind: "queue", id })}
-              onAdd={addQueue}
-              onRemove={editing.remove}
-            />
-          </PageSection>
-          <PlanSimulation
-            days={days}
-            outdated={done !== null && current === null}
-            luck={luck}
-            disabled={view.plan.finishesIn === null || view.plan.finishesIn === 0}
-            time={time}
-            onLuck={setLuck}
-            onRun={() => days.run(key, inputs)}
-            rows={(current ?? []).map((plan, index) => ({
-              id: index === 0 ? "plan" : "suggested",
-              name: t(index === 0 ? "judgingPlanThisPlan" : "judgingPlanSuggested"),
-              rooms: index === 0 ? view.plan.rooms : suggested.view.plan.rooms,
-              plan,
-            }))}
-          />
-          <PlanTechnical
-            view={view}
-            simulated={current?.[0] ?? null}
-            handoffMinutes={data.handoffMinutes}
-            seed={draft.seed}
-            time={time}
-            onSeed={(seed) => change((own) => ({ ...own, seed }))}
-          />
         </>
       )}
 
-      {(queue || room) && (
-        <PlanDetail
+      {queue && (
+        <SidePanelEditor
           key={detail.key}
           open={detail.open}
-          title={(queue ?? room)?.name ?? ""}
-          kind={queue ? "queue" : "room"}
-          trial={Boolean((queue ?? room)?.trial)}
-          onClose={() => setSelection(null)}
+          onOpenChange={(open) => {
+            if (!open) setSelection(null);
+          }}
+          title={queue.name}
+          icon={StackIcon}
+          state={queue.trial ? <TrialMark /> : undefined}
+          cancel={false}
         >
-          {queue && (
-            <QueueDetail
-              queue={queue}
-              planned={view.plan.queues.get(queue.id)}
-              rooms={allRooms.filter((own) => own.queueId !== queue.id && !own.busy)}
-              teamsFixed={data.started && !queue.trial}
-              time={time}
-              editing={editing}
-            />
-          )}
-          {room && <RoomDetail room={room} queues={view.queues} editing={editing} />}
-        </PlanDetail>
+          <QueueDetail
+            queue={queue}
+            view={view}
+            teamsFixed={data.started && !queue.trial}
+            time={time}
+            editing={editing}
+          />
+        </SidePanelEditor>
       )}
       <PlanReview
         key={reviewing ? "open" : "closed"}

@@ -20,9 +20,11 @@ import {
   planView,
   removeTrial,
   rename,
+  setRoomCount,
   settleConflicts,
   suggestRooms,
   withoutApplied,
+  withRoomCount,
 } from "./plan-model";
 
 const upTo = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
@@ -260,5 +262,46 @@ describe("applying (H29)", () => {
       doorPlaces: [{ queueId: 2, from: 4, to: 1 }],
     });
     expect(eventChanges(later, settleConflicts(draft, later, "event"))).toHaveLength(1);
+  });
+});
+
+describe("setRoomCount (H39)", () => {
+  const count = (draft: PlanDraft, data: JudgingPlannerData, queueId: number, rooms: number) => {
+    const now = planView(data, null, draft, (own) => own.name);
+    const own = now.queues.find((item) => item.id === queueId);
+    if (!own) throw new Error("no queue");
+    return setRoomCount(draft, data, now, own, rooms, (number) => `Room ${number}`);
+  };
+  const roomsOf = (draft: PlanDraft, data: JudgingPlannerData, queueId: number) =>
+    planView(data, null, draft, (own) => own.name)
+      .queues.find((item) => item.id === queueId)
+      ?.rooms.map((own) => own.name);
+
+  it("adds the free rooms of the event first, then trial ones with a name nobody has", () => {
+    const data = event({ rooms: [room(11, 1), room(12, 2), room(13, null), room(4, null)] });
+    const more = count(EMPTY_PLAN, data, 1, 4);
+    expect(roomsOf(more, data, 1)).toEqual(["Room 11", "Room 13", "Room 4", "Room 5"]);
+    expect(more.trialRooms).toHaveLength(1);
+  });
+
+  it("takes trial rooms away first, and gives a queue back the room it had", () => {
+    const data = event();
+    const more = count(EMPTY_PLAN, data, 1, 3);
+    const back = count(more, data, 1, 2);
+    expect(roomsOf(back, data, 1)).toEqual(["Room 11", "Room 13"]);
+    expect(back.trialRooms).toEqual([]);
+    const swapped = count(count(EMPTY_PLAN, data, 2, 0), data, 2, 1);
+    expect(roomsOf(swapped, data, 2)).toEqual(["Room 12"]);
+    expect(eventChanges(data, swapped)).toEqual([]);
+  });
+
+  it("never takes a room that has a team", () => {
+    const busy = { busy: true, inside: { teamId: 1, minutesLeft: 3 } };
+    const data = event({ rooms: [room(11, 1, busy), room(12, 1)] });
+    expect(roomsOf(count(EMPTY_PLAN, data, 1, 0), data, 1)).toEqual(["Room 11"]);
+    const own = planView(data, null, EMPTY_PLAN, (item) => item.name).queues[0];
+    if (!own) throw new Error("no queue");
+    expect(withRoomCount(own, 1).rooms).toMatchObject([{ busyFor: 3 }]);
+    expect(withRoomCount(own, 3).rooms).toHaveLength(3);
   });
 });

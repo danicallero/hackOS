@@ -89,7 +89,7 @@ export function PlanReview({
       (room) => room.id === id,
     )?.name ?? "";
   const queueName = (id: number | null) =>
-    data.queues.find((queue) => queue.id === id)?.name ?? t("judgingPlanSpareRooms");
+    data.queues.find((queue) => queue.id === id)?.name ?? t("judgingPlanNoQueue");
   const describe = (change: PlanChange) =>
     change.kind === "room"
       ? {
@@ -144,7 +144,7 @@ export function PlanReview({
       }
     >
       <div className="space-y-(--space-within-section)">
-        {error && <ContextualError message={error} />}
+        {error && conflicts.length === 0 && <ContextualError message={error} />}
         {conflicts.length > 0 && (
           <div className="space-y-2">
             <Alert variant="warning" title={t("judgingPlanConflicts")}>
@@ -190,7 +190,9 @@ export function PlanReview({
                     }}
                   />
                   <Label htmlFor={`${field}-${room.id}`} className="font-normal">
-                    {t("judgingPlanCreateRoom", { room: room.name, queue: queueName(queueId) })}
+                    {queueId === null
+                      ? t("judgingPlanCreateSpareRoom", { room: room.name })
+                      : t("judgingPlanCreateRoom", { room: room.name, queue: queueName(queueId) })}
                   </Label>
                 </div>
               );

@@ -334,6 +334,18 @@ export function addTrialRoom(draft: PlanDraft, name: string, queueId: number | n
   };
 }
 
+/** The first "Room 9" that no room is called yet. */
+export function newRoomName(
+  draft: PlanDraft,
+  data: JudgingPlannerData,
+  roomName: (number: number) => string,
+): string {
+  const taken = new Set([...data.rooms, ...draft.trialRooms].map((room) => room.name));
+  let number = data.rooms.length + 1;
+  while (taken.has(roomName(number))) number += 1;
+  return roomName(number);
+}
+
 export function rename(draft: PlanDraft, id: number, name: string): PlanDraft {
   const renamed = <T extends { id: number }>(items: T[]) =>
     items.map((item) => (item.id === id ? { ...item, name } : item));
@@ -373,6 +385,60 @@ export function moveRoom(
   return { ...draft, rooms: { ...draft.rooms, [id]: { from: room.queueId, to: queueId } } };
 }
 
+/** A trial room disappears; a real one is left without a queue. */
+export const leaveRoom = (draft: PlanDraft, data: JudgingPlannerData, id: number) =>
+  id < 0 ? removeTrial(draft, id) : moveRoom(draft, data, id, null);
+
+/** Rooms with a team stay in their queue. */
+export const fewestPossible = (queue: PlanQueueView) =>
+  servingRooms(queue).filter((room) => room.busy).length;
+
+/**
+ * Gives a queue `count` rooms. To add, first the ones it had, then real ones nobody uses, then trial
+ * ones; to take away, trial ones first.
+ */
+export function setRoomCount(
+  draft: PlanDraft,
+  data: JudgingPlannerData,
+  view: PlanView,
+  queue: PlanQueueView,
+  count: number,
+  roomName: (number: number) => string,
+): PlanDraft {
+  const rooms = servingRooms(queue);
+  const leaving = rooms
+    .filter((room) => !room.busy)
+    .reverse()
+    .sort((a, b) => Number(b.trial) - Number(a.trial))
+    .slice(0, Math.max(0, rooms.length - count));
+  const spare = view.spareRooms
+    .filter((room) => !room.busy && !room.stopped)
+    .sort(
+      (a, b) =>
+        Number(b.movedFrom === queue.id) - Number(a.movedFrom === queue.id) ||
+        Number(a.trial) - Number(b.trial),
+    );
+  let next = leaving.reduce((plan, room) => leaveRoom(plan, data, room.id), draft);
+  for (let have = rooms.length; have < count; have += 1) {
+    const room = spare.shift();
+    next = room
+      ? moveRoom(next, data, room.id, queue.id)
+      : addTrialRoom(next, newRoomName(next, data, roomName), queue.id);
+  }
+  return next;
+}
+
+/** What the queue would be like with `count` rooms, to compare before choosing. */
+export function withRoomCount(queue: PlanQueueView, count: number) {
+  const { rooms, ...input } = planInput(queue);
+  const open = { doorPlaces: queue.doorPlaces, busyFor: 0 };
+  const kept = [...rooms].sort((a, b) => b.busyFor - a.busyFor).slice(0, count);
+  return {
+    ...input,
+    rooms: Array.from({ length: count }, (_, index) => kept[index] ?? open),
+  };
+}
+
 /**
  * The fewest rooms with which each queue ends in time: rooms that are not needed leave, the ones
  * without a queue are used first and trial rooms cover the rest.
@@ -398,14 +464,10 @@ export function suggestRooms(
   }
   // Real rooms before trial ones.
   spare.sort((a, b) => Number(a.trial) - Number(b.trial) || a.id - b.id);
-  let number = data.rooms.length + draft.trialRooms.length;
   for (const queueId of missing) {
     const room = spare.shift();
     if (room) next = moveRoom(next, data, room.id, queueId);
-    else {
-      number += 1;
-      next = addTrialRoom(next, roomName(number), queueId);
-    }
+    else next = addTrialRoom(next, newRoomName(next, data, roomName), queueId);
   }
   const unused = spare.filter((room) => room.trial).map((room) => room.id);
   return unused.reduce(removeTrial, next);

@@ -1,12 +1,12 @@
-import type { JudgingWish } from "./judging-wish.js";
-import type { LocalizedRoom } from "./localized-text.js";
+import type { JudgingWish } from "@hackos/shared/judging-wish";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import {
   type EstimateRoom,
   OPEN_ROOM,
   queueMinutes,
   roomsToEndWithin,
   roomTurns,
-} from "./queue-estimate.js";
+} from "@hackos/shared/queue-estimate";
 
 /** H29, H39: the figures of the judging planner. Only the shared estimate gives times. */
 
@@ -141,6 +141,19 @@ export function fewestRooms(queue: PlanQueue, minutes: number): number | null {
 /** The turns of each room, in the order of `queue.rooms`, for the timeline. */
 export const turnsOfRooms = (queue: PlanQueue) =>
   queue.rooms.length === 0 ? [] : roomTurns(estimateOf(queue), queue.teams);
+
+/** How long the teams of a queue wait for their turn, counted from the start: the usual and the most. */
+export function turnWaits(queue: PlanQueue): { average: number; longest: number } | null {
+  const cycle = queue.presentationMinutes + queue.preparationMinutes;
+  const waits = turnsOfRooms(queue).flatMap(({ freeIn, teams }) =>
+    Array.from({ length: teams }, (_, turn) => freeIn + turn * cycle),
+  );
+  if (waits.length === 0) return null;
+  return {
+    average: waits.reduce((sum, wait) => sum + wait, 0) / waits.length,
+    longest: Math.max(...waits),
+  };
+}
 
 export function planQueue(queue: PlanQueue, minutes: number | null): PlannedQueue {
   const hasRoom = queue.rooms.length > 0;
