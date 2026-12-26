@@ -1336,6 +1336,11 @@ function typography(file) {
       )
         report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
       if (
+        /^(?:Button|LinkButton)$/.test(tag ?? "") &&
+        words.some((word) => /^max-sm:(?:(?:w|size)-control$|px-(?!0$))/.test(word))
+      )
+        report(node, 'padding of a button by width (iconOnly="phone")');
+      if (
         (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
         words.some((word) =>
           /^(?:max-)?(?:sm|md|lg|xl|2xl|pointer-fine|pointer-coarse):text-(?:xs|sm|base)$/.test(
