@@ -169,3 +169,31 @@ it("sends an activity added in place, inside the free gap (H59)", async () => {
     endsAt: "2026-03-01T10:45:00.000Z",
   });
 });
+
+describe("the reader's language (H50)", () => {
+  const translated = item(1, {
+    title: "Taller 1",
+    primaryLanguage: "es",
+    titleI18n: { en: "Talk 1" },
+    location: "Sala azul",
+    locationI18n: { es: "Sala azul", gl: "", en: "Blue room" },
+  });
+
+  it("names an activity in it, and keeps the original where nothing was translated", async () => {
+    await open([
+      translated,
+      item(2, { title: "Sin traducir", primaryLanguage: "es", titleI18n: {} }),
+    ]);
+    await screen.shows("Blue room");
+    await screen.shows("Sin traducir");
+    expect(pageText()).not.toContain("Taller 1");
+    expect(screen.has("checkbox", text("selectRowNamed", { name: "Talk 1" }))).toBe(true);
+  });
+
+  it("finds it by its name in any language", async () => {
+    await open([translated, item(2)]);
+    await screen.type(text("searchSchedulePlaceholder"), "taller");
+    await screen.until(() => expect(pageText()).not.toContain("Talk 2"));
+    expect(pageText()).toContain("Talk 1");
+  });
+});
