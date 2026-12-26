@@ -111,6 +111,9 @@ export const HACKUDC_2027: BrandLibrary = {
     trophy: repo("apps/render/art/trophy.png", 560, 626),
     bus: repo("apps/render/art/bus.png", 1200, 662),
     laptop: repo("apps/render/art/laptop.png", 900, 441),
+    burger: repo("apps/render/art/burger.png", 700, 611),
+    churros: repo("apps/render/art/churros.png", 900, 630),
+    tortilla: repo("apps/render/art/tortilla.png", 900, 483),
   },
   /**
    * Emilia wearing the lit V16 beacon, from the "few places left" notice of hackudc.com: one

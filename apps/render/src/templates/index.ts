@@ -4,6 +4,7 @@ import { announcementTemplate } from "./announcement.js";
 import { brandSheetTemplate } from "./brand-sheet.js";
 import { countdownTemplate } from "./countdown.js";
 import { informationTemplate } from "./information.js";
+import { mealTemplate } from "./meal.js";
 import { noticeTemplate } from "./notice.js";
 import { placesLeftTemplate } from "./places-left.js";
 import { sampleTemplate } from "./sample.js";
@@ -21,6 +22,7 @@ const byId = {
   information: informationTemplate,
   activity: activityTemplate,
   countdown: countdownTemplate,
+  meal: mealTemplate,
   "places-left": placesLeftTemplate,
 } satisfies Record<CampaignTemplateId, CampaignTemplate>;
 

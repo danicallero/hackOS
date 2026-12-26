@@ -13,8 +13,8 @@ for files and keeps them is in [campaigns](./campaigns.md#render).
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, `scene.ts`, the canvas, galleries and characters around them, and `canvas.ts`, the canvas, measured texts and flying gulls of the activity, countdown and meal pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice`, `winners`, `information`, `activity`, `countdown`, `places-left` and `meal` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 | `apps/render/src/batch.ts` | `exportBatch`, several pieces in one run; `batch-cli.ts` is its command line |
@@ -340,6 +340,26 @@ permission to be published and never goes in the repo.
   settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
   matches the first, with the photo and Emilia, and a screen can loop the MP4.
 
+### `meal`
+
+What there is to eat, when and where: one to three dishes, each drawn over its name.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 32 | «¡A comer!», «Hora de cenar» |
+| `day`, `time` (required) | 18, 13 | On the navy card, with the time as its largest text |
+| `place` | 32 | On the same card, with the map icon |
+| `dish1` (required), `dish2`, `dish3` | 32 each | The name of each dish, all at one size |
+| `dish1Drawing`, `dish2Drawing`, `dish3Drawing` | | `burger`, `tortilla` or `churros`; a dish without one shows its name alone |
+| `edition` | 14 | Red tag beside the lockup |
+
+- **Layout per shape.** Wide and near-square formats stand the dishes on one table with their
+  names written on it. Taller ones give each dish a shelf, with the drawing on alternate sides;
+  a single dish keeps the table and takes the whole width.
+- **8 seconds.** The day, the time and the place are on screen the whole time. The dishes are
+  served one by one by 2 s and the still is taken at 4 s. From 7 s they are taken away, so the
+  last frame is the first.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
@@ -347,12 +367,9 @@ permission to be published and never goes in the repo.
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
 address card, with their CSS, so every 2027 piece draws them alike.
 
-### Scene (`src/blocks/scene.ts`)
+### Canvas (`src/blocks/canvas.ts`)
 
-The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
-tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
-the page HyperFrames plays.
-What `activity` and `countdown` share around those parts: `canvasAt` scales a canvas in design
+What `activity`, `countdown` and `meal` share around those parts: `canvasAt` scales a canvas in design
 units to a format and gives its safe zone in those units, `fitText` measures a text to a box
 (width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
 `sceneDocument` writes the composition.
@@ -438,6 +455,12 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --template countdown --format story --locale es --output mp4 --field before=Faltan \
   --field number=3 --field after=días \
   --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template meal --format story --locale es --output png --field headline="¡A comer!" \
+  --field day="Sábado 27" --field time=14:00 --field place=Cafetería \
+  --field dish1=Hamburguesa --field dish1Drawing=burger \
+  --field dish2=Tortilla --field dish2Drawing=tortilla --out renders/meal.png
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
