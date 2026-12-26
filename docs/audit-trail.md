@@ -27,6 +27,14 @@ publishing as a helper or mentor, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
 from the member who held it is audited on that member.
 
+Approving a translation is audited when it adds something: how many and into which languages,
+never the text. So is every real change of what the venue screens show.
+
+`apps/api/test/audit-coverage.test.ts` follows the calls of every route that changes something and
+fails when one neither reaches `audit()` nor is in its list of exceptions, each under a reason. It
+sees that a route can audit, not that every branch does. An audited or removed route has to leave
+the list.
+
 ## Who an entry is about
 
 `subject_user_id` names the person an entry concerns, whatever entity it is
@@ -36,7 +44,7 @@ certificate, help request, data-subject request, or a role or project
 membership whose payload names them. `audit_subject_user_id()` (migration
 `0004`) derives it on insert, and the same function backfilled history.
 Intentionally identity-free events have none, and account erasure removes
-every entry about the person along with the ones they performed.
+every entry about the person.
 
 ## What an entry means
 
@@ -103,6 +111,32 @@ and the version numbers; the content stays in the version history. File changes
 file name. Render requests and cancels (`campaign_render`) keep the campaign, the
 piece, the version, the language, the format and the output.
 
+`source` says where it came from: `app` when the request comes from the mobile app, `web` or
+`admin` from the website, `system`, `device`, or the kind of link.
+
+## Entries cannot be rewritten
+
+The database refuses to change what an entry says, who did it or when (migration `1035`). It only
+lets the saves of one edit join within 35 minutes, and a person, an IP, a device or a request be
+cleared. It refuses to delete entries, or to clean their content and reason (migration `1037`),
+unless the scrub of an account is doing it (`hackos.audit_erasure`, set for its transaction). A migration that must rewrite entries has to
+disable `h53_protect_audit_entry` for its own transaction and say why.
+
+## What is kept, and for how long
+
+- **IP and device:** cleared 90 days after the entry was written (`AUDIT_ORIGIN_DAYS`, daily job in
+  `modules/notifications/audit-retention.ts`). The rest of the entry stays.
+- **What a removed account did to others or to the event:** stays, by "someone who is no longer in
+  hackOS". `account-removal/audit-trace.ts` clears the person, the reason, the request, the IP and
+  the device. The stored content is minimized again and dropped whole when it holds the person's
+  id, email, DNI or any word of their name, so the sentence stays with less detail.
+- **What is about a removed account:** deleted, whoever did it. So is what they did about their own
+  place: accepting an invitation, answering a project's one or leaving a project.
+- **Demo accounts:** nothing they did is kept.
+
+An action that people do about themselves without a subject in its entry has to be added to
+`OWN_ACTIONS`.
+
 ## Related actions and editing noise
 
 Each request receives a server-generated UUID. Audit entries share that
@@ -113,7 +147,9 @@ request metadata. Historical entries have no invented request ID.
 Application reviews carry a random edit-session ID. Within one reviewer,
 response and session, autosaves update one entry for at most 30 minutes: the
 original score stays, the final score/changed-field union/last-edit time advance.
-Identical saves produce no event. A different session or reviewer stays separate.
+Identical saves produce no event. A different session or reviewer stays separate. There is no such
+rule for every module: equal `before` and `after` do not prove that nothing changed, because some
+entries keep a summary (a replaced photo is `hasPhoto: true` on both sides).
 
 Staff project draft saves, administrative judging-review updates, staff edits
 of a helper's availability and Help desk opening-window edits coalesce for the
@@ -187,6 +223,13 @@ Filters of the list: `search` matches the name of whoever did it and of any pers
 entry is about, ignoring case and accents; `area` and `events` (`entityType:action` pairs) narrow
 it to a part of hackOS or to an action; the others are `requestId`, `entityType` with `entityId`,
 `actorId`, `subjectUserId`, `userId` (about, by or initiated by a person) and the dates.
+`sensitive` keeps what is worth a second look: permissions and roles, exports, deletions, privacy
+requests and edition changes (`sensitiveAuditEvents()`).
+
+`POST /api/audit/export` answers the newest 5,000 entries that match the same filters and leaves an
+`audit_export` entry with how many went out, not what was searched. The page writes the CSV with the
+sentences it shows, the date, the section, the reason and who started it; IP, device, codes, ids and
+snapshots stay out. When there were more entries, the page says so and so does the file's last row.
 
 The list shows when, the sentence and the area. Consecutive entries that differ only in the person
 they are about are one row ("añadió a Pau, Marta y 3 más"); two different changes are never joined.

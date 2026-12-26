@@ -6,7 +6,9 @@ import {
   recordEdit,
   type TextEdit,
   type TextTranslation,
+  type TranslationChange,
   TranslationDrafts,
+  translateAllPlan,
   translationPlan,
 } from "@hackos/shared/translation";
 import { useState } from "react";
@@ -36,6 +38,7 @@ export function useTextEdits() {
     isEdited: (text: ReviewText) => languagesOf(text).length > 0,
     plan: (texts: ReviewText[]): ReviewText[] =>
       texts.map((text) => ({ ...text, ...translationPlan(text.values, languagesOf(text)) })),
+    planAll: (texts: ReviewText[]): ReviewText[] => translateAllPlan(texts, languagesOf),
     /** A text keeps its translate button until all its languages are approved. */
     approved: (texts: ReviewedText[]) => {
       const settled = drafts.approve(texts);
@@ -66,6 +69,14 @@ export async function suggestTranslations(texts: ReviewText[]): Promise<TextTran
   return (await post<{ texts: TextTranslation[] }>("/api/translations/suggest", { texts: body }))
     .texts;
 }
+
+/** Saves reviewed texts of a stored activity in one step; a text changed meanwhile is a conflict. */
+export const approveScheduleTranslations = (id: number, changes: TranslationChange[]) =>
+  post<{ approved: number }>("/api/translations/approve", {
+    type: "schedule",
+    id: String(id),
+    changes,
+  });
 
 export const recordReviewed = (pairs: ReviewedPair[]) =>
   post<{ recorded: number }>("/api/translations/reviewed", { pairs });

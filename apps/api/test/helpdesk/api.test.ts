@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import {
+  ageAuditEntry,
   asUser,
   createRole,
   createUser,
@@ -314,10 +315,7 @@ describe("H61 helper profile", () => {
     expect((await put(30 * 60_000)).statusCode).toBe(200);
     rows = (await read()).rows;
     expect(rows).toHaveLength(2);
-    await pool.query(
-      `UPDATE audit_log SET created_at = now() - interval '31 minutes' WHERE id = $1`,
-      [rows[1].id],
-    );
+    await ageAuditEntry(rows[1].id, "31 minutes");
     expect((await put(45 * 60_000)).statusCode).toBe(200);
     expect((await read()).rows).toHaveLength(3);
   });
