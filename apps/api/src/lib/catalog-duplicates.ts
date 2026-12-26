@@ -26,7 +26,7 @@ export interface DuplicateLibrary {
   capability: (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
   library: "universities" | "degrees" | "help_topics" | "form_library_values";
   table: string;
-  auditEntityType: string;
+  auditEntityType: "form_library" | "help_topic" | "university" | "university_degree";
   scope?: (db: Queryable, req: FastifyRequest) => Promise<LibraryScope>;
 }
 

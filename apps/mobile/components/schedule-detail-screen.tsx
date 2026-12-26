@@ -65,8 +65,8 @@ import {
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleInput,
   type ScheduleOwner,
+  type ScheduleSubmission,
   scheduleLiveStatus,
   updateScheduleItem,
   upsertScheduleItem,
@@ -233,7 +233,7 @@ export function ScheduleDetailScreen({
   const glassAvailable = isRealLiquidGlassAvailable();
 
   async function saveEdit(
-    values: ScheduleInput,
+    values: ScheduleSubmission,
     _pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ): Promise<AdminScheduleItem> {
     if (!item) throw new Error("No schedule item to edit");

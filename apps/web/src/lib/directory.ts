@@ -19,6 +19,8 @@ export interface DirectoryEntry {
   displayName: string;
   /** Authenticated API path (see `apiAssetUrl`), never a public bucket URL. */
   photoUrl: string | null;
+  /** Highest visible role (H8); absent from the lists that name it themselves. */
+  roleName?: string | null;
   headline: string | null;
   bio: string | null;
   locationNote: string | null;
