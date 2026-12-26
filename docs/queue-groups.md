@@ -72,9 +72,10 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
 ```
 
 - **`queue_groups`** — `enterprise_id`, `display_name`, `created_by`,
-  optional `max_in_waiting_area`, timestamps (with the standard
-  `set_updated_at` trigger). A shared queue override applies to each serving
-  room; `NULL` keeps each room's own limit.
+  `max_in_waiting_area`, timestamps (with the standard `set_updated_at`
+  trigger). `max_in_waiting_area` is the waiting room capacity: how many called
+  teams wait at the door of each room serving the queue. It starts at 2, and 0
+  means nobody is called automatically. See "Waiting room capacity" below.
 - **`queue_group_challenges`** — `(queue_group_id, challenge_id)`, primary key
   on the pair, **`UNIQUE` on `challenge_id` alone**. That unique is the hard
   invariant: a challenge belongs to at most one group, ever — either its own
@@ -89,12 +90,39 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
   (admin-only) and independent of whether the room is currently serving any
   of that enterprise's queues.
 - **`room_queue_groups`** — `(room_id, queue_group_id)`, `assigned_at`,
-  `assigned_by`, and `UNIQUE` on `room_id`. A room serves at most one group at
+  `assigned_by`, optional `max_in_waiting_area`, and `UNIQUE` on `room_id`.
+  `max_in_waiting_area` is this room's own waiting room capacity; `NULL` uses
+  the queue's. A room serves at most one group at
   a time. It must belong to the enterprise the room is pooled into
   (`room_enterprises`) — enforced by the `room_queue_groups_enterprise_guard`
   constraint trigger. A room
   with no row here is pooled but not currently serving anything, or not
   pooled at all.
+
+### Waiting room capacity
+
+The capacity a room applies is its own, or its queue's when it has none (H29,
+H46). `queue/waiting-capacity.ts` holds that expression and the only two
+functions that write it; the pump, calls by hand, the desk and the queue page
+all read it from there.
+
+| Change | Where | Effect |
+|---|---|---|
+| The queue's | `PATCH /api/queue/groups/:queueGroupId` | rooms with their own value keep it |
+| A challenge's | `PATCH /api/challenges/:id` | changes its queue's; refused with 409 `queue_capacity_shared` when other challenges share the queue |
+| A room's (`queue:admin`) | `PATCH /api/queue/rooms/:roomId/state` | only that room's; `null` returns it to the queue's |
+
+- A queue with a single room has one value: changing the room's changes the
+  queue's, and changing the queue's clears the room's.
+- Merging keeps the highest value of the merged queues; splitting gives every
+  queue the shared one.
+- A room loses its own value when it moves to another queue. The trigger
+  `room_queue_groups_clear_waiting_capacity` does it, whoever moves the room.
+- Restoring a challenge version skips the capacity while its queue is shared.
+
+`challenges.max_in_waiting_area` and `room_queue_state.max_in_waiting_area` are
+no longer read. They stay for the release that may have to be rolled back to:
+two triggers copy to the queue what that release saves in them (#2045).
 
 ## Invariants enforced in the database
 
