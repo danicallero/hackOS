@@ -1,5 +1,6 @@
 import type { CampaignFormatId } from "@hackos/shared/campaign-render";
 import type {
+  CampaignDelivery,
   CampaignDeliveryDetail,
   CampaignDeliveryItem,
   CampaignDeliveryProblem,
@@ -12,17 +13,18 @@ import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { findAssets } from "./assets.js";
 import { audienceProblem } from "./audience.js";
+import { deliveryNotSocial, postProblems } from "./delivery-posts.js";
 import { worksInEmail } from "./email-images.js";
 import { type EmailSource, emailProblems } from "./email-render.js";
 import { isStillPublic } from "./renders.js";
+import type { DeliveryItemInput } from "./schemas.js";
+import type { ChannelsNow } from "./social/channels.js";
 
-interface OfDelivery {
-  id: number;
-  campaignId: number;
-}
+type OfDelivery = Pick<CampaignDelivery, "id" | "campaignId" | "kind">;
 
 interface ItemRow {
   asset_id: number;
+  alt_text: string | null;
   piece_id: number | null;
   piece_name: string;
   piece_status: CampaignStatus;
@@ -49,7 +51,7 @@ export async function readItems(
   { id, campaignId }: OfDelivery,
 ): Promise<CampaignDeliveryItem[]> {
   const { rows } = await db.query<ItemRow>(
-    `SELECT i.asset_id, p.id AS piece_id, p.name AS piece_name, p.status AS piece_status,
+    `SELECT i.asset_id, i.alt_text, p.id AS piece_id, p.name AS piece_name, p.status AS piece_status,
             v.number, r.language, r.format
        FROM campaign_delivery_items i
        LEFT JOIN campaign_renders r ON r.asset_id = i.asset_id AND r.version_id = i.version_id
@@ -66,25 +68,28 @@ export async function readItems(
   const assets = new Map(files.map(({ asset }) => [asset.id, asset]));
   return rows.flatMap((row) => {
     const asset = assets.get(row.asset_id);
-    return asset ? [{ asset, source: sourceOf(row) }] : [];
+    if (!asset) return [];
+    const { alt_text: altText } = row;
+    return [{ asset, source: sourceOf(row), ...(altText && { altText }) }];
   });
 }
 
 /** The version of a rendered file comes from its render, so nobody can pin another one. */
 export async function insertItems(
   client: PoolClient,
-  { id, campaignId }: OfDelivery,
-  assetIds: readonly number[],
+  { id, campaignId, kind }: OfDelivery,
+  items: readonly DeliveryItemInput[],
 ): Promise<void> {
+  if (kind !== "social" && items.some(({ altText }) => altText)) throw deliveryNotSocial();
   const { rowCount } = await client.query(
-    `INSERT INTO campaign_delivery_items (delivery_id, campaign_id, position, asset_id, version_id)
-     SELECT $1, a.campaign_id, chosen.position, a.id, r.version_id
-       FROM unnest($3::int[]) WITH ORDINALITY AS chosen(asset_id, position)
+    `INSERT INTO campaign_delivery_items (delivery_id, campaign_id, position, asset_id, version_id, alt_text)
+     SELECT $1, a.campaign_id, chosen.position, a.id, r.version_id, chosen.alt_text
+       FROM unnest($3::int[], $4::text[]) WITH ORDINALITY AS chosen(asset_id, alt_text, position)
        JOIN campaign_assets a ON a.id = chosen.asset_id AND a.campaign_id = $2
        LEFT JOIN campaign_renders r ON r.asset_id = a.id`,
-    [id, campaignId, assetIds],
+    [id, campaignId, items.map(({ assetId }) => assetId), items.map(({ altText }) => altText)],
   );
-  if (rowCount !== assetIds.length) {
+  if (rowCount !== items.length) {
     throw new NotFoundError("File not found", { code: ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND });
   }
 }
@@ -95,6 +100,7 @@ async function problemsOfItem(
 ): Promise<CampaignDeliveryProblem["reason"][]> {
   if (asset.origin === "generated" && !source) return ["source_unknown"];
   const reasons: CampaignDeliveryProblem["reason"][] = [];
+  if (asset.mayCarryLocation) reasons.push("may_carry_location");
   if (asset.status === "archived") reasons.push("file_archived");
   if (source?.pieceStatus === "archived") reasons.push("piece_archived");
   if (!(await isStillPublic(db, asset))) reasons.push("not_public");
@@ -103,7 +109,8 @@ async function problemsOfItem(
 
 interface DeliveryContent
   extends EmailSource,
-    Pick<CampaignDeliveryDetail, "campaignId" | "audience"> {
+    OfDelivery,
+    Pick<CampaignDeliveryDetail, "audience" | "post"> {
   items: readonly CampaignDeliveryItem[];
 }
 
@@ -111,10 +118,14 @@ interface DeliveryContent
 export async function deliveryProblems(
   db: Queryable,
   content: DeliveryContent,
+  channels: ChannelsNow,
 ): Promise<CampaignDeliveryProblem[]> {
-  const { items, email, campaignId, audience = null } = content;
-  if (Object.keys(email ?? items).length === 0) return [{ assetId: null, reason: "empty" }];
-  const problems = emailProblems(content);
+  const { kind, items, email, campaignId, audience = null } = content;
+  if (kind === "email" && Object.keys(email ?? items).length === 0) {
+    return [{ assetId: null, reason: "empty" }];
+  }
+  const problems =
+    kind === "social" ? await postProblems(db, content, channels) : emailProblems(content);
   const unready = email && (await audienceProblem(db, campaignId, audience));
   if (unready) problems.push({ assetId: null, reason: unready });
   for (const item of items) {

@@ -130,6 +130,8 @@ export interface CampaignAsset {
   /** Null for an image. */
   durationMs: number | null;
   sha256: string;
+  /** H54: only on an upload that may say where it was taken: no delivery can send it. */
+  mayCarryLocation?: true;
   fileName: string;
   status: CampaignStatus;
   author: CampaignAuthor | null;
@@ -290,6 +292,19 @@ export interface CampaignDeliveryItem {
     language: Language;
     format: CampaignFormatId;
   } | null;
+  /** Only in a social delivery: what the file shows, for whoever cannot see it. */
+  altText?: string;
+}
+
+/** #1420: what a social delivery says and where. Its files are the delivery's, in order. */
+export interface CampaignPost {
+  /** As it was when it was chosen; `problems` says if it is not connected now. */
+  channel: Pick<CampaignChannel, "id" | "network" | "name">;
+  placement: CampaignPlacement;
+  /** Of the text and the alternative texts. */
+  language: Language;
+  /** Can be blank: a draft, or a post with only files. */
+  text: string;
 }
 
 /** What stops a delivery from being approved, or from going out once approved. */
@@ -317,7 +332,32 @@ export interface CampaignDeliveryProblem {
     /** An email has to say who it is for. */
     | "audience_missing"
     /** Its audience names a form or role that is gone. */
-    | "audience_unavailable";
+    | "audience_unavailable"
+    /** An uploaded file that may say where it was taken (H54): uploading it again may clean it. */
+    | "may_carry_location"
+    /** The rest are only for a post on a social network. */
+    | "channel_not_chosen"
+    /** It is not at the provider any more. */
+    | "channel_missing"
+    /** Someone has to connect it again at the provider. */
+    | "channel_disconnected"
+    | "placement_not_supported"
+    | "text_too_long"
+    /** The placement would drop the text without a word. */
+    | "text_not_shown"
+    | "file_missing"
+    | "too_many_files"
+    /** The network takes a video only without other files. */
+    | "video_not_alone"
+    /** A lone video in an Instagram feed is always a reel. */
+    | "video_needs_reel"
+    | "reel_needs_video"
+    | "type_not_supported"
+    | "file_too_heavy"
+    | "dimensions_not_supported"
+    | "proportions_not_supported"
+    | "duration_not_supported"
+    | "alt_text_not_supported";
 }
 
 export const CAMPAIGN_EMAIL_SUBJECT_MAX_LENGTH = 150;
@@ -447,8 +487,94 @@ export interface CampaignDeliveryDetail extends CampaignDelivery {
   email?: CampaignEmail;
   /** Only in an email: who it is for, or null while nobody chose. */
   audience?: CampaignAudience | null;
+  /** Only in a social delivery, once it has a channel. */
+  post?: CampaignPost;
+  /** Only in a social delivery: its last attempt to publish. Null when there was none. */
+  publication?: CampaignPublication | null;
   /** As of now, approved or not: an approved delivery with problems cannot go out. */
   problems: CampaignDeliveryProblem[];
+}
+
+/** When something goes out: an instant, and the zone whose clock the person was looking at. */
+export interface CampaignSchedule {
+  /** ISO 8601 in UTC. */
+  at: string;
+  /** IANA name, such as `Europe/Madrid`. */
+  timeZone: string;
+}
+
+/** docs/campaigns/social-provider.md § States. `accepted` is not published yet. */
+export const CAMPAIGN_PUBLICATION_STATUSES = [
+  "scheduled",
+  "publishing",
+  "accepted",
+  "published",
+  "failed",
+  "unknown",
+  "canceled",
+] as const;
+
+export type CampaignPublicationStatus = (typeof CAMPAIGN_PUBLICATION_STATUSES)[number];
+
+/** Later than this after its time, a post does not go out until a person says so. */
+export const CAMPAIGN_PUBLICATION_WINDOW_MINUTES = 15;
+
+/** What can happen to whoever publishes again a post that is in doubt. */
+export const CAMPAIGN_PUBLICATION_RISKS = [
+  /** The provider has it and can still publish it by itself. */
+  "held_by_provider",
+  /** Nobody knows if it got there: it may be out already. */
+  "may_be_published",
+] as const;
+
+export type CampaignPublicationRisk = (typeof CAMPAIGN_PUBLICATION_RISKS)[number];
+
+/** Exactly what was sent, kept even if the delivery changes after a failure. */
+export interface CampaignPublishedContent extends CampaignPost {
+  files: {
+    assetId: number;
+    sha256: string;
+    mimeType: string;
+    sizeBytes: number;
+    altText?: string;
+  }[];
+}
+
+/** One attempt to publish a delivery. A delivery never has two that may be out. */
+export interface CampaignPublication {
+  id: number;
+  deliveryId: number;
+  /** The approved revision it belongs to. */
+  revision: number;
+  status: CampaignPublicationStatus;
+  /** Null when it was asked to go out at once. */
+  schedule: CampaignSchedule | null;
+  /**
+   * A reason of `ERROR_REASONS`, with its `apiError_` copy: why it failed or was canceled, or
+   * what a scheduled one is waiting for.
+   */
+  error: string | null;
+  /** The provider's own words about a failure. May quote the post. */
+  providerReason: string | null;
+  /** Only while it is `unknown`. */
+  risk: CampaignPublicationRisk | null;
+  /** The provider's id of the post. */
+  providerPostId: string | null;
+  url: string | null;
+  /** Null until it is sent for the first time. */
+  content: CampaignPublishedContent | null;
+  /** Who asked for it. Null once that account is removed (H54). */
+  author: CampaignAuthor | null;
+  createdAt: string;
+  /** When hackOS last called the provider with it. */
+  sentAt: string | null;
+  /** When hackOS learned how it ended. */
+  finishedAt: string | null;
+}
+
+export interface CampaignPublicationPage {
+  items: CampaignPublication[];
+  total: number;
 }
 
 /** Why a version cannot be rendered in a language (`details.problems`). */
@@ -494,4 +620,25 @@ export function missingCampaignPieceContent(
     if (!own || fields.length > 0 || images.length > 0) missing[language] = { fields, images };
   }
   return missing;
+}
+
+export const CAMPAIGN_NETWORKS = ["instagram", "linkedin", "x"] as const;
+
+export type CampaignNetwork = (typeof CAMPAIGN_NETWORKS)[number];
+
+export const CAMPAIGN_PLACEMENTS = ["feed", "story", "reel"] as const;
+
+export type CampaignPlacement = (typeof CAMPAIGN_PLACEMENTS)[number];
+
+/** A social account of the organization, connected at the provider. */
+export interface CampaignChannel {
+  /** The provider's id. */
+  id: string;
+  network: CampaignNetwork;
+  name: string;
+  status: "connected" | "needs_reconnection";
+}
+
+export interface CampaignChannelList {
+  items: CampaignChannel[];
 }

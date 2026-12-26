@@ -37,6 +37,7 @@ function factsOf(task: RenderTask, made: MadeFile): FileFacts {
     ...TYPES[task.output],
     width,
     height,
+    mayCarryLocation: false,
     durationMs: seconds === null ? null : Math.round(seconds * 1000),
     sizeBytes: made.bytes,
     sha256: made.sha256,

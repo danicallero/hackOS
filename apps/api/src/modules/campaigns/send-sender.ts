@@ -119,7 +119,7 @@ async function claim(
 async function deliver(recipient: Recipient): Promise<string | null> {
   const { userId, messageKey, campaignId, deliveryId, isEditionClosed } = recipient;
   if (isEditionClosed) return stopForEveryone(recipient, "edition_closed");
-  const delivery = await findDelivery(pool, { id: campaignId, deliveryId });
+  const delivery = await findDelivery(pool, { id: campaignId, deliveryId }, null);
   const isHidden = delivery.problems.some(
     ({ reason }) => reason === "not_public" || reason === "source_unknown",
   );

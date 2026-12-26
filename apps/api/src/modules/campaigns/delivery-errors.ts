@@ -27,7 +27,11 @@ export const deliveryScheduled = () =>
 export function assertNotGoingOut({
   send,
   scheduledSend,
-}: Pick<CampaignDeliveryDetail, "send" | "scheduledSend">): void {
+  publication,
+}: Pick<CampaignDeliveryDetail, "send" | "scheduledSend" | "publication">): void {
   if (send) throw deliveryAlreadySent();
   if (scheduledSend?.status === "scheduled") throw deliveryScheduled();
+  // Only an attempt that certainly did not publish leaves the delivery free for something else.
+  if (!publication || publication.status === "failed" || publication.status === "canceled") return;
+  throw publication.status === "scheduled" ? deliveryScheduled() : deliveryAlreadySent();
 }

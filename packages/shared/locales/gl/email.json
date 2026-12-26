@@ -152,6 +152,10 @@
       "scheduleFailed": {
         "subject": "O correo programado «{{deliveryName}}» non se enviou",
         "body": "Non saíu á súa hora. Abre a campaña en hackOS para ver o motivo e volve programalo ou envíao agora."
+      },
+      "postNotPublished": {
+        "subject": "A publicación «{{deliveryName}}» non saíu",
+        "body": "Quen a programou xa non pode publicar campañas. Ábrea en hackOS para publicala agora ou volver programala."
       }
     },
     "helpdesk": {

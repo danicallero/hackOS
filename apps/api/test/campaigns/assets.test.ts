@@ -208,6 +208,7 @@ describe("campaign uploads (H53, #1420)", () => {
     expect((await sharp(bytes).metadata()).exif).toBeDefined();
     const asset = await uploaded(headers, id, { bytes });
     expect(asset).toMatchObject({ width: 30, height: 40 });
+    expect(asset.mayCarryLocation).toBeUndefined();
     const file = await call(headers, "GET", `/${id}/assets/${asset.id}/file`);
     expect([asset.sizeBytes, asset.sha256]).toEqual([
       file.rawPayload.length,
@@ -216,6 +217,13 @@ describe("campaign uploads (H53, #1420)", () => {
     const stored = await sharp(file.rawPayload).metadata();
     expect(stored).toMatchObject({ format, width: 30, height: 40, icc: expect.any(Buffer) });
     expect([stored.exif, stored.xmp, stored.iptc]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("says that a video tells where it was taken (H54)", async () => {
+    const { headers, id } = await editorWithCampaign();
+    const placed = await uploaded(headers, id, { bytes: mp4({ hasPlace: true }) });
+    expect(placed.mayCarryLocation).toBe(true);
+    expect((await uploaded(headers, id, { bytes: mp4() })).mayCarryLocation).toBeUndefined();
   });
 
   it("refuses what is not one of its types, whatever it is called", async () => {

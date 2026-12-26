@@ -34,7 +34,10 @@ const HEAD_BYTES = 4096;
 export type FileFacts = Pick<
   CampaignAsset,
   "kind" | "mimeType" | "width" | "height" | "durationMs" | "sizeBytes" | "sha256" | "fileName"
->;
+> & {
+  /** H54: false only when the file was cleaned or looked into. */
+  mayCarryLocation: boolean;
+};
 
 /** A file received and checked. No object exists until `staged.publish`. */
 export interface ReceivedFile {
@@ -102,7 +105,7 @@ async function* measuring(
   }
 }
 
-type Contents = Pick<FileFacts, "width" | "height" | "durationMs">;
+type Contents = Pick<FileFacts, "width" | "height" | "durationMs" | "mayCarryLocation">;
 type Stage = (chunks: AsyncIterable<Buffer>) => Promise<StagedObject>;
 type Receive = (
   chunks: AsyncIterable<Buffer>,
@@ -118,7 +121,8 @@ const receiveImage: Receive = async (chunks, stage) => {
   async function* whole() {
     yield bytes;
   }
-  return { contents: { width, height, durationMs: null }, staged: await stage(whole()) };
+  const contents = { width, height, durationMs: null, mayCarryLocation: false };
+  return { contents, staged: await stage(whole()) };
 };
 
 const receiveVideo: Receive = async (chunks, stage) => {
@@ -135,7 +139,8 @@ const receiveVideo: Receive = async (chunks, stage) => {
     await staged.discard();
     throw unsupported();
   }
-  return { contents, staged };
+  const mayCarryLocation = reader.namesAPlace();
+  return { contents: { ...contents, mayCarryLocation }, staged };
 };
 
 interface FileType {

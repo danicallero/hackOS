@@ -152,6 +152,10 @@
       "scheduleFailed": {
         "subject": "Your scheduled email \"{{deliveryName}}\" wasn't sent",
         "body": "It didn't go out at its time. Open the campaign in hackOS to see why, and schedule it again or send it now."
+      },
+      "postNotPublished": {
+        "subject": "The post \"{{deliveryName}}\" wasn't published",
+        "body": "Whoever scheduled it can no longer publish campaigns. Open it in hackOS to publish it now or schedule it again."
       }
     },
     "helpdesk": {

@@ -38,7 +38,7 @@ export async function requestEmailTest(
   return withTransaction(async (client) => {
     await lockActiveCampaign(client, actorId, params.id);
     await assertEditionOpen(client);
-    const delivery = await findDelivery(client, params);
+    const delivery = await findDelivery(client, params, null);
     for (const language of languages) testEmail(delivery, language);
     const readers = await findTestReaders(client, actorId, to);
     await assertCampaignLimit(params.id);
