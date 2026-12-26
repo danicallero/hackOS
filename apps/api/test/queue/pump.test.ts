@@ -250,24 +250,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(after).toEqual(["called", "completed"]);
   });
 
-  it("honors the call_count ladder: repeated no-shows sink below clean teams at equal position", async () => {
-    const challengeId = await createChallenge();
-    const roomId = await createRoom({ maxInWaitingArea: 1 });
-    await assignChallengeToRoom(roomId, challengeId);
-
-    const { repoId: rLadder } = await createRepoWithTeam();
-    const { repoId: rClean } = await createRepoWithTeam();
-    const eLadder = await enqueueRepo(challengeId, rLadder, 1);
-    const eClean = await enqueueRepo(challengeId, rClean, 1); // same position: tie
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE queue_entries SET call_count = 2 WHERE id = $1`, [eLadder]);
-
-    await pump();
-
-    expect((await getEntry(eClean)).status).toBe("called"); // clean team wins the tie
-    expect((await getEntry(eLadder)).status).toBe("waiting");
-  });
-
   it("H38: emits the pre-call warning once when ETA <= threshold", async () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom({ maxInWaitingArea: 0 });

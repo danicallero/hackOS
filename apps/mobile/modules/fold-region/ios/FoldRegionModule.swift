@@ -64,34 +64,30 @@ public class FoldRegionModule: Module {
     if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
   }
 
-  /// React cannot measure a native toolbar item.
+  /// React cannot measure a native toolbar item. The item keeps the label React gave it; the views
+  /// UIKit draws for it only carry one while an assistive technology is running (#1959).
   private static func barItemFrame(label: String) -> [String: Double]? {
-    guard let window = keyWindow() else { return nil }
-    func inNavigationBar(_ view: UIView) -> Bool {
-      var ancestor: UIView? = view
-      while let current = ancestor {
-        let name = String(describing: type(of: current))
-        if current is UINavigationBar || name.contains("NavigationBar") || name.contains("ButtonBar") {
-          return true
+    guard #available(iOS 17.0, *), let window = keyWindow(), let root = window.rootViewController
+    else { return nil }
+    for controller in shownControllers(from: root) {
+      let item = controller.navigationItem
+      let items = (item.leftBarButtonItems ?? []) + (item.rightBarButtonItems ?? [])
+      for button in items where button.accessibilityLabel == label && !button.isHidden {
+        // An item folded into the bar's overflow menu has no place of its own.
+        if let frame = button.frame(in: window), frame.width > 0, frame.height > 0 {
+          return ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
         }
-        ancestor = current.superview
       }
-      return false
     }
-    func search(_ view: UIView) -> UIView? {
-      if view.accessibilityLabel == label, !view.isHidden, inNavigationBar(view),
-        view.bounds.width > 0
-      {
-        return view
-      }
-      for child in view.subviews {
-        if let found = search(child) { return found }
-      }
-      return nil
-    }
-    guard let item = search(window) else { return nil }
-    let frame = item.convert(item.bounds, to: nil)
-    return ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
+    return nil
+  }
+
+  /// Every controller on screen, the topmost first: a sheet's button wins over the page under it.
+  private static func shownControllers(from root: UIViewController) -> [UIViewController] {
+    let presented = root.presentedViewController.map(shownControllers) ?? []
+    let nested = root.children.reversed().flatMap(shownControllers)
+    let isShown = root.viewIfLoaded?.window != nil
+    return presented + nested + (isShown ? [root] : [])
   }
 
   private func sendPose() {

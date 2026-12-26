@@ -1,9 +1,11 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { FormColumns, SectionProgress } from "@/components/common/form-columns";
 import { PageSection } from "@/components/common/page-section";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
@@ -163,6 +165,19 @@ function DraftBar({
   );
 }
 
+function WrappedBar() {
+  const { t } = useLocale();
+  return (
+    <ActionGroup className="max-w-80 border-t py-4">
+      <Button type="button">{t("submitApplication")}</Button>
+      <Button type="button" variant="outline">
+        {t("saveDraft")}
+      </Button>
+      <span className="w-full text-muted-foreground type-label">{t("unsavedChanges")}</span>
+    </ActionGroup>
+  );
+}
+
 export const DRAFT_SUBMIT_BAR_DOC: ComponentDoc = {
   purpose: "dsDocDraftSubmitBarPurpose",
   usage: "dsDocDraftSubmitBarUsage",
@@ -203,6 +218,19 @@ export const DRAFT_SUBMIT_BAR_DOC: ComponentDoc = {
     {
       do: { text: "dsDocDraftSubmitBarDo1", demo: <DraftBar /> },
       dont: { text: "dsDocDraftSubmitBarDont1", demo: <DraftBar canSubmit={false} done={4} /> },
+    },
+    {
+      rule: "dsRuleBarOneRow",
+      why: "dsRuleBarOneRowWhy",
+      do: {
+        text: "dsRuleBarOneRowDo",
+        demo: (
+          <div className="w-full max-w-80">
+            <DraftBar />
+          </div>
+        ),
+      },
+      dont: { text: "dsRuleBarOneRowDont", demo: <WrappedBar /> },
     },
   ],
 };

@@ -179,7 +179,7 @@ describe("public landing (H49)", () => {
       expect(headings()).toEqual(["projects"]);
       expect(links()).toContain("/gallery/9");
       expect(links()).not.toContain("/gallery/1");
-      expect(container.querySelector("#projects")?.textContent).toContain("Best AI");
+      expect(container.querySelector("#projects")?.textContent).toContain("ProjectWinner, Best AI");
       expect(container.querySelector('#projects a[href="/gallery"]')).not.toBeNull();
     });
 

@@ -219,7 +219,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
     const failed = Boolean(validId && error && !isNotFoundError(error));
     return (
       <PageState
-        art={failed ? "warning" : "lost"}
+        art={failed ? "unplugged" : "lost"}
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
         error={error}

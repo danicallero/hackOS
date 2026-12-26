@@ -90,7 +90,7 @@ describe("StandsScreen (#935)", () => {
     await screen.findByText("Acme");
     expect(mockSetOptions).toHaveBeenLastCalledWith({ headerShown: false });
     await fireEvent.press(screen.getByLabelText("scheduleSearch"));
-    await fireEvent.changeText(screen.getByLabelText("scheduleSearch"), "ACM");
+    await fireEvent.changeText(screen.getByLabelText("standsSearchPlaceholder"), "ACM");
     expect(screen.getByText("Acme")).toBeTruthy();
     expect(screen.queryByText("Zeta")).toBeNull();
   });
@@ -176,7 +176,7 @@ describe("StandsScreen (#935)", () => {
   it("is staff only and does not load without sponsors:manage", async () => {
     mockDevice.capabilities = [CAPABILITIES.ACCREDIT_SCAN];
     await renderMobile(<StandsScreen />);
-    expect(screen.getByText("requestUnavailable")).toBeTruthy();
+    expect(screen.getByText("noAccessTitle")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

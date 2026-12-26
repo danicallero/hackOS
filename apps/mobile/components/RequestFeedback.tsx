@@ -1,13 +1,13 @@
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { StyleSheet, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { useInk } from "@/components/form-ink";
 import { SkeletonGroup, SkeletonSection } from "@/components/skeleton";
 import { ErrorNotice, OfflineNotice } from "@/components/status-notice";
 import { ApiError } from "@/lib/api";
 import { apiErrorCopy } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
 import { isOfflineError, isTransientError } from "@/lib/offline-error";
-import { colors } from "@/theme/colors";
 
 function errorKey(error: Error) {
   if (error instanceof ApiError) {
@@ -33,6 +33,7 @@ export function RequestFeedback({
   message?: string;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   if (loading && !compact) {
     return (
       <SkeletonGroup>
@@ -50,8 +51,8 @@ export function RequestFeedback({
         accessibilityRole="progressbar"
         style={styles.container}
       >
-        <AppActivityIndicator color={colors.accent} />
-        <Text selectable style={[styles.message, { color: colors.secondaryLabel }]}>
+        <AppActivityIndicator color={ink.action} />
+        <Text selectable style={[styles.message, { color: ink.secondaryLabel }]}>
           {t("loading")}
         </Text>
       </View>
@@ -79,5 +80,5 @@ export function RequestFeedback({
 
 const styles = StyleSheet.create({
   container: { alignItems: "center", gap: 10, padding: 16 },
-  message: { opacity: 0.7, textAlign: "center" },
+  message: { textAlign: "center" },
 });

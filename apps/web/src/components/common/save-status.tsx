@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils";
 export function SaveStatus({
   state,
   className,
+  labelClassName,
   showIcon = true,
 }: {
   state: SaveState;
   className?: string;
+  labelClassName?: string;
   showIcon?: boolean;
 }) {
   const { t } = useLocale();
@@ -48,7 +50,9 @@ export function SaveStatus({
         ) : (
           <Spinner className="size-3.5" />
         ))}
-      {visible && <span className="self-baseline">{saveStateLabel(state, t)}</span>}
+      {visible && (
+        <span className={cn("self-baseline", labelClassName)}>{saveStateLabel(state, t)}</span>
+      )}
     </span>
   );
 }

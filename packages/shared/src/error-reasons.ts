@@ -61,6 +61,8 @@ export const ERROR_REASONS = {
   TRANSLATION_LANGUAGE_INCOMPLETE: "translation_language_incomplete",
   /** 409: a submitted project is frozen; the team withdraws the submission to edit. */
   PROJECT_FROZEN: "project_frozen",
+  /** 403: projects are created, joined, edited, submitted and withdrawn only inside their window (H16, H19, H20). */
+  PROJECT_WINDOW_CLOSED: "project_window_closed",
   /** 400: the event requires a linked GitHub repository to submit. */
   PROJECT_GITHUB_REQUIRED: "project_github_required",
   /** 400: a schedule audience names a role that is not an existing publicly visible role (H59). */

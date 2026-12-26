@@ -16,16 +16,6 @@ import { useLocale } from "@/lib/i18n";
 import { notificationsApi } from "@/lib/notifications";
 import { useCan } from "@/lib/session";
 
-export interface ActivityPass {
-  id: number;
-  activityName: string;
-  category: string;
-  loggedAt: string;
-}
-export interface UserActivity {
-  passes: ActivityPass[];
-}
-
 const LIMIT = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -57,7 +47,7 @@ export function LogsTab({ userId }: { userId: number }) {
   if (!canAudit) {
     return (
       <EmptyState
-        art="stop"
+        art="locked"
         title={t("auditLogUnavailableTitle")}
         description={t("needAuditReadCap")}
       />
@@ -111,7 +101,7 @@ export function LogsTab({ userId }: { userId: number }) {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
-          art: "history",
+          art: "clock",
         }}
         filteredEmpty={{
           active: filtered,

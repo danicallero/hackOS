@@ -48,7 +48,7 @@ export function ActivityLinkSection({ title, items }: { title: string; items: Ac
         subtitle={[live ? t("scheduleLiveLabel") : null, when, resolveLocation(item, language)]
           .filter(Boolean)
           .join(", ")}
-        subtitleColor={live ? colors.destructive : undefined}
+        subtitleColor={live ? colors.label : undefined}
         onPress={() => {
           // The sheet goes first, so the detail is not pushed over it.
           if (inSheet) router.back();

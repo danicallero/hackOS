@@ -128,7 +128,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
           />
         )}
         {user.roles.length === 0 ? (
-          <EmptyState art="shield" inline title={t("noRolesForUser")} />
+          <EmptyState art="locked" inline title={t("noRolesForUser")} />
         ) : (
           <ul className="divide-y divide-border">
             {user.roles.map((r) => (
@@ -164,7 +164,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
       <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
       <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
-          <EmptyState art="shield" inline title={t("noCapabilities")} />
+          <EmptyState art="locked" inline title={t("noCapabilities")} />
         ) : (
           <ul className="grid gap-x-(--space-within-section) gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
@@ -214,7 +214,7 @@ function EnterpriseMemberships({
     try {
       await api.post(`/api/enterprises/${enterpriseId}/members`, { userId });
       toast.success(t("enterpriseAdded"), { compactTitle: t("toastJoinCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotAddEnterprise")), t("toastJoinCompany"));
@@ -228,7 +228,7 @@ function EnterpriseMemberships({
     try {
       await api.delete(`/api/enterprises/${enterpriseId}/members/${userId}`);
       toast.success(t("enterpriseUnlinked"), { compactTitle: t("toastUnassignCompany") });
-      loadMemberships();
+      void loadMemberships();
       await onChanged();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUnlinkEnterprise")), t("toastUnassignCompany"));
@@ -277,7 +277,7 @@ function EnterpriseMemberships({
           <SkeletonRows rows={2} compact />
         </SkeletonRegion>
       ) : enterprises.length === 0 ? (
-        <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
+        <EmptyState art="stand" inline title={t("noEnterpriseAffiliations")} />
       ) : (
         <ul className="divide-y divide-border">
           {enterprises.map((e) => (
