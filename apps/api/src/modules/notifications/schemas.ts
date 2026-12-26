@@ -137,7 +137,7 @@ export const announcementTranslateBodySchema = z.object({
   targetLanguages: z.array(announcementLanguageSchema).min(1),
 });
 
-export const auditQuerySchema = z.object({
+const auditFilters = {
   requestId: z.string().uuid().optional(),
   entityType: z.string().optional(),
   entityId: z.string().optional(),
@@ -161,9 +161,17 @@ export const auditQuerySchema = z.object({
     .optional(),
   dateFrom: z.iso.datetime({ offset: true }).optional(),
   dateTo: z.iso.datetime({ offset: true }).optional(),
+  /** Permissions, exports, deletions and edition changes. */
+  sensitive: z.stringbool().optional(),
+};
+
+export const auditQuerySchema = z.object({
+  ...auditFilters,
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
+
+export const auditExportSchema = z.object(auditFilters);
 
 export const auditIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),

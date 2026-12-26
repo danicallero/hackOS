@@ -122,6 +122,35 @@ export function auditEntityTypesIn(area: AuditArea): string[] {
 
 const DELETION = /^(?:delete|deleted|soft_delete|manual_delete)$/;
 
+const SENSITIVE_AREAS: ReadonlySet<AuditArea> = new Set(["exports", "privacy"]);
+const SENSITIVE_TYPES: ReadonlySet<string> = new Set([
+  "role",
+  "role_grant_rule",
+  "permission_group",
+  "edition",
+  "queue_reset",
+  "statistics_scope_panel",
+  "statistics_scope_role_access",
+]);
+const SENSITIVE_ACTION = /(?:^|[._])(?:deleted?|clear|primary_email_changed)(?:$|_)/;
+
+/** What is worth a second look: who may do what, data that left, things deleted, the edition. */
+export function sensitiveAuditEvents(): { entityType: string; action: string }[] {
+  return [AUDIT_EVENTS, RETIRED_AUDIT_EVENTS].flatMap((catalogue) =>
+    Object.entries(catalogue as Record<string, { area: AuditArea; actions: readonly string[] }>)
+      .flatMap(([entityType, { area, actions }]) =>
+        actions.map((action) => ({ area, entityType, action })),
+      )
+      .filter(
+        ({ area, entityType, action }) =>
+          SENSITIVE_AREAS.has(area) ||
+          SENSITIVE_TYPES.has(entityType) ||
+          SENSITIVE_ACTION.test(action),
+      )
+      .map(({ entityType, action }) => ({ entityType, action })),
+  );
+}
+
 /** Whether the words before a slot already say what it is: "del rol {role}". */
 function isNamed(words: AuditWords, slot: AuditSlot, before: string): boolean {
   const nouns = words.nouns[slot];

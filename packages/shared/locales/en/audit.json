@@ -545,6 +545,9 @@
     "project_export": {
       "export": "{actor} exported the projects"
     },
+    "audit_export": {
+      "export": "{actor} exported the activity log"
+    },
     "stand_codes": {
       "stand_codes.exported": "{actor} exported the codes of the stands"
     }
