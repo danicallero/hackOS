@@ -2,7 +2,7 @@
 
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { useLocale } from "@/lib/i18n";
-import type { ReviewConflict } from "@/lib/review-draft";
+import type { ReviewConflict, ReviewEdit } from "@/lib/review-draft";
 
 const DESCRIPTION = {
   changed: "evaluationConflictDescription",
@@ -43,6 +43,28 @@ export function ReviewConflictAlert({
       }
     >
       {t(DESCRIPTION[conflict])}
+    </Alert>
+  );
+}
+
+/** The form no longer asks for them; a text stays readable so it can be moved elsewhere. */
+export function DroppedAnswersAlert({
+  answers,
+  onDismiss,
+}: {
+  answers: ReviewEdit[];
+  onDismiss: () => void;
+}) {
+  const { t } = useLocale();
+  const texts = answers.filter((edit) => edit.text).map((edit) => String(edit.value));
+  return (
+    <Alert variant="warning" onDismiss={onDismiss}>
+      {t("evaluationAnswersDropped")}
+      {texts.map((answer) => (
+        <blockquote key={answer} className="whitespace-pre-wrap">
+          {answer}
+        </blockquote>
+      ))}
     </Alert>
   );
 }

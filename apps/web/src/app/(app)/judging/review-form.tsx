@@ -44,14 +44,20 @@ import type {
   QueueEntry,
   ReviewFieldLease,
 } from "@/lib/queue";
-import { type ReviewConflict, type ReviewEdits, reviewPatch } from "@/lib/review-draft";
+import {
+  type ReviewConflict,
+  type ReviewEdit,
+  type ReviewEdits,
+  reviewPatch,
+  unsentAnswers,
+} from "@/lib/review-draft";
 import { toast } from "@/lib/toast";
 import { useEventSource } from "@/lib/use-event-source";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
-import { ReviewConflictAlert } from "./review-conflict-alert";
+import { DroppedAnswersAlert, ReviewConflictAlert } from "./review-conflict-alert";
 import { leasedFields, saveReviewEdits } from "./save-review-edits";
 import { useReviewEdits } from "./use-review-edits";
 
@@ -119,7 +125,7 @@ export function ReviewForm({
   // Async results for any other entry are dropped (#1014).
   const currentEntryRef = useRef<number | undefined>(undefined);
   const [conflict, setConflict] = useState<ReviewConflict | null>(null);
-  const [dropped, setDropped] = useState<string[] | null>(null);
+  const [dropped, setDropped] = useState<ReviewEdit[] | null>(null);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [externalUpdate, setExternalUpdate] = useState<string | null>(null);
@@ -179,8 +185,7 @@ export function ReviewForm({
       setStatus(review.status);
       reviewStampRef.current = remoteStamp;
       setConflict(restored.conflict);
-      if (restored.dropped.length > 0)
-        setDropped(restored.dropped.filter((edit) => edit.text).map((edit) => String(edit.value)));
+      if (restored.dropped.length > 0) setDropped(restored.dropped);
       if (external) {
         const last = reviewVersions.at(-1);
         setExternalUpdate(
@@ -328,24 +333,12 @@ export function ReviewForm({
         // another judge. Expired leases are reclaimed; an active owner still blocks.
         const pending: ReviewEdits = new Map(pendingRef.current);
         const patch = reviewPatch(pending);
-        const unasked: Answers = {};
-        if (submit) {
-          for (const question of panel) {
-            const score = scores[question.key];
-            if (
-              !isTextQuestion(question) &&
-              serverRef.current.scores?.[question.key] === undefined &&
-              score !== ""
-            ) {
-              unasked[question.key] = score;
-            }
-          }
-        }
+        const unsent = submit ? unsentAnswers(panel, scores, serverRef.current) : {};
         const textFields = leasedFields(pending);
         for (const field of textFields) await api.acquireReviewFieldLease(entryId, field);
         const review = await api.saveReview(entryId, {
           ...patch,
-          scores: { ...unasked, ...patch.scores },
+          scores: { ...unsent, ...patch.scores },
           submit,
         });
         if (currentEntryRef.current !== entryId) return;
@@ -604,16 +597,7 @@ export function ReviewForm({
               onKeep={() => void save(false)}
             />
           )}
-          {dropped && (
-            <Alert variant="warning" onDismiss={() => setDropped(null)}>
-              {t("evaluationAnswersDropped")}
-              {dropped.map((answer) => (
-                <blockquote key={answer} className="whitespace-pre-wrap">
-                  {answer}
-                </blockquote>
-              ))}
-            </Alert>
-          )}
+          {dropped && <DroppedAnswersAlert answers={dropped} onDismiss={() => setDropped(null)} />}
           {externalUpdate && !conflict && (
             <p role="status" className="text-muted-foreground text-sm">
               {t("criterionUpdatedElsewhere", { fields: externalUpdate })}

@@ -482,7 +482,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         />
       )}
 
-      {canJudge && <PendingReviewDrafts openEntryId={reviewTargetId} />}
+      {/* The room says which evaluation is open, and that one saves its own. */}
+      {canJudge && view && <PendingReviewDrafts openEntryId={reviewTargetId} />}
 
       {actionError && (
         <ContextualError message={actionError} onDismiss={() => setActionError(null)} />

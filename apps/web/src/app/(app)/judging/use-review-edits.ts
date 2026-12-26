@@ -31,7 +31,7 @@ export function useReviewEdits(
   const pendingRef = useRef<ReviewEdits>(new Map());
   const serverRef = useRef<ReviewVersion>({ status: "draft" });
   // The status the pending edits were made over, which a later read of the server may change.
-  const statusRef = useRef("draft");
+  const statusRef = useRef<string | null>("draft");
   const teamRef = useRef(team);
   teamRef.current = team;
 

@@ -21,14 +21,14 @@ export interface ReviewDraft {
   entryId: number;
   team: string;
   /** Review status when the first of these edits began. */
-  status: string;
+  status: string | null;
   edits: ReviewEdits;
 }
 
 export interface ReviewVersion {
   scores?: Record<string, unknown> | null;
   notes?: string | null;
-  status: string;
+  status: string | null;
 }
 
 export type ReviewConflict = "changed" | "submitted";
@@ -128,7 +128,7 @@ export function withoutSavedEdits(edits: ReviewEdits, saved: ReviewEdits): Revie
   return left;
 }
 
-export function settleReviewDraft(key: string, saved: ReviewEdits, status: string): void {
+export function settleReviewDraft(key: string, saved: ReviewEdits, status: string | null): void {
   const stored = readReviewDraft(key);
   if (stored)
     writeReviewDraft(key, { ...stored, status, edits: withoutSavedEdits(stored.edits, saved) });
@@ -168,6 +168,17 @@ export function reviewPatch(edits: ReviewEdits): { scores: Answers; notes?: unkn
   }
   const notes = edits.get("notes");
   return { scores, ...(notes ? { notes: notes.value } : {}) };
+}
+
+/** What a submission adds: the answers the form shows and the server never received. */
+export function unsentAnswers(panel: Question[], answers: Answers, review: ReviewVersion): Answers {
+  const unsent: Answers = {};
+  for (const { key, kind } of panel) {
+    const answer = answers[key];
+    if (kind === "short_text" || kind === "long_text" || answer === "") continue;
+    if (answer !== undefined && review.scores?.[key] === undefined) unsent[key] = answer;
+  }
+  return unsent;
 }
 
 function fitsPanel(panel: Question[], field: string, value: unknown): boolean {
