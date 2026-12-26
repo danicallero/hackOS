@@ -14,7 +14,7 @@ import {
 import { PublicationProperties } from "@/components/common/publication-properties";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TrackTiming } from "@/components/projects/track-timing";
+import { ChallengeTimes, useConfiguredTimes } from "@/components/queue/queue-times";
 import { FieldError } from "@/components/ui/field-error";
 import { useSavedToast } from "@/hooks/use-saved-toast";
 import {
@@ -28,9 +28,6 @@ import { asI18n, type Challenge, textForDisplay, trimmedI18n } from "@/lib/chall
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-
-/** The queue's default for a track without its own target (H39). */
-const DEFAULT_TARGET_SECONDS = 480;
 
 type Patch = (body: Record<string, unknown>) => Promise<void>;
 
@@ -49,16 +46,14 @@ export function ChallengeProperties({
   onSaved: () => void | Promise<void>;
 }) {
   const { t, language } = useLocale();
+  const configured = useConfiguredTimes();
   const patch: Patch = async (body) => {
     await api.patch<Challenge>(`/api/challenges/${challenge.id}`, body);
     await onSaved();
   };
-  const presentation = {
-    label: t("presentationTimePerTeam"),
-    hint: t("hintPresentationTime"),
-    value: t("judgingMinutes", {
-      minutes: String((challenge.target_seconds_per_team ?? DEFAULT_TARGET_SECONDS) / 60),
-    }),
+  const times = {
+    presentationSeconds: challenge.presentation_seconds,
+    preparationSeconds: challenge.preparation_seconds,
   };
   return (
     <PropertyList title={t("challengeDetails")}>
@@ -86,11 +81,13 @@ export function ChallengeProperties({
       )}
       {canAdmin && <MandatoryProperty challenge={challenge} onSave={patch} />}
       {canEditTiming ? (
-        <TrackTiming property={presentation} challengeId={challenge.id} onSaved={onSaved} />
+        <ChallengeTimes times={times} challengeId={challenge.id} onSaved={onSaved} />
       ) : (
-        <Property label={presentation.label} hint={presentation.hint}>
-          {presentation.value}
-        </Property>
+        configured(times).map(({ id, label, value, hint }) => (
+          <Property key={id} label={label} hint={hint}>
+            {value}
+          </Property>
+        ))
       )}
       <WaitingCapacityProperty challenge={challenge} canOpenQueue={canOpenQueue} onSave={patch} />
     </PropertyList>

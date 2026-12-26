@@ -1,25 +1,33 @@
 "use client";
 
-import type { Language } from "@hackos/shared/locale";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { Button } from "@/components/ui/button";
 import { formatDurationMinutes, formatEventDate } from "@/lib/datetime";
-import { type Translate, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { type QueueDraw, redrawQueues } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
 
-/** H29: when a queue ends if every presentation takes the configured time. */
-export function queueEnd(
-  queue: QueueDraw["queues"][number],
-  t: Translate,
-  language: Language,
-): string {
-  return queue.finishesAt
-    ? t("queueDrawEndsAt", { time: formatEventDate(queue.finishesAt, language, "clock") })
-    : t("queueDrawLasts", { duration: formatDurationMinutes(Math.round(queue.minutes), t) });
+/**
+ * H29: when each queue ends if every presentation takes the configured time, or how long it lasts
+ * while the event has no judging hours. Null without a draw.
+ */
+export function useQueueEnd(draw: QueueDraw | null) {
+  const { t, language } = useLocale();
+  if (!draw?.queues.length) return null;
+  const scheduled = draw.queues.every((queue) => queue.finishesAt !== null);
+  return {
+    label: t(scheduled ? "queueDrawEnd" : "queueDrawLength"),
+    of(queueGroupId: number): string | null {
+      const queue = draw.queues.find((drawn) => drawn.queueGroupId === queueGroupId);
+      if (!queue) return null;
+      return scheduled
+        ? formatEventDate(queue.finishesAt, language, "clock")
+        : formatDurationMinutes(Math.round(queue.minutes), t);
+    },
+  };
 }
 
 /** H29: how the last draw went, only while it can still be repeated. */
@@ -35,7 +43,7 @@ export function QueueDrawResult({
   const [drawing, setDrawing] = useState(false);
   const { asked, met } = draw.wishes;
   const teams = (count: number) =>
-    count === 0 ? t("queueDrawNone") : `${count} ${t(count === 1 ? "teamLabel" : "teamsLabel")}`;
+    count === 0 ? t("queueDrawNone") : t("queueDrawTeams", { count });
 
   async function drawAgain() {
     setDrawing(true);

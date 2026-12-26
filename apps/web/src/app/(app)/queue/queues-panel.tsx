@@ -8,15 +8,16 @@ import { ListPlusIcon } from "@phosphor-icons/react/dist/csr/ListPlus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
-import { MoreMenu } from "@/components/common/more-menu";
+import { MobileFacts, MobileLinkRow } from "@/components/common/mobile-row";
 import { PageSection } from "@/components/common/page-section";
+import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { useConfiguredTimes } from "@/components/queue/queue-times";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -28,10 +29,9 @@ import {
   type QueueGroup,
   splitQueueGroup,
 } from "@/lib/queue";
-import { queueSummaryValues } from "@/lib/queue-summary";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { QueueDrawResult, queueEnd } from "./queue-draw-result";
+import { QueueDrawResult, useQueueEnd } from "./queue-draw-result";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
 interface EnterpriseQueues {
@@ -62,6 +62,20 @@ function byEnterprise(groups: QueueGroup[]): EnterpriseQueues[] {
     entry.challenges.push(...queue.challenges);
   }
   return [...map.values()];
+}
+
+const queueHref = (queue: QueueGroup) => `/queue/queues/${queue.id}`;
+const challengeTitles = (queue: QueueGroup) =>
+  queue.challenges.map((challenge) => challenge.title).join(", ");
+
+function SharedQueueIcon() {
+  const { t } = useLocale();
+  return (
+    <StackIcon
+      className="text-muted-foreground size-4 shrink-0"
+      aria-label={t("sharedQueueLabel")}
+    />
+  );
 }
 
 export function QueuesPanel({
@@ -140,13 +154,16 @@ function EnterpriseQueuesCard({
   draw: QueueDraw | null;
   onChanged: () => Promise<void>;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const [creating, setCreating] = useState(false);
   const { open: editorOpen, value: editorShown, key: editorKey } = useOverlayPresence(creating);
   const [busy, setBusy] = useState(false);
   const [splitQueueId, setSplitQueueId] = useState<number | null>(null);
   const [clearQueueId, setClearQueueId] = useState<number | null>(null);
   const [queueActionBusyId, setQueueActionBusyId] = useState<number | null>(null);
+
+  const configured = useConfiguredTimes();
+  const end = useQueueEnd(draw);
 
   const { enterpriseId } = enterprise;
   const availableChallenges = enterprise.queues
@@ -156,11 +173,6 @@ function EnterpriseQueuesCard({
 
   const queueName = (id: number | null) =>
     enterprise.queues.find((queue) => queue.id === id)?.displayName ?? "";
-
-  const endOf = (id: number) => {
-    const drawn = draw?.queues.find((queue) => queue.queueGroupId === id);
-    return drawn ? `, ${queueEnd(drawn, t, language)}` : "";
-  };
 
   const guard = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -205,6 +217,91 @@ function EnterpriseQueuesCard({
     }
   };
 
+  const actionsBlocked = busy || queueActionBusyId !== null;
+  const rowActions = (queue: QueueGroup): RowAction[] => [
+    {
+      id: "generate",
+      label: t("generateQueue"),
+      icon: <ListPlusIcon aria-hidden="true" />,
+      disabled: actionsBlocked,
+      onSelect: () => void generateOneQueue(queue.id),
+    },
+    ...(queue.shared && !queue.evaluationStarted
+      ? [
+          {
+            id: "split",
+            label: t("splitSharedQueue"),
+            icon: <ArrowsSplitIcon aria-hidden="true" />,
+            disabled: actionsBlocked,
+            onSelect: () => setSplitQueueId(queue.id),
+          },
+        ]
+      : []),
+    ...(queue.evaluationStarted
+      ? []
+      : [
+          {
+            id: "clear",
+            label: t("clearQueue"),
+            icon: <TrashIcon aria-hidden="true" />,
+            destructive: true,
+            disabled: actionsBlocked,
+            onSelect: () => setClearQueueId(queue.id),
+          },
+        ]),
+  ];
+
+  // Fixed widths: the columns of every company's table line up.
+  const columns: Column<QueueGroup>[] = [
+    {
+      id: "queue",
+      header: t("columnQueue"),
+      cell: (queue) => (
+        <span className="flex min-w-0 items-center gap-2">
+          {queue.shared && <SharedQueueIcon />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate type-row-title">{queue.displayName}</span>
+            {queue.shared && <span {...ROW_META}>{challengeTitles(queue)}</span>}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: "rooms",
+      header: t("rooms"),
+      width: "w-20",
+      align: "right",
+      cell: (queue) => queue.rooms.length,
+    },
+    {
+      id: "teams",
+      header: t("queueTeams"),
+      width: "w-24",
+      align: "right",
+      cell: (queue) => queue.teams,
+    },
+    ...(["presentation", "preparation"] as const).map(
+      (time): Column<QueueGroup> => ({
+        id: time,
+        header: t(`${time}Time`),
+        width: "w-48",
+        align: "right",
+        cell: (queue) => configured(queue).find(({ id }) => id === time)?.value,
+      }),
+    ),
+    ...(end
+      ? [
+          {
+            id: "end",
+            header: end.label,
+            width: "w-40",
+            align: "right",
+            cell: (queue) => end.of(queue.id),
+          } satisfies Column<QueueGroup>,
+        ]
+      : []),
+  ];
+
   return (
     <PageSection
       prominent
@@ -222,72 +319,40 @@ function EnterpriseQueuesCard({
         ) : undefined
       }
     >
-      <ul className="divide-border divide-y">
-        {enterprise.queues.map((queue) => (
-          <li key={queue.id} className="list-row group/row flex min-h-14 items-center gap-3">
-            <Link
-              href={`/queue/queues/${queue.id}`}
-              className="row-target flex min-w-0 flex-1 items-center gap-3 py-2"
-            >
-              {queue.shared && (
-                <StackIcon
-                  className="text-muted-foreground size-4 shrink-0"
-                  aria-label={t("sharedQueueLabel")}
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate type-label">{queue.displayName}</p>
-                {queue.challenges.length > 1 && (
-                  <p className="truncate type-meta">
-                    {queue.challenges.map((challenge) => challenge.title).join(", ")}
-                  </p>
-                )}
-                <p className="truncate type-meta tabular-nums">
-                  {t(
-                    queue.challenges.length > 1 ? "queueSummary" : "queueSummaryWithoutChallenges",
-                    queueSummaryValues(t, {
-                      challenges: queue.challenges.length,
-                      rooms: queue.rooms.length,
-                      teams: queue.teams,
-                    }),
-                  )}
-                  {endOf(queue.id)}
-                </p>
-              </div>
-            </Link>
-            <div className="flex shrink-0 items-center gap-1">
-              <MoreMenu
-                variant="ghost"
-                size="icon-xs"
-                disabled={busy || queueActionBusyId !== null}
-                label={t("rowActionsAria", { name: queue.displayName })}
-                revealOnRowHover
-                className="[&_svg]:size-4!"
-              >
-                <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
-                  <ListPlusIcon className="size-4" aria-hidden="true" />
-                  {t("generateQueue")}
-                </DropdownMenuItem>
-                {queue.shared && !queue.evaluationStarted && (
-                  <DropdownMenuItem onSelect={() => setSplitQueueId(queue.id)}>
-                    <ArrowsSplitIcon className="size-4" aria-hidden="true" />
-                    {t("splitSharedQueue")}
-                  </DropdownMenuItem>
-                )}
-                {!queue.evaluationStarted && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => setClearQueueId(queue.id)}
-                  >
-                    <TrashIcon className="size-4" aria-hidden="true" />
-                    {t("clearQueue")}
-                  </DropdownMenuItem>
-                )}
-              </MoreMenu>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label={enterprise.enterpriseName}
+        columns={columns}
+        data={enterprise.queues}
+        getRowId={(queue) => String(queue.id)}
+        getRowHref={queueHref}
+        rowName={(queue) => queue.displayName}
+        rowActions={rowActions}
+        empty={{ title: t("noQueuesYet"), art: "list" }}
+        renderMobileRow={(queue) => (
+          <MobileLinkRow
+            href={queueHref(queue)}
+            title={queue.displayName}
+            leading={queue.shared && <SharedQueueIcon />}
+            control={
+              <RowActions
+                menuOnly
+                menuLabel={t("rowActionsAria", { name: queue.displayName })}
+                actions={rowActions(queue)}
+              />
+            }
+          >
+            {queue.shared && <span>{challengeTitles(queue)}</span>}
+            <MobileFacts
+              items={[
+                { id: "rooms", label: t("rooms"), value: queue.rooms.length },
+                { id: "teams", label: t("queueTeams"), value: queue.teams },
+                ...(end ? [{ id: "end", label: end.label, value: end.of(queue.id) }] : []),
+              ]}
+            />
+            <MobileFacts items={configured(queue)} />
+          </MobileLinkRow>
+        )}
+      />
 
       {editorShown && (
         <SharedQueueEditor

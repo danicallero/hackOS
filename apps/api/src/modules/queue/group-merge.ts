@@ -28,6 +28,13 @@ import { QUEUE_WAITING_CAPACITY_SQL, setQueueWaitingCapacity } from "./waiting-c
  *   to the FK's `ON DELETE CASCADE`.
  */
 
+interface QueueGroupChallenge {
+  id: number;
+  title: string;
+  presentationSeconds: number;
+  preparationSeconds: number;
+}
+
 export interface QueueGroupSummary {
   id: number;
   enterpriseId: number;
@@ -37,7 +44,11 @@ export interface QueueGroupSummary {
   displayName: string;
   /** Of each room without a value of its own. */
   maxInWaitingArea: number;
-  challenges: Array<{ id: number; title: string }>;
+  /** H39: the configured times the queue applies, from `queue_group_timing()`. */
+  presentationSeconds: number;
+  preparationSeconds: number;
+  /** Each with its own times; without a target of its own a challenge takes the queue's. */
+  challenges: QueueGroupChallenge[];
   /** `maxInWaitingArea` is null while the room uses the queue's. */
   rooms: Array<{ id: number; name: string; maxInWaitingArea: number | null }>;
   criteria: Question[] | null;
@@ -48,13 +59,20 @@ export interface QueueGroupSummary {
   evaluationStarted: boolean;
 }
 
+const TIMING_PRESENTATION_SECONDS = "round(timing.target_minutes * 60)::int";
+
 const GROUP_SUMMARY_SQL = `
   SELECT qg.id, qg.enterprise_id, e.name AS enterprise_name,
          e.logo_url AS enterprise_logo_url,
          COALESCE(e.logo_negative_url, e.logo_url) AS enterprise_logo_negative_url,
          qg.display_name, qg.judging_panel_criteria,
          ${QUEUE_WAITING_CAPACITY_SQL} AS max_in_waiting_area,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title) ORDER BY c.id)
+         ${TIMING_PRESENTATION_SECONDS} AS presentation_seconds,
+         round(timing.preparation_minutes * 60)::int AS preparation_seconds,
+         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title,
+                            'presentationSeconds',
+                            COALESCE(c.target_seconds_per_team, ${TIMING_PRESENTATION_SECONDS}),
+                            'preparationSeconds', c.preparation_seconds) ORDER BY c.id)
                      FROM queue_group_challenges qgc
                      JOIN challenges c ON c.id = qgc.challenge_id
                     WHERE qgc.queue_group_id = qg.id), '[]'::jsonb) AS challenges,
@@ -78,6 +96,7 @@ const GROUP_SUMMARY_SQL = `
                     AND (qe.status = 'completed' OR ar.status = 'submitted')) AS evaluation_started
     FROM queue_groups qg
     JOIN enterprises e ON e.id = qg.enterprise_id
+   CROSS JOIN LATERAL queue_group_timing(qg.id) timing
    WHERE NOT EXISTS (
      SELECT 1
        FROM queue_group_challenges hidden_qgc
@@ -143,7 +162,9 @@ function toSummary(row: {
   display_name: string;
   judging_panel_criteria: unknown;
   max_in_waiting_area: number;
-  challenges: Array<{ id: number; title: string }>;
+  presentation_seconds: number;
+  preparation_seconds: number;
+  challenges: QueueGroupChallenge[];
   rooms: QueueGroupSummary["rooms"];
   teams: number;
   evaluation_started: boolean;
@@ -156,6 +177,8 @@ function toSummary(row: {
     enterpriseLogoNegativeUrl: row.enterprise_logo_negative_url,
     displayName: row.display_name,
     maxInWaitingArea: row.max_in_waiting_area,
+    presentationSeconds: row.presentation_seconds,
+    preparationSeconds: row.preparation_seconds,
     challenges: row.challenges ?? [],
     rooms: row.rooms ?? [],
     criteria: Array.isArray(row.judging_panel_criteria)
