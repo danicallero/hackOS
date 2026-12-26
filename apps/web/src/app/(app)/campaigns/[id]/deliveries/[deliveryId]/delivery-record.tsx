@@ -11,9 +11,8 @@ import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList, TextProperty } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
-import { approverName, DELIVERY_KIND, DELIVERY_STATUS } from "@/lib/campaign-delivery-copy";
+import { approverName, DELIVERY_KIND, deliveryState } from "@/lib/campaign-delivery-copy";
 import { authorName } from "@/lib/campaign-pieces";
-import { SEND_STATUS } from "@/lib/campaign-send-copy";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
@@ -32,9 +31,7 @@ export function DeliveryRecord({
   children: ReactNode;
 }) {
   const { t, language } = useLocale();
-  const { tone, label } = delivery.send
-    ? SEND_STATUS[delivery.send.status]
-    : DELIVERY_STATUS[delivery.status];
+  const { tone, label } = deliveryState(delivery);
   const { approval } = delivery;
   const date = (at: string) => formatEventDate(at, language, "dateTime");
   return (

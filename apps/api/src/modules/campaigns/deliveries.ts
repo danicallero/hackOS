@@ -26,7 +26,7 @@ import type {
   DeliveryParams,
   UpdateDeliveryInput,
 } from "./schemas.js";
-import { readSendStatus } from "./send-state.js";
+import { readSendStatuses } from "./send-state.js";
 import { getCampaign, lockActiveCampaign } from "./service.js";
 
 interface DeliveryRow extends AuthorRow {
@@ -53,10 +53,9 @@ const SELECT_DELIVERY = `SELECT d.id, d.campaign_id, d.kind, d.name, d.status, d
   ${FROM_DELIVERIES}`;
 
 async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDelivery[]> {
-  const scheduled = await readLastScheduledSends(
-    db,
-    rows.map(({ id }) => id),
-  );
+  const ids = rows.map(({ id }) => id);
+  const scheduled = await readLastScheduledSends(db, ids);
+  const sends = await readSendStatuses(db, ids);
   return rows.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
@@ -69,6 +68,7 @@ async function present(db: Queryable, rows: DeliveryRow[]): Promise<CampaignDeli
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
     scheduledSend: scheduled.get(row.id) ?? null,
+    send: sends.get(row.id) ?? null,
   }));
 }
 
@@ -88,8 +88,7 @@ export async function findDelivery(
   const items = await readItems(db, delivery);
   const email = await readEmail(db, delivery);
   const audience = email && (await readAudience(db, delivery));
-  const send = await readSendStatus(db, delivery.id);
-  const content = { ...delivery, items, ...(email && { email, audience }), send };
+  const content = { ...delivery, items, ...(email && { email, audience }) };
   // A canceled delivery never goes out, so nothing can stop it.
   const problems = delivery.status === "canceled" ? [] : await deliveryProblems(db, content);
   return { ...content, problems };

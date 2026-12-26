@@ -44,7 +44,7 @@ export function registerCampaignDeliveryRoutes(app: FastifyInstance): void {
         querystring: deliveryListQuery,
         summary: "List a campaign's deliveries",
         description:
-          "Deliveries of one campaign, newest first: `limit` (1..200, 50 by default), `offset` and `total`. `status` keeps drafts, approved or canceled ones, `kind` email or social. `scheduled=true` keeps the ones waiting for their time, the next one first, and `false` the others. Without their files, which come with each delivery (#1420).",
+          "Deliveries of one campaign, newest first: `limit` (1..200, 50 by default), `offset` and `total`. `status` keeps drafts, approved or canceled ones, `kind` email or social. `scheduled=true` keeps the ones waiting for their time, the next one first, and `false` the others. `send` says whether the send of each one started and how it is. Without their files, which come with each delivery (#1420).",
       },
     },
     async (req) => listDeliveries(actorOf(req), req.params.id, req.query),
