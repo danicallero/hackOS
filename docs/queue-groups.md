@@ -110,8 +110,13 @@ all read it from there.
 |---|---|---|
 | The queue's | `PATCH /api/queue/groups/:queueGroupId` | rooms with their own value keep it |
 | A challenge's | `PATCH /api/challenges/:id` | changes its queue's; refused with 409 `queue_capacity_shared` when other challenges share the queue |
-| A room's (`queue:admin`) | `PATCH /api/queue/rooms/:roomId/state` | only that room's; `null` returns it to the queue's |
+| A room's | `PATCH /api/queue/rooms/:roomId/state` | only that room's; `null` returns it to the queue's |
 
+- A room's is changed by whoever may change its queue's: `queue:admin`,
+  `sponsors:manage` or a representative of the company that owns the queue. The
+  route checks the queue the room serves (`authorizeRoomCapacity`), again with
+  the room locked, so a room that moves to another company meanwhile answers 409.
+  Only `queue:admin` gets that far with a room that serves no queue.
 - A queue with a single room has one value: changing the room's changes the
   queue's, and changing the queue's clears the room's.
 - Merging keeps the highest value of the merged queues; splitting gives every
@@ -234,10 +239,8 @@ top, is therefore called at the number it shows.
 To call a team earlier, move it: nothing else changes the call order.
 
 The estimate is the time until the **call**, so it counts only the teams still to
-be called (`call_rank`), not the ones at the door. Participant and pre-call ETA use the same live throughput boundary,
-`queue_group_pace()`: the group's learned cycle divided by the number of
-serving rooms whose queue state is not paused. A paused room contributes no
-capacity; when no serving room is active, one slot takes the full cycle (see
+be called (`call_rank`), not the ones at the door. Every surface uses the same formula, which knows the
+rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
 
 ### Call once
@@ -419,13 +422,17 @@ Room → **enterprise** pooling lives on `/queue/rooms` (admin-only, `queue:admi
 on a queue's own page (Judging queues → a queue → Rooms), reachable by both
 `queue:admin` and the enterprise's own reps.
 
-## Deliberately not aggregated
+## Presentation and preparation times
 
-`roomPace`'s presentation-time ceiling resolves a merged group to its **lowest
-challenge id** and uses that challenge's limit. That is a product decision, not
-a gap: limits are **never** summed, averaged, or otherwise combined across a
-group's challenges. If a merged group ever needs a single number, it picks one
-member's — don't replace this with anything computed from the set.
+They belong to each challenge. A shared queue applies the shortest
+`target_seconds_per_team` and the longest `preparation_seconds` of its
+challenges, 8 and 2 minutes by default. `queue_group_timing()` holds that rule:
+`GET /api/queue/groups` (`presentationSeconds`, `preparationSeconds`), the room
+pace and the challenge all return its result, and the web only shows it. The
+queue page edits them for a queue with one challenge; for a shared queue it
+shows them and edits each challenge in its row.
+
+## Queue generation and bulk work
 
 Queue generation reads eligible project–challenge pairs in one batch. Pausing a
 room and clearing a group batch entry updates and preserve one history and one

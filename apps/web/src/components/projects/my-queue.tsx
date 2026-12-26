@@ -2,7 +2,7 @@
 
 import { QUEUE_ART } from "@hackos/shared/mascot-art";
 import {
-  formatEtaMinutes,
+  formatEtaLine,
   QUEUE_CARD_STEPS,
   QUEUE_STEP_NAME,
   type QueueStep,
@@ -92,7 +92,7 @@ function WaitingRow({
 }) {
   const { t } = useLocale();
   const done = step === "done";
-  const eta = done ? null : formatEtaMinutes(entry.etaMinutes, t);
+  const eta = done ? null : formatEtaLine(entry.etaMinutes, t);
   const rooms = entry.rooms.map((room) => room.name).join(", ");
   const className = "flex min-w-0 items-start gap-4 py-3";
   const content = (
@@ -119,7 +119,7 @@ function WaitingRow({
         {eta && (
           <p className="flex items-center gap-1 tabular-nums">
             <ClockIcon aria-hidden="true" className="size-4 shrink-0" />
-            {(entry.etaMinutes ?? 0) > 0 ? t("queueEtaLine", { eta }) : eta}
+            {eta}
           </p>
         )}
         {!done && rooms && (

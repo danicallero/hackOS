@@ -5,6 +5,7 @@ import {
   resolveRoom,
 } from "@hackos/shared/localized-text";
 import type { I18nText } from "@hackos/shared/questions";
+import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -836,14 +837,6 @@ function queueStatusLabel(status: string, t: ReturnType<typeof useLocale>["t"]):
   }
 }
 
-function formatEta(minutes: number, anyMoment: string): string {
-  if (minutes <= 0) return anyMoment;
-  if (minutes < 60) return `~${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return remainder ? `~${hours}h ${remainder}m` : `~${hours}h`;
-}
-
 function historyActionLabel(row: HistoryRow, t: ReturnType<typeof useLocale>["t"]): string {
   return t("teamDetailHistoryTransition", {
     from: queueStatusLabel(row.previous_status, t),
@@ -990,6 +983,7 @@ function QueueDetailView({
 }) {
   const { language } = useLocale();
   const eventZone = useEventTimeZone();
+  const wait = formatEtaMinutes(queue.eta_minutes, t);
   return (
     <>
       <Section>
@@ -1035,7 +1029,7 @@ function QueueDetailView({
           </>
         ) : null}
 
-        {queue.position != null || queue.eta_minutes != null || queue.call_count > 0 ? (
+        {queue.position != null || wait || queue.call_count > 0 ? (
           <>
             <Separator inset={16} />
             <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
@@ -1046,12 +1040,8 @@ function QueueDetailView({
                   value={queue.position}
                 />
               ) : null}
-              {queue.eta_minutes != null ? (
-                <QueueFactRow
-                  symbol="hourglass"
-                  label={t("queueWaitLabel")}
-                  value={formatEta(queue.eta_minutes, t("queueAnyMoment"))}
-                />
+              {wait ? (
+                <QueueFactRow symbol="hourglass" label={t("queueWaitLabel")} value={wait} />
               ) : null}
               {queue.call_count > 0 ? (
                 <QueueFactRow
