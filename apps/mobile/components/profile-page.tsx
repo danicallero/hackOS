@@ -61,6 +61,7 @@ import {
   PROFILE_NAME_LINE,
   PROFILE_NAME_SIZE,
   PROFILE_PHOTO_FOOT_BLUR,
+  PROFILE_PHOTO_FOOT_SHADE,
   PROFILE_PULL_COLLAPSE,
   PROFILE_PULL_EXPAND,
   PROFILE_PULL_GALLERY,
@@ -106,7 +107,19 @@ const DRAWN_COPY = {
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)";
-const FOOT_SHADE = "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 100%)";
+const FOOT =
+  Platform.OS === "android"
+    ? PROFILE_PHOTO_FOOT_SHADE
+    : {
+        height: PROFILE_PHOTO_FOOT_BLUR,
+        stops: [
+          [0, 0],
+          [1, 0.28],
+        ],
+      };
+const FOOT_SHADE = `linear-gradient(to bottom, ${FOOT.stops
+  .map(([at, alpha]) => `rgba(0,0,0,${alpha}) ${at * 100}%`)
+  .join(", ")})`;
 /** UIScrollView deceleration: a release at v pt/ms comes to rest about 500v further. */
 const GLIDE_PROJECTION = 500;
 /** In pt/ms of page offset: iOS reports it so, Android reports the finger's in px/ms, reversed. */
@@ -1026,7 +1039,7 @@ function ProfileHeader({
             style={[
               {
                 bottom: 0,
-                height: PROFILE_PHOTO_FOOT_BLUR,
+                height: FOOT.height,
                 left: 0,
                 position: "absolute",
                 right: 0,
@@ -1036,7 +1049,7 @@ function ProfileHeader({
           >
             <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
           </Animated.View>
-          {footShown ? (
+          {footShown && Platform.OS !== "android" ? (
             <TopEdgeBlur
               edge="bottom"
               dark
@@ -1045,20 +1058,23 @@ function ProfileHeader({
               progress={footBlur}
             />
           ) : null}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                experimental_backgroundImage: TOP_SCRIM,
-                height: insets.top + 64,
-                left: 0,
-                position: "absolute",
-                right: 0,
-                top: 0,
-              },
-              scrim,
-            ]}
-          />
+          {/* Under iOS's status bar; Android hides its own over the photo. */}
+          {Platform.OS === "android" ? null : (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  experimental_backgroundImage: TOP_SCRIM,
+                  height: insets.top + 64,
+                  left: 0,
+                  position: "absolute",
+                  right: 0,
+                  top: 0,
+                },
+                scrim,
+              ]}
+            />
+          )}
           <TapSurface
             testID="profile-photo-press"
             accessible={false}

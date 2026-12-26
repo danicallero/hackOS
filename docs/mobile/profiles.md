@@ -111,6 +111,9 @@ the mascot is drawn only when there is no photo.
   The neck is the drawn black shape itself (Android's mask view does not redraw an animated
   mask) and the blurred copy is left out. The soft bands are plain fades there, so they fade
   in with the scroll (`TopEdgeBlur`'s `progress`) instead of scaling a blur.
+  The open photo's foot has a taller, translucent shade (`PROFILE_PHOTO_FOOT_SHADE`) in place of the
+  blur: `TopEdgeBlur`'s near-solid Android fade is for bars, and over a photo it is a black slab.
+  The shade at the top is iOS only, for the status bar Android hides there.
 - The zoom transition a profile opens with also closes it on a downward drag, the same
   drag that opens the photo; with a photo only the swipe from the left edge closes it
   (`usePreventZoomTransitionDismissal`).
