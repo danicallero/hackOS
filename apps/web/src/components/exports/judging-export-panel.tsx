@@ -81,52 +81,54 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       title={t("judgingExportTitle")}
       icon={GavelIcon}
     >
-      {canExportAll && (
-        <div className="border-b border-border pb-4">
-          <ExportRow
-            name={t("allJudgingQueues")}
-            hint={t("allJudgingQueuesHint")}
-            href={`${API_URL}/api/queue/export/queues.csv`}
+      <div className="space-y-4">
+        {canExportAll && (
+          <div className="border-b border-border pb-4">
+            <ExportRow
+              name={t("allJudgingQueues")}
+              hint={t("allJudgingQueuesHint")}
+              href={`${API_URL}/api/queue/export/queues.csv`}
+            />
+          </div>
+        )}
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={() => void load()} loading={loading}>
+            <ArrowsClockwiseIcon aria-hidden="true" />
+            {t("refreshChallenges")}
+          </Button>
+        </div>
+        {error && <ContextualError title={t("judgingExportLoadFailed")} message={error} />}
+        <div className="space-y-2">
+          <label htmlFor="judging-export-challenge" className="type-label">
+            {t("selectChallengeToExport")}
+          </label>
+          <EntityCombobox
+            id="judging-export-challenge"
+            options={challenges}
+            value={selectedChallenge}
+            onChange={setSelectedChallenge}
+            getId={(challenge) => challenge.id}
+            getLabel={(challenge) => textForDisplay(challenge.title, language)}
+            disabled={loading || challenges.length === 0}
+            placeholder={t("selectChallengeToExport")}
+            searchPlaceholder={t("searchChallenges")}
+            emptyText={t("noChallengesToExport")}
           />
         </div>
-      )}
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={() => void load()} loading={loading}>
-          <ArrowsClockwiseIcon aria-hidden="true" />
-          {t("refreshChallenges")}
-        </Button>
-      </div>
-      {error && <ContextualError title={t("judgingExportLoadFailed")} message={error} />}
-      <div className="space-y-2">
-        <label htmlFor="judging-export-challenge" className="type-label">
-          {t("selectChallengeToExport")}
-        </label>
-        <EntityCombobox
-          id="judging-export-challenge"
-          options={challenges}
-          value={selectedChallenge}
-          onChange={setSelectedChallenge}
-          getId={(challenge) => challenge.id}
-          getLabel={(challenge) => textForDisplay(challenge.title, language)}
-          disabled={loading || challenges.length === 0}
-          placeholder={t("selectChallengeToExport")}
-          searchPlaceholder={t("searchChallenges")}
-          emptyText={t("noChallengesToExport")}
-        />
-      </div>
-      <div className="space-y-3 border-t border-border pt-4">
-        {challengeId > 0 && (
-          <>
-            <ExportRow
-              name={t("judgingQueue")}
-              href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
-            />
-            <ExportRow
-              name={t("judgingEvaluations")}
-              href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
-            />
-          </>
-        )}
+        <div className="space-y-3 border-t border-border pt-4">
+          {challengeId > 0 && (
+            <>
+              <ExportRow
+                name={t("judgingQueue")}
+                href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}
+              />
+              <ExportRow
+                name={t("judgingEvaluations")}
+                href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}
+              />
+            </>
+          )}
+        </div>
       </div>
     </SidePanelEditor>
   );

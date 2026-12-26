@@ -60,10 +60,19 @@ intentionally omitted from this operational view.
 Each queue has one waiting room capacity (H46), set on the queue page. A
 challenge with a queue of its own can also change it from the challenge page; in
 a shared queue the challenge page only shows it and links to the queue. When
-several rooms serve the queue, a queue admin can give one room its own capacity,
-on the queue page or with the pencil beside **At the door** in the judging desk.
+several rooms serve the queue, whoever can change the queue's can give one room
+its own capacity, on the queue page or with the pencil beside **At the door** in
+the judging desk: queue and sponsor administrators, and representatives of the
+company in the rooms serving its queues.
 Changing the queue's leaves that room as it is; emptying the room's on the queue
 page returns it to the queue's.
+
+The queues list and the queue page show each queue's **Presentation time** and
+**Preparation time** (H39), as configured, never as measured. The queue page
+edits both when the queue has one challenge. A shared queue applies the shortest
+presentation and the longest preparation of its challenges, so its page edits
+them in each challenge. The judging desk shows the same two times; when there is
+not enough time left, the presentation one says what it was shortened from.
 
 **Remind waiting room** stays visible on a called team row and repeats the
 original “come to room X and wait” notification without asking the team to

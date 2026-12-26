@@ -9,8 +9,8 @@ The runtime has **640 non-HEAD application route rows** plus the single Better A
 | public | 33 |
 | token | 16 |
 | authenticated | 118 |
-| capability | 352 |
-| contextual | 121 |
+| capability | 351 |
+| contextual | 122 |
 | **total** | **640** |
 
 Public/token snapshot: public rows are health, telemetry, public content/announcement/TV/invalidation only; token rows are invite and reusable account-link lookup/acceptance, confirmation, duplicate-application merge links, verification resend, scoped wallet access, and Apple PassKit protocol flows, and the GitHub App webhook signature. The sole exemption is Better Auth's generated `/api/auth/*` catch-all.
@@ -480,7 +480,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/queue/rooms/:roomId/pace` | contextual:room-read (params.roomId) |
 | POST | `/api/queue/rooms/:roomId/pause` | contextual:room-operate (params.roomId) + email-verification:caller |
 | POST | `/api/queue/rooms/:roomId/resume` | contextual:room-operate (params.roomId) + email-verification:caller |
-| PATCH | `/api/queue/rooms/:roomId/state` | capability:queue:admin + email-verification:caller |
+| PATCH | `/api/queue/rooms/:roomId/state` | contextual:room-capacity-manage (params.roomId) + email-verification:caller |
 | GET | `/api/queue/rooms/:roomId/view` | contextual:room-read (params.roomId) |
 | POST | `/api/queue/rooms/pause-all` | capability:queue:admin + email-verification:caller |
 | POST | `/api/queue/rooms/resume-all` | capability:queue:admin + email-verification:caller |
