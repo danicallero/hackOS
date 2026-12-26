@@ -808,6 +808,7 @@
   "diaryScanRateLimited": "Too many scans. Try again in a minute.",
   "diaryScanError": "Couldn't save. Try again.",
   "diaryScanQueued": "Saved. It will be added to your contacts when you're back online.",
+  "diaryPendingRefused": "Couldn't add these offline scans",
   "diaryPendingScans": "Waiting for connection: {count}",
   "diaryActionError": "Couldn't update your contacts.",
   "diaryViews": "Contacts view",
