@@ -103,8 +103,8 @@ async function readGroups(client: Queryable, fixtureMarker: boolean): Promise<Gr
     });
   const { rows } = await client.query<GroupRow>(
     `SELECT own.id, own.challenge_ids,
-            GREATEST(1, (SELECT count(*) FROM room_queue_groups rqg
-                          WHERE rqg.queue_group_id = own.id))::int AS rooms,
+            GREATEST(1, (SELECT count(*) FROM rooms rm
+                          WHERE rm.queue_group_id = own.id))::int AS rooms,
             (timing.target_minutes + timing.preparation_minutes)::double precision AS cycle_minutes,
             timing.preparation_minutes::double precision AS preparation_minutes
        FROM (SELECT qg.id, array_agg(c.id ORDER BY c.id) AS challenge_ids

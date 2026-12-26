@@ -66,6 +66,18 @@ if [[ "${1:-}" == inspect ]]; then
   esac
   exit 0
 fi
+# A shell command in an image, whose files are $FAKE_ROOT/images/<tag>.
+if [[ "${1:-}" == run ]]; then
+  image="${*: -3:1}"
+  mkdir -p "$r/images/${image##*:}/db/migrations"
+  cd "$r/images/${image##*:}"
+  exec sh -c "${*: -1}"
+fi
+if [[ "${1:-}" == start ]]; then
+  shift
+  for id in "$@"; do echo "start $(cat "$c/$id")" >>"$r/calls"; done
+  exit 0
+fi
 if [[ "${1:-}" == stop || "${1:-}" == rm ]]; then
   action="$1"; shift
   for id in "$@"; do
@@ -87,8 +99,29 @@ printf '%s api=%s web=%s %s\n' "$sub" "${API_IMAGE_TAG:-}" "${WEB_IMAGE_TAG:-}" 
 case "$sub" in
   ps) ids_for "${*: -1}" ;;
   config) if [[ " $* " == *" --hash "* ]]; then printf '%s %s\n' "${*: -1}" "$(tag_for "${*: -1}")"; fi ;;
-  run) if [[ " $* " == *" migrate "* && -f "$r/migrate-fails" ]]; then echo 'migration failed' >&2; exit 1; fi ;;
+  run)
+    if [[ " $* " == *" migrate "* ]]; then
+      if [[ -f "$r/migrate-fails" ]]; then echo 'migration failed' >&2; exit 1; fi
+      for undo in "$r/images/$API_IMAGE_TAG"/db/planned-stops/*.undo.sql; do
+        [[ -e "$undo" ]] || continue
+        name="$(basename "$undo" .undo.sql)"
+        grep -qx "$name.sql" "$r/ledger" 2>/dev/null && continue
+        [[ "$*" == *hackos.services_stopped=on* ]] || { echo 'needs a planned stop' >&2; exit 1; }
+        echo "$name.sql" >>"$r/ledger"
+      done
+    fi ;;
+  exec)
+    case "$*" in
+      *pg_dump*) echo dump ;;
+      *pg_restore*) echo 'TABLE DATA public _migrations' ;;
+      *to_regclass*) echo t ;;
+      *"name = '"*) all="$*"; name="${all##*name = \'}"; grep -cx "${name%%\'*}" "$r/ledger" 2>/dev/null || true ;;
+      # The fake way back is the name of what it undoes; the fake check, its own report.
+      *--single-transaction*) read -r name; grep -vx "$name.sql" "$r/ledger" >"$r/ledger.new" || true; mv "$r/ledger.new" "$r/ledger" ;;
+      *psql*) cat ;;
+    esac ;;
   up)
+    if [[ "$*" == *force-recreate* && -f "$r/cut" ]]; then rm -f "$r/cut"; kill -HUP "$PPID"; fi
     scale="" services=() force=false
     while (($#)); do
       case "$1" in
@@ -119,7 +152,9 @@ chmod 700 "$root/bin/"* "$root/check-env.sh"
 
 # run_deploy <environment> <topology> <scenario> [deploy_api] [deploy_web]
 #   topology: proxy (rolling) | legacy (api/web still publish ports)
-#   scenario: ok | api-unhealthy | migrate-fails
+#   scenario: ok | api-unhealthy | migrate-fails | cut (HUP while the new API starts)
+# $planned: new (the new release adds a migration that needs a planned stop) |
+#   refused (its check says STOP) | back (the running release has it and $new does not)
 run_deploy() {
   local environment="$1" topology="$2" scenario="$3" svc
   export FAKE_ROOT="$root/fake" HACKOS_APP_DIR="$root/app"
@@ -135,12 +170,26 @@ run_deploy() {
   case "$scenario" in
     api-unhealthy) printf 'api %s\n' "$new" >"$FAKE_ROOT/bad" ;;
     migrate-fails) touch "$FAKE_ROOT/migrate-fails" ;;
+    cut) touch "$FAKE_ROOT/cut" ;;
+  esac
+  touch "$FAKE_ROOT/ledger"
+  local with_it="$new"
+  [[ "${planned:-}" == back ]] && with_it="$old"
+  if [[ -n "${planned:-}" ]]; then
+    mkdir -p "$FAKE_ROOT/images/$with_it/db/migrations" "$FAKE_ROOT/images/$with_it/db/planned-stops"
+    touch "$FAKE_ROOT/images/$with_it/db/migrations/9001_big.sql"
+    echo 9001_big >"$FAKE_ROOT/images/$with_it/db/planned-stops/9001_big.undo.sql"
+    echo 'RESULT: fine' >"$FAKE_ROOT/images/$with_it/db/planned-stops/9001_big.check.sql"
+  fi
+  case "${planned:-}" in
+    refused) printf 'STOP: a team in room 1\nRESULT: no\n' >"$FAKE_ROOT/images/$new/db/planned-stops/9001_big.check.sql" ;;
+    back) echo 9001_big.sql >"$FAKE_ROOT/ledger" ;;
   esac
   set +e
   PATH="$root/bin:$PATH" HACKOS_LOCK_HELD=true HACKOS_CONFIG_FILE="$root/hackos.env" \
     HACKOS_SECRETS_FILE="$root/none" HACKOS_CHECK_ENV_FILE="$root/check-env.sh" \
-    HACKOS_BACKUP_FILE="$root/none" HACKOS_RELEASE_DIR="$root/releases" \
-    bash "$deploy_script" "$environment" "$new" "${4:-true}" "${5:-true}" >"$root/out" 2>&1
+    HACKOS_BACKUP_FILE="$root/none" HACKOS_RELEASE_DIR="$root/releases" HACKOS_DRAIN_SECONDS=0 \
+    bash "$deploy_script" "$environment" "$new" "${4:-true}" "${5:-true}" "${6:-manual}" >"$root/out" 2>&1
   status=$?
   set -e
 }
@@ -209,5 +258,70 @@ run_deploy production proxy api-unhealthy
 [[ $status -ne 0 && "$(running api)" == "$old" ]] || fail "production must keep the serving release"
 grep -q "^tag=$old$" "$HACKOS_APP_DIR/.release-policy" || fail "production must hold at the serving release"
 grep -q "reason=failed-release:$new" "$HACKOS_APP_DIR/.release-policy" || fail "hold must name the failed release"
+
+# Planned stop (#2092): the old release never runs beside a schema it cannot use.
+line_of() { grep -n -m 1 -- "$1" "$FAKE_ROOT/calls" | cut -d: -f1; }
+applied() { grep -qx 9001_big.sql "$FAKE_ROOT/ledger"; }
+nothing_left() {
+  [[ ! -e "$HACKOS_APP_DIR/data/maintenance/state.json" ]] || fail "$1: the maintenance screen must go"
+  [[ ! -e "$HACKOS_APP_DIR/.planned-stop" ]] || fail "$1: no planned stop may be left half done"
+}
+only_release() {
+  [[ "$(running api)" == "$2" && "$(running worker)" == "$2" ]] || fail "$1: API and worker must run $2"
+}
+
+planned=new run_deploy staging proxy ok
+[[ $status -eq 0 ]] || fail "a planned stop should deploy"
+only_release "planned stop" "$new"; applied || fail "the migration must be applied"
+nothing_left "planned stop"
+for svc in api worker; do
+  [[ "$(line_of "^stop $svc $old")" -lt "$(line_of 'services_stopped=on')" ]] || fail "$svc must stop before the migration"
+  [[ "$(line_of 'services_stopped=on')" -lt "$(line_of "^create $svc $new")" ]] || fail "$svc must start after the migration"
+done
+[[ "$(line_of pg_dump)" -lt "$(line_of 'services_stopped=on')" ]] || fail "the dump must come before the migration"
+[[ -s "$(echo "$HACKOS_APP_DIR"/planned-stops/*.dump)" ]] || fail "the dump must stay on the host"
+[[ "$(running web)" == "$new" ]] || fail "the web must follow"
+
+planned=refused run_deploy staging proxy ok
+[[ $status -ne 0 ]] || fail "a refused check must fail the deployment"
+if grep -qE '^(stop|create|start) ' "$FAKE_ROOT/calls"; then fail "a refused check must not touch any service"; fi
+applied && fail "a refused check must not migrate"
+nothing_left "refused check"
+
+planned=new run_deploy staging proxy migrate-fails
+[[ $status -ne 0 ]] || fail "a failed migration must fail the planned stop"
+grep -q "^start api $old" "$FAKE_ROOT/calls" || fail "the same API container must start again"
+if grep -q "^create api" "$FAKE_ROOT/calls"; then fail "nothing may be recreated after a failed migration"; fi
+only_release "failed migration" "$old"; nothing_left "failed migration"
+
+planned=new run_deploy production proxy api-unhealthy true true promote
+[[ $status -ne 0 ]] || fail "an unhealthy release must fail the planned stop"
+applied && fail "the migration must be undone before the previous release starts"
+only_release "unhealthy release" "$old"; nothing_left "unhealthy release"
+grep -q "^tag=$old$" "$HACKOS_APP_DIR/.release-policy" || fail "production must hold at the previous release"
+
+planned=new run_deploy staging proxy cut
+[[ $status -ne 0 ]] || fail "a lost connection must fail the planned stop"
+applied && fail "a lost connection must undo the migration"
+only_release "lost connection" "$old"; nothing_left "lost connection"
+grep -q "the previous release is serving traffic" "$root/out" || fail "a lost connection must still say how it ended"
+
+planned=new run_deploy production proxy ok true true automatic
+[[ $status -ne 0 ]] || fail "the automatic updater must not start a planned stop"
+if grep -qE '^(stop|create) ' "$FAKE_ROOT/calls"; then fail "the automatic updater must not touch any service"; fi
+
+planned=back run_deploy staging proxy ok
+[[ $status -ne 0 ]] || fail "an older release must be refused on a newer schema"
+only_release "older release" "$old"; applied || fail "a refused way back must not touch the schema"
+
+planned=back run_deploy staging proxy ok true true rollback
+[[ $status -eq 0 ]] || fail "an explicit rollback should go back"
+applied && fail "the rollback must undo the migration"
+only_release "rollback" "$new"; nothing_left "rollback"
+
+planned=back run_deploy staging proxy api-unhealthy true true rollback
+[[ $status -ne 0 ]] || fail "a rollback to an unhealthy release must fail"
+applied || fail "a failed rollback must migrate again"
+only_release "failed rollback" "$old"; nothing_left "failed rollback"
 
 echo "deploy rollback regression: ok"

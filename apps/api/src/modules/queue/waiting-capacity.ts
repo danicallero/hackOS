@@ -6,8 +6,8 @@ export const DEFAULT_WAITING_CAPACITY = 2;
 /** Over `queue_groups qg`. The previous release can still write a NULL. */
 export const QUEUE_WAITING_CAPACITY_SQL = `COALESCE(qg.max_in_waiting_area, ${DEFAULT_WAITING_CAPACITY})`;
 
-/** Over `room_queue_groups rqg` and `queue_groups qg`, both possibly outer joined. */
-export const ROOM_WAITING_CAPACITY_SQL = `COALESCE(rqg.max_in_waiting_area, ${QUEUE_WAITING_CAPACITY_SQL})`;
+/** Over `rooms rm` and its `queue_groups qg`, possibly outer joined. */
+export const ROOM_WAITING_CAPACITY_SQL = `COALESCE(rm.max_in_waiting_area, ${QUEUE_WAITING_CAPACITY_SQL})`;
 
 /**
  * Rooms with their own value keep it, except the only room of the queue: it has no other room to
@@ -23,10 +23,9 @@ export async function setQueueWaitingCapacity(
     capacity,
   ]);
   if (await servedByOneRoom(client, queueGroupId)) {
-    await client.query(
-      `UPDATE room_queue_groups SET max_in_waiting_area = NULL WHERE queue_group_id = $1`,
-      [queueGroupId],
-    );
+    await client.query(`UPDATE rooms SET max_in_waiting_area = NULL WHERE queue_group_id = $1`, [
+      queueGroupId,
+    ]);
   }
 }
 
@@ -40,7 +39,7 @@ export async function setRoomWaitingCapacity(
     await setQueueWaitingCapacity(client, room.queueGroupId, capacity);
     return;
   }
-  await client.query(`UPDATE room_queue_groups SET max_in_waiting_area = $2 WHERE room_id = $1`, [
+  await client.query(`UPDATE rooms SET max_in_waiting_area = $2 WHERE id = $1`, [
     room.roomId,
     capacity,
   ]);
@@ -48,7 +47,7 @@ export async function setRoomWaitingCapacity(
 
 async function servedByOneRoom(client: Queryable, queueGroupId: number): Promise<boolean> {
   const { rows } = await client.query<{ rooms: number }>(
-    `SELECT count(*)::int AS rooms FROM room_queue_groups WHERE queue_group_id = $1`,
+    `SELECT count(*)::int AS rooms FROM rooms WHERE queue_group_id = $1`,
     [queueGroupId],
   );
   return rows[0]?.rooms === 1;
@@ -63,13 +62,13 @@ export async function roomWaitingCapacity(client: Queryable, roomId: number) {
     room_max_in_waiting_area: number | null;
     queue_max_in_waiting_area: number;
   }>(
-    `SELECT rqg.room_id, rqg.queue_group_id,
+    `SELECT rm.id AS room_id, rm.queue_group_id,
             ${ROOM_WAITING_CAPACITY_SQL} AS max_in_waiting_area,
-            rqg.max_in_waiting_area AS room_max_in_waiting_area,
+            rm.max_in_waiting_area AS room_max_in_waiting_area,
             ${QUEUE_WAITING_CAPACITY_SQL} AS queue_max_in_waiting_area
-       FROM room_queue_groups rqg
-       JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-      WHERE rqg.room_id = $1`,
+       FROM rooms rm
+       JOIN queue_groups qg ON qg.id = rm.queue_group_id
+      WHERE rm.id = $1`,
     [roomId],
   );
   return rows[0] ?? null;

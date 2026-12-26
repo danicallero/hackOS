@@ -58,6 +58,7 @@ COPY --from=build /app /app
 # repository-level migration bundle. Keep it beside the deployed package so
 # dist/migrate.js can resolve ../db/migrations at runtime (H10, H53).
 COPY --from=build /repo/apps/api/db/migrations /app/db/migrations
+COPY --from=build /repo/apps/api/db/planned-stops /app/db/planned-stops
 RUN test -f /app/db/migrations/0001_hackos_baseline.sql
 WORKDIR /app
 

@@ -228,15 +228,6 @@ describe("presentation clock #926/#927", () => {
     expect((await action("complete")).statusCode).toBe(200);
     expect((await action("resume-timer")).statusCode).toBe(409);
   });
-  it("starts with the group target when the room pace cannot be computed", async () => {
-    await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
-    expect((await action("bring-in")).statusCode).toBe(200);
-    await pool.query("DELETE FROM room_queue_state WHERE room_id=$1", [room]);
-    const started = await action("start");
-    expect(started.statusCode, started.body).toBe(200);
-    expect(started.json().presentation_total_seconds).toBe(360);
-  });
-
   it("logs an unexpected pace failure and still starts with the group target", async () => {
     await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
     expect((await action("bring-in")).statusCode).toBe(200);

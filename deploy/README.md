@@ -580,7 +580,8 @@ previous SHA tag from the deployment history and choose
 The workflow selects the exact commit associated with the tag, so Compose and the scripts match that release;
 each deployment also keeps a secret-free copy under
 `/opt/hackos/releases/<tag>`. Rollback does not automatically reverse database
-migrations: an incompatible migration needs a separately reviewed procedure.
+migrations. The exception is one that needs a
+[planned stop](#parada-planificada), which brings its own way back.
 
 ## Despliegue sin corte (#1327)
 
@@ -663,6 +664,57 @@ debe ser compatible con la anterior en:
   réplicas a la vez (ver `docs/realtime-transport.md`).
 - **Payloads de trabajos**: el worker nuevo debe aceptar los payloads que
   encola la API anterior.
+
+### Parada planificada
+
+Algunas migraciones dejan un esquema con el que la versión anterior no puede
+funcionar. Son las que tienen un `db/planned-stops/<migración>.undo.sql` en la
+imagen de la API. `incus-deploy.sh` las detecta y, en lugar del relevo sin corte:
+
+1. Con la app en marcha, comprueba los datos. Si algo no encaja, termina sin
+   haber tocado nada.
+2. Pone la pantalla de mantenimiento, espera 10 s y para API y worker.
+3. Vuelca la base en `/opt/hackos/planned-stops/`, migra y arranca la versión
+   nueva. En el ensayo la pantalla duró 19 s, con pocos datos.
+4. Si algo falla, deshace la migración, arranca la versión anterior y quita la
+   pantalla. En producción además fija esa versión.
+
+El actualizador automático no hace paradas: se niega y sigue la versión anterior.
+
+**Antes del día.** Esta comprobación no cambia nada. `STOP:` es algo que hay que
+resolver antes; `NOTE:`, algo que la migración decide y cómo:
+
+```sh
+docker exec -i hackos-production-postgres-1 sh -c \
+  'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < 1038_rooms_one_row.check.sql
+```
+
+**El día**, sin nadie evaluando:
+
+1. Pausa todas las salas y termina o devuelve a la cola los equipos llamados o
+   dentro. Con alguno activo, el despliegue se niega.
+2. En producción, fija antes la versión en marcha para que el actualizador no se
+   adelante: despliega `sha-<actual>` con `release_action=rollback`. Si se
+   adelantase, la migración se niega y no cambia nada.
+3. Despliega con el workflow «Deploy with Incus» (o el de staging) y
+   `release_action=promote`.
+4. Comprueba las salas, reanuda una, llama a un equipo, páusala y mira la tele.
+5. Cuando todo esté bien, borra el volcado de `/opt/hackos/planned-stops/`:
+   contiene datos personales.
+
+**Volver atrás.** En el servidor, no desde el workflow, que usaría los scripts de
+la versión antigua y se niega:
+
+```sh
+services.sh production deploy sha-<commit anterior> --rollback
+```
+
+Para, vuelca, reconstruye el esquema anterior con lo escrito desde la migración y
+arranca la versión antigua. Sin `--rollback` se niega.
+
+**Si se corta a medias**, repite el mismo despliegue: continúa donde estaba. Si
+tampoco puede volver atrás, deja la pantalla de mantenimiento e indica la ruta
+del volcado; restáuralo con `pg_restore --clean --if-exists` antes de arrancar.
 
 ### Límites
 

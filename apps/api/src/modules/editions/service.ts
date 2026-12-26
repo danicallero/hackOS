@@ -495,11 +495,9 @@ async function applyClosingEffects(
       WHERE event_key = $1 AND submission_status = 'draft'`,
     [eventKey],
   );
-  // Room state before entries, the order call_next locks them in (H29).
+  // Rooms before entries, the order call_next locks them in (H29).
   const rooms = await client.query(
-    `UPDATE room_queue_state rqs SET is_paused = true
-       FROM rooms r WHERE r.id = rqs.room_id AND r.event_key = $1 AND NOT rqs.is_paused
-     RETURNING rqs.room_id`,
+    `UPDATE rooms SET is_paused = true WHERE event_key = $1 AND NOT is_paused RETURNING id`,
     [eventKey],
   );
   const queueRows = await cancelPendingQueue(client, actorId, eventKey);
@@ -534,7 +532,7 @@ async function applyClosingEffects(
   );
   const touched: ClosingTouched = {
     entryIds: queueRows.map((row) => Number(row.id)),
-    roomIds: rooms.rows.map((row) => Number(row.room_id)),
+    roomIds: rooms.rows.map((row) => Number(row.id)),
     requests: touchedHelpRequests(requests.rows, recipients),
   };
   const effects: ClosingEffects = {

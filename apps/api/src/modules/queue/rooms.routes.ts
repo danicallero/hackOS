@@ -32,6 +32,7 @@ import { authorizeRoomCapacity } from "./groups.routes.js";
 import { scheduleTopUp, scheduleTopUps } from "./pump.js";
 import { roomStates } from "./reads.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
+import { lockRoom } from "./room-lock.js";
 import {
   announceRoomMove,
   assignRoomToEnterprisePool,
@@ -108,33 +109,16 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const roomIds = await accessibleRoomIds(req);
-      if (roomIds === null) {
-        const { rows } = await pool.query(
-          `SELECT ${ROOM_COLUMNS_SQL}, re.enterprise_id, e.name AS enterprise_name,
-                  (SELECT string_agg(qg.display_name, ', ' ORDER BY qg.display_name)
-                     FROM room_queue_groups rqg JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-                    WHERE rqg.room_id = rooms.id) AS queue_name
-             FROM rooms
-             LEFT JOIN room_enterprises re ON re.room_id = rooms.id
-             LEFT JOIN enterprises e ON e.id = re.enterprise_id
-            WHERE rooms.event_key = current_edition()
-            ORDER BY rooms.id ASC`,
-        );
-        return rows;
-      }
-
       const { rows } = await pool.query(
-        `SELECT ${ROOM_COLUMNS_SQL}, re.enterprise_id, e.name AS enterprise_name,
-                (SELECT string_agg(qg.display_name, ', ' ORDER BY qg.display_name)
-                   FROM room_queue_groups rqg JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-                  WHERE rqg.room_id = rooms.id) AS queue_name
+        `SELECT ${ROOM_COLUMNS_SQL}, rooms.enterprise_id, e.name AS enterprise_name,
+                qg.display_name AS queue_name
            FROM rooms
-           LEFT JOIN room_enterprises re ON re.room_id = rooms.id
-           LEFT JOIN enterprises e ON e.id = re.enterprise_id
-          WHERE rooms.id = ANY($1) AND rooms.event_key = current_edition()
+           LEFT JOIN enterprises e ON e.id = rooms.enterprise_id
+           LEFT JOIN queue_groups qg ON qg.id = rooms.queue_group_id
+          WHERE rooms.event_key = current_edition()
+            AND ($1::int[] IS NULL OR rooms.id = ANY($1::int[]))
           ORDER BY rooms.id ASC`,
-        [roomIds],
+        [await accessibleRoomIds(req)],
       );
       return rows;
     },
@@ -202,13 +186,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
                 fields.enterpriseId,
                 auditRequest(req),
               );
-        const existing = (
-          await client.query(
-            `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [roomId],
-          )
-        ).rows[0];
-        if (!existing) throw new NotFoundError("Room not found");
+        const existing = await lockRoom(client, roomId);
         await assertFixtureQueueScope(client, userId, "room", roomId);
         const { rows } = await client.query(
           `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4
@@ -261,14 +239,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           );
         }
         const marker = await queueFixtureMarker(client, "room", roomId);
-        const serving = (
-          await client.query(`SELECT * FROM room_queue_groups WHERE room_id = $1`, [roomId])
-        ).rows[0];
-        const enterprise = (
-          await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1`, [roomId])
-        ).rows[0];
-        const beforeTopology = await captureQueueTopology(client, [serving?.queue_group_id]);
-        await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
+        const beforeTopology = await captureQueueTopology(client, [room.queue_group_id]);
         await client.query(`DELETE FROM rooms WHERE id = $1 AND event_key = current_edition()`, [
           roomId,
         ]);
@@ -279,9 +250,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           action: "delete",
           // H53: flat, so the name outlives the room.
           before: {
-            ...room,
-            enterpriseId: enterprise?.enterprise_id,
-            queueGroupId: serving?.queue_group_id,
+            ...roomTextsOf(room),
+            id: roomId,
+            event_key: room.event_key,
+            status: room.is_paused ? "paused" : "active",
+            enterpriseId: room.enterprise_id,
+            queueGroupId: room.queue_group_id,
           },
           ...auditRequest(req),
         });

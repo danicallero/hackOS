@@ -506,7 +506,8 @@ rolled_services=()
 # either way. The previous images are already on the host, so nothing is pulled.
 # Migrations that already ran stay applied: the runner lets an older image start
 # on a ledger that holds newer migrations, and releases keep schema changes
-# backward compatible with the release before them.
+# backward compatible with the release before them. A release that cannot takes
+# the planned stop below, which has its own way back.
 rollback_and_fail() {
   local reason="$1"
   local restored=true service previous tag_variable
@@ -587,6 +588,242 @@ hold_after_failed_release() {
   echo "OK: production release hold recorded at $held after failed $image_tag" >&2
 }
 
+# --- planned stop (#2092) -----------------------------------------------------
+# A migration with a file in db/planned-stops of the API image leaves a schema
+# the previous release cannot use. It never runs beside a serving release: users
+# get the maintenance screen, API and worker stop, the database is dumped, the
+# migration runs and only then the new release starts. Anything that fails puts
+# back the schema and the release that were there.
+maintenance_file="$data_dir/maintenance/state.json"
+planned_stop_root="$app_dir/planned-stops"
+planned_stop_marker="$app_dir/.planned-stop"
+drain_seconds="${HACKOS_DRAIN_SECONDS:-10}"
+planned_forward=()
+planned_back=()
+stopped_ids=()
+planned_stop_done=false
+planned_stop_dump=""
+
+psql_live() {
+  # shellcheck disable=SC2016
+  compose exec -T postgres sh -c \
+    'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" "$@"' \
+    psql "$@"
+}
+
+# Runs a shell command in the API image of a release that is already on the host.
+in_api_image() { # release tag, command
+  docker run --rm --pull never --network none --entrypoint sh \
+    "ghcr.io/danicallero/hackos-api:$1" -c "$2" </dev/null
+}
+
+planned_stop_names() {
+  in_api_image "$1" 'for f in db/planned-stops/*.undo.sql; do [ ! -e "$f" ] || basename "$f" .undo.sql; done'
+}
+
+migration_applied() {
+  [[ "$(psql_live -c "SELECT count(*) FROM public._migrations WHERE name = '$1.sql'" </dev/null)" == 1 ]]
+}
+
+# Which migrations of this kind the selected release adds, and which ones the
+# database has that the selected release does not know.
+plan_schema_change() {
+  local names name kind present
+  if [[ -e "$planned_stop_marker" ]]; then
+    # An earlier run was cut off between stopping and starting: finish the same way.
+    while read -r kind name; do
+      case "$kind" in
+        forward) planned_forward+=("$name") ;;
+        back) planned_back+=("$name") ;;
+      esac
+    done <"$planned_stop_marker"
+  fi
+  [[ "$(psql_live -c "SELECT to_regclass('public._migrations') IS NOT NULL" </dev/null)" == t ]] || return 0
+  names="$(planned_stop_names "$api_image_tag")" || { echo "ERROR: cannot read the migrations of $api_image_tag" >&2; return 1; }
+  while IFS= read -r name; do
+    [[ "$name" =~ ^[0-9]{4}_[A-Za-z0-9_-]+$ ]] || continue
+    [[ " ${planned_forward[*]-} " == *" $name "* ]] || migration_applied "$name" || planned_forward+=("$name")
+  done <<<"$names"
+  valid_image_tag "$previous_api_tag" && [[ "$previous_api_tag" != "$api_image_tag" ]] || return 0
+  names="$(planned_stop_names "$previous_api_tag")" || { echo "ERROR: cannot read the migrations of $previous_api_tag" >&2; return 1; }
+  while IFS= read -r name; do
+    [[ "$name" =~ ^[0-9]{4}_[A-Za-z0-9_-]+$ ]] || continue
+    present="$(in_api_image "$api_image_tag" "[ -e db/migrations/$name.sql ] && echo yes || echo no")" || return 1
+    [[ "$present" == no && " ${planned_back[*]-} " != *" $name "* ]] || continue
+    if migration_applied "$name"; then planned_back+=("$name"); fi
+  done <<<"$names"
+}
+
+# Everything that can be refused is refused here, while the release still serves.
+check_planned_stop() {
+  local name report refused=false
+  if [[ "$release_action" == automatic ]]; then
+    echo "ERROR: $image_tag needs a planned stop; deploy it by hand at a quiet moment (deploy/README.md)" >&2
+    return 1
+  fi
+  if ((${#planned_back[@]})) && [[ "$release_action" != rollback ]]; then
+    echo "ERROR: $image_tag cannot use this database: it is older than ${planned_back[*]}" >&2
+    echo "ERROR: to go back and keep the data, repeat it with the release action rollback" >&2
+    return 1
+  fi
+  if [[ -e "$maintenance_file" && ! -e "$planned_stop_marker" ]]; then
+    echo "ERROR: a maintenance lock is already on; see backup.sh $environment status" >&2
+    return 1
+  fi
+  if ! proxy_running; then
+    echo "ERROR: a planned stop needs the deployment proxy running" >&2
+    return 1
+  fi
+  for name in ${planned_forward[@]+"${planned_forward[@]}"}; do
+    if migration_applied "$name"; then continue; fi
+    if ! report="$(in_api_image "$api_image_tag" "cat db/planned-stops/$name.check.sql" | psql_live)"; then
+      echo "ERROR: the check of $name could not run" >&2
+      return 1
+    fi
+    printf '%s\n' "$report" | sed "s/^/CHECK $name: /"
+    if grep -q '^STOP' <<<"$report"; then refused=true; fi
+    grep -q '^RESULT' <<<"$report" || refused=true
+  done
+  if [[ "$refused" == true ]]; then
+    echo "ERROR: the database is not ready for $image_tag; nothing was stopped or changed" >&2
+    return 1
+  fi
+}
+
+write_maintenance() {
+  local tmp
+  install -d -m 755 "$data_dir/maintenance"
+  tmp="$(mktemp "$data_dir/maintenance/.state.XXXXXX")"
+  printf '{"phase":"%s","restoreId":"","startedAt":"%s","etaAt":""}\n' \
+    "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$maintenance_file"
+}
+
+dump_database() {
+  install -d -m 700 "$planned_stop_root"
+  planned_stop_dump="$planned_stop_root/$(date -u +%Y%m%dT%H%M%SZ)-before-$image_tag.dump"
+  # shellcheck disable=SC2016
+  if ! (umask 077 && compose exec -T postgres sh -c \
+      'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump --format=custom --no-owner --no-acl --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' \
+      </dev/null >"$planned_stop_dump") \
+    || ! compose exec -T postgres pg_restore --list <"$planned_stop_dump" | grep 'TABLE DATA public _migrations' >/dev/null; then
+    echo "ERROR: the database could not be dumped" >&2
+    rm -f "$planned_stop_dump"
+    return 1
+  fi
+  echo "OK: database dumped to $planned_stop_dump"
+}
+
+migrate_stopped() { # release tag
+  API_IMAGE_TAG="$1" run_compose "migrate database with the services stopped" \
+    run --rm --no-deps -e PGOPTIONS='-c hackos.services_stopped=on' migrate
+}
+
+undo_migration() { # release tag that has the file, migration
+  local sql
+  sql="$(in_api_image "$1" "cat db/planned-stops/$2.undo.sql")" && [[ -n "$sql" ]] || return 1
+  psql_live --single-transaction --file=- <<<"$sql" >/dev/null || return 1
+  echo "OK: went back from $2"
+}
+
+start_release() { # release tag
+  API_IMAGE_TAG="$1" run_compose "start api and worker $1" up --detach --no-deps --force-recreate --pull never \
+    --scale api=1 --scale worker=1 api worker \
+    && wait_for_health api && wait_for_health worker
+}
+
+# Runs on any exit between stopping and the end, a lost connection included.
+abort_planned_stop() {
+  local name restored=true schema_moved=false
+  trap - EXIT
+  trap '' HUP INT TERM
+  # A signal can arrive while a command's output goes to a file.
+  exec >&7 2>&8
+  set +e
+  echo "ERROR: the planned stop failed; putting back what was there" >&2
+  for name in ${planned_forward[@]+"${planned_forward[@]}"}; do
+    if migration_applied "$name"; then
+      schema_moved=true
+      docker stop $(service_containers worker) $(service_containers api) >/dev/null 2>&1
+      undo_migration "$api_image_tag" "$name" || restored=false
+    fi
+  done
+  for name in ${planned_back[@]+"${planned_back[@]}"}; do
+    if ! migration_applied "$name"; then
+      schema_moved=true
+      docker stop $(service_containers worker) $(service_containers api) >/dev/null 2>&1
+      migrate_stopped "$previous_api_tag" || restored=false
+    fi
+  done
+  if [[ "$restored" == true ]]; then
+    if [[ "$schema_moved" == false && "$containers_replaced" == false ]] && ((${#stopped_ids[@]})); then
+      docker start "${stopped_ids[@]}" >/dev/null && wait_for_health api && wait_for_health worker || restored=false
+    elif valid_image_tag "$previous_api_tag"; then
+      start_release "$previous_api_tag" || restored=false
+    else
+      restored=false
+    fi
+  fi
+  if [[ "$restored" == true ]]; then
+    rm -f "$maintenance_file" "$planned_stop_marker"
+    echo "ERROR: $image_tag was not deployed; the previous release is serving traffic on its own schema" >&2
+    hold_after_failed_release
+  else
+    write_maintenance failed
+    echo "ERROR: the previous release could not be put back; users see the maintenance screen" >&2
+    echo "ERROR: the database before the change is in ${planned_stop_dump:-the last backup}; see deploy/README.md" >&2
+  fi
+  exit 1
+}
+
+planned_stop() {
+  local name id started stopped
+  containers_replaced=false
+  started="$(date +%s)"
+  phase "Planned stop: ${planned_forward[*]-}${planned_back[*]:+ back from ${planned_back[*]}}"
+  : >"$planned_stop_marker"
+  for name in ${planned_forward[@]+"${planned_forward[@]}"}; do echo "forward $name" >>"$planned_stop_marker"; done
+  for name in ${planned_back[@]+"${planned_back[@]}"}; do echo "back $name" >>"$planned_stop_marker"; done
+  exec 7>&1 8>&2
+  trap abort_planned_stop EXIT
+  trap 'exit 1' HUP INT TERM
+  trap '' PIPE
+  write_maintenance draining
+  echo "DRAIN: maintenance screen on; waiting ${drain_seconds}s"
+  sleep "$drain_seconds"
+  while IFS= read -r id; do
+    [[ -z "$id" ]] || stopped_ids+=("$id")
+  done < <(service_containers worker; service_containers api)
+  stopped="$(date +%s)"
+  if ((${#stopped_ids[@]})); then docker stop "${stopped_ids[@]}" >/dev/null; fi
+  echo "OK: API and worker stopped"
+  write_maintenance restoring
+  dump_database
+  for name in ${planned_back[@]+"${planned_back[@]}"}; do
+    if migration_applied "$name"; then undo_migration "$previous_api_tag" "$name"; fi
+  done
+  migrate_stopped "$api_image_tag"
+  write_maintenance verifying
+  containers_replaced=true
+  start_release "$api_image_tag"
+  trap - EXIT HUP INT TERM PIPE
+  write_image_state "$api_image_tag" "${previous_web_tag:-$web_image_tag}"
+  rm -f "$maintenance_file" "$planned_stop_marker"
+  # From here on the old API cannot come back beside this schema.
+  previous_api_tag="$api_image_tag"
+  planned_stop_done=true
+  echo "OK: API and worker run $api_image_tag; stopped for $(($(date +%s) - stopped))s, maintenance screen for $(($(date +%s) - started))s"
+}
+
+write_image_state() { # api tag, web tag
+  local state_tmp
+  state_tmp="$(mktemp "${state_file}.XXXXXX")"
+  printf 'API_IMAGE_TAG=%s\nWEB_IMAGE_TAG=%s\n' "$1" "$2" >"$state_tmp"
+  chmod 0600 "$state_tmp"
+  mv -f "$state_tmp" "$state_file"
+}
+
 echo "Deploying hackOS $environment ($image_tag)"
 phase "Checking deployment configuration"
 run_compose "validate Compose" config --quiet
@@ -628,6 +865,17 @@ wait_for_health valkey
 wait_for_health minio
 phase "Checking object storage"
 run_compose "initialize object storage" run --rm --no-deps minio-init
+needs_planned_stop=false
+if [[ "$deploy_api" == true ]]; then
+  phase "Checking whether the release needs a planned stop"
+  plan_schema_change
+  if ((${#planned_forward[@]} + ${#planned_back[@]})) || [[ -e "$planned_stop_marker" ]]; then
+    needs_planned_stop=true
+    check_planned_stop
+  else
+    echo "OK: no planned stop needed"
+  fi
+fi
 if [[ "$deploy_api" == true && "$(env_value BACKUPS_ENABLED)" == true ]]; then
   if [[ ! -x "$backup_file" ]]; then
     echo "ERROR: Backups are enabled but $backup_file is missing" >&2
@@ -636,7 +884,9 @@ if [[ "$deploy_api" == true && "$(env_value BACKUPS_ENABLED)" == true ]]; then
   echo "BACKUP: creating S3 backup before migration"
   HACKOS_LOCK_HELD=true "$backup_file" "$environment"
 fi
-if [[ "$deploy_api" == true ]]; then
+if [[ "$needs_planned_stop" == true ]]; then
+  planned_stop
+elif [[ "$deploy_api" == true ]]; then
   phase "Applying database migrations"
   run_compose "migrate database" run --rm --no-deps migrate
 fi
@@ -658,6 +908,10 @@ if [[ "$rolling" == true ]]; then
       web) [[ "$deploy_web" == true ]] && selected=true ;;
       *) [[ "$deploy_api" == true ]] && selected=true ;;
     esac
+    if [[ "$planned_stop_done" == true && "$service" != web ]]; then
+      echo "SKIP: $service already runs this release"
+      continue
+    fi
     if [[ "$selected" != true ]] && service_config_current "$service"; then
       echo "SKIP: $service unchanged"
       continue
@@ -679,12 +933,7 @@ else
   wait_for_health proxy || rollback_and_fail "deployment proxy did not become healthy"
 fi
 
-state_tmp="$(mktemp "${state_file}.XXXXXX")"
-printf 'API_IMAGE_TAG=%s\nWEB_IMAGE_TAG=%s\n' \
-  "$api_image_tag" \
-  "$web_image_tag" >"$state_tmp"
-chmod 0600 "$state_tmp"
-mv -f "$state_tmp" "$state_file"
+write_image_state "$api_image_tag" "$web_image_tag"
 
 # A successful operator-selected SHA is a deliberate rollback/pin. The
 # production auto-updater must not immediately promote the newer GitHub

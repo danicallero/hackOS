@@ -57,8 +57,8 @@ longer exists.
 | Who is in a team? | `submissions` with `status = 'active'` | `repos.created_by` |
 | Which challenges does a project enter? | `project_challenges` | `queue_entries`: it only exists once queues are generated |
 | Where is a project in the queue? | `queue_entries.status`; the number people see comes from `queue/positions.ts` | `position` (a sort key) or `queue_history` |
-| Is a room paused? | `room_queue_state.is_paused` | `rooms.status`: unused, dropped in the next release (#2045). The `status` the API returns comes from `is_paused` |
-| How many teams wait at a door? | `room_queue_groups.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The columns of the same name in `challenges` and `room_queue_state`: unused, dropped in the next release (#2045) |
+| Is a room paused? | `rooms.is_paused` | |
+| How many teams wait at a door? | `rooms.max_in_waiting_area`, else `queue_groups.max_in_waiting_area` | The column of the same name in `challenges`: unused, dropped in the next release (#2045) |
 | Which judging form applies? | `queue_groups.judging_panel_criteria`, else the challenge's | |
 | Whose name shows in the gallery? | `user_public_profiles.directory_visible` with `consented_at` | `users.gallery_show_name`: unused, dropped in the next release (#2045) |
 | Who won? | `challenge_winners`, public once `challenges.winners_published_at` is set | |
@@ -107,7 +107,7 @@ is recording the exit of someone still inside.
 | A role, its access or an account changes | Revokes "accepted spot" certificates of people left without access |
 | A certificate is revoked | Deletes its stored PDF |
 | A role is given automatically | Skips it if someone took it away by hand (`user_role_removals`). Giving it by hand clears that |
-| A room moves to another queue | Clears the room's own waiting limit |
+| A room moves to another queue, or its queue is deleted | Clears the room's own waiting limit, and when and who gave it that queue |
 | A protected role is assigned | Clears `user_roles.event_key`: it applies to every edition |
 | A decision is recorded but not sent | Files the response in the form's active wave |
 
@@ -347,9 +347,8 @@ erDiagram
   challenges ||--o| queue_group_challenges : "is judged in"
   challenges ||--o{ queue_entries : "is queued in"
   repos ||--o{ queue_entries : waits
-  rooms ||--o| room_queue_groups : serves
-  queue_groups ||--o{ room_queue_groups : "is served in"
-  rooms ||--|| room_queue_state : "is paused in"
+  enterprises ||--o{ rooms : "is lent"
+  queue_groups ||--o{ rooms : "is served in"
   queue_entries ||--o| attempt_review : "is scored in"
   queue_entries ||--o{ queue_history : records
 ```
@@ -363,19 +362,16 @@ erDiagram
 | `queue_group_challenges` | A challenge in its queue. Each challenge has exactly one | Trigger on `challenges`; queue |
 | `queue_entries` | A project's turn for one challenge | queue, projects |
 | `queue_history` | One action on an entry: called, no-show, moved… | queue |
-| `rooms` | A judging room: name and location | queue |
-| `room_enterprises` | The company a room is lent to, at most one | queue |
-| `room_queue_groups` | The queue a room serves now, at most one, and the room's own waiting limit if it has one | queue |
-| `room_queue_state` | Whether the room is paused | queue |
+| `rooms` | A judging room: name and location, the company it is lent to, the queue it serves now, its own waiting limit if it has one, and whether it is paused | queue |
 | `queue_settings` | The only row: the judging window, the call timings and from when teams choose their time | queue |
 | `judging_session` | A judge with an entry open. No `ended_at` means they are judging now | queue |
 | `judging_field_leases` | A short lock on one question while a judge types | queue |
 | `attempt_review` | The evaluation of an entry, shared by its judges | queue |
 | `attempt_review_versions` | One change to that evaluation, with its author | queue |
 
-- **A room has two links to a company.** `room_enterprises` says whose it is and
-  `room_queue_groups` what it serves. A trigger refuses a queue of another
-  company.
+- **A room has two links to a company.** `rooms.enterprise_id` says whose it is
+  and `rooms.queue_group_id` what it serves. The foreign key takes both columns,
+  so a queue of another company is refused.
 - **Two unique indexes keep the order.** A project is called or judged in one
   place at a time, and a room has one team inside.
 - A team that does not show up goes back to `waiting`. The no-show is only in

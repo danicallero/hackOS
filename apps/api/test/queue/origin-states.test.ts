@@ -86,7 +86,7 @@ describe("transitions refuse a team outside their origin states", () => {
 describe("transitions leave from every state the plan allows", () => {
   it("no-show from the room puts the team last and counts a call", async () => {
     const entryId = await entryIn("in_room");
-    await pool.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await pool.query(`UPDATE rooms SET is_paused = true WHERE id = $1`, [roomId]);
     const res = await post(`/api/queue/entries/${entryId}/no-show`);
     expect(res.statusCode).toBe(200);
     const entry = await getEntry(entryId);

@@ -18,43 +18,43 @@ export type FixtureRoomScope = {
 
 /**
  * A room inherits its fixture marker from both sides of the H46 graph:
- * `room_enterprises` (including the enterprise's sponsors/challenges) and
- * `room_queue_groups` (including the serving group's enterprise and member
+ * its company (including the enterprise's sponsors/challenges) and
+ * its queue (including the serving group's enterprise and member
  * challenges). Keeping this as one CTE means reads, writes and broadcasts all
  * classify the same room graph, including pooled rooms that serve no queue.
  */
 const ROOM_MARKERS_CTE = `
 WITH room_markers AS (
-  SELECT re.room_id, u.is_test_account AS marker
-    FROM room_enterprises re
-    JOIN sponsors s ON s.enterprise_id = re.enterprise_id
+  SELECT rm.id AS room_id, u.is_test_account AS marker
+    FROM rooms rm
+    JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
     JOIN users u ON u.id = s.user_id
   UNION ALL
-  SELECT re.room_id, c.is_test_account AS marker
-    FROM room_enterprises re
-    JOIN sponsors s ON s.enterprise_id = re.enterprise_id
+  SELECT rm.id AS room_id, c.is_test_account AS marker
+    FROM rooms rm
+    JOIN sponsors s ON s.enterprise_id = rm.enterprise_id
     JOIN challenges c ON c.author = s.id
   UNION ALL
-  SELECT rqg.room_id, u.is_test_account AS marker
-    FROM room_queue_groups rqg
-    JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+  SELECT rm.id AS room_id, u.is_test_account AS marker
+    FROM rooms rm
+    JOIN queue_groups qg ON qg.id = rm.queue_group_id
     JOIN sponsors s ON s.enterprise_id = qg.enterprise_id
     JOIN users u ON u.id = s.user_id
   UNION ALL
-  SELECT rqg.room_id, c.is_test_account AS marker
-    FROM room_queue_groups rqg
-    JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+  SELECT rm.id AS room_id, c.is_test_account AS marker
+    FROM rooms rm
+    JOIN queue_groups qg ON qg.id = rm.queue_group_id
     JOIN sponsors s ON s.enterprise_id = qg.enterprise_id
     JOIN challenges c ON c.author = s.id
   UNION ALL
-  SELECT rqg.room_id, c.is_test_account AS marker
-    FROM room_queue_groups rqg
-    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+  SELECT rm.id AS room_id, c.is_test_account AS marker
+    FROM rooms rm
+    JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
     JOIN challenges c ON c.id = qgc.challenge_id
   UNION ALL
-   SELECT rqg.room_id, r.is_test_account AS marker
-     FROM room_queue_groups rqg
-     JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+   SELECT rm.id AS room_id, r.is_test_account AS marker
+     FROM rooms rm
+     JOIN queue_group_challenges qgc ON qgc.queue_group_id = rm.queue_group_id
      JOIN challenges c ON c.id = qgc.challenge_id
      JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
      JOIN repos r ON r.id = qe.repo_id
@@ -69,9 +69,7 @@ export async function inspectFixtureRoomScope(
     `${ROOM_MARKERS_CTE}
      SELECT EXISTS (SELECT 1 FROM rooms WHERE id = $1) AS exists,
             EXISTS (
-              SELECT 1 FROM room_enterprises WHERE room_id = $1
-              UNION ALL
-              SELECT 1 FROM room_queue_groups WHERE room_id = $1
+              SELECT 1 FROM rooms WHERE id = $1 AND enterprise_id IS NOT NULL
             ) AS has_graph,
             COALESCE(bool_or(marker IS TRUE), false) AS has_synthetic,
             COALESCE(bool_or(marker IS NOT TRUE), false) AS has_real
@@ -95,11 +93,7 @@ export async function inspectFixtureRoomScopes(
     `${ROOM_MARKERS_CTE}
      SELECT r.id AS room_id,
             true AS exists,
-            EXISTS (
-              SELECT 1 FROM room_enterprises WHERE room_id = r.id
-              UNION ALL
-              SELECT 1 FROM room_queue_groups WHERE room_id = r.id
-            ) AS has_graph,
+            r.enterprise_id IS NOT NULL AS has_graph,
             COALESCE(bool_or(rm.marker IS TRUE), false) AS has_synthetic,
             COALESCE(bool_or(rm.marker IS NOT TRUE) FILTER (WHERE rm.room_id IS NOT NULL), false)
               AS has_real
@@ -134,16 +128,15 @@ export async function inspectFixtureRoomScopesOfQueueGroup(
 ): Promise<FixtureRoomScope[]> {
   const { rows } = await db.query<FixtureRoomScope>(
     `${ROOM_MARKERS_CTE}
-     SELECT (r.id IS NOT NULL) AS exists,
+     SELECT true AS exists,
             true AS has_graph,
             COALESCE(bool_or(rm.marker IS TRUE), false) AS has_synthetic,
             COALESCE(bool_or(rm.marker IS NOT TRUE) FILTER (WHERE rm.room_id IS NOT NULL), false)
               AS has_real
-       FROM room_queue_groups rqg
-       LEFT JOIN rooms r ON r.id = rqg.room_id
-       LEFT JOIN room_markers rm ON rm.room_id = rqg.room_id
-      WHERE rqg.queue_group_id = $1
-      GROUP BY rqg.room_id, r.id`,
+       FROM rooms r
+       LEFT JOIN room_markers rm ON rm.room_id = r.id
+      WHERE r.queue_group_id = $1
+      GROUP BY r.id`,
     [queueGroupId],
   );
   return rows;
@@ -157,9 +150,7 @@ export async function fixtureRoomIds(
   const actorIsSynthetic = await (actorIsSyntheticHint ?? isSyntheticOperator(db, actorId));
   const { rows } = await db.query<{ room_id: number }>(
     `${ROOM_MARKERS_CTE}, room_graphs AS (
-       SELECT room_id FROM room_enterprises
-       UNION
-       SELECT room_id FROM room_queue_groups
+       SELECT id AS room_id FROM rooms WHERE enterprise_id IS NOT NULL
      ), room_scopes AS (
        SELECT r.id AS room_id,
               COUNT(rg.room_id) > 0 AS has_graph,

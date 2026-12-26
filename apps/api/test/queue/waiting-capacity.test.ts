@@ -49,8 +49,8 @@ const editChallenge = (challengeId: number, maxInWaitingArea: unknown, userId?: 
 async function capacities(queueId: number) {
   const { rows } = await pool.query(
     `SELECT qg.max_in_waiting_area AS queue,
-            array(SELECT rqg.max_in_waiting_area FROM room_queue_groups rqg
-                   WHERE rqg.queue_group_id = qg.id ORDER BY rqg.room_id) AS rooms
+            array(SELECT rm.max_in_waiting_area FROM rooms rm
+                   WHERE rm.queue_group_id = qg.id ORDER BY rm.id) AS rooms
        FROM queue_groups qg WHERE qg.id = $1`,
     [queueId],
   );
@@ -162,7 +162,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     await editRoom(roomIds[0]!, 4);
     expect(await capacities(queueId)).toEqual({ queue: 4, rooms: [null] });
 
-    await pool.query(`UPDATE room_queue_groups SET max_in_waiting_area = 9`);
+    await pool.query(`UPDATE rooms SET max_in_waiting_area = 9`);
     await editChallenge(challengeId, 3);
     expect(await capacities(queueId)).toEqual({ queue: 3, rooms: [null] });
   });
@@ -177,7 +177,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
       [enterpriseId],
     );
     const otherQueueId = await queueGroupOf(rows[0].id);
-    await pool.query(`UPDATE room_queue_groups SET queue_group_id = $1 WHERE room_id = $2`, [
+    await pool.query(`UPDATE rooms SET queue_group_id = $1 WHERE id = $2`, [
       otherQueueId,
       roomIds[0],
     ]);
@@ -193,9 +193,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
     const moved = await createRoom();
     await assignQueueGroupToRoom(moved, queueIds[1]!);
     await editRoom(kept[0]!, 1);
-    await pool.query(`UPDATE room_queue_groups SET max_in_waiting_area = 8 WHERE room_id = $1`, [
-      moved,
-    ]);
+    await pool.query(`UPDATE rooms SET max_in_waiting_area = 8 WHERE id = $1`, [moved]);
     await editQueue(queueIds[2]!, 7);
 
     const merged = await request("POST", `/api/enterprises/${enterpriseId}/queue-groups/merge`, {
@@ -285,13 +283,8 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
   it("changes nothing else about the room for a company", async () => {
     const { repId, roomIds } = await seedQueue(2);
     const state = async () =>
-      (
-        await pool.query(
-          `SELECT rm.name, rm.location, rqs.is_paused
-             FROM rooms rm JOIN room_queue_state rqs ON rqs.room_id = rm.id WHERE rm.id = $1`,
-          [roomIds[0]],
-        )
-      ).rows[0];
+      (await pool.query(`SELECT name, location, is_paused FROM rooms WHERE id = $1`, [roomIds[0]]))
+        .rows[0];
     const before = await state();
     const edited = await request(
       "PATCH",
@@ -313,7 +306,7 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
 
     const moved = mine.roomIds[0]!;
     expect((await editRoom(moved, 5, mine.repId)).statusCode).toBe(200);
-    await pool.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [moved]);
+    await pool.query(`UPDATE rooms SET queue_group_id = NULL WHERE id = $1`, [moved]);
     await assignQueueGroupToRoom(moved, other.queueId);
     expect((await editRoom(moved, 6, mine.repId)).statusCode).toBe(403);
     expect((await editRoom(moved, 7, other.repId)).statusCode).toBe(200);
@@ -336,15 +329,15 @@ describe("waiting capacity of a queue and its rooms (H29, H46)", () => {
         );
         expect(rows[0].waiting).toBe(1);
       });
-      await mover.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
-      await mover.query(`UPDATE room_enterprises SET enterprise_id = $2 WHERE room_id = $1`, [
+      await mover.query(`UPDATE rooms SET queue_group_id = NULL WHERE id = $1`, [roomId]);
+      await mover.query(`UPDATE rooms SET enterprise_id = $2 WHERE id = $1`, [
         roomId,
         other.enterpriseId,
       ]);
-      await mover.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-        roomId,
-        other.queueId,
-      ]);
+      await mover.query(
+        `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
+        [roomId, other.queueId],
+      );
       await mover.query("COMMIT");
       expect((await edit).statusCode).toBe(409);
     } finally {

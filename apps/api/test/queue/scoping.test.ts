@@ -129,14 +129,9 @@ describe("by-id queue resources of another edition (H8, H29, H46)", () => {
     const roomE2 = (
       await (
         await db()
-      ).query(
-        `INSERT INTO rooms (name, status, event_key) VALUES ('Room E2', 'active', 'e2') RETURNING id`,
-      )
+      ).query(`INSERT INTO rooms (name, event_key) VALUES ('Room E2', 'e2') RETURNING id`)
     ).rows[0].id;
-    await (await db()).query(
-      `INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, false)`,
-      [roomE2],
-    );
+    await (await db()).query(`UPDATE rooms SET is_paused = false WHERE id = $1`, [roomE2]);
     const groupE2 = (
       await (
         await db()

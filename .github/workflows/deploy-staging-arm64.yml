@@ -97,6 +97,16 @@ jobs:
           set -euo pipefail
           release_commit="${IMAGE_TAG#sha-}"
           git fetch --no-tags --depth=1 origin "$release_commit"
+          # The scripts below are the ones of that commit. One from before a migration that needed
+          # a planned stop does not know the way back, so it would start a release that cannot
+          # read the schema.
+          for undo in $(git ls-tree -r --name-only "$GITHUB_SHA" -- apps/api/db/planned-stops | grep '\.undo\.sql$' || true); do
+            git cat-file -e "$release_commit:$undo" 2>/dev/null || {
+              echo "$IMAGE_TAG is older than $(basename "$undo" .undo.sql), which needs a planned stop to go back." >&2
+              echo "Run it on the host: services.sh staging deploy $IMAGE_TAG --rollback (deploy/README.md, Parada planificada)." >&2
+              exit 1
+            }
+          done
           git checkout --detach "$release_commit"
           test "$(git rev-parse HEAD)" = "$release_commit"
           echo "Release source selected: $release_commit"

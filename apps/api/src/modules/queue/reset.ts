@@ -59,7 +59,6 @@ const IN_EDITION = {
   enterprise_judges: `enterprise_id IN (SELECT id FROM enterprises WHERE event_key = current_edition())`,
   queue_groups: `event_key = current_edition()`,
   groupChildren: `queue_group_id IN (SELECT id FROM queue_groups WHERE event_key = current_edition())`,
-  roomChildren: `room_id IN (SELECT id FROM rooms WHERE event_key = current_edition())`,
   rooms: `event_key = current_edition()`,
 } as const;
 
@@ -136,9 +135,6 @@ export async function resetJudgingData(
         queue_history,
         queue_settings,
         repos,
-        room_enterprises,
-        room_queue_groups,
-        room_queue_state,
         rooms,
         submissions
       IN ACCESS EXCLUSIVE MODE
@@ -169,11 +165,15 @@ export async function resetJudgingData(
         "queue_group_challenges",
         IN_EDITION.groupChildren,
       ),
-      roomQueueAssignments: await countWhere(client, "room_queue_groups", IN_EDITION.roomChildren),
+      roomQueueAssignments: await countWhere(
+        client,
+        "rooms",
+        `${IN_EDITION.rooms} AND queue_group_id IS NOT NULL`,
+      ),
       roomEnterpriseAssignments: await countWhere(
         client,
-        "room_enterprises",
-        IN_EDITION.roomChildren,
+        "rooms",
+        `${IN_EDITION.rooms} AND enterprise_id IS NOT NULL`,
       ),
       queueNotifications: await countWhere(
         client,
@@ -202,8 +202,12 @@ export async function resetJudgingData(
     await client.query(`DELETE FROM queue_entries WHERE ${IN_EDITION.queue_entries}`);
     await client.query(`DELETE FROM challenge_winners WHERE ${IN_EDITION.challenge_winners}`);
     await client.query(`DELETE FROM enterprise_judges WHERE ${IN_EDITION.enterprise_judges}`);
-    await client.query(`DELETE FROM room_queue_groups WHERE ${IN_EDITION.roomChildren}`);
-    await client.query(`DELETE FROM room_enterprises WHERE ${IN_EDITION.roomChildren}`);
+    await client.query(
+      `UPDATE rooms
+          SET is_paused = true, queue_group_id = NULL, enterprise_id = NULL,
+              enterprise_assigned_at = NULL, enterprise_assigned_by = NULL
+        WHERE ${IN_EDITION.rooms}`,
+    );
     await client.query(`DELETE FROM queue_groups WHERE ${IN_EDITION.queue_groups}`);
 
     await client.query(`DELETE FROM submissions WHERE ${IN_EDITION.submissions}`);
@@ -221,19 +225,6 @@ export async function resetJudgingData(
       idempotencyParams,
     );
 
-    await client.query(`
-      INSERT INTO room_queue_state (room_id, is_paused)
-      SELECT r.id, true
-        FROM rooms r
-       WHERE r.event_key = current_edition() AND NOT EXISTS (
-         SELECT 1 FROM room_queue_state rqs WHERE rqs.room_id = r.id
-       )
-    `);
-    await client.query(`
-      UPDATE room_queue_state
-         SET is_paused = true
-        WHERE ${IN_EDITION.roomChildren}
-    `);
     await client.query(`
       UPDATE queue_settings
          SET handoff_buffer_minutes = 5,
