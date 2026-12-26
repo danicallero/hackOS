@@ -274,7 +274,7 @@ export async function suggestedAvailability(db: Queryable): Promise<Availability
                  THEN hacking_starts_at ELSE event_starts_at END AS starts_at,
             CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
                  THEN hacking_ends_at ELSE event_ends_at END AS ends_at
-       FROM event_config WHERE id = 1`,
+       FROM edition_settings WHERE event_key = current_edition()`,
   );
   const row = rows[0];
   if (!row?.starts_at || !row.ends_at) return null;

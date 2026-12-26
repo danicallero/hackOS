@@ -12,6 +12,7 @@ import {
 } from "@hackos/shared/wallet-settings";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import { type EventSettings, readEventSettings } from "../../lib/event-info.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 import { NotFoundError, ServiceUnavailableError } from "../../runtime/errors.js";
 import { getHighestVisibleRoleName } from "../access/role.js";
@@ -105,43 +106,26 @@ function genericClass(purpose: Purpose) {
   return { id: classId(purpose) };
 }
 
-interface GoogleEventConfig {
-  name: string | null;
-  pass_front_fields: { label: string; value: string }[];
-  pass_back_fields: { label: string; value: string }[];
-  pass_field_labels: PassFieldLabels;
-  pass_field_visibility: PassFieldVisibility;
-  settings: WalletSettings;
-  venue_name: string | null;
-  venue_latitude: number | null;
-  venue_longitude: number | null;
-  event_starts_at: string | Date | null;
-  event_ends_at: string | Date | null;
-  hacking_starts_at: string | Date | null;
-  hacking_ends_at: string | Date | null;
-}
+type GoogleEventConfig = Pick<
+  EventSettings,
+  | "name"
+  | "pass_front_fields"
+  | "pass_back_fields"
+  | "pass_field_labels"
+  | "pass_field_visibility"
+  | "venue_name"
+  | "venue_latitude"
+  | "venue_longitude"
+  | "event_starts_at"
+  | "event_ends_at"
+  | "hacking_starts_at"
+  | "hacking_ends_at"
+> & { settings: WalletSettings };
 
 async function readEventConfig(): Promise<GoogleEventConfig> {
-  const { rows } = await pool.query(
-    `SELECT name, pass_front_fields, pass_back_fields, pass_field_labels, pass_field_visibility, venue_name, venue_latitude, venue_longitude,
-            event_starts_at, event_ends_at, hacking_starts_at, hacking_ends_at
-       FROM event_config WHERE id = 1`,
-  );
+  // Google keeps one class for the whole installation, so it always shows the current edition.
   return {
-    ...(rows[0] ?? {
-      name: null,
-      pass_front_fields: [],
-      pass_back_fields: [],
-      pass_field_labels: {},
-      pass_field_visibility: {},
-      venue_name: null,
-      venue_latitude: null,
-      venue_longitude: null,
-      event_starts_at: null,
-      event_ends_at: null,
-      hacking_starts_at: null,
-      hacking_ends_at: null,
-    }),
+    ...(await readEventSettings(pool, "current")),
     settings: await readWalletSettings(),
   };
 }

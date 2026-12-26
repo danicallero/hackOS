@@ -151,7 +151,9 @@ describe("H10 invite creation", () => {
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
     await pool.query("UPDATE users SET name = 'Ada', surname = 'Lovelace' WHERE id = $1", [actor]);
-    await pool.query("INSERT INTO event_config (id, name) VALUES (1, 'HackUDC 2027')");
+    await pool.query(
+      "UPDATE editions SET name = 'HackUDC 2027', name_is_placeholder = false WHERE is_current",
+    );
     const invite = await createInvite(a, actor, { email: "staff@example.com", kind: "staff" });
 
     const { rows } = await pool.query(`SELECT * FROM email_verification_tokens WHERE id = $1`, [
@@ -586,13 +588,10 @@ describe("H9/H10 invite acceptance", () => {
       return rows[0].dietary_confirmed_at as Date | null;
     };
 
-    await pool.query(
-      `INSERT INTO event_config (id, require_staff_dietary) VALUES (1, false)
-       ON CONFLICT (id) DO UPDATE SET require_staff_dietary = false`,
-    );
+    await pool.query(`UPDATE editions SET require_staff_dietary = false WHERE is_current`);
     expect(await accept("not-asked@example.com", { foodIntolerances: [] })).not.toBeNull();
 
-    await pool.query(`UPDATE event_config SET require_staff_dietary = true WHERE id = 1`);
+    await pool.query(`UPDATE editions SET require_staff_dietary = true WHERE is_current`);
     expect(await accept("skipped@example.com", {})).toBeNull();
     expect(await accept("answered@example.com", { foodIntolerances: [] })).not.toBeNull();
     const enterpriseId = await createEnterprise("Dietary sponsor");

@@ -112,7 +112,7 @@ export async function readQueueEstimates(
        FROM unnest($1::int[]) AS g(id)
       CROSS JOIN (SELECT schedule_start_at FROM queue_settings WHERE id = 1) qs
       CROSS JOIN (
-        SELECT COALESCE((SELECT timezone FROM event_config WHERE id = 1), 'UTC') AS name
+        SELECT (SELECT timezone FROM editions WHERE event_key = current_edition()) AS name
       ) zone
       CROSS JOIN LATERAL queue_group_timing(g.id) t
       CROSS JOIN LATERAL (

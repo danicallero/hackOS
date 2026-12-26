@@ -8,7 +8,7 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { audit, auditMany } from "../../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../../lib/capabilities.js";
-import { getEventName } from "../../../lib/event-info.js";
+import { getEventName, readEventSettings } from "../../../lib/event-info.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { languageSchema } from "../../../lib/language-schema.js";
 import { optionalPageQuery, pageClause } from "../../../lib/pagination.js";
@@ -54,17 +54,7 @@ async function inviteRequirements(
   kind: "staff" | "sponsor" | "participant",
 ): Promise<{ requireShirtSize: boolean; requireDietary: boolean }> {
   if (kind === "participant") return { requireShirtSize: true, requireDietary: true };
-  const { rows } = await pool.query(
-    `SELECT require_sponsor_shirt_size, require_sponsor_dietary,
-            require_staff_shirt_size, require_staff_dietary
-       FROM event_config WHERE id = 1`,
-  );
-  const row = rows[0] ?? {
-    require_sponsor_shirt_size: false,
-    require_sponsor_dietary: false,
-    require_staff_shirt_size: false,
-    require_staff_dietary: false,
-  };
+  const row = await readEventSettings(pool, "current");
   return kind === "sponsor"
     ? {
         requireShirtSize: row.require_sponsor_shirt_size,

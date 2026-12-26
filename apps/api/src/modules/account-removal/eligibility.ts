@@ -78,7 +78,7 @@ export async function removalVenueStates(
     presence_certainty_window_minutes: number | null;
   }>(
     `SELECT clock_timestamp() AS now, presence_certainty_window_minutes
-       FROM event_config WHERE id = 1`,
+       FROM edition_settings WHERE is_current`,
   );
   const now = configRows[0]?.now ?? new Date();
   const gapMs =
@@ -130,7 +130,7 @@ async function eventIsActive(client: Queryable): Promise<boolean> {
     event_ends_at: Date | null;
   }>(
     `SELECT clock_timestamp() AS current_time, event_starts_at, event_ends_at
-       FROM event_config WHERE id = 1`,
+       FROM edition_settings WHERE is_current`,
   );
   const config = rows[0];
   // A missing event window is not evidence of a live event; this only drives an extra warning.

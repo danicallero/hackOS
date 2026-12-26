@@ -5,6 +5,7 @@ import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
@@ -108,10 +109,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
 
     let notified = 0;
     if (rows.length > 0) {
-      const { rows: eventRows } = await client.query(
-        `SELECT timezone FROM event_config WHERE id = 1`,
-      );
-      const timezone: string = eventRows[0]?.timezone || "UTC";
+      const timezone = await getEventTimezone(client);
 
       const items = rows as DueScheduleRow[];
       const candidates = await dueAudiences(client, items);

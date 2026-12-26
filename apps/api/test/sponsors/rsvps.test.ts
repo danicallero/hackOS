@@ -10,7 +10,6 @@ import {
   createUserWithCapabilities,
   useTestApp,
 } from "../helpers.js";
-import { seedEventConfig } from "../rsvp-helpers.js";
 
 const getApp = useTestApp();
 
@@ -54,7 +53,6 @@ async function activity(startsInHours: number, category: string, kinds: string[]
 
 async function scenario() {
   const app = await getApp();
-  await seedEventConfig(pool);
   const acme = await company("Acme");
   const other = await company("Other");
   const viewer = await member(acme);

@@ -3,6 +3,7 @@ import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { currentEventKey } from "../../lib/event-context.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { webUrl } from "../account-removal/unverified-removal.js";
 import { notifyMany, REMINDER_CHANNEL_CATEGORY } from "../notifications/service.js";
@@ -37,10 +38,7 @@ export async function runRsvpRemindersOnce(): Promise<number> {
       [eventKey, LEAD_HOURS],
     );
     if (!people.length) return 0;
-    const { rows: eventRows } = await client.query<{ timezone: string }>(
-      `SELECT timezone FROM event_config WHERE id = 1`,
-    );
-    const timezone = eventRows[0]?.timezone || "UTC";
+    const timezone = await getEventTimezone(client);
     const { rows: prior } = await client.query<{ user_id: number; activity_id: number }>(
       `SELECT user_id, activity_id FROM activity_rsvp_reminders
        WHERE event_key = $1 AND user_id = ANY($2::int[])`,

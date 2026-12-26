@@ -65,17 +65,26 @@ const projectTokens =
   /devpost|project[ /_-]+import|imported (?:project|participant|email)|apiError_project_locked|import operators|teamDetailLinkHint|projects:import|PROJECTS_IMPORT|\/api\/projects\/imports|projectReconciliation|projectPossibleTeamSize|projectResolveIdentities|projectIdentityReview|projectParticipantsDiffer|projectUseInternal|projectLinkConsequences|provideBothCsvExports|importDeniedDesc|resolveImports/gi;
 // H54: removing or anonymizing an account deletes its row, so `account_state` alone says whether it
 // is live. The column waits for its drop (#2045).
-const retiredColumnTest = "apps/api/test/migrations.test.ts";
+const migrationTests = new Set([
+  "apps/api/test/migrations.test.ts",
+  "apps/api/test/edition-settings-migration.test.ts",
+]);
 const retiredColumns = /\banonymized_?at\b/gi;
+// H45: `event_config` is a copy for the previous release that waits for its drop (#2045). The audit
+// log keeps it as an entity type, which is not SQL.
+const retiredSettings =
+  /\b(?:FROM|JOIN|INTO|UPDATE|TABLE|NULL::)\s*(?:public\.)?event_config\b|\bsettings_snapshot\b/gi;
 const projectExtensions = new Set([...sourceExtensions, ".json", ".swift", ".kt"]);
 function checkProjectFile(path) {
   const file = relative(repoRoot, path);
   const contents = readFileSync(path, "utf8");
   const matches = [...new Set(contents.match(projectTokens) ?? [])];
   for (const token of matches) violations.push(`${file} contains retired project token ${token}`);
-  if (file === retiredColumnTest) return;
+  if (migrationTests.has(file)) return;
   for (const column of new Set(contents.match(retiredColumns) ?? []))
     violations.push(`${file} names the retired column ${column}, use account_state (H54)`);
+  for (const use of new Set(contents.match(retiredSettings) ?? []))
+    violations.push(`${file} uses retired event settings (${use}), use lib/event-info.ts (H45)`);
 }
 function walkProjects(dir) {
   if (!existsSync(dir)) return;
