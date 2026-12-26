@@ -38,7 +38,7 @@ import { readLiveActivitySettings, saveLiveActivitySettings } from "./settings.j
 async function lockActiveUser(client: PoolClient, userId: number): Promise<void> {
   const { rows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [userId],
   );

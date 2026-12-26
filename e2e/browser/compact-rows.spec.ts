@@ -130,3 +130,50 @@ for (const width of [390, 385]) {
     expect((await settings.boundingBox())!.x).toBeGreaterThanOrEqual(line.right);
   });
 }
+
+test.describe("with a mouse", () => {
+  test.use({ hasTouch: false });
+
+  test("rows are 40 px, and their menu waits for the pointer where there is one", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, "/users");
+    const person = page.locator("main tbody tr").nth(1);
+    await expect(person).toBeVisible();
+    // With or without its hairline.
+    expect([40, 41]).toContain(Math.round((await person.boundingBox())!.height));
+
+    await page.goto("/design-system?view=data-table");
+    const row = page.locator("tbody tr:has(button[aria-haspopup=menu])").first();
+    const menu = row.locator("button[aria-haspopup=menu]");
+    await expect(row).toBeVisible();
+    await page.mouse.move(0, 0);
+    // The phone profile has no mouse even so.
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    await expect(menu).toHaveCSS("opacity", touch ? "1" : "0");
+    await row.hover();
+    await expect(menu).toHaveCSS("opacity", "1");
+  });
+});
+
+test("the search keeps a usable width on a phone and never fills a wide list", async ({ page }) => {
+  await open(page, "/users");
+  const search = page.locator("[data-slot=list-toolbar]").getByRole("searchbox");
+  expect((await search.boundingBox())!.width).toBeGreaterThanOrEqual(144);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await search.boundingBox())!.width).toBeLessThanOrEqual(400);
+  expect((await search.boundingBox())!.width).toBeGreaterThan(240);
+});
+
+test("the first change of a form does not move what is around its save state", async ({ page }) => {
+  await open(page, "/design-system?view=form-actions");
+  const form = page.locator("form:has(input):has([role=status])").first();
+  const state = form.getByRole("status");
+  await expect(state).toBeEmpty();
+  const before = (await form.boundingBox())!.height;
+  expect((await state.boundingBox())!.height).toBeGreaterThan(0);
+  await form.getByRole("textbox").fill("Sample");
+  await expect(state).not.toBeEmpty();
+  expect((await form.boundingBox())!.height).toBe(before);
+});

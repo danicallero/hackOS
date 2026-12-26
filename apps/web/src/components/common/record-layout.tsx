@@ -81,10 +81,12 @@ export function RecordLayout({
                 : "lg:grid-cols-[minmax(0,760px)_360px]"),
           )}
         >
-          {/* A property row pads its text 6px; pulling the panel up levels its first row with the
-            main column (docs/design-web.md, side-by-side columns). */}
+          {/* Levels the first 32px property row with the main column's first line, a 36px control or
+            heading (docs/design-web.md, side-by-side columns). */}
           {aside && (
-            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
+            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:mt-0.5 lg:has-data-panel-heading:mt-0">
+              {aside}
+            </aside>
           )}
           <div
             className={cn(

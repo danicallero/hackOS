@@ -2,11 +2,11 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackHandler, Text, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackHandler, useWindowDimensions, View } from "react-native";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { safeBack } from "@/components/navigation";
+import { BarRow, barItemsRoom } from "@/components/page-title";
 import { PanePeopleStack } from "@/components/pane-people-stack";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
@@ -45,16 +45,20 @@ import {
 } from "@/lib/scanner-group-filter";
 import { scannerQueueHealth } from "@/lib/scanner-state";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { screenTitleElement } from "@/lib/screen-header-options";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
-import { useNativeBarClearance } from "@/lib/use-native-bar-clearance";
+import { toError } from "@/lib/to-error";
 import { useScannerSync } from "@/lib/use-scanner";
 import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
-import { zIndex } from "@/theme/tokens";
+import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useReadingColumn } from "@/theme/layout-participant";
+import type { StatBlockLayout } from "@/theme/layout-screens";
+import { twoPaneBandHeight } from "@/theme/screen-title";
+import { space } from "@/theme/tokens";
+
+/** The queue's state is a word in a wide pane, not a symbol. */
+const STATUS_LABEL_ROOM = 100;
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -68,17 +72,16 @@ export function GeneralScannerScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
   const glassAvailable = isRealLiquidGlassAvailable();
-  const { gutter } = useOperatorLayout(null);
-  const [barHeight, setBarHeight] = useState(48);
+  const [drawnItems, setDrawnItems] = useState<number | null>(null);
   // The reader sits at the same place in the tree at every width, so a fold or rotation never
   // remounts it.
   const { fontScale } = useWindowDimensions();
   const panes = useTwoPane();
   const { enabled: twoPane, native: nativePane, listWidth } = panes;
+  const statusLabelled = statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale));
   const detailBand = twoPaneBandHeight(fontScale);
-  const belowBar = useNativeBarClearance(insets.top + barHeight + 8);
+  const column = useReadingColumn({ pane: panes.pane });
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
   const params = useLocalSearchParams<{
@@ -97,8 +100,6 @@ export function GeneralScannerScreen() {
   // above the layout branch, so a fold or rotation neither remounts the camera nor closes it.
   const [peopleOpen, setPeopleOpen] = useState(false);
   const back = backAction(twoPane, peopleOpen, selection);
-  // The finder covers the whole pane, the title line included, so the pane's title steps aside.
-  const finderCovering = twoPane && peopleOpen;
   useFocusEffect(
     useCallback(() => {
       if (back === "system") return undefined;
@@ -163,7 +164,7 @@ export function GeneralScannerScreen() {
           return true;
         })
         .catch((cause) => {
-          setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
+          setStatsError(toError(cause));
           return false;
           // The last server counts are kept; the local-roster fallback in `stats` covers only when
           // there are none.
@@ -196,7 +197,6 @@ export function GeneralScannerScreen() {
       EVENTS.LOGISTICS_ACCREDITED,
       EVENTS.LOGISTICS_PRESENCE_SCAN,
       EVENTS.LOGISTICS_ACTIVITY_SCAN,
-      EVENTS.LOGISTICS_MEAL_SCAN_BATCH,
     ];
     const unsubscribes = [
       ...events.map((event) => subscribeToServerEvent(event, loadRoleStats, "logistics")),
@@ -284,54 +284,27 @@ export function GeneralScannerScreen() {
       filter={roleFilter}
     />
   );
-  const title = (
-    <Text
-      accessibilityRole="header"
-      // Beside the fixed-size native toolbar items the title is capped; in the in-page row it
-      // wraps and pushes the content down.
-      maxFontSizeMultiplier={glassAvailable ? CHROME_MAX_FONT_SIZE_MULTIPLIER : undefined}
-      style={{ color: colors.label, flexShrink: 1, ...SCREEN_TITLE }}
-    >
-      {t("tabScan")}
-    </Text>
-  );
-
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <Stack.Screen options={{ headerShown: glassAvailable && !nativePane, headerTitle: "" }} />
+      <Stack.Screen
+        options={{
+          ...fixedScrollHeaderOptions(t("tabScan")),
+          headerShown: glassAvailable && !nativePane,
+        }}
+      />
       {nativePane ? null : glassAvailable ? (
-        <>
-          <Stack.Toolbar placement="left">
-            {finderCovering ? null : (
-              <Stack.Toolbar.View hidesSharedBackground>
-                {screenTitleElement(t("tabScan"), { inPane: false })}
-              </Stack.Toolbar.View>
-            )}
-          </Stack.Toolbar>
-          {queueStatus}
-        </>
+        queueStatus
       ) : (
-        <View
-          pointerEvents="box-none"
-          onLayout={(e) => setBarHeight(Math.max(48, e.nativeEvent.layout.height))}
-          style={{
-            position: "absolute",
-            top: insets.top,
-            left: gutter,
-            ...(twoPane ? { width: listWidth - 2 * gutter } : { right: gutter }),
-            minHeight: 48,
-            alignItems: "center",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            zIndex: zIndex.scannerControl,
-          }}
-        >
-          {finderCovering ? <View /> : title}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <BarRow column={column} width={twoPane ? listWidth : undefined}>
+          <View />
+          <View
+            onLayout={({ nativeEvent }) => setDrawnItems(nativeEvent.layout.width)}
+            style={{ flexDirection: "row", gap: space.sm }}
+          >
             <FilterMenu {...roleFilter} />
             {queueStatus}
           </View>
-        </View>
+        </BarRow>
       )}
       <TwoPane
         layout={panes}
@@ -357,7 +330,6 @@ export function GeneralScannerScreen() {
         }
       >
         <PanePeopleStack
-          backLabel={t("tabScan")}
           enabled={twoPane}
           onClose={() => setPeopleOpen(false)}
           onSelect={selectFromFinder}
@@ -370,28 +342,34 @@ export function GeneralScannerScreen() {
                 ? t("scannerStateAttention")
                 : t("scannerStateReady"),
               onPress: () => router.push("/scan/sync-queue"),
-              showLabel: statusShowsLabel(listWidth, isAccessibilityTextSize(fontScale)),
+              showLabel: statusLabelled,
             }),
           ]}
           rootTitle={t("tabScan")}
         >
           <View style={{ flex: 1 }}>
             <QrCamera
-              surfaceTopInset={nativePane ? 0 : belowBar}
-              surfaceHeader={(layout) => (
-                <>
-                  {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
-                  <ScannerGroupStatistics stats={stats} layout={layout.stats} />
-                </>
-              )}
-              surfaceError={error}
-              onDismissSurfaceError={() => setError(null)}
+              surface={{
+                title: t("tabScan"),
+                column,
+                barEnd:
+                  drawnItems ??
+                  barItemsRoom(2, glassAvailable ? "native" : "drawn") +
+                    (nativePane && statusLabelled ? STATUS_LABEL_ROOM : 0),
+                header: (layout) => (
+                  <>
+                    {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
+                    <ScannerGroupStatistics stats={stats} layout={layout.stats} />
+                  </>
+                ),
+                error,
+                onDismissError: () => setError(null),
+              }}
               onOpenPeople={() =>
                 peopleDestination(twoPane) === "overlay"
                   ? setPeopleOpen(true)
                   : router.push("/scan/people")
               }
-              nfcFirst
               hint={null}
               onClose={pathname === "/scan" ? undefined : () => safeBack(router, "/(tabs)/scan")}
               onValue={(value) => void resolve(value)}
@@ -453,7 +431,7 @@ function ScannerGroupStatistics({
       primary={{ label: t("scannerAccredited"), value: stats.accredited }}
       secondary={[
         { label: t("scannerStatConfirmed"), value: stats.confirmed },
-        { label: t("scannerInside"), value: stats.inside },
+        { label: t("insideVenue"), value: stats.inside },
       ]}
     />
   );

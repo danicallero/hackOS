@@ -118,7 +118,7 @@ export async function releaseReviewFieldLeases(
       WHERE queue_entry_id = $1 AND judge_id = $2
         AND ($3::text[] IS NULL OR field_key = ANY($3))
       RETURNING field_key`,
-    [entryId, judgeId, fields?.length ? fields : null],
+    [entryId, judgeId, fields ?? null],
   );
   return result.rows.map((row) => String(row.field_key));
 }

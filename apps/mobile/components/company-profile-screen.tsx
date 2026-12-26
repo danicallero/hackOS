@@ -30,11 +30,14 @@ import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/lib/company";
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
+import { formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
+import { toError } from "@/lib/to-error";
 import { useRead } from "@/lib/use-read";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
@@ -115,6 +118,7 @@ export function CompanyProfileScreen() {
   const companyId = Number(id);
   const router = useRouter();
   const { t, language } = useLocale();
+  const eventZone = useEventTimeZone();
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const request = useRef(0);
@@ -138,7 +142,7 @@ export function CompanyProfileScreen() {
         setState({ status: "missing" });
         return true;
       }
-      const error = cause instanceof Error ? cause : new Error(String(cause));
+      const error = toError(cause);
       setState((existing) => (existing.status === "ready" ? existing : { status: "error", error }));
       return false;
     }
@@ -176,8 +180,7 @@ export function CompanyProfileScreen() {
     void changeEntry(async () => {
       const next = await apiFetch<SponsorCollectionEntry>(`/api/me/diary/${entry.id}`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
+        ...jsonBody(patch),
       });
       setEntry({ ...entry, starred: next.starred });
       void haptic("selection");
@@ -318,10 +321,12 @@ export function CompanyProfileScreen() {
                   >
                     {entry
                       ? t("diaryCompanyCollectedOn", {
-                          date: new Date(entry.createdAt).toLocaleDateString(language, {
-                            day: "numeric",
-                            month: "long",
-                          }),
+                          date: formatEventTime(
+                            entry.createdAt,
+                            language,
+                            { day: "numeric", month: "long" },
+                            eventZone,
+                          ),
                         })
                       : t("diaryCompanyVisitBooth")}
                   </Text>

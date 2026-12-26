@@ -39,7 +39,7 @@ describe("logistics, event and notifications route policy ledger", () => {
     // #933, H50/H51/H52: Fastify adds a HEAD route per GET; the explicit declarations are the
     // reviewable policy delta.
     const declared = app.routePolicyLedger.filter((row) => row.method !== "HEAD");
-    expect(declared).toHaveLength(102);
+    expect(declared).toHaveLength(101);
     const expected = [
       [
         "POST",

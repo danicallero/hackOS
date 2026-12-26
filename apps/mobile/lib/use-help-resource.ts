@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { subscribeToNotificationChanges } from "@/lib/notification-events";
 import { startDomainEventStream, subscribeToServerEvent } from "@/lib/server-events";
+import { toError } from "@/lib/to-error";
 
 /**
  * Only server-confirmed values are displayed. Focus, push and pull refreshes
@@ -40,8 +41,7 @@ export function useHelpResource<T>(
       }
       setError(null);
     } catch (cause) {
-      if (generation.current === current)
-        setError(cause instanceof Error ? cause : new Error(String(cause)));
+      if (generation.current === current) setError(toError(cause));
     } finally {
       if (generation.current === current) setLoading(false);
     }

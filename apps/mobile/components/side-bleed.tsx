@@ -44,9 +44,9 @@ export function SideBleed({
  * H55: a scroll view clips what it draws, so on a page padded for the side column it takes the
  * column too and its content keeps the padding: a hero drawn in it then reaches the display's edge.
  */
-export function useScrollBleed(edge: "both" | "right" = "both") {
+export function useScrollBleed() {
   const side = useSideInsets();
-  const left = edge === "right" ? 0 : side.left;
+  const { left } = side;
   return {
     /** For a content container that is itself the reading column: it keeps its width and place. */
     column: (column: ReadableContentStyle) => ({

@@ -13,9 +13,11 @@ type ProjectLinks = {
 
 /** H20 */
 export function ProjectDescriptionLinks({
+  projectName,
   description,
   links,
 }: {
+  projectName: string;
   description?: string | null;
   links: ProjectLinks;
 }) {
@@ -29,7 +31,7 @@ export function ProjectDescriptionLinks({
     <div className="space-y-3">
       {description && (
         <div className="max-w-prose">
-          <ProjectDescription text={description} />
+          <ProjectDescription text={description} projectName={projectName} />
         </div>
       )}
       {externalLinks.length > 0 ? (

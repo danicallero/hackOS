@@ -11,7 +11,6 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -40,6 +39,7 @@ import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { applicationFunnel } from "../../logistics/stats/funnel";
 import { FunnelFigures } from "../../logistics/stats/funnel-summary";
+import { DeleteApplicationModal } from "./delete-application-modal";
 import { DuplicatesTab } from "./duplicates-tab";
 import { LateGrantsTab } from "./late-grants-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
@@ -194,11 +194,7 @@ export default function ApplicationDetailPage() {
 
   async function newDecisionWave(activeWave: number) {
     try {
-      await api.post(
-        `/api/applications/${id}/decision-waves`,
-        { active_wave: activeWave },
-        { headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      await api.post(`/api/applications/${id}/decision-waves`, { active_wave: activeWave });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("decisionWaveCreateFailed")), t("newDecisionWave"));
     } finally {
@@ -283,16 +279,11 @@ export default function ApplicationDetailPage() {
           }
         />
 
-        <AlertModal
+        <DeleteApplicationModal
+          name={form ? form.name : t("applicationNumber", { id })}
+          rolesKept={form?.roles_kept_on_delete}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteApplicationQuestion", {
-            name: form ? form.name : t("applicationNumber", { id }),
-          })}
-          description={t("deleteApplicationWarning")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("deleteAction")}
-          destructive
           pending={deleting}
           onConfirm={() => void deleteForm()}
         />
@@ -386,7 +377,13 @@ export default function ApplicationDetailPage() {
                       )}
                       {canDecide && selectedSettings === "late" && <LateGrantsTab id={id} />}
                       {canManage && selectedSettings === "danger" && (
-                        <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                        <ApplicationDangerZone
+                          onDelete={() => {
+                            // Handing out or removing a role does not refresh the form.
+                            void loadForm();
+                            setDeleteOpen(true);
+                          }}
+                        />
                       )}
                     </FormRowsVariant>
                   </div>

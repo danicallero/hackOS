@@ -44,6 +44,7 @@ import type {
   TalkCompany,
 } from "@/lib/sponsor-slots";
 import type { SponsorTalk } from "@/lib/sponsor-talks";
+import type { Language } from "@/lib/types";
 import { scheduleDayKey } from "./schedule-model";
 import { hourRange } from "./sponsor-hours";
 
@@ -85,7 +86,7 @@ export function SponsorTalkPanel({
   onCompany: (id: number) => void;
   onTalk: (activity: SponsorActivity | null) => void;
   onBookOnly: (slot: SponsorSlot) => Promise<void>;
-  onSave: (input: SponsorActivityInput) => Promise<void>;
+  onSave: (input: SponsorActivityInput, language: Language) => Promise<void>;
   onClose: () => void;
 }) {
   const { t, language } = useLocale();
@@ -98,6 +99,8 @@ export function SponsorTalkPanel({
     speakerUserIds: (activity?.speakers ?? []).map((s) => s.userId),
     scheduleId: talk.slot?.id,
   }));
+  // H50: a later change of the screen's language does not change what was typed.
+  const [writing] = useState(language);
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState<"save" | "book" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -173,12 +176,15 @@ export function SponsorTalkPanel({
                 return;
               }
               void submit("save", () =>
-                onSave({
-                  ...values,
-                  title: values.title.trim(),
-                  description: values.description?.trim() || null,
-                  scheduleId: slot?.id,
-                }),
+                onSave(
+                  {
+                    ...values,
+                    title: values.title.trim(),
+                    description: values.description?.trim() || null,
+                    scheduleId: slot?.id,
+                  },
+                  writing,
+                ),
               );
             }}
           >
@@ -211,7 +217,7 @@ export function SponsorTalkPanel({
                     aria-invalid={checked && !company}
                     aria-describedby={checked && !company ? "talk-company-error" : undefined}
                   >
-                    <SelectValue placeholder={t("sponsorTalkSelectCompany")} />
+                    <SelectValue placeholder={t("selectEnterprisePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {companies.map((option) => (

@@ -4,8 +4,8 @@
 
 ### Linking a badge
 
-Physical badges now use NTAG213 NFC tags. Pairing and replacement on the
-person screen keep linking as a direct primary “Link with NFC” action. A
+Physical badges are NTAG213 NFC tags. Pairing and replacement on the
+person screen offer linking as a direct primary “Link with NFC” action. A
 compact ellipsis button to its right opens a native menu with the secondary
 “Scan QR code” and “Enter code” alternatives. The swipe-revealed Replace badge
 action opens a native system dialog with QR first, NFC as the preferred primary

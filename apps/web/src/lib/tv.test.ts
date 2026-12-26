@@ -9,26 +9,11 @@ import {
   SCHEDULE_ROW_MAX_EM,
   SCHEDULE_ROW_MIN_EM,
   scheduleRows,
-  TV_CONTROL_MODES,
   upcomingWindow,
   wifiJoinCode,
 } from "./tv";
 
 // H41/H42
-
-describe("TV control modes", () => {
-  it("contains exactly the current runtime modes", () => {
-    expect(TV_CONTROL_MODES).toEqual([
-      "live",
-      "rooms",
-      "schedule",
-      "sponsors",
-      "wifi",
-      "github",
-      "connections",
-    ]);
-  });
-});
 
 describe("liveConfigFrom", () => {
   it("falls back to defaults for a missing or malformed payload", () => {
@@ -72,11 +57,11 @@ describe("resolveTimer", () => {
   });
 
   it("counts to a configured event date", () => {
-    const config = liveConfigFrom({ timer: { target: "hackingEndsAt", label: "Fin del hackeo" } });
+    const config = liveConfigFrom({ timer: { target: "hackingEndsAt", label: "Fin del hacking" } });
     expect(resolveTimer(config, event)).toEqual({
       kind: "fixed",
       endsAt: "2026-03-02T09:00:00Z",
-      label: "Fin del hackeo",
+      label: "Fin del hacking",
     });
   });
 

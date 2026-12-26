@@ -250,11 +250,30 @@ describe("sponsor slots and activities", () => {
     ]);
     expect(links.rowCount).toBe(0);
     expect(await stored(second)).toMatchObject({ schedule_id: null, title: "Zig for fun" });
-    const versions = await pool.query(
-      `SELECT action FROM sponsor_activity_versions WHERE activity_id = $1 ORDER BY id`,
-      [second],
+
+    // H53: the audit log is the only record of these changes, so it names the activity.
+    const { rows: audited } = await pool.query(
+      `SELECT action, before, after FROM audit_log
+        WHERE entity_type = 'schedule' AND entity_id = $1::text AND action LIKE 'slot_%'
+          AND action <> 'slot_claim' ORDER BY id`,
+      [slotId],
     );
-    expect(versions.rows.map((r) => r.action)).toEqual(["create", "place", "release"]);
+    expect(audited).toEqual([
+      expect.objectContaining({
+        action: "slot_place",
+        after: { enterpriseId: acme.id, activityId: first },
+      }),
+      {
+        action: "slot_place",
+        before: { activityId: first },
+        after: { enterpriseId: acme.id, activityId: second },
+      },
+      expect.objectContaining({
+        action: "slot_release",
+        before: { enterpriseId: acme.id, activityId: second },
+      }),
+    ]);
+    expect((await pool.query("SELECT 1 FROM sponsor_activity_versions")).rowCount).toBe(0);
   });
 
   it("keeps activity and schedule item in sync both ways, translations included", async () => {
@@ -265,9 +284,9 @@ describe("sponsor slots and activities", () => {
     await claim(acme, slotId, talk);
 
     await call(manager, "PUT", `/api/schedule/${slotId}/translations`, {
-      translations: { en: { title: "Rust, scaled" } },
+      translations: { gl: { title: "Rust a escala" } },
     });
-    expect((await stored(talk)).title_i18n).toMatchObject({ en: "Rust, scaled" });
+    expect((await stored(talk)).title_i18n).toMatchObject({ gl: "Rust a escala" });
     await call(manager, "PATCH", `/api/schedule/${slotId}`, { guestSpeakers: ["Ada Guest"] });
     expect((await stored(talk)).guest_speakers).toEqual(["Ada Guest"]);
 
@@ -277,7 +296,7 @@ describe("sponsor slots and activities", () => {
     expect(edit.statusCode).toBe(200);
     const row = await item(slotId);
     expect(row).toMatchObject({ title: "Rust in production", location: "Aula 1" });
-    expect(row.title_i18n.en).not.toBe("Rust, scaled");
+    expect(row.title_i18n).toEqual({});
     expect((await stored(talk)).title).toBe("Rust in production");
     const mirrored = await pool.query(`SELECT name FROM activities WHERE schedule_id = $1`, [
       slotId,
@@ -294,6 +313,12 @@ describe("sponsor slots and activities", () => {
 
     expect((await call(manager, "DELETE", `/api/schedule/${slotId}`)).statusCode).toBe(200);
     expect(await stored(talk)).toMatchObject({ schedule_id: null, title: "Rust at scale" });
+    const { rows } = await pool.query(
+      `SELECT before FROM audit_log
+        WHERE entity_type = 'schedule' AND entity_id = $1::text AND action = 'delete'`,
+      [slotId],
+    );
+    expect(rows[0].before).toMatchObject({ sponsorActivityId: talk });
   });
 
   it("refuses a company that is listed on an item but does not hold it", async () => {
@@ -395,6 +420,13 @@ describe("sponsor slots and activities", () => {
     const slotId = await slot(manager, { speakerUserIds: [leaver] });
     const talk = await activity(acme, { speakerUserIds: [leaver] });
     await claim(acme, slotId, talk);
+
+    // Only the previous release writes versions; what it left must still be erased.
+    await pool.query(
+      `INSERT INTO sponsor_activity_versions (activity_id, editor_id, action, snapshot)
+       VALUES ($1, $2, 'create', jsonb_build_object('speaker_user_ids', jsonb_build_array($2::int)))`,
+      [talk, leaver],
+    );
 
     const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: leaver } as never));
@@ -868,6 +900,17 @@ describe("talk drafts, before they have an hour", () => {
     expect(rows).toEqual(
       ["create", "update", "delete"].map((action) => ({ action, actor_id: acme.rep })),
     );
+  });
+
+  it("files a new talk under the language the client names, else the account's (H50)", async () => {
+    const [acme, globex] = [await company("Acme"), await company("Globex")];
+    await pool.query(`UPDATE users SET language = 'es' WHERE id = ANY($1)`, [
+      [acme.rep, globex.rep],
+    ]);
+    const named = await activity(acme, { titleLanguage: "en" });
+    const unnamed = await activity(globex);
+    expect(await stored(named)).toMatchObject({ primary_language: "en" });
+    expect(await stored(unnamed)).toMatchObject({ primary_language: "es" });
   });
 
   it("spends no booking on a draft, which still needs one for its hour", async () => {

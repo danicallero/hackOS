@@ -17,6 +17,7 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
     repoId: 1,
     challengeTitle: "Open source",
     repoName: "Rover",
+    readAt: Date.now(),
   };
   switch (step) {
     case "waiting":
@@ -93,7 +94,7 @@ const COPY: Record<
       ["rooms", "queueTourMarkRooms"],
     ],
   },
-  getReady: { title: "queueTourGetReadyTitle", body: "queueTourGetReadyBody" },
+  getReady: { title: "queueStepNameGetReady", body: "queueTourGetReadyBody" },
   goToDoor: {
     title: "queueTourGoToDoorTitle",
     body: "queueTourGoToDoorBody",

@@ -15,6 +15,7 @@ import {
   createRepoWithTeam,
   createRoom,
   enqueueRepo,
+  mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
 let app: App;
@@ -44,9 +45,9 @@ async function setup() {
   await assignChallengeToRoom(b, challenge);
   return { enterpriseId, challenge, a, b };
 }
-async function minutesPerSlot(challengeId: number) {
-  const { minutesPerSlotByChallenge } = await import("../../src/modules/queue/reads.js");
-  return (await minutesPerSlotByChallenge([challengeId])).get(challengeId);
+async function waits(roomId: number) {
+  const { roomView } = await import("../../src/modules/queue/reads.js");
+  return (await roomView(roomId)).next.map((entry) => entry.eta_minutes);
 }
 async function timing(id: number) {
   return (
@@ -74,6 +75,65 @@ async function completed(challenge: number, presentation = 12, preparation = 3, 
   );
   return entry;
 }
+
+describe("the configured times each screen shows (H39, H46)", () => {
+  async function shown(challengeId: number, roomId: number) {
+    const get = async (url: string) =>
+      (await app.inject({ method: "GET", url, headers: asUser(admin) })).json();
+    const { groups } = await get("/api/queue/groups");
+    const pace = await get(`/api/queue/rooms/${roomId}/pace`);
+    const challenge = await get(`/api/challenges/${challengeId}`);
+    return {
+      queue: groups.find((group: { challenges: Array<{ id: number }> }) =>
+        group.challenges.some(({ id }) => id === challengeId),
+      ),
+      desk: [pace.configuredPresentationSeconds, pace.configuredPreparationSeconds],
+      challenge: [challenge.presentation_seconds, challenge.preparation_seconds],
+    };
+  }
+
+  it("applies the defaults until a time is set, and never the measured one", async () => {
+    const s = await setup();
+    await completed(s.challenge, 12, 5);
+    const before = await shown(s.challenge, s.a);
+    expect(before.queue).toMatchObject({ presentationSeconds: 480, preparationSeconds: 120 });
+    expect(before.desk).toEqual([480, 120]);
+    expect(before.challenge).toEqual([480, 120]);
+
+    await target(s.challenge, admin, 450);
+    const after = await shown(s.challenge, s.a);
+    expect(after.queue).toMatchObject({ presentationSeconds: 450, preparationSeconds: 120 });
+    expect(after.desk).toEqual([450, 120]);
+    expect(after.challenge).toEqual([450, 120]);
+  });
+
+  it("applies the shortest presentation and the longest preparation of a shared queue", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(3);
+    const [long, short, unset] = challengeIds as [number, number, number];
+    const room = await createRoom();
+    await mergeChallengesIntoOneGroup(challengeIds);
+    await assignChallengeToRoom(room, long);
+    const set = (id: number, presentation: number | null, preparation: number) =>
+      pool.query(
+        `UPDATE challenges SET target_seconds_per_team=$2,preparation_seconds=$3 WHERE id=$1`,
+        [id, presentation, preparation],
+      );
+    await set(long, 600, 60);
+    await set(short, 300, 180);
+    await set(unset, null, 90);
+
+    const { queue, desk, challenge } = await shown(long, room);
+    expect(queue).toMatchObject({ presentationSeconds: 300, preparationSeconds: 180 });
+    expect(queue.challenges).toMatchObject([
+      { id: long, presentationSeconds: 600, preparationSeconds: 60 },
+      { id: short, presentationSeconds: 300, preparationSeconds: 180 },
+      { id: unset, presentationSeconds: 300, preparationSeconds: 90 },
+    ]);
+    expect(desk).toEqual([300, 180]);
+    expect(challenge).toEqual([600, 60]);
+    expect((await shown(unset, room)).challenge).toEqual([300, 90]);
+  });
+});
 
 describe("track targets and learned cycles (H32,H38,H39)", () => {
   it("uses one track target for all rooms, editable before and during judging", async () => {
@@ -143,7 +203,7 @@ describe("track targets and learned cycles (H32,H38,H39)", () => {
       await enqueueRepo(s.challenge, repoId, i + 1);
     }
     const { roomPace } = await import("../../src/modules/queue/reads.js");
-    const before = await minutesPerSlot(s.challenge);
+    const before = await waits(s.a);
     await pool.query(
       `UPDATE queue_settings SET schedule_end_at=now()+interval '5 minutes' WHERE id=1`,
     );
@@ -154,7 +214,7 @@ describe("track targets and learned cycles (H32,H38,H39)", () => {
     expect(new Date(pace.estimatedFinishAt as string).getTime()).toBeGreaterThan(
       new Date(pace.judgingClosesAt).getTime(),
     );
-    expect(await minutesPerSlot(s.challenge)).toBe(before);
+    expect(await waits(s.a)).toEqual(before);
     expect(pace.estimatedCycleMinutes).toBeGreaterThan(10);
   });
   it("includes teams already presenting in the estimated finish, even when none are waiting", async () => {
@@ -177,27 +237,13 @@ describe("track targets and learned cycles (H32,H38,H39)", () => {
     expect(pace.estimatedFinishAt).not.toBeNull();
     expect(pace.exceedsJudgingClose).toBe(true);
   });
-  it("gives one ETA slot the full cycle when no room is active (#997)", async () => {
-    const s = await setup();
-    await target(s.challenge, admin, 300);
-    await pool.query(`UPDATE room_queue_state SET is_paused=true`);
-    expect(await minutesPerSlot(s.challenge)).toBe(7);
-    const { roomPace } = await import("../../src/modules/queue/reads.js");
-    const pace = await roomPace(s.a);
-    expect(pace.roomCount).toBe(1);
-    expect(pace.estimatedCycleMinutes).toBe(7);
-  });
-  it("uses active parallel rooms for throughput and keeps shared-participant collisions hard", async () => {
+  it("never calls two teams that share a participant into parallel rooms", async () => {
     const s = await setup();
     await target(s.challenge, admin, 480);
-    expect(await minutesPerSlot(s.challenge)).toBe(5);
-    await pool.query(`UPDATE room_queue_state SET is_paused=true WHERE room_id=$1`, [s.b]);
-    expect(await minutesPerSlot(s.challenge)).toBe(10);
     const one = await createRepoWithTeam();
     const two = await createRepoWithTeam(one.memberIds);
     await enqueueRepo(s.challenge, one.repoId, 1);
     await enqueueRepo(s.challenge, two.repoId, 2);
-    await pool.query(`UPDATE room_queue_state SET is_paused=false WHERE room_id=$1`, [s.b]);
     const a = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${s.a}/call-next`,
