@@ -164,6 +164,63 @@ export const ERROR_REASONS = {
   FILE_TOO_LARGE: "file_too_large",
   /** 409: the company reached its representative limit; only the organisation can add more (H43). */
   REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
+  /** 404: no such campaign in the viewed edition (#1420). */
+  CAMPAIGN_NOT_FOUND: "campaign_not_found",
+  /** 409: an archived campaign is read-only until it is restored (#1420). */
+  CAMPAIGN_ARCHIVED: "campaign_archived",
+  /** 404: no such piece in this campaign (#1420). */
+  CAMPAIGN_PIECE_NOT_FOUND: "campaign_piece_not_found",
+  /** 404: the piece never had that version (#1420). */
+  CAMPAIGN_PIECE_VERSION_NOT_FOUND: "campaign_piece_version_not_found",
+  /** 409: an archived piece is read-only until it is restored (#1420). */
+  CAMPAIGN_PIECE_ARCHIVED: "campaign_piece_archived",
+  /** 409: someone saved another version since the one being edited (#1420). */
+  CAMPAIGN_PIECE_CHANGED: "campaign_piece_changed",
+  /** 404: no such image or video in this campaign (#1420). */
+  CAMPAIGN_ASSET_NOT_FOUND: "campaign_asset_not_found",
+  /** 400: the bytes are not a PNG, JPEG, WebP or MP4 that can be read (#1420). */
+  CAMPAIGN_ASSET_UNSUPPORTED: "campaign_asset_unsupported",
+  /** 409: a version of a piece or a delivery uses the file, so it can only be archived (#1420). */
+  CAMPAIGN_ASSET_IN_USE: "campaign_asset_in_use",
+  /** 409: the file shows a result or a name that is not public now (H18, H60, #1420). */
+  CAMPAIGN_RESULT_NOT_PUBLIC: "campaign_result_not_public",
+  /** 409: this version was written for another version of its template (#1420). */
+  CAMPAIGN_TEMPLATE_CHANGED: "campaign_template_changed",
+  /** 400: no template has the id this piece names (#1420). */
+  CAMPAIGN_TEMPLATE_UNKNOWN: "campaign_template_unknown",
+  /** 400: `details.problems` says what to fix, by language and field (#1420). */
+  CAMPAIGN_RENDER_INVALID: "campaign_render_invalid",
+  /** 404: no such render in this campaign (#1420). */
+  CAMPAIGN_RENDER_NOT_FOUND: "campaign_render_not_found",
+  /** 409: it already ended, so there is nothing to cancel (#1420). */
+  CAMPAIGN_RENDER_FINISHED: "campaign_render_finished",
+  /** 409: the caller has too many renders pending, up to `details.limit` (#1420). */
+  CAMPAIGN_RENDER_LIMIT: "campaign_render_limit",
+  /** 503: this deployment has no render worker; `details.missing` names the variables (#1420). */
+  CAMPAIGN_RENDER_NOT_CONFIGURED: "campaign_render_not_configured",
+  /** The next four are the `error` of a render, never an API answer (#1420). */
+  CAMPAIGN_RENDER_UNAVAILABLE: "campaign_render_unavailable",
+  CAMPAIGN_RENDER_FAILED: "campaign_render_failed",
+  CAMPAIGN_RENDER_TIMEOUT: "campaign_render_timeout",
+  CAMPAIGN_RENDER_REFUSED: "campaign_render_refused",
+  /** 404: no such delivery in this campaign (#1420). */
+  CAMPAIGN_DELIVERY_NOT_FOUND: "campaign_delivery_not_found",
+  /** 409: it changed since the caller read it; `details.revision` is the current one (#1420). */
+  CAMPAIGN_DELIVERY_CHANGED: "campaign_delivery_changed",
+  /** 409: a canceled delivery is final (#1420). */
+  CAMPAIGN_DELIVERY_CANCELED: "campaign_delivery_canceled",
+  /** 409: only an approved delivery can go out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_APPROVED: "campaign_delivery_not_approved",
+  /** 400: only a delivery of kind `email` has a subject and a body (H52, #1420). */
+  CAMPAIGN_DELIVERY_NOT_EMAIL: "campaign_delivery_not_email",
+  /** 409: `details.problems` says what stops it from going out (#1420). */
+  CAMPAIGN_DELIVERY_NOT_READY: "campaign_delivery_not_ready",
+  /** 400: the email source has no text, image or button left to send (H52). */
+  EMAIL_CONTENT_EMPTY: "email_content_empty",
+  /** 400: the email source, or the email it makes, is over a size limit (H52). */
+  EMAIL_CONTENT_TOO_LONG: "email_content_too_long",
+  /** 400: the email source is nested too deeply or has too many elements (H52). */
+  EMAIL_CONTENT_TOO_COMPLEX: "email_content_too_complex",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

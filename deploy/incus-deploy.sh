@@ -321,6 +321,7 @@ verify_pulled_image_revision() {
   case "$service" in
     api) image="ghcr.io/danicallero/hackos-api:$tag" ;;
     web) image="ghcr.io/danicallero/hackos-web:$tag" ;;
+    render) image="ghcr.io/danicallero/hackos-render:$tag" ;;
     *)
       echo "ERROR: cannot verify unknown image service: $service" >&2
       exit 1
@@ -706,5 +707,19 @@ if [[ "$environment" == production ]]; then
       echo "OK: production release hold cleared"
       ;;
   esac
+fi
+
+# Optional (#1420): only where COMPOSE_PROFILES turns it on. It goes last, with the release
+# already serving and recorded, and a failure keeps the release: nobody waits for a campaign
+# image, and exiting non-zero would make the production updater deploy again every tick.
+deploy_render_worker() {
+  phase "Updating the render worker"
+  run_compose "pull render worker" pull --policy missing render || return 1
+  (verify_pulled_image_revision render "$api_image_tag") || return 1
+  run_compose "start render worker" up --detach --no-deps --pull never render || return 1
+  wait_for_health render
+}
+if compose config --services 2>/dev/null | grep -Fxq render && ! deploy_render_worker; then
+  echo "ERROR: the render worker is not running on $api_image_tag; the rest of the release is" >&2
 fi
 echo "OK: hackOS $environment deployed"

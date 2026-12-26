@@ -1,0 +1,109 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { actorOf, canRead, canWrite } from "./route-access.js";
+import {
+  campaignListQuery,
+  campaignParams,
+  createCampaignBody,
+  updateCampaignBody,
+} from "./schemas.js";
+import {
+  createCampaign,
+  getCampaign,
+  listCampaigns,
+  setCampaignStatus,
+  updateCampaign,
+} from "./service.js";
+
+export function registerCampaignRoutes(app: FastifyInstance): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/api/campaigns",
+    {
+      ...canRead,
+      schema: {
+        querystring: campaignListQuery,
+        summary: "List campaigns",
+        description:
+          "Campaigns of the viewed edition, newest first: one page (`limit` 1..200, 50 by default, and `offset`) plus `total`. `status` keeps only active or archived ones; without it both are listed (#1420).",
+      },
+    },
+    async (req) => listCampaigns(actorOf(req), req.query),
+  );
+
+  r.post(
+    "/api/campaigns",
+    {
+      ...canWrite,
+      schema: {
+        body: createCampaignBody,
+        summary: "Create a campaign",
+        description:
+          "Creates an active campaign in the viewed edition with a name (up to 120 characters, not unique) and an optional objective (up to 2000). A retry with the same `Idempotency-Key` returns the same campaign. Audited (H53, #1420).",
+      },
+    },
+    async (req, reply) => {
+      const campaign = await createCampaign(actorOf(req), req.body);
+      reply.code(201);
+      return campaign;
+    },
+  );
+
+  r.get(
+    "/api/campaigns/:id",
+    {
+      ...canRead,
+      schema: {
+        params: campaignParams,
+        summary: "Read a campaign",
+        description:
+          "One campaign of the viewed edition, archived or not. Another edition's campaign answers 404 `campaign_not_found` (#1420).",
+      },
+    },
+    async (req) => getCampaign(actorOf(req), req.params.id),
+  );
+
+  r.patch(
+    "/api/campaigns/:id",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        body: updateCampaignBody,
+        summary: "Edit a campaign",
+        description:
+          "Changes the given fields and leaves the rest; a null or empty objective clears it. An archived campaign answers 409 `campaign_archived`. The audit entry names the changed fields, never their text; sending the current values changes and audits nothing (H53, #1420).",
+      },
+    },
+    async (req) => updateCampaign(actorOf(req), req.params.id, req.body),
+  );
+
+  r.post(
+    "/api/campaigns/:id/archive",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        summary: "Archive a campaign",
+        description:
+          "Makes the campaign read-only until it is restored; nothing is deleted. Archiving an archived campaign returns it unchanged. Audited (H53, #1420).",
+      },
+    },
+    async (req) => setCampaignStatus(actorOf(req), req.params.id, "archived"),
+  );
+
+  r.post(
+    "/api/campaigns/:id/restore",
+    {
+      ...canWrite,
+      schema: {
+        params: campaignParams,
+        summary: "Restore an archived campaign",
+        description:
+          "Makes an archived campaign active and editable again. Restoring an active campaign returns it unchanged. Audited (H53, #1420).",
+      },
+    },
+    async (req) => setCampaignStatus(actorOf(req), req.params.id, "active"),
+  );
+}
