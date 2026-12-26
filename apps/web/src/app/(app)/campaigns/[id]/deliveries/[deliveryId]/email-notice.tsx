@@ -56,22 +56,12 @@ function Archived({ campaign, draft, actions, canWrite }: NoticeProps & { campai
   );
 }
 
-const Canceled = (props: NoticeProps) => (
-  <Closed {...props} title="campaignEmailIsCanceled" hint="campaignEmailCanceledHint" />
-);
+const Canceled = (props: NoticeProps) => <Closed {...props} title="campaignEmailIsCanceled" />;
 
-const Sent = (props: NoticeProps) => (
-  <Closed {...props} title="campaignEmailWasSent" hint="campaignEmailWasSentHint" />
-);
+const Sent = (props: NoticeProps) => <Closed {...props} title="campaignEmailWasSent" />;
 
 /** Nothing reopens it, so the way on is another email with its content. */
-function Closed({
-  draft,
-  actions,
-  canWrite,
-  title,
-  hint,
-}: NoticeProps & { title: MessageKey; hint: MessageKey }) {
+function Closed({ draft, actions, canWrite, title }: NoticeProps & { title: MessageKey }) {
   const { t } = useLocale();
   return (
     <CampaignNotice
@@ -83,7 +73,7 @@ function Closed({
         onClick: () => void actions.copyToNew(),
       })}
     >
-      {t(draft.dirty ? "campaignEmailCanceledUnsaved" : hint)}
+      {draft.dirty && t("campaignEmailCanceledUnsaved")}
     </CampaignNotice>
   );
 }

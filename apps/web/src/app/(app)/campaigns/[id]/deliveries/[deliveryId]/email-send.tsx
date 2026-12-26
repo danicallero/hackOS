@@ -26,7 +26,7 @@ export function EmailSend({
   return (
     <PageSection prominent title={t("campaignSend")}>
       <div className="space-y-4">
-        {problems.length > 0 ? (
+        {problems.length > 0 && (
           <ContextualError
             title={t("campaignSendBlocked")}
             message={
@@ -39,8 +39,6 @@ export function EmailSend({
               </ul>
             }
           />
-        ) : (
-          <p className="text-sm text-muted-foreground text-pretty">{t("campaignSendHint")}</p>
         )}
         <Button
           type="button"
