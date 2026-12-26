@@ -5,6 +5,8 @@
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
+import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
+import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
@@ -21,6 +23,8 @@ export function RoomsTable({
   onRetry,
   onOpenEdit,
   onOpenDelete,
+  onSwitch,
+  switchingId,
 }: {
   rooms: Room[];
   loading: boolean;
@@ -28,6 +32,8 @@ export function RoomsTable({
   onRetry: () => Promise<unknown>;
   onOpenEdit: (room: Room) => void;
   onOpenDelete: (room: Room) => void;
+  onSwitch: (room: Room, isPaused: boolean) => void;
+  switchingId: number | null;
 }) {
   const { t, language } = useLocale();
   const localized = rooms
@@ -76,6 +82,19 @@ export function RoomsTable({
     onSelect: () => onOpenDelete(stored(room.id)),
   });
 
+  const switchAction = (room: Room): RowAction => {
+    const paused = room.status !== "active";
+    return {
+      id: "switch",
+      label: t(paused ? "resumeRoom" : "pauseRoom"),
+      icon: paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />,
+      inline: true,
+      loading: switchingId === room.id,
+      onSelect: () => onSwitch(room, paused),
+    };
+  };
+  const actions = (room: Room) => [switchAction(room), deleteAction(room)];
+
   return (
     <DataTable
       label={t("rooms")}
@@ -88,7 +107,7 @@ export function RoomsTable({
       error={error ? { title: t("couldNotLoadQueueSetup"), cause: error, onRetry } : undefined}
       empty={{ title: t("noRoomsConfigured"), art: "list" }}
       rowName={(room) => room.name}
-      rowActions={(room) => [deleteAction(room)]}
+      rowActions={actions}
       renderMobileRow={(room) => (
         <MobileRow
           title={
@@ -101,7 +120,7 @@ export function RoomsTable({
             </PlainButton>
           }
           name={room.name}
-          actions={[deleteAction(room)]}
+          actions={actions(room)}
         >
           {room.location && (
             <span className="inline-flex min-w-0 items-center gap-1">

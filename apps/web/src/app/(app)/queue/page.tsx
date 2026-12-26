@@ -29,8 +29,9 @@ import { useUrlTab } from "@/lib/url-tab";
 import type { SseEnvelope } from "@/lib/use-event-source";
 import { AllRoomsMenu } from "./all-rooms-menu";
 import { GenerateQueuesAction } from "./generate-queues-action";
+import { JudgingHoursNotice } from "./judging-hours-notice";
 import { QueueOperatorConsole } from "./operator-console";
-import { JudgingPlanPanel } from "./plan/judging-plan-panel";
+import { QueuesWorkspace } from "./plan/queues-workspace";
 import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
@@ -41,10 +42,13 @@ const eventRoomName = (name: unknown, translations: unknown, language: Language)
     ? resolveMirroredText(name, translations as I18nText | null | undefined, language)
     : null;
 
+const OLD_TABS = { plan: "queues" } as const;
+
 export default function QueueOperationsPage() {
   const { t, language } = useLocale();
   const { can, me } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
+  const canOperate = can(CAPABILITIES.QUEUE_OPERATE) || canAdmin;
   const canExport = can(CAPABILITIES.JUDGING_EXPORT);
   const { canViewRooms, canUse, defaultTab } = queueOperationsAccess({
     canOperate: can(CAPABILITIES.QUEUE_OPERATE),
@@ -56,13 +60,15 @@ export default function QueueOperationsPage() {
   // A queue no room serves is only reachable from the queues view.
   const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
-      ? (["rooms", "queues", "plan", "configuration"] as const)
+      ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
     defaultValue: defaultTab,
+    aliases: OLD_TABS,
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [actionHostNode, setActionHostNode] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [generations, setGenerations] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
@@ -179,7 +185,7 @@ export default function QueueOperationsPage() {
   const searchPanel = searchOpen && (
     <TeamQueueSearch
       rooms={rooms}
-      canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+      canOperate={canOperate}
       canAdmin={canAdmin}
       onClose={() => setSearchOpen(false)}
       onChanged={() => {
@@ -189,7 +195,7 @@ export default function QueueOperationsPage() {
   );
 
   const showAllRoomsMenu = canAdmin && tab === "rooms" && rooms.length > 0;
-  const actionHost = canAdmin && (tab === "configuration" || tab === "plan") && (
+  const actionHost = canAdmin && tab === "configuration" && (
     <div ref={setActionHostNode} className="contents" />
   );
 
@@ -204,19 +210,18 @@ export default function QueueOperationsPage() {
               items={[
                 navItem("rooms", t("allRoomsOverview")),
                 navItem("queues", t("judgingQueues")),
-                ...(canAdmin
-                  ? [
-                      navItem("plan", t("judgingPlanTab")),
-                      navItem("configuration", t("roomConfigurationTitle")),
-                    ]
-                  : []),
+                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
               ]}
             />
           )
         }
         primaryAction={
           canAdmin && tab === "queues" ? (
-            <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
+            <GenerateQueuesAction
+              busy={busy}
+              planning={planning}
+              onGenerate={() => void onGenerate()}
+            />
           ) : (
             actionHost
           )
@@ -243,10 +248,17 @@ export default function QueueOperationsPage() {
         ) : (
           <QueueOperatorConsole
             rooms={rooms}
-            canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+            canOperate={canOperate}
             connected={roomViews.connected}
             hasConnected={roomViews.hasConnected}
-            above={searchPanel}
+            above={
+              <>
+                {canOperate && rooms.some((room) => !room.state?.is_paused) && (
+                  <JudgingHoursNotice canEdit={canAdmin} />
+                )}
+                {searchPanel}
+              </>
+            }
             toolbar={
               <>
                 <label
@@ -269,8 +281,12 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && <QueuesPanel canAdmin={canAdmin} revision={generations} />}
-      {canAdmin && tab === "plan" && <JudgingPlanPanel actionHost={actionHostNode} />}
+      {tab === "queues" &&
+        (canAdmin ? (
+          <QueuesWorkspace revision={generations} onPlanning={setPlanning} />
+        ) : (
+          <QueuesPanel />
+        ))}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={actionHostNode} />
       )}

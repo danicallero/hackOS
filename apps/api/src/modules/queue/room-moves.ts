@@ -13,6 +13,7 @@ import { broadcastQueueEvent } from "./broadcast.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
 import { ROOM_COLUMNS_SQL } from "./room-columns.js";
+import { lockRoom, type RoomRow } from "./room-lock.js";
 import { roomTextsOf, roomTextValues } from "./room-texts.js";
 
 /** H29, H46: creating a room and changing the company and the queue it works for. */
@@ -63,24 +64,19 @@ export async function emitQueueTopologyChanged(
 type AuditRequestContext = ReturnType<typeof auditRequest>;
 
 /** Groups are locked before rooms, the order queue-group mutations use. */
-export async function lockRoomAndServingQueues(client: PoolClient, userId: number, roomId: number) {
-  const { rows: serving } = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
+export async function lockRoomAndServingQueues(
+  client: PoolClient,
+  userId: number,
+  roomId: number,
+): Promise<RoomRow> {
+  await client.query(
+    `SELECT id FROM queue_groups
+      WHERE id = (SELECT queue_group_id FROM rooms WHERE id = $1) FOR UPDATE`,
     [roomId],
   );
-  if (serving.length) {
-    await client.query(
-      `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-      [serving.map((row) => row.queue_group_id)],
-    );
-  }
-  const { rows } = await client.query(
-    `SELECT ${ROOM_COLUMNS_SQL} FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-    [roomId],
-  );
-  if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+  const room = await lockRoom(client, roomId);
   await assertFixtureQueueScope(client, userId, "room", roomId);
-  return rows[0];
+  return room;
 }
 
 /**
@@ -92,33 +88,17 @@ async function lockEnterpriseQueueGroups(
   roomId: number,
   enterpriseId: number,
 ): Promise<Array<{ id: number }>> {
-  const { rows: servingSnapshot } = await client.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-    [roomId],
+  await client.query(
+    `SELECT id FROM queue_groups
+      WHERE enterprise_id = $1 OR id = (SELECT queue_group_id FROM rooms WHERE id = $2)
+      ORDER BY id FOR UPDATE`,
+    [enterpriseId, roomId],
   );
-  const { rows: targetGroupRows } = await client.query<{ id: number }>(
+  const { rows } = await client.query<{ id: number }>(
     `SELECT id FROM queue_groups WHERE enterprise_id = $1 ORDER BY id`,
     [enterpriseId],
   );
-  const groupIdsToLock = [
-    ...new Set([
-      ...targetGroupRows.map((row) => Number(row.id)),
-      ...servingSnapshot.map((row) => Number(row.queue_group_id)),
-    ]),
-  ]
-    .filter(Number.isFinite)
-    .sort((a, b) => a - b);
-  if (groupIdsToLock.length) {
-    await client.query(
-      `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-      [groupIdsToLock],
-    );
-  }
-  const { rows: currentTargetGroupRows } = await client.query<{ id: number }>(
-    `SELECT id FROM queue_groups WHERE enterprise_id = $1 ORDER BY id`,
-    [enterpriseId],
-  );
-  return currentTargetGroupRows;
+  return rows;
 }
 
 async function lockRoomAndEnterprise(client: PoolClient, roomId: number, enterpriseId: number) {
@@ -137,81 +117,26 @@ async function lockRoomAndEnterprise(client: PoolClient, roomId: number, enterpr
   if (!enterprise) throw new NotFoundError("Company not found", { enterpriseId });
 }
 
-export async function upsertRoomEnterprise(
-  client: PoolClient,
-  userId: number,
-  roomId: number,
-  enterpriseId: number,
-  requestAudit: AuditRequestContext,
-): Promise<void> {
-  const beforePool = (
-    await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [roomId])
-  ).rows[0];
-  await client.query(
-    `INSERT INTO room_enterprises (room_id, enterprise_id, assigned_by)
-     VALUES ($1, $2, $3)
-       ON CONFLICT (room_id) DO UPDATE
-         SET enterprise_id = EXCLUDED.enterprise_id,
-             assigned_by = EXCLUDED.assigned_by,
-             assigned_at = now()`,
-    [roomId, enterpriseId, userId],
-  );
-  await audit(client, {
-    actorId: userId,
-    entityType: "room",
-    entityId: roomId,
-    action: "assign_enterprise",
-    before: beforePool,
-    after: { roomId, enterpriseId },
-    ...requestAudit,
-  });
-}
-
-// Only an unambiguous serving queue is resolved.
-async function syncServingQueue(
-  client: PoolClient,
-  userId: number,
-  roomId: number,
-  enterpriseId: number,
-  groups: Array<{ id: number }>,
-  requestAudit: AuditRequestContext,
-) {
-  const beforeServing = (
-    await client.query(`SELECT * FROM room_queue_groups WHERE room_id = $1 FOR UPDATE`, [roomId])
-  ).rows[0];
-  const queueGroupId = groups.length === 1 ? Number(groups[0]?.id) : null;
-  const beforeTopology = await captureQueueTopology(client, [
-    beforeServing?.queue_group_id == null ? null : Number(beforeServing.queue_group_id),
-    queueGroupId,
-  ]);
-
-  if (queueGroupId != null) {
-    await client.query(
-      `INSERT INTO room_queue_groups (room_id, queue_group_id, assigned_by)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (room_id) DO UPDATE
-         SET queue_group_id = EXCLUDED.queue_group_id,
-             assigned_by = EXCLUDED.assigned_by,
-             assigned_at = now()`,
-      [roomId, queueGroupId, userId],
-    );
-  } else if (beforeServing) {
-    // 0 or several queues: a stale link must not point outside the room's new pool.
-    await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
-  }
-  if (Number(beforeServing?.queue_group_id) !== queueGroupId) {
-    await audit(client, {
-      actorId: userId,
-      entityType: "room",
-      entityId: roomId,
-      action: queueGroupId != null ? "assign_queue_group" : "remove_queue_group",
-      before: beforeServing,
-      after: queueGroupId != null ? { roomId, queueGroupId, enterpriseId } : undefined,
-      ...requestAudit,
-    });
-  }
-  return { queueGroupId, beforeTopology };
-}
+/** The links as the audit log has always kept them. */
+const enterpriseLink = (room: RoomRow) =>
+  room.enterprise_id === null
+    ? undefined
+    : {
+        room_id: room.id,
+        enterprise_id: room.enterprise_id,
+        assigned_at: room.enterprise_assigned_at,
+        assigned_by: room.enterprise_assigned_by,
+      };
+const queueLink = (room: RoomRow) =>
+  room.queue_group_id === null
+    ? undefined
+    : {
+        room_id: room.id,
+        queue_group_id: room.queue_group_id,
+        assigned_at: room.queue_assigned_at,
+        assigned_by: room.queue_assigned_by,
+        max_in_waiting_area: room.max_in_waiting_area,
+      };
 
 export async function assignRoomToEnterprisePool(
   client: PoolClient,
@@ -222,23 +147,40 @@ export async function assignRoomToEnterprisePool(
 ) {
   await lockRoomAndEnterprise(client, roomId, enterpriseId);
   const groups = await lockEnterpriseQueueGroups(client, roomId, enterpriseId);
-  const room = (
-    await client.query(
-      `SELECT id FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-      [roomId],
-    )
-  ).rows[0];
-  if (!room) throw new NotFoundError("Room not found", { roomId });
+  const before = await lockRoom(client, roomId);
   await assertFixtureRoomEnterpriseScope(client, userId, roomId, enterpriseId);
-  await upsertRoomEnterprise(client, userId, roomId, enterpriseId, requestAudit);
-  const { queueGroupId, beforeTopology } = await syncServingQueue(
-    client,
-    userId,
-    roomId,
-    enterpriseId,
-    groups,
-    requestAudit,
+  // With 0 or several queues nobody can tell which one it serves, so it serves none.
+  const queueGroupId = groups.length === 1 ? Number(groups[0]?.id) : null;
+  const beforeTopology = await captureQueueTopology(client, [before.queue_group_id, queueGroupId]);
+  await client.query(
+    `UPDATE rooms
+        SET enterprise_id = $2, enterprise_assigned_at = now(), enterprise_assigned_by = $4,
+            queue_group_id = $3::int,
+            queue_assigned_at = CASE WHEN $3::int IS NOT NULL THEN now() END,
+            queue_assigned_by = CASE WHEN $3::int IS NOT NULL THEN $4::int END
+      WHERE id = $1`,
+    [roomId, enterpriseId, queueGroupId, userId],
   );
+  const auditRoom = {
+    actorId: userId,
+    entityType: "room" as const,
+    entityId: roomId,
+    ...requestAudit,
+  };
+  await audit(client, {
+    ...auditRoom,
+    action: "assign_enterprise",
+    before: enterpriseLink(before),
+    after: { roomId, enterpriseId },
+  });
+  if (before.queue_group_id !== queueGroupId) {
+    await audit(client, {
+      ...auditRoom,
+      action: queueGroupId === null ? "remove_queue_group" : "assign_queue_group",
+      before: queueLink(before),
+      after: queueGroupId === null ? undefined : { roomId, queueGroupId, enterpriseId },
+    });
+  }
   // Checked again after the write so replacing one side cannot hide a marker mismatch.
   await assertFixtureQueueScope(client, userId, "room", roomId);
   const afterTopology = await captureQueueTopology(client, [queueGroupId]);
@@ -251,35 +193,28 @@ export async function removeRoomFromEnterprisePool(
   roomId: number,
   requestAudit: AuditRequestContext,
 ) {
-  await lockRoomAndServingQueues(client, userId, roomId);
-  const beforePool = (
-    await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [roomId])
-  ).rows[0];
-  const beforeServing = (
-    await client.query(`SELECT * FROM room_queue_groups WHERE room_id = $1 FOR UPDATE`, [roomId])
-  ).rows[0];
-  const beforeTopology = await captureQueueTopology(client, [
-    beforeServing?.queue_group_id == null ? null : Number(beforeServing.queue_group_id),
-  ]);
-  await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
-  await client.query(`DELETE FROM room_enterprises WHERE room_id = $1`, [roomId]);
-  await audit(client, {
+  const before = await lockRoomAndServingQueues(client, userId, roomId);
+  const beforeTopology = await captureQueueTopology(client, [before.queue_group_id]);
+  await client.query(
+    `UPDATE rooms
+        SET enterprise_id = NULL, enterprise_assigned_at = NULL, enterprise_assigned_by = NULL,
+            queue_group_id = NULL
+      WHERE id = $1`,
+    [roomId],
+  );
+  const auditRoom = {
     actorId: userId,
-    entityType: "room",
+    entityType: "room" as const,
     entityId: roomId,
-    action: "remove_enterprise",
-    before: beforePool,
     ...requestAudit,
+  };
+  await audit(client, {
+    ...auditRoom,
+    action: "remove_enterprise",
+    before: enterpriseLink(before),
   });
-  if (beforeServing) {
-    await audit(client, {
-      actorId: userId,
-      entityType: "room",
-      entityId: roomId,
-      action: "remove_queue_group",
-      before: beforeServing,
-      ...requestAudit,
-    });
+  if (before.queue_group_id !== null) {
+    await audit(client, { ...auditRoom, action: "remove_queue_group", before: queueLink(before) });
   }
   const afterTopology = {
     queueGroupIds: [],
@@ -300,9 +235,6 @@ export async function insertRoom(
      VALUES ($1, $2, $3, $4) RETURNING ${ROOM_COLUMNS_SQL}`,
     roomTextValues(texts),
   );
-  await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
-    rows[0].id,
-  ]);
   await audit(client, {
     actorId: userId,
     entityType: "room",
@@ -322,8 +254,8 @@ export async function moveRoomToEnterprise(
   enterpriseId: number | null,
   requestAudit: AuditRequestContext,
 ) {
-  const { rows } = await client.query<{ enterprise_id: number }>(
-    `SELECT enterprise_id FROM room_enterprises WHERE room_id = $1`,
+  const { rows } = await client.query<{ enterprise_id: number | null }>(
+    `SELECT enterprise_id FROM rooms WHERE id = $1`,
     [roomId],
   );
   if ((rows[0]?.enterprise_id ?? null) === enterpriseId) return null;

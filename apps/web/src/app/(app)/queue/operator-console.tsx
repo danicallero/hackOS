@@ -11,6 +11,7 @@ import { EmptyLine } from "@/components/common/empty-state";
 import { LaneGrid, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { MoreMenu } from "@/components/common/more-menu";
 import { useManualCall } from "@/components/common/use-manual-call";
+import { useRoomSwitch } from "@/components/queue/room-switch";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { LinkButton } from "@/components/ui/link-button";
@@ -49,6 +50,7 @@ export function QueueOperatorConsole({
   const { t } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
   const manualCall = useManualCall();
+  const { switchRoom, busyRoomId, question } = useRoomSwitch(onChanged);
   const activeRooms = useMemo(() => rooms.filter((room) => !room.state?.is_paused), [rooms]);
   const pausedRooms = useMemo(() => rooms.filter((room) => room.state?.is_paused), [rooms]);
   const allRows = useMemo(
@@ -164,6 +166,8 @@ export function QueueOperatorConsole({
                 matchingEntryIds={matchingEntryIds}
                 canOperate={canOperate}
                 busy={busy}
+                switching={busyRoomId === room.room.id}
+                onSwitch={switchRoom}
                 onAction={runAction}
                 t={t}
               />
@@ -190,6 +194,8 @@ export function QueueOperatorConsole({
                 matchingEntryIds={matchingEntryIds}
                 canOperate={canOperate}
                 busy={busy}
+                switching={busyRoomId === room.room.id}
+                onSwitch={switchRoom}
                 onAction={runAction}
                 t={t}
               />
@@ -198,6 +204,7 @@ export function QueueOperatorConsole({
         </LaneSection>
       )}
       {manualCall.question}
+      {question}
     </div>
   );
 }
@@ -208,6 +215,8 @@ function RoomLane({
   matchingEntryIds,
   canOperate,
   busy,
+  switching,
+  onSwitch,
   onAction,
   t,
 }: {
@@ -215,6 +224,8 @@ function RoomLane({
   matchingEntryIds: Set<number>;
   canOperate: boolean;
   busy: string | null;
+  switching: boolean;
+  onSwitch: (room: { id: number; name: string }, isPaused: boolean) => void;
   onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
   t: Translate;
 }) {
@@ -237,6 +248,16 @@ function RoomLane({
               {queueName}
             </p>
           </div>
+          {/* Whoever sees the rooms may do it: judges too, unlike the actions on a team. */}
+          <Button
+            variant="outline"
+            size="xs"
+            className="shrink-0"
+            loading={switching}
+            onClick={() => onSwitch({ id: room.room.id, name }, paused)}
+          >
+            {t(paused ? "resumeRoom" : "pauseRoom")}
+          </Button>
         </div>
         <LaneSection
           title={t("judgingAtDoor")}

@@ -158,14 +158,14 @@ describe("challenge delete (H44)", () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const challengeId = await createOwnedChallenge(await createUser(), "Deletable Challenge");
     const roomId = await seedRoom("delete-test-room");
-    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
-      roomId,
-      await enterpriseOf(challengeId),
-    ]);
-    await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
-      roomId,
-      await groupOf(challengeId),
-    ]);
+    await pool.query(
+      `UPDATE rooms SET enterprise_id = $2, enterprise_assigned_at = now() WHERE id = $1`,
+      [roomId, await enterpriseOf(challengeId)],
+    );
+    await pool.query(
+      `UPDATE rooms SET queue_group_id = $2, queue_assigned_at = now() WHERE id = $1`,
+      [roomId, await groupOf(challengeId)],
+    );
 
     const res = await server.inject({
       method: "DELETE",
