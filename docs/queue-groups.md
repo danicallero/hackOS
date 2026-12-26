@@ -244,6 +244,15 @@ be called (`call_rank`), not the ones at the door. Every surface uses the same f
 rooms that serve the group, their capacity and the teams inside (see
 [background workers](./background-workers.md#shared-track-timing-and-eta-h32h38h39)).
 
+`@hackos/shared/queue-ladder` writes it for every participant and staff screen: "~24 min, around
+17:40", in the event's time zone and rounded to five minutes. Past three hours the length is "More
+than 3 h" and only the time tells two queues apart. Under five minutes, a day away or with no
+estimate there is no time of day. The server sends a new estimate only when the queue moves, so each
+read notes when it arrived (`withReadAt`) and the screen counts the minutes down from there without
+asking again. When they run out and no call has come, the estimate disappears until the next read:
+the queue is late and nothing says by how much. TV screens and Live Activities do not show the time
+of day.
+
 ### Rest between rooms
 
 After a presentation is completed, its team rests before any room calls it
