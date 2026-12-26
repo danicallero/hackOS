@@ -103,10 +103,10 @@ export function HelpersScreen() {
         selected: topicIds.includes(topic.id),
         section: t("helpFilterCategory"),
       })),
-      ...(active ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false }] : []),
+      ...(active ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }] : []),
     ],
     onSelect: (id: string) => {
-      if (id === "clear") {
+      if (id === "all") {
         setRoles([]);
         setTopicIds([]);
       } else if (id.startsWith("role:")) {
@@ -120,7 +120,7 @@ export function HelpersScreen() {
     <HelpPage
       title={t("helpHelpers")}
       refresh={() => result.load()}
-      filter={allowed && (roleOptions.length || topicOptions.length) ? filter : undefined}
+      filter={allowed ? filter : undefined}
       onEndReached={list.onEndReached}
       search={allowed ? { placeholder: t("helpSearchHelpers"), onChange: setQuery } : undefined}
     >

@@ -1,4 +1,5 @@
 import type { ColorValue } from "react-native";
+import { FILTER_SYMBOL, filterShape, singleFilterLabel } from "@/lib/filter-shape";
 import type { SymbolName } from "@/lib/symbol-names";
 import { colors } from "@/theme/colors";
 
@@ -25,6 +26,8 @@ export interface PaneBarButton {
   badge?: QueueBadge;
   /** The one key action of the bar. */
   variant?: "prominent";
+  /** It is a switch, and it is on. */
+  selected?: boolean;
   onPress: () => void;
 }
 
@@ -165,25 +168,27 @@ function filterMenuItems(
   ];
 }
 
+interface BarFilter {
+  accessibilityLabel: string;
+  active: boolean;
+  onSelect: (id: string) => void;
+  items: FilterRow[];
+}
+
 /** The filter menu: sections, choices and dropdowns, kept open between selections. */
 export function filterMenuBarItem({
   accessibilityLabel,
   active,
   onSelect,
   items: rows,
-}: {
-  accessibilityLabel: string;
-  active: boolean;
-  onSelect: (id: string) => void;
-  items: FilterRow[];
-}): PaneBarMenu {
+}: BarFilter): PaneBarMenu {
   const titles = [...new Set(rows.flatMap((row) => (row.section ? [row.section] : [])))];
   const loose = rows.filter((row) => !row.section);
   return {
     type: "menu",
     label: accessibilityLabel,
     accessibilityLabel,
-    icon: { type: "sfSymbol", name: "line.3.horizontal.decrease" },
+    icon: { type: "sfSymbol", name: FILTER_SYMBOL },
     ...(active ? { tintColor: colors.accent } : {}),
     menu: {
       items: [
@@ -201,6 +206,25 @@ export function filterMenuBarItem({
       ],
     },
   };
+}
+
+/** The filter of a bar as `FilterMenu` draws it: a menu, one button for one option, or nothing. */
+export function filterBarItems(filter: BarFilter): Array<PaneBarButton | PaneBarMenu> {
+  const shape = filterShape(filter);
+  if (shape === "none") return [];
+  if (shape === "menu") return [filterMenuBarItem(filter)];
+  const label = singleFilterLabel(filter, shape);
+  return [
+    {
+      type: "button",
+      label,
+      accessibilityLabel: label,
+      icon: { type: "sfSymbol", name: FILTER_SYMBOL },
+      selected: shape.selected,
+      ...(shape.selected ? { tintColor: colors.accent } : {}),
+      onPress: () => filter.onSelect(shape.id),
+    },
+  ];
 }
 
 /** Puts a gap between neighboring actions so iOS 26 draws a separate glass circle for each. */

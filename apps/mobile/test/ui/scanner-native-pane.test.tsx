@@ -59,7 +59,11 @@ jest.mock("@/components/scanner-queue-button", () => ({
 }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => [] }));
 jest.mock("@/lib/use-scanner", () => ({
-  useScannerSync: () => ({ lastSync: null, serverSnapshot: { people: [] }, queue: [] }),
+  useScannerSync: () => ({
+    lastSync: null,
+    serverSnapshot: { people: [{ role: "staff" }, { role: "mentor" }] },
+    queue: [],
+  }),
 }));
 
 import { GeneralScannerScreen } from "@/components/general-scanner-screen";

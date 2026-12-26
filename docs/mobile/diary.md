@@ -5,7 +5,7 @@ Server behavior: [`diary.md`](../diary.md).
 ## Event diary (#935)
 
 The first visit opens a three-step tutorial (scan a wristband, see a shared profile,
-collect companies); the (?) in the header, left of the wallet button on both segments, reopens it, like the one in My queue. A visit that
+collect companies); the question mark in the header reopens it on both segments, like the one in My queue. A visit that
 starts with a scan, a tag link or another overlay postpones it to the next visit.
 
 `components/diary-screen.tsx`, routed as `app/(tabs)/diary/index.tsx` (its own
@@ -35,13 +35,12 @@ keeps the contact and the connection can stay on public event screens while they
 Contacts is a [`TitledPage`](./ui.md#page-titles): "Contacts" (`tabDiary`) stands in the
 row of the bar's buttons, and under them where it does not fit. On iOS 26 (`isRealLiquidGlassAvailable`) the bar is the transparent native one, with
 the system's scroll-edge effect. The native search
-(`headerSearchBarOptions`, `integratedButton` placement) and the filter button
-that Schedule and Gallery have, with Favorites in it, share a capsule on the right. "How Contacts works" (the tutorial) is the last row of the scan
-button's options menu. Before them stands a wallet button (`wallet.pass`) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
+(`headerSearchBarOptions`, `integratedButton` placement) and the question mark
+that opens "How Contacts works" (the tutorial) share a capsule on the right. Before them stands a wallet button (`wallet.pass`) that opens the badge/ticket wallet as the same overlay as Account (`WalletReveal` in `components/account-wallet.tsx`, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
 badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-the same page with drawn buttons: one circle each for the wallet, the filter and the search, which
+the same page with drawn buttons: one circle each for the wallet, the help and the search, which
 expands into the field. The bar holds the same buttons from the first frame, in
 both segments and with nobody saved: adding the search once the contacts load
 makes UIKit leave the list scrolled under the bar. Search and Favorites filter
@@ -49,7 +48,11 @@ the segment on screen; Companies match by name and
 by the note on them.
 Below the title, the scroll content starts with the shared scan pill
 (`BadgeLinkActions`, as on the scanner screens), then the People | Companies
-control, then the list.
+control with the Favorites star beside it, then the list. The star is in the page, not in the
+bar: it filters the segment next to it, and the title keeps its room at 375 points. One press
+turns it on (filled, with the accent, selected for VoiceOver and TalkBack) and another turns it
+off. It is disabled while the segment has nobody saved, and its empty result says there are no
+favorites and offers to clear the filter.
 
 ### People
 
@@ -73,8 +76,8 @@ siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
 platforms; on Android the profile hides the status bar while it is in front.
 
-Contacts orders the actions Ticket, Filter, Search from left to right,
-groups Filter and Search together, and keeps the wallet/ticket button
+Contacts orders the actions Ticket, Help, Search from left to right,
+groups Help and Search together, and keeps the wallet/ticket button
 on a separate native background (`separateBackground`). Search is the native `integratedButton` search and toolbar actions stay mounted while searching. Legacy headers use the same
 grouping with their existing search field. People/Companies switching, saved
 contacts, favorites and wallet actions retain their existing behavior.

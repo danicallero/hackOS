@@ -95,6 +95,7 @@ it("gives a glass bar a filter iOS can fold, and keeps it open between choices (
             items: [
               { id: "all", label: "All", selected: false },
               { id: "meals", label: "Meals", section: "Kind", selected: true },
+              { id: "talks", label: "Talks", section: "Kind", selected: false },
             ],
             onSelect,
           },
@@ -117,7 +118,7 @@ it("draws the filter and the buttons beside it at one size (H59, #1935)", async 
           filter: {
             accessibilityLabel: "Filter",
             active: false,
-            items: [],
+            items: ["Meals", "Talks"].map((id) => ({ id, label: id, selected: false })),
             onSelect: jest.fn(),
           },
         },
@@ -130,6 +131,34 @@ it("draws the filter and the buttons beside it at one size (H59, #1935)", async 
     .map((surface) => StyleSheet.flatten(surface.props.style));
   expect(filter).toMatchObject({ height: button?.height, width: button?.width });
   expect(button?.height).toBe(44);
+});
+
+it.each([
+  true,
+  false,
+])("makes one press of a filter with a single option, glass bar: %s (H55)", async (glass) => {
+  mockGlass = glass;
+  const onSelect = jest.fn();
+  await renderBar(
+    <HeaderActions
+      right={[
+        {
+          filter: {
+            accessibilityLabel: "Filter",
+            active: true,
+            items: [
+              { id: "all", label: "All", selected: false },
+              { id: "meals", label: "Meals", selected: true },
+            ],
+            onSelect,
+          },
+        },
+      ]}
+    />,
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Filter, Meals" }));
+  expect(onSelect).toHaveBeenCalledWith("meals");
+  expect(screen.queryByRole("menuitem")).toBeNull();
 });
 
 it("leaves the navigator's back button alone when no left side is given", async () => {

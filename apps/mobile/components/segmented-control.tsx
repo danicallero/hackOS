@@ -3,7 +3,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
-import { radius, type } from "@/theme/tokens";
+import { MIN_TARGET, radius, type } from "@/theme/tokens";
 
 export interface SegmentedControlProps {
   values: string[];
@@ -13,6 +13,10 @@ export interface SegmentedControlProps {
   /** For a surface dark in both appearances. */
   appearance?: "dark";
 }
+
+const TRACK_PADDING = 2;
+/** For a button that stands beside it. */
+export const SEGMENTED_HEIGHT = MIN_TARGET + TRACK_PADDING * 2;
 
 /** iOS resolves segmented-control.ios.tsx instead. */
 export function SegmentedControl({
@@ -37,7 +41,7 @@ export function SegmentedControl({
         borderRadius: radius.control,
         flexDirection: "row",
         gap: 2,
-        padding: 2,
+        padding: TRACK_PADDING,
       }}
     >
       {values.map((value, index) => {
@@ -64,7 +68,7 @@ export function SegmentedControl({
               boxShadow: selected ? colors.controlShadow : undefined,
               flex: 1,
               justifyContent: "center",
-              minHeight: 44,
+              minHeight: MIN_TARGET,
               paddingHorizontal: 8,
             }}
           >

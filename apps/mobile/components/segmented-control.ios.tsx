@@ -3,7 +3,7 @@ import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import type { SegmentedControlProps } from "./segmented-control";
 
-const HEIGHT = 36;
+export const SEGMENTED_HEIGHT = 36;
 
 export function SegmentedControl({
   values,
@@ -13,10 +13,17 @@ export function SegmentedControl({
   appearance,
 }: SegmentedControlProps) {
   return (
-    <Host colorScheme={appearance} ignoreSafeArea="all" style={{ height: HEIGHT, width: "100%" }}>
+    <Host
+      colorScheme={appearance}
+      ignoreSafeArea="all"
+      style={{ height: SEGMENTED_HEIGHT, width: "100%" }}
+    >
       <Picker
         label={label}
-        modifiers={[pickerStyle("segmented"), frame({ height: HEIGHT, maxWidth: Infinity })]}
+        modifiers={[
+          pickerStyle("segmented"),
+          frame({ height: SEGMENTED_HEIGHT, maxWidth: Infinity }),
+        ]}
         selection={selectedIndex}
         onSelectionChange={onChange}
       >

@@ -1013,6 +1013,7 @@ it("gives the winners the display up to its edge beside the Duo's side column (H
 
 it("gives the gallery the page title every tab has, with a soft scroll edge, not a hard cut (H18)", async () => {
   settle({
+    "/api/public/challenges": catalogue,
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [],
       total: 0,
@@ -1026,11 +1027,12 @@ it("gives the gallery the page title every tab has, with a soft scroll edge, not
   expect(options.headerLargeTitle).toBe(false);
   expect(screen.getByTestId("page-title")).toBeTruthy();
   expect(options.scrollEdgeEffects).toEqual({ top: "soft" });
-  expect(screen.getByLabelText("projectChallenges")).toBeTruthy();
+  expect(await screen.findByLabelText("projectChallenges")).toBeTruthy();
 });
 
 it("keeps the filter and the search over the list they act on, beside a project (H18, H55)", async () => {
   settle({
+    "/api/public/challenges": catalogue,
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [project],
       total: 1,
