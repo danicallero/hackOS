@@ -119,7 +119,7 @@ which the stock-board view draws as a trend line and a change arrow. `challenges
 same `series` and `delta`; a project in several challenges counts in each, and mandatory challenges (the
 ones for everyone) are left out of the ranking.
 A person's `name` follows their public profile, by the same rule as the project
-gallery (`modules/directory/shared-identity.ts`): with the profile on, the first
+gallery (`src/lib/shared-identity.ts`): with the profile on, the first
 name, plus the surname only if the profile shows the full one; otherwise the
 GitHub username. A hidden name or surname never travels in the response, and the
 ranking carries no photo. A profile change reaches an open screen within 30 s:

@@ -4,10 +4,10 @@ import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { NAME_SHARED_SQL, SURNAME_SHARED_SQL } from "../../lib/shared-identity.js";
 import { liveUserSql } from "../../lib/sql-predicates.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { runWithRequestContext } from "../../runtime/request-context.js";
-import { NAME_SHARED_SQL, SURNAME_SHARED_SQL } from "../directory/shared-identity.js";
 import {
   type GithubCommit,
   type GithubPull,

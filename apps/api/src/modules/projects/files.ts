@@ -15,9 +15,9 @@ import {
   sniffPhoto,
   uploadOperation,
 } from "../../lib/profile-files.js";
+import { PHOTO_SHARED_SQL } from "../../lib/shared-identity.js";
 import { getObject, putObject } from "../../lib/storage.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
-import { PHOTO_SHARED_SQL } from "../directory/shared-identity.js";
 import { nativeEditable, nativeForm, nativeProject } from "./native.js";
 import { canViewProject } from "./policy.js";
 

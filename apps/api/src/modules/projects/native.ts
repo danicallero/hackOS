@@ -9,17 +9,17 @@ import { audit } from "../../lib/audit.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import {
+  NAME_SHARED_SQL,
+  PHOTO_SHARED_SQL,
+  SURNAME_SHARED_SQL,
+} from "../../lib/shared-identity.js";
+import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
-import {
-  NAME_SHARED_SQL,
-  PHOTO_SHARED_SQL,
-  SURNAME_SHARED_SQL,
-} from "../directory/shared-identity.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { queuePositionsSql } from "../queue/positions.js";
