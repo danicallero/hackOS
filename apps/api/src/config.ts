@@ -133,6 +133,17 @@ const envSchema = z.object({
   MAIL_REPLY_TO: z.string().optional(),
   /** SES routes bounce/complaint events by this; other relays ignore it. */
   MAIL_SES_CONFIGURATION_SET: z.string().optional(),
+  /**
+   * SNS topic where SES reports deliveries, bounces and complaints (H52, #1420). Unset, hackOS
+   * takes no reports and says that it has no evidence.
+   */
+  MAIL_SES_EVENTS_TOPIC_ARN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^arn:aws:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]+$/)
+      .optional(),
+  ),
   SMTP_HOST: z.string().default("localhost"),
   /** TLS server name when the relay is reached through a private IP. */
   SMTP_TLS_SERVERNAME: z.string().optional(),
@@ -277,6 +288,11 @@ const envSchema = z.object({
    * docs/big-event-readiness.md.
    */
   NOTIFICATION_OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
+  /**
+   * Campaign emails handed to the relay per minute, by all worker processes together (#1420).
+   * Keep it under what the relay takes, so account and event email always has room.
+   */
+  CAMPAIGN_EMAIL_PER_MINUTE: z.coerce.number().int().min(1).max(6_000).default(300),
 
   /**
    * Operational rate limits for scanner mutations (#538, docs/rate-limiting.md),
@@ -431,6 +447,13 @@ const envSchema = z.object({
   WALLET_APPLE_OPTIONS_JSON: walletJson,
   WALLET_GOOGLE_CLASS_OPTIONS_JSON: walletJson,
   WALLET_GOOGLE_OBJECT_OPTIONS_JSON: walletJson,
+
+  /**
+   * Render worker that draws campaign pieces (#1420, docs/campaign-render.md). Both or
+   * nothing: without them asking for a render answers 503.
+   */
+  RENDER_WORKER_URL: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
+  RENDER_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
 
   /**
    * Optional automatic translation for announcement content (H50). Entirely

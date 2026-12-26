@@ -159,6 +159,39 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
       userId,
     ]);
     await c.query(
+      `WITH campaign AS (
+         INSERT INTO campaigns (name, created_by) VALUES ('c', $1) RETURNING id
+       ), asset AS (
+         INSERT INTO campaign_assets (campaign_id, origin, kind, mime_type, size_bytes, width,
+                                      height, sha256, file_name, storage_key, created_by)
+         SELECT id, 'uploaded', 'image', 'image/png', 1, 1, 1, repeat('0', 64), 'a.png',
+                'campaigns/' || id || '/seed', $1
+           FROM campaign
+       ), piece AS (
+         INSERT INTO campaign_pieces (campaign_id, name, template_id)
+         SELECT id, 'p', 'sample' FROM campaign RETURNING id
+       ), version AS (
+         INSERT INTO campaign_piece_versions
+           (piece_id, number, template_id, template_version, content, created_by)
+         SELECT id, 1, 'sample', 1, '{}', $1 FROM piece RETURNING id
+       ), delivery AS (
+         INSERT INTO campaign_deliveries
+           (campaign_id, kind, name, status, created_by, approved_by, approved_at)
+         SELECT id, 'social', 'd', 'approved', $1, $1, now() FROM campaign RETURNING id
+       ), send AS (
+         INSERT INTO campaign_sends (delivery_id, event_key, revision, left_out, created_by)
+         SELECT id, current_edition(), 1, '{}', $1 FROM delivery RETURNING id
+       ), recipient AS (
+         INSERT INTO campaign_send_recipients (send_id, event_key, user_id)
+         SELECT id, current_edition(), $1 FROM send
+       )
+       INSERT INTO campaign_renders
+         (event_key, campaign_id, version_id, language, format, output, created_by)
+       SELECT current_edition(), campaign.id, version.id, 'es', 'square', 'png', $1
+         FROM campaign, version`,
+      [userId],
+    );
+    await c.query(
       `INSERT INTO certificate_approvals (user_id, certified_hours, reason, approved_by)
        VALUES ($1, 12, 'seeded', $2)`,
       [userId, other],
@@ -276,6 +309,13 @@ describe("erasure walk across editions (H54)", () => {
       "application_responses",
       "activity_logs",
       "activity_rsvps",
+      "campaigns",
+      "campaign_piece_versions",
+      "campaign_assets",
+      "campaign_renders",
+      "campaign_deliveries",
+      "campaign_sends",
+      "campaign_send_recipients",
     ]) {
       expect(before, table).toContain(table);
     }
@@ -291,6 +331,13 @@ describe("erasure walk across editions (H54)", () => {
     await walk(person);
     expect((await pool.query(`SELECT 1 FROM badge_id_history`)).rowCount).toBe(0);
     expect((await pool.query(`SELECT 1 FROM github_repo_links`)).rowCount).toBe(0);
+    const { rows: campaigns } = await pool.query(
+      `SELECT event_key, created_by FROM campaigns ORDER BY event_key`,
+    );
+    expect(campaigns).toEqual([
+      { event_key: "default", created_by: null },
+      { event_key: "e1", created_by: null },
+    ]);
     const { rows: repos } = await pool.query(`SELECT github_url, created_by FROM repos`);
     expect(repos.every((r) => r.github_url === null && r.created_by === null)).toBe(true);
     const { rows: revoked } = await pool.query(

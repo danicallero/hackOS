@@ -1,9 +1,14 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { CHALLENGE_CATEGORY, EMAIL_OPT_IN_CATEGORIES } from "@hackos/shared/notification-channels";
+import {
+  CHALLENGE_CATEGORY,
+  EMAIL_OPT_IN_CATEGORIES,
+  PROMOTIONAL_CATEGORY,
+} from "@hackos/shared/notification-channels";
 import type { Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { hasEventAccess } from "../access/role.js";
+import { choosePromotionalMail } from "./promotional-consent.js";
 import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
 
 /**
@@ -51,6 +56,9 @@ function applyChannelRules(
   overrides: Map<string, boolean>,
   hasDevice: boolean,
 ): NotificationChannel[] {
+  if (category === PROMOTIONAL_CATEGORY) {
+    return candidates.filter((channel) => channel === "email" && overrides.get("email") === true);
+  }
   const emailOptIn = EMAIL_OPT_IN_CATEGORIES.includes(category);
   const noDevice = emailOptIn && !hasDevice;
   return candidates.filter((channel) => {
@@ -349,6 +357,9 @@ function assertPreferenceItemsAllowed(items: PreferenceRow[]): void {
     if (item.category === QUEUE_STAFF_CATEGORY && item.channel !== "push") {
       throw new BadRequestError(`Category "${QUEUE_STAFF_CATEGORY}" only supports push`);
     }
+    if (item.category === PROMOTIONAL_CATEGORY && item.channel !== "email") {
+      throw new BadRequestError(`Category "${PROMOTIONAL_CATEGORY}" only supports email`);
+    }
   }
 }
 
@@ -387,7 +398,9 @@ export async function setPreferences(
   // Last write wins per (category, channel); one statement cannot upsert a key twice.
   const latest = new Map<string, PreferenceRow>();
   for (const item of items) latest.set(`${item.category}\u0000${item.channel}`, item);
-  const rows = [...latest.values()];
+  const promotional = latest.get(`${PROMOTIONAL_CATEGORY}\u0000email`);
+  if (promotional) await choosePromotionalMail(db, userId, promotional.enabled);
+  const rows = [...latest.values()].filter((row) => row !== promotional);
   await db.query(
     `INSERT INTO notification_preferences (user_id, category, channel, enabled)
      SELECT $1::int, t.category, t.channel::public.notification_channel, t.enabled

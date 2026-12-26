@@ -23,9 +23,10 @@ withdrawing from the waitlist. Those change what organizers act on.
 
 Consent is the other exception. A person's own change is audited when it grants or
 withdraws consent to share their data: directory visibility, sharing their CV,
-publishing as a helper or mentor, and declining networking in onboarding
+publishing as a helper or mentor, allowing or stopping promotional email, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
-from the member who held it is audited on that member.
+from the member who held it is audited on that member. A spam complaint and an address that
+bounces for good are recorded on the person too, as done by the system: neither says which email it was.
 
 ## Who an entry is about
 
@@ -95,6 +96,20 @@ account names and email addresses. Relationships needed for subject erasure rema
 internal IDs; private content is not needed to locate those relationships.
 
 Merchandising changes use the localized merchandising and instructions subjects. Item text and observations remain private in audit snapshots; the separate version history stores the full company-scoped record for H74. Challenge restores use the challenge subject and record the actor, entity and before/after content in the same transaction as the restored snapshot.
+
+Campaign changes (`campaign`, #1420) keep the status and the names of the changed
+fields. The name and objective are never stored: they can announce something that
+is not public yet. Piece changes (`campaign_piece`) keep the campaign, the status
+and the version numbers; the content stays in the version history. File changes
+(`campaign_asset`) keep the campaign, the status, the kind and the size, never the
+file name. Render requests and cancels (`campaign_render`) keep the campaign, the
+piece, the version, the language, the format and the output. Delivery changes and
+approvals (`campaign_delivery`) keep the campaign, the kind, the status, the
+revision and the ids of the files, never the name; an edit of an email names the
+languages it changed, never their text, and a test send keeps how many people and
+messages, never the addresses. Starting and stopping a campaign send, and opening the
+list of who would receive it (`send_started`, `send_stopped`, `recipients_viewed`), keep
+only numbers and, for a stop, the reason.
 
 ## Related actions and editing noise
 

@@ -1,0 +1,229 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`transactional mail (H52) > keeps the whole document readable in the snapshot 1`] = `
+"<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notice &lt;1&gt; &amp; &quot;2&quot;</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
+    <style>
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      
+      @font-face { font-family:'Arvo'; font-style:normal; font-weight:400; font-display:swap; src:url(https://hackos.example.com/fonts/hackudc-2027/arvo-regular.woff2) format('woff2'); }
+      body { margin:0; padding:0; width:100% !important; }
+      table { border-collapse:collapse; border-spacing:0; }
+      a { color:#030846; }
+      .email-body a { word-break:break-word; }
+      @media (prefers-color-scheme: dark) {
+        body, .email-page { background:#0E0F11 !important; }
+        .email-logo-light { display:none !important; }
+        .email-logo-dark { display:block !important; max-height:none !important; overflow:visible !important; }
+        .email-text, .email-title, .email-body a { color:#FAFAFA !important; }
+        .email-muted, .email-muted a { color:#A7A9B3 !important; }
+        .email-rule { border-color:#2B2D33 !important; }
+        .email-btn td, .email-btn a { background:#FAFAFA !important; color:#030846 !important; }
+        .email-btn-secondary td { border-color:#2B2D33 !important; }
+        .email-btn-secondary a { color:#FAFAFA !important; }
+        .email-code { border-color:#2B2D33 !important; color:#FAFAFA !important; }
+      }
+      [data-ogsc] .email-logo-light { display:none !important; }
+      [data-ogsc] .email-logo-dark { display:block !important; max-height:none !important; overflow:visible !important; }
+      @media only screen and (max-width:600px) {
+        .email-pad { padding:32px 24px !important; }
+        .email-title { font-size:25px !important; }
+        .email-btn, .email-btn-secondary { width:100% !important; }
+        .email-btn a, .email-btn-secondary a { display:block !important; text-align:center !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background:#FAFAFA;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">First &lt;b&gt;line&lt;/b&gt; &amp; &quot;second&quot; same paragraph https://hackos.example.com/open?a=1&amp;b=2#token=sample Do it: https://hackos.example.com/open?a=1…</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-page" style="background:#FAFAFA;">
+      <tr>
+        <td align="center" class="email-pad" style="padding:48px 24px;">
+          <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;">
+            <tr>
+              <td align="left" style="padding:0 0 40px;">
+                <img class="email-logo-light" src="https://hackos.example.com/email/hackudc-2027-navy.png" alt="HackUDC 2027" width="176" style="display:block;width:176px;max-width:100%;height:auto;border:0;outline:none;" />
+                <!--[if !mso]><!-->
+                <div class="email-logo-dark" style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
+                  <img src="https://hackos.example.com/email/hackudc-2027-dark.png" alt="HackUDC 2027" width="176" style="display:block;width:176px;max-width:100%;height:auto;border:0;outline:none;" />
+                </div>
+                <!--<![endif]-->
+              </td>
+            </tr>
+            <tr>
+              <td class="email-body email-text" style="color:#030846;font-size:16px;line-height:1.65;word-break:break-word;text-align:left;">
+                <h1 class="email-title" style="font-family:'Arvo',Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;font-weight:400;margin:0 0 24px;color:#030846;">Notice &lt;1&gt; &amp; &quot;2&quot;</h1>
+                <p style="margin:0 0 18px;">First &lt;b&gt;line&lt;/b&gt; &amp; &quot;second&quot;<br/>same paragraph</p>
+<table role="presentation" cellpadding="0" cellspacing="0" class="email-btn" style="margin:8px 0 28px;max-width:100%;">
+  <tr><td bgcolor="#030846" style="border-radius:8px;background:#030846;">
+    <a href="https://hackos.example.com/open?a=1&amp;b=2#token=sample" target="_blank" rel="noopener" style="display:inline-block;padding:13px 22px;line-height:1.4;color:#FAFAFA;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">https://hackos.example.com/open?a=1&amp;b=2#token=sample</a>
+  </td></tr>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" class="email-btn" style="margin:8px 0 28px;max-width:100%;">
+  <tr><td bgcolor="#030846" style="border-radius:8px;background:#030846;">
+    <a href="https://hackos.example.com/open?a=1&amp;b=2#token=sample" target="_blank" rel="noopener" style="display:inline-block;padding:13px 22px;line-height:1.4;color:#FAFAFA;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Do it</a>
+  </td></tr>
+</table><p style="margin:4px 0 24px;"><span class="email-code" style="display:inline-block;padding:14px 20px;border:1px solid #DCDDE4;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:28px;line-height:1;font-weight:600;letter-spacing:0.28em;color:#030846;">123456</span></p>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-rule email-muted" style="padding:24px 0 0;border-top:1px solid #DCDDE4;color:#484C78;font-size:13px;line-height:1.6;text-align:left;">
+                <div style="font-weight:600;margin-bottom:4px;">hackOS</div>
+                <div>If you were not expecting this email, you can ignore it and avoid following any links.<br/><br/>This is an automated message.<br/>To contact the organizers, email <a href="mailto:help@example.com" style="color:inherit;text-decoration:underline;">help@example.com</a>.</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"
+`;
+
+exports[`transactional mail (H52) > renders every template byte for byte as recorded (en) 1`] = `
+{
+  "application.confirmationLastChance": "9819c53b16ef8d310d91f59d1a1be9a13dd7c1e0ad081e164d38e9a7146a08d1",
+  "application.confirmationReminder": "4c0ba48810e59f0959d04a4a4e5705e1bcbb011dc1eb9477381c2b7b87d1c962",
+  "application.decision": "9bd4326a2b2915126203e1495134c0203e615d8b4d040709edff44af928c6467",
+  "application.decision accepted": "bb14003a37f18bce35bc7533ec504d025350cfcaad51e2458c8cf02c269b46f8",
+  "application.decision.accepted": "bb14003a37f18bce35bc7533ec504d025350cfcaad51e2458c8cf02c269b46f8",
+  "application.decision.rejected": "d87568295cec12fe67aab2c5f95b683cb736b8086cc43ab4ebe320f7ee477340",
+  "application.draftReminder1": "8c34f9fa81285186b6f45f89d796d1f046e7a5dd4169d08973ab8398e653b56f",
+  "application.draftReminder2": "66ec750bc9d015c3dab97412ef6a468691b9aa2f79dc07d390bd99031c282b6f",
+  "application.draftReminder3": "0a09e1e53233981b67ec7ecf49e6939d6bdb555937aacb002b3c7be6e03f41d6",
+  "application.duplicate": "3dadd1d8c4ac4554d9a0b242c0b703a2f50f852cc0b7770292e2d0048c5a43b4",
+  "application.duplicate_choice": "3f2a8791371731a973feffd18b4a90181ad70dcf2b77f810378bedc7bc4696e6",
+  "application.duplicate_removal": "f90571ee467de3c467a24ff812a63403b7a4ec9a8bc9646ecac5539ff53c8c24",
+  "application.returned": "a62c82d95cee44b6af7be5a1f7c03fa54a3f6db192076304881090129e7f55f8",
+  "application.waitlisted": "33c3142aae9423768ae9479d6fc178eff08814805a42ea704fa3f50159b01b02",
+  "auth.accountRemovalPin": "35105551241d991185d285241d2d7d3d21f5d8c4b89f27d696ae19de25e8929e",
+  "auth.invite": "be758d0736110cda0207e92bfe1ca470828d54b9b732ede39af453feae0851d3",
+  "auth.invite without context": "0372cc14812cd5878b8a017e56c1be32f380a06b989f200edf95e921a475345e",
+  "auth.reset": "bd0567a5d24585107681b3d30069e64bf0585c21b4d63e8cc3d33c5891c836b7",
+  "auth.verify": "ebe75958982ed8ae59b3208075d425f967a5f78089439179bcbafaaa33dff48a",
+  "auth.verifyReminder1": "7579c6d6b27d110925d14147fbce3bcc0555425bdf33484a5ec93bcef91913d3",
+  "auth.verifyReminder2": "5ec1cbe2b3b0f60c5c533e6083a1688ce087be16b1bbdff5c82b8247bd286877",
+  "auth.verifyReminder3": "dcbf0ce41c76eee1f720a7ce4b3f08623e97da888e5cae9c95965c55c33d35ff",
+  "event.reminder": "42a577e554c81302f94b37ad9a73a41bb4e55614247ccf7840018089ae395181",
+  "event.reminder with ticket": "39c8fbbee5c49bee916675ea870a979ea655b25569f3b83bdcf8dcf8aef9ead9",
+  "generic": "bf18c39e72b415d59d36360753d86066f933893db64f4d99209b98ce006e4425",
+  "helpdesk.cancelled": "eefc629c247c22b1c4066f8d47d3d5b9875a3e9e2440819bff99ce777f33f7a1",
+  "helpdesk.meetAt": "1a4a59f061cd317ea6fdbefd96f101a285dcbb0a4df899f9b2d0b738c483d097",
+  "helpdesk.onMyWay": "bd3422c1217c05a916642dbd68767e7aedfc209cd19df449c8055f341ce9c162",
+  "helpdesk.released": "f586c3118b08cc9cf74d75ac546ad6537186b69d7a602a86ffca0a26f4e4f3db",
+  "helpdesk.request": "a3775fa82809293ae98331362321f1637d0b5648de9d174d41ce1b80302c35bd",
+  "helpdesk.requestOther": "667c3ddefd71b263cdb1baa7f02b1d75818132887136fc715a3468775116b51e",
+  "helpdesk.resolved": "9c7f919ee5323354bdd4ef76b291e8b04accf08e0d793460cb6d6ccfdc6d4d11",
+  "project.invite": "207b88eb34ba7a889ce8320d988d29e31d84dd7422483f72723c3faa3e838a5c",
+  "queue.called": "2c1eee499538563b1918ca79296e61d868b6fc6e79943c91dd3d4fec6a9ad8e7",
+  "queue.enter": "d106a9de43125a41b115f249ffac6521a01637a146bbb655ca88189ade83fa14",
+  "queue.message": "9b5bc0a771e6914c2f049ae47e31c8b20d0be65c5e0b8140c58ebe872eec991d",
+  "queue.precall": "9cbc5e5d43c9d360a232aecd9222585abe1cc7c1bec77b881f7d389929a662ab",
+  "queue.staff.called": "cfa8ec77b4b3b2588b9bd02fecd5ba2116e7e52fc5ea93f4b1ed4922059eeb27",
+  "queue.staff.enter": "dbfc32593664a7a997c7b02f6a5fca9d2502de711ba953ad1ae9e03af0611a53",
+  "rsvp.reminder": "411b4e769d77d1b4ac6a2cf8f5a283fe4dadb3c3a326ec270f9870b7e3549f86",
+  "schedule.reminder": "18d206bde394d72af22c3b5187d2316577df5d42ad5626262e2bfa40a14f98af",
+  "unknown": "b162a075aeaa086f0653a144365393bfeaedbe113f7c9f557b82ce7d146f1e6f",
+}
+`;
+
+exports[`transactional mail (H52) > renders every template byte for byte as recorded (es) 1`] = `
+{
+  "application.confirmationLastChance": "adc5cd0232f99914b95b274cf3821ec9e6aedfd1650bfb9cff1678d8b516c913",
+  "application.confirmationReminder": "bc3dad97c41f4b0ebc02219f1776aba4be813ea421f0aa1ea2935cf00dab0bee",
+  "application.decision": "14acc0c2cdf4ed6fc1e27767bb43bb1f4b3ec156b8c991649cee2bcd55b76860",
+  "application.decision accepted": "63171ff10b0e0c006eda57c1336b19f39c8951497734d6cd7a02a5f22d746ba6",
+  "application.decision.accepted": "63171ff10b0e0c006eda57c1336b19f39c8951497734d6cd7a02a5f22d746ba6",
+  "application.decision.rejected": "679155b54718c944da8d6eb249c1e3729ddaad68aa95e90d41f4bdaed9ed319f",
+  "application.draftReminder1": "5fca37519cac74b86835adc5c6b76e7f42fdf934958e4eff2cf28f6ffb08ef43",
+  "application.draftReminder2": "004a4fd7899f0e7d0f189e3d00082ff5cd4be1d9863763b1a9f9dce3147971bc",
+  "application.draftReminder3": "ca4c4d2a3d2344adb71bf7bf7e3fd64fbf746cf9cb6cc5e60137b52af38a99e7",
+  "application.duplicate": "bb618ce8961329c306a062c36b76885860214ef492dfb4ad7d1f7705dc8fb7bc",
+  "application.duplicate_choice": "2450fb48f2617ac4a682895d19bf747c6ab736118ad87b013af58935f8d8ff3b",
+  "application.duplicate_removal": "a23b81c0994887afb2ca84b5a71595ee6215cccec9a227b78a2c290d3acacece",
+  "application.returned": "3cd19710a63f257bae42f764e31c4c944330e1a529dba006c365696e0383fadd",
+  "application.waitlisted": "aef5ff44948ec48f194a3a67b41f6e5f031fb37b4a9f4c581a65dbb2af18481b",
+  "auth.accountRemovalPin": "b01a872ccdd18831d3c705d23636e4b934bfafd7665ec2de85f767c339aa03ef",
+  "auth.invite": "680fc8b380f9a010fd69ae5cfc8c4cbafde923bd76b83a2b0037eef46361b371",
+  "auth.invite without context": "e0ef9cba75c19465c4b862e7e9cc17ab5e9a9fe860cd22f6edec6e9a4932e9cf",
+  "auth.reset": "287ca1171eb4fd8d9d54291a310b396212b192db9d44f22e8241e15bb39e25cc",
+  "auth.verify": "27ae415c3eb37b06706e21c56d8b0b9c2164e43412d29e53e230a00229b87dd5",
+  "auth.verifyReminder1": "0412acdb21fdef377f1509f4947650329cc52557c8e0417af0fe4b9687afab33",
+  "auth.verifyReminder2": "67076780fff1c2fae02a351f3f22e6883f8507c76f387f1f32a1ea162fd03db5",
+  "auth.verifyReminder3": "1ccb9ff34ed196bf9131f8ccb488db6a38f6948f1774799d5d8832ed7562d5e2",
+  "event.reminder": "a399c3700e0e04e2c0345c459d1f38a7f8de76d8dd9e0e79d6685e078e66e86c",
+  "event.reminder with ticket": "c79e6759d5b38027cf677fe1b808f5744c833eec4a6268605fdaf97bb271a3a2",
+  "generic": "00ab12044f68af569e270154f5f5a9be638377642660181a8943d1792467c555",
+  "helpdesk.cancelled": "bdc46f9daffee5aa35f93cfaeb8e3b510110912cb95f026ff4232ff8ca604255",
+  "helpdesk.meetAt": "4d68cb0bc655275f7290ee94c251e4d04f61483be5edc27266038435aa15c7af",
+  "helpdesk.onMyWay": "7a1e089b0843cae4fc6f3875c2a44af578cedfa397abc13c27d88c1f52f5a159",
+  "helpdesk.released": "e65a52b3ff2b3ce2d2a9a7ac656ffd3fbfe2e45210e64afcaafcc2299be8ec4e",
+  "helpdesk.request": "e095f049f6630f6929f83380c8b5fbcbf42ac9be6462891d3b95f56476b914ed",
+  "helpdesk.requestOther": "7e0dfe82eec5199940f09aba2d9b32e21d4d61263dd5e638e0748187039d4dd8",
+  "helpdesk.resolved": "0e4525a2ac0dfe157384bc24047bf989ad5b6c4192c275250bfdc446eb29fbb5",
+  "project.invite": "46b6fd4e22624f4b5eca97242e49b1e0b8495ec8111f88be2e7a0e0ebf011a11",
+  "queue.called": "c9cb124abec0305c598add25421cb60128e4fabb930149cc274ee71e47ae74d4",
+  "queue.enter": "1e21f0e641fbf7ad0ac8e9af5b04bcfb6ce504dfcf5578ed09a61c318d7a2b30",
+  "queue.message": "ebd8026677cca53c4379207434c99293763db9f03903aeadde9cfe117abc92df",
+  "queue.precall": "878ecd318056967a7b8d5f591b70439ff2c673c3c309f836c87bcef75388d042",
+  "queue.staff.called": "698449a4a790549cb013c2209a40fa4c223a0dcf9c5e04d33f4be2b47883e95c",
+  "queue.staff.enter": "298cb4b35441c95b22e46feb854f714535fad90ac883102b84d15bb6a60794c1",
+  "rsvp.reminder": "14b01fd59deaeb14930b25dd112f008256f36b3b3abdaf8fae07638b37322e0a",
+  "schedule.reminder": "f50830fbf8679f3ed666fcf4b66d8426d65f98faf4c923bfa2f3a04d586aa9e8",
+  "unknown": "d96ea222aa60589699180b6dd8f97c26a8c41efda339e6d792b7e7eae514e07a",
+}
+`;
+
+exports[`transactional mail (H52) > renders every template byte for byte as recorded (gl) 1`] = `
+{
+  "application.confirmationLastChance": "c38bdb20172dd37e34254c5abf9c328b6bd682ca0341a8522e91a77b90448d02",
+  "application.confirmationReminder": "e1248cbd81966e3b384956bdaed396613309d7f8772d9864d9da795605959c8d",
+  "application.decision": "a2f199c1c215b466d0152b2fc9fdace6e471ea0b275125c10c663e09ed4bf1ab",
+  "application.decision accepted": "bbf54a55fa058b346095343f2b2d25ef7122eb0f0150938c145fc3aa425e7ebe",
+  "application.decision.accepted": "bbf54a55fa058b346095343f2b2d25ef7122eb0f0150938c145fc3aa425e7ebe",
+  "application.decision.rejected": "4993e80db212f322175efc9d5b95325b344439c5687a23a1d47eb1ed3833258c",
+  "application.draftReminder1": "696989816feb2c096db14d6fb2cbea93a419d238c7b7640c2e506db0d76e225e",
+  "application.draftReminder2": "c22561a8e1845a3169d21883dfad265911a9f9ef7fb539d4fcc0eec2eb5ee22a",
+  "application.draftReminder3": "2524a5fe0c8d31ebc518dca3df753e66b0ffb9add88c907190c80377a3123995",
+  "application.duplicate": "ffeaf9e858ed714b95c19eed5d589bf3121d288e5597361a3319e1ba4fedf6c9",
+  "application.duplicate_choice": "b3772c73263ace7f4cba6dae568fa79b59349a9dcaa90e1f58f152620b277342",
+  "application.duplicate_removal": "5809856e04566503e87f8a0aca1eb494c765610dc00ebc251d357cfd077cddaa",
+  "application.returned": "083ef1616e1c007401958ee96c40f94d3d4345bb45e299f90b60a7b5c94c88cd",
+  "application.waitlisted": "49e6f2d5943bf23b2d1b33f172af8324f87344b4e625d109a32c83b961f3c105",
+  "auth.accountRemovalPin": "9ebad294ac478a280a212047e605a805c0002adfce8ea1744bcb9bb3e79d97fe",
+  "auth.invite": "a62ca8436378778d4c584038f7b2575e434ac0a2424fe9276f206fab98f59d2f",
+  "auth.invite without context": "b81e38433edb1c7d00c5dafc15c647de497027748c100691c71d72bd6c3c1b34",
+  "auth.reset": "3e5685c92ab96bce0f2a779b327f0594980855eb3f7054a04ff882e13fbb9938",
+  "auth.verify": "4b387b1e3939fcb507ae810af4c820b2cf4a60040a200125e3d6134dd527c5b7",
+  "auth.verifyReminder1": "2430613a16dc9f7e177e8431599026feb7a0885b431cfc5671b248789a0054b1",
+  "auth.verifyReminder2": "425737611271b2d2345b3e6ded50074aadbb30ff7bdf58d8dcecb64830b78fba",
+  "auth.verifyReminder3": "571218b721af76ecd975fd262cc71a906b693f616e19963244d3b9081b8cb2af",
+  "event.reminder": "48519ed2e3aac7c7412e687e8101b743f92c6c276c076f73f26f805b43757d45",
+  "event.reminder with ticket": "3d711010ecda81bde1d0c78b5e23515e4150707b87a46000ffbe5a9ce258d56a",
+  "generic": "ab39ff5ae682c57c3ba8d84b97d5ed33cbad3392bfb58ca0b91fe6c22b281af5",
+  "helpdesk.cancelled": "a1fa3b1212f9eea544349d8af0c4011f0e42d57298612e47d613fb291f983fed",
+  "helpdesk.meetAt": "964407d15574e0e64f5eb0590064d65ce28ebe78ef0e8e745abf9fd25638bd02",
+  "helpdesk.onMyWay": "3fab4e5506ed39e19c155c4424d8128832e6d2242226881fcfb70f966f1f5050",
+  "helpdesk.released": "4ce21bf79f564c25a6529fb0aff50578db02c7ac707664c8961623d56d972971",
+  "helpdesk.request": "fc374b526eb97b93090ddbdb487b4f8daacc8584d9a0bfb2c6fa29ccce57dcfe",
+  "helpdesk.requestOther": "c9112b65dbc3f177bb128c099ff00dc0f0d53c6d6840ef2393b14539b7157330",
+  "helpdesk.resolved": "f44e2a5be09bc34e4c3239aee39e4c1c8a50e56502c8fdc7a97dea42a9f6e3c9",
+  "project.invite": "02627f6c27cebf5ed7bacc0c3c3547ddc3bb83857741cec0518f00e75c00ec5e",
+  "queue.called": "d405d28ca71a0a5e4447d5ef4e41ff690578510ca62a1ec522163eaab697a60e",
+  "queue.enter": "d44f36dfcbb412286e74e22d45c18582da1c5839cea06c904e7a6b4b4f8b3a23",
+  "queue.message": "ad93fe42d46b119e5cd10d5e82c34be4fb4626aadc6c4bea9807b8d64985ebc3",
+  "queue.precall": "03c300504aa0099f58edca1e26d9770abb24e70374f51165aa151dcafc59c287",
+  "queue.staff.called": "6f6d575165a937e727a58aee29291244548c235b4c903d11a67ad002a2ca3cf9",
+  "queue.staff.enter": "3877d9bc7a53561e30ab0a11db04c76529920d2d2ce075f6d022c02c9f981d7d",
+  "rsvp.reminder": "01bfbe96e0b7191383b59947aaf9e11c182ef0b566cd69cfa4e32cda5ce6d947",
+  "schedule.reminder": "89f0d07cb39706936b1beffb173af43464385034414ce2117fcde06078817a9c",
+  "unknown": "04a3eb42f05074f10c524c3df32535167b66a47204c23f3221c99a3d0961254f",
+}
+`;

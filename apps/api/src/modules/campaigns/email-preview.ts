@@ -1,0 +1,38 @@
+import type { CampaignEmailPreview } from "@hackos/shared/campaigns";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { pool } from "../../db/pool.js";
+import { NotFoundError } from "../../runtime/errors.js";
+import { findAssets } from "./assets.js";
+import { getDelivery } from "./deliveries.js";
+import { deliveryNotEmail } from "./delivery-errors.js";
+import { type EmailSource, emailFor, emailImages } from "./email-render.js";
+import type { DeliveryParams, PreviewEmailInput } from "./schemas.js";
+
+async function chosenItems(
+  campaignId: number,
+  items: NonNullable<PreviewEmailInput["items"]>,
+): Promise<EmailSource["items"]> {
+  const assetIds = items.map(({ assetId }) => assetId);
+  const assets = await findAssets(pool, campaignId, assetIds);
+  return assetIds.map((id) => {
+    const asset = assets.get(id);
+    if (asset) return { asset };
+    throw new NotFoundError("File not found", { code: ERROR_REASONS.CAMPAIGN_ASSET_NOT_FOUND });
+  });
+}
+
+/** Saves nothing. What is not given is what the delivery has. */
+export async function previewEmail(
+  actorId: number,
+  params: DeliveryParams,
+  { language, content, items }: PreviewEmailInput,
+): Promise<CampaignEmailPreview> {
+  const delivery = await getDelivery(actorId, params);
+  if (delivery.kind !== "email") throw deliveryNotEmail();
+  const source: EmailSource = {
+    id: delivery.id,
+    items: items ? await chosenItems(params.id, items) : delivery.items,
+    email: content ? { [language]: content } : delivery.email,
+  };
+  return { ...emailFor(source, language), images: emailImages(source) };
+}
