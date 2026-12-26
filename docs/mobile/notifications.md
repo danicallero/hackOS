@@ -4,7 +4,7 @@ Server behavior: [`notifications.md`](../notifications.md).
 
 ## Permission
 
-Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert. The phone's token is always read through `readExpoPushToken` (`lib/expo-push-token.ts`), which gives up after ten seconds: the system may never answer, and one registration waits for the one before it (#1965).
+Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. After that only a button asks again: the line on [My queue](./projects.md#rows-and-states) when notifications are off. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert. The phone's token is always read through `readExpoPushToken` (`lib/expo-push-token.ts`), which gives up after ten seconds: the system may never answer, and one registration waits for the one before it (#1965).
 
 ## Inbox
 
@@ -49,8 +49,9 @@ channels drawn as an iOS pull-down value (body-size secondary text and an up-dow
 trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
 switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
 clears them all in one save and closes it. Android's menu closes after each choice. Changes
-apply at once and save one after another (`setChannels`), so quick switches never undo each
-other. A type with a single channel to choose is a switch instead (queue calls by email,
+apply at once and save one after another (`lib/use-optimistic-writes.ts`, also behind the
+reminders and the helper profile): the screen shows the server's last answer plus the changes
+still waiting, so a refused one takes back only itself. A type with a single channel to choose is a switch instead (queue calls by email,
 since they always arrive in the app; teams entering rooms by push); queue calls' email is a
 locked switch, with the rule under it, while no phone is registered. Activity
 reminders is a plain row to its own page (with how many are active), whose first row
@@ -106,7 +107,7 @@ signed-in user and token from `app/_layout.tsx`; profile revalidations do
 not repeat its POST, while token rotation still registers the new value.
 Device-token registration is delivery plumbing, not an identity read-model
 change, so the API deliberately does not publish an identity SSE refresh.
-- `lib/notifications-setup.ts` — the actual delivery handling: configures
+- `lib/notifications-setup.ts` — configures
 Expo's foreground notification handler (shown even while the app has
 focus — the default suppresses it), sets up the Android notification
 channel, and wires `addNotificationReceivedListener`/

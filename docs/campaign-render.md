@@ -82,7 +82,7 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
 | `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
-| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out |
+| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out, and a `story` never has them: it is read on the phone that would have to scan it |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
@@ -95,13 +95,14 @@ copy of its own.
 
 - **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
   every block with words fits the safe zone; the sky, the MLH badge hanging from the top
-  edge and the streetlight's post still reach the edges. `square`, `instagram-post`,
-  `story` and `screen-vertical` stack the same blocks at the same sizes: lockup, the framed
-  text, then the address card, Emilia on the streetlight beside the QR card, and the
-  organizer row at the bottom, with the post going behind it. The square has no height left
-  under the text, so its QR card docks on the frame's right edge beside the facts, with the
-  address card under it; with the published text
-  every one of these six shows the code at 300 px or more, and with the longest texts at 290 or more.
+  edge and the streetlight's post still reach the edges. `square` and `instagram-post` stack
+  the same blocks at the same sizes: lockup, the framed text, then the address card, Emilia on
+  the streetlight beside the QR card, and the organizer row at the bottom, with the post going
+  behind it. The square has no height left under the text, so its QR card docks on the frame's
+  right edge beside the facts, with the address card under it. `story` and `screen-vertical` set
+  the words larger, with the facts in one column: the screen docks its QR card beside the last
+  ones, and the story gives that place to Emilia on a larger streetlight. The bubble's tail
+  points at whoever is speaking: the shrimp, or Emilia where there is none.
 - **Link preview.** `link-preview` is not the poster: it copies the 2027 share images of
   hackudc.com (`og-es`, `og-es-fechas`) with the navy lockup and its tag over the galleries,
   the headline in Arvo on one line or two, whichever is larger, and a navy ribbon with the date

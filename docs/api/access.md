@@ -27,7 +27,7 @@ and contextual checks share one read and never silently fall back to the pool.
 Authorization inside a mutation transaction creates a separate context with
 that transaction's `PoolClient`; this keeps the capability decision in the
 same database snapshot as the state transition. The snapshot query still
-requires an active, non-anonymized account, and the `user_effective_capabilities`
+requires an active account, and the `user_effective_capabilities`
 view remains the source of the position-ordered ALLOW/DENY/INHERIT result.
 
 ## Route access policy
@@ -62,7 +62,7 @@ People, profiles, preferences, roles' definitions and catalogs are global;
 event data carries `event_key` (directly, or through its parent row).
 
 - **Viewed edition.** Clients send `X-Edition: <event_key>`; without it the
-  API acts on the current edition (`event_config.event_key`). The auth hook
+  API acts on the current edition (`editions.is_current`). The auth hook
   (`lib/edition.ts`) validates the header: the current edition is always
   allowed (a person without a role there is an applicant); another edition
   requires participation in it (`edition_participation`) or the global

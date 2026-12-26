@@ -22,6 +22,7 @@ jest.mock("@/components/native-ui", () => {
         { accessibilityRole: "button", accessibilityLabel: label, onPress },
         ReactLib.createElement(Native.Text, null, label),
       ),
+    EmptyState: require("./native-ui-mocks").nativeUi.EmptyState,
     InfoRow: require("./native-ui-mocks").InfoRow,
     Section: ({ title, children }: { title?: string; children: unknown }) =>
       ReactLib.createElement(
@@ -163,5 +164,16 @@ describe("statistics operations hub", () => {
     await waitFor(() => expect(screen.getByText("24")).toBeTruthy());
     expect(mockFetchEventStats).not.toHaveBeenCalled();
     expect(screen.queryByText("eventStatsTitle")).toBeNull();
+  });
+
+  it("asks for no figures and says why without staff statistics access", async () => {
+    mockCapabilities = [];
+    await renderMobile(<StatisticsScreen />);
+
+    expect(
+      await screen.findByText("Statistics are available to staff accounts only."),
+    ).toBeTruthy();
+    expect(mockFetchMyScanStats).not.toHaveBeenCalled();
+    expect(mockFetchEventStats).not.toHaveBeenCalled();
   });
 });

@@ -37,7 +37,6 @@ const store = createPersistedPrefs<PeopleListPrefs>({
   },
 });
 
-export const hydratePeopleListPrefs = store.hydrate;
 export const readPeopleListPrefs = store.read;
 export const writePeopleListPrefs = store.write;
 export const resetPeopleListPrefs = store.reset;

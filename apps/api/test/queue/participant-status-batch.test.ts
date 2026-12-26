@@ -56,14 +56,16 @@ describe("participantQueueStatusesMany", () => {
       syntheticUser,
     ];
 
+    const participantView = (rows: Array<{ queueStep: number | null }> | undefined) =>
+      rows?.map(({ queueStep: _workerOnly, ...row }) => row);
     const batch = await participantQueueStatusesMany(userIds);
     const raw = await myQueueStatusMany(userIds);
     expect([...batch.keys()]).toEqual(userIds);
     for (const userId of userIds) {
       const single = await myQueueStatus(userId);
-      expect(raw.get(userId)).toEqual(single);
+      expect(participantView(raw.get(userId))).toEqual(single);
       const expected = (await hasMyQueueItems(userId)) ? single : [];
-      expect(batch.get(userId)).toEqual(expected);
+      expect(participantView(batch.get(userId))).toEqual(expected);
     }
     expect(batch.get(bothQueues.memberIds[0]!)).toHaveLength(2);
     expect(batch.get(calledTeam.memberIds[0]!)?.[0]?.status).toBe("called");

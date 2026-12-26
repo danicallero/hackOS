@@ -35,7 +35,7 @@ export async function lockResponse(
   const targetUserId = Number(targetRows[0].user_id);
   const { rows: userRows } = await client.query(
     `SELECT id FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      WHERE id = $1 AND account_state = 'active'
       FOR UPDATE`,
     [targetUserId],
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toError } from "@/lib/to-error";
 
 /** One response of an opt-in paged list; an API without paging sends no `total`. */
 export interface Page<T> {
@@ -107,7 +108,7 @@ export function useInfiniteList<T, P extends Page<T>>({
         return { ...previous, items, total: ended ? items.length : page.total };
       });
     } catch (cause) {
-      error = cause instanceof Error ? cause : new Error(String(cause));
+      error = toError(cause);
     } finally {
       if (inFlight.current === request) inFlight.current = null;
       if (latestQuery.current === query) setStatus({ query, loading: false, error });
