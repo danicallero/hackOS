@@ -6,7 +6,6 @@ type FixtureQueueRow = {
   fixture_key: string;
   slot: string;
   enterprise_id: number | null;
-  sponsor_id: number | null;
   challenge_id: number | null;
   repo_id: number | null;
   queue_entry_id: number | null;
@@ -26,8 +25,7 @@ export async function purgeReviewFixtureQueue(
   fixtureKey: string,
 ): Promise<void> {
   const { rows: fixtures } = await client.query<FixtureQueueRow>(
-    `SELECT fixture_key, slot, enterprise_id, sponsor_id, challenge_id, repo_id, queue_entry_id,
-            room_id
+    `SELECT fixture_key, slot, enterprise_id, challenge_id, repo_id, queue_entry_id, room_id
        FROM review_fixture_queues
       WHERE fixture_key = $1
       ORDER BY slot
@@ -40,7 +38,6 @@ export async function purgeReviewFixtureQueue(
     challengeIds: unique(fixtures.map((fixture) => fixture.challenge_id)),
     entryIds: unique(fixtures.map((fixture) => fixture.queue_entry_id)),
     roomIds: unique(fixtures.map((fixture) => fixture.room_id)),
-    sponsorIds: unique(fixtures.map((fixture) => fixture.sponsor_id)),
     enterpriseIds: unique(fixtures.map((fixture) => fixture.enterprise_id)),
     integrity: (message: string) =>
       new ConflictError(message, { code: "review_fixture_queue_integrity", fixtureKey }),
@@ -71,7 +68,6 @@ type FixtureScope = {
   challengeIds: number[];
   entryIds: number[];
   roomIds: number[];
-  sponsorIds: number[];
   enterpriseIds: number[];
   integrity: (message: string) => ConflictError;
 };
@@ -224,12 +220,13 @@ async function deleteChallenges(
 
 async function deleteSponsorsAndEnterprises(
   client: pg.PoolClient,
-  { sponsorIds, enterpriseIds, integrity }: FixtureScope,
+  { enterpriseIds, integrity }: FixtureScope,
 ): Promise<void> {
-  if (sponsorIds.length > 0) {
-    await client.query(`DELETE FROM sponsors WHERE id = ANY($1::int[])`, [sponsorIds]);
-  }
   if (enterpriseIds.length === 0) return;
+  await client.query(
+    `DELETE FROM sponsors WHERE enterprise_id = ANY($1::int[]) AND user_id IS NULL`,
+    [enterpriseIds],
+  );
   const { rows: enterpriseRefs } = await client.query(
     `SELECT 1
        FROM sponsors WHERE enterprise_id = ANY($1::int[])
