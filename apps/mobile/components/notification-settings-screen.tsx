@@ -1,11 +1,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { View } from "react-native";
-import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
 import { usePullRefresh } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
-import { HeaderActions } from "@/components/header-actions";
 import { InfoRow, MenuRow, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
@@ -335,27 +333,5 @@ export function NotificationCategoryScreen() {
       ) : null}
       <ScheduleReminderSections reminders={reminders} query={query} />
     </WashPage>
-  );
-}
-
-/** H50 */
-export function AnnouncementsManageScreen() {
-  const { t } = useLocale();
-  const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
-
-  return (
-    <>
-      <HeaderActions
-        right={[
-          { icon: "plus", label: t("announcementAdd"), onPress: () => setFormOpen("create") },
-        ]}
-      />
-      <ManageAnnouncementsView
-        tabSwitcher={null}
-        androidTopInset={0}
-        formOpen={formOpen}
-        onFormOpenChange={setFormOpen}
-      />
-    </>
   );
 }

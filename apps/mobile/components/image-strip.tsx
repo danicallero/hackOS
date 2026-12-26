@@ -13,11 +13,14 @@ export function ImageStrip({
   tileWidth,
   gap = space.sm,
   inside = 0,
+  edge: ownEdge,
   children,
 }: {
   tileWidth: number;
   gap?: number;
   inside?: number;
+  /** The padding of a pane, which is narrower than the window the strip measures itself by. */
+  edge?: number;
   children: ReactNode;
 }) {
   const { width } = useWindowDimensions();
@@ -25,8 +28,8 @@ export function ImageStrip({
   const side = useSideInsets();
   const room = width - side.left - side.right;
   const edge = (room - Math.min(room, content.maxWidth)) / 2 + gutter + inside;
-  const left = edge + side.left;
-  const right = edge + side.right;
+  const left = ownEdge ?? edge + side.left;
+  const right = ownEdge ?? edge + side.right;
   return (
     <ScrollView
       testID="strip"

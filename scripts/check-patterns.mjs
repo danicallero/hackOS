@@ -38,14 +38,15 @@ const retryExempt = new Set([
   // The "don't" of the empty state: a failed read dressed as one.
   "apps/web/src/app/(public)/design-system/docs-data.tsx",
 ]);
-// H55, #1935: `DetailPage` is the only page of one thing, so the large title, the bar title that
-// takes over from it and their spacing cannot drift. The others are not detail pages of that kind.
+// H55, #1935: `PageTitle` is the title of every page, so its size, its line and the small title that
+// takes over in the bar cannot drift. A native large title starts on a line of UIKit's own.
 const barTitleModule = "@/components/floating-title";
 const barTitleOwners = new Set([
-  "apps/mobile/components/detail-page.tsx",
-  "apps/mobile/components/help-desk/primitives.tsx",
-  "apps/mobile/components/help-desk/request-screen.tsx",
+  "apps/mobile/components/page-title.tsx",
+  "apps/mobile/components/titled-page.tsx",
 ]);
+// What fades with the title, such as the state beside it, may follow it.
+const titleFade = /^import \{ useLargeTitleFade \} from/;
 // The design-system reference documents primitives themselves: its token and props tables are
 // reference tables.
 const docSite = "apps/web/src/app/(public)/design-system/";
@@ -1378,11 +1379,14 @@ for (const root of ["apps/mobile/app", "apps/mobile/components"])
     const file = join(root, name);
     if (!/\.tsx?$/.test(file) || barTitleOwners.has(file)) continue;
     for (const [index, line] of readFileSync(file, "utf8").split("\n").entries())
-      if (
-        line.includes(`"${barTitleModule}"`) ||
-        /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)
+      if (/\bheaderLargeTitle: (?!false)/.test(line))
+        violations.push(`${file}:${index + 1}: native large title (use TitledPage)`);
+      else if (
+        (line.includes(`"${barTitleModule}"`) ||
+          /from "\.{1,2}\/(?:.*\/)?floating-title"/.test(line)) &&
+        !titleFade.test(line)
       )
-        violations.push(`${file}:${index + 1}: own bar title (use DetailPage)`);
+        violations.push(`${file}:${index + 1}: own bar title (use TitledPage or DetailPage)`);
   }
 colours("apps/web/src");
 colours("packages/shared/src");

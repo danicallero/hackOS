@@ -23,6 +23,8 @@ export interface PaneBarButton {
   tintColor?: ColorValue;
   /** A native bar-item badge (iOS 26+). */
   badge?: QueueBadge;
+  /** The one key action of the bar. */
+  variant?: "prominent";
   onPress: () => void;
 }
 

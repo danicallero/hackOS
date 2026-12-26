@@ -256,7 +256,6 @@ export function HelpDeskScreen() {
     <HelpPage
       title={t("helpDesk")}
       showBack={false}
-      fixedTitle
       menu={allowed ? { label: t("helpMore"), items: menuItems } : undefined}
       filter={
         allowed

@@ -529,7 +529,7 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
 
 function EventLockup() {
   const { source, width, height, label } = BRAND_EVENT_LOCKUP;
-  const tall = 20;
+  const tall = 32;
   return (
     <Image
       accessibilityLabel={label}

@@ -1,35 +1,22 @@
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { deviceTimeZone } from "@hackos/shared/event-time";
-import {
-  type Href,
-  useLocalSearchParams,
-  useNavigation,
-  usePathname,
-  useRouter,
-} from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { HeaderBackButton } from "@/components/header-back-button";
-import { LargeTitleMargin } from "@/components/large-title-margin";
+import { type Href, useLocalSearchParams, usePathname, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
-import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
 import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TitleLine } from "@/components/title-line";
+import { TitledPage } from "@/components/titled-page";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
-import { headerSearchOptions } from "@/lib/use-header-search";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { type } from "@/theme";
+import { space, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useOperatorListColumn } from "@/theme/layout-screens";
 
 const PAGE_SIZE = 30;
 
@@ -53,12 +40,9 @@ function dayHeading(iso: string, language: string): string {
 }
 
 export function ScanLogScreen() {
-  const listColumn = useOperatorListColumn();
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const navigation = useNavigation();
   const pathname = usePathname();
   const router = useRouter();
-  const [coldLink] = useState(() => !router.canGoBack());
   const { language, t } = useLocale();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<ScanLogEntry[]>([]);
@@ -67,10 +51,6 @@ export function ScanLogScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [failedOffset, setFailedOffset] = useState(0);
   const [error, setError] = useState<Error | null>(null);
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const scrollRef = useRef<ScrollView>(null);
-
-  const trueTop = useTrueTopScroll(scrollRef);
 
   const origin = Array.isArray(from) ? from[0] : from;
   const fallbackRoute: Href =
@@ -79,24 +59,6 @@ export function ScanLogScreen() {
       : origin === "scanner" || pathname.includes("/scan/")
         ? "/(tabs)/scan"
         : "/(tabs)/others/account";
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      title: t("scanLogTitle"),
-      headerShown: true,
-      headerLargeTitle: true,
-      headerBackButtonDisplayMode: "minimal",
-      // The history can also be opened from a notification or a restored
-      // deep link. Keep the native circular back item when there is a stack
-      // entry to pop; otherwise use an equivalent safe back action.
-      // Android draws its glass back circle as `headerLeft` instead (H55).
-      headerBackVisible: process.env.EXPO_OS === "ios" && !coldLink,
-      headerLeft: coldLink
-        ? () => <HeaderBackButton onPress={() => safeBack(router, fallbackRoute)} />
-        : nativeStackScreenOptions.headerLeft,
-      headerSearchBarOptions: headerSearchOptions(t("scanLogSearchPlaceholder"), setQuery),
-    });
-  }, [coldLink, fallbackRoute, navigation, router, t]);
 
   const load = useCallback(async (offset: number) => {
     const page = await fetchScanLog(PAGE_SIZE, offset);
@@ -116,7 +78,6 @@ export function ScanLogScreen() {
       setLoading(false);
     }
   }, [load]);
-  const refreshControl = usePullRefresh(reload);
 
   useEffect(() => {
     void reload();
@@ -164,38 +125,6 @@ export function ScanLogScreen() {
     }
   }
 
-  if (loading && items.length === 0) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <RequestFeedback loading />
-        <LargeTitleMargin column={listColumn} />
-      </View>
-    );
-  }
-
-  if (error && items.length === 0) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
-        <RequestFeedback error={error} onRetry={() => void reload()} />
-        <LargeTitleMargin column={listColumn} />
-      </View>
-    );
-  }
-
-  if (items.length === 0) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <EmptyState
-          icon="clock.arrow.circlepath"
-          art="clock"
-          fill={false}
-          title={t("statisticsNoScans")}
-        />
-        <LargeTitleMargin column={listColumn} />
-      </View>
-    );
-  }
-
   const groups: { heading: string; entries: ScanLogEntry[] }[] = [];
   for (const entry of filteredItems) {
     const heading = dayHeading(entry.occurredAt, language);
@@ -205,56 +134,63 @@ export function ScanLogScreen() {
   }
 
   return (
-    <>
-      <ScrollView
-        refreshControl={refreshControl}
-        ref={scrollRef}
-        {...trueTop.scrollProps}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          ...listColumn,
-          gap: 20,
-          paddingTop: 16,
-          paddingBottom: Math.max(32, tabBarBottomInset + 16),
-        }}
-      >
-        {error ? (
-          <RequestFeedback
-            error={error}
-            onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
-          />
-        ) : null}
-        {filteredItems.length === 0 && !error ? <NoResultsState /> : null}
-        {groups.map((group) => (
-          <Section
-            key={group.heading}
-            title={
-              group.heading === "today"
-                ? t("scanLogToday")
-                : group.heading === "yesterday"
-                  ? t("scanLogYesterday")
-                  : group.heading
-            }
-          >
-            {group.entries.map((entry, index) => (
-              <View key={`${entry.source}-${entry.id}`}>
-                <ScanLogRow entry={entry} onPress={() => openEntry(entry)} />
-                {index < group.entries.length - 1 ? <Separator inset={48} /> : null}
-              </View>
-            ))}
-          </Section>
-        ))}
-        {items.length < total ? (
-          <ActionButton
-            label={t("scanLogLoadMore")}
-            icon="arrow.down.circle"
-            busy={loadingMore}
-            onPress={() => void loadMore()}
-          />
-        ) : null}
-      </ScrollView>
-      <LargeTitleMargin column={listColumn} />
-    </>
+    <TitledPage
+      title={t("scanLogTitle")}
+      back={fallbackRoute}
+      gap={space.xl}
+      onRefresh={reload}
+      search={{
+        label: t("scheduleSearch"),
+        placeholder: t("scanLogSearchPlaceholder"),
+        query,
+        onChange: setQuery,
+      }}
+    >
+      {items.length > 0 || error ? null : loading ? (
+        <RequestFeedback loading />
+      ) : (
+        <EmptyState
+          icon="clock.arrow.circlepath"
+          art="clock"
+          fill={false}
+          title={t("statisticsNoScans")}
+        />
+      )}
+      {error ? (
+        <RequestFeedback
+          error={error}
+          onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
+        />
+      ) : null}
+      {items.length > 0 && filteredItems.length === 0 && !error ? <NoResultsState /> : null}
+      {groups.map((group) => (
+        <Section
+          key={group.heading}
+          title={
+            group.heading === "today"
+              ? t("scanLogToday")
+              : group.heading === "yesterday"
+                ? t("scanLogYesterday")
+                : group.heading
+          }
+        >
+          {group.entries.map((entry, index) => (
+            <View key={`${entry.source}-${entry.id}`}>
+              <ScanLogRow entry={entry} onPress={() => openEntry(entry)} />
+              {index < group.entries.length - 1 ? <Separator inset={48} /> : null}
+            </View>
+          ))}
+        </Section>
+      ))}
+      {items.length < total ? (
+        <ActionButton
+          label={t("scanLogLoadMore")}
+          icon="arrow.down.circle"
+          busy={loadingMore}
+          onPress={() => void loadMore()}
+        />
+      ) : null}
+    </TitledPage>
   );
 }
 

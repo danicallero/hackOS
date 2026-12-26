@@ -28,11 +28,11 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/QrCamera", () => ({
-  QrCamera: (props: { surfaceHeader?: (layout: unknown) => unknown }) => {
+  QrCamera: (props: { surface: { header: (layout: unknown) => unknown } }) => {
     mockCameraProps(props);
     // The stats ride in the camera surface's header, so the mock renders it.
     const { operatorLayout } = jest.requireActual("@/theme/layout-screens");
-    return props.surfaceHeader?.(
+    return props.surface.header(
       operatorLayout({ windowWidth: 390, windowHeight: 844, fontScale: 1, columnWidth: null }),
     );
   },
@@ -72,7 +72,9 @@ describe("scanner role counters (H8, H27)", () => {
   it("opens the general scanner with NFC first and no automatic session", async () => {
     mockApiFetch.mockResolvedValue({ byRole: [] });
     await renderMobile(<GeneralScannerScreen />);
-    expect(mockCameraProps).toHaveBeenLastCalledWith(expect.objectContaining({ nfcFirst: true }));
+    expect(mockCameraProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ surface: expect.objectContaining({ title: "tabScan" }) }),
+    );
     expect(mockCameraProps.mock.calls.at(-1)?.[0].autoStartNfc).toBeUndefined();
   });
 

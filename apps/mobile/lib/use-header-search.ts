@@ -22,11 +22,13 @@ function textHandlers(setText?: (text: string) => void): Partial<SearchBar> {
  * control owns its expansion and focus (R025). A layout that draws the bar before its screen loads
  * has no `setText`. A screen that moves its search to another header while it is open passes
  * `getInitialText`, or the new field starts empty over a list that is still filtered (#1908).
+ * `setOpen` tells a page that draws over the bar when the field covers it.
  */
 export function headerSearchOptions(
   placeholder: string,
   setText?: (text: string) => void,
   getInitialText?: () => string,
+  setOpen?: (open: boolean) => void,
 ): SearchBar {
   return {
     placeholder,
@@ -36,6 +38,7 @@ export function headerSearchOptions(
     placement: "integratedButton",
     getInitialText,
     ...textHandlers(setText),
+    ...(setOpen && { onBlur: () => setOpen(false), onFocus: () => setOpen(true) }),
   };
 }
 

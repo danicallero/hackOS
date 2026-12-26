@@ -1,15 +1,14 @@
 import { announcementLacksDestination } from "@hackos/shared/announcement-form";
-import { type ReactNode, useEffect, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
-import { usePullRefresh } from "@/components/app-refresh-control";
-import { LargeTitleMargin } from "@/components/large-title-margin";
 import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator, StatusPill } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleSwipeRow } from "@/components/schedule-swipe-row";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { TitleLine } from "@/components/title-line";
+import { TitledPage } from "@/components/titled-page";
 import { alert } from "@/lib/alert";
 import {
   type AdminAnnouncement,
@@ -25,10 +24,9 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
-import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
+import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { colors, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -64,20 +62,9 @@ function statusTone(status: AnnouncementStatus): "warning" | "success" | "neutra
 }
 
 /** H50. */
-export function ManageAnnouncementsView({
-  tabSwitcher,
-  androidTopInset,
-  formOpen,
-  onFormOpenChange,
-}: {
-  tabSwitcher: ReactNode;
-  androidTopInset: number;
-  /** Lifted so the parent's header Add button can open this view's form. */
-  formOpen: "create" | number | null;
-  onFormOpenChange: (next: "create" | number | null) => void;
-}) {
+export function ManageAnnouncementsView() {
+  const [formOpen, setFormOpen] = useState<"create" | number | null>(null);
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  const readable = useParticipantLayout("list");
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
@@ -93,7 +80,6 @@ export function ManageAnnouncementsView({
   const list = useInfiniteList({ window: pages, resource, keyOf: announcementId });
   const { data, loading, error, staleSince, load } = resource;
   const items = data?.items ?? [];
-  const endReached = useEndReached(list.onEndReached);
 
   useEffect(() => {
     void load();
@@ -119,15 +105,13 @@ export function ManageAnnouncementsView({
     };
   }, [formOpen, editAttempt]);
 
-  const refreshControl = usePullRefresh(load);
-
   async function submitForm(values: AnnouncementInput) {
     if (formOpen === "create") {
       await createAnnouncement(values);
     } else if (typeof formOpen === "number") {
       await updateAnnouncement(formOpen, values);
     }
-    onFormOpenChange(null);
+    setFormOpen(null);
     await load();
   }
 
@@ -154,20 +138,21 @@ export function ManageAnnouncementsView({
 
   return (
     <>
-      <ScrollView
-        {...endReached}
+      <TitledPage
+        title={t("notificationsAnnouncements")}
         testID="announcements-scroll"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          gap: 16,
-          paddingVertical: 16,
-          ...readable.content,
-          paddingBottom: 32,
-          paddingTop: 16 + androidTopInset,
-        }}
-        refreshControl={refreshControl}
+        onRefresh={load}
+        onEndReached={list.onEndReached}
+        back="/others/notification-settings"
+        actions={[
+          {
+            icon: "plus",
+            label: t("announcementAdd"),
+            prominent: true,
+            onPress: () => setFormOpen("create"),
+          },
+        ]}
       >
-        {tabSwitcher}
         <StaleDataBanner updatedAt={staleSince} />
 
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
@@ -180,7 +165,7 @@ export function ManageAnnouncementsView({
             title={t("announcementEmptyTitle")}
             action={{
               label: t("announcementAdd"),
-              onPress: () => onFormOpenChange("create"),
+              onPress: () => setFormOpen("create"),
             }}
           />
         ) : null}
@@ -197,7 +182,7 @@ export function ManageAnnouncementsView({
                     enabled
                     editLabel={editable ? t("announcementEdit") : undefined}
                     deleteLabel={t("announcementDelete")}
-                    onEdit={editable ? () => onFormOpenChange(item.id) : undefined}
+                    onEdit={editable ? () => setFormOpen(item.id) : undefined}
                     onDelete={() => confirmDelete(item)}
                   >
                     <View
@@ -258,19 +243,14 @@ export function ManageAnnouncementsView({
           error={list.moreError}
           onRetry={() => void list.loadMore()}
         />
-      </ScrollView>
-      <LargeTitleMargin column={readable.content} />
+      </TitledPage>
 
       {formOpen === "create" ? (
-        <AnnouncementFormModal
-          visible
-          onClose={() => onFormOpenChange(null)}
-          onSubmit={submitForm}
-        />
+        <AnnouncementFormModal visible onClose={() => setFormOpen(null)} onSubmit={submitForm} />
       ) : typeof formOpen === "number" ? (
         <AnnouncementFormModal
           visible
-          onClose={() => onFormOpenChange(null)}
+          onClose={() => setFormOpen(null)}
           initial={editTarget?.id === formOpen ? announcementToForm(editTarget) : undefined}
           initialRecipients={editTarget?.id === formOpen ? editTarget.recipients : undefined}
           announcementId={formOpen}

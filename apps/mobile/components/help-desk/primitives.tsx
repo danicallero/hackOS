@@ -1,52 +1,43 @@
-import { useNavigation, useRouter } from "expo-router";
-import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import {
+  createContext,
   type ReactElement,
   type ReactNode,
   useContext,
   useEffect,
-  useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { usePullRefresh } from "@/components/app-refresh-control";
-import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   DrawnHeaderActions,
-  HeaderActions,
   type HeaderFilter,
   type HeaderIcon,
-  headerTitle,
-  shownActions,
 } from "@/components/header-actions";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { transparentDetailHeaderOptions } from "@/components/navigation";
+import {
+  PageBarTitle,
+  type PageTitleState,
+  usePageTitle,
+  usePageTop,
+} from "@/components/page-title";
 import { NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
-import { SearchField } from "@/components/search-field";
 import { useScrollBleed } from "@/components/side-bleed";
-import { useBarTitleOptions } from "@/lib/bar-title";
+import { TitledPage } from "@/components/titled-page";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge, HelpTopic } from "@/lib/help-desk";
 import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
-import { headerSearchOptions } from "@/lib/use-header-search";
-import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import {
-  HelpBackdrop,
-  HelpHero,
-  HelpInk,
-  HelpMesh,
-  HelpScrollContext,
-  type HelpTone,
-} from "./surface";
+import { HelpBackdrop, HelpHero, HelpInk, HelpMesh, type HelpTone } from "./surface";
+
+const HELP_DESK = "/(tabs)/help-desk";
 
 export interface HelpPageMenu {
   label: string;
@@ -60,14 +51,7 @@ export interface HelpPageAction {
   disabled?: boolean;
 }
 
-/**
- * H61, R025: iOS uses the native header search; Android has no integrated-button search, so one
- * inset field leads the list. Never both.
- */
-export function helpSearchSurface(os: string = Platform.OS): "native" | "inline" {
-  return os === "ios" ? "native" : "inline";
-}
-
+/** H61-H67: a list or a setting of the help desk. */
 export function HelpPage({
   title,
   children,
@@ -75,198 +59,148 @@ export function HelpPage({
   showBack = true,
   action,
   menu,
-  trailing,
   filter,
   search,
-  inlineTitle = false,
-  fixedTitle = false,
-  tinted = false,
   onEndReached,
-  floatingTitle,
-  hero,
 }: {
   title: string;
-  inlineTitle?: boolean;
-  /** H55: the tab title stays on one bar row, using Scanner's shared typography. */
-  fixedTitle?: boolean;
-  /** An opened item takes the help desk's wash; lists and settings keep the plain page, as Schedule. */
-  tinted?: boolean;
-  hero?: { tone: HelpTone };
-  floatingTitle?: { title: string; subtitle?: string; end?: number; besideBarItems?: boolean };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
   onEndReached?: () => void;
   showBack?: boolean;
   action?: HelpPageAction;
   menu?: HelpPageMenu;
-  trailing?: ReactNode;
   filter?: HeaderFilter["filter"];
   search?: { placeholder: string; onChange: (text: string) => void };
 }) {
-  const layout = useParticipantLayout(inlineTitle ? "detail" : "list");
+  const { t } = useLocale();
+  const [query, setQuery] = useState("");
+  const only = menu?.items.length === 1 ? menu.items[0] : undefined;
+  return (
+    <TitledPage
+      title={title}
+      back={showBack ? HELP_DESK : undefined}
+      gap={space.xxl}
+      onRefresh={refresh}
+      onEndReached={onEndReached}
+      search={
+        search && {
+          label: t("scheduleSearch"),
+          placeholder: search.placeholder,
+          query,
+          onChange: (text) => {
+            setQuery(text);
+            search.onChange(text);
+          },
+        }
+      }
+      actions={[
+        filter && { filter },
+        filter && "gap",
+        only && { icon: only.icon, label: only.title, onPress: only.onPress },
+        menu && !only && { icon: "ellipsis", label: menu.label, menu: menu.items },
+        action && menu && "gap",
+        action && { ...action, prominent: true },
+      ]}
+    >
+      {children}
+    </TitledPage>
+  );
+}
+
+const RequestPageContext = createContext<PageTitleState | null>(null);
+
+export function useRequestPage(): PageTitleState {
+  const page = useContext(RequestPageContext);
+  if (!page) throw new Error("useRequestPage must be inside HelpRequestPage");
+  return page;
+}
+
+/** H61, H66: an opened request. It takes the help desk's wash; the lists keep the plain page. */
+export function HelpRequestPage({
+  title,
+  subtitle,
+  tone,
+  barEnd = space.lg,
+  besideBarItems,
+  refresh,
+  trailing,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  tone: HelpTone;
+  /** What the bar's own buttons take from the small title. */
+  barEnd?: number;
+  besideBarItems?: boolean;
+  refresh: () => Promise<void> | void;
+  trailing?: ReactElement;
+  children: ReactNode;
+}) {
+  const layout = useParticipantLayout("detail");
   const bleed = useScrollBleed();
   const bottom = useRouterTabBarScrollBottomInset();
-  const barTitle = useBarTitleOptions(title);
-  const glass = isRealLiquidGlassAvailable();
-  const navigation = useNavigation();
-  const searchPlaceholder = search?.placeholder;
-  const onSearchChange = search?.onChange;
-  // Glass: one setOptions carries the fixed header AND the native search, like Schedule
-  // (a separate <Stack.Screen> would replace the fixed options with a large title, R032).
-  useLayoutEffect(() => {
-    if (!fixedTitle || !glass) return;
-    navigation.setOptions({
-      ...fixedScrollHeaderOptions(title, glass),
-      // A tab root has nothing to go back to; a pushed page keeps the native back item.
-      // Android draws its glass back circle as `headerLeft` instead (H55).
-      headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
-      ...(searchPlaceholder !== undefined && onSearchChange && helpSearchSurface() === "native"
-        ? {
-            headerSearchBarOptions: headerSearchOptions(searchPlaceholder, onSearchChange),
-          }
-        : {}),
-    });
-  }, [navigation, fixedTitle, title, glass, showBack, searchPlaceholder, onSearchChange]);
-  // Android has no automatic content inset under a transparent bar: start below it, scroll
-  // under it (H61).
-  const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const barTop = process.env.EXPO_OS === "android" ? headerHeight : 0;
-  const refreshControl = usePullRefresh(() => refresh?.());
-  const [scrolled, setScrolled] = useState(false);
-  // iOS reports the offset from under the transparent bar, so rest is minus the inset.
-  const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
-  const {
-    progress,
-    scrollY,
-    ref: nameRef,
-    update: revealTitle,
-    shown: titleShown,
-  } = useNameReveal(useBarCentreY({ besideBarItems: floatingTitle?.besideBarItems }));
-  const scroll = useMemo(
-    () => ({
-      scrolled,
-      titleShown,
-      progress: floatingTitle ? progress : null,
-      nameRef: floatingTitle ? nameRef : null,
-    }),
-    [scrolled, titleShown, progress, nameRef, floatingTitle],
-  );
-  const endReached = useEndReached(onEndReached);
-  const only = menu?.items.length === 1 ? menu.items[0] : undefined;
-  const right = shownActions([
-    filter && { filter },
-    filter && "gap",
-    only && { icon: only.icon, label: only.title, onPress: only.onPress },
-    menu && !only && { icon: "ellipsis", label: menu.label, menu: menu.items },
-    action && menu && "gap",
-    action && { ...action, prominent: true },
-    !glass && Boolean(trailing) && { id: "trailing", control: trailing as ReactElement },
-  ]);
+  const top = usePageTop();
+  const page = usePageTitle({ besideBarItems });
+  const refreshControl = usePullRefresh(refresh, undefined, top);
   return (
-    <HelpScrollContext.Provider value={scroll}>
+    <RequestPageContext.Provider value={page}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        {tinted ? <HelpBackdrop tone={hero?.tone} /> : null}
-        <ScrollEdge>
+        <HelpBackdrop tone={tone} />
+        <ScrollEdge active={page.scrolled}>
           <ScrollView
-            style={{ flex: 1, ...(tinted ? bleed.scroll : null) }}
-            contentInsetAdjustmentBehavior="automatic"
+            style={{ flex: 1, ...bleed.scroll }}
+            contentInsetAdjustmentBehavior="never"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            refreshControl={refresh ? refreshControl : undefined}
-            // A tinted page lets its wash run under the bar; only the content starts below it.
-            contentContainerStyle={{
-              paddingTop: tinted ? 0 : barTop,
-              ...(tinted ? bleed.content : null),
-            }}
-            {...(onEndReached ? endReached : null)}
-            onScroll={
-              floatingTitle
-                ? (event) => {
-                    const offset = event.nativeEvent.contentOffset.y + restOffset;
-                    setScrolled(offset > 8);
-                    revealTitle(event.nativeEvent.contentOffset.y);
-                    if (onEndReached) endReached.onScroll(event);
-                  }
-                : onEndReached
-                  ? endReached.onScroll
-                  : undefined
-            }
+            refreshControl={refreshControl}
+            contentContainerStyle={bleed.content}
+            onScroll={(event) => page.onOffset(event.nativeEvent.contentOffset.y)}
             scrollEventThrottle={16}
           >
             {/* The wash belongs to the whole page; only the content is bounded. */}
-            {tinted ? <HelpHero tone={hero?.tone} /> : null}
+            <HelpHero tone={tone} />
             <View
               style={{
                 ...layout.content,
                 gap: space.xxl,
                 paddingBottom: bottom + space.xxxl,
-                paddingTop: space.lg + (tinted ? barTop : 0),
+                paddingTop: top,
               }}
             >
-              <HelpInk tinted={tinted}>
-                {search && helpSearchSurface() === "inline" ? (
-                  <SearchField placeholder={search.placeholder} onChange={search.onChange} />
-                ) : null}
-                {children}
-              </HelpInk>
+              <HelpInk tinted>{children}</HelpInk>
             </View>
           </ScrollView>
         </ScrollEdge>
-        {scrolled && floatingTitle ? (
-          <ScrollBarTitle
-            title={floatingTitle.title}
-            subtitle={floatingTitle.subtitle}
-            progress={progress}
-            end={floatingTitle.end ?? space.lg}
-            besideBarItems={floatingTitle.besideBarItems}
-            padded
-            scrollY={scrollY}
-            backdrop={<HelpBackdrop tone={hero?.tone} />}
-            hero={<HelpMesh tone={hero?.tone} />}
-          />
-        ) : null}
-        {!fixedTitle || !glass ? (
-          <Stack.Screen
-            options={{
-              // One header for every help desk page, as People (transparent, no headerStyle)
-              // and Account (soft scroll edge): content scrolls under the bar.
-              ...(fixedTitle
-                ? fixedScrollHeaderOptions(title, glass)
-                : inlineTitle
-                  ? { title: floatingTitle ? "" : title, headerLargeTitle: false }
-                  : barTitle),
-              // Android draws its glass back circle as `headerLeft` instead (H55).
-              headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
-              headerTransparent: true,
-              // Android's default bar paints the page colour, a band above a tinted wash.
-              ...(process.env.EXPO_OS === "android"
-                ? { headerStyle: { backgroundColor: "transparent" } }
-                : null),
-              headerShadowVisible: false,
-              headerLargeTitleShadowVisible: false,
-              headerBlurEffect: "none",
-              scrollEdgeEffects: { top: "soft" },
-              headerShown: true,
-              // R025: same native integrated search as Schedule; the control owns expansion and focus.
-              ...(search && helpSearchSurface() === "native"
-                ? {
-                    headerSearchBarOptions: headerSearchOptions(
-                      search.placeholder,
-                      search.onChange,
-                    ),
-                  }
-                : {}),
-              ...(right.length > 0 && !glass
-                ? { headerRight: () => <DrawnHeaderActions actions={right} /> }
-                : {}),
-            }}
-          />
-        ) : null}
-        {fixedTitle && glass ? <HeaderActions left={[headerTitle(title)]} /> : null}
-        {showBack ? <EntryBackToolbar fallback="/(tabs)/help-desk" /> : null}
-        {glass && right.length > 0 ? <HeaderActions right={right} /> : null}
+        <PageBarTitle
+          page={page}
+          title={title}
+          subtitle={subtitle}
+          end={barEnd}
+          besideBarItems={besideBarItems}
+          padded
+          backdrop={<HelpBackdrop tone={tone} />}
+          hero={<HelpMesh tone={tone} />}
+        />
+        <Stack.Screen
+          options={{
+            ...transparentDetailHeaderOptions,
+            title,
+            // Android draws its glass back circle as `headerLeft` instead (H55).
+            headerBackVisible: Platform.OS === "ios",
+            scrollEdgeEffects: { top: "soft" },
+            ...(trailing
+              ? {
+                  headerRight: () => (
+                    <DrawnHeaderActions actions={[{ id: "trailing", control: trailing }]} />
+                  ),
+                }
+              : null),
+          }}
+        />
+        <EntryBackToolbar fallback={HELP_DESK} />
       </View>
-    </HelpScrollContext.Provider>
+    </RequestPageContext.Provider>
   );
 }
 

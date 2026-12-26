@@ -119,7 +119,6 @@ export function HelpersScreen() {
   return (
     <HelpPage
       title={t("helpHelpers")}
-      fixedTitle
       refresh={() => result.load()}
       filter={allowed && (roleOptions.length || topicOptions.length) ? filter : undefined}
       onEndReached={list.onEndReached}
