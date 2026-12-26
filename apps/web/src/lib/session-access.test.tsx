@@ -1,4 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { EDITION_HEADER } from "@hackos/shared/editions";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { expect, it, vi } from "vitest";
 import { apiFailure } from "@/test/network";
@@ -32,23 +33,23 @@ function Probe() {
   return <output>{[me?.id ?? "nobody", ...allowed.filter(Boolean)].join(", ")}</output>;
 }
 
+const access = () => screen.dom.container.querySelector("output")?.textContent;
+
 it("allows only the capabilities of the session (H8)", async () => {
   await screen.open(<Probe />, [CAPABILITIES.USERS_READ]);
-  expect(screen.dom.container.querySelector("output")?.textContent).toBe(
-    "1, useCan users:read, can users:read",
-  );
+  expect(access()).toBe("1, useCan users:read, can users:read");
 });
 
 it("allows everything to the total administrator (H8)", async () => {
   await screen.open(<Probe />, [CAPABILITIES.ADMIN_ALL]);
-  expect(screen.dom.container.querySelector("output")?.textContent).toBe(
+  expect(access()).toBe(
     "1, useCan users:read, useCan tv:control, can users:read, can tv:control, canAny tv or queue",
   );
 });
 
 it("knows who only applied and has no place in the event", async () => {
   await screen.open(<Probe />, [], { hasEventAccess: false });
-  await screen.shows("1, only applicant");
+  expect(access()).toBe("1, only applicant");
 });
 
 it("takes new capabilities as soon as the API announces them (H8)", async () => {
@@ -66,9 +67,17 @@ it("takes new capabilities as soon as the API announces them (H8)", async () => 
 
 it("reads the session again for the edition the person picks", async () => {
   await screen.open(<Probe />);
-  screen.net.reply("GET /api/me", { id: 1, language: "en", capabilities: ["users:read"] });
+  screen.net.reply("GET /api/me", {
+    id: 1,
+    language: "en",
+    capabilities: ["users:read"],
+    hasEventAccess: true,
+  });
   setViewedEdition("edition-2025");
-  await screen.shows("can users:read");
+  await screen.until(() => expect(access()).toBe("1, useCan users:read, can users:read"));
+  expect(screen.net.requests("GET /api/me").at(-1)?.headers.get(EDITION_HEADER)).toBe(
+    "edition-2025",
+  );
 });
 
 const PRIVATE = ["users", "private-list"];
@@ -105,4 +114,5 @@ it("leaves no data, edition or live connection when the session expires (401)", 
   screen.net.reply("GET /api/me", () => apiFailure(401, "unauthorized"));
   screen.net.emit(REALTIME_SCOPES.PERSONAL, EVENTS.USER_SESSION_CHANGED);
   await expectNothingLeft();
+  expect(screen.net.writes()).toEqual([]);
 });
