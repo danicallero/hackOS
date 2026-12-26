@@ -176,10 +176,10 @@ describe("GET /api/me (H7)", () => {
     expect(before.statusCode).toBe(200);
     expect(before.json().eventTimezone).toBe("Europe/Madrid");
 
-    await pool.query(`UPDATE editions SET timezone = 'Europe/Madrid' WHERE is_current`);
+    await pool.query(`UPDATE editions SET timezone = 'Atlantic/Canary' WHERE is_current`);
     const after = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(after.json().capabilities).toEqual([]);
-    expect(after.json().eventTimezone).toBe("Europe/Madrid");
+    expect(after.json().eventTimezone).toBe("Atlantic/Canary");
   });
 
   it("allows event team members and sent acceptances into mobile, but not internal decisions", async () => {
