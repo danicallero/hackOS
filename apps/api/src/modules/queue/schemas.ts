@@ -205,3 +205,5 @@ export const tvConfigBody = z
     language: z.enum(["es", "gl", "en"]).nullable(),
   })
   .strict();
+
+export const redrawBody = z.object({ drawId: z.number().int().positive().nullable() });

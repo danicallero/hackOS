@@ -176,7 +176,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         params: queueGroupIdParam,
         summary: "Generate one judging queue",
         description:
-          "Adds eligible projects for every challenge in this queue group. On its first population, a linked work group's early, middle or late timing preference is a soft ordering input; existing waiting, called and evaluated teams keep their current positions, and repeated generation only appends projects not already queued.",
+          "Adds the submitted projects of every challenge in this queue, with places drawn as in the draw of every queue (H29): the other queues keep their places, and the draw works around the people who are busy in them. Teams that already have a place here keep it and new ones go after them. `drawId` is null when there was nobody new.",
       },
     },
     async (req) => {
