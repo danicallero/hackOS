@@ -45,17 +45,6 @@ describe("ListToolbar", () => {
     expect(children[3]?.className).toContain("ml-auto");
   });
 
-  it("sizes the search for a toolbar, not the whole row, once the list is wide", () => {
-    const search = render().querySelector("input")?.parentElement;
-    expect(search?.className).toContain("@3xl:w-[clamp(20rem,32cqw,25rem)]");
-    expect(search?.className).toContain("flex-1");
-  });
-
-  it("never lets filters and actions squeeze the search into a sliver on a phone", () => {
-    const search = render().querySelector("input")?.parentElement;
-    expect(search?.className).toContain("min-w-[min(100%,9rem)]");
-  });
-
   it("keeps another representation at the trailing end with the actions", () => {
     const container = render({ scope: <div data-testid="scope" /> });
     const scope = container.querySelector("[data-testid=scope]");

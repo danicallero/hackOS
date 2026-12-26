@@ -228,7 +228,10 @@ describe("H61 helper profile", () => {
   });
 
   it("lets accepted mentors prepare before confirmation and refuses everyone else", async () => {
-    const mentorRole = await createRole([CAPABILITIES.HELPDESK_OFFER], { name: "Mentor" });
+    const mentorRole = await createRole([CAPABILITIES.HELPDESK_OFFER], {
+      name: "Helpers",
+      seedKey: "mentor",
+    });
     const { rows: app1 } = await pool.query(
       `INSERT INTO applications (name, template) VALUES ('Mentors', '{}'::jsonb) RETURNING id`,
     );

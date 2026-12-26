@@ -341,7 +341,7 @@ describe("ticket/wallet exposure follows event access", () => {
 
   it("a sponsor representative gets a served, non-null ticket (H43, #426)", async () => {
     const a = await getApp();
-    const sponsorRole = await createRole([], { name: "Sponsor", isSeeded: true });
+    const sponsorRole = await createRole([], { name: "Sponsor", seedKey: "sponsor" });
     await pool.query(
       `INSERT INTO role_grant_rules (role_id, trigger_event, action)
        VALUES ($1, 'sponsor.enterprise_linked', 'grant'),
