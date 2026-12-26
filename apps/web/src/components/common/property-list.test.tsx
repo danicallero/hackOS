@@ -115,6 +115,45 @@ describe("PropertyList (H55 T2)", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it("refuses a blank required value without calling it saved", async () => {
+    const onSave = vi.fn();
+    await act(async () =>
+      dom.root.render(
+        <PropertyList title="Details">
+          <TextProperty label="Name" value="a" required onSave={onSave} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () => user.click(dom.container.querySelector("button[aria-label='Name: a']")!));
+    const input = dom.container.querySelector("input")!;
+    await act(async () => user.clear(input));
+    await act(async () => user.type(input, " {Enter}"));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(dom.container.querySelector("[role='alert']")?.textContent).toBe("fieldRequired");
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("keeps the text being typed when the value becomes locked", async () => {
+    const render = (disabled: boolean) =>
+      act(async () =>
+        dom.root.render(
+          <PropertyList title="Details">
+            <TextProperty label="Name" value="a" disabled={disabled} onSave={vi.fn()} />
+          </PropertyList>,
+        ),
+      );
+    await render(false);
+    const user = userEvent.setup();
+    await act(async () => user.click(dom.container.querySelector("button[aria-label='Name: a']")!));
+    await act(async () => user.type(dom.container.querySelector("input")!, "bc"));
+    await render(true);
+    expect(dom.container.querySelector("input")?.value).toBe("abc");
+    await act(async () => user.keyboard("{Escape}"));
+    expect(dom.container.querySelector("dl")?.textContent).toBe("Namea");
+  });
+
   it("saves multiline text only with the save action and cancels with Escape", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     await act(async () =>
