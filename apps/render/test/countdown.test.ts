@@ -18,6 +18,7 @@ import { overlap } from "./layout-checks.js";
 import {
   endsOfMotion,
   expectApart,
+  expectEscaped,
   expectFits,
   FORMATS,
   fontSize,
@@ -171,11 +172,10 @@ describe("countdown template", () => {
   });
 
   it("escapes every field and marks the language", () => {
-    const html = compose();
-    expect(html).toContain('<html lang="gl">');
-    expect(html).toContain("26 - 28 &lt;febrero&gt; 2027");
-    expect(html).toContain("Facultad de Informática &amp; patio");
-    expect(html).not.toContain("<script");
+    expectEscaped(compose(), [
+      "26 - 28 &lt;febrero&gt; 2027",
+      "Facultad de Informática &amp; patio",
+    ]);
   });
 
   it("asks only for the font weights the library loads", () => {

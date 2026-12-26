@@ -88,6 +88,22 @@ export function figure(brand: BrandStage, kind: Art, name: string, box: Box, id 
   return `<div id="${id}" class="figure" style="${at(box)}">${img(brand, asset, inner, `${id}-art`)}</div>`;
 }
 
+/** A Coruña's galleries along the bottom edge, behind everything. */
+export function galleries(brand: BrandStage, { canvas }: Canvas): string {
+  const asset = need(brand.library.illustrations, "gallery2", brand.library);
+  const count = Math.max(1, Math.round(canvas.width / 900));
+  const width = canvas.width / count;
+  const height = (width * asset.height) / asset.width;
+  return Array.from({ length: count }, (_, index) =>
+    img(
+      brand,
+      asset,
+      { left: index * width, top: canvas.height - height, width, height },
+      `gallery-${index}`,
+    ),
+  ).join("");
+}
+
 const WINGBEAT = 0.5;
 
 /**

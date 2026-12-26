@@ -8,9 +8,7 @@ import {
   editionTag,
   header,
   huggedCard,
-  img,
   LOCKUP,
-  need,
   POSTER,
   px,
 } from "../blocks/poster.js";
@@ -22,6 +20,7 @@ import {
   figure,
   fitText,
   flyingGull,
+  galleries,
   gullHeight,
   safeSize,
   sceneDocument,
@@ -446,22 +445,6 @@ function bodyHalf(input: TemplateInput, { body, axis }: ActivityLayout["ticket"]
   return `<div id="body-window" class="${axis}" style="${at(box)}">${half("body", box, cut, words)}</div>`;
 }
 
-/** A Coruña's galleries along the bottom edge, behind everything. */
-function galleries({ brand }: TemplateInput, { canvas }: Canvas): string {
-  const asset = need(brand.library.illustrations, "gallery2", brand.library);
-  const count = Math.max(1, Math.round(canvas.width / 900));
-  const width = canvas.width / count;
-  const height = (width * asset.height) / asset.width;
-  return Array.from({ length: count }, (_, index) =>
-    img(
-      brand,
-      asset,
-      { left: index * width, top: canvas.height - height, width, height },
-      `gallery-${index}`,
-    ),
-  ).join("");
-}
-
 function styles(): string {
   const c = POSTER;
   return `[id^="gallery-"] { opacity: 0.26; }
@@ -519,7 +502,7 @@ function composeActivity(input: TemplateInput): string {
   const layout = activityLayout(format, fields, Boolean(images.photo));
   const { ticket, lead, gull, laptop } = layout;
   const bird = gull ? flyingGull(brand, "gull", gull, { seconds: DURATION }) : "";
-  const stage = `${galleries(input, layout)}
+  const stage = `${galleries(input.brand, layout)}
       <div id="frame" style="${at(layout.frame)}"></div>
       ${header(brand, fields.edition, layout)}
       ${laptop ? figure(brand, "illustrations", "laptop", laptop) : ""}

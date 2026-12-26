@@ -11,6 +11,7 @@ import { BrandStage } from "../src/brand/library.js";
 import { type MealLayout, mealLayout, mealTemplate } from "../src/templates/meal.js";
 import {
   expectApart,
+  expectEscaped,
   expectFits,
   FORMATS,
   fontSize,
@@ -171,11 +172,7 @@ describe("meal template", () => {
   });
 
   it("escapes every field and marks the language", () => {
-    const html = compose();
-    expect(html).toContain('<html lang="gl">');
-    expect(html).toContain("Hamburguesa &lt;doble&gt;");
-    expect(html).toContain("Cafetería &amp; patio");
-    expect(html).not.toContain("<script");
+    expectEscaped(compose(), ["Hamburguesa &lt;doble&gt;", "Cafetería &amp; patio"]);
   });
 
   it("asks only for the font weights the library loads", () => {

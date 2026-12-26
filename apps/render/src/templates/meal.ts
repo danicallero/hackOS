@@ -5,9 +5,7 @@ import {
   EDITION_CSS,
   editionTag,
   header,
-  img,
   LOCKUP,
-  need,
   POSTER,
   px,
   TITLE_CSS,
@@ -20,6 +18,7 @@ import {
   type Fitted,
   figure,
   fitText,
+  galleries,
   safeSize,
   sceneDocument,
   textBlock,
@@ -344,22 +343,6 @@ function dish({ brand }: TemplateInput, { slot, drawing, name }: Dish, index: nu
   return `${art}<div class="name" id="dish${slot}" style="left:${px(name.left)};top:${px(name.top)};width:${px(name.width)};font-size:${px(name.size)};${delay}">${escapeHtml(name.text)}</div>`;
 }
 
-/** A Coruña's galleries along the bottom edge, behind everything. */
-function galleries({ brand }: TemplateInput, { canvas }: Canvas): string {
-  const asset = need(brand.library.illustrations, "gallery2", brand.library);
-  const count = Math.max(1, Math.round(canvas.width / 900));
-  const width = canvas.width / count;
-  const height = (width * asset.height) / asset.width;
-  return Array.from({ length: count }, (_, index) =>
-    img(
-      brand,
-      asset,
-      { left: index * width, top: canvas.height - height, width, height },
-      `gallery-${index}`,
-    ),
-  ).join("");
-}
-
 function styles({ arrangement }: MealLayout): string {
   const c = POSTER;
   return `[id^="gallery-"] { opacity: 0.26; }
@@ -393,7 +376,7 @@ function styles({ arrangement }: MealLayout): string {
 function composeMeal(input: TemplateInput): string {
   const { format, fields, brand } = input;
   const layout = mealLayout(format, fields);
-  const stage = `${galleries(input, layout)}
+  const stage = `${galleries(input.brand, layout)}
       <div id="frame" style="${at(layout.frame)}"></div>
       ${header(brand, fields.edition, layout)}
       ${title(fields.headline ?? "", layout.title)}
