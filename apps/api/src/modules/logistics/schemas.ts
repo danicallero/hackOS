@@ -56,6 +56,7 @@ export const presenceLookupBody = z.object({ badgeId: z.string().min(1) });
 
 export const presenceScanBody = z.object({
   badgeId: z.string().min(1),
+  expectedUserId: z.number().int().positive().optional(),
   kind: z.enum(["in", "out"]),
   scannedAt: z.coerce.date().optional(),
 });
@@ -266,21 +267,6 @@ export const activityScanBody = z
     message: "Provide deviceId and clientScanId together",
   });
 
-export const mealScanBatchBody = z.object({
-  deviceId: z.string().min(1),
-  scans: z
-    .array(
-      z.object({
-        clientScanId: z.string().min(1),
-        badgeId: z.string().min(1),
-        allowRepeat: z.boolean().default(false),
-        scannedAt: z.coerce.date().optional(),
-      }),
-    )
-    .min(1)
-    .max(100),
-});
-
 export const walletPurposeParam = z.object({ purpose: z.enum(["ticket", "badge"]) });
 
 export const ticketResponse = z.object({
@@ -425,8 +411,8 @@ export const scheduleBody = z.object({
   titleLanguage: languageSchema
     .optional()
     .describe(
-      "Language `title`/`description` are written in. Defaults to the editor's account language; " +
-        "send it when only a single, different language was filled in (H50).",
+      "Language `title`/`description` are written in, stored exactly as sent. Current clients " +
+        "always send it; without it the editor's account language is assumed (H50).",
     ),
   liveActivityAudience: z
     .boolean()
@@ -474,6 +460,11 @@ export const scheduleBody = z.object({
     ),
 });
 
+const scheduleTranslation = z.object({
+  title: z.string().min(1).max(300).optional(),
+  description: z.string().max(4000).nullable().optional(),
+});
+
 /**
  * `.partial()` keeps `.default(...)`, so these two are re-declared without defaults: otherwise
  * any unrelated PATCH would hide the item and strip its audiences (H59).
@@ -484,6 +475,13 @@ export const schedulePatchBody = scheduleBody
   .extend({
     visibility: z.enum(["shown", "hidden"]).optional(),
     audiences: z.array(scheduleAudience).max(40).optional(),
+    translations: z
+      .partialRecord(languageSchema, scheduleTranslation.nullable())
+      .optional()
+      .describe(
+        "Text in the other languages, saved with the title in one step. Each language sent " +
+          "replaces what it had; null removes it, as when a text moves to another language (H50).",
+      ),
   });
 
 /** H50 */
@@ -495,13 +493,7 @@ export const scheduleTranslateBody = z.object({
 
 /** H50 */
 export const scheduleTranslationsBody = z.object({
-  translations: z.partialRecord(
-    languageSchema,
-    z.object({
-      title: z.string().min(1).max(300).optional(),
-      description: z.string().max(4000).nullable().optional(),
-    }),
-  ),
+  translations: z.partialRecord(languageSchema, scheduleTranslation),
 });
 
 export const scheduleVisibilityBody = z.object({

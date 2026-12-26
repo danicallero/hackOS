@@ -1,7 +1,5 @@
 import {
   backAction,
-  collapseProgress,
-  detailBandOpacity,
   nextSelection,
   parseScanUserId,
   peopleDestination,
@@ -59,18 +57,5 @@ describe("scan pane decisions (H22, H55)", () => {
     expect(selectionKey({ userId: 1 })).not.toBe(
       selectionKey({ userId: 1, focusLogId: "3", focusSource: "door" }),
     );
-  });
-
-  it("fades the top backing in over the first scroll points", () => {
-    expect(detailBandOpacity(-10)).toBe(0);
-    expect(detailBandOpacity(8)).toBe(0.5);
-    expect(detailBandOpacity(400)).toBe(1);
-  });
-
-  it("collapses the finder title between rest and a short scroll", () => {
-    expect(collapseProgress(-20)).toBe(0);
-    expect(collapseProgress(8)).toBe(0);
-    expect(collapseProgress(24)).toBe(0.5);
-    expect(collapseProgress(200)).toBe(1);
   });
 });

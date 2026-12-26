@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { Platform, useWindowDimensions } from "react-native";
+import { Dimensions, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { navigationSideInsets } from "@/lib/side-region";
 import { isIPadAppOnMac } from "@/theme/apple-platform";
@@ -37,6 +37,21 @@ export function useBarTop(): number {
   return insets.top + (column && insets.top < CORNER_ALLOWANCE ? CORNER_ALLOWANCE : 0);
 }
 
+/** The close, minimize and full-screen dots iPadOS draws over a window's leading corner. */
+const WINDOW_CONTROLS_ROOM = 84;
+
+/**
+ * H55: what a title in the bar leaves free at the leading edge. Only an iPad window smaller than
+ * its display has the controls; on a Mac they stand in the title bar above the page.
+ */
+export function useWindowControlsRoom(): number {
+  const window = useWindowDimensions();
+  if (Platform.OS !== "ios" || !Platform.isPad || isIPadAppOnMac()) return 0;
+  const display = Dimensions.get("screen");
+  const windowed = window.width < display.width || window.height < display.height;
+  return windowed ? WINDOW_CONTROLS_ROOM : 0;
+}
+
 /** Safe-area insets plus the vertical-bar column the insets do not report. Root-level use only. */
 export function useSideInsets(): { left: number; right: number } {
   const insets = useSafeAreaInsets();
@@ -55,17 +70,4 @@ export function useSideInsets(): { left: number; right: number } {
     Platform.OS,
     Platform.OS === "ios" && Platform.isPad,
   );
-}
-
-/**
- * H4: where a full-screen surface's close control goes. Beside a vertical bar it is centred in the
- * system's column, like a native bar item; otherwise it keeps the page's leading corner.
- */
-export function useCloseControlPlacement(
-  size: number,
-  inset: number,
-): { left: number } | { right: number } {
-  const side = useSideInsets();
-  if (side.right > 0) return { right: Math.max(0, (side.right - size) / 2) };
-  return { left: inset + side.left };
 }

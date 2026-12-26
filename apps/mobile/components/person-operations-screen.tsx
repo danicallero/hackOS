@@ -36,6 +36,7 @@ import { apiErrorText, scanFailureText } from "@/lib/api-error-reason";
 import { showError } from "@/lib/error-toast";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { jsonBody } from "@/lib/json-body";
 import { useMeContext } from "@/lib/me-context";
 import { nativeBarHeight } from "@/lib/native-bar-height";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
@@ -46,6 +47,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
+import { toError } from "@/lib/to-error";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
 import { useScannerSync } from "@/lib/use-scanner";
@@ -66,27 +68,14 @@ type PersonLoadState = "loading" | "ready" | "missing" | "error";
 function personRolePill(
   person: ScannerPerson,
   t: ReturnType<typeof useLocale>["t"],
-): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } | null {
-  const normalizedRole = person.role?.toLocaleLowerCase() ?? null;
+): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } {
   if (!person.eventAccess)
     return {
       icon: "exclamationmark.circle.fill",
       label: t("scannerNoEventAccess"),
       tone: "warning",
     };
-  if (person.hasCapabilities || person.isEnterpriseJudge) {
-    return {
-      icon: iconForRole(person.role),
-      label: roleDisplayName(person.role, t),
-      tone: "accent",
-    };
-  }
-  if (normalizedRole === "sponsor" || normalizedRole === "mentor") {
-    return { icon: iconForRole(person.role), label: person.role as string, tone: "accent" };
-  }
-  return normalizedRole === "participant" && person.confirmed
-    ? null
-    : { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
+  return { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
 }
 
 /** `embedded` (two-pane Scanner) takes the person as props and leaves the header to the host. */
@@ -94,14 +83,12 @@ export function PersonOperationsScreen({
   embedded = false,
   focusLogId: focusLogIdProp,
   focusSource: focusSourceProp,
-  onScrollOffset,
   topInset = 0,
   userId: userIdProp,
 }: {
   embedded?: boolean;
   focusLogId?: string;
   focusSource?: string;
-  onScrollOffset?: (offset: number) => void;
   topInset?: number;
   userId?: number;
 } = {}) {
@@ -259,8 +246,7 @@ export function PersonOperationsScreen({
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ userId }),
+              ...jsonBody({ userId }),
             });
             // Single setPerson call with the fully-merged result: setting the
             // local-only snapshot first and the enriched one after causes a
@@ -277,7 +263,7 @@ export function PersonOperationsScreen({
           } catch (cause) {
             // The local card stands in, without the fields only the server has.
             if (request === profileRequest.current) {
-              setDetailsError(cause instanceof Error ? cause : new Error(String(cause)));
+              setDetailsError(toError(cause));
             }
           } finally {
             if (request === profileRequest.current) setDetailsPending(false);
@@ -288,11 +274,11 @@ export function PersonOperationsScreen({
         setLoadState("ready");
       } catch (cause) {
         if (request !== profileRequest.current) return;
-        setLoadError(cause instanceof Error ? cause : new Error(t("requestError")));
+        setLoadError(toError(cause));
         setLoadState("error");
       }
     },
-    [canAccredit, t, userId],
+    [canAccredit, userId],
   );
 
   const refreshControl = usePullRefresh(() => Promise.all([load(), refreshPresence()]));
@@ -368,7 +354,7 @@ export function PersonOperationsScreen({
     if (!person || busy || badgeReaderVisible || badgeCodeMethod || badgeMutationInFlight.current)
       return;
     if (!person.badgeId && person.role == null) {
-      alert(t("accreditationChooseRole"), t("accreditationChooseRoleBody"), [
+      alert(t("accreditationChooseRole"), undefined, [
         { text: t("cancel"), style: "cancel" },
         {
           text: t("roleParticipant"),
@@ -415,7 +401,7 @@ export function PersonOperationsScreen({
     }
     alert(
       t("personReplaceBadge"),
-      t("personReplaceBadgeMethod"),
+      undefined,
       [
         { text: t("personScanBadgeCode"), onPress: () => beginBadgeAction("qr") },
         ...(nfcSupported
@@ -510,6 +496,7 @@ export function PersonOperationsScreen({
         {
           kind: "presence",
           badgeId: person.badgeId,
+          expectedUserId: person.userId,
           direction,
           scannedAt: scannedAt.toISOString(),
         },
@@ -783,7 +770,6 @@ export function PersonOperationsScreen({
           const y = event.nativeEvent.contentOffset.y;
           scrollOffsetRef.current = y;
           setScrolled(y > 8);
-          onScrollOffset?.(y);
           trueTop.scrollProps.onScroll(event);
           // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
           if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
@@ -810,7 +796,7 @@ export function PersonOperationsScreen({
           </>
         }
         headerAccessory={
-          rolePill && (sideRegion.edge || embedded) ? (
+          sideRegion.edge || embedded ? (
             // The overlay below would cover the name beside a side column.
             <View style={{ alignSelf: "center", marginTop: 6 }}>
               <RolePill {...rolePill} />
@@ -932,7 +918,7 @@ export function PersonOperationsScreen({
         </SideBleed>
       ) : null}
 
-      {rolePill && !sideRegion.edge && !embedded ? (
+      {!sideRegion.edge && !embedded ? (
         <View
           pointerEvents="none"
           style={{

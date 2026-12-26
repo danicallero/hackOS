@@ -5,6 +5,7 @@ import { CompanyProfileScreen } from "@/components/company-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CompanyProfile } from "@/lib/company";
+import { setEventTimeZone } from "@/lib/event-time";
 import { clearProfileSeeds, companySeed, personSeed, seedCompanies } from "@/lib/profile-seed";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
@@ -116,7 +117,7 @@ it("shows not available for a hidden company, even with a seed", async () => {
   expect(screen.queryByText("Proba Labs")).toBeNull();
 });
 
-it("keeps the bar's star clear of a side column (H55)", async () => {
+function mockCollected() {
   jest.mocked(apiFetch).mockImplementation(async (path: string) => {
     if (path === "/api/enterprises/5/profile") return company;
     if (path === "/api/me/diary/sponsors")
@@ -127,12 +128,24 @@ it("keeps the bar's star clear of a side column (H55)", async () => {
           {
             enterpriseId: 5,
             name: "Proba Labs",
-            entry: { id: 3, starred: false, note: null, createdAt: "2026-02-01T10:00:00.000Z" },
+            entry: { id: 3, starred: false, note: null, createdAt: "2026-02-01T12:00:00.000Z" },
           },
         ],
       };
     return undefined;
   });
+}
+
+it("dates the visit to its stand on the event's day, not the phone's (H45, H47)", async () => {
+  setEventTimeZone("Pacific/Kiritimati");
+  mockCollected();
+  await renderMobile(<CompanyProfileScreen />);
+  expect(await screen.findByText(/February 2|2 February/)).toBeTruthy();
+  setEventTimeZone(null);
+});
+
+it("keeps the bar's star clear of a side column (H55)", async () => {
+  mockCollected();
   await renderMobile(
     <SurfaceInsetsContext.Provider value={{ left: 0, right: 64 }}>
       <CompanyProfileScreen />

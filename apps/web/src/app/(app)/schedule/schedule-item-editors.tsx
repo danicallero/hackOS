@@ -52,7 +52,10 @@ export function ScheduleItemEditors({
           claim={edited.claimedBy}
           onAssigned={onSaved}
           onSubmit={async (values) => {
-            const updated = await logisticsApi.updateSchedule(edited.id, cleanScheduleForm(values));
+            const updated = await logisticsApi.updateSchedule(edited.id, {
+              ...cleanScheduleForm(values),
+              translations: values.translations,
+            });
             if (
               edited.visibility === "shown" &&
               updated.visibility === "shown" &&

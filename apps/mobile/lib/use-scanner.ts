@@ -12,6 +12,7 @@ import {
 } from "./scanner-db";
 import { synchronizeScanner } from "./scanner-sync";
 import type { PendingScan, ScannerSnapshot, ScannerSyncErrorEntry } from "./scanner-types";
+import { toError } from "./to-error";
 
 /** Sync stopped retrying automatically after this many straight failures. */
 const MAX_AUTO_RETRIES = 3;
@@ -60,10 +61,6 @@ interface ScannerSyncSnapshot {
   serverSnapshot: ScannerSnapshot | null;
   localError: Error | null;
   clockSkewMs: number | null;
-}
-
-function asLocalError(cause: unknown): Error {
-  return cause instanceof Error ? cause : new Error("Local scanner storage failed");
 }
 
 function initialSnapshot(): ScannerSyncSnapshot {
@@ -123,7 +120,7 @@ class ScannerSyncStore {
       ]);
       this.setState({ lastSync: meta.lastSync, queue: scans, errorHistory: errors });
     } catch (cause) {
-      if (this.state.localError === null) this.setState({ localError: asLocalError(cause) });
+      if (this.state.localError === null) this.setState({ localError: toError(cause) });
     }
   };
 

@@ -68,13 +68,13 @@ mentions, test counts or mock call counts as a replacement for domain outcomes.
 
 ## Running API tests locally
 
-API tests use real Postgres and Valkey. The runner discovers every
-`apps/api/test/**/*.test.ts` and checks that each belongs to exactly one of six
-shards before starting Vitest with explicit include lists. Unknown test directories
-fail this check; add them to `apps/api/scripts/test-integration.mjs`. Root-level
-suites belong to the sixth shard. The measured domain allocation is defined
-in that script. Each shard resets and migrates its own
-`hackos_test_shard_N` database and runs files serially, then drops its database.
+API tests use real Postgres and Valkey. The runner finds every
+`apps/api/test/**/*.test.ts` and splits them into eight shards of similar length,
+counting the tests in each file, so a new file needs no registration. The suites
+that read Mailpit stay in one shard, because they clear its inbox. Each shard
+resets and migrates its own `hackos_test_shard_N` database and runs files
+serially, then drops its database. Between tests, `truncateAll` empties only the
+tables that have rows.
 The runner creates/reuses a separate `${S3_BUCKET:-hackos}-shard-N` bucket for
 each shard locally and in CI, checking storage before launching the suites.
 It waits for every shard to finish before reporting aggregate failures.
@@ -87,7 +87,7 @@ shared instance. Keep unrelated dev-server variables such as `WEB_URL` unset
 when running tests that assert the default local origins.
 The full runner assigns each shard a separate Valkey logical database, starting
 at the database in `TEST_VALKEY_URL` (otherwise `VALKEY_URL`, default 0). The
-base index must leave room for six databases within 0–15. Standalone serial
+base index must leave room for eight databases within 0–15. Standalone serial
 suites retain their domain defaults unless overridden. Concurrent full runs
 need distinct database names, bucket prefixes and Valkey database ranges.
 
@@ -109,14 +109,11 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   setup instead of creating/dropping another database. It still applies every
   migration and runs the real seed commands, while avoiding an extra database
   checkpoint cycle during cleanup.
-- API shards keep domain ownership and real integration dependencies. Timing
-  measurements balance the six groups. Each shard receives a separate Valkey
-  database derived from the configured base URL, alongside its own Postgres
-  database and S3 bucket.
-- CI runs those six API shards as separate matrix jobs, each with its own
-  runner and services. `API_TEST_SHARD=1` through `6` selects one existing
-  partition; omitting it keeps the local six-shard runner. Discovery still
-  validates every test file's ownership before selecting a partition. The
+- Each API shard receives a separate Valkey database derived from the configured
+  base URL, alongside its own Postgres database and S3 bucket.
+- CI runs the eight API shards in four matrix jobs, two per runner, each job with its
+  own services. `API_TEST_JOB=1` through `4` selects one pair; omitting it runs all
+  eight locally. The
   migration upgrade check runs as its own job beside the shards; the `API integration tests` gate
   requires every shard and that job to pass.
 - Every API shard uses its own S3 bucket locally as well as in CI. Storage is
@@ -124,7 +121,7 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   silently skipped when unavailable. Failed runs wait for every shard before
   reporting aggregate errors.
 - Web model suites avoid starting jsdom; browser-state suites keep it. Browser
-  CI uses three isolated shard jobs with two workers each, against a production Next.js server; mobile CI uses two workers,
+  CI uses five isolated shard jobs with two workers each, against a production Next.js server; mobile CI uses two workers,
   preserving file/test isolation and all
   current assertions. Native builds compile the host simulator architecture. Device acceptance and
   Android native-module runs stay manual release checks; full CI retains the

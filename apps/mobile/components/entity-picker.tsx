@@ -22,6 +22,7 @@ import { SortableList } from "@/components/sortable-list";
 import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
+import { toError } from "@/lib/to-error";
 import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -183,7 +184,7 @@ export function EntityPicker({
     try {
       await action();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed"));
+      setError(toError(cause));
     } finally {
       setPending(null);
     }
@@ -465,7 +466,7 @@ function SearchedChoices({
         .catch((cause) => {
           if (current !== request.current) return;
           setFound([]);
-          setSearchError(cause instanceof Error ? cause : new Error("Search failed"));
+          setSearchError(toError(cause));
         })
         .finally(() => {
           if (current === request.current) setSearching(false);

@@ -131,12 +131,12 @@ describe("StandsScreen (#935)", () => {
     await renderMobile(<StandsScreen />);
     await tapLink("Acme");
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith("standsLinkNfc", "standsTagIsBadge"),
+      expect(Alert.alert).toHaveBeenCalledWith("standsLinkNfc", "standTagIsBadge"),
     );
     linkResult = () => Promise.reject(conflict("stand"));
     await tapLink("Zeta");
     await waitFor(() =>
-      expect(Alert.alert).toHaveBeenLastCalledWith("standsLinkNfc", "standsTagIsStand"),
+      expect(Alert.alert).toHaveBeenLastCalledWith("standsLinkNfc", "standTagIsStand"),
     );
     expect(screen.queryByText(/standsLinked/)).toBeNull();
   });
