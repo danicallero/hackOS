@@ -2,7 +2,6 @@
 
 import type { CampaignDeliveryDetail } from "@hackos/shared/campaigns";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import type { EmailActions } from "./use-email-actions";
@@ -29,21 +28,17 @@ export function EmailApproval({
   const { t } = useLocale();
   const blocked = blockedKey(delivery, draft);
   return (
-    <PageSection prominent title={t("campaignEmailApproval")}>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground text-pretty">
-          {t(blocked ?? "campaignEmailApproveHint")}
-        </p>
-        <Button
-          type="button"
-          disabled={blocked !== null}
-          loading={actions.pending === "approve"}
-          onClick={() => void actions.approve()}
-        >
-          <SealCheckIcon aria-hidden="true" />
-          {t("campaignEmailApprove")}
-        </Button>
-      </div>
-    </PageSection>
+    <div className="space-y-4">
+      {blocked && <p className="text-sm text-muted-foreground text-pretty">{t(blocked)}</p>}
+      <Button
+        type="button"
+        disabled={blocked !== null}
+        loading={actions.pending === "approve"}
+        onClick={() => void actions.approve()}
+      >
+        <SealCheckIcon aria-hidden="true" />
+        {t("campaignEmailApprove")}
+      </Button>
+    </div>
   );
 }
